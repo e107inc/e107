@@ -15,5 +15,7 @@ define("LAN_PLUGIN_PM_READ", "Read");
 define("LAN_PLUGIN_PM_DEL", "Delete PM");
 define("LAN_PLUGIN_PM_ATTACHMENT", "Attachment");
 define("LAN_PLUGIN_PM_SIZE", "Size");
+define("LAN_PLUGIN_PM_NAV", "Private messages");
+define("LAN_PLUGIN_PM_UNREAD", "unread");
 define("LAN_PLUGIN_PM_PERMISSION", "Private messaging settings, limits and clean-up, and reading every member's messages");
 
