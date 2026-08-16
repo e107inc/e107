@@ -158,6 +158,18 @@ class wysiwygEngineTest extends \Test\Unit
 		);
 	}
 
+	public function testReadingTheSnippetsRaisesNoDeprecation()
+	{
+		$rendered = '';
+		$deprecations = self::deprecationsDuring(function () use (&$rendered)
+		{
+			$rendered = $this->rendered('mainadmin', false);
+		});
+
+		$this->assertSame(array(), $deprecations);
+		$this->assertStringContainsString('Fixture snippet', $rendered);
+	}
+
 	/**
 	 * Rewrites tests/_data/editor/tinymce4-config/*.js with what {@see wysiwyg::renderConfig()} returns now, for a change that was meant to alter what TinyMCE 4 is given.
 	 * Skipped unless asked for, and run in the tree itself, as `e107-tests run` keeps what a test writes in a sandbox; `e107-tests clean` then removes the site the run installed:
