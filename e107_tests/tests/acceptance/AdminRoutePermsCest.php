@@ -1360,15 +1360,11 @@ class AdminRoutePermsCest
 
 		$I->havePluginInstalled('gallery');
 
-		$category = (int) $I->haveInDatabase('e107_core_media_cat', array(
+		$category = $I->haveMediaCategory(array(
 			'media_cat_owner'    => 'gallery',
 			'media_cat_category' => 'gallery_image_p7rp',
 			'media_cat_title'    => 'p7rp gallery',
 			'media_cat_sef'      => 'p7rp-gallery',
-			'media_cat_diz'      => '',
-			'media_cat_class'    => 0,
-			'media_cat_image'    => '',
-			'media_cat_order'    => 0,
 		));
 
 		$I->loginAsAdmin();

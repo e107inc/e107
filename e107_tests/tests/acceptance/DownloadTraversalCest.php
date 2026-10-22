@@ -123,20 +123,9 @@ class DownloadTraversalCest
 
 		if($mediaId === 0)
 		{
-			$mediaId = $I->haveInDatabase('e107_core_media', array(
-				'media_type'        => 'image/png',
-				'media_name'        => 'ghsa87hm downloads_32',
-				'media_caption'     => '',
-				'media_description' => '',
-				'media_category'    => '_common_image',
-				'media_datestamp'   => time(),
-				'media_author'      => 1,
-				'media_url'         => $url,
-				'media_size'        => 0,
-				'media_dimensions'  => '',
-				'media_userclass'   => '0',
-				'media_usedby'      => '',
-				'media_tags'        => '',
+			$mediaId = $I->haveMediaItem(array(
+				'media_name' => 'ghsa87hm downloads_32',
+				'media_url'  => $url,
 			));
 		}
 

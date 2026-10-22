@@ -104,11 +104,17 @@ class ThumbMediaUserclassCest
 		$I->writeAppFile($this->avatarImage(), self::sentinelPng(self::PUBLIC_AVATAR));
 		$I->writeAppFile($this->namesakeImage(), self::sentinelPng(self::PUBLIC_NAMESAKE));
 
-		$this->env = array_merge($this->env, $this->probe($I, 'seed'));
-
-		$I->assertSame('1', self::env($this->env, 'SEEDED'),
-			'The core_media rows were not seeded, so every assertion below would '
-			.'be about a file with no row and would pass for the wrong reason.');
+		foreach($this->mediaRows() as $url => $userclass)
+		{
+			$I->haveMediaItem(array(
+				'media_name'       => basename($url),
+				'media_caption'    => 'p16',
+				'media_category'   => strpos($url, '{e_MEDIA_ICON}') === 0 ? '_icon_32' : '_common_image',
+				'media_url'        => $url,
+				'media_dimensions' => '13 x 4',
+				'media_userclass'  => $userclass,
+			));
+		}
 
 		// The probe bootstraps class2.php, which starts a session and never
 		// reaches the footer that would close it again, so its response leaves
@@ -803,20 +809,28 @@ class ThumbMediaUserclassCest
 		return $env;
 	}
 
+	/** media_url => media_userclass for each fixture row, media_url as the media manager and a theme install write it. */
+	private function mediaRows()
+	{
+		$class = (string) self::RESTRICTED_CLASS;
+		$theme = self::THEME.'/images/';
+
+		return array(
+			'{e_MEDIA_IMAGE}'.basename($this->restrictedImage()) => $class,
+			'{e_MEDIA_ICON}'.basename($this->restrictedIcon())   => $class,
+			'{e_MEDIA_ICON}'.basename($this->namesakeImage())    => $class,
+			'{e_THEME}'.$theme.basename($this->restrictedThemeImage()) => $class,
+			'{e_MEDIA_IMAGE}'.basename($this->publicImage())     => '0',
+			'{e_MEDIA_ICON}'.basename($this->publicIcon())       => '0',
+			'{e_THEME}'.$theme.basename($this->publicThemeImage()) => '0',
+		);
+	}
+
 	/**
 	 * @return string
 	 */
 	private function probeSource()
 	{
-		$class = self::RESTRICTED_CLASS;
-		$restricted = basename($this->restrictedImage());
-		$icon = basename($this->restrictedIcon());
-		$public = basename($this->publicImage());
-		$publicIcon = basename($this->publicIcon());
-		$namesake = basename($this->namesakeImage());
-		$theme = self::THEME.'/images/'.basename($this->restrictedThemeImage());
-		$publicTheme = self::THEME.'/images/'.basename($this->publicThemeImage());
-
 		return <<<PHP
 <?php
 // Fixture for ThumbMediaUserclassCest.
@@ -826,20 +840,6 @@ require_once(__DIR__.'/class2.php');
 header('Content-Type: text/plain');
 
 \$act = isset(\$_GET['act']) ? \$_GET['act'] : '';
-
-// The rows are keyed the way the media manager writes them: media_url holds
-// the path behind whichever {e_XXX} constant createConstants() picks, never a
-// filesystem path. The {e_THEME} pair is what e_media::import() writes when a
-// theme is installed. @see e_media::importFile(), e_media::import()
-\$rows = array(
-	'{e_MEDIA_IMAGE}$restricted' => '$class',
-	'{e_MEDIA_ICON}$icon'        => '$class',
-	'{e_MEDIA_ICON}$namesake'    => '$class',
-	'{e_THEME}$theme'            => '$class',
-	'{e_MEDIA_IMAGE}$public'     => '0',
-	'{e_MEDIA_ICON}$publicIcon'  => '0',
-	'{e_THEME}$publicTheme'      => '0',
-);
 
 function p16_pref_cookie_name(\$value)
 {
@@ -866,51 +866,12 @@ if(\$act === 'reset' || \$act === 'cleanup')
 		}
 	}
 
-	foreach(array_keys(\$rows) as \$url)
-	{
-		e107::getDb()->delete('core_media', "media_url='".e107::getDb()->escape(\$url)."'");
-	}
-
 	(new \\e107\\Media\\RestrictedMedia(e107::getCache(), e107::getDb()))->forget();
 }
 
 if(\$act === 'blankcookie')
 {
 	p16_pref_cookie_name('');
-}
-
-if(\$act === 'seed')
-{
-	\$seeded = 0;
-
-	foreach(\$rows as \$url => \$userclass)
-	{
-		\$insert = array(
-			'media_type'        => 'image/png',
-			'media_name'        => basename(\$url),
-			'media_caption'     => 'p16',
-			'media_description' => '',
-			'media_category'    => strpos(\$url, '{e_MEDIA_ICON}') === 0 ? '_icon_32' : '_common_image',
-			'media_datestamp'   => time(),
-			'media_author'      => 1,
-			'media_url'         => \$url,
-			'media_size'        => 0,
-			'media_dimensions'  => '13 x 4',
-			'media_userclass'   => \$userclass,
-			'media_usedby'      => '',
-			'media_tags'        => '',
-		);
-
-		if(e107::getDb()->insert('core_media', \$insert))
-		{
-			\$seeded++;
-		}
-	}
-
-	(new \\e107\\Media\\RestrictedMedia(e107::getCache(), e107::getDb()))->forget();
-
-	echo 'SEEDED='.((\$seeded === count(\$rows)) ? '1' : '0')."\n";
-	echo 'SEEDCOUNT='.\$seeded."\n";
 }
 
 if(\$act === 'cache')
