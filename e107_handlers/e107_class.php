@@ -823,8 +823,9 @@ class e107
 		}
 
 		// Written at runtime rather than shipped, so it reaches the sites that
-		// already exist and an upgrade cannot overwrite an edited copy.
-		if(isset($this->e107_dirs['MEDIA_BASE_DIRECTORY']))
+		// already exist and an upgrade cannot overwrite an edited copy; only
+		// where e107.htaccess is read, which proves the override the rule needs.
+		if(isset($this->e107_dirs['MEDIA_BASE_DIRECTORY']) && defined('e_MOD_REWRITE') && e_MOD_REWRITE)
 		{
 			$file->blockScriptExecution(e_ROOT . $this->e107_dirs['MEDIA_BASE_DIRECTORY']);
 		}

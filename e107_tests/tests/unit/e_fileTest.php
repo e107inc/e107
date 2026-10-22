@@ -512,7 +512,7 @@ class e_fileTest extends \Test\Unit
 
 			foreach(array('Require ', 'Deny from', 'Order ', 'php_flag', 'php_value', 'Options ') as $directive)
 			{
-				self::assertStringNotContainsString($directive, $rule,
+				self::assertDoesNotMatchRegularExpression('/^\s*' . preg_quote($directive, '/') . '/m', $rule,
 					$directive . ' is not AllowOverride FileInfo, and a directive the host '
 					. 'does not permit answers 500 for the whole tree');
 			}
