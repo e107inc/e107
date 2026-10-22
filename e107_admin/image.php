@@ -23,11 +23,13 @@ if (!defined('e107_INIT'))
 	require_once(__DIR__.'/../class2.php');
 }
 
-$action = varset($_GET['action']);
 $route = new e_admin_request();
-$dialogSearch = e_AJAX_REQUEST && isset($_GET['search']) && $route->getMode() === 'main' && $route->getAction() === $action
+$mode = $route->getMode();
+$action = $route->getAction();
+$dialog = $action === 'dialog' && ($mode === 'main' || $mode === 'dialog') && !e_AJAX_REQUEST;
+$dialogSearch = e_AJAX_REQUEST && isset($_GET['search']) && $mode === 'main'
 	&& in_array($action, array('image2', 'video', 'audio', 'glyph', 'icon', 'youtube'), true);
-$allowed = ($action === 'dialog' || $dialogSearch) ? ADMIN : getperms($action === 'youtube' ? 'A|A1' : 'A');
+$allowed = ($dialog || $dialogSearch) ? ADMIN : getperms('A');
 
 if(!$allowed)
 {
@@ -75,7 +77,7 @@ e107::coreLan('image', true);
 
 
 
-if(e_AJAX_REQUEST && (vartrue($_GET['action']) === 'nav')) //XXX Doesn't work correctly inside the class for some reason
+if(e_AJAX_REQUEST && $action === 'nav')
 {
 	define('e_IFRAME',true);
 
