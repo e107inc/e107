@@ -2709,8 +2709,10 @@ class media_admin_ui extends e_admin_ui
 			// remove script extensions.
 			if(substr($fileName,-4) === '.php' || substr($fileName,-4) === '.htm' || substr($fileName,-5) === '.html' || substr($fileName,-4) === '.asp')
 			{
-				$fileName = empty($uploadCaption) ? str_replace(array('.php', '.html', '.asp', '.htm'),'',$fileName). '_' .time() : eHelper::dasherize(strtolower($uploadCaption));
+				$fileName = empty($uploadCaption) ? str_replace(array('.php', '.html', '.asp', '.htm'),'',$fileName). '_' .time() : basename(eHelper::dasherize(strtolower($uploadCaption)));
 			}
+
+			$staged = 'remote_'.md5($url.'.'.microtime()).'.tmp';
 
 			if($url === '')
 			{
@@ -2720,20 +2722,25 @@ class media_admin_ui extends e_admin_ui
 			{
 				$mes->addError($refused);
 			}
-			elseif(!$fl->getRemoteFile($tp->filter($url, 'url'), $fileName, 'import'))
+			elseif(!$fl->getRemoteFile($tp->filter($url, 'url'), $staged))
 			{
 				$mes->addError(IMALAN_176);
 			}
-			elseif(!$fl->isAllowedType(e_IMPORT.$fileName) || !$fl->isClean(e_IMPORT.$fileName))
+			elseif(!$fl->isAllowedType(e_TEMP.$staged, e_IMPORT.$fileName) || !$fl->isClean(e_TEMP.$staged, e_IMPORT.$fileName))
 			{
-				@unlink(e_IMPORT.$fileName);
 				$mes->addError($refused);
+			}
+			elseif(!rename(e_TEMP.$staged, e_IMPORT.$fileName))
+			{
+				$mes->addError(IMALAN_176);
 			}
 			elseif($import == true)
  			{
  			    $data = array('media_caption' => $uploadCaption);
 				e107::getMedia()->importFile($fileName,$cat, null, $data);
 			}
+
+			@unlink(e_TEMP.$staged);
 		}
 	}
 
