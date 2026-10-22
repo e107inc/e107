@@ -2716,6 +2716,96 @@ class e_file
 		}
 
 
+		/** First line of {@see scriptExecutionRule()}, and how a written rule is recognised again. */
+		const SCRIPT_RULE_MARKER = '# e107 script execution rule';
+
+
+		/** The rule blockScriptExecution() writes; every directive in it is AllowOverride FileInfo, the class e107.htaccess relies on. */
+		private static function scriptExecutionRule()
+		{
+
+			$scripts = "phar|php|php[0-9]|phps|phtml|pht|shtml|cgi|htaccess|htpasswd";
+			$documents = "svgz?|xml|xslt?|xht|xhtml|html?";
+
+			return self::SCRIPT_RULE_MARKER . ". Keep this line, or e107 writes the rule again;\n"
+				. "# to switch the rule off, delete what follows it.\n"
+				. "#\n"
+				. "# This tree is public by design: avatars, site images and every\n"
+				. "# {e_MEDIA_IMAGE} URL a theme emits are fetched from it directly, so\n"
+				. "# nothing here stops an image being read. What it stops is a file being\n"
+				. "# executed, by the server or by the browser that opens it, because the\n"
+				. "# bytes under this directory arrive from uploads and from remote feeds.\n"
+				. "#\n"
+				. "# e107 appends this block once and recognises it by the line above, so\n"
+				. "# an edited copy survives an upgrade.\n"
+				. "\n"
+				. "RemoveHandler .phar .php .php3 .php4 .php5 .php6 .php7 .php8 .phps .phtml .pht .shtml .cgi\n"
+				. "RemoveType .phar .php .php3 .php4 .php5 .php6 .php7 .php8 .phps .phtml .pht .shtml .cgi\n"
+				. "\n"
+				. "<FilesMatch \"(?i)\\.(" . $scripts . ")(\\.|$)\">\n"
+				. "\tSetHandler none\n"
+				. "</FilesMatch>\n"
+				. "\n"
+				. "<IfModule mod_alias.c>\n"
+				. "\tRedirectMatch 403 \"(?i)\\.(" . $scripts . ")(\\.|$)\"\n"
+				. "</IfModule>\n"
+				. "\n"
+				. "# A document a browser runs script in is served as text, an SVG, which\n"
+				. "# an <img> still draws, opens in a sandbox, and no file is sniffed into\n"
+				. "# a type the server did not send.\n"
+				. "AddType text/plain .xml .xsl .xslt .xht .xhtml .htm .html\n"
+				. "\n"
+				. "<IfModule mod_headers.c>\n"
+				. "\tHeader set X-Content-Type-Options \"nosniff\"\n"
+				. "\n"
+				. "\t<FilesMatch \"(?i)\\.(" . $documents . ")(\\.|$)\">\n"
+				. "\t\tHeader set Content-Security-Policy \"sandbox\"\n"
+				. "\t</FilesMatch>\n"
+				. "\n"
+				. "\t<FilesMatch \"(?i)\\.pdf$\">\n"
+				. "\t\tHeader unset Content-Security-Policy\n"
+				. "\t</FilesMatch>\n"
+				. "</IfModule>\n"
+				. "\n"
+				. "# A directory holding an .htaccess of its own replaces the parent's\n"
+				. "# rewrite rules rather than adding to them, so the refusal e107.htaccess\n"
+				. "# makes of these two methods is repeated here.\n"
+				. "<IfModule mod_rewrite.c>\n"
+				. "\tRewriteEngine On\n"
+				. "\tRewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK)\n"
+				. "\tRewriteRule .* - [F]\n"
+				. "</IfModule>\n";
+		}
+
+
+		/** Have Apache refuse to run, and browsers to script, what $path holds, added once to any .htaccess there; true when the rule is in place. */
+		public function blockScriptExecution($path)
+		{
+
+			if(empty($path) || !is_dir($path))
+			{
+				return false;
+			}
+
+			$file = rtrim($path, '/\\') . '/.htaccess';
+			$existing = is_file($file) ? (string) @file_get_contents($file) : '';
+
+			if(strpos($existing, self::SCRIPT_RULE_MARKER) !== false)
+			{
+				return true;
+			}
+
+			if(!is_writable(is_file($file) ? $file : $path))
+			{
+				return false;
+			}
+
+			$rule = ($existing === '' ? '' : "\n") . self::scriptExecutionRule();
+
+			return e107::writeFileAtomic($file, $existing . $rule, is_file($file) ? fileperms($file) & 0777 : null);
+		}
+
+
 		/**
 		 * Runs through the zip archive array and finds the root directory.
 		 *

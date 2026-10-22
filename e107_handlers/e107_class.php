@@ -790,6 +790,11 @@ class e107
 			$path = e_ROOT . $this->e107_dirs[$directory];
 			$file->prepareDirectory($path, FILE_CREATE_DIRECTORY);
 		}
+
+		if(isset($this->e107_dirs['MEDIA_BASE_DIRECTORY']) && defined('e_MOD_REWRITE') && e_MOD_REWRITE)
+		{
+			$file->blockScriptExecution(e_ROOT . $this->e107_dirs['MEDIA_BASE_DIRECTORY']);
+		}
 	}
 
 	/**
