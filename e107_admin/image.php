@@ -2644,12 +2644,10 @@ class media_admin_ui extends e_admin_ui
 
 		if(!empty($_POST['upload_remote_url']))
 		{
-			$fileName = basename($_POST['upload_url']);
-
-			if(strpos($fileName,'?')!==false)
-			{
-				list($fileName,$bla) = explode('?', $fileName);
-			}
+			$url = varset($_POST['upload_url'], '');
+			$url = is_string($url) && preg_match('#^(https?)(://.+)$#is', trim($url), $match) ? strtolower($match[1]).$match[2] : '';
+			$fileName = basename((string) parse_url($url, PHP_URL_PATH));
+			$refused = defset('IMALAN_190', "Importing of this file-type is not allowed.");
 
 			$uploadCaption = !empty($_POST['upload_caption']) ? $tp->filter($_POST['upload_caption']) : '';
 			$fileName = str_replace(array('%','+'),'',$fileName);
@@ -2660,13 +2658,22 @@ class media_admin_ui extends e_admin_ui
 				$fileName = empty($uploadCaption) ? str_replace(array('.php', '.html', '.asp', '.htm'),'',$fileName). '_' .time() : eHelper::dasherize(strtolower($uploadCaption));
 			}
 
-			if(!$fl->isAllowedType($_POST['upload_url']))
-			{
-				$mes->addError(defset('IMALAN_190', "Importing of this file-type is not allowed."));
-			}
-			elseif(!$fl->getRemoteFile($tp->filter($_POST['upload_url'], 'url'), $fileName, 'import'))
+			if($url === '')
 			{
 				$mes->addError(IMALAN_176);
+			}
+			elseif(!$fl->isAllowedType($url))
+			{
+				$mes->addError($refused);
+			}
+			elseif(!$fl->getRemoteFile($tp->filter($url, 'url'), $fileName, 'import'))
+			{
+				$mes->addError(IMALAN_176);
+			}
+			elseif(!$fl->isAllowedType(e_IMPORT.$fileName) || !$fl->isClean(e_IMPORT.$fileName))
+			{
+				@unlink(e_IMPORT.$fileName);
+				$mes->addError($refused);
 			}
 			elseif($import == true)
  			{
