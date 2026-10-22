@@ -3736,10 +3736,12 @@ function avatar_usage_count($file, array $exceptUserIds = array())
 }
 
 
+$mediaAdmin = e107::getUser()->checkAdminPerms('A');
+
 /*
  * DELETE ALL UNUSED IMAGES - SHOW AVATAR SCREEN
  */
-if (isset($_POST['submit_show_deleteall']))
+if (isset($_POST['submit_show_deleteall']) && $mediaAdmin)
 {
 	$handle = opendir(e_AVATAR_UPLOAD);
 	$dirlist = array();
@@ -3785,7 +3787,7 @@ if (isset($_POST['submit_show_deleteall']))
 /*
  * DELETE ALL CHECKED BAD IMAGES - VALIDATE SCREEN
  */
-if (isset($_POST['submit_avdelete_multi']))
+if (isset($_POST['submit_avdelete_multi']) && $mediaAdmin)
 {
 	$avList = array();
 	$tmp = array();
@@ -3847,7 +3849,7 @@ if (isset($_POST['submit_avdelete_multi']))
 /*
  * CHECK AVATARS SCREEN
  */
-if (isset($_POST['check_avatar_sizes']))
+if (isset($_POST['check_avatar_sizes']) && $mediaAdmin)
 {
 	// Set up to track what we've done
 	//
