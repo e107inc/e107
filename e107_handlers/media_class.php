@@ -551,7 +551,10 @@ class e_media
 			}
 		}
 
-		$legacyCommon = in_array($common, $catArray, true) ? '|(^|,)_common(,|$)' : '';
+		if(in_array($common, $catArray, true))
+		{
+			$catArray[] = '_common';
+		}
 
 		// TODO check the category is valid. 
 		
@@ -572,13 +575,13 @@ class e_media
 
 		$fields = ($amount == 'all') ? "media_id" : "*";
 
-		$catEsc = array();
+		$catAnchored = array();
 		foreach($catArray as $catItem)
 		{
-			$catEsc[] = $sql->escape($catItem);
+			$catAnchored[] = '(^|,)'.$sql->escape(preg_quote($catItem, '/')).'(,|$)';
 		}
 
-		$query = "SELECT ".$fields." FROM #core_media WHERE `media_category` REGEXP '(^|,)".implode("|",$catEsc)."(,|$)".$legacyCommon."'
+		$query = "SELECT ".$fields." FROM #core_media WHERE `media_category` REGEXP '".implode("|",$catAnchored)."'
 		AND `media_userclass` IN (".USERCLASS_LIST.")
 		AND `media_type` LIKE '".$sql->escape($type)."/%' " ;
 
