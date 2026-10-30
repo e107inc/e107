@@ -470,7 +470,7 @@ class forum_front
 						$data['NEWIMAGE'] = $IMAGE_new_small;
 					}
 
-					$data['LASTPOSTUSER'] = !empty($row['user_name']) ? "<a href='" . e107::url('user/profile/view', array('name' => $row['user_name'], 'id' => $row['thread_lastuser'])) . "'>" . $row['user_name'] . "</a>" : LAN_ANONYMOUS;
+					$data['LASTPOSTUSER'] = !empty($row['user_name']) ? "<a href='" . e107::url('user/profile/view', array('name' => $row['user_name'], 'id' => $row['thread_lastuser'])) . "'>" . e107::getParser()->attributeValue($row['user_name']) . "</a>" : LAN_ANONYMOUS;
 					$data['LASTPOSTDATE'] = $tp->toDate($row['thread_lastpost'], 'relative');
 
 					$data['LASTPOSTUSERAVATAR'] =  $tp->toAvatar(e107::user($row['thread_lastuser']));

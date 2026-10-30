@@ -80,7 +80,7 @@ class forum_search extends e_search // include plugin-folder in the name.
 
 	$uparams = array('id' => $row['user_id'], 'name' => $row['user_name']);
 	$link = e107::getUrl()->create('user/profile/view', $uparams);
-	$userlink = "<a href='".$link."'>".$row['user_name']."</a>";
+	$userlink = "<a href='".$link."'>".e107::getParser()->attributeValue($row['user_name'])."</a>";
 
 	$row['thread_sef'] = eHelper::title2sef($row['thread_name'],'dashl');
 

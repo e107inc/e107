@@ -68,7 +68,7 @@ class user_select
 
 		foreach ($qb->fetchAll() as $row)
 		{
-			$text .= "<option value='".$row['user_name']."'>".$row['user_name']."</option>";
+			$text .= "<option value='".e107::getParser()->attributeValue($row['user_name'])."'>".e107::getParser()->attributeValue($row['user_name'])."</option>";
 		}
 
 		$text .= "</select>";

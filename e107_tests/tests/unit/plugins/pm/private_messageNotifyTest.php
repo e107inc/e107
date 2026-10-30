@@ -9,11 +9,15 @@
  */
 
 /**
- * What private_message::pm_send_notify() reports about the email it sends, which the plugin's Test button shows the administrator.
+ * What the emails of {@see private_message} say, and what {@see private_message::pm_send_notify()} reports about the one it sends, which the plugin's Test button shows the administrator.
  */
 class private_messageNotifyTest extends \Test\Unit
 {
+	use \Test\MemberRows;
+
 	const MAILER = 'core/e107/singleton/e107Email';
+
+	const QUOTES_AS_TEXT = 'Ask &quot;why&quot; &amp; &#039;how&#039;';
 
 	/** @var object|null */
 	private $mailer;
@@ -21,6 +25,7 @@ class private_messageNotifyTest extends \Test\Unit
 	protected function _before()
 	{
 		require_once(e_PLUGIN . 'pm/pm_class.php');
+		require_once(e_HANDLER . 'mail.php');
 		e107::includeLan(e_PLUGIN . 'pm/languages/' . e_LANGUAGE . '.php');
 
 		$this->mailer = e107::getRegistry(self::MAILER);
@@ -29,6 +34,7 @@ class private_messageNotifyTest extends \Test\Unit
 	protected function _after()
 	{
 		e107::setRegistry(self::MAILER, $this->mailer);
+		$this->dropMemberRows();
 	}
 
 	/**
@@ -53,6 +59,26 @@ class private_messageNotifyTest extends \Test\Unit
 		self::assertTrue($pm->pm_send_notify(null, $this->pmInfo(), 1));
 	}
 
+	public function testANotificationPrintsTheSendersStoredNameAsText()
+	{
+		$this->assertPrintsTheStoredNameAsText($this->htmlPartOf($this->noticeSentFrom(self::storedName())));
+	}
+
+	public function testANotificationPrintsTheQuotesInTheSendersNameEncodedOnce()
+	{
+		self::assertStringContainsString(self::QUOTES_AS_TEXT, $this->htmlPartOf($this->noticeSentFrom('Ask "why" & \'how\'')));
+	}
+
+	public function testAReadReceiptPrintsTheReadersStoredNameAsText()
+	{
+		$this->assertPrintsTheStoredNameAsText($this->htmlPartOf($this->receiptSentFor(self::storedName())));
+	}
+
+	public function testAReadReceiptPrintsItsStoredSubjectEncodedOnce()
+	{
+		self::assertStringContainsString(self::QUOTES_AS_TEXT, $this->htmlPartOf($this->receiptSentFor('reader', self::QUOTES_AS_TEXT)));
+	}
+
 	/**
 	 * @param bool|string $answer what sendEmail() returns
 	 * @return void
@@ -60,6 +86,95 @@ class private_messageNotifyTest extends \Test\Unit
 	private function haveMailerAnswering($answer)
 	{
 		e107::setRegistry(self::MAILER, $this->make('e107Email', array('sendEmail' => $answer)));
+	}
+
+	/**
+	 * @param string $senderName the stored display name of the member who sent the message
+	 * @return string the notice as the mailer handed it to sendmail
+	 */
+	private function noticeSentFrom($senderName)
+	{
+		$pmInfo = $this->pmInfo();
+		$pmInfo['from_id'] = $this->haveMemberNamed($senderName, 'e107tests_pm_notify_sender');
+
+		return $this->mailSentBy(function () use ($pmInfo)
+		{
+			return (new private_message())->pm_send_notify(null, $pmInfo, 1);
+		});
+	}
+
+	/**
+	 * @param string $readerName the stored display name of the member who read the message
+	 * @param string $subject the message's subject as stored
+	 * @return string the receipt as the mailer handed it to sendmail
+	 */
+	private function receiptSentFor($readerName, $subject = 'Receipt test subject')
+	{
+		return $this->mailSentBy(function () use ($readerName, $subject)
+		{
+			return (new private_message())->pm_send_receipt(array(
+				'pm_id'      => 5,
+				'pm_sent'    => time(),
+				'pm_subject' => $subject,
+				'sent_name'  => $readerName,
+				'from_name'  => 'receipt-test',
+				'from_email' => 'receipt-test@example.invalid',
+			));
+		});
+	}
+
+	/**
+	 * @param callable $send sends one mail, through {@see e107::getEmail()} or sendemail(), and returns whether it was sent
+	 * @return string the mail as the mailer handed it to sendmail
+	 */
+	private function mailSentBy(callable $send)
+	{
+		$capture = tempnam(sys_get_temp_dir(), 'e107tests_pm_mail');
+		$script = $capture.'.sh';
+		file_put_contents($script, "cat > '".$capture."'\n");
+
+		$sendmail = array('mailer' => 'sendmail', 'sendmail' => '/bin/sh '.$script);
+		$overrides = isset($GLOBALS['EMAIL_OVERRIDES']) ? $GLOBALS['EMAIL_OVERRIDES'] : null;
+		$GLOBALS['EMAIL_OVERRIDES'] = $sendmail;
+		e107::setRegistry(self::MAILER, new e107Email($sendmail));
+
+		try
+		{
+			self::assertTrue($send());
+
+			return file_get_contents($capture);
+		}
+		finally
+		{
+			$GLOBALS['EMAIL_OVERRIDES'] = $overrides;
+			unlink($script);
+			unlink($capture);
+		}
+	}
+
+	/**
+	 * @param string $html the HTML part of a sent mail
+	 * @return void
+	 */
+	private function assertPrintsTheStoredNameAsText($html)
+	{
+		$mail = new DOMDocument();
+		$mail->loadHTML($html, LIBXML_NOERROR);
+
+		self::assertSame(0, $mail->getElementsByTagName('name-x')->length);
+		self::assertStringContainsString(self::storedName(), $mail->textContent);
+		self::assertStringContainsString(self::storedNameAsText(), $html);
+	}
+
+	/**
+	 * @param string $mime a message as sendmail is handed it
+	 * @return string its HTML part, decoded
+	 */
+	private function htmlPartOf($mime)
+	{
+		self::assertSame(1, preg_match('#^Content-Type: text/html;[^\n]*\n(?:Content-Transfer-Encoding: ([\w-]+)\r?\n)?\r?\n(.*?)\r?\n--#ms', $mime, $part), "No HTML part in:\n".$mime);
+
+		return $part[1] === 'quoted-printable' ? quoted_printable_decode($part[2]) : $part[2];
 	}
 
 	/**

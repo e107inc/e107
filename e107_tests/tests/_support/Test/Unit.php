@@ -41,6 +41,9 @@ class Unit extends \Codeception\Test\Unit
 	/** A child's php arguments that hold its output back, so the notices its boot prints send no headers and its session settings stay changeable. */
 	const BUFFERED = '-d output_buffering=On';
 
+	/** PHP for a child's seed that makes the main administrator, user 1, the current user. */
+	const AS_MAIN_ADMIN = "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
+
 	/** The names a Turkish locale goes by, for {@see Unit::withLocale()}. */
 	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
 

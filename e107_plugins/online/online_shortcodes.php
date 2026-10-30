@@ -59,7 +59,7 @@ class online_shortcodes extends e_shortcode
 	{
 		$uparams = array('id' => varset($this->currentUser['user_id']), 'name' => varset($this->currentUser['user_name']));
 		$link = e107::getUrl()->create('user/profile/view', $uparams);
-		return "<a href='".$link."'>".varset($this->currentUser['user_name'])."</a>";
+		return "<a href='".$link."'>".e107::getParser()->attributeValue(varset($this->currentUser['user_name']))."</a>";
 
 	// $uparams = array('id' => $this->currentUser['user_id'], 'name' => $this->currentUser['user_name']);
 	//	return "<a href='".e_BASE."user.php?id.".$this->currentUser['user_id']."'>".$this->currentUser['user_name']."</a>";
@@ -165,7 +165,7 @@ class online_shortcodes extends e_shortcode
 			{
 				$uparams = array('id' => $row['user_id'], 'name' => $row['user_name']);
 				$link = e107::getUrl()->create('user/profile/view', $uparams);
-				$ret = "<a href='".$link."'>".$row['user_name']."</a>";
+				$ret = "<a href='".$link."'>".e107::getParser()->attributeValue($row['user_name'])."</a>";
 			}
 
 
@@ -328,7 +328,7 @@ class online_shortcodes extends e_shortcode
 
 
 
-		return "<a href='".$link."'>".$this->currentMember['oname']."</a>";
+		return "<a href='".$link."'>".e107::getParser()->attributeValue($this->currentMember['oname'])."</a>";
 	}
 
 

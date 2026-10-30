@@ -248,6 +248,34 @@ class forum_view_shortcodesTest extends \Test\Unit
 		}
 	}
 
+	/** A member's display name stored with markup prints as text wherever a topic names the member. */
+	public function testAMembersNameStoredWithMarkupPrintsAsText()
+	{
+		require_once(e_PLUGIN . 'forum/forum_class.php');
+
+		$stored = $this->guestNameAsTyped();
+		$this->sc->forum = $this->make('e107forum', array('modArray' => array(array('user_id' => 3, 'user_name' => $stored))));
+		$this->sc->setScVar('postInfo', array(
+			'post_user'               => 1,
+			'user_name'               => $stored,
+			'thread_user'             => 3,
+			'thread_user_username'    => $stored,
+			'edit_name'               => $stored,
+			'post_edit_user'          => 3,
+			'user_join'               => time(),
+			'user_plugin_forum_posts' => 1,
+		));
+		$this->sc->setVars(array('thread_views' => 1, 'thread_total_replies' => 1, 'thread_user_username' => $stored, 'thread_lastuser' => 3, 'thread_lastuser_username' => $stored));
+
+		$this->assertGuestNamePrintedAsText($this->sc->sc_topic_author_name());
+		$this->assertGuestNamePrintedAsText($this->sc->sc_topic_lastpost_author());
+		$this->assertGuestNamePrintedAsText($this->sc->sc_poster());
+		$this->assertGuestNamePrintedAsText($this->sc->sc_lasteditby());
+		$this->assertGuestNamePrintedAsText($this->sc->sc_lasteditby('link'));
+		$this->assertGuestNamePrintedAsText($this->sc->sc_moderators());
+		$this->assertGuestNamePrintedAsText($this->sc->sc_usercombo());
+	}
+
 	/**
 	 * @param string $stored a guest's name as the columns hold it
 	 * @return string[] what each shortcode that names a guest prints, keyed by shortcode

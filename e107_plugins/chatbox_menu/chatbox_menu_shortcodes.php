@@ -123,7 +123,7 @@ class chatbox_menu_shortcodes extends e_shortcode
 
 			$userName = str_replace('Anonymous', LAN_ANONYMOUS, $userData['name']);
 
-			return '<a href="' . $userLink . '">' . $userName . '</a>';
+			return '<a href="' . $userLink . '">' . e107::getParser()->attributeValue($userName) . '</a>';
 		}
 
 		$userData = array(
@@ -135,7 +135,7 @@ class chatbox_menu_shortcodes extends e_shortcode
 
 		$userName = str_replace('Anonymous', LAN_ANONYMOUS, $this->var['user_name']);
 
-		return '<a href="' . $userLink . '">' . $userName . '</a>';
+		return '<a href="' . $userLink . '">' . e107::getParser()->attributeValue($userName) . '</a>';
 	}
 
 

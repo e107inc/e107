@@ -380,7 +380,7 @@ class forum_shortcodes extends e_shortcode
 		}
 
 		return str_replace("[x]", ($total_topics+$total_replies), LAN_FORUM_0031)." ($total_topics ".($total_topics == 1 ? LAN_FORUM_0032 : LAN_FORUM_0033).", $total_replies ".($total_replies == 1 ? LAN_FORUM_0034 : LAN_FORUM_0035).")
-		".(defined("e_TRACKING_DISABLED") ? "" : "<br />".$users." ".($users == 1 ? LAN_FORUM_0059 : LAN_FORUM_0060)." (".$member_users." ".($member_users == 1 ? LAN_FORUM_0061 : LAN_FORUM_0062).", ".$guest_users." ".($guest_users == 1 ? LAN_FORUM_0063 : LAN_FORUM_0064).")<br />".LAN_FORUM_0066." ".$total_members."<br />".LAN_FORUM_0065." <a href='".e_HTTP."user.php?id.".$nuser_id."'>".$nuser_name."</a>.\n");
+		".(defined("e_TRACKING_DISABLED") ? "" : "<br />".$users." ".($users == 1 ? LAN_FORUM_0059 : LAN_FORUM_0060)." (".$member_users." ".($member_users == 1 ? LAN_FORUM_0061 : LAN_FORUM_0062).", ".$guest_users." ".($guest_users == 1 ? LAN_FORUM_0063 : LAN_FORUM_0064).")<br />".LAN_FORUM_0066." ".$total_members."<br />".LAN_FORUM_0065." <a href='".e_HTTP."user.php?id.".$nuser_id."'>".e107::getParser()->attributeValue($nuser_name)."</a>.\n");
 	}
 
 
@@ -580,7 +580,7 @@ class forum_shortcodes extends e_shortcode
 		$url            = e107::url('forum', 'topic', $urlData)."?last=1#post-".$lastpost['post_id'];
 		$lastpost_userurl = e107::url('user/profile/view', array('name' => $this->var['user_name'], 'id' => $this->var['forum_lastpost_user']));
 //		$lastpost_username = empty($this->var['user_name']) ? e107::getParser()->toHTML($this->var['forum_lastpost_user_anon']) : "<a href='".e107::url('user/profile/view', array('name' => $this->var['user_name'], 'id' => $this->var['forum_lastpost_user']))."'>{$this->var['user_name']}</a>";
-		$lastpost_username = empty($this->var['user_name']) ? e107::getParser()->attributeValue($this->var['forum_lastpost_user_anon']) : "<a href='".$lastpost_userurl."'>{$this->var['user_name']}</a>";
+		$lastpost_username = empty($this->var['user_name']) ? e107::getParser()->attributeValue($this->var['forum_lastpost_user_anon']) : "<a href='".$lastpost_userurl."'>".e107::getParser()->attributeValue($this->var['user_name'])."</a>";
 
 
 		$format = !empty($parm['date-format']) ? $parm['date-format'] : 'relative';
@@ -593,7 +593,7 @@ class forum_shortcodes extends e_shortcode
 //		switch($mode)
 			{
 			    case "user":
-        			return $this->var['user_name'];
+        			return e107::getParser()->attributeValue($this->var['user_name']);
 
 				case "username":
 					return $lastpost_username;
@@ -629,17 +629,18 @@ class forum_shortcodes extends e_shortcode
 	{
 
 		$author_name = (!empty($this->var['user_name']) ? $this->var['user_name'] : varset($this->var['lastuser_anon']));
+		$author_html = e107::getParser()->attributeValue($author_name);
 
 		$datestamp = !empty($this->var['thread_lastpost']) ? $this->gen->convert_date($this->var['thread_lastpost'], 'forum') : '';
 
 
 		if(!empty($this->var['user_name']))
 		{
-			return $author_name.'<br />'.$datestamp;
+			return $author_html.'<br />'.$datestamp;
 		}
 
 //			return "<a href='".$e107->url->create('user/profile/view', array('id' => $thread['thread_lastuser'], 'name' => $sc->author_name))."'>{$sc->author_name}</a><br />".$sc->datestamp;
-		return isset($this->var['thread_lastuser']) ? "<a href='".e107::getUrl()->create('user/profile/view', array('id' => $this->var['thread_lastuser'], 'name' => $author_name))."'>{$author_name}</a><br />".$datestamp : '';
+		return isset($this->var['thread_lastuser']) ? "<a href='".e107::getUrl()->create('user/profile/view', array('id' => $this->var['thread_lastuser'], 'name' => $author_name))."'>{$author_html}</a><br />".$datestamp : '';
 //----		}
 	}
 

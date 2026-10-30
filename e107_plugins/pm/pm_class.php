@@ -594,7 +594,7 @@ class private_message
 				}
 				else
 				{
-					$ret .= LAN_PM_39.": {$u['user_name']} <br />";
+					$ret .= LAN_PM_39.": ".e107::getParser()->attributeValue($u['user_name'])." <br />";
 					e107::getMessage()->addDebug($sql->getLastErrorText());
 				}
 			}
@@ -634,7 +634,7 @@ class private_message
 					$vars['pm_sent'] = $timestamp;
 					$this->pm_send_notify($vars['to_info']['user_id'], $vars, $pmid, count($a_list));
 				}
-				$ret .= LAN_PM_40.": {$vars['to_info']['user_name']}<br />";
+				$ret .= LAN_PM_40.": ".e107::getParser()->attributeValue($vars['to_info']['user_name'])."<br />";
 			}
 		}
 		return $ret;
@@ -793,7 +793,7 @@ class private_message
 		$data['PM_ATTACHMENTS'] = intval($attach_count);
 		$data['PM_DATE']        = e107::getParser()->toDate($pmInfo['pm_sent'], 'long');
 		$data['SITENAME']       = SITENAME;
-		$data['USERNAME']       = $senderName;
+		$data['USERNAME']       = $this->textForTheMail($senderName);
 		$data['PM_URL']         = $url;// e107::url('pm','index', null, array('mode'=>'full')).'?show.'.$pmid;
 		$data['PM_BUTTON']      = "<a class='btn btn-primary' href='".$url."'>".LAN_PM_113."</a>";// e107::url('pm','index', null, array('mode'=>'full')).'?show.'.$pmid;
 
@@ -831,10 +831,10 @@ class private_message
 
 		$pmlink = e107::url('pm','index', null, array('mode'=>'full')).'?show.'.$pmInfo['pm_id'];
 
-		$txt = str_replace("{UNAME}", $pmInfo['sent_name'], LAN_PM_107)." ".date('l F dS Y h:i:s A')."\n\n";
-		$txt .= LAN_PM_108." ".date('l F dS Y h:i:s A', $pmInfo['pm_sent'])."\n";
-		$txt .= LAN_PM_103." ".$pmInfo['pm_subject']."\n";
-		$txt .= LAN_PM_105."\n".$pmlink."\n";
+		$txt = str_replace("{UNAME}", $this->textForTheMail($pmInfo['sent_name']), LAN_PM_107)." ".date('l F dS Y h:i:s A')."<br />\n<br />\n";
+		$txt .= LAN_PM_108." ".date('l F dS Y h:i:s A', $pmInfo['pm_sent'])."<br />\n";
+		$txt .= LAN_PM_103." ".$this->textForTheMail($pmInfo['pm_subject'])."<br />\n";
+		$txt .= LAN_PM_105."<br />\n<a href='".$pmlink."'>".$pmlink."</a><br />\n";
 
 		if(sendemail($pmInfo['from_email'], $subject, $txt, $pmInfo['from_name']))
 		{
@@ -842,6 +842,17 @@ class private_message
 		}
 
 		return false;
+	}
+
+	/**
+	 * A stored value as text in a body {@see e107Email} sends as HTML, where it arrives encoded once.
+	 *
+	 * @param string $value
+	 * @return string
+	 */
+	private function textForTheMail($value)
+	{
+		return htmlspecialchars(e107::getParser()->attributeValue($value), ENT_QUOTES, 'UTF-8');
 	}
 
 
@@ -916,7 +927,7 @@ class private_message
 						'pm_block_datestamp' => time()
 					))->execute() !== false)
 				{
-					return str_replace('{UNAME}', $uinfo['user_name'], LAN_PM_47);
+					return str_replace('{UNAME}', e107::getParser()->attributeValue($uinfo['user_name']), LAN_PM_47);
 				}
 				else
 				{
@@ -925,7 +936,7 @@ class private_message
 			}
 			else
 			{
-				return str_replace('{UNAME}', $uinfo['user_name'], LAN_PM_49);
+				return str_replace('{UNAME}', e107::getParser()->attributeValue($uinfo['user_name']), LAN_PM_49);
 			}
 		}
 		else
@@ -959,7 +970,7 @@ class private_message
 				if($sql->createQueryBuilder()->delete('private_msg_block')
 					->where('pm_block_id', (int) $row['pm_block_id'])->execute())
 				{
-					return str_replace('{UNAME}', $uinfo['user_name'], LAN_PM_44);
+					return str_replace('{UNAME}', e107::getParser()->attributeValue($uinfo['user_name']), LAN_PM_44);
 				}
 				else
 				{
@@ -968,7 +979,7 @@ class private_message
 			}
 			else
 			{
-				return str_replace('{UNAME}', $uinfo['user_name'], LAN_PM_46);
+				return str_replace('{UNAME}', e107::getParser()->attributeValue($uinfo['user_name']), LAN_PM_46);
 			}
 		}
 		else

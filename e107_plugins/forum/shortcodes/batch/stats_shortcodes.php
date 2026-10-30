@@ -126,7 +126,7 @@ class plugin_forum_stats_shortcodes extends e_shortcode
 		{
 			$params = array('id' => $this->var['user_id'], 'name' => $this->var['user_name']);
 
-			return "<a href='".e107::getUrl()->create('user/profile/view', $params)."'>".$this->var['user_name']."</a>";
+			return "<a href='".e107::getUrl()->create('user/profile/view', $params)."'>".e107::getParser()->attributeValue($this->var['user_name'])."</a>";
 		}
 
 		$tmp = explode(chr(1), (string) varset($this->var['thread_anon']));
@@ -138,7 +138,7 @@ class plugin_forum_stats_shortcodes extends e_shortcode
 
 	public function sc_user_name()
 	{
-		return varset($this->var['user_name']);
+		return e107::getParser()->attributeValue(varset($this->var['user_name']));
 	}
 
 	public function sc_user_url()

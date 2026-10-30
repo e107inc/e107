@@ -514,7 +514,7 @@ class user_dashboard // plugin-folder + '_url'
 		{
 			return LAN_GUEST;
 		}
-		return $val;
+		return e107::getParser()->attributeValue($val);
 	}
 
 	

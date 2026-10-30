@@ -10,11 +10,14 @@
 /**
  * The most active topics section of top.php.
  *
+ * top.php's lists of active threads and top commenters link each member to a profile by id alone, and print the name as text.
+ *
  * @see https://github.com/e107inc/e107/issues/6939
  */
 class topPageTest extends \Test\Unit
 {
 	use \Test\ForumRows;
+	use \Test\MemberRows;
 
 	protected function _before()
 	{
@@ -24,6 +27,7 @@ class topPageTest extends \Test\Unit
 	protected function _after()
 	{
 		$this->dropForumRows();
+		$this->dropMemberRows();
 	}
 
 	public function testThePageLinksCountOnlyTheThreadsTheVisitorMayRead()
@@ -33,5 +37,30 @@ class topPageTest extends \Test\Unit
 		$page = $this->renderInBootedCli('top.php', '', '', array('e_QUERY' => '0.active.forum.1'));
 
 		$this->assertActiveTopicsPagedOverTwoThreads($page);
+	}
+
+	public function testTheActiveThreadsLinkTheirStarterAndLastPosterByIdAndPrintANameAsText()
+	{
+		$id = $this->haveMemberNamed(self::storedName(), 'e107tests_top_poster');
+		$forumId = $this->haveForum('e107tests top forum', $this->haveForum('e107tests top category'));
+		$this->haveForumThread('e107tests active thread', $forumId, $id);
+
+		$page = $this->renderInBootedCli('top.php', '', '', array('e_QUERY' => '0.active'));
+
+		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
+		self::assertStringNotContainsString('<name-x', $page);
+		self::assertSame(2, substr_count($page, "href='".e107::getUrl()->create('user/profile/view', array('id' => $id))."'>".self::storedNameAsText().'</a>'), $page);
+	}
+
+	public function testTheTopCommentersLinkToAProfileByIdAndPrintANameAsText()
+	{
+		$id = $this->haveMemberNamed(self::storedName(), 'e107tests_top_commenter');
+		e107::getDb()->createQueryBuilder()->update('user')->set('user_comments', 999999)->where('user_id', $id)->execute();
+
+		$page = $this->renderInBootedCli('top.php', '', '', array('e_QUERY' => '0.top.comment'));
+
+		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
+		self::assertStringNotContainsString('<name-x', $page);
+		self::assertStringContainsString("href='".e107::getUrl()->create('user/profile/view', array('id' => $id))."'>".self::storedNameAsText().'</a>', $page);
 	}
 }

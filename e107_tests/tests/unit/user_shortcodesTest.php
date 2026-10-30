@@ -14,6 +14,7 @@
 
 class user_shortcodesTest extends \Test\Unit
 {
+	use \Test\MemberRows;
 
 	/** @var user_shortcodes */
 	private $sc;
@@ -128,6 +129,19 @@ class user_shortcodesTest extends \Test\Unit
 	{
 		$this->tableCounts = $counts;
 		$this->installStubDb();
+	}
+
+	/**
+	 * Members for the jump links, with the URL machinery built against the real handlers before the stub db stands in for them.
+	 *
+	 * @param array $rows user_id => user_name, none of them banned
+	 */
+	private function haveJumpMembers(array $rows)
+	{
+		e107::getUrl()->create('user/profile/view', array('id' => 1, 'name' => 'warm'));
+
+		$this->haveUsers($rows);
+		$GLOBALS['full_perms'] = true;
 	}
 
 	/**
@@ -319,12 +333,7 @@ class user_shortcodesTest extends \Test\Unit
 	 */
 	public function testUserJumpLinkIsCachedPerMemberNotPerRequest()
 	{
-		// Build the URL machinery against the real handlers, before the stub db
-		// is standing in for them.
-		e107::getUrl()->create('user/profile/view', array('id' => 1, 'name' => 'warm'));
-
-		$this->haveUsers(array(90101 => 'alpha', 90102 => 'bravo', 90103 => 'charlie'));
-		$GLOBALS['full_perms'] = true;
+		$this->haveJumpMembers(array(90101 => 'alpha', 90102 => 'bravo', 90103 => 'charlie'));
 
 		$this->sc->setVars(array('user_id' => 90101));
 		$first = $this->sc->sc_user_jump_link('next');
@@ -344,10 +353,7 @@ class user_shortcodesTest extends \Test\Unit
 	 */
 	public function testUserJumpLinkLooksBackwardsFromTheRightMember()
 	{
-		e107::getUrl()->create('user/profile/view', array('id' => 1, 'name' => 'warm'));
-
-		$this->haveUsers(array(90101 => 'alpha', 90102 => 'bravo', 90103 => 'charlie'));
-		$GLOBALS['full_perms'] = true;
+		$this->haveJumpMembers(array(90101 => 'alpha', 90102 => 'bravo', 90103 => 'charlie'));
 
 		$this->sc->setVars(array('user_id' => 90103));
 		$this->assertStringContainsString('title="bravo"', $this->sc->sc_user_jump_link('prev'),
@@ -356,6 +362,31 @@ class user_shortcodesTest extends \Test\Unit
 		$this->sc->setVars(array('user_id' => 90101));
 		$this->assertSame('&nbsp;', $this->sc->sc_user_jump_link('prev'),
 			'nobody comes before alpha');
+	}
+
+	/** A display name or real name stored with markup prints as text in the profile, the member list and the jump links. */
+	public function testAStoredMarkupNameIsPrintedAsText()
+	{
+		$name = self::storedName();
+		$this->haveJumpMembers(array(90101 => $name, 90102 => 'bravo', 90103 => $name));
+
+		$this->sc->setVars(array('user_id' => 90101, 'user_name' => $name, 'user_login' => $name));
+		$printed = array(
+			$this->sc->sc_user_name(),
+			$this->sc->sc_user_name_link(),
+			$this->sc->sc_user_realname(),
+		);
+
+		$this->sc->setVars(array('user_id' => 90102));
+		$printed[] = $this->sc->sc_user_jump_link('prev');
+		$printed[] = $this->sc->sc_user_jump_link('next');
+		$printed[] = $this->sc->sc_user_jump_link('next|title=1');
+
+		foreach($printed as $html)
+		{
+			$this->assertStringNotContainsString('<name-x>', $html);
+			$this->assertStringContainsString(self::storedNameAsText(), $html);
+		}
 	}
 }
 

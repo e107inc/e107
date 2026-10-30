@@ -648,7 +648,7 @@ class private_msg_form_ui extends e_admin_form_ui
 			$pmData = $this->getController()->getListModel()->getData();
 		}
 
-		return $pmData['fromuser'];
+		return e107::getParser()->attributeValue($pmData['fromuser']);
 	}
 }		
 		

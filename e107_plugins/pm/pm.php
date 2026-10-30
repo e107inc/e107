@@ -621,7 +621,7 @@
 							->where('pm_block_to', $to_info['user_id'])
 							->execute())
 						{
-							return LAN_PM_18 . $to_info['user_name'];
+							return LAN_PM_18 . e107::getParser()->attributeValue($to_info['user_name']);
 						}
 					}
 				}

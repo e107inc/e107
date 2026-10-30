@@ -2026,6 +2026,12 @@ class e_form
 			return $opt;
 		}
 
+		$tp = $this->tp;
+		array_walk_recursive($opt, function (&$userName) use ($tp)
+		{
+			$userName = $tp->attributeValue($userName);
+		});
+
 		return $this->select($name,$opt,$val,$options, varset($options['default'],null));
 
 	}
@@ -6511,11 +6517,11 @@ var_dump($select_options);*/
 							'data-modal-caption' => "User #$id : " . html_entity_decode($ttl, ENT_QUOTES, 'UTF-8'),
 							'href'               => $link,
 							'title'              => LAN_EFORM_011
-						]) . '>' . $ttl . '</a>';
+						]) . '>' . $this->tp->attributeValue($ttl) . '</a>';
 				}
 				else
 				{
-					$value = $ttl;
+					$value = $this->tp->attributeValue($ttl);
 				}
 
 				// Inline Editing.
@@ -6542,7 +6548,7 @@ var_dump($select_options);*/
 							'data-value' => $id,
 							'data-url'   => e_SELF . "?mode=$mode&action=inline&id=$row_id&ajax_used=1",
 							'href'       => '#'
-						]) . ">" . $ttl . '</a>';
+						]) . ">" . $this->tp->attributeValue($ttl) . '</a>';
 				}
 
 			break;

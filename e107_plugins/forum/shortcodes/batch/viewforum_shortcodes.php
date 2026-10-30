@@ -250,7 +250,7 @@
 				{
 					foreach($usersOrUserClassId as $user)
 					{
-						$userList[] = "<a href='" . e107::getUrl()->create('user/profile/view', $user) . "'>" . $user['user_name'] . "</a>";
+						$userList[] = "<a href='" . e107::getUrl()->create('user/profile/view', $user) . "'>" . e107::getParser()->attributeValue($user['user_name']) . "</a>";
 					}
 
 					$viewable = implode(', ', $userList);;
@@ -545,7 +545,7 @@
 							$lp_name = $this->var['forum_lastpost_user_anon'];
 						}
 				--*/
-				$lp_name = ($this->var['user_name']) ? "<a href='" . e107::getUrl()->create('user/profile/view', array('id' => $this->var['forum_lastpost_user'], 'name' => $this->var['user_name'])) . "'>{$this->var['user_name']}</a>" : e107::getParser()->attributeValue($this->var['forum_lastpost_user_anon']);
+				$lp_name = ($this->var['user_name']) ? "<a href='" . e107::getUrl()->create('user/profile/view', array('id' => $this->var['forum_lastpost_user'], 'name' => $this->var['user_name'])) . "'>" . e107::getParser()->attributeValue($this->var['user_name']) . "</a>" : e107::getParser()->attributeValue($this->var['forum_lastpost_user_anon']);
 				/*----
 						$tVars['SUB_LASTPOST'] = $lp_date.'<br />'.$lp_name.' '.$lp_thread;
 
@@ -657,11 +657,10 @@
 				$LASTPOST = $LASTPOSTUSER = LAN_FORUM_1015;
 				if($this->var['lastpost_username'])
 				{
-					// XXX hopefully & is not allowed in user name - it would break parsing of url parameters, change to array if something wrong happens
-					$url = e107::getUrl()->create('user/profile/view', "name={$this->var['lastpost_username']}&id={$this->var['thread_lastuser']}");
+					$url = e107::getUrl()->create('user/profile/view', array('id' => $this->var['thread_lastuser'], 'name' => $this->var['lastpost_username']));
 //----			$tVars['LASTPOST'] = "<a href='{$url}'>".$this->var['lastpost_username']."</a>";
 //----			$tVars['LASTPOSTUSER'] = "<a href='{$url}'>".$this->var['lastpost_username']."</a>";
-					$LASTPOST = $LASTPOSTUSER = "<a href='{$url}'>" . $this->var['lastpost_username'] . "</a>";
+					$LASTPOST = $LASTPOSTUSER = "<a href='{$url}'>" . e107::getParser()->attributeValue($this->var['lastpost_username']) . "</a>";
 				}
 				/*--
 						else
@@ -688,7 +687,7 @@
 				$LASTPOST .= '<br />' . $this->gen->convert_date($this->var['thread_lastpost'], 'forum');
 
 //----		$tVars['LASTPOSTUSER'] = $this->var['lastpost_username']; // $lastpost_name;
-				$LASTPOSTUSER = $this->var['lastpost_username'];
+				$LASTPOSTUSER = e107::getParser()->attributeValue($this->var['lastpost_username']);
 
 //----- ???????
 				$temp['thread_sef'] = eHelper::title2sef($this->var['thread_name'], 'dashl');
@@ -1130,7 +1129,7 @@
 			--*/
 //		else
 //		{
-			return (($this->var['user_name']) ? "<a href='" . e107::getUrl()->create('user/profile/view', array('id' => $this->var['thread_user'], 'name' => $this->var['user_name'])) . "'>" . $this->var['user_name'] . "</a>" : (($this->var['thread_user_anon']) ? e107::getParser()->attributeValue($this->var['thread_user_anon']) : LAN_FORUM_1015));
+			return (($this->var['user_name']) ? "<a href='" . e107::getUrl()->create('user/profile/view', array('id' => $this->var['thread_user'], 'name' => $this->var['user_name'])) . "'>" . e107::getParser()->attributeValue($this->var['user_name']) . "</a>" : (($this->var['thread_user_anon']) ? e107::getParser()->attributeValue($this->var['thread_user_anon']) : LAN_FORUM_1015));
 //		}
 //	}
 		}

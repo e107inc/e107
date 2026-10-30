@@ -147,7 +147,7 @@ class cpage_shortcodes extends e_shortcode
 			// currently this field used as Real Name, no matter what the db name says
 			if(!empty($this->var['user_login']) && !isset($parms['user']))
 			{
-				$author = $this->var['user_login'];
+				$author = e107::getParser()->attributeValue($this->var['user_login']);
 			}
 			elseif(!empty($this->var['user_name']))
 			{

@@ -33,6 +33,7 @@
  */
 class online_shortcodesTest extends \Test\Unit
 {
+	use \Test\MemberRows;
 
 	/** @var online_shortcodes */
 	protected $sc;
@@ -126,5 +127,31 @@ class online_shortcodesTest extends \Test\Unit
 		);
 
 		$this->assertSame('admin', $this->sc->sc_online_member_page());
+	}
+
+	/** A display name stored with markup prints as text in the online list, the last-seen list and the newest member. */
+	public function testAStoredMarkupNameIsPrintedAsText()
+	{
+		$this->sc->currentMember = array('oid' => 1, 'oname' => self::TEXT_PAYLOAD, 'page' => 'news', 'pinfo' => '/news.php');
+		$this->sc->currentUser = array('user_id' => 1, 'user_name' => self::TEXT_PAYLOAD);
+
+		$this->haveMemberNamed(self::TEXT_PAYLOAD, 'e107tests_online_newest', time() + 86400);
+		e107::getCache()->clear('online_menu_member_newest');
+
+		try
+		{
+			$printed = array($this->sc->sc_online_member_user(), $this->sc->sc_lastseen_userlink(), $this->sc->sc_online_member_newest());
+		}
+		finally
+		{
+			$this->dropMemberRows();
+			e107::getCache()->clear('online_menu_member_newest');
+		}
+
+		foreach($printed as $actual)
+		{
+			$this->assertStringNotContainsString('ENCXSSC<img', $actual);
+			$this->assertStringContainsString('>'.self::TEXT_PAYLOAD_ENCODED.'</a>', $actual);
+		}
 	}
 }
