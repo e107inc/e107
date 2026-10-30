@@ -412,6 +412,7 @@ function showmodoptions()
 	global $thread, $postInfo;
 
 	$e107 = e107::getInstance();
+	$tp = e107::getParser();
 //---- Orphan  $forum_id????
 	$forum_id = $thread->threadInfo['forum_id'];
 	if ($postInfo['thread_start'])
@@ -437,7 +438,7 @@ function showmodoptions()
 	$ret .= "
 		<div>
 		<a class='e-tip' href='" . $editURL."' title=\"".LAN_EDIT."\">" . IMAGE_admin_edit . "</a>
-		<input type='image' " . IMAGE_admin_delete . " name='delete{$type}_{$delId}' value='thread_action' alt='".LAN_DELETE."' onclick=\"return confirm_('{$type}', {$postInfo['post_forum']}, {$postInfo['post_thread']}, '{$postInfo['user_name']}')\" />
+		<input type='image' " . IMAGE_admin_delete . " name='delete{$type}_{$delId}' value='thread_action' alt='".LAN_DELETE."' onclick=\"return confirm_('{$type}', {$postInfo['post_forum']}, {$postInfo['post_thread']}, " . $tp->attributeValue($tp->toJsString(html_entity_decode((string) $postInfo['user_name'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))) . ")\" />
 		<input type='hidden' name='mod' value='1'/>
 		";
 	if ($type == 'Thread')
