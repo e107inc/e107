@@ -481,21 +481,12 @@ class TemplateShapeCest
 	 */
 	private function extendedStructRow($name, $text, $type, $parent)
 	{
-		return array(
-			'user_extended_struct_name'       => $name,
-			'user_extended_struct_text'       => $text,
-			'user_extended_struct_type'       => $type,
-			'user_extended_struct_parms'      => '',
-			'user_extended_struct_values'     => '',
-			'user_extended_struct_default'    => '',
-			'user_extended_struct_read'       => 0,
-			'user_extended_struct_write'      => 0,
-			'user_extended_struct_required'   => 0,
-			'user_extended_struct_signup'     => 0,
-			'user_extended_struct_applicable' => 0,
-			'user_extended_struct_order'      => 1,
-			'user_extended_struct_parent'     => $parent,
-		);
+		return \Test\Rows::userExtendedStruct(array(
+			'user_extended_struct_name'   => $name,
+			'user_extended_struct_text'   => $text,
+			'user_extended_struct_type'   => $type,
+			'user_extended_struct_parent' => $parent,
+		));
 	}
 
 	/**
