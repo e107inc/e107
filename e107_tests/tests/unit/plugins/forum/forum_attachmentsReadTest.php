@@ -60,6 +60,23 @@ class forum_attachmentsReadTest extends \Test\Unit
 		$this->assertFalse($attachment->mayRead(array(e_UC_PUBLIC, e_UC_GUEST)));
 	}
 
+	public function testAForumBelowACategoryMovedIntoAHiddenOneIsHiddenToo()
+	{
+		$hidden = $this->haveForum('uc probe hidden category', 0, -e_UC_GUEST);
+		$moved = $this->haveForum('uc probe moved category', $hidden, e_UC_PUBLIC);
+		$forum = $this->haveForum('uc probe forum below it', $moved, e_UC_PUBLIC);
+
+		$readable = function ($classes, $column = 'forum_class')
+		{
+			return array_map('intval', array_column(forum_attachments::readableForumRows($classes, $column), 'forum_id'));
+		};
+
+		$this->assertNotContains((int) $forum, $readable(array(e_UC_PUBLIC, e_UC_GUEST)), 'A forum grants nothing a category above it withholds, however far above.');
+		$this->assertNotContains((int) $forum, $readable(array(e_UC_PUBLIC, e_UC_GUEST), 'forum_postclass'));
+		$this->assertContains((int) $forum, $readable(array(e_UC_PUBLIC, e_UC_MEMBER)));
+		$this->assertContains((int) $forum, $readable(array(e_UC_PUBLIC, e_UC_MEMBER), 'forum_postclass'));
+	}
+
 	/**
 	 * @param int $class the forum's forum_class
 	 * @param int $categoryClass the forum_class of the category it sits in
