@@ -11,6 +11,8 @@
 	{
 		use \Test\AdminLogRows;
 
+		const SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
 		const RAW_XML = '<?xml version="1.0" encoding="UTF-8"?>
 				<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
 				 <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UC7vv3cBq14FRXajteZt6FEg"/>
@@ -335,6 +337,72 @@
 			$this->assertStringNotContainsString($incorrect, $ret);
 			$this->assertStringContainsString($correct, $ret);
 
+		}
+
+		public function testAnImportLeavesTheSiteSecretAlone()
+		{
+			$package = array('prefs' => array('core' => array(
+				array('@attributes' => array('name' => 'token_secret'), '@value' => self::SECRET),
+				array('@attributes' => array('name' => 'sitename'), '@value' => 'Packaged'),
+			)));
+
+			self::assertSame(array('sitename' => 'Packaged'), (new xmlClass())->e107ImportPrefs($package));
+		}
+
+		/**
+		 * @dataProvider secretPrefs
+		 * @param string $name a core preference that holds a secret
+		 * @param string $secret what the site keeps in it
+		 */
+		public function testAPackageLeavesTheSitesSecretsOut($name, $secret)
+		{
+			$ret = $this->packageWith(array($name => $secret));
+
+			self::assertStringNotContainsString($secret, $ret);
+		}
+
+		/**
+		 * @return array the site secret, the SMTP password and the bounce mailbox password
+		 */
+		public function secretPrefs()
+		{
+			return array(
+				'the site secret'              => array('token_secret', self::SECRET),
+				'the SMTP password'            => array('smtp_password', 'smtp-probe-password'),
+				'the bounce mailbox password'  => array('mail_bounce_pass', 'bounce-probe-password'),
+			);
+		}
+
+		public function testAPackageLeavesOutAnEmptyPreferenceTheDefaultsDoNotName()
+		{
+			$ret = $this->packageWith(array('xml_probe_empty' => array()));
+
+			self::assertStringNotContainsString('xml_probe_empty', $ret);
+		}
+
+		/**
+		 * @param array $prefs core preferences the site holds while it exports
+		 * @return string the package, as e107Export() returns it
+		 */
+		private function packageWith(array $prefs)
+		{
+			$restore = $this->withCorePrefs($prefs);
+
+			try
+			{
+				$xml = new xmlClass();
+				$xml->modifiedPrefsOnly = true;
+
+				$ret = $xml->e107Export(array('core'), null, null, null, array('return' => true));
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertStringContainsString('<core name=', $ret, 'The package carries no core preference, so nothing below can be trusted.');
+
+			return $ret;
 		}
 
 		/**
