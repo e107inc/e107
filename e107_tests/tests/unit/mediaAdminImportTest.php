@@ -21,6 +21,9 @@ class mediaAdminImportTest extends \Test\Unit
 	/** @var string PHP expression of what a staged text file holds */
 	const TEXT = "'media import test'";
 
+	/** @var string markup an XML sidecar's author attributes can hold, which have no quotes */
+	const SIDECAR_MARKUP = '<img src=x onerror=mediaSidecarXss()>';
+
 	/** @var string a name no other test or earlier run uses */
 	private $name;
 
@@ -317,6 +320,23 @@ class mediaAdminImportTest extends \Test\Unit
 
 		self::assertSame(array(true), $found, "a file the item's address does not name was removed:\n".$page);
 		self::assertSame(array('error'), $this->messageTypes($page, ': '.$name), "the page did not say the file could not be resized:\n".$page);
+	}
+
+	public function testTheImportListPrintsWhatASidecarSaysAsText()
+	{
+		$image = $this->expression('e_IMPORT', $this->named('png'));
+		$sidecar = $this->expression('e_IMPORT', $this->named('xml'));
+		$xml = "<?xml version='1.0' encoding='utf-8'?>\n<e107Media><item>"
+			.'<author name="'.self::SIDECAR_MARKUP.'" email="'.self::SIDECAR_MARKUP.'" /><title>media import test</title>'
+			.'<description>It&apos;s </textarea>'.self::SIDECAR_MARKUP."</description></item></e107Media>\n";
+
+		list($page) = $this->runPage('import', $this->staging($image, "base64_decode('".base64_encode($this->image('png'))."')").$this->staging($sidecar, var_export($xml, true)), array($image, $sidecar));
+		$text = htmlspecialchars(self::SIDECAR_MARKUP);
+
+		self::assertStringContainsString($this->named('png'), $page, "the import list never reached the staged file:\n".$page);
+		self::assertStringNotContainsString(self::SIDECAR_MARKUP, $page, "the sidecar's text reached the import list as markup:\n".$page);
+		self::assertStringContainsString("<a href='mailto:".$text."'>".$text.'</a><br />'.$text.'</td>', $page, "the sidecar's author has to read as the text it was:\n".$page);
+		self::assertStringContainsString("cols='50'>It&apos;s &lt;/textarea&gt;".$text.'</textarea>', $page, "the sidecar's description has to read as it did, its own entity included:\n".$page);
 	}
 
 	/**

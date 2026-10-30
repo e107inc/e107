@@ -3456,9 +3456,9 @@ class media_admin_ui extends e_admin_ui
 				<td class='center'>".$this->preview($f)."</td>			
 				<td><a class='e-dialog' href='".$large."'>".$f['fname']. '</a></td>
 				<td>' .$frm->text('batch_import_name['.$c.']', (!empty($_POST['batch_import_name'][$c]) ? $tp->filter($_POST['batch_import_name'][$c]) : $default['title']))."</td>
-				<td><textarea name='batch_import_diz[".$c."]' rows='3' cols='50'>". (!empty($_POST['batch_import_diz'][$c]) ? $tp->filter($_POST['batch_import_diz'][$c]) : $default['description'])."</textarea></td>
+				<td><textarea name='batch_import_diz[".$c."]' rows='3' cols='50'>". (!empty($_POST['batch_import_diz'][$c]) ? $tp->filter($_POST['batch_import_diz'][$c]) : $this->sidecarText($default['description']))."</textarea></td>
 			
-				<td><a href='mailto:".$default['authorEmail']."'>".$default['authorName']. '</a><br />' .$default['authorEmail']. '</td>
+				<td><a href='mailto:".$this->sidecarText($default['authorEmail'])."'>".$this->sidecarText($default['authorName']). '</a><br />' .$this->sidecarText($default['authorEmail']). '</td>
 				<td>' .$f['mime']. '</td>
 				<td>' .$f['fsize']. '</td>
 				<td>' .e107::getDateConvert()->convert_date($f['modified'])."</td>
@@ -3507,6 +3507,17 @@ class media_admin_ui extends e_admin_ui
 	}
 
 
+
+	/**
+	 * Encodes what an import file's XML sidecar says for the import list, leaving each entity HTML5 knows, &apos; among them, as the browser read it before.
+	 *
+	 * @param string $value
+	 * @return string
+	 */
+	private function sidecarText($value)
+	{
+		return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8', false);
+	}
 
 	// Check for matching XML file name and if found, return data from it during import. 
 	function getFileXml($imgFile)
