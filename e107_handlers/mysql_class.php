@@ -417,12 +417,6 @@ class e_db_mysql implements e_db
 			}
 			if(is_object($db_debug))
 			{
-				if(is_array($query))
-				{
-					$query['BIND'] = isset($query['BIND']) ? $query['BIND'] : null;
-					$query = "PREPARE: " . $query['PREPARE'] . "<br />BIND:" . print_a($query['BIND'], true);
-				}
-
 				$db_debug->Mark_Query($query, 'PDO', $sQryRes, $aTrace, $mytime, $pTable);
 			}
 		}

@@ -124,4 +124,78 @@
 			$this::assertStringContainsString('<pre>bb_b.php</pre>', $result);
 		}
 
+		/**
+		 * @dataProvider queriesCarryingMarkup
+		 * @param string $statement run with this object as the database's debugger
+		 * @param array $params bound to the statement
+		 * @param array $markup the panel's own markup, which stays markup
+		 */
+		public function testShow_SQL_DetailsPrintsEachQueryAsText($statement, array $params, array $markup)
+		{
+			$db = e107::getDb('e107_db_debugTest');
+			$debugger = new ReflectionProperty('e_db_pdo', 'dbg');
+			$debugger->setAccessible(true);
+			$debugger->setValue($db, $this->dbg);
+			$this->dbg->active(true);
+			$this->dbg->logTime('e107_db_debugTest');
+			$db->debugMode(true);
+
+			try
+			{
+				$db->execute($statement, $params);
+			}
+			finally
+			{
+				$db->debugMode(false);
+				$debugger->setValue($db, e107::getDebug());
+			}
+
+			$result = $this->dbg->Show_SQL_Details(true);
+
+			$this::assertStringNotContainsString('<b>probe</b>', $result);
+			$this::assertStringContainsString('&lt;b&gt;probe&lt;/b&gt;', $result);
+
+			foreach($markup as $expected)
+			{
+				$this::assertStringContainsString($expected, $result);
+			}
+		}
+
+		/**
+		 * @return array a statement, a prepared statement and a statement the server refuses, each carrying markup
+		 */
+		public function queriesCarryingMarkup()
+		{
+			return array(
+				'a statement'                    => array("SELECT '<b>probe</b>' AS probe", array(), array('Good Queries')),
+				'a prepared statement'           => array("SELECT '<b>probe</b>' AS probe, :n AS n", array('n' => 1), array('Good Queries', 'BIND:<pre')),
+				'a statement the server refuses' => array('SELECT <b>probe</b>', array(), array('Query Errors!')),
+			);
+		}
+
+		public function testShow_SQL_DetailsPrintsTheServersErrorAsText()
+		{
+			$this->dbg->active(true);
+			$this->dbg->logTime('e107_db_debugTest');
+			$this->dbg->Mark_Query('SELECT <b>probe</b>', 'PDO', false, array(), 0.0, '');
+
+			$result = $this->dbg->Show_SQL_Details(true);
+
+			$this::assertStringContainsString('Error in query:', $result);
+			$this::assertStringNotContainsString('<b>probe</b>', $result);
+			$this::assertStringContainsString('near &#039;&lt;b&gt;probe&lt;/b&gt;&#039;', $result);
+		}
+
+		public function testShow_SQL_DetailsPrintsEachStatementAsItWasSent()
+		{
+			$this->dbg->active(true);
+			$this->dbg->logTime('e107_db_debugTest');
+			$this->dbg->Mark_Query("UPDATE probe SET quote = '&#039;', broken = '\xC3('", 'PDO', true, array(), 0.0, '');
+
+			$result = $this->dbg->Show_SQL_Details(true);
+
+			$this::assertStringContainsString('quote = &#039;&amp;#039;&#039;', $result);
+			$this::assertStringContainsString("broken = &#039;\xEF\xBF\xBD(&#039;", $result);
+		}
+
 	}
