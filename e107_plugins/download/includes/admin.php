@@ -2444,26 +2444,36 @@ $columnInfo = array(
 
 
 
+		/**
+		 * Moves an upload into the downloads folder or the legacy download image folders, or a folder inside one of them.
+		 *
+		 * @param string $oldname a file in the upload folder
+		 * @param string $newname where it goes
+		 * @return bool whether the file is now at $newname
+		 */
 		function move_file($oldname,$newname)
 		{
 		
 			$mes = e107::getMessage();
+			$directory = dirname($newname);
+			$held = e107::getFile()->resolveSendRoot($directory, array(e_DOWNLOAD, e_FILE.'downloadthumbs/', e_FILE.'downloadimages/')) !== false;
 			
-			if (file_exists($newname))
+			if ($held && file_exists($newname))
 		    {
 		    	return TRUE;
 		    }
-		
-			if (!file_exists($oldname) || is_dir($oldname))
+
+			$upload = e107::getFile()->resolveSendPath($oldname, array(e_UPLOAD));
+
+			if ($upload === false || is_dir($upload))
 			{
 				$mes->addError(DOWLAN_68 . " : ".$oldname);
 		        return FALSE;
 			}
 		
-			$directory = dirname($newname);
-			if (is_writable($directory))
+			if ($held && is_writable($directory))
 			{
-		         if (!rename($oldname,$newname))
+		         if (!rename($upload,$newname))
 		         {
 		            $mes->addError(DOWLAN_152." ".$oldname ." -> ".$newname);
 		            return FALSE;
