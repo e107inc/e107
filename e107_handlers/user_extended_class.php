@@ -1476,7 +1476,10 @@ class e107_user_extended
 					break;
 
 			case EUF_RICHTEXTAREA : // rich textarea (using WYSIWYG editor)
-					return e107::getForm()->bbarea($fname, $curval);
+					$frm = e107::getForm();
+					$richText = $frm->richTextValue($curval);
+
+					return $frm->bbarea($fname, ($richText === null) ? $curval : $richText);
 
 			case EUF_DATE : //date
 
