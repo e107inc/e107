@@ -594,12 +594,12 @@ $columnInfo = array(
             if($deleted_check)
             {
                 $sql = e107::getDb('mmcleanup');
-                if(strpos($deleted_data['download_url'], '{e_MEDIA_') === 0 && $sql->delete('core_media', "media_url='{$deleted_data['download_url']}'"))
+                if(strpos($deleted_data['download_url'], '{e_MEDIA_') === 0 && $sql->delete('core_media', "media_url='".$sql->escape($deleted_data['download_url'])."'"))
                 {
                     $this->deleteMediaFile($deleted_data['download_url']);
                     e107::getMessage()->addSuccess('Associated media record successfully erased');
                 }
-                if(strpos($deleted_data['download_image'], '{e_MEDIA_') === 0 && $sql->delete('core_media', "media_url='{$deleted_data['download_image']}'"))
+                if(strpos($deleted_data['download_image'], '{e_MEDIA_') === 0 && $sql->delete('core_media', "media_url='".$sql->escape($deleted_data['download_image'])."'"))
                 {
                     e107::getMessage()->addSuccess('Associated media image successfully erased');
                     $this->deleteMediaFile($deleted_data['download_image']);
@@ -1800,7 +1800,7 @@ $columnInfo = array(
 	
 	      if (!$filesize)
 	      {
-	         if ($sql->select("upload", "upload_filesize", "upload_file='{$dlInfo['download_url']}'"))
+	         if ($sql->select("upload", "upload_filesize", "upload_file='".$sql->escape($dlInfo['download_url'])."'"))
 	         {
 	            $row = $sql->fetch();
 	            $filesize = $row['upload_filesize'];
