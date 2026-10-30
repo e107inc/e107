@@ -88,7 +88,7 @@
 				$ret_cause = 1;
 			}
 
-			if(!check_class($fkeyRead, $udata['user_class']))
+			if(!check_class($fkeyRead, $udata['user_class']) || !check_class($fkeyRead))
 			{
 				$ret_cause = 2;
 			}
