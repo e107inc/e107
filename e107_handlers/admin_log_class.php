@@ -450,7 +450,7 @@ class e_admin_log
 	 *--------------------------------------
 	 *    Log user-related events
 	 * @param string $event_type
-	 * @param array|string $event_data is an array of data fields whose keys and values are logged (usually user data, but doesn't have to be - can add messages here)
+	 * @param array|string $event_data is an array of data fields whose keys and values are logged, less user_password and the email_password in user_prefs (usually user data, but doesn't have to be - can add messages here)
 	 * @param int $id user-id
 	 * @param string $u_name user-name
 	 *    both $id and $u_name are left blank except for admin edits and user login, where they specify the id and login name of the 'target' user
@@ -486,6 +486,23 @@ class e_admin_log
 		{
 			$backt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,4);
 			$event_data = $backt;
+		}
+
+		if(is_array($event_data))
+		{
+			unset($event_data['user_password']);
+
+			if(isset($event_data['user_prefs']))
+			{
+				$userPrefs = e107::unserialize($event_data['user_prefs']);
+				unset($event_data['user_prefs']);
+
+				if(is_array($userPrefs))
+				{
+					unset($userPrefs['email_password']);
+					$event_data['user_prefs'] = $userPrefs;
+				}
+			}
 		}
 
 
