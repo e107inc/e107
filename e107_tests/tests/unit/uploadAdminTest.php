@@ -37,6 +37,15 @@ class uploadAdminTest extends \Test\Unit
 
 	const FILE = 'uploadAdminTest.zip';
 
+	/** A file beside the upload folder, which an upload's stored name can climb to. */
+	const OUTSIDE = 'uploadAdminTestOutside.zip';
+
+	/** A second file beside the upload folder, for the preview image's name. */
+	const OUTSIDE_IMAGE = 'uploadAdminTestOutside.png';
+
+	/** A preview image in the upload folder. */
+	const IMAGE = 'uploadAdminTest.png';
+
 	/** @var int */
 	private $uploadId = 0;
 
@@ -67,11 +76,11 @@ class uploadAdminTest extends \Test\Unit
 		$db->createQueryBuilder()->delete('upload')->where('upload_id', $this->uploadId)->execute();
 		$db->createQueryBuilder()->delete('upload')->where('upload_name', self::TAKEN)->execute();
 
-		foreach($db->createQueryBuilder()->select('media_url')->from('core_media')->where('media_caption', 'uploadAdminTest')->fetchAll() as $imported)
+		foreach($db->createQueryBuilder()->select('media_url')->from('core_media')->whereLike('media_caption', 'uploadAdminTest%')->fetchAll() as $imported)
 		{
 			unlink(e107::getParser()->replaceConstants($imported['media_url']));
 		}
-		$db->createQueryBuilder()->delete('core_media')->where('media_caption', 'uploadAdminTest')->execute();
+		$db->createQueryBuilder()->delete('core_media')->whereLike('media_caption', 'uploadAdminTest%')->execute();
 
 		\Test\CoreTable::drop('admin_history');
 	}
@@ -111,13 +120,9 @@ class uploadAdminTest extends \Test\Unit
 	 */
 	public function testBatchAcceptHandsAnUploadToAnOwnerWithAHandler()
 	{
-		$this->writeOwner(self::HANDLED_OWNER, array(
-			'config' => array('table' => 'upload', 'url' => self::TAKEN.'-{ID}'),
-			'insert' => array('upload_name' => self::TAKEN, 'upload_file' => self::FILE, 'upload_description' => ''),
-		));
-		$this->storeOwner(self::HANDLED_OWNER);
+		$this->haveHandledOwner();
 
-		$page = $this->acceptFromTheList("e107::getConfig()->set('e_upload_list', array('".self::HANDLED_OWNER."' => '".self::HANDLED_OWNER."')); ");
+		$page = $this->acceptFromTheList($this->registeringTheHandledOwner());
 
 		$taken = e107::getDb()->createQueryBuilder()->select('upload_id')->from('upload')->where('upload_name', self::TAKEN)->fetchRow();
 
@@ -188,6 +193,58 @@ class uploadAdminTest extends \Test\Unit
 		$this->assertPreselected($page, self::OTHER_OWNER.'__7');
 	}
 
+	public function testDeletingAnUploadRemovesItsFile()
+	{
+		$page = $this->deleteFromTheList();
+
+		self::assertFileDoesNotExist(e_UPLOAD.self::FILE, "deleting an upload removes the file it stored:\n".$page);
+	}
+
+	public function testDeletingAnUploadNamedOutsideTheUploadFolderLeavesThoseFiles()
+	{
+		$this->storeNames('../'.self::OUTSIDE, '../'.self::OUTSIDE_IMAGE);
+
+		$page = $this->deleteFromTheList();
+
+		self::assertFileExists($this->besideUploads(self::OUTSIDE), "the upload's file name points outside the upload folder:\n".$page);
+		self::assertFileExists($this->besideUploads(self::OUTSIDE_IMAGE), "the upload's image name points outside the upload folder:\n".$page);
+	}
+
+	public function testAcceptingAnUploadNamedOutsideTheUploadFolderLeavesTheFileWhereItIs()
+	{
+		$this->haveHandledOwner();
+		$this->storeNames('../'.self::OUTSIDE, '../'.self::OUTSIDE_IMAGE);
+
+		$page = $this->acceptFromTheList($this->registeringTheHandledOwner());
+
+		self::assertFileExists($this->besideUploads(self::OUTSIDE), "accepting must not take in a file from outside the upload folder:\n".$page);
+		self::assertFileExists($this->besideUploads(self::OUTSIDE_IMAGE), "accepting must not take in an image from outside the upload folder:\n".$page);
+		self::assertSame(0, (int) $this->storedRow()['upload_active'], 'an upload whose file is not in the upload folder stays pending');
+	}
+
+	public function testAcceptingAnUploadWhosePreviewIsNamedOutsideTheUploadFolderLeavesThatImageWhereItIs()
+	{
+		$this->haveHandledOwner();
+		$this->storeNames(self::FILE, '../'.self::OUTSIDE_IMAGE);
+
+		$page = $this->acceptFromTheList($this->registeringTheHandledOwner());
+
+		self::assertFileExists($this->besideUploads(self::OUTSIDE_IMAGE), "accepting must not take in an image from outside the upload folder:\n".$page);
+		self::assertFileDoesNotExist(e_UPLOAD.self::FILE, "the upload's own file is taken in as before:\n".$page);
+	}
+
+	public function testAcceptingAnUploadTakesInItsPreviewFromTheUploadFolder()
+	{
+		$this->writeAppFile(e_UPLOAD.self::IMAGE, 'uploadAdminTest');
+		$this->haveHandledOwner();
+		$this->storeNames(self::FILE, self::IMAGE);
+
+		$page = $this->acceptFromTheList($this->registeringTheHandledOwner());
+
+		self::assertFileDoesNotExist(e_UPLOAD.self::IMAGE, "the preview in the upload folder is taken in:\n".$page);
+		self::assertSame(1, (int) $this->storedRow()['upload_active'], "an upload whose files are in the upload folder is accepted:\n".$page);
+	}
+
 	public function testTheListPrintsAnOwnerCarryingMarkupAsText()
 	{
 		$this->storeOwner(self::MARKUP_OWNER);
@@ -224,6 +281,69 @@ class uploadAdminTest extends \Test\Unit
 			->where('upload_id', $this->uploadId)->execute();
 
 		self::assertNotEmpty($changed, 'the owner was not stored');
+	}
+
+	/**
+	 * Gives the seeded upload the handled owner, whose handler takes it into the upload table.
+	 */
+	private function haveHandledOwner()
+	{
+		$this->writeOwner(self::HANDLED_OWNER, array(
+			'config' => array('table' => 'upload', 'url' => self::TAKEN.'-{ID}'),
+			'insert' => array('upload_name' => self::TAKEN, 'upload_file' => self::FILE, 'upload_description' => ''),
+		));
+		$this->storeOwner(self::HANDLED_OWNER);
+	}
+
+	/**
+	 * @return string PHP that registers the handled owner's handler, run before the page
+	 */
+	private function registeringTheHandledOwner()
+	{
+		return "e107::getConfig()->set('e_upload_list', array('".self::HANDLED_OWNER."' => '".self::HANDLED_OWNER."')); ";
+	}
+
+	/**
+	 * Points the seeded upload at $file and $image, and writes both beside the upload folder.
+	 *
+	 * @param string $file upload_file as stored
+	 * @param string $image upload_ss as stored
+	 */
+	private function storeNames($file, $image)
+	{
+		$this->writeAppFile($this->besideUploads(self::OUTSIDE), 'uploadAdminTestOutside');
+		$this->writeAppFile($this->besideUploads(self::OUTSIDE_IMAGE), 'uploadAdminTestOutside');
+
+		$changed = e107::getDb()->createQueryBuilder()->update('upload')
+			->set('upload_file', $file)
+			->set('upload_ss', $image)
+			->where('upload_id', $this->uploadId)->execute();
+
+		self::assertNotEmpty($changed, 'the names were not stored');
+	}
+
+	/**
+	 * @param string $name
+	 * @return string the path of $name in the folder that holds the upload folder
+	 */
+	private function besideUploads($name)
+	{
+		return dirname(rtrim(e_UPLOAD, '/')).'/'.$name;
+	}
+
+	/**
+	 * Deletes the seeded upload from the list.
+	 *
+	 * @return string
+	 */
+	private function deleteFromTheList()
+	{
+		$page = $this->runPage('mode=main&action=list',
+			"\$_POST = array('etrigger_delete' => array(".$this->uploadId." => ".$this->uploadId."), 'etrigger_delete_confirm' => 1); ");
+
+		self::assertEmpty($this->storedRow(), "the list never deleted the seeded upload:\n".$page);
+
+		return $page;
 	}
 
 	/**

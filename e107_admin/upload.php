@@ -254,11 +254,30 @@ class upload_ui extends e_admin_ui
     {
         if($deleted_check)
         {
-            $uploadFile = e_UPLOAD.$deleted_data['upload_file'];
-            $uploadImage = e_UPLOAD.$deleted_data['upload_ss'];
-            @unlink($uploadFile);
-            @unlink($uploadImage);
+            foreach(array('upload_file', 'upload_ss') as $field)
+            {
+                if(($stored = $this->storedUpload(varset($deleted_data[$field]))) !== false)
+                {
+                    @unlink($stored);
+                }
+            }
         }
+    }
+
+    /**
+     * The file a stored upload name refers to, when it is one inside the upload folder.
+     *
+     * @param string $name upload_file or upload_ss as stored
+     * @return string|false
+     */
+    private function storedUpload($name)
+    {
+        if(!is_string($name) || $name === '')
+        {
+            return false;
+        }
+
+        return e107::getFile()->resolveSendPath(e_UPLOAD.$name, array(e_UPLOAD));
     }
 
     protected function move2download($upload)
@@ -282,14 +301,14 @@ class upload_ui extends e_admin_ui
 
 
         $media = e107::getMedia();
-        $uploadPath = e_UPLOAD;
-        if(!file_exists($uploadPath.$upload['upload_file']))
+        $storedFile = $this->storedUpload($upload['upload_file']);
+        if($storedFile === false)
         {
             $this->getModel()->addValidationError(LAN_FILE_NOT_FOUND);
             return false;
         }
 
-        $downloadPath = $media->importFile($upload['upload_file'], $mediaFile, $uploadPath.$upload['upload_file'], array('media_caption' => $upload['upload_name']));
+        $downloadPath = $media->importFile($upload['upload_file'], $mediaFile, $storedFile, array('media_caption' => $upload['upload_name']));
         if(false === $downloadPath)
         {
             $this->getModel()->addValidationError(UPLLAN_66);
@@ -297,9 +316,9 @@ class upload_ui extends e_admin_ui
         }
 
         $imagePath = null;
-        if($upload['upload_ss'] && file_exists($uploadPath.$upload['upload_ss']))
+        if(($storedImage = $this->storedUpload($upload['upload_ss'])) !== false)
         {
-            $imagePath = $media->importFile($upload['upload_ss'], $mediaImage, $uploadPath.$upload['upload_ss'], array('media_caption' => $upload['upload_name'].' '.LAN_PREVIEW));
+            $imagePath = $media->importFile($upload['upload_ss'], $mediaImage, $storedImage, array('media_caption' => $upload['upload_name'].' '.LAN_PREVIEW));
         }
 
         $author = $upload['upload_poster'] ? e107::getSystemUser($upload['upload_poster'])->getRealName() : LAN_ANONYMOUS;
