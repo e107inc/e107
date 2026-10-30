@@ -247,6 +247,14 @@ class faq
 
 		$item = false;
 
+		if(!is_string($srch))
+		{
+			$srch = '';
+		}
+
+		$srchLabel = $srch;
+		$tagged = false;
+
 		$removeUrl = e107::url('faqs','index');
 
 		$qb = $sql->createQueryBuilder();
@@ -278,24 +286,33 @@ class faq
 		if(!empty($_GET['id'])) // pull out just one specific FAQ.
 		{
 			$srch = intval($_GET['id']);
+			$srchLabel = (string) $srch;
 		//	$searchPredicate = $qb->expr()->eq('f.faq_id', $srch);
 			$item = $srch;
 		}
 
-		if(!empty($_GET['cat']))
+		if(!empty($_GET['cat']) && is_string($_GET['cat']))
 		{
+			$srchLabel = $_GET['cat'];
 			$srch = $tp->toDB($_GET['cat']);
 			$searchPredicate = $qb->expr()->eq('cat.faq_info_sef', $srch);
 		}
 
-		if(!empty($_GET['tag']))
+		if(!empty($_GET['tag']) && is_string($_GET['tag']))
 		{
+			$srchLabel = $_GET['tag'];
 			$srch = $tp->toDB($_GET['tag']);
+			$tagged = true;
 
 
 			$searchPredicate = $qb->expr()->findInSet('f.faq_tags', $srch);
+		}
 
-			$message = "<span class='label label-lg label-info'>".$srch." <a class='e-tip' title='".LAN_FAQS_006."' href='".$removeUrl."'>×</a></span>";
+		$shownTerm = htmlspecialchars($srchLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+		if($tagged)
+		{
+			$message = "<span class='label label-lg label-info'>".$shownTerm." <a class='e-tip' title='".LAN_FAQS_006."' href='".$removeUrl."'>×</a></span>";
 
 			e107::getMessage()->setClose(false,E_MESSAGE_INFO)->setTitle(LAN_FAQS_002,E_MESSAGE_INFO)->addInfo($message);
 			$text = e107::getMessage()->render();
@@ -313,7 +330,7 @@ class faq
 
 		if(!$data = $qb->fetchAll())
 		{
-			$message = 	(!empty($srch)) ? e107::getParser()->lanVars(LAN_FAQS_008, $srch)."<a class='e-tip' title='".LAN_FAQS_007."' href='".$removeUrl."'>".LAN_FAQS_007."</a>" : LAN_FAQS_003;
+			$message = 	(!empty($srch)) ? e107::getParser()->lanVars(LAN_FAQS_008, $shownTerm)."<a class='e-tip' title='".LAN_FAQS_007."' href='".$removeUrl."'>".LAN_FAQS_007."</a>" : LAN_FAQS_003;
 			return "<div class='alert alert-warning alert-block'>".$message."</div>" ; 
 		}
 		
