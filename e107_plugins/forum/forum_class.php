@@ -996,7 +996,7 @@ class e107forum
 	 *
 	 * Cached under forum_perms, keyed on the language and the caller's
 	 * userclass list. The forum admin's create, update and delete hooks clear
-	 * it; nothing else invalidates it.
+	 * it, and so does the plugin's upgrade; nothing else invalidates it.
 	 *
 	 * @return array permission type => forum ids, plus a "<type>_list" string
 	 */
@@ -1020,10 +1020,10 @@ class e107forum
 	/**
 	 * The forum ids whose $type class column admits this caller.
 	 *
-	 * The list holds the id of every forum whose own class column admits the
-	 * caller and whose parent row's column admits them too, plus the ids of
-	 * those parent rows, so a category containing at least one permitted forum
-	 * is a member of the list in its own right.
+	 * The list holds the id of every forum that
+	 * forum_attachments::readableForumRows() admits the caller to, plus the id
+	 * of the row each sits in, so a category containing at least one permitted
+	 * forum is a member of the list in its own right.
 	 *
 	 * A sub-forum is in the view list only while its forum is, at any depth; its posting classes are its own.
 	 *
@@ -2364,7 +2364,7 @@ class e107forum
 
 
 	/**
-	 * The user classes a thread is read through: its forum's and that forum's category's, and the same of every forum a sub-forum sits in.
+	 * The user classes a thread is read through: its forum's, and those of every forum and category above it.
 	 *
 	 * @param int $threadId
 	 * @return int[]|false the classes, or false when the thread names no forum
@@ -2377,29 +2377,48 @@ class e107forum
 		$forumId = $sql->gen("SELECT thread_forum_id FROM `#forum_thread` WHERE thread_id = ".intval($threadId))
 			? (int) $sql->fetch()['thread_forum_id'] : 0;
 		$classes = array();
-		$seen = array();
+		$rows = array();
+		$expanded = array();
+		// Each entry: a forum or category id, and whether it has to sit in another row.
+		$pending = ($forumId === 0) ? array() : array(array($forumId, true));
 
-		while($forumId !== 0 && !isset($seen[$forumId]))
+		while($pending !== array())
 		{
-			$seen[$forumId] = true;
+			list($forumId, $inAnotherRow) = array_shift($pending);
 
-			$qry = "SELECT f.forum_class AS forum_class, fp.forum_class AS parent_class, f.forum_sub AS forum_sub
-				FROM `#forum` AS f
-				INNER JOIN `#forum` AS fp ON f.forum_parent = fp.forum_id
-				WHERE f.forum_id = ".$forumId;
+			if(!isset($rows[$forumId]))
+			{
+				$rows[$forumId] = $sql->gen("SELECT forum_class, forum_parent, forum_sub FROM `#forum` WHERE forum_id = ".intval($forumId))
+					? $sql->fetch() : array();
+			}
 
-			if(!$sql->gen($qry))
+			$row = $rows[$forumId];
+
+			if(empty($row) || ($inAnotherRow && (int) $row['forum_parent'] === 0))
 			{
 				return false;
 			}
 
-			$row = $sql->fetch();
+			if(isset($expanded[$forumId]))
+			{
+				continue;
+			}
+
+			$expanded[$forumId] = true;
 			$classes[] = (int) $row['forum_class'];
-			$classes[] = (int) $row['parent_class'];
-			$forumId = (int) $row['forum_sub'];
+
+			if((int) $row['forum_parent'] !== 0)
+			{
+				$pending[] = array((int) $row['forum_parent'], false);
+
+				if((int) $row['forum_sub'] !== 0)
+				{
+					$pending[] = array((int) $row['forum_sub'], true);
+				}
+			}
 		}
 
-		return ($forumId !== 0 || $classes === array()) ? false : array_values(array_unique($classes));
+		return ($classes === array()) ? false : array_values(array_unique($classes));
 	}
 
 

@@ -180,6 +180,7 @@ class forum_setup
 
 		$this->protectAttachments();
 		$this->reportRawEdits();
+		e107::getCache()->clear('forum_perms');
 
 		$config = e107::getPref('url_config');
 

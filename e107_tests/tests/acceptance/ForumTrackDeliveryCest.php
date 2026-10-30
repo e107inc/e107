@@ -105,6 +105,12 @@ class ForumTrackDeliveryCest
 	/** @var int */
 	private $threadSS;
 
+	/** @var int a public forum in a public category placed inside E's */
+	private $forumEN;
+
+	/** @var int */
+	private $threadEN;
+
 	/** @var string[] addresses of the subscribers who may still read D and E */
 	private $readers = array();
 
@@ -175,6 +181,13 @@ class ForumTrackDeliveryCest
 		$this->threadSS = $I->haveForumThread('Fixture Sub-thread SS', $this->forumSS, 1);
 		$I->haveForumPost('Opening post in SS', $this->threadSS, $this->forumSS, 1);
 
+		$categoryEN = $I->haveForum('Fixture Nested Category', 'fixture-nested-category',
+			$categoryE, 0, 12, 0);
+		$this->forumEN = $I->haveForum('Fixture Nested Forum', 'fixture-nested-forum',
+			$categoryEN, \Helper\ForumFixture::CLASS_MOD_B, 13, 0);
+		$this->threadEN = $I->haveForumThread('Fixture Nested Thread', $this->forumEN, 1);
+		$I->haveForumPost('Opening post in the nested forum', $this->threadEN, $this->forumEN, 1);
+
 		$I->haveForumMember('trackposter', '253,'.self::CLASS_STAFF);
 
 		$this->readers = array();
@@ -204,6 +217,7 @@ class ForumTrackDeliveryCest
 		$I->haveForumSubscriber($this->lapsed, $this->threadS);
 		$I->haveForumSubscriber($this->lapsed, $this->threadES);
 		$I->haveForumSubscriber($this->lapsed, $this->threadSS);
+		$I->haveForumSubscriber($this->lapsed, $this->threadEN);
 
 		// Two accounts forum M is granted to that the class list cannot find:
 		// one carrying no user_class at all, one whose address has bounced.
@@ -370,6 +384,13 @@ class ForumTrackDeliveryCest
 		$this->seeOnlyTheReadersMailed($I);
 	}
 
+	public function aSubscriberShutOutOfACategoryAboveTheForumsCategoryIsNotMailedTheReply(AcceptanceTester $I)
+	{
+		$this->reply($I, 'a reply in a category inside category E', $this->forumEN, $this->threadEN);
+
+		$this->seeOnlyTheReadersMailed($I);
+	}
+
 	/**
 	 * The LEFT JOIN, on its own terms. A track row naming a deleted account
 	 * produced a recipient with a NULL address, counted among the recipients of
@@ -509,6 +530,7 @@ class ForumTrackDeliveryCest
 		$I->dontSee('Fixture Thread D');
 		$I->dontSee('Fixture Forum D');
 		$I->dontSee('Fixture Thread E');
+		$I->dontSee('Fixture Nested Thread');
 	}
 
 	/**
@@ -540,7 +562,8 @@ class ForumTrackDeliveryCest
 		$userId = $I->haveForumMember($name, $classes);
 
 		foreach (array($this->ids['threadA'], $this->threadD, $this->threadE,
-			$this->threadM, $this->threadN, $this->threadS, $this->threadES, $this->threadSS) as $threadId)
+			$this->threadM, $this->threadN, $this->threadS, $this->threadES, $this->threadSS,
+			$this->threadEN) as $threadId)
 		{
 			$I->haveForumSubscriber($userId, $threadId);
 		}

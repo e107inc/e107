@@ -295,17 +295,17 @@ class forum_attachments
 	 *
 	 * The forum's view/post/thread permission rule, in one place, because a
 	 * permission rule written twice is a permission rule that can drift apart.
-	 * A forum grants nothing unless its parent grants it too, and a forum at
-	 * the top level grants nobody anything, which is why the join is not
-	 * decoration. A sub-forum is visible only while the forum it sits in is,
-	 * at any depth; its posting classes are its own.
+	 * A forum grants nothing unless every category above it grants it too, and
+	 * a forum at the top level grants nobody anything, which is why the join is
+	 * not decoration. A sub-forum is visible only while the forum it sits in
+	 * is, at any depth; its posting classes are its own.
 	 *
 	 * It lives in this file rather than in forum_class.php because this file
 	 * loads into thumb.php's bootstrap and forum_class.php cannot: forum_class
 	 * pulls in a template at file scope and expects the language constants
 	 * class2 defines. The dependency only works in this direction.
 	 *
-	 * @see e107forum::_getForumPermList()
+	 * @see e107forum::permList()
 	 * @param array $classes userclass ids the caller holds
 	 * @param string $column one of the three forum class columns
 	 * @param array $forumIds forum ids to consider, empty for all of them
@@ -331,7 +331,7 @@ class forum_attachments
 		// integers by construction rather than by escaping.
 		$classList = implode(', ', $classes);
 
-		$query = "SELECT f.forum_id, f.forum_parent, f.forum_sub
+		$query = "SELECT f.forum_id, f.forum_parent, f.forum_sub, fp.forum_parent AS parent_parent
 			FROM `#forum` AS f
 			LEFT JOIN `#forum` AS fp ON f.forum_parent = fp.forum_id AND fp." . $column . " IN (" . $classList . ")
 			WHERE f." . $column . " IN (" . $classList . ") AND f.forum_parent != 0 AND fp.forum_id IS NOT NULL";
@@ -352,23 +352,26 @@ class forum_attachments
 			$rows[] = $row;
 		}
 
-		return self::amongForums(self::withinVisibleForums($rows, $column), $forumIds);
+		$readable = array();
+
+		foreach(self::withinVisibleForums($rows, $column) as $row)
+		{
+			unset($row['parent_parent']);
+			$readable[] = $row;
+		}
+
+		return self::amongForums($readable, $forumIds);
 	}
 
 	/**
-	 * $rows without the sub-forums whose forum is not among them, repeated until none is left out; for the view column only.
+	 * $rows without those whose parent is a row, not a top-level category, that is not among them, nor, for the view column, the sub-forums whose forum is not among them, repeated until none is left out.
 	 *
-	 * @param array $rows rows of forum_id, forum_parent and forum_sub
+	 * @param array $rows rows of forum_id, forum_parent, forum_sub and parent_parent, the forum_parent of the row's parent
 	 * @param string $column the class column the rows were read through
 	 * @return array
 	 */
 	private static function withinVisibleForums(array $rows, $column)
 	{
-		if($column !== 'forum_class')
-		{
-			return $rows;
-		}
-
 		do
 		{
 			$ids = array_flip(array_map('intval', array_column($rows, 'forum_id')));
@@ -376,7 +379,10 @@ class forum_attachments
 
 			foreach($rows as $row)
 			{
-				if((int) $row['forum_sub'] === 0 || isset($ids[(int) $row['forum_sub']]))
+				$belowVisibleParent = (int) $row['parent_parent'] === 0 || isset($ids[(int) $row['forum_parent']]);
+				$inVisibleForum = $column !== 'forum_class' || (int) $row['forum_sub'] === 0 || isset($ids[(int) $row['forum_sub']]);
+
+				if($belowVisibleParent && $inVisibleForum)
 				{
 					$kept[] = $row;
 				}
@@ -579,7 +585,7 @@ class forum_attachments
 	/**
 	 * Which of $forums a caller holding $classes may view.
 	 *
-	 * Only the forums themselves. e107forum::_getForumPermList() also marks the
+	 * Only the forums themselves. e107forum::permList() also marks the
 	 * parent category readable so that a category page can list the children a
 	 * caller may reach; a post does not live in a category, and a gate is the
 	 * wrong place to widen an answer for a listing's benefit.
