@@ -998,4 +998,42 @@
 		}
 // Fixme needs to be reworked to ignore the struct_id.
 
+		/**
+		 * The signup form re-renders a refused signup with the visitor's raw posted value.
+		 */
+		public function testRenderElementShowsAPostedTextValueAsText()
+		{
+			$html = $this->ue->renderElement($this->ue->getFields()['text'], "O'Brien<b>");
+
+			$this->assertStringNotContainsString("O'Brien<b>", $html);
+			$this->assertStringContainsString("value='O&#039;Brien&lt;b&gt;'", $html);
+		}
+
+		public function textareaFields()
+		{
+			return array(
+				'a textarea'      => array('textarea'),
+				'a rich textarea' => array('richtextarea'),
+			);
+		}
+
+		/**
+		 * @dataProvider textareaFields
+		 * @param string $name
+		 */
+		public function testRenderElementShowsAPostedTextareaValueAsText($name)
+		{
+			$html = $this->ue->renderElement($this->ue->getFields()[$name], 'Hi</textarea><b>');
+
+			$this->assertStringNotContainsString('Hi</textarea><b>', $html);
+			$this->assertStringContainsString('>Hi&lt;/textarea&gt;&lt;b&gt;</textarea>', $html);
+		}
+
+		public function testRenderElementKeepsAStoredEncodedValueAsItWas()
+		{
+			$html = $this->ue->renderElement($this->ue->getFields()['text'], 'O&#039;Brien &amp; co');
+
+			$this->assertStringContainsString("value='O&#039;Brien &amp; co'", $html);
+		}
+
 	}
