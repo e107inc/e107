@@ -124,7 +124,7 @@ function init()
 	{
 		$view = 25;
 	}
-	$page = (varset($_GET['p']) ? $_GET['p'] : 1);
+	$page = max(1, (int) varset($_GET['p'], 1));
 	$threadFrom = ($page - 1) * $view;
 
 
