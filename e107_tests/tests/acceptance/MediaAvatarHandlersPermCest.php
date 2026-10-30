@@ -6,7 +6,7 @@ class MediaAvatarHandlersPermCest
 	/** The picker dialog, which any administrator may open. */
 	const DIALOG_ROUTE = '/e107_admin/image.php?mode=main&action=dialog&for=news&tagid=news_thumbnail&iframe=1';
 
-	/** The YouTube page, which an administrator holding only the upload permission may open. */
+	/** The YouTube page, which the Media Manager gate refuses to an administrator holding only the upload permission. */
 	const YOUTUBE_ROUTE = '/e107_admin/image.php?mode=main&action=youtube';
 
 	/** Where the avatar report posts back to. */
@@ -58,7 +58,7 @@ class MediaAvatarHandlersPermCest
 	{
 		$I->wantTo('Refuse the avatar delete to an administrator holding only A1 who posts it to the YouTube page');
 
-		$member = $this->postAvatarDelete($I, self::UPLOAD_PERMS, self::YOUTUBE_ROUTE, self::YOUTUBE_ROUTE);
+		$member = $this->postAvatarDelete($I, self::UPLOAD_PERMS, self::YOUTUBE_ROUTE, self::DIALOG_ROUTE);
 
 		$I->seeInDatabase('e107_user', array('user_id' => $member, 'user_image' => self::AVATAR));
 	}
