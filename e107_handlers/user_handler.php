@@ -1691,8 +1691,12 @@ class e_user_provider
 			// TODO - auto login name, shouldn't be used if system set to user_email login...
 			$userdata['user_loginname'] = $this->getProvider() . $userMethods->generateUserLogin(e107::getPref('predefinedLoginName', '_..#..#..#'));
 			$userdata['user_email'] = $sql->escape($profile->emailVerified ? $profile->emailVerified : $profile->email) ?: '';
-			$userdata['user_name'] = $sql->escape($profile->displayName);
+			$userdata['user_name'] = $sql->escape($this->vetDisplayName($profile->displayName));
 			$userdata['user_login'] = $userdata['user_name'];
+			if ($userdata['user_name'] === '')
+			{
+				$userdata['user_name'] = $userdata['user_loginname'];
+			}
 			$userdata['user_customtitle'] = ''; // not used
 			$userdata['user_password'] = $userMethods->HashPassword($plainPwd, $userdata['user_loginname']); // pwd
 			$userdata['user_sess'] = ''; //
@@ -1885,6 +1889,19 @@ class e_user_provider
 	}
 
 	/**
+	 * A provider's display name, refused when it has tags, as the signup and profile settings forms refuse one.
+	 *
+	 * @param string|null $name
+	 * @return string the name, or '' when it is refused
+	 */
+	private function vetDisplayName($name)
+	{
+		$name = trim((string) $name);
+
+		return strip_tags($name) === $name ? $name : '';
+	}
+
+	/**
 	 * @param $redirectUrl
 	 */
 	private function redirectAndForwardMessages($redirectUrl)
@@ -1936,7 +1953,7 @@ class e_user_provider
 
             if (!$profile->identifier) continue;
 
-            $userdata['user_name'] = $sql->escape($profile->displayName);
+            $userdata['user_name'] = $sql->escape($this->vetDisplayName($profile->displayName));
             $userdata['user_image'] = $profile->photoURL; // avatar
             $userdata['user_email'] = $profile->email;
 
@@ -1951,6 +1968,12 @@ class e_user_provider
         {
 
             $user = $sql->fetch();
+
+            if ($userdata['user_name'] === '')
+            {
+                $userdata['user_name'] = $user['user_name'];
+            }
+
             e107::getUserSession()->makeUserCookie($user);
 
             $spref = e107::pref('social');
