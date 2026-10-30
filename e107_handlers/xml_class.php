@@ -968,7 +968,7 @@ class xmlClass
 		{
 			$xmlArray = e107::getSingleton('xmlClass')->loadXMLfile(e_CORE."xml/default_install.xml",'advanced');
 			$default = e107::getSingleton('xmlClass')->e107ImportPrefs($xmlArray,'core');
-			$excludes = array('social_login','replyto_email','replyto_name','siteadminemail','lan_global_list','menuconfig_list','plug_installed','shortcode_legacy_list','siteurl','cookie_name','install_date', 'wysiwyg', e107Email::SECRET_PREF);
+			$excludes = array('social_login','replyto_email','replyto_name','siteadminemail','lan_global_list','menuconfig_list','plug_installed','shortcode_legacy_list','siteurl','cookie_name','install_date', 'wysiwyg', e107Email::SECRET_PREF, 'smtp_password', 'mail_bounce_pass');
 		}
 
 		if(varset($xmlprefs)) // Export Core Preferences.
