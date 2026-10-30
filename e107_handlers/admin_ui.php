@@ -4493,7 +4493,8 @@ class e_admin_controller_ui extends e_admin_controller
 				$method = 'handle'.$this->getRequest()->getActionName().$this->getRequest()->camelize($filter[0]).'Filter';
 				$args = array_slice($filter, 1);
 
-				e107::getMessage()->addDebug('Searching for custom filter method: ' .$method. '(' .implode(', ', $args). ')');
+				$call = $tp->attributeValue($method . '(' . implode(', ', $args) . ')');
+				e107::getMessage()->addDebug('Searching for custom filter method: ' . $call);
 
 
 				if(method_exists($this, $method)) // callback handling
@@ -4502,7 +4503,7 @@ class e_admin_controller_ui extends e_admin_controller
 					// better approach - pass all values as method arguments
 					// NOTE - callbacks are allowed to return QUERY as a string, it'll be added in the WHERE clause
 
-					e107::getMessage()->addDebug('Executing filter callback <strong>'.get_class($this).'::'.$method.'('.implode(', ', $args).')</strong>');
+					e107::getMessage()->addDebug('Executing filter callback <strong>' . get_class($this) . '::' . $call . '</strong>');
 
 					return call_user_func_array(array($this, $method), $args);
 				}
@@ -5071,7 +5072,7 @@ class e_admin_controller_ui extends e_admin_controller
 
 		if(E107_DEBUG_LEVEL == E107_DBG_SQLQUERIES)
 		{
-			e107::getMessage()->addDebug('searchQuery: <b>'.$searchQuery.'</b>'); 
+			e107::getMessage()->addDebug('searchQuery: <b>' . $tp->attributeValue($searchQuery) . '</b>');
 		}
 
 		if($searchFilter && is_array($searchFilter))
@@ -5106,7 +5107,7 @@ class e_admin_controller_ui extends e_admin_controller
 							{
 								if(E107_DEBUG_LEVEL == E107_DBG_SQLQUERIES)
 								{
-									e107::getMessage()->addDebug("[$dateSearchType] Between now and ".date(DATE_RFC822, $filterValue));
+									e107::getMessage()->addDebug('[' . $tp->attributeValue($dateSearchType) . '] Between now and ' . date(DATE_RFC822, $filterValue));
 								}
 
 								$searchQry[] = $this->fields[$filterField]['__tableField']. ' > ' .time();
@@ -5126,7 +5127,7 @@ class e_admin_controller_ui extends e_admin_controller
 
 								if(E107_DEBUG_LEVEL == E107_DBG_SQLQUERIES)
 								{
-									e107::getMessage()->addDebug("[$dateSearchType] Between ".date(DATE_RFC822, $filterValue)." and ".date(DATE_RFC822, $end));
+									e107::getMessage()->addDebug('[' . $tp->attributeValue($dateSearchType) . '] Between ' . date(DATE_RFC822, $filterValue) . ' and ' . date(DATE_RFC822, $end));
 								}
 
 								$searchQry[] = $this->fields[$filterField]['__tableField']. ' > ' . (int) $filterValue;
@@ -5208,11 +5209,12 @@ class e_admin_controller_ui extends e_admin_controller
 				$cutomerSearchMethod = 'handle'.$this->getRequest()->getActionName().$this->getRequest()->camelize($key).'Search';
 				$args = array($tp->toDB($request->getQuery('searchquery', '')));
 
-				e107::getMessage()->addDebug('Searching for custom search method: ' .$className.'::'.$cutomerSearchMethod. '(' .implode(', ', $args). ')');
+				$call = $tp->attributeValue($cutomerSearchMethod . '(' . implode(', ', $args) . ')');
+				e107::getMessage()->addDebug('Searching for custom search method: ' . $className . '::' . $call);
 
 				if(method_exists($this, $cutomerSearchMethod)) // callback handling
 				{
-					e107::getMessage()->addDebug('Executing custom search callback <strong>'.$className.'::'.$cutomerSearchMethod.'('.implode(', ', $args).')</strong>');
+					e107::getMessage()->addDebug('Executing custom search callback <strong>' . $className . '::' . $call . '</strong>');
 
 					$filter[] = call_user_func_array(array($this, $cutomerSearchMethod), $args);
 					continue;
@@ -5497,7 +5499,7 @@ class e_admin_controller_ui extends e_admin_controller
 		// Debug Filter Query.
 		if(E107_DEBUG_LEVEL == E107_DBG_SQLQUERIES)
 		{
-			e107::getMessage()->addDebug('QRY='.str_replace('#', MPREFIX, $qry));
+			e107::getMessage()->addDebug('QRY=' . $tp->attributeValue(str_replace('#', MPREFIX, $qry)));
 		}
 	//	 echo $qry.'<br />';	
 	// print_a($this->fields);	
