@@ -163,7 +163,7 @@ JS;
 						$_POST['etrigger_delete'] = array($id => $id);
 						$user = e107::getDb()->retrieve('user', 'user_email, user_name', 'user_id='.$id);
 						$rplc_from = array('[x]', '[y]', '[z]');
-						$rplc_to = array($user['user_name'], $user['user_email'], $id);
+						$rplc_to = array(e107::getParser()->attributeValue($user['user_name']), e107::getParser()->attributeValue($user['user_email']), $id);
 						$message = str_replace($rplc_from, $rplc_to, USRLAN_222);
 						$this->getController()->deleteConfirmMessage = $message;
 					}
@@ -722,7 +722,7 @@ class users_admin_ui extends e_admin_ui
 		$vars = array('x'=>$sysuser->getId(), 'y'=> $sysuser->getName(), 'z'=> $sysuser->getValue('email'));
 
 		e107::getLog()->add('USET_06', $tp->lanVars( USRLAN_162, $vars), E_LOG_INFORMATIVE);
-		e107::getMessage()->addSuccess("(".$sysuser->getId().".".$sysuser->getName()." - ".$sysuser->getValue('email').") ".USRLAN_9);
+		e107::getMessage()->addSuccess("(".$sysuser->getId().".".e107::getParser()->attributeValue($sysuser->getName())." - ".e107::getParser()->attributeValue($sysuser->getValue('email')).") ".USRLAN_9);
 		
 		// List data reload
 		$this->getTreeModel()->loadBatch(true);
@@ -765,7 +765,7 @@ class users_admin_ui extends e_admin_ui
 			{
 				$vars = array('x'=>$row['user_id'], 'y'=> $row['user_name']);
 				e107::getLog()->add('USET_05',$tp->lanVars(USRLAN_161, $vars), E_LOG_INFORMATIVE);
-				$mes->addSuccess("(".$userid.".".$row['user_name']." - {$row['user_email']}) ".USRLAN_8);
+				$mes->addSuccess("(".$userid.".".$tp->attributeValue($row['user_name'])." - ".$tp->attributeValue($row['user_email']).") ".USRLAN_8);
 			}
 			if (trim($row['user_ip']) == "")
 			{
@@ -847,7 +847,7 @@ class users_admin_ui extends e_admin_ui
 			e107::getEvent()->trigger('userfull', $row); //BC
 			e107::getEvent()->trigger('admin_user_activated', $row);
 			
-			$mes->addSuccess(USRLAN_86." (#".$sysuser->getId()." : ".$sysuser->getName().' - '.$sysuser->getValue('email').")");
+			$mes->addSuccess(USRLAN_86." (#".$sysuser->getId()." : ".e107::getParser()->attributeValue($sysuser->getName()).' - '.e107::getParser()->attributeValue($sysuser->getValue('email')).")");
 			
 			$this->getTreeModel()->loadBatch(true);
 
@@ -865,11 +865,11 @@ class users_admin_ui extends e_admin_ui
 
 				if($sysuser->email('email', $options) === true)
 				{
-					$mes->addSuccess(USRLAN_224." ".$sysuser->getName().' ('.$sysuser->getValue('email').')');
+					$mes->addSuccess(USRLAN_224." ".e107::getParser()->attributeValue($sysuser->getName()).' ('.e107::getParser()->attributeValue($sysuser->getValue('email')).')');
 				}
 				else 
 				{
-					$mes->addError(USRLAN_225." ".$sysuser->getName().' ('.$sysuser->getValue('email').')');
+					$mes->addError(USRLAN_225." ".e107::getParser()->attributeValue($sysuser->getName()).' ('.e107::getParser()->attributeValue($sysuser->getValue('email')).')');
 				}
 			}
 		}
@@ -898,7 +898,7 @@ class users_admin_ui extends e_admin_ui
 			$user = e107::getUser();
 			
 			// TODO - lan
-			$mes->addSuccess('Successfully logged in as '.$sysuser->getName().' <a href="'.e_ADMIN_ABS.'users.php?mode=main&amp;action=logoutas&amp;e-token='.defset('e_TOKEN').'">[logout]</a>')
+			$mes->addSuccess('Successfully logged in as '.e107::getParser()->attributeValue($sysuser->getName()).' <a href="'.e_ADMIN_ABS.'users.php?mode=main&amp;action=logoutas&amp;e-token='.defset('e_TOKEN').'">[logout]</a>')
 				->addSuccess('Please, <a href="'.SITEURL.'" rel="external">Leave Admin</a> to browse the system as this user. Use &quot;Logout&quot; option in Administration to end front-end session');
 			
 			$search = array('--UID--', '--NAME--', '--EMAIL--', '--ADMIN_UID--', '--ADMIN_NAME--', '--ADMIN_EMAIL--');
@@ -937,7 +937,7 @@ class users_admin_ui extends e_admin_ui
 	  	if(e107::getUser()->logoutAs() && $sysuser && $sysuser->getId())
 	  	{
 	  		 // TODO - lan
-			e107::getMessage()->addSuccess('Successfully logged out from '.$sysuser->getName().' ('.$sysuser->getValue('email').') account', 'default', true);
+			e107::getMessage()->addSuccess('Successfully logged out from '.e107::getParser()->attributeValue($sysuser->getName()).' ('.e107::getParser()->attributeValue($sysuser->getValue('email')).') account', 'default', true);
 			
 			$search = array('--UID--', '--NAME--', '--EMAIL--', '--ADMIN_UID--', '--ADMIN_NAME--', '--ADMIN_EMAIL--');
 			$replace = array($sysuser->getId(), $sysuser->getName(), $sysuser->getValue('email'), $user->getId(), $user->getName(), $user->getValue('email'));
@@ -1347,7 +1347,7 @@ class users_admin_ui extends e_admin_ui
 				$vars = array('x'=>$sysuser->getId(), 'y'=>$sysuser->getName(), 'z'=>$sysuser->getValue('email'));
 
 				e107::getLog()->add('USET_09',$tp->lanVars(USRLAN_165, $vars), E_LOG_INFORMATIVE);
-				$mes->addSuccess($sysuser->getName()." (".$sysuser->getValue('email').") ".USRLAN_6);
+				$mes->addSuccess(e107::getParser()->attributeValue($sysuser->getName())." (".e107::getParser()->attributeValue($sysuser->getValue('email')).") ".USRLAN_6);
 				$this->getTreeModel()->loadBatch(true);
 			}
 			else
@@ -1417,7 +1417,7 @@ class users_admin_ui extends e_admin_ui
 		//	e107::getLog()->add('USET_08', $lan, E_LOG_INFORMATIVE);
 		//	$mes->addSuccess($lan);
 			$rplc_from = array('[x]', '[y]', '[z]');
-			$rplc_to = array($sysuser->getId(), $sysuser->getName(), $sysuser->getValue('email'));
+			$rplc_to = array($sysuser->getId(), e107::getParser()->attributeValue($sysuser->getName()), e107::getParser()->attributeValue($sysuser->getValue('email')));
 			$message = str_replace($rplc_from, $rplc_to, USRLAN_228);
 			$message = e107::getParser()->toHTML($message,true);
 			$mes->addWarning($message);
@@ -1444,7 +1444,7 @@ class users_admin_ui extends e_admin_ui
 			->appendBody($prm->renderSubmitButtons())
 			->appendBody($frm->close());
 		
-		$this->addTitle(str_replace(array('[x]', '[y]'), array($sysuser->getName(), $sysuser->getValue('email')), USRLAN_230));
+		$this->addTitle(str_replace(array('[x]', '[y]'), array(e107::getParser()->attributeValue($sysuser->getName()), e107::getParser()->attributeValue($sysuser->getValue('email'))), USRLAN_230));
 	}
 	
 	protected function checkAllowed($class_id) // check userclass change is permitted.
@@ -1551,7 +1551,7 @@ class users_admin_ui extends e_admin_ui
 			}
 			e107::getLog()->add('USET_14', str_replace(array('[x]','[y]'), array($userid, $svar), UCSLAN_11), E_LOG_INFORMATIVE);
 
-            $mes->addSuccess(nl2br($message));
+            $mes->addSuccess(nl2br(e107::getParser()->attributeValue($message)));
 		}
 		else
 		{
@@ -1595,7 +1595,7 @@ class users_admin_ui extends e_admin_ui
 		$userid = $this->getId();
 		$frm = e107::getForm();
 		
-		$caption = UCSLAN_6." <b>".$sysuser->getName().' - '.$sysuser->getValue('email')."</b> (".$sysuser->getClassList(true).")";
+		$caption = UCSLAN_6." <b>".e107::getParser()->attributeValue($sysuser->getName()).' - '.e107::getParser()->attributeValue($sysuser->getValue('email'))."</b> (".$sysuser->getClassList(true).")";
 		$this->addTitle($caption);
 		
 		$text = "	<div>
@@ -1727,11 +1727,11 @@ class users_admin_ui extends e_admin_ui
 			$vars = array('x'=> $sysuser->getId(), 'y'=>$sysuser->getName(), 'z'=> $sysuser->getValue('email'));
 			$message = e107::getParser()->lanVars(USRLAN_167,$vars);
 			e107::getLog()->add('USET_11', $message, E_LOG_INFORMATIVE);
-			$mes->addSuccess(USRLAN_140.": <a href='mailto:".$sysuser->getValue('email')."?body=".$return_address."' title=\"".LAN_USER_60."\" >".$sysuser->getName()." (".$sysuser->getValue('email').")</a> ({$lan}) ");
+			$mes->addSuccess(USRLAN_140.": <a href='mailto:".e107::getParser()->attributeValue($sysuser->getValue('email'))."?body=".$return_address."' title=\"".LAN_USER_60."\" >".e107::getParser()->attributeValue($sysuser->getName())." (".e107::getParser()->attributeValue($sysuser->getValue('email')).")</a> ({$lan}) ");
 		}
 		else
 		{
-			$mes->addError(USRLAN_141.": ".$sysuser->getName().' ('.$sysuser->getValue('email').')');
+			$mes->addError(USRLAN_141.": ".e107::getParser()->attributeValue($sysuser->getName()).' ('.e107::getParser()->attributeValue($sysuser->getValue('email')).')');
 		}
 		return $check;
 	}
@@ -1786,11 +1786,11 @@ class users_admin_ui extends e_admin_ui
 		if($result)
 		{
 			$this->setParam('testSucces', $result);
-			$mes->addSuccess($email.' - '.USRLAN_233);
+			$mes->addSuccess(e107::getParser()->attributeValue($email).' - '.USRLAN_233);
 		}
 		else
 		{
-			$mes->addError($email.' - '.USRLAN_234, 'default', true); // Invalid.
+			$mes->addError(e107::getParser()->attributeValue($email).' - '.USRLAN_234, 'default', true); // Invalid.
 			$this->redirect('list', 'main', true);
 		}
 
@@ -1812,7 +1812,7 @@ class users_admin_ui extends e_admin_ui
 		$email = $sysuser->getValue('email');
 		$frm = e107::getForm();
 		
-		$caption = str_replace('[x]', $email, USRLAN_119);
+		$caption = str_replace('[x]', e107::getParser()->attributeValue($email), USRLAN_119);
 		$this->addTitle($caption);
 		
 		$text = "<a href='".e_REQUEST_HTTP."?mode=main&amp;action=list'>".LAN_BACK."</a>";
@@ -2638,14 +2638,14 @@ class users_admin_ui extends e_admin_ui
 				if(!$sql2->update('user',$updateQry))
 				{
 
-					e107::getMessage()->addError("Error updating user's password. #".$row['user_id']." : ".$row['user_email']);
+					e107::getMessage()->addError("Error updating user's password. #".$row['user_id']." : ".e107::getParser()->attributeValue($row['user_email']));
 					e107::getMessage()->addDebug(print_a($updateQry,true));
 
 				//	break;
 				}
 				else
 				{
-					e107::getMessage()->addInfo("Updated ".$row['user_id']." : ".$row['user_email']);
+					e107::getMessage()->addInfo("Updated ".$row['user_id']." : ".e107::getParser()->attributeValue($row['user_email']));
 				}
 
 
@@ -2945,12 +2945,12 @@ class users_admin_form_ui extends e_admin_form_ui
 				if(e107::getUser()->getSessionDataAs() == $row['user_id'])
 				{
 		//		    $text .= "<option value='logoutas'>".sprintf(USRLAN_AS_2, $row['user_name'])."</option>";
-				    $opts['logoutas'] = e107::getParser()->lanVars(USRLAN_AS_2, $row['user_name']);
+				    $opts['logoutas'] = e107::getParser()->lanVars(USRLAN_AS_2, e107::getParser()->attributeValue($row['user_name']));
 				}
 				else
 				{
 		//		    $text .= "<option value='loginas'>".sprintf(USRLAN_AS_1, $row['user_name'])."</option>";
-				    $opts['loginas'] = e107::getParser()->lanVars(USRLAN_AS_1, $row['user_name']);
+				    $opts['loginas'] = e107::getParser()->lanVars(USRLAN_AS_1, e107::getParser()->attributeValue($row['user_name']));
 				}
 			}
 			switch ($row['user_ban'])

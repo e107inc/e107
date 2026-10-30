@@ -13,6 +13,7 @@ class e_formTest extends \Codeception\Test\Unit
 {
 	use \Test\PostClasses;
 	use \Test\UserClasses;
+	use \Test\MemberRows;
 	use \Test\PageRows;
 
 	/** @var e_form */
@@ -1177,6 +1178,27 @@ class e_formTest extends \Codeception\Test\Unit
 
 			self::assertSame($typed, $link->textContent);
 			self::assertSame('User #5 : '.$typed, $link->getAttribute('data-modal-caption'));
+		}
+	}
+
+	/**
+	 * A user column prints a name stored with markup as text, linked, plain and inline-editable.
+	 */
+	public function testAUserColumnPrintsAStoredNameAsText()
+	{
+		$stored = self::storedName();
+		$cells = array(
+			'link'     => array('link' => 1, '__nameval' => $stored),
+			'plain'    => array('__nameval' => $stored),
+			'editable' => array('editable' => 1, '__nameval' => $stored),
+		);
+
+		foreach($cells as $kind => $readParms)
+		{
+			$doc = $this->parsedCell($this->_frm->renderValue('user_id', 5, array('type' => 'user', 'title' => 'User', 'readParms' => $readParms), 1));
+
+			self::assertSame(0, $doc->getElementsByTagName('name-x')->length, $kind);
+			self::assertStringContainsString($stored, $doc->getElementsByTagName('body')->item(0)->textContent, $kind);
 		}
 	}
 

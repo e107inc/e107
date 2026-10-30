@@ -331,7 +331,7 @@ function init()
 	$modArray = $forum->forumGetMods();
 	foreach($modArray as $user)
 	{
-		$modUser[] = "<a href='" . e107::getUrl()->create('user/profile/view', $user) . "'>" . $user['user_name'] . "</a>";
+		$modUser[] = "<a href='" . e107::getUrl()->create('user/profile/view', $user) . "'>" . e107::getParser()->attributeValue($user['user_name']) . "</a>";
 	}
 
 

@@ -18,6 +18,8 @@
  */
 class chatbox_menu_shortcodesTest extends \Codeception\Test\Unit
 {
+	use \Test\MemberRows;
+
 	/** @var chatbox_menu_shortcodes */
 	protected $sc;
 
@@ -93,5 +95,25 @@ class chatbox_menu_shortcodesTest extends \Codeception\Test\Unit
 	{
 		$result = $this->sc->sc_cb_avatar(array('size' => 64, 'crop' => false));
 		self::assertStringContainsString('w=64&amp;h=64', $result);
+	}
+
+	/**
+	 * A poster's name stored with markup prints as text, from the member's row and from the post's nick.
+	 */
+	public function testCbUsernamePrintsAStoredNameAsText()
+	{
+		$posts = array(
+			'member' => array('user_id' => 5, 'user_name' => self::storedName(), 'user_image' => ''),
+			'nick'   => array('cb_nick' => '0.'.self::storedName()),
+		);
+
+		foreach($posts as $kind => $vars)
+		{
+			$this->sc->setVars($vars);
+			$printed = $this->sc->sc_cb_username();
+
+			self::assertStringNotContainsString('<name-x', $printed, $kind);
+			self::assertStringContainsString('>'.self::storedNameAsText().'</a>', $printed, $kind);
+		}
 	}
 }

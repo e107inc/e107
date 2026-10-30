@@ -230,7 +230,7 @@ class mediaAdminAvatarTest extends \Codeception\Test\Unit
 		putenv('QUERY_STRING='.http_build_query($get));
 
 		$seed .= "define('SEP', ' &raquo; '); \$_GET = ".var_export($get, true)."; ";
-		$seed .= "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
+		$seed .= self::asMainAdmin();
 		$seed .= "\$_POST = array('multiaction' => array(rawurldecode(".var_export(rawurlencode((int) $owner.'#'.$entry), true).")), 'submit_show_delete_multi' => 1, 'e-token' => defset('e_TOKEN')); ";
 
 		$page = $this->renderInBootedCli('e107_admin/image.php', $seed);

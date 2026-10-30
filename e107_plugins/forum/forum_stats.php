@@ -309,7 +309,7 @@ class forumStats
 				//$uinfo = "<a href='".e_HTTP."user.php ?id.{$ma['user_id']}'>{$ma['user_name']}</a>"; //TODO SEf Url .
 				$uparams = array('id' => $ma['user_id'], 'name' => $ma['user_name']);
 				$link = e107::getUrl()->create('user/profile/view', $uparams);
-				$uinfo = "<a href='".$link."'>".$ma['user_name']."</a>";
+				$uinfo = "<a href='".$link."'>".$tp->attributeValue($ma['user_name'])."</a>";
 			}
 			else
 			{
@@ -358,7 +358,7 @@ class forumStats
 				//$uinfo = "<a href='".e_HTTP."user.php ?id.{$ma['user_id']}'>".$ma['user_name']."</a>";  //TODO SEf Url .
 				$uparams = array('id' => $ma['user_id'], 'name' => $ma['user_name']);
 				$link = e107::getUrl()->create('user/profile/view', $uparams);
-				$uinfo = "<a href='".$link."'>".$ma['user_name']."</a>";
+				$uinfo = "<a href='".$link."'>".$tp->attributeValue($ma['user_name'])."</a>";
 			}
 			else
 			{
@@ -405,7 +405,7 @@ class forumStats
 		{
 			$text_3 .= "<tr>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>$count</td>
-			<td style='width: 20%;' class='forumheader3'><a href='".e107::url('user/profile/view', $ma)."'>".$ma['user_name']."</a></td>
+			<td style='width: 20%;' class='forumheader3'><a href='".e107::url('user/profile/view', $ma)."'>".$tp->attributeValue($ma['user_name'])."</a></td>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>".$ma['user_forums']."</td>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>".$ma['percentage']."%</td>
 			<td style='width: 50%;' class='forumheader3'>".$this->showBar($ma['percentage'])."
@@ -439,7 +439,7 @@ class forumStats
 		{
 			$text_4 .= "<tr>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>$count</td>
-			<td style='width: 20%;' class='forumheader3'><a href='".e107::url('user/profile/view', $ma)."'>".$ma['user_name']."</a></td>
+			<td style='width: 20%;' class='forumheader3'><a href='".e107::url('user/profile/view', $ma)."'>".$tp->attributeValue($ma['user_name'])."</a></td>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>".$ma['user_forums']."</td>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>".$ma['percentage']."%</td>
 			<td style='width: 50%; text-align: center;' class='forumheader3'>".$this->showBar($ma['percentage'])."</td>
@@ -470,7 +470,7 @@ class forumStats
 			$text_5 .= "
 			<tr>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>$count</td>
-			<td style='width: 20%;' class='forumheader3'><a href='".e107::url('user/profile/view', $ma)."'>".$ma['user_name']."</a></td>
+			<td style='width: 20%;' class='forumheader3'><a href='".e107::url('user/profile/view', $ma)."'>".$tp->attributeValue($ma['user_name'])."</a></td>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>".$ma['user_forums']."</td>
 			<td style='width: 10%; text-align: center;' class='forumheader3'>".$ma['percentage']."%</td>
 			<td style='width: 50%; text-align: center;' class='forumheader3'>".$this->showBar($ma['percentage'])."</td>

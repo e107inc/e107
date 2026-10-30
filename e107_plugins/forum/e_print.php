@@ -32,7 +32,7 @@ class forum_print // plugin-folder + '_print'
 		
 		// Display initial (first) post in topic 
 		$text .= "<em>
-		".$post_list[0]['user_name'].", ".e107::getDate()->convert_date($post_list[0]['post_datestamp'], "forum")."
+		".$tp->attributeValue($post_list[0]['user_name']).", ".e107::getDate()->convert_date($post_list[0]['post_datestamp'], "forum")."
 		</em><br /><br />
 		".$tp->toHTML($post_list[0]['post_entry'], true);
 
@@ -43,7 +43,7 @@ class forum_print // plugin-folder + '_print'
 		foreach($post_list as $reply)
 		{
 			$text .= "<div style='padding:10px 0px; border-top:1px dashed #cccccc'>Re: <strong>".$topic_name."</strong><br />
-			<em>".$reply['user_name'].", ".e107::getDate()->convert_date($reply['post_datestamp'], "forum")."</em><br /><br />
+			<em>".$tp->attributeValue($reply['user_name']).", ".e107::getDate()->convert_date($reply['post_datestamp'], "forum")."</em><br /><br />
 			".$tp->toHTML($reply['post_entry'], true).
 			"</div>\n\n";
 		}

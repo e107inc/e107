@@ -126,7 +126,7 @@ class list_forum
 				if(empty($row['thread_user_anon']))
 				{
 					$uparams = array('id' => $row['thread_user'], 'name' => $row['user_name']);
-					$author = "<a href='" . e107::getUrl()->create('user/profile/view', $uparams) . "'>" . $row['user_name'] . "</a>";
+					$author = "<a href='" . e107::getUrl()->create('user/profile/view', $uparams) . "'>" . e107::getParser()->attributeValue($row['user_name']) . "</a>";
 				}
 				else
 				{

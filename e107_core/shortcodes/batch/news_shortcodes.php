@@ -111,7 +111,7 @@ class news_shortcodes extends e_shortcode
 
 	function sc_news_author_realname($parm=null)
 	{
-		return !empty($this->news_item['user_login']) ? $this->news_item['user_login'] : null;
+		return !empty($this->news_item['user_login']) ? e107::getParser()->attributeValue($this->news_item['user_login']) : null;
 	}
 
 
@@ -122,11 +122,11 @@ class news_shortcodes extends e_shortcode
 		{
 			if($parm == 'nolink')
 			{
-				return $this->news_item['user_name'];
+				return e107::getParser()->attributeValue($this->news_item['user_name']);
 			}
 			else
 			{
-				return "<a href='".e107::getUrl()->create('user/profile/view', $this->news_item)."'>".$this->news_item['user_name']."</a>";
+				return "<a href='".e107::getUrl()->create('user/profile/view', $this->news_item)."'>".e107::getParser()->attributeValue($this->news_item['user_name'])."</a>";
 			}
 		}
 		return "<a href='https://e107.org'>e107</a>";

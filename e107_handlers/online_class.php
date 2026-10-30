@@ -362,7 +362,7 @@ class e_online
 							$user['user_id'] = $vals[0];
 							$user['user_name'] = $vals[1];
 							$uparams = array('id' => $vals[0], 'name' => $vals[1]);
-							$member_list .= "<a href='".e107::getUrl()->create('user/profile/view', $uparams)."'>{$vals[1]}</a> ";
+							$member_list .= "<a href='".e107::getUrl()->create('user/profile/view', $uparams)."'>".e107::getParser()->attributeValue($vals[1])."</a> ";
 							$listuserson[$row['online_user_id']] = $row['online_location'];
 
 							$this->users[] = $user;

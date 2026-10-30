@@ -66,7 +66,7 @@ class user_select
 
 		while ($row = $sql ->fetch())
 		{
-			$text .= "<option value='".$row['user_name']."'>".$row['user_name']."</option>";
+			$text .= "<option value='".e107::getParser()->attributeValue($row['user_name'])."'>".e107::getParser()->attributeValue($row['user_name'])."</option>";
 		}
 
 		$text .= "</select>";

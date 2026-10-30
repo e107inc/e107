@@ -570,7 +570,7 @@ class mediaAdminImportTest extends \Codeception\Test\Unit
 
 		$php = "define('SEP', ' &raquo; '); \$_GET = ".var_export($get, true)."; ";
 		$php .= "date_default_timezone_set(".var_export(date_default_timezone_get(), true)."); ";
-		$php .= "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
+		$php .= self::asMainAdmin();
 		$php .= $this->makingFolders(array('e_IMPORT'));
 		$php .= "register_shutdown_function(function() { clearstatcache(); \$found = array(); ";
 		$php .= "foreach(array(".implode(', ', $places).") as \$p) { \$found[] = array(realpath(dirname(\$p)).'/'.basename(\$p), is_file(\$p)); } ";

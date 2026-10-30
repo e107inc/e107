@@ -122,7 +122,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 
 			if(!empty($this->var['pm_from']))
 			{
-				return e107::getForm()->hidden('pm_to', $this->var['pm_from']).$this->var['from_name'];
+				return e107::getForm()->hidden('pm_to', $this->var['pm_from']).e107::getParser()->attributeValue($this->var['from_name']);
 			}
 
 			if(deftrue('BOOTSTRAP'))
@@ -160,7 +160,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 		{
 			if(vartrue($this->var['pm_from']))
 			{
-				return "<input type='hidden' name='pm_to' value='{$this->var['pm_from']}' />{$this->var['from_name']}";
+				return "<input type='hidden' name='pm_to' value='{$this->var['pm_from']}' />".e107::getParser()->attributeValue($this->var['from_name']);
 			}
 
 		//	require_once(e_HANDLER.'user_select_class.php');
@@ -255,7 +255,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 				if(isset($_POST['quote']))
 				{
 					$t = time();
-					$value = "\n\n\n\n\n\n\n[quote{$t}={$this->var['from_name']}]\n".trim($this->var['pm_text'])."[/quote{$t}]";
+					$value = "\n\n\n\n\n\n\n[quote{$t}=".e107::getParser()->attributeValue($this->var['from_name'])."]\n".trim($this->var['pm_text'])."[/quote{$t}]";
 				}
 			}
 
@@ -512,11 +512,11 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 
 			if('link' === $parm)
 			{
-				return "<a href='".$url->create('user/profile/view', array('id' => $this->var['pm_from'], 'name' => $this->var['user_name']))."'>{$this->var['user_name']}</a>";
+				return "<a href='".$url->create('user/profile/view', array('id' => $this->var['pm_from'], 'name' => $this->var['user_name']))."'>".e107::getParser()->attributeValue($this->var['user_name'])."</a>";
 			}
 			else
 			{
-				return $this->var['user_name'];
+				return e107::getParser()->attributeValue($this->var['user_name']);
 			}
 		}
 
@@ -618,16 +618,16 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 				if('link' === $parm)
 				{
 					$url = e107::getUrl();
-					$ret = "<a href='".$url->create('user/profile/view', array('id' => $this->var['pm_to'], 'name' => $this->var['user_name']))."'>{$this->var['user_name']}</a>";
+					$ret = "<a href='".$url->create('user/profile/view', array('id' => $this->var['pm_to'], 'name' => $this->var['user_name']))."'>".e107::getParser()->attributeValue($this->var['user_name'])."</a>";
 				}
 				else
 				{
-					$ret = $this->var['user_name'];
+					$ret = e107::getParser()->attributeValue($this->var['user_name']);
 				}
 			}
 			else
 			{
-				$ret = LAN_PM_63.' '.$this->var['pm_to'];
+				$ret = LAN_PM_63.' '.e107::getParser()->attributeValue($this->var['pm_to']);
 			}
 			
 			return $ret; 
@@ -727,11 +727,11 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 			{
 
 				$url = e107::getUrl();
-				$ret = "<a href='".$url->create('user/profile/view', array('id' => $this->pmBlocked['pm_block_from'], 'name' => $this->pmBlocked['user_name']))."'>{$this->pmBlocked['user_name']}</a>";
+				$ret = "<a href='".$url->create('user/profile/view', array('id' => $this->pmBlocked['pm_block_from'], 'name' => $this->pmBlocked['user_name']))."'>".e107::getParser()->attributeValue($this->pmBlocked['user_name'])."</a>";
 			}
 			else
 			{
-				$ret = varset($this->pmBlocked['user_name']);
+				$ret = e107::getParser()->attributeValue(varset($this->pmBlocked['user_name']));
 			}
 			
 			return $ret; 

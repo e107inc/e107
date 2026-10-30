@@ -16,6 +16,7 @@ class userpostsPageTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\ForumRows;
+	use \Test\MemberRows;
 
 	protected function _before()
 	{
@@ -27,6 +28,7 @@ class userpostsPageTest extends \Codeception\Test\Unit
 	protected function _after()
 	{
 		$this->dropForumRows();
+		$this->dropMemberRows();
 	}
 
 	public function testAMemberWithNoPostTheVisitorMayReadIsShownNoPostsFromAnEmptyResult()
@@ -43,6 +45,24 @@ class userpostsPageTest extends \Codeception\Test\Unit
 		$this->assertNoPostsFromAnEmptyResult($this->renderForumPosts('e107help words in no post'));
 	}
 
+	/** The caption over a member's comments, their posts and a search of their posts. */
+	public function testTheCaptionPrintsAStoredNameAsText()
+	{
+		$id = $this->haveMemberNamed(self::storedName(), 'e107tests_userposts_name');
+
+		$pages = array(
+			'comments' => $this->renderInBootedCli('userposts.php', '', '', array('e_QUERY' => '0.comments.'.$id)),
+			'forums'   => $this->renderForumPosts('', $id),
+			'search'   => $this->renderForumPosts('e107help', $id),
+		);
+
+		foreach($pages as $kind => $page)
+		{
+			self::assertStringNotContainsString('<name-x', $page, $kind);
+			self::assertStringContainsString(self::storedNameAsText(), $page, $kind);
+		}
+	}
+
 	/**
 	 * @param int $class the user class that may read the forum the post is in
 	 * @return void
@@ -57,9 +77,10 @@ class userpostsPageTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $search what the visitor searched their posts for, '' for no search
+	 * @param int $memberId whose posts
 	 * @return string the page, then the error the posts query left behind, as {@see \Test\BootedCli::queryErrorProbe()} prints it
 	 */
-	private function renderForumPosts($search)
+	private function renderForumPosts($search, $memberId = 1)
 	{
 		$seed = "error_reporting(E_ALL); ";
 		$seed .= self::queryErrorProbe('posts');
@@ -69,7 +90,7 @@ class userpostsPageTest extends \Codeception\Test\Unit
 			$seed .= "\$_POST['f_query'] = ".var_export($search, true)."; \$_POST['fsearch'] = 1; ";
 		}
 
-		return $this->renderInBootedCli('userposts.php', $seed, '', array('e_QUERY' => '0.forums.1'));
+		return $this->renderInBootedCli('userposts.php', $seed, '', array('e_QUERY' => '0.forums.'.(int) $memberId));
 	}
 
 	/**

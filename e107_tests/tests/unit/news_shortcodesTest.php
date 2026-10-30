@@ -9,6 +9,8 @@
 
 class news_shortcodesTest extends \Codeception\Test\Unit
 {
+	use \Test\MemberRows;
+
 	const NEWS_ID = 64910;
 
 	/** @var news_shortcodes */
@@ -60,6 +62,26 @@ class news_shortcodesTest extends \Codeception\Test\Unit
 		$result = $this->sc->sc_newscomments();
 
 		$this->assertStringContainsString('>1</a>', $result);
+	}
+
+	public function testTheAuthorPrintsAStoredNameAsText()
+	{
+		$this->sc->setScVar('news_item', array('user_id' => 3, 'user_name' => self::storedName(), 'user_login' => self::storedName()));
+
+		$printed = array(
+			'link'     => $this->sc->sc_news_author(),
+			'nolink'   => $this->sc->sc_news_author('nolink'),
+			'realname' => $this->sc->sc_news_author_realname(),
+		);
+
+		foreach($printed as $kind => $html)
+		{
+			self::assertStringNotContainsString('<name-x', $html, $kind);
+		}
+
+		self::assertSame("<a href='".e107::getUrl()->create('user/profile/view', array('id' => 3))."'>".self::storedNameAsText().'</a>', $printed['link']);
+		self::assertSame(self::storedNameAsText(), $printed['nolink']);
+		self::assertSame(self::storedNameAsText(), $printed['realname']);
 	}
 
 	/**

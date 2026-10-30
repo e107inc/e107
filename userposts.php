@@ -70,7 +70,7 @@ if ($action == "comments")
 	$sql2 = e107::getDb('sql2');
 	if($user_name)
 	{
-		$ccaption = str_replace('[x]', $user_name, UP_LAN_1);
+		$ccaption = str_replace('[x]', $tp->attributeValue($user_name), UP_LAN_1);
 
 		$ctotal = e107::getSystemUser($id, false)->getValue('comments', 0); // user_* getter shorthand
 		$data = $cobj->getCommentData(10, $from, 'comment_author_id ='.$id);
@@ -158,7 +158,7 @@ elseif ($action == 'forums')
 	}
 
 //	$fcaption = UP_LAN_0.' '.$user_name;
-	$fcaption = str_replace('[x]', $user_name, UP_LAN_0);
+	$fcaption = str_replace('[x]', $tp->attributeValue($user_name), UP_LAN_0);
 /*
 	if (!$USERPOSTS_FORUM_TABLE)
 	{
@@ -180,7 +180,7 @@ elseif ($action == 'forums')
 	{
 		$f_query = $tp->toDB($_POST['f_query']);
 		$s_info = "AND (t.thread_name REGEXP('".$f_query."') OR p.post_entry REGEXP('".$f_query."'))";
-		$fcaption = UP_LAN_12.' '.$user_name;
+		$fcaption = UP_LAN_12.' '.$tp->attributeValue($user_name);
 	}
 
 	$qry = "

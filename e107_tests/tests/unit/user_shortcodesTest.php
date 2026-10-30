@@ -14,6 +14,8 @@
 
 class user_shortcodesTest extends \Codeception\Test\Unit
 {
+	use \Test\MemberRows;
+
 	/** @var user_shortcodes */
 	private $sc;
 
@@ -367,5 +369,32 @@ class user_shortcodesTest extends \Codeception\Test\Unit
 		$this->sc->setVars(array('user_id' => 90101));
 		$this->assertSame('&nbsp;', $this->sc->sc_user_jump_link('prev'),
 			'nobody comes before alpha');
+	}
+
+	/** A display name or real name stored with markup prints as text in the profile, the member list and the jump links. */
+	public function testAStoredMarkupNameIsPrintedAsText()
+	{
+		e107::getUrl()->create('user/profile/view', array('id' => 1, 'name' => 'warm'));
+
+		$name = self::storedName();
+		$this->haveUsers(array(90101 => $name, 90102 => 'bravo', 90103 => $name));
+		$GLOBALS['full_perms'] = true;
+
+		$this->sc->setVars(array('user_id' => 90101, 'user_name' => $name, 'user_login' => $name));
+		$printed = array(
+			$this->sc->sc_user_name(),
+			$this->sc->sc_user_name_link(),
+			$this->sc->sc_user_realname(),
+		);
+
+		$this->sc->setVars(array('user_id' => 90102));
+		$printed[] = $this->sc->sc_user_jump_link('prev');
+		$printed[] = $this->sc->sc_user_jump_link('next');
+
+		foreach($printed as $html)
+		{
+			$this->assertStringNotContainsString('<name-x>', $html);
+			$this->assertStringContainsString(self::storedNameAsText(), $html);
+		}
 	}
 }

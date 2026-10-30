@@ -677,7 +677,7 @@ class newsletter
 				{
 					$uparams = array('id' => $val, 'name' => $nl_row['user_name']);
 					$link = e107::getUrl()->create('user/profile/view', $uparams);
-					$userlink = "<a href='".$link."'>".$nl_row['user_name']."</a>";
+					$userlink = "<a href='".$link."'>".e107::getParser()->attributeValue($nl_row['user_name'])."</a>";
 					$vs_text .= "
 					<tr>
 						<td>".$val."</td>

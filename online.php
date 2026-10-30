@@ -331,7 +331,7 @@
 		$link = e107::getUrl()->create('user/profile/view', $uparams);
 
 		$scArray['ONLINE_TABLE_ICON'] = (vartrue($pref['plug_installed']['pm']) && $oid != USERID ? $tp->parseTemplate("{SENDPM={$oid}}", 'sendpm.sc') : "<img src='" . e_PLUGIN . "online_extended_menu/images/user.png' alt='' style='vertical-align:middle' />");
-		$scArray['ONLINE_TABLE_USERNAME'] = "<a href='" . $link . "'>" . $oname . "</a>";
+		$scArray['ONLINE_TABLE_USERNAME'] = "<a href='" . $link . "'>" . e107::getParser()->attributeValue($oname) . "</a>";
 		$scArray['ONLINE_TABLE_LOCATION'] = ($class_check ? "<a href='{$online_location}'>{$online_location_page}</a>" : $online_location_page);
 
 
@@ -367,7 +367,8 @@
 		$uparams = array('id' => $row['user_id'], 'name' => $row['user_name']);
 
 		$scArray['ONLINE_TABLE_MEMBERS_TOTAL'] = "<br />" . ONLINE_EL5 . ": " . $total_members;
-		$scArray['ONLINE_TABLE_MEMBERS_NEWEST'] = "<br />" . ONLINE_EL6 . ": " . (USER ? "<a href='" . e107::getUrl()->create('user/profile/view', $uparams) . "'>" . $row['user_name'] . "</a>" : $row['user_name']);
+		$newest = e107::getParser()->attributeValue($row['user_name']);
+		$scArray['ONLINE_TABLE_MEMBERS_NEWEST'] = "<br />" . ONLINE_EL6 . ": " . (USER ? "<a href='" . e107::getUrl()->create('user/profile/view', $uparams) . "'>" . $newest . "</a>" : $newest);
 	}
 
 

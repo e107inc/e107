@@ -22,6 +22,14 @@ trait BootedCli
 	}
 
 	/**
+	 * @return string PHP for a child's seed that makes the main administrator, user 1, the current user
+	 */
+	protected static function asMainAdmin()
+	{
+		return "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
+	}
+
+	/**
 	 * Runs $php in a subprocess that has booted class2.php in CLI mode; the child serves {@see Addresses::SERVER} and visits as {@see Addresses::nextVisitor()}, keeping an address its caller put in the environment.
 	 *
 	 * @param string $php

@@ -110,7 +110,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 		if(!empty($this->var['thread_user_username']))
 		{
-			return "<a href='" . e107::getUrl()->create('user/profile/view', array('name' => $this->postInfo['thread_user_username'], 'id' => $this->postInfo['thread_user'])) . "'>{$this->postInfo['thread_user_username']}</a>";
+			return "<a href='" . e107::getUrl()->create('user/profile/view', array('name' => $this->postInfo['thread_user_username'], 'id' => $this->postInfo['thread_user'])) . "'>" . e107::getParser()->attributeValue($this->postInfo['thread_user_username']) . "</a>";
 		}
 		elseif(!empty($this->postInfo['thread_user_anon']))
 		{
@@ -211,9 +211,9 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 			if(!empty($this->var['thread_lastuser_username']))
 			{
-				$url = e107::getUrl()->create('user/profile/view', "name={$this->var['thread_lastuser_username']}&id={$this->var['thread_lastuser']}");
+				$url = e107::getUrl()->create('user/profile/view', array('id' => $this->var['thread_lastuser'], 'name' => $this->var['thread_lastuser_username']));
 
-				return "<a href='{$url}'>" . $this->var['thread_lastuser_username'] . "</a>";
+				return "<a href='{$url}'>" . e107::getParser()->attributeValue($this->var['thread_lastuser_username']) . "</a>";
 			}
 			elseif($this->var['thread_lastuser_anon'])
 			{
@@ -536,7 +536,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 		if(!empty($this->postInfo['user_name']))
 		{
-			return "<a href='" . e107::getUrl()->create('user/profile/view', array('name' => $this->postInfo['user_name'], 'id' => $this->postInfo['post_user'])) . "'>{$this->postInfo['user_name']}</a>";
+			return "<a href='" . e107::getUrl()->create('user/profile/view', array('name' => $this->postInfo['user_name'], 'id' => $this->postInfo['post_user'])) . "'>" . e107::getParser()->attributeValue($this->postInfo['user_name']) . "</a>";
 		}
 		elseif(!empty($this->postInfo['post_user_anon']))
 		{
@@ -812,14 +812,16 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 		if(isset($this->postInfo['edit_name']))
 		{
+			$name = e107::getParser()->attributeValue($this->postInfo['edit_name']);
+
 			if($parm == 'link')
 			{
 				$url = e107::getUrl()->create('user/profile/view', array('name' => $this->postInfo['edit_name'], 'id' => $this->postInfo['post_edit_user']));
 
-				return "<a href='{$url}'>{$this->postInfo['edit_name']}</a>";
+				return "<a href='{$url}'>{$name}</a>";
 			}
 
-			return $this->postInfo['edit_name'];
+			return $name;
 		}
 	}
 
@@ -856,7 +858,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 		// e_HTTP.'user.php?id.'.$this->postInfo['post_user']
 		$text = '<div class="btn-group ">
 
-    <a class="btn btn-default btn-secondary btn-sm btn-small" href="' . $userUrl . '">' . $username . '</a>
+    <a class="btn btn-default btn-secondary btn-sm btn-small" href="' . $userUrl . '">' . $tp->attributeValue($username) . '</a>
     <button class="btn btn-default btn-secondary btn-sm btn-small dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown">
     <span class="caret"></span>
     </button>
@@ -1111,7 +1113,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 		$modUser = array();
 		foreach($this->forum->modArray as $user)
 		{
-			$modUser[] = "<a href='" . e107::getUrl()->create('user/profile/view', $user) . "'>" . $user['user_name'] . "</a>";
+			$modUser[] = "<a href='" . e107::getUrl()->create('user/profile/view', $user) . "'>" . e107::getParser()->attributeValue($user['user_name']) . "</a>";
 		}
 
 

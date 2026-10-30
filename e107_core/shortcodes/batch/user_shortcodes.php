@@ -243,7 +243,7 @@ class user_shortcodes extends e_shortcode
 	
 	function sc_user_realname($parm='')
 	{
-		return $this->var['user_login'] ? $this->var['user_login'] : "<i>".LAN_USER_33."</i>";
+		return $this->var['user_login'] ? e107::getParser()->attributeValue($this->var['user_login']) : "<i>".LAN_USER_33."</i>";
 	}
 
 	
@@ -392,14 +392,14 @@ class user_shortcodes extends e_shortcode
 
 	function sc_user_name($parm='')
 	{
-		return $this->var['user_name'];
+		return e107::getParser()->attributeValue($this->var['user_name']);
 	}
 
 
 	function sc_user_name_link($parm='')
 	{
 	   $url = $this->sc_user_profile_url(); 
-	   return "<a href='".$url."'>".$this->var['user_name']."</a>";
+	   return "<a href='".$url."'>".e107::getParser()->attributeValue($this->var['user_name'])."</a>";
 	}
 
 
@@ -601,7 +601,7 @@ class user_shortcodes extends e_shortcode
 		{
 
 			$icon = (deftrue('BOOTSTRAP')) ? $tp->toGlyph('fa-chevron-left') : '&lt;&lt;';
-	    	return isset($userjump['prev']['id']) ? "<a class='".$class."' href='".$url->create('user/profile/view', $userjump['prev']) ."' title=\"".$userjump['prev']['name']."\">".$icon." ".LAN_USER_40."</a>\n" : "&nbsp;";
+	    	return isset($userjump['prev']['id']) ? "<a class='".$class."' href='".$url->create('user/profile/view', $userjump['prev']) ."' title=\"".$tp->attributeValue($userjump['prev']['name'])."\">".$icon." ".LAN_USER_40."</a>\n" : "&nbsp;";
 
 			// return isset($userjump['prev']['id']) ? "&lt;&lt; ".LAN_USER_40." [ <a href='".$url->create('user/profile/view', $userjump['prev'])."'>".$userjump['prev']['name']."</a> ]" : "&nbsp;";
 		
@@ -609,7 +609,7 @@ class user_shortcodes extends e_shortcode
 		else
 		{
 			$icon = (deftrue('BOOTSTRAP')) ? $tp->toGlyph('fa-chevron-right') : '&gt;&gt;';
-			return isset($userjump['next']['id']) ? "<a class='".$class."' href='".$url->create('user/profile/view', $userjump['next'])."' title=\"".$userjump['next']['name']."\">".LAN_USER_41." ".$icon."</a>\n" : "&nbsp;";
+			return isset($userjump['next']['id']) ? "<a class='".$class."' href='".$url->create('user/profile/view', $userjump['next'])."' title=\"".$tp->attributeValue($userjump['next']['name'])."\">".LAN_USER_41." ".$icon."</a>\n" : "&nbsp;";
 			// return isset($userjump['next']['id']) ? "[ <a href='".$url->create('user/profile/view', $userjump['next'])."'>".$userjump['next']['name']."</a> ] ".LAN_USER_41." &gt;&gt;" : "&nbsp;";
 		}
 	}
