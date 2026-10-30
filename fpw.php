@@ -226,6 +226,11 @@ if (!empty($_POST['pwsubmit']))
 	$email 			= $_POST['email'];
 	$clean_email 	= check_email($tp->toDB($_POST['email']));
 	$clean_username = $tp->toDB(varset($_POST['username'], ''));
+
+	if(empty($clean_email))
+	{
+		fpw_error(LAN_213);
+	}
  	
  	$query = "`user_email`='{$clean_email}' ";
 	// Allow admins to remove 'username' from fpw_template.php if they wish.
