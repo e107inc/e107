@@ -168,6 +168,29 @@ final class Rows
 	}
 
 	/**
+	 * @param array $columns the columns this extended user field is about
+	 * @return array an e107_user_extended_struct row, every other column empty, e_UC_PUBLIC, order 1 or at its default
+	 */
+	public static function userExtendedStruct(array $columns)
+	{
+		return array_merge(array(
+			'user_extended_struct_name'       => '',
+			'user_extended_struct_text'       => '',
+			'user_extended_struct_type'       => 0,
+			'user_extended_struct_parms'      => '',
+			'user_extended_struct_values'     => '',
+			'user_extended_struct_default'    => '',
+			'user_extended_struct_read'       => 0,
+			'user_extended_struct_write'      => 0,
+			'user_extended_struct_required'   => 0,
+			'user_extended_struct_signup'     => 0,
+			'user_extended_struct_applicable' => 0,
+			'user_extended_struct_order'      => 1,
+			'user_extended_struct_parent'     => 0,
+		), $columns);
+	}
+
+	/**
 	 * @param array $columns the columns this member is about
 	 * @return array an e107_user row, every other column empty or at its default
 	 */
