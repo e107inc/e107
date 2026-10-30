@@ -204,7 +204,7 @@ class e107_db_debug
 
 
 		/**
-		 * @param $query
+		 * @param string|array $query a statement, or a prepared one as its PREPARE text and BIND values
 		 * @param $rli
 		 * @param $origQryRes
 		 * @param $aTrace
@@ -224,6 +224,10 @@ class e107_db_debug
 			//  global $sql;
 			$sql = e107::getDb($rli);
 
+			$prepared = is_array($query);
+			$bound = $prepared && isset($query['BIND']) ? $query['BIND'] : null;
+			$query = $prepared ? (string) varset($query['PREPARE']) : (string) $query;
+
 			// Explain the query, if possible...
 			list($qtype, $args) = explode(" ", ltrim($query), 2);
 
@@ -232,7 +236,7 @@ class e107_db_debug
 			$bExplained = false;
 			$ExplainText = '';
 			// Note the subtle bracket in the second comparison! Also, strcasecmp() returns zero on match
-			if(!strcasecmp($qtype, 'SELECT') || !strcasecmp($qtype, '(SELECT'))
+			if(!$prepared && (!strcasecmp($qtype, 'SELECT') || !strcasecmp($qtype, '(SELECT')))
 			{    // It's a SELECT statement - explain it
 				// $rli should always be set by caller
 				//	$sQryRes = (is_null($rli) ? mysql_query("EXPLAIN {$query}") :  mysql_query("EXPLAIN {$query}", $rli));
@@ -261,9 +265,9 @@ class e107_db_debug
 			$t = &$this->aSQLdetails[$dbQryCount];
 			$t['marker'] = $this->curTimeMark;
 			$t['caller'] = "$sCallingFile($sCallingLine)";
-			$t['query'] = $query;
+			$t['query'] = $prepared ? 'PREPARE: ' . $this->text($query) . '<br />BIND:' . print_a($bound, true) : $this->text($query);
 			$t['ok'] = ($sQryRes !== false);
-			$t['error'] = $sQryRes ? '' : $sql->getLastErrorText(); // mysql_error();
+			$t['error'] = $sQryRes ? '' : $this->text($sql->getLastErrorText());
 			$t['nFields'] = $nFields;
 			$t['time'] = $mytime;
 
@@ -309,6 +313,15 @@ class e107_db_debug
 
 			return null;
 		}
+
+	/**
+	 * @param string $value
+	 * @return string the value as HTML text
+	 */
+	private function text($value)
+	{
+		return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
 
 
 	/**

@@ -504,12 +504,6 @@ class e_db_pdo implements e_db
 			{
 				$buglink = is_null($rli) ? $this->mySQLaccess : $rli;
 
-				if(is_array($query))
-				{
-					$query['BIND'] = isset($query['BIND']) ? $query['BIND'] : null;
-					$query = "PREPARE: " . $query['PREPARE'] . "<br />BIND:" . print_a($query['BIND'], true); // ,true);
-				}
-
 				if(isset($ex) && is_object($ex))
 				{
 					$query = $ex->getMessage();
