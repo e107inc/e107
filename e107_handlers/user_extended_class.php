@@ -1278,7 +1278,7 @@ class e107_user_extended
 
 			case EUF_TEXT :  //textbox
 			case EUF_INTEGER :  //integer
-		 		$ret = "<input id='{$fid}' type='text' name='{$fname}' {$title} value='{$curval}' {$include} {$required} {$placeholder} />";
+		 		$ret = "<input id='{$fid}' type='text' name='{$fname}' {$title} value='".$tp->attributeValue($curval)."' {$include} {$required} {$placeholder} />";
 			
 		  		return $ret;
 		  	break;
@@ -1432,14 +1432,14 @@ class e107_user_extended
 				break;
 
 			case EUF_TEXTAREA : //textarea
-					return "<textarea id='{$fid}' {$include} name='{$fname}'  {$required} {$title}>{$curval}</textarea>";
+					return "<textarea id='{$fid}' {$include} name='{$fname}'  {$required} {$title}>".$tp->attributeValue($curval)."</textarea>";
 					break;
 
 			case EUF_RICHTEXTAREA : // rich textarea (using WYSIWYG editor)
 					$frm = e107::getForm();
 					$richText = $frm->richTextValue($curval);
 
-					return $frm->bbarea($fname, ($richText === null) ? $curval : $richText);
+					return $frm->bbarea($fname, ($richText === null) ? $tp->attributeValue($curval) : $richText);
 
 			case EUF_DATE : //date
 
