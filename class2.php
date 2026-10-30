@@ -486,7 +486,7 @@ if(!empty($pref['redirectsiteurl']) && !empty($pref['siteurl'])) {
 			$location = str_replace('://www.', '://', $self);
 			if(defined('e_DEBUG') && e_DEBUG === true)
 			{
-				echo 'Redirecting to location: ' .$location;
+				echo 'Redirecting to location: ' . e107::getParser()->attributeValue($location);
 			}
 
 			e107::getRedirect()->go($location,true,301);
@@ -502,9 +502,11 @@ if(!empty($pref['redirectsiteurl']) && !empty($pref['siteurl'])) {
 		{
 			if(defined('e_DEBUG') && e_DEBUG === true)
 			{
-				echo "DEBUG INFO: site-redirect preference enabled.<br />Redirecting to: <a href='" . $location . "'>" . $location . "</a>";
-				echo '<br />e_DOMAIN: ' . e_DOMAIN;
-				echo '<br />e_SUBDOMAIN: ' . e_SUBDOMAIN;
+				$tp = e107::getParser();
+				$shown = $tp->attributeValue($location);
+				echo "DEBUG INFO: site-redirect preference enabled.<br />Redirecting to: <a href='" . $shown . "'>" . $shown . "</a>";
+				echo '<br />e_DOMAIN: ' . $tp->attributeValue(e_DOMAIN);
+				echo '<br />e_SUBDOMAIN: ' . $tp->attributeValue(e_SUBDOMAIN);
 			}
 			else
 			{
