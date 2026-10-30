@@ -1,0 +1,107 @@
+<?php
+/*
+ * e107 website system
+ *
+ * Copyright (C) 2008-2026 e107 Inc (e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ */
+
+/**
+ * Submits the public upload form on upload.php in a booted child, with the upload handler running through its open_basedir branch, which moves a staged file by rename() and so works without an HTTP upload.
+ */
+class uploadPageTest extends \Test\Unit
+{
+	/** The bytes of a 1x1 GIF, which the upload handler accepts as an image. */
+	const GIF = "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;";
+
+	/** @var string a name no other test or earlier run uses, lower case as the upload handler stores it */
+	private $name;
+
+	/** @var string[] files the test staged or the page may have stored, removed after each test */
+	private $files = array();
+
+	/** The suite's site has no list of the types each class may upload, and with none the handler refuses every file. */
+	protected function _before()
+	{
+		$this->name = 'upload-page-test-'.substr(md5(uniqid('', true)), 0, 12).'.gif';
+
+		$this->writeAppFile(e_SYSTEM.'filetypes.xml', "<?xml version='1.0' encoding='utf-8'?>\n<e107Filetypes><class name='0' type='gif' maxupload='2M' /></e107Filetypes>\n");
+	}
+
+	protected function _after()
+	{
+		clearstatcache();
+
+		foreach($this->files as $file)
+		{
+			if(is_file($file))
+			{
+				unlink($file);
+			}
+		}
+	}
+
+	/**
+	 * @return array the order the accepted image and the refused file are posted in
+	 */
+	public function submissionOrders()
+	{
+		return array(
+			'the image first'  => array(true),
+			'the image second' => array(false),
+		);
+	}
+
+	/**
+	 * A refused file makes the page throw away what the submission stored, and a file of the same name in the site's root folder is not part of the submission.
+	 *
+	 * @dataProvider submissionOrders
+	 * @param bool $imageFirst
+	 */
+	public function testARefusedFileRemovesTheSubmissionsStoredFileAndNothingElse($imageFirst)
+	{
+		$this->writeAppFile($this->name, 'upload page test');
+
+		$files = array($this->name => self::GIF, 'upload-page-test.php' => '<?php');
+		$page = $this->submit($imageFirst ? $files : array_reverse($files, true));
+
+		self::assertStringContainsString("'upload-page-test.php'", $page, "the page has to refuse the PHP file:\n".$page);
+		self::assertStringNotContainsString("'".$this->name."'", $page, "the page has to accept and store the image:\n".$page);
+		self::assertFileExists(APP_PATH.'/'.$this->name, "the page deleted a file in the site's root folder that shares the uploaded file's name:\n".$page);
+		self::assertFileDoesNotExist(e_UPLOAD.$this->name, "the page kept the stored copy of a submission it refused:\n".$page);
+	}
+
+	/**
+	 * Stages $files in the temporary folder and posts them as one submission of the form, with /dev listed in open_basedir for random_compat on PHP 5.6.
+	 *
+	 * @param array $files name => contents, in the order the form sends them
+	 * @return string
+	 */
+	private function submit(array $files)
+	{
+		$posted = array('name' => array(), 'type' => array(), 'tmp_name' => array(), 'error' => array(), 'size' => array());
+
+		foreach($files as $name => $contents)
+		{
+			$staged = e_TEMP.'staged-'.$name;
+			$this->writeAppFile($staged, $contents);
+			$this->files[] = $staged;
+			$this->files[] = e_UPLOAD.$name;
+
+			$posted['name'][] = $name;
+			$posted['type'][] = 'application/octet-stream';
+			$posted['tmp_name'][] = realpath($staged);
+			$posted['error'][] = 0;
+			$posted['size'][] = strlen($contents);
+		}
+
+		$seed = "e107::getConfig()->set('upload_enabled', 1)->set('upload_class', 0); ";
+		$seed .= "\$GLOBALS['pref']['upload_enabled'] = 1; \$GLOBALS['pref']['upload_class'] = 0; ";
+		$seed .= "\$_POST = array('upload' => 1, 'file_name' => 'upload page test', 'file_description' => 'upload page test', "
+			."'category' => 'download__1', 'file_email' => 'upload-page-test@example.test'); ";
+		$seed .= "\$_FILES = array('file_userfile' => ".var_export($posted, true)."); ";
+
+		return $this->renderInBootedCli('upload.php', $seed, '-d open_basedir=/:/dev');
+	}
+}

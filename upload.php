@@ -179,8 +179,7 @@ class userUpload
 	   		 // an error - delete the files to keep things tidy
 	        if ($error)
 	        {
-				@unlink($file);
-	         	 @unlink($image);
+				$this->discardUploaded($uploaded);
 	        }
 	        else
 	        {
@@ -206,6 +205,7 @@ class userUpload
 	            {
 	                $error = true;
 	                $mes->addError(LAN_UL_001);
+	                $this->discardUploaded($uploaded);
 	            }
 	            else
 	            {
@@ -258,6 +258,23 @@ class userUpload
 	
 		echo e107::getMessage()->render(); 
 
+	}
+
+	/**
+	 * Deletes the files the upload handler stored for a submission the page then refused.
+	 *
+	 * @param array|false $uploaded what e_file::getUploaded() returned
+	 * @return void
+	 */
+	private function discardUploaded($uploaded)
+	{
+		foreach(is_array($uploaded) ? $uploaded : array() as $stored)
+		{
+			if(empty($stored['error']) && !empty($stored['fullpath']))
+			{
+				@unlink($stored['fullpath']);
+			}
+		}
 	}
 		
 		
