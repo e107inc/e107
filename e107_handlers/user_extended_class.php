@@ -1318,25 +1318,9 @@ class e107_user_extended
 			
 				$ret = '';
 			
-				foreach($choices as $choice)
+				foreach($this->radioChoices($choices) as $pair)
 				{
-					$choice = trim($choice);
-					$choice = html_entity_decode($choice);
-
-					if(strpos($choice,"|")!==FALSE)
-					{
-		            	list($val,$label) = explode("|",$choice);
-					}
-					elseif(strpos($choice," => ")!==FALSE) // new in v2.x
-					{
-		            	list($val,$label) = explode(" => ",$choice);
-					}
-					else
-					{
-		            	$val = $choice;
-						$label = $choice;
-					}
-					
+					list($val, $label) = $pair;
 					$label = deftrue($label, $label);
 					
 					if(deftrue('BOOTSTRAP'))
@@ -1346,7 +1330,7 @@ class e107_user_extended
 					else 
 					{
 						$chk = ($curval == $val)? " checked='checked' " : "";
-						$ret .= "<input id='{$fid}' {$include} type='radio' name='{$fname}' value='{$val}' {$chk} {$required} /> {$label}";	
+						$ret .= "<input id='{$fid}' {$include} type='radio' name='{$fname}' value='".$tp->attributeValue($val)."' {$chk} {$required} /> {$label}";	
 					}
 					
 				}
@@ -1847,6 +1831,40 @@ class e107_user_extended
 
 
 	/**
+	 * A radio field's stored choices, each value with its entities converted back and each label as stored.
+	 *
+	 * @param string[] $choices the stored choices, one per element
+	 * @return array[] array(value, label) for each choice, in order
+	 */
+	private function radioChoices(array $choices)
+	{
+		$pairs = array();
+
+		foreach($choices as $choice)
+		{
+			$choice = str_replace(' =&gt; ', ' => ', trim($choice));
+
+			if(strpos($choice, '|') !== false)
+			{
+				list($val, $label) = explode('|', $choice);
+			}
+			elseif(strpos($choice, ' => ') !== false)
+			{
+				list($val, $label) = explode(' => ', $choice);
+			}
+			else
+			{
+				$val = $choice;
+				$label = $choice;
+			}
+
+			$pairs[] = array(html_entity_decode($val), $label);
+		}
+
+		return $pairs;
+	}
+
+	/**
 	 * Render Extended User Field Data in a read-only fashion.
 	 * @param $value
 	 * @param int|string $type field type number or field name.
@@ -1869,8 +1887,7 @@ class e107_user_extended
 
 				if(isset($fieldname))
 				{
-					$tmp = $this->getFieldAttribute($fieldname, 'values');
-					$choices = explode(',', $tmp);
+					$choices = explode(',', (string) varset($this->fieldAttributes[$fieldname]['values']));
 
 					if(empty($choices))
 					{
@@ -1878,23 +1895,9 @@ class e107_user_extended
 						return null;
 					}
 
-					foreach($choices as $choice)
+					foreach($this->radioChoices($choices) as $pair)
 					{
-						$choice = trim($choice);
-
-						if(strpos($choice,"|") !==false)
-						{
-			                list($val,$label) = explode("|",$choice);
-						}
-						elseif(strpos($choice," => ") !==false) // new in v2.x
-						{
-			                list($val, $label) = explode(" => ",$choice);
-						}
-						else
-						{
-			                $val = $choice;
-							$label = $choice;
-						}
+						list($val, $label) = $pair;
 
 						if($val == $value)
 						{

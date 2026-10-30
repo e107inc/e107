@@ -2769,7 +2769,7 @@ class e_form
 		$snip['id'] = $this->_format_id(varset($options['id']), $name, $value, null);
 		unset($options['id']);
 
-		$snip['attributes'] = "name='".$name."' value='".$value."' ".$this->get_attributes($options, $name, $value);
+		$snip['attributes'] = "name='".$this->tp->attributeValue($name)."' value='".$this->tp->attributeValue($value)."' ".$this->get_attributes($options, $name, $value);
 
 		foreach($snip as $k=>$v)
 		{

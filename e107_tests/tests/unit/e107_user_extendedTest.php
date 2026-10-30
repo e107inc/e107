@@ -784,6 +784,60 @@
 
 		}
 
+		/**
+		 * A radio field's choices are stored converted, and a choice's label is printed as it was stored, so markup typed into one is text.
+		 */
+		public function testARadioChoiceLabelIsPrintedAsStored()
+		{
+			$struct = $this->haveRadioChoices('a =&gt; &lt;b&gt;Alpha&lt;/b&gt;,b|B &amp; Co');
+			$form = $this->ue->renderElement($struct, 'a');
+
+			$this->assertStringNotContainsString('<b>', $form);
+			$this->assertStringContainsString('&lt;b&gt;Alpha&lt;/b&gt;', $form);
+			$this->assertStringContainsString('B &amp; Co', $form);
+			$this->assertSame('&lt;b&gt;Alpha&lt;/b&gt;', $this->ue->renderValue('a', 'user_radio'));
+			$this->assertSame('B &amp; Co', $this->ue->renderValue('b', 'user_radio'));
+		}
+
+		public function testARadioChoiceValueStaysInItsAttributeUnderAFormSnippet()
+		{
+			$struct = $this->haveRadioChoices('x&#039; autofocus onfocus=&#039;alert(1)|Pick');
+
+			$frm = e107::getForm();
+			$snippets = $frm->_snippets;
+			$frm->_snippets = true;
+			e107::setRegistry('core/form/snippet/radio', "<label class='{class}'><input type='radio' {attributes} /> {label}</label>");
+
+			try
+			{
+				$form = $this->ue->renderElement($struct, '');
+			}
+			finally
+			{
+				$frm->_snippets = $snippets;
+				e107::setRegistry('core/form/snippet/radio', null);
+			}
+
+			$doc = new DOMDocument();
+			$doc->loadHTML('<html><body>'.$form.'</body></html>');
+			$input = $doc->getElementsByTagName('input')->item(0);
+
+			$this->assertNotNull($input, $form);
+			$this->assertFalse($input->hasAttribute('onfocus'), $form);
+			$this->assertSame(html_entity_decode('x&#039; autofocus onfocus=&#039;alert(1)', ENT_QUOTES), $input->getAttribute('value'));
+		}
+
+		/** Store these choices, as the field definition holds them, on the radio field and return its definition row. */
+		private function haveRadioChoices($values)
+		{
+			$sql = e107::getDb();
+			$sql->createQueryBuilder()->update('user_extended_struct')
+				->set('user_extended_struct_values', $values)->where('user_extended_struct_name', 'radio')->execute();
+			$this->ue->init();
+
+			return $sql->createQueryBuilder()->select('*')->from('user_extended_struct')->where('user_extended_struct_name', 'radio')->fetchRow();
+		}
+
 		public function testGetFieldNames()
 		{
 			$expected = array (
