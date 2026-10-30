@@ -185,10 +185,7 @@ class sitelinksLinkUrlTest extends \Test\Unit
 
 	public function testAnUnresolvedSefRouteKeepsTheStoredUrlInTheNavigationShortcode()
 	{
-		$sc = e107::getScBatch('navigation');
-		$sc->setVars(self::pluginRow());
-
-		self::assertStringEndsWith('e107_plugins/myplugin/myfile.php', (string) $sc->sc_nav_link_url(),
+		self::assertStringEndsWith('e107_plugins/myplugin/myfile.php', self::navigationUrl(self::pluginRow()),
 			'the navigation shortcode has the same stored URL to fall back on');
 	}
 
@@ -213,14 +210,74 @@ class sitelinksLinkUrlTest extends \Test\Unit
 
 		$this->quietly(function () use ($row)
 		{
-			$sc = e107::getScBatch('navigation');
-			$sc->setVars($row);
-
-			return $sc->sc_nav_link_url();
+			return self::navigationUrl($row);
 		});
 
 		self::assertSame(array(), $this->offsetDiagnostics(),
 			'reading the first character of an empty URL is a diagnostic on every supported PHP');
+	}
+
+	public function testAShortcodeInALinkAddressFillsInAsTextInTheNavigationShortcode()
+	{
+		$url = self::navigationUrl(self::linkRow(array('link_url' => 'http://example.com/{GLYPH=fa-star}')));
+
+		self::assertFalse(strpbrk($url, "<>'\""), $url);
+		self::assertStringStartsWith('http://example.com/&lt;i ', $url, 'the shortcode still fills in');
+	}
+
+	public function testAShortcodeInALinkAddressFillsInAsTextInTheLegacyRenderer()
+	{
+		$row = self::linkRow(array('link_url' => 'http://example.com/{GLYPH=fa-star}'));
+		$markup = self::makeLink($row);
+		$href = self::href($markup);
+
+		self::assertStringStartsWith('http://example.com/&lt;i ', $href, 'the shortcode still fills in');
+		self::assertStringEndsWith('&lt;/i&gt;', $href, 'the whole address stays inside the href: '.$markup);
+		self::assertStringNotContainsString('<i ', $markup);
+	}
+
+	public function testALinkAddressHoldingAShortcodeKeepsTheEntitiesAlreadyInIt()
+	{
+		$row = self::linkRow(array('link_url' => 'http://example.com/?a=1&amp;b=2{GLYPH=fa-star}'));
+
+		self::assertStringStartsWith('http://example.com/?a=1&amp;b=2&lt;i ', self::navigationUrl($row));
+		self::assertStringStartsWith('http://example.com/?a=1&amp;b=2&lt;i ', self::href(self::makeLink($row)));
+	}
+
+	public function testAShortcodeInALinkAddressCannotPrintItsParametersElsewhere()
+	{
+		$sc = e107::getScBatch('navigation');
+		$class = $sc->navClass;
+		$row = self::linkRow(array('link_url' => 'http://example.com/{NAVIGATION: type=main&amp;class=x%27%20autofocus%20onfocus%3Dalert(1)%20x%3D%27}'));
+
+		foreach(array('navigation shortcode' => 'navigationUrl', 'legacy renderer' => 'makeLink') as $renderer => $render)
+		{
+			try
+			{
+				$sc->navClass = $class;
+				self::$render($row);
+				$printed = $sc->navClass;
+			}
+			finally
+			{
+				$sc->navClass = $class;
+			}
+
+			self::assertNotSame($class, $printed, $renderer.': the navigation it names has to be rendered, or the row proves nothing');
+			self::assertFalse(strpbrk($printed, "<>'\""), $renderer.': '.$printed);
+		}
+	}
+
+	/**
+	 * @param array $row a sitelink
+	 * @return string what {NAV_LINK_URL} prints for it
+	 */
+	private static function navigationUrl(array $row)
+	{
+		$sc = e107::getScBatch('navigation');
+		$sc->setVars($row);
+
+		return (string) $sc->sc_nav_link_url();
 	}
 
 	public function testTheResolverAnswersAnEmptyStringWhenTheRouteIsUnknown()

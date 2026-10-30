@@ -154,7 +154,7 @@ require_once(__DIR__.'/navigation_shortcodes_legacy.php');
 
 			if(strpos($url, "{") !== false)
 			{
-				$url = $tp->parseTemplate($url); // BC Fix shortcode in URL support - dynamic urls for multilanguage.
+				$url = $tp->toLinkAddressAttribute($url); // BC Fix shortcode in URL support - dynamic urls for multilanguage.
 			}
 
 			return $url;
