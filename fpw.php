@@ -247,9 +247,6 @@ if(e_QUERY)
 		$do_log = array();
 		$do_log['password_action']      = LAN_FPW21;
 		$do_log['user_loginname']       = $loginName;
-		$do_log['activation_code']      = $tmpinfo;
-		$do_log['user_password']        = $newpw;
-		$do_log['user_password_hash']   = $pwdArray['hash'];
 		$do_log['expires']              = date(DATE_W3C,$row['tmp_time']);
 
 
@@ -414,7 +411,6 @@ if (!empty($_POST['pwsubmit']))
 		$do_log['user_id'] 			= $row['user_id'];
 		$do_log['user_name'] 		= $row['user_name'];
 		$do_log['user_loginname'] 	= $row['user_loginname'];
-		$do_log['activation_code'] 	= $rcode;
 
 		if(getperms('0'))
 		{
