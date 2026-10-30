@@ -1026,8 +1026,7 @@ class e107MailManager
 		// Set up any extra mailer parameters that need it
 		if (!vartrue($email['e107_header']))
 		{
-			$temp = intval($email['mail_recipient_id']) . '/' . intval($email['mail_source_id']) . '/' . intval($email['mail_target_id']) . '/';
-			$result['e107_header'] = $temp . md5($temp);        // Set up an ID
+			$result['e107_header'] = intval($email['mail_recipient_id']) . '/' . intval($email['mail_source_id']) . '/' . intval($email['mail_target_id']);
 		}
 
 		if (isset($email['mail_attach']) && (trim($email['mail_attach']) || is_array($email['mail_attach'])))
@@ -1517,7 +1516,9 @@ class e107MailManager
 
 		$bounceInfo = array('mail_bounce_string' => $bounceString, 'mail_recipient_email' => $emailAddress);        // Ready for event data
 		$errors = array();                        // Log all errors, at least until proven
-		$vals = explode('/', $bounceString);        // Should get one or four fields
+		$this->checkMailer();
+		$id = $this->mailer->readBounceIdentifier($bounceString);
+		$vals = explode('/', (string) $id);        // Should get one or three fields
 
 		if ($this->debugMode)
 		{
@@ -1527,6 +1528,11 @@ class e107MailManager
 			print_a($vals);
 		}
 
+		if ($id === false)
+		{
+			$errors[] = 'Bad signature';
+		}
+
 		if (!is_numeric($vals[0]))                // Email recipient user id number (may be zero)
 		{
 			$errors[] = 'Bad user ID: ' . $vals[0];
@@ -1534,7 +1540,7 @@ class e107MailManager
 
 		$uid = intval($vals[0]);                // User ID (zero is valid)
 
-		if (count($vals) == 4) // Admin->Mailout format. 
+		if (empty($errors) && count($vals) == 3) // Admin->Mailout format.
 		{
 
 			if (!is_numeric($vals[1]))        // Email body record number
@@ -1550,17 +1556,6 @@ class e107MailManager
 			$vals[0] = intval($vals[0]);
 			$vals[1] = intval($vals[1]);
 			$vals[2] = intval($vals[2]);
-			$vals[3] = trim($vals[3]);
-
-
-			$hash = ($vals[0] . '/' . $vals[1] . '/' . $vals[2] . '/');
-
-			if (!hash_equals(md5($hash), (string) $vals[3])) // 'Extended' ID has md5 validation
-			{
-				$errors[] = 'Bad md5';
-				$errors[] = print_r($vals, true);
-				$errors[] = 'hash:' . md5($hash);
-			}
 
 			if (empty($errors))
 			{
@@ -1615,7 +1610,7 @@ class e107MailManager
 					{
 						if ($plug == 'core')
 						{
-							if ($err = e107::getUserSession()->userStatusUpdate('bounce', $uid, $emailAddress))
+							if ($uid > 0 && ($err = e107::getUserSession()->userStatusUpdate('bounce', $uid, $emailAddress)))
 							{
 								$errors[] = $err;
 							}
@@ -1642,11 +1637,11 @@ class e107MailManager
 
 			}
 		}
-		elseif ((count($vals) != 1) && (count($vals) != 4)) // invalid e107-id header. 
+		elseif ((count($vals) != 1) && (count($vals) != 3)) // invalid e107-id header.
 		{
 			$errors[] = 'Bad element count: ' . count($vals);
 		}
-		elseif (!empty($uid) || !empty($emailAddress)) // Update the user table for user_id = $uid;
+		elseif (empty($errors) && $uid > 0) // Update the user table for user_id = $uid;
 		{
 			// require_once(e_HANDLER.'user_handler.php');
 			$err = e107::getUserSession()->userStatusUpdate('bounce', $uid, $emailAddress);
@@ -1660,8 +1655,8 @@ class e107MailManager
 		{
 			$logErrors = $bounceInfo;
 			$logErrors['user_id'] = $uid;
-			$logErrors['mailshot'] = $vals[1];
-			$logErrors['mailshot_recipient'] = $vals[2];
+			$logErrors['mailshot'] = varset($vals[1]);
+			$logErrors['mailshot_recipient'] = varset($vals[2]);
 			$logErrors['errors'] = $errors;
 			$logErrors['email'] = $emailAddress;
 			$logErrors['bounceString'] = $bounceString;

@@ -339,7 +339,6 @@ function sendTest()
 		$eml['email_body']			= str_replace("[br]", "<br>", LAN_MAILOUT_114);
 		$eml['email_attach']		= null;
 		$eml['template']			= 'default';
-		$eml['e107_header']			= USERID;
 
 		if (e107::getEmail()->sendEmail($sendto, LAN_MAILOUT_189, $eml) !== true)
 		{

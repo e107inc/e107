@@ -618,7 +618,6 @@ class mailout_main_ui extends e_admin_ui
 		$subjectSitename = ($_POST['testtemplate'] == 'textonly') ? SITENAME : '';
 			
 		$eml = array(
-			'e107_header'	=> USERID,
 			'subject'		=> LAN_MAILOUT_113." ".$subjectSitename.$add,
 			'body'			=> str_replace("[br]", "\n", LAN_MAILOUT_114),
 			'template'		=> vartrue($_POST['testtemplate'],null),

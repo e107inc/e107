@@ -968,7 +968,7 @@ class xmlClass
 		{
 			$xmlArray = e107::getSingleton('xmlClass')->loadXMLfile(e_CORE."xml/default_install.xml",'advanced');
 			$default = e107::getSingleton('xmlClass')->e107ImportPrefs($xmlArray,'core');
-			$excludes = array('social_login','replyto_email','replyto_name','siteadminemail','lan_global_list','menuconfig_list','plug_installed','shortcode_legacy_list','siteurl','cookie_name','install_date', 'wysiwyg');
+			$excludes = array('social_login','replyto_email','replyto_name','siteadminemail','lan_global_list','menuconfig_list','plug_installed','shortcode_legacy_list','siteurl','cookie_name','install_date', 'wysiwyg', e107Email::SECRET_PREF);
 		}
 
 		if(varset($xmlprefs)) // Export Core Preferences.
@@ -980,14 +980,16 @@ class xmlClass
 				ksort($theprefs);
 				foreach($theprefs as $key=>$val)
 				{
-					if($type === 'core' && $this->modifiedPrefsOnly == true && (($val == $default[$key]) || in_array($key,$excludes) || strpos($key, 'e_') === 0))
+					$original = varset($default[$key], null);
+
+					if($type === 'core' && $this->modifiedPrefsOnly == true && (($val == $original) || in_array($key,$excludes) || strpos($key, 'e_') === 0))
 					{
 						continue;
 					}
 					elseif(!empty($options['debug']))
 					{
 						echo "<div>Original/Modiied <b>".$key."</b>";
-						var_dump($default[$key],$val);
+						var_dump($original,$val);
 						echo "</div>";
 
 					}
@@ -1199,6 +1201,12 @@ class xmlClass
 		foreach($XMLData[$key][$prefType] as $val)
 		{
 			$name = $val['@attributes']['name'];
+
+			if($key === 'prefs' && $name === e107Email::SECRET_PREF)
+			{
+				continue;
+			}
+
 			// if(strpos($val['@value'], 'array (') === 0)
 			// {
 				// echo '<pre>'.$val['@value'];

@@ -9,6 +9,10 @@
 
 	class xmlClassTest extends \Codeception\Test\Unit
 	{
+		use \Test\CorePrefs;
+
+		const SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
 		use \Test\AdminLogRows;
 
 		const RAW_XML = '<?xml version="1.0" encoding="UTF-8"?>
@@ -335,6 +339,35 @@
 			$this->assertStringNotContainsString($incorrect, $ret);
 			$this->assertStringContainsString($correct, $ret);
 
+		}
+
+		public function testAnImportLeavesTheSiteSecretAlone()
+		{
+			$package = array('prefs' => array('core' => array(
+				array('@attributes' => array('name' => 'token_secret'), '@value' => self::SECRET),
+				array('@attributes' => array('name' => 'sitename'), '@value' => 'Packaged'),
+			)));
+
+			$this->assertSame(array('sitename' => 'Packaged'), (new xmlClass())->e107ImportPrefs($package));
+		}
+
+		public function testAPackageLeavesTheSiteSecretOut()
+		{
+			$restore = $this->withCorePrefs(array('token_secret' => self::SECRET));
+
+			try
+			{
+				$xml = new xmlClass();
+				$xml->modifiedPrefsOnly = true;
+				$ret = $xml->e107Export(array('core'), null, null, null, array('return' => true));
+			}
+			finally
+			{
+				$restore();
+			}
+
+			$this->assertStringContainsString('<core name=', $ret, 'The package carries no core preference, so nothing below can be trusted.');
+			$this->assertStringNotContainsString(self::SECRET, $ret);
 		}
 
 		/**
