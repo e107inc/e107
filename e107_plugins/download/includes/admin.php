@@ -593,16 +593,30 @@ $columnInfo = array(
                 $sql = e107::getDb('mmcleanup');
                 if(strpos($deleted_data['download_url'], '{e_MEDIA_') === 0 && $sql->createQueryBuilder()->delete('core_media')->where('media_url', $deleted_data['download_url'])->execute())
                 {
-                    $mediaFile = e107::getParser()->replaceConstants($deleted_data['download_url']);
-                    @unlink($mediaFile);
+                    $this->deleteMediaFile($deleted_data['download_url']);
                     e107::getMessage()->addSuccess('Associated media record successfully erased');
                 }
                 if(strpos($deleted_data['download_image'], '{e_MEDIA_') === 0 && $sql->createQueryBuilder()->delete('core_media')->where('media_url', $deleted_data['download_image'])->execute())
                 {
-                    $mediaImage = e107::getParser()->replaceConstants($deleted_data['download_image']);
                     e107::getMessage()->addSuccess('Associated media image successfully erased');
-                    @unlink($mediaImage);
+                    $this->deleteMediaFile($deleted_data['download_image']);
                 }
+            }
+        }
+
+        /**
+         * Deletes the file a media address names, when that file lies inside the media folder.
+         *
+         * @param string $address a media_url, {e_MEDIA_...} constants unexpanded
+         * @return void
+         */
+        private function deleteMediaFile($address)
+        {
+            $file = e107::getFile()->resolveSendPath($this->tp->replaceConstants($address), array(e_MEDIA));
+
+            if($file !== false)
+            {
+                @unlink($file);
             }
         }
 
