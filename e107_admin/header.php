@@ -407,7 +407,7 @@ else
 {
 	$bodyID = deftrue("e_CURRENT_PLUGIN") ? e_CURRENT_PLUGIN : str_replace(".php", "", e_PAGE);
 	$bodyID .= (!empty($_GET['mode']) && !empty($_GET['action'])) ? "-" . $_GET['mode'] . '-' . $_GET['action'] : '';
-	$body_onload .= " id=\"admin-" . e107::getForm()->name2id($bodyID) . "\" ";
+	$body_onload .= " id=\"admin-" . e107::getParser()->attributeValue(e107::getForm()->name2id($bodyID)) . "\" ";
 	$body_onload .= deftrue('e_IFRAME') ? " class=\"e-modal-content\" " : '';
 	unset($bodyID);
 }
