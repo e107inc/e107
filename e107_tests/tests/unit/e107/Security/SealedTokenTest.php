@@ -270,6 +270,28 @@ class SealedTokenTest extends \Test\Unit
 		$this->assertSame($secret, \e107::getConfig()->get(SealedToken::PREF_SECRET));
 	}
 
+	public function testAProvisionWhoseSaveFailsKeepsTheSecretThatPersisted()
+	{
+		$config = \e107::getConfig();
+		$persisted = SealedToken::provision();
+		$config->remove(SealedToken::PREF_SECRET);
+		$config->addValidationError('SealedTokenTest');
+
+		try
+		{
+			$secret = SealedToken::provision();
+			$kept = $config->get(SealedToken::PREF_SECRET);
+		}
+		finally
+		{
+			$config->getValidator()->reset();
+			$config->set(SealedToken::PREF_SECRET, $persisted);
+		}
+
+		$this->assertSame($persisted, $secret);
+		$this->assertSame($persisted, $kept);
+	}
+
 	/**
 	 * The instance holds no state that survives it, so two instances of the
 	 * same purpose are interchangeable and {@see \e107::getSealedToken()} is

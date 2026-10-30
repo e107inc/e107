@@ -985,8 +985,6 @@ class e107Email extends PHPMailer
 		}
 
 
-		$identifier = deftrue('MAIL_IDENTIFIER', 'X-e107-id');	
-
 		if (isset($eml['SMTPDebug']))		{ $this->SMTPDebug = $eml['SMTPDebug'];	}		// 'false' is a valid value!
 		if (!empty($eml['sender_email']) && !empty($eml['sender_email']))
 		{
@@ -1009,7 +1007,7 @@ class e107Email extends PHPMailer
 		if (!empty($eml['returnreceipt']))	{ $this->ConfirmReadingTo = $eml['returnreceipt']; }
 		if (!empty($eml['inline_images']))	{ $this->addInlineImages($eml['inline_images']); }
 		if (!empty($eml['priority']))		{ $this->Priority = $eml['priority']; }
-		if (!empty($eml['e107_header']))	{ $this->addCustomHeader($identifier.": {$eml['e107_header']}"); }
+		if (!empty($eml['e107_header']))	{ $this->addBounceIdentifier($eml['e107_header']); }
 		if (!empty($eml['wordwrap']))		{ $this->WordWrap = $eml['wordwrap']; }
 		if (!empty($eml['split'])) 			{ $this->SingleTo = ($eml['split'] != false); }
 		if (!empty($eml['smtp_username'])) 	{ $this->Username = $eml['smtp_username']; }
@@ -1245,6 +1243,68 @@ class e107Email extends PHPMailer
 		}
 
 		return null;
+	}
+
+
+	/**
+	 * Adds the bounce identifier header for $id, signed so that a bounce can only name mail this site sent; a site with no key to sign with sends no identifier.
+	 *
+	 * @param int|string $id a user id, or a user id, mail source id and mail target id joined by '/'
+	 * @return bool whether the header was added
+	 */
+	public function addBounceIdentifier($id)
+	{
+		$id = (string) $id;
+		$mac = $this->bounceMac($id);
+
+		if($mac === false)
+		{
+			return false;
+		}
+
+		return $this->addCustomHeader(deftrue('MAIL_IDENTIFIER', 'X-e107-id') . ': ' . $id . '/' . $mac);
+	}
+
+	/**
+	 * The id a bounce identifier header carries, when this site signed it.
+	 *
+	 * @param string $identifier the header's value, as {@see e107Email::addBounceIdentifier()} wrote it
+	 * @return string|false the id, or false when the signature is missing or not this site's
+	 */
+	public function readBounceIdentifier($identifier)
+	{
+		$identifier = trim((string) $identifier);
+		$at = strrpos($identifier, '/');
+
+		if($at === false)
+		{
+			return false;
+		}
+
+		$id = (string) substr($identifier, 0, $at);
+		$mac = $this->bounceMac($id);
+
+		return ($mac !== false && hash_equals($mac, (string) substr($identifier, $at + 1))) ? $id : false;
+	}
+
+	/**
+	 * @param string $id
+	 * @return string|false 32 hexadecimal characters, or false when the site has no secret to key them with
+	 */
+	private function bounceMac($id)
+	{
+		try
+		{
+			$secret = \e107\Security\SealedToken::provision();
+		}
+		catch(\e107\Security\SealedTokenException $e)
+		{
+			return false;
+		}
+
+		$key = \e107\Security\Hkdf::derive('sha256', pack('H*', $secret), 32, 'e107 bounce identifier v1');
+
+		return is_string($key) ? substr(hash_hmac('sha256', $id, $key), 0, 32) : false;
 	}
 
 
@@ -1513,9 +1573,7 @@ function sendemail($send_to, $subject, $message, $to_name='', $send_from='', $fr
 	// Create a mailer object of the correct type (which auto-fills in sending method, server details)
 	$mail = new e107Email($overrides);
 	
-	$identifier = deftrue('MAIL_IDENTIFIER', 'X-e107-id');
-
-	if (vartrue($mailheader_e107id)) $mail->addCustomHeader($identifier.": {$mailheader_e107id}");
+	if (vartrue($mailheader_e107id)) $mail->addBounceIdentifier($mailheader_e107id);
 
 	$mail->legacyBody = true;				// Need to handle plain text email conversion to HTML
 	$mail->makeBody($message);				// Add body, with conversion if required

@@ -362,8 +362,12 @@ class SealedToken
 
 		if(self::isSecret($persisted))
 		{
+			$config->set(self::PREF_SECRET, $persisted);
+
 			return $persisted;
 		}
+
+		$config->set(self::PREF_SECRET, $stored);
 
 		throw new SealedTokenException('The ' . self::PREF_SECRET . ' core preference could not be written, so no sealed token key is available.');
 	}
