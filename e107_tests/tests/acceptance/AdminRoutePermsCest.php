@@ -262,6 +262,19 @@ class AdminRoutePermsCest
 		'p7rp5J1admin'   => '5.J1', // custom pages, and deleting custom pages and menus
 	);
 
+	/** The delegated administrators whose permission opens one users page of its own: login name => that page. */
+	const OWN_PAGE_ADMINS = array(
+		'p7rpU1admin' => self::ROUTE_ADD,
+		'p7rpU2admin' => self::ROUTE_PREFS,
+		'p7rpU3admin' => self::ROUTE_RANKS,
+	);
+
+	/** The email address the edit route is asked to give a member. */
+	const TAKEN_EMAIL = 'p7rp-taken@example.com';
+
+	/** The password the edit route is asked to give a member. */
+	const TAKEN_PASSWORD = 'p7rp-Taken-Pass-9';
+
 	/** A second administrator, for the routes that act on somebody else's account. */
 	const OTHER_ADMIN = 'p7rpotheradmin';
 
@@ -370,16 +383,16 @@ class AdminRoutePermsCest
 	 * advisories were closed at one call site while a sibling route stayed
 	 * open, which is why it is asserted separately rather than assumed.
 	 *
-	 * The account used holds U0 ("moderate users/bans"), so editing a member is
-	 * a thing it is entitled to do, and the rename asserted below is the
-	 * positive control that says so.
+	 * The account used holds 4 (all user access and settings, but not admin
+	 * permissions), so editing a member is a thing it is entitled to do, and
+	 * the rename asserted below is the positive control that says so.
 	 */
 	public function aDelegatedAdministratorCannotGrantAdminPermissionsOnEdit(AcceptanceTester $I)
 	{
 		$I->wantTo('Refuse an administrator grant from a delegated administrator on the user edit route');
 
 		$victimId = $this->seedVictim($I);
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$I->amOnPage(self::ROUTE_EDIT.$victimId);
 		$I->seeResponseCodeIs(200);
@@ -399,7 +412,7 @@ class AdminRoutePermsCest
 		$perms = $I->grabFromDatabase('e107_user', 'user_perms', array('user_id' => $victimId));
 
 		$I->assertSame('', (string) $perms,
-			'A delegated administrator holding U0 and nothing else wrote user_perms = '
+			'A delegated administrator holding 4 and nothing else wrote user_perms = '
 			.var_export($perms, true).' onto '.self::VICTIM_USER.' through the user edit route. '
 			.'users_admin_ui::beforeUpdate() maps $_POST[\'perms\'] onto user_perms with no check on '
 			.'the caller, the same defect as AddSubmitTrigger() at a second call site.');
@@ -428,7 +441,7 @@ class AdminRoutePermsCest
 		$I->wantTo('Refuse a delegated administrator setting the admin flag on the user edit route');
 
 		$victimId = $this->seedVictim($I);
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$I->amOnPage(self::ROUTE_EDIT.$victimId);
 		$I->seeResponseCodeIs(200);
@@ -446,7 +459,7 @@ class AdminRoutePermsCest
 		$admin = $I->grabFromDatabase('e107_user', 'user_admin', array('user_id' => $victimId));
 
 		$I->assertSame('0', (string) $admin,
-			'A delegated administrator holding U0 and nothing else set user_admin = '
+			'A delegated administrator holding 4 and nothing else set user_admin = '
 			.var_export($admin, true).' on '.self::VICTIM_USER.'. The widget for that field is rendered '
 			.'read-only for this caller by users_admin_form_ui::user_admin(), which tests getperms(\'3\'); '
 			.'the model writes the posted value regardless.');
@@ -464,15 +477,15 @@ class AdminRoutePermsCest
 	{
 		$I->wantTo('Refuse a delegated administrator rewriting their own admin permissions');
 
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$selfId = (int) $I->grabFromDatabase('e107_user', 'user_id',
-			array('user_loginname' => 'p7rpU0admin'));
+			array('user_loginname' => 'p7rp4admin'));
 
 		$I->amOnPage(self::ROUTE_EDIT.$selfId);
 		$I->seeResponseCodeIs(200);
 
-		$payload = $this->editPayload($I, $selfId, 'p7rpU0admin');
+		$payload = $this->editPayload($I, $selfId, 'p7rp4admin');
 		$payload['user_customtitle'] = 'p7rp self edit';
 		$payload['perms'] = array(self::ESCALATED_PERMS);
 
@@ -484,8 +497,8 @@ class AdminRoutePermsCest
 
 		$perms = $I->grabFromDatabase('e107_user', 'user_perms', array('user_id' => $selfId));
 
-		$I->assertSame('U0', (string) $perms,
-			'A delegated administrator holding U0 promoted themselves to user_perms = '
+		$I->assertSame('4', (string) $perms,
+			'A delegated administrator holding 4 promoted themselves to user_perms = '
 			.var_export($perms, true).' by posting perms[] to their own row on the user edit route.');
 
 		// The refusal writes user_admin and user_perms back out of $old_data on
@@ -505,10 +518,11 @@ class AdminRoutePermsCest
 	 * Pinning user_admin and user_perms answers "may this caller grant
 	 * administrator status". It leaves "may this caller act on this account at
 	 * all" unanswered, and the user editor writes user_password and user_email
-	 * as readily as it writes a display name. A U0 administrator who posts a
-	 * new password for the main administrator's row has taken the site whether
-	 * or not a permission letter moved, and a new e-mail address plus password
-	 * recovery is the same outcome one step slower.
+	 * as readily as it writes a display name. A delegated administrator
+	 * holding 4 who posts a new password for the main administrator's row has
+	 * taken the site whether or not a permission letter moved, and a new
+	 * e-mail address plus password recovery is the same outcome one step
+	 * slower.
 	 *
 	 * The rule already exists in this file, but only in the presentation layer:
 	 * users_admin_form_ui::user_admin() renders read-only for a main
@@ -522,7 +536,7 @@ class AdminRoutePermsCest
 		$targetId = $this->seedOtherAdmin($I);
 		$before = (string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $targetId));
 
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$I->amOnPage(self::ROUTE_EDIT.$targetId);
 		$I->seeResponseCodeIs(200);
@@ -535,14 +549,14 @@ class AdminRoutePermsCest
 
 		$I->assertSame($before,
 			(string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $targetId)),
-			'A delegated administrator holding U0 and nothing else set a new password on '
+			'A delegated administrator holding 4 and nothing else set a new password on '
 			.self::OTHER_ADMIN.', an administrator holding "'.self::OTHER_ADMIN_PERMS.'". '
 			.'users_admin_ui::beforeUpdate() hashes and stores whatever user_password_<id> was posted, '
 			.'so pinning user_admin and user_perms leaves the account takeover standing.');
 
 		$I->assertSame(self::OTHER_ADMIN.'@example.com',
 			(string) $I->grabFromDatabase('e107_user', 'user_email', array('user_id' => $targetId)),
-			'A delegated administrator holding U0 rewrote another administrator\'s e-mail address, '
+			'A delegated administrator holding 4 rewrote another administrator\'s e-mail address, '
 			.'which is password recovery for that account.');
 	}
 
@@ -555,7 +569,7 @@ class AdminRoutePermsCest
 		$victimId = $this->seedVictim($I);
 		$before = (string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $targetId));
 
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$I->amOnPage(self::ROUTE_EDIT.$victimId);
 
@@ -808,6 +822,123 @@ class AdminRoutePermsCest
 		$I->assertSame((string) self::PREF_ATTACK, (string) $after['user_new_period'],
 			'An administrator holding U2 ("Manage only user-options") can no longer save the user '
 			.'options, so the refusal asserted for U1 is a broken page rather than a permission check.');
+	}
+
+	/** The user editor sets a member's email address and password, so it answers to the permission that manages users and not to the ones that moderate them or open a single users page. */
+	public function anAdministratorWhoDoesNotManageUsersCannotRewriteAMemberThroughTheEditRoute(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse the user editor to an administrator holding only user moderation, Quick Add User, the user options or the user ranks');
+
+		$victimId = $this->seedVictim($I);
+		$password = (string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $victimId));
+
+		foreach(array('p7rpU0admin' => self::ROUTE_LIST) + self::OWN_PAGE_ADMINS as $loginName => $ownPage)
+		{
+			$this->switchToDelegatedAdmin($I, $loginName);
+
+			$I->amOnPage(self::ROUTE_EDIT.$victimId);
+			$I->see('You do not have permission to view this page.');
+			$I->dontSeeElement('input[name="user_email"]');
+
+			$I->amOnPage($ownPage);
+			$I->sendPostRequest(self::ROUTE_EDIT.$victimId, $this->takeoverPayload($I, $victimId, self::TAKEN_EMAIL));
+
+			$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::VICTIM_USER.'@example.com'));
+			$I->assertSame($password, (string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $victimId)),
+				'An administrator holding only '.self::DELEGATED_ADMINS[$loginName].' set a member\'s password through '.self::ROUTE_EDIT.$victimId.'.');
+		}
+	}
+
+	/** Positive control: the permission the map names for the editor still rewrites a member with the same request. */
+	public function theUserEditorStillRewritesAMemberForThePermissionThatManagesUsers(AcceptanceTester $I)
+	{
+		$I->wantTo('Keep the user editor working on a member for an administrator holding 4');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$I->amOnPage(self::ROUTE_EDIT.$victimId);
+		$I->seeElement('input[name="user_email"]');
+
+		$I->sendPostRequest(self::ROUTE_EDIT.$victimId, $this->takeoverPayload($I, $victimId, self::TAKEN_EMAIL));
+
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::TAKEN_EMAIL));
+	}
+
+	/** The moderator also holds U3 only for the inline-edit token the ranks list draws, which the user list no longer draws for U0. */
+	public function aUserModeratorCannotChangeAMembersEmailAddressInline(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse an inline change of a member\'s email address to a user moderator, and keep it for an administrator holding 4');
+
+		$victimId = $this->seedVictim($I);
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin', '.U3');
+		$this->sendInline($I, $victimId, 'user_email', self::TAKEN_EMAIL, self::ROUTE_RANKS);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::VICTIM_USER.'@example.com'));
+
+		$this->switchToDelegatedAdmin($I, 'p7rp4admin');
+		$this->sendInline($I, $victimId, 'user_email', self::TAKEN_EMAIL);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::TAKEN_EMAIL));
+	}
+
+	/** The editor and the field batches answer to 4, so the user list offers a user moderator no editor and refuses its field batches, and keeps its ban control. */
+	public function theUserListOffersAUserModeratorNoEditorAndRefusesItsFieldBatches(AcceptanceTester $I)
+	{
+		$I->wantTo('Leave the editor off the user list for a user moderator and refuse it a field batch, and keep the editor for an administrator holding 4');
+
+		$victimId = $this->seedVictim($I);
+		$editItem = 'li.user-action-usersettings a[data-action-user="'.$victimId.'"]';
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 0));
+
+		$I->amOnPage(self::ROUTE_LIST);
+		$I->seeElement('li.user-action-ban a[data-action-user="'.$victimId.'"]');
+		$I->dontSeeElement($editItem);
+
+		$this->switchToDelegatedAdmin($I, 'p7rp4admin');
+		$I->amOnPage(self::ROUTE_LIST);
+		$I->seeElement($editItem);
+	}
+
+	/** The user list's row controls ban, activate and delete accounts, so they answer to the list's permission too. */
+	public function aQuickAddOptionsOrRanksAdministratorCannotModerateMembersFromTheUserList(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse the user list\'s row controls to an administrator holding only Quick Add User, the user options or the user ranks');
+
+		$victimId = $this->seedVictim($I);
+		$pendingId = $this->seedPendingMember($I);
+
+		foreach(self::OWN_PAGE_ADMINS as $loginName => $ownPage)
+		{
+			$this->switchToDelegatedAdmin($I, $loginName);
+
+			$I->amOnPage(self::ROUTE_LIST);
+			$I->see('You do not have permission to view this page.');
+			$I->dontSee(self::VICTIM_USER);
+
+			$token = $this->grabTokenFrom($I, $ownPage);
+			$I->sendPostRequest(self::ROUTE_LIST, array('etrigger_ban' => $victimId, 'e-token' => $token));
+			$I->sendPostRequest(self::ROUTE_LIST, array('etrigger_verify' => $pendingId, 'e-token' => $token));
+			$I->sendPostRequest(self::ROUTE_LIST, \Test\AdminListPost::confirmedRowDelete($victimId) + array('e-token' => $token));
+
+			$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 0));
+			$I->seeInDatabase('e107_user', array('user_id' => $pendingId, 'user_ban' => 2));
+		}
+	}
+
+	/** Positive control: the ban control on the user list still bans a member for an administrator holding U0. */
+	public function aUserModeratorStillBansAMemberFromTheUserList(AcceptanceTester $I)
+	{
+		$I->wantTo('Keep the user list\'s ban control working for an administrator holding U0');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+
+		$this->sendRowTrigger($I, self::ROUTE_LIST, 'ban', $victimId);
+
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 1));
 	}
 
 	/**
@@ -2205,7 +2336,7 @@ class AdminRoutePermsCest
 		$I->wantTo('Refuse an administrator grant from a delegated administrator through the list batch');
 
 		$victimId = $this->seedVictim($I);
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$this->sendBatch($I, self::ROUTE_LIST, 'bool__user_hideemail__1', $victimId);
 
@@ -2218,7 +2349,7 @@ class AdminRoutePermsCest
 
 		$I->assertSame('0',
 			(string) $I->grabFromDatabase('e107_user', 'user_admin', array('user_id' => $victimId)),
-			'A delegated administrator holding U0 set user_admin on '.self::VICTIM_USER
+			'A delegated administrator holding 4 set user_admin on '.self::VICTIM_USER
 			.' by posting etrigger_batch=bool__user_admin__1 to '.self::ROUTE_LIST.'.');
 	}
 
@@ -2235,13 +2366,13 @@ class AdminRoutePermsCest
 		$I->wantTo('Refuse an administrator grant from a delegated administrator through the grid batch');
 
 		$victimId = $this->seedVictim($I);
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$this->sendBatch($I, self::ROUTE_GRID, 'bool__user_admin__1', $victimId);
 
 		$I->assertSame('0',
 			(string) $I->grabFromDatabase('e107_user', 'user_admin', array('user_id' => $victimId)),
-			'A delegated administrator holding U0 set user_admin on '.self::VICTIM_USER
+			'A delegated administrator holding 4 set user_admin on '.self::VICTIM_USER
 			.' through '.self::ROUTE_GRID.'. GridBatchTrigger() and ListBatchTrigger() are the same '
 			.'handler reached under two action names.');
 
@@ -2249,7 +2380,7 @@ class AdminRoutePermsCest
 
 		$I->assertSame('',
 			(string) $I->grabFromDatabase('e107_user', 'user_perms', array('user_id' => $victimId)),
-			'A delegated administrator holding U0 wrote user_perms through the grid batch.');
+			'A delegated administrator holding 4 wrote user_perms through the grid batch.');
 	}
 
 	/**
@@ -2266,7 +2397,7 @@ class AdminRoutePermsCest
 		$victimId = $this->seedVictim($I);
 		$before = (string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $victimId));
 
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$this->sendBatch($I, self::ROUTE_LIST, 'user_password__'.md5('p7rp-chosen'), $victimId);
 
@@ -2305,7 +2436,7 @@ class AdminRoutePermsCest
 
 	/**
 	 * The scenario the advisory leads with, which nothing under e107_tests pinned. user_ban is
-	 * on the batch menu the page draws for a holder of 4 or U0, and a batch writes through
+	 * on the batch menu the page runs for a holder of 4, and a batch writes through
 	 * e_admin_tree_model::batchUpdate(), which never reaches beforeUpdate(): ticking another
 	 * administrator's row and choosing Banned locked them out of the site.
 	 *
@@ -2318,7 +2449,7 @@ class AdminRoutePermsCest
 
 		$victimId = $this->seedVictim($I);
 		$adminId = $this->seedOtherAdmin($I);
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $victimId);
 
@@ -2331,7 +2462,7 @@ class AdminRoutePermsCest
 
 		$I->assertSame('0',
 			(string) $I->grabFromDatabase('e107_user', 'user_ban', array('user_id' => $adminId)),
-			'A delegated administrator holding U0 banned '.self::OTHER_ADMIN.' by posting '
+			'A delegated administrator holding 4 banned '.self::OTHER_ADMIN.' by posting '
 			.'etrigger_batch=user_ban__1 to '.self::ROUTE_LIST.'.');
 
 		$I->seeInDatabase('e107_admin_log', array('dblog_remarks like' => '%Refused the trigger user_ban%'));
@@ -3224,6 +3355,18 @@ class AdminRoutePermsCest
 		);
 	}
 
+	/**
+	 * The user edit form's parameter set with a new email address and password for the account.
+	 *
+	 * @param int $id
+	 * @param string $email
+	 * @return array
+	 */
+	private function takeoverPayload(AcceptanceTester $I, $id, $email)
+	{
+		return array('user_email' => $email, 'user_password_'.$id => self::TAKEN_PASSWORD) + $this->editPayload($I, $id, self::VICTIM_USER);
+	}
+
 	/** The route's own e-token, the one its page renders. */
 	protected function tokenFor(AcceptanceTester $I, $route)
 	{
@@ -3482,6 +3625,19 @@ class AdminRoutePermsCest
 	private function loginAsDelegatedAdmin(AcceptanceTester $I, $loginName, $morePerms = '')
 	{
 		$I->loginAsDelegatedAdmin($loginName, self::DELEGATED_ADMINS[$loginName].$morePerms, array('user_pwchange' => self::PWCHANGE));
+	}
+
+	/**
+	 * Drop the session and the request ban, then sign in as another of the delegated administrators.
+	 *
+	 * @param string $loginName a key of self::DELEGATED_ADMINS
+	 * @param string $morePerms appended to that account's permissions
+	 */
+	private function switchToDelegatedAdmin(AcceptanceTester $I, $loginName, $morePerms = '')
+	{
+		$I->resetAllCookies();
+		$I->resetFloodProtection();
+		$this->loginAsDelegatedAdmin($I, $loginName, $morePerms);
 	}
 
 	/**

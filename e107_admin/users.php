@@ -51,14 +51,15 @@ class users_admin extends e_admin_dispatcher
 
 
 	// Route access. (equivalent of getperms() for each mode/action )
-	//
-	// TODO main/list and main/edit are still unmapped, so the file-top
-	// getperms('4|U0|U1|U2|U3') remains the whole of their authorisation. The
-	// permission code the listing and the editor should carry is a decision for
-	// the route-authorisation work, not for a security release: what the writes
-	// on those routes may do is constrained at the model instead, in
-	// beforeUpdate() and in the batch guard below.
 	protected $perm = array(
+		'main/list'         => '4|U0',
+		'main/grid'         => '4|U0',
+		'main/filter'       => '4|U0',
+		'main/inline'       => '4',
+		'main/delete'       => '4|U0',
+		'main/userclass'    => '4|U0',
+		'main/test'         => '4|U0',
+		'main/edit'         => '4',
 		'main/add'          => '4|U1|U0',
 		'main/prefs'        => '4|U2',
 		'main/maintenance'  => '4',
@@ -2928,6 +2929,7 @@ class users_admin_form_ui extends e_admin_form_ui
 
 
 		$opts = array();
+		$mayEdit = $this->getController()->getDispatcher()->hasRouteAccess('main/edit');
 
 
 
@@ -2935,7 +2937,10 @@ class users_admin_form_ui extends e_admin_form_ui
 		{
 			// disabled user info <option value='userinfo'>".USRLAN_80."</option>
 		//	$text .= "<option value='usersettings'>".LAN_EDIT."</option>";
-			$opts['usersettings'] = LAN_EDIT;
+			if($mayEdit)
+			{
+				$opts['usersettings'] = LAN_EDIT;
+			}
 
 
 
@@ -3009,7 +3014,7 @@ class users_admin_form_ui extends e_admin_form_ui
 					$opts['unadmin']     = USRLAN_34;
 				}
 		}
-		elseif(USERID ===  $user_id ||  $user_id > USERID)
+		elseif($mayEdit && (USERID ===  $user_id ||  $user_id > USERID))
 		{
 			$opts['usersettings'] = LAN_EDIT;
 		}
