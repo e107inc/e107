@@ -809,7 +809,7 @@ class usersettings_front // Begin Usersettings rewrite.
 				if (isset($changedUserData['user_password']))
 				{
 					if (isset($user_logging_opts[USER_AUDIT_NEW_PW]))
-					{	// Password has already been changed to a hashed value, so OK to leave the data
+					{
 						$do_log['user_password'] = $changedUserData['user_password'];
 						$log_action = USER_AUDIT_NEW_PW;
 					}

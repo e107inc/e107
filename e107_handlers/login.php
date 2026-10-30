@@ -548,7 +548,6 @@ class userlogin
 				'type'              => (($this->lookEmail) ? 'email' : 'userlogin'),
 				'login_name'        => $login_name,
 			//	'userpass'          => $userpass,
-				'pwdHash'           => $this->userData['user_password']
 			);
 
 			if (($pass_result = $this->userMethods->CheckPassword($userpass, $login_name, $this->userData['user_password'])) === PASSWORD_INVALID)
