@@ -313,7 +313,7 @@ class e_db_pdo implements e_db
 		}
 		if ($debug !== false || strpos($_SERVER['QUERY_STRING'], 'showsql') !== false)
 		{
-			$debugQry = is_array($query) ? print_a($query,true) : $query;
+			$debugQry = is_array($query) ? print_a($query,true) : htmlspecialchars((string) $query, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 			$queryinfo[] = "<b>{$qry_from}</b>: ".$debugQry;
 		}
 		if ($log_type != '')
