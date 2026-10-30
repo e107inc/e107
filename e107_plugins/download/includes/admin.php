@@ -1434,7 +1434,8 @@ $columnInfo = array(
 	                     <td style='width:20%'>".DOWLAN_18."</td>
 	                     <td style='width:80%'>
 	      ";
-	      $text .= $frm->bbarea('download_description',$download_description);
+	      $richText = $frm->richTextValue($download_description);
+	      $text .= $frm->bbarea('download_description', ($richText === null) ? $download_description : $richText);
 		  
 	      $text .= "     </td>
 	                  </tr>
@@ -2117,7 +2118,8 @@ $columnInfo = array(
 	      <tr>
 	      <td style='width: 30%;'>".DOWLAN_18."</td>
 	      <td style='width: 70%;'>";
-	      $text .= $frm->bbarea('mirror_description',$mirror_description);
+	      $richText = $frm->richTextValue($mirror_description);
+	      $text .= $frm->bbarea('mirror_description', ($richText === null) ? $mirror_description : $richText);
 	      $text .= "</td>
 	      </tr>
 
@@ -2196,6 +2198,10 @@ $columnInfo = array(
 
 			$agree_flag = $pref['agree_flag'];
 		   	$agree_text = $pref['agree_text'];
+			$richText = $frm->richTextValue($agree_text);
+			$agree_text = ($richText === null) ? $agree_text : $richText;
+			$richText = $frm->richTextValue($pref['download_denied']);
+			$download_denied = ($richText === null) ? $pref['download_denied'] : $richText;
 		      $c = $pref['download_php'] ? " checked = 'checked' " : "";
 		      $sacc = (varset($pref['download_incinfo'],0) == '1') ? " checked = 'checked' " : "";
 		      $order_options = array(
@@ -2316,7 +2322,7 @@ $columnInfo = array(
 		            		      </tr>
 		            		      <tr>
 		            		         <td>".DOWLAN_146."</td>
-		            		         <td>".$frm->bbarea('download_denied',$pref['download_denied'])."</td>
+		            		         <td>".$frm->bbarea('download_denied',$download_denied)."</td>
 		            		      </tr>
 		            		   </table>
 		            		</div>

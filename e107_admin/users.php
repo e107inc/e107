@@ -2796,7 +2796,12 @@ class users_admin_form_ui extends e_admin_form_ui
 			$extData = $controller->getExtended();
 			$extData[$field]['user_extended_struct_required'] = 0;
 
-			return e107::getUserExt()->user_extended_edit($extData[$field],$curval);
+			$userExt = e107::getUserExt();
+			$model = $controller->getModel();
+			$text = in_array((int) $extData[$field]['user_extended_struct_type'], array(EUF_TEXT, EUF_TEXTAREA, EUF_RICHTEXTAREA), true);
+			$value = $text ? $model->get($field, '') : $curval;
+
+			return $userExt->user_extended_edit($extData[$field], $value);
 
 		//	return print_a($att,true);
 		}
