@@ -373,7 +373,7 @@ function init()
 		{
 			if($thread_info['thread_options'])
 			{
-				$thread_info['thread_options'] = unserialize($thread_info['thread_options']);
+				$thread_info['thread_options'] = e107::unserialize($thread_info['thread_options']);
 			}
 			else
 			{

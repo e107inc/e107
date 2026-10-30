@@ -3378,7 +3378,7 @@ class e_user_pref extends e_front_model
 			if(!empty($data))
 			{
 				// BC
-				$data = strpos($data, "array") === 0 ? e107::unserialize($data) : unserialize($data);
+				$data = e107::unserialize($data);
 				if(!$data) $data = array();
 			}
 			else $data = array();

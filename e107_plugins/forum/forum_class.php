@@ -1712,7 +1712,7 @@ class e107forum
 		{
 			if(trim($tmp['thread_options']) != '')
 			{
-				$tmp['thread_options'] = unserialize($tmp['thread_options']);
+				$tmp['thread_options'] = e107::unserialize($tmp['thread_options']);
 			}
 
 			$tmp['thread_sef'] = eHelper::title2sef($tmp['thread_name'],'dashl');

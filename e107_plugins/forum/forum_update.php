@@ -833,7 +833,7 @@ function step9()
 			{
 				if($row['thread_options'])
 				{
-					$opts = unserialize($row['thread_options']);
+					$opts = e107::unserialize($row['thread_options']);
 					$opts['poll'] = 1;
 				}
 				else

@@ -164,7 +164,7 @@ class wordpress_import extends base_import_class
 	 */
 	function copyUserData(&$target, &$source)
 	{
-  		$user_meta = unserialize($source['admin']);
+  		$user_meta = e107::unserialize($source['admin']);
 
 		if ($this->copyUserInfo)
 		{

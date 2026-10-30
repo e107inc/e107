@@ -72,7 +72,7 @@ if (isset($pref['statActivate']) && $pref['statActivate'] == true)
 			{
 				e107::getDebug()->log("Found Log Data");
 
-				$dbPageInfo = unserialize($row['log_data']);
+				$dbPageInfo = e107::unserialize($row['log_data']);
 				$totalPageEver = ($dbPageInfo[$pageName]['ttlv'] ? $dbPageInfo[$pageName]['ttlv'] : 0);
 				$uniquePageEver = ($dbPageInfo[$pageName]['unqv'] ? $dbPageInfo[$pageName]['unqv'] : 0);
 			}

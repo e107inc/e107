@@ -2469,7 +2469,7 @@ function get_default_prefs()
 
 function convert_serialized($serializedData, $type='')
 {
-	$arrayData = unserialize($serializedData);
+	$arrayData = e107::unserialize($serializedData);
 
 	return e107::serialize($arrayData);
 }

@@ -406,7 +406,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 		if(!empty($this->postInfo['post_status']))
 		{
-			$info = unserialize($this->postInfo['post_options']);
+			$info = e107::unserialize($this->postInfo['post_options']);
 
 			return "
 			" . LAN_FORUM_2037 . ": {$info['deldate']}<br />

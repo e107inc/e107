@@ -299,7 +299,7 @@ foreach ($postList as $c => $postInfo)
 
 	if(!empty($postInfo['post_options']))
 	{
-		$postInfo['post_options'] = unserialize($postInfo['post_options']);
+		$postInfo['post_options'] = e107::unserialize($postInfo['post_options']);
 	}
 
 	$loop_uid = (int)$postInfo['post_user'];

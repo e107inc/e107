@@ -532,14 +532,11 @@ class e_pref extends e_front_model
 
 		if($row)
 		{
+			$data = e107::unserialize($row['e107_value']);
+
 			if($this->serial_bc)
 			{
-				$data = unserialize($row['e107_value']);
 				$row['e107_value'] = e107::getArrayStorage()->serialize($data, false);
-			}
-			else
-			{
-				$data = e107::unserialize($row['e107_value']);
 			}
 
 			$this->pref_cache = $row['e107_value']; //runtime cache
@@ -923,7 +920,7 @@ class e_pref extends e_front_model
 	 */
 	protected function decodePref($value)
 	{
-		$data = $this->serial_bc ? unserialize($value) : e107::unserialize($value);
+		$data = e107::unserialize($value);
 
 		return is_array($data) ? $data : array();
 	}
