@@ -1458,8 +1458,8 @@ class media_admin_ui extends e_admin_ui
 		$cat = $this->getQuery('for');		
 		$file	= (preg_match('/_file(_[\d]{1,2})?$/',$cat)) ? true : false;
 		$mes = e107::getMessage();
-		$mes->addDebug('For:' .$cat);
-		$mes->addDebug('Bbcode: ' .$this->getQuery('bbcode'));
+		$mes->addDebug('For:' .e107::getParser()->attributeValue($cat));
+		$mes->addDebug('Bbcode: ' .e107::getParser()->attributeValue($this->getQuery('bbcode')));
 
 		$video = $this->getQuery('video');
 
@@ -1544,7 +1544,7 @@ class media_admin_ui extends e_admin_ui
 		$token = defined('e_TOKEN') ? '&amp;e-token='.e_TOKEN : '';
 
 		$text = '<h4>' .IMALAN_145. '</h4>';
-		$text .= '<div id="uploader" data-max-size="'.str_replace('M','mb',$maxFileSize).'" rel="'.e_JS.'plupload/upload.php?for='.$this->getQuery('for').'&amp;path='.$this->getQuery('path').$token.'">
+		$text .= '<div id="uploader" data-max-size="'.str_replace('M','mb',$maxFileSize).'" rel="'.e_JS.'plupload/upload.php?for='.rawurlencode((string) $this->getQuery('for')).'&amp;path='.rawurlencode((string) $this->getQuery('path')).$token.'">
 	        <p>'.IMALAN_146.'</p>
 		</div>';
 	    $text .= '<hr />';
@@ -1930,7 +1930,7 @@ class media_admin_ui extends e_admin_ui
 		{
 			$text = "<div class='buttons-bar' style='display:none;text-align:right;padding-right:15px;'>
 			
-			<button id='etrigger-submit' style='display:none' type='submit' data-modal-submit-class='btn-danger' class=' submit e-media-select-file-none e-dialog-close' data-target-label='' data-bbcode='".$options['bbcode']."' data-target='".$this->getQuery('tagid')."' name='reset_value' value='reset'  >
+			<button id='etrigger-submit' style='display:none' type='submit' data-modal-submit-class='btn-danger' class=' submit e-media-select-file-none e-dialog-close' data-target-label='' data-bbcode='".e107::getParser()->attributeValue($options['bbcode'])."' data-target='".e107::getParser()->attributeValue($this->getQuery('tagid'))."' name='reset_value' value='reset'  >
 			<span>".LAN_CLEAR. '</span>
 			</button>
 		
@@ -1945,7 +1945,7 @@ class media_admin_ui extends e_admin_ui
 		// Tinymce will remove the 'display:none' when loaded.
 		$text = "<div id='media-manager-submit-buttons' class='buttons-bar' style='text-align:right;padding-right:15px;display:none;'>
 			
-			<button id='etrigger-submit' type='submit' class='btn btn-success submit e-dialog-save e-dialog-close' data-bbcode='".$options['bbcode']."' data-target='".$this->getQuery('tagid')."' name='save_image' value='Save it'  >
+			<button id='etrigger-submit' type='submit' class='btn btn-success submit e-dialog-save e-dialog-close' data-bbcode='".e107::getParser()->attributeValue($options['bbcode'])."' data-target='".e107::getParser()->attributeValue($this->getQuery('tagid'))."' name='save_image' value='Save it'  >
 			<span>".LAN_SAVE."</span>
 			</button>
 			<button type='submit' class=' btn btn-default btn-secondary submit e-dialog-close e-dialog-cancel' name='cancel_image' value='Cancel'  data-close='true'>

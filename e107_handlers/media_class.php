@@ -727,15 +727,15 @@ class e_media
 			parse_str($option,$option); 
 		}
 		
-		$cat = varset($category) 			? '&amp;for='.$category : "";
-		$cat .= varset($tagid) 				? '&amp;tagid='.$tagid : ""; 
+		$cat = varset($category) 			? '&amp;for='.rawurlencode((string) $category) : "";
+		$cat .= varset($tagid) 				? '&amp;tagid='.rawurlencode((string) $tagid) : "";
 		
-		$cat .= varset($option['bbcode']) 	? '&amp;bbcode='.$option['bbcode'] : ""; 		
-		$cat .= varset($option['limit']) 	? "&amp;limit=".$option['limit'] : "";
-		$cat .= varset($option['frm']) 		? "&amp;frm=".$option['frm'] : "";
-		$cat .= varset($option['w']) 		? "&amp;w=".$option['w'] : "";
+		$cat .= varset($option['bbcode']) 	? '&amp;bbcode='.rawurlencode((string) $option['bbcode']) : "";
+		$cat .= varset($option['limit']) 	? "&amp;limit=".rawurlencode((string) $option['limit']) : "";
+		$cat .= varset($option['frm']) 		? "&amp;frm=".rawurlencode((string) $option['frm']) : "";
+		$cat .= varset($option['w']) 		? "&amp;w=".rawurlencode((string) $option['w']) : "";
 		
-		$action = varset($option['action'],'nav');
+		$action = rawurlencode((string) varset($option['action'],'nav'));
 					
 		return e_ADMIN_ABS."image.php?mode=main&amp;action=".$action."&amp;iframe=1".$cat."&amp;from=0";
 
@@ -768,7 +768,8 @@ class e_media
 		$bbcode		= varset($option['bbcode']) ? $option['bbcode'] : null;
 		$navMode	= varset($option['nav']) ? TRUE : FALSE;
 		$search		= varset($option['search']) ? $option['search'] : null;
-		$prevId 	= $tagid."_prev"; // ID of image in Form.
+		$jsTagid	= $tp->attributeValue($tp->toJsString($tagid));
+		$prevId 	= $tp->attributeValue($tp->toJsString($tagid."_prev")); // ID of image in Form.
 		
 		if($category !='_icon')
 		{
@@ -779,8 +780,8 @@ class e_media
 			$w		= 120;
 		//	$h		= 100;
 			$total	= $this->countImages($cat,$search);
-			$onclick_clear = "parent.document.getElementById('{$tagid}').value = '';
-		 	parent.document.getElementById('".$prevId."').src = '".e_IMAGE_ABS."generic/nomedia.png';
+			$onclick_clear = "parent.document.getElementById({$jsTagid}).value = '';
+		 	parent.document.getElementById(".$prevId.").src = '".e_IMAGE_ABS."generic/nomedia.png';
 		 	 return false;";
 		}
 		else // Icons
@@ -793,8 +794,8 @@ class e_media
 		//	$h		= 64;
 		//	$total 	= 500;
 			$total	= $this->countImages($this->iconCategories,$search);
-			$onclick_clear = "parent.document.getElementById('{$tagid}').value = '';
-		 	parent.document.getElementById('".$prevId."').innerHTML= '';
+			$onclick_clear = "parent.document.getElementById({$jsTagid}).value = '';
+		 	parent.document.getElementById(".$prevId.").innerHTML= '';
 		 	 return false;";
 
 		}
@@ -901,8 +902,8 @@ class e_media
 			
 			if($bbcode == null) // e107 Media Manager
 			{			
-				$onclicki = "parent.document.getElementById('{$tagid}').value = '{$im['media_url']}';
-				parent.document.getElementById('".$prevId."').src = '{$realPath}';
+				$onclicki = "parent.document.getElementById({$jsTagid}).value = '{$im['media_url']}';
+				parent.document.getElementById(".$prevId.").src = '{$realPath}';
 				return false;";	
 		 		//$onclicki = "";
 				$class .= " e-media-select e-dialog-close";
@@ -917,7 +918,7 @@ class e_media
 			$data_bb = ($bbcode) ? "img" : "";
 
 			
-			$text .= "<a data-toggle='context' data-bs-toggle='context' class='thumbnail {$class} e-tip' data-id='{$im['media_id']}' data-width='{$w}' data-height='{$h}' data-src='{$media_path}' data-bbcode='{$data_bb}' data-target='{$tagid}' data-path='{$im['media_url']}' data-preview='{$realPath}' data-alt=\"".$media_alt."\" title=\"".$diz."\" style='float:left' href='#' onclick=\"{$onclicki}\" >";
+			$text .= "<a data-toggle='context' data-bs-toggle='context' class='thumbnail {$class} e-tip' data-id='{$im['media_id']}' data-width='{$w}' data-height='{$h}' data-src='{$media_path}' data-bbcode='{$data_bb}' data-target='".$tp->attributeValue($tagid)."' data-path='{$im['media_url']}' data-preview='{$realPath}' data-alt=\"".$media_alt."\" title=\"".$diz."\" style='float:left' href='#' onclick=\"{$onclicki}\" >";
 			$text .= "<img class='image-rounded' src='".$img_url."' alt=\"".$im['media_title']."\" title=\"{$diz}\" />";
 			$text .= "</a>\n\n";
 		}	
@@ -950,7 +951,7 @@ class e_media
 		";
 		$text .="</script>";
 		$mes = e107::getMessage();
-		$mes->addDebug("Target: {$tagid}");
+		$mes->addDebug("Target: ".$tp->attributeValue($tagid));
 		
 		if($navMode === false)
 		{			
@@ -1630,7 +1631,7 @@ class e_media
 		$class  = varset($data['class']);
 		$dataPreview = !empty($data['previewHtml']) ? base64_encode($data['previewHtml']) : '';
 
-		return "<a data-toggle='context' data-bs-toggle='context' class='e-media-select ".$select." ".$class."' ".$close." data-id='".$data['id']."' data-width='".$data['width']."' data-height='".$data['height']."' data-src='".$data['previewUrl']."' data-type='".$data['type']."' data-bbcode='".$data['bbcode']."' data-target='".$data['tagid']."' data-path='".$data['saveValue']."' data-preview='".$data['previewUrl']."'  data-preview-html='".$dataPreview."' title=\"".$data['title']."\" style='".$style."' href='#' >";
+		return "<a data-toggle='context' data-bs-toggle='context' class='e-media-select ".$select." ".$class."' ".$close." data-id='".$data['id']."' data-width='".$data['width']."' data-height='".$data['height']."' data-src='".$data['previewUrl']."' data-type='".$data['type']."' data-bbcode='".$data['bbcode']."' data-target='".e107::getParser()->attributeValue($data['tagid'])."' data-path='".$data['saveValue']."' data-preview='".$data['previewUrl']."'  data-preview-html='".$dataPreview."' title=\"".$data['title']."\" style='".$style."' href='#' >";
 
 	}
 
