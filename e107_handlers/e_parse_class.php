@@ -3371,7 +3371,7 @@ class e_parse
 
 			try
 			{
-				$url = (string) $this->parseTemplate($this->disarmShortcodeParameters($url), true);
+				$url = (string) $this->expandStoredShortcodes($url);
 			}
 			finally
 			{
@@ -6667,6 +6667,18 @@ class e_parse
 
 
 	/**
+	 * Expand the shortcodes in a stored link address as text of the address, encoded for a quoted href, each shortcode handed its parameters as {@see e_parse::toHTML()} hands them to one named in stored text.
+	 *
+	 * @param string $url the address, its constants already expanded
+	 * @return string
+	 */
+	public function toLinkAddressAttribute($url)
+	{
+		return $this->attributeValue($this->expandStoredShortcodes((string) $url));
+	}
+
+
+	/**
 	 * Encode a value for markup the browser parses once, as a quoted attribute or element text, leaving an entity already in it alone.
 	 *
 	 * @param mixed $value
@@ -8148,6 +8160,17 @@ class e_parse
 	}
 
 	/**
+	 * Expand the shortcodes named in text that is not a template, each handed its parameters as {@see e_parse::disarmShortcodeParameters()} leaves them.
+	 *
+	 * @param string $text
+	 * @return string
+	 */
+	private function expandStoredShortcodes($text)
+	{
+		return $this->parseTemplate($this->disarmShortcodeParameters($text), true);
+	}
+
+	/**
 	 * @return array the entity table toHTML() applies to body text, built once
 	 */
 	private function bodyEntities()
@@ -8271,10 +8294,10 @@ class e_parse
 		// Optional short-code conversion
 		if ($opts['parse_sc'])
 		{
-			$text = $this->parseTemplate($this->disarmShortcodeParameters($this->expandInsideTags($text, '{', function ($value)
+			$text = $this->expandStoredShortcodes($this->expandInsideTags($text, '{', function ($value)
 			{
-				return $this->parseTemplate($this->disarmShortcodeParameters($value), true);
-			})), true);
+				return $this->expandStoredShortcodes($value);
+			}));
 		}
 
 		/**

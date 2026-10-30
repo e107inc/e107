@@ -422,7 +422,7 @@ class sitelinks
 
 		if(strpos($linkInfo['link_url'],"{") !== false)
 		{
-			$linkInfo['link_url'] = $tp->parseTemplate($linkInfo['link_url'], TRUE); // shortcode in URL support - dynamic urls for multilanguage.
+			$linkInfo['link_url'] = $tp->toLinkAddressAttribute($linkInfo['link_url']); // shortcode in URL support - dynamic urls for multilanguage.
 		}
 		elseif(substr($linkInfo['link_url'], 0, 1) !== '/' && strpos($linkInfo['link_url'],'http') !== 0)
 		{

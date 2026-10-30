@@ -83,6 +83,13 @@ class sitelinksPopupTest extends \Codeception\Test\Unit
 		$this->assertOpens($this->scriptRunFor($markup), e_HTTP.$address, '600,400');
 	}
 
+	public function testMakeLinkOpensAnAddressAShortcodeFillsIn()
+	{
+		$markup = self::makeLink(self::linkRow(array('link_name' => 'Popup', 'link_url' => '{SITEURL}page.php?a=1&amp;b=2', 'link_open' => 4)));
+
+		$this->assertOpens($this->scriptRunFor($markup), SITEURL.'page.php?a=1&b=2', '600,400');
+	}
+
 	/**
 	 * @dataProvider addresses
 	 * @param string $stored
