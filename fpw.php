@@ -323,6 +323,11 @@ if (!empty($_POST['pwsubmit']))
 	$clean_email 	= check_email($tp->toDB($_POST['email']));
 	$clean_username = $tp->toDB(varset($_POST['username'], ''));
 
+	if(empty($clean_email))
+	{
+		fpw_answered();
+	}
+
  	$userQb = $sql->createQueryBuilder();
 	$userQb->select('*')->from('user')->where('user_email', $clean_email);
 	// Allow admins to remove 'username' from fpw_template.php if they wish.
