@@ -36,6 +36,12 @@ define('LOG_MESSAGE_NODISPLAY', 'nodisplay');
 class e_admin_log
 {
 
+	/** @var string[] the keys whose values an entry built from an array masks, at any depth */
+	private static $credentials = array(
+		'smtp_password', 'mail_bounce_pass', 'token_secret', 'e_cron_pwd',
+		'secret', 'key_content', 'page_password', 'banner_clientpassword', 'user_password', 'email_password',
+	);
+
 	/**
 	 * Contains default class options, plus any that are overidden by the constructor
 	 *
@@ -325,7 +331,7 @@ class e_admin_log
 			$explain = $line;
 			unset($line);
 			*/
-			$explain = str_replace("\n", '[!br!]', print_r($explain, true));
+			$explain = str_replace("\n", '[!br!]', print_r(self::withoutCredentials($explain), true));
 
 		}
 
@@ -670,7 +676,7 @@ class e_admin_log
 
 		// $changes = array();
 
-		$changes = array_diff_recursive($new, $old);
+		$changes = self::withoutCredentials(array_diff_recursive($new, $old));
 
 		if(count($changes))
 		{
@@ -720,7 +726,7 @@ class e_admin_log
 		}
 		$spacer = '';
 		$checkNice = ($niceNames != null) && is_array($niceNames);
-		foreach($target as $k => $v)
+		foreach(self::withoutCredentials((array) $target) as $k => $v)
 		{
 			if($checkNice && isset($niceNames[$k]['niceName']))
 			{
@@ -758,7 +764,7 @@ class e_admin_log
 
 		if(is_array($text))
 		{
-			$text = print_r($text, true);
+			$text = print_r(self::withoutCredentials($text), true);
 		}
 		elseif(empty($text))
 		{
@@ -899,6 +905,27 @@ class e_admin_log
 		}
 
 		return $this->logMessage($text, $type, $type, $session);
+	}
+
+	/**
+	 * @param array $data
+	 * @return array $data with the value of every key in {@see e_admin_log::$credentials} that holds one masked, at any depth
+	 */
+	private static function withoutCredentials(array $data)
+	{
+		foreach($data as $key => $value)
+		{
+			if(in_array($key, self::$credentials, true))
+			{
+				$data[$key] = ($value === '' || $value === null || $value === array()) ? $value : '********';
+			}
+			elseif(is_array($value))
+			{
+				$data[$key] = self::withoutCredentials($value);
+			}
+		}
+
+		return $data;
 	}
 
 	/**
