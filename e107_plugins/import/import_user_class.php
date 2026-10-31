@@ -214,7 +214,7 @@ class user_import
 		$userRecord['user_realm'] 		= '';		// Never carry across these fields
 	    $userRecord['user_pwchange'] 	= 0;
 	
-		if(!$this->userDB->replace('user',$userRecord))
+		if(!$this->userDB->insert('user',$userRecord))
 		{
 	     	return 4;
 		}
