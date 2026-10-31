@@ -598,6 +598,8 @@ if(!isset($_E107['no_lan']))
 	}
 }
 
+$tokenOkay = true;
+
 if(!isset($_E107['no_session']))
 {
 	$dbg->logTime('Session token check');
@@ -606,27 +608,27 @@ if(!isset($_E107['no_session']))
 	// inside check(), which would leave the response at 200 and put the status
 	// out of reach of a log analyser, a monitor or a WAF.
 	$tokenOkay = e107::getSession()->check(false); // Token protection
-
-	if($tokenOkay !== true)
-	{
-		header('HTTP/1.1 403 Forbidden', true, 403);
-
-		if(e_AJAX_REQUEST)
-		{
-			// The envelope core's own AJAX endpoints already reject with.
-			header('Content-type: application/json; charset=UTF-8');
-			echo json_encode(array('msg' => 'Unauthorized access!', 'error' => true));
-		}
-		else
-		{
-			header('Content-type: text/plain; charset=UTF-8');
-			echo 'Unauthorized access!';
-		}
-
-		exit;
-	}
-	unset($tokenOkay);
 }
+
+if(($tokenOkay !== true) || !e107_debug::remember())
+{
+	header('HTTP/1.1 403 Forbidden', true, 403);
+
+	if(e_AJAX_REQUEST)
+	{
+		// The envelope core's own AJAX endpoints already reject with.
+		header('Content-type: application/json; charset=UTF-8');
+		echo json_encode(array('msg' => 'Unauthorized access!', 'error' => true));
+	}
+	else
+	{
+		header('Content-type: text/plain; charset=UTF-8');
+		echo 'Unauthorized access!';
+	}
+
+	exit;
+}
+unset($tokenOkay);
 //
 // N: misc setups: online user tracking, cache
 //

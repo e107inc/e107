@@ -96,9 +96,10 @@ class AdminLoginCest
 	{
 
 		$this->e107Login($I);
+		$I->setCookie('e107_debug_level', 'level=255');
 
 		$urls = array(
-			'admin.php?[debug=basic+]',
+			'admin.php',
 			'cache.php',
 			'cron.php',
 			'cron.php?mode=main&action=setup',

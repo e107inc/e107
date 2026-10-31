@@ -822,12 +822,19 @@ class admin_shortcodes extends e_shortcode
 			'basic', 'notice', 'paths', 'everything'
 		);
 
+		$token = e107_debug::linkToken();
+
 		foreach($items as $var => $label)
 		{
-			if(strpos(e_REQUEST_URI, '?') !== false)
+			if($token !== '')
+			{
+				list($before) = explode('?', e_REQUEST_URI, 2);
+				$link = $before. '?[debug=' .$var. '!]e-token=' .rawurlencode($token);
+			}
+			elseif(strpos(e_REQUEST_URI, '?') !== false)
 			{
 				list($before,$after) = explode('?',e_REQUEST_URI,2);
-				if($after === '&')
+				if(($after === '&') || (strpos($after, 'e-token=') !== false))
 				{
 					$after = '';
 				}

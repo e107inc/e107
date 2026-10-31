@@ -34,6 +34,8 @@
 
 if (!defined('e107_INIT')) { exit; }
 
+require_once(e_HANDLER.'session_handler.php');
+
 
 /**
  *
@@ -41,6 +43,12 @@ if (!defined('e107_INIT')) { exit; }
 class e107_debug {
 
 	private static $debug_level = 0;
+
+	/** @var string|null the debug cookie the address asked for, '' to clear it, null for no change */
+	private static $sticky = null;
+
+	/** @var bool whether a token, before anything could judge it, was what let this request choose */
+	private static $byToken = false;
 
     /* DEBUG shortcuts */
 	private static $aDebugShortcuts = array(
@@ -102,13 +110,17 @@ class e107_debug {
 	 */
 	public static function getShortcut()
 	{
-		if(deftrue('e_MENU'))
+		$menu = self::address();
+
+		if(!empty($menu))
 		{
-			list($tmp,$alias) = explode('=', e_MENU);
+			list($tmp,$alias) = explode('=', $menu);
 			return str_replace(['!','+','-', '0', '1'],'',$alias);
 		}
 
-		if(empty($_COOKIE['e107_debug_level']))
+		$cookie = self::remembered();
+
+		if(empty($cookie))
 		{
 			return null;
 		}
@@ -118,7 +130,7 @@ class e107_debug {
 
 		$keys = array_flip($a);
 
-		list($tmp,$level) = explode('=',$_COOKIE['e107_debug_level']);
+		list($tmp,$level) = explode('=',$cookie);
 
 		$level = (int) $level;
 
@@ -130,7 +142,7 @@ class e107_debug {
 	 */
 	public static function activated()
     {
-        if (isset($_COOKIE['e107_debug_level']) || deftrue('e_DEBUG') || (strpos(e_MENU, "debug") === 0)) // ADMIN and getperms('0') are not available at this point.
+        if ((self::remembered() !== null) || deftrue('e_DEBUG') || (strpos(self::address(), "debug") === 0)) // ADMIN and getperms('0') are not available at this point.
         {
             return true;
         }
@@ -138,28 +150,126 @@ class e107_debug {
         return false;
     }
 
+	/**
+	 * Once class2.php's token check has run, set or clear the debug cookie the address asked for.
+	 *
+	 * @return bool false when only a token let this request choose a debug level and nothing judged it, so the request must be refused
+	 */
+	public static function remember()
+	{
+		if(self::$byToken && !self::tokenIsJudged())
+		{
+			return false;
+		}
+
+		if(self::$sticky !== null)
+		{
+			cookie('e107_debug_level', self::$sticky, (self::$sticky === '') ? time() - 3600 : time() + 86400);
+			self::$sticky = null;
+		}
+
+		return true;
+	}
+
+	/**
+	 * @return string the token a link choosing a debug level has to carry, or '' when the browser vouches for its own requests or no token would be judged
+	 */
+	public static function linkToken()
+	{
+		return (e_core_session::requestStartedHere() === null && self::tokenIsJudged()) ? (string) e_TOKEN : '';
+	}
+
+	/**
+	 * May this request choose a debug level: a same-origin or typed request by the browser's word, or one carrying a token where the browser says nothing?
+	 *
+	 * @param bool $remembered whether the debug cookie is asking, rather than the address
+	 * @return bool
+	 */
+	private static function mayChoose($remembered = false)
+	{
+		$started = e_core_session::requestStartedHere(!$remembered);
+
+		if($started !== null)
+		{
+			return $started;
+		}
+
+		if($remembered)
+		{
+			return true;
+		}
+
+		self::$byToken = self::$byToken || e_core_session::hasSubmittedToken();
+
+		return self::$byToken;
+	}
+
+	/**
+	 * @return bool whether class2.php's check validated this request's token, which it does only where the token protection is on and reads tokens
+	 */
+	private static function tokenIsJudged()
+	{
+		return defined('e_TOKEN') && e_session::modeUsesToken(e_session::tokenCheckMode());
+	}
+
+	/**
+	 * @return string e_MENU when it asks for a debug level, or '' when it does not or this request may not choose one
+	 */
+	private static function address()
+	{
+		$menu = defined('e_MENU') ? (string) e_MENU : '';
+
+		return ((strpos($menu, 'debug') !== false) && self::mayChoose()) ? $menu : '';
+	}
+
+	/**
+	 * @return string|null the debug cookie, or null when there is none or this request may not use it
+	 */
+	private static function remembered()
+	{
+		return (isset($_COOKIE['e107_debug_level']) && self::mayChoose(true)) ? (string) $_COOKIE['e107_debug_level'] : null;
+	}
+
 
 	/**
 	 * @return bool
 	 */
 	public static function init()
     {
+        global $error_handler;
+
+        $pattern = '/debug(=?)(.*?),?(!|\+|stick|-|unstick|$)/';
+
+        if(is_object($error_handler) && $error_handler->debug && !e107::getE107('debug') && !self::mayChoose(isset($_COOKIE['e107_debug_level'])))
+        {
+            $error_handler->debug = false;
+            error_reporting(E_ERROR | E_PARSE);
+        }
+
+        if(defined('e_MENU') && preg_match($pattern, (string) e_MENU, $unstick) && in_array($unstick[3], array('-', 'unstick'), true))
+        {
+            self::$sticky = '';
+        }
+
         if(!self::activated())
         {
             self::setConstants();
             return false;
         }
 
-        if (preg_match('/debug(=?)(.*?),?(!|\+|stick|-|unstick|$)/', e_MENU, $debug_param) || isset($_COOKIE['e107_debug_level']))
+        $menu = self::address();
+        $cookie = self::remembered();
+
+        if (preg_match($pattern, $menu, $debug_param) || ($cookie !== null))
         {
             $dVals = '';
             if (!isset($debug_param[1]) || ($debug_param[1] == '')) $debug_param[1] = '=';
-            if (isset($_COOKIE['e107_debug_level']))
+            if ($cookie !== null)
             {
-                $dVals = (string) substr($_COOKIE['e107_debug_level'], 6);
+                $dVals = (string) substr($cookie, 6);
             }
 
-            if (preg_match('/debug(=?)(.*?),?(!|\+|stick|-|unstick|$)/', e_MENU))
+            if (preg_match($pattern, $menu))
             {
                 $dVals = $debug_param[1] == '=' ? $debug_param[2] : 'everything';
             }
@@ -184,12 +294,7 @@ class e107_debug {
             {
                 if ($debug_param[3] == '!' || $debug_param[3] == '+' || $debug_param[3] == 'stick')
                 {
-                    cookie('e107_debug_level', 'level=' . $dVal, time() + 86400);
-                }
-
-                if ($debug_param[3] == '-' || $debug_param[3] == 'unstick')
-                {
-                    cookie('e107_debug_level', '', time() - 3600);
+                    self::$sticky = 'level=' . $dVal;
                 }
             }
 
