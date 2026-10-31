@@ -11,7 +11,7 @@
 if(isset($_GET['configure']))
 {
 	//Switch to Front-end
-	$_GET['configure'] = preg_replace('[^a-z0-9_-]','',$_GET['configure']);
+	$_GET['configure'] = preg_replace('/[^a-z0-9_-]/i','',$_GET['configure']);
 	
 	define("USER_AREA", true);
 	define('ADMIN_AREA', false);
