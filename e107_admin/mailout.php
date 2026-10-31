@@ -964,7 +964,11 @@ class mailout_main_ui extends e_admin_ui
 		{
 			if(in_array($k, $this->mailOtherFields))
 			{
-				$other[$k] = $v;		
+				if(is_string($v))
+				{
+					$other[$k] = $v;
+				}
+
 				unset($ret[$k]);
 			}
 		}
