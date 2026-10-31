@@ -94,6 +94,7 @@ return [
     'EXTLAN_84' => "Help Tip",
     'EXTLAN_86' => "User Extended Column deleted from table",
     'EXTLAN_87' => "Sort values",
+    'EXTLAN_INCLUDE_TEXT_SCRIPT_REFUSED' => "Only members of the class that can post &lt;script&gt; and similar tags may save field include text that is not a plain list of tag parameters, or that holds an event handler such as onfocus, a data-* parameter or an address that starts with javascript:, vbscript: or data:.",
     'EXTLAN_HELP_1' => "<b><i>Parameters:</i></b><br />size - size of field<br />maxlength - max length of field<br /><br />class - css class of field<br />style - css style string<br /><br />regex - regex validation code<br />regexfail - validation fail text",
     'EXTLAN_HELP_2' => "Enter text for options in 'Values' box - one box per option. Add new boxes as needed",
     'EXTLAN_HELP_3' => "Enter text for options in 'Values' box - one box per option. Add new boxes as needed",
