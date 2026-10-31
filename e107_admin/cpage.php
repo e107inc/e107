@@ -96,6 +96,7 @@ class page_admin extends e_admin_dispatcher
 		'cat/filter'    => '5',
 		'cat/inline'    => '5',
 		'cat/sort'      => '5',
+		'cat/prefs'     => '0',
 		'menu/list'     => 'J',
 		'menu/grid'     => 'J',
 		'menu/create'   => 'J',
@@ -112,6 +113,8 @@ class page_admin extends e_admin_dispatcher
 		'overview/prefs' => '0',
 		'overview/filter' => '5|J',
 		'overview/inline' => '5|J',
+		'overview/grid' => '0',
+		'overview/sort' => '0',
 	);
 
 	protected $adminMenuIcon = 'e-custom-24';
@@ -135,22 +138,6 @@ class page_admin extends e_admin_dispatcher
 
 
 
-	}
-
-	/**
-	 * Refuse a route that names an action the permission map does not, which the dispatcher would open to everyone the file admits.
-	 *
-	 * @param string $route
-	 * @return bool
-	 */
-	public function hasRouteAccess($route)
-	{
-		if(varset(explode('/', (string) $route, 2)[1]) !== '' && !array_key_exists($this->canonicalizeRoute($route), $this->canonicalizeKeys($this->perm, array($this, 'canonicalizeRoute'))))
-		{
-			return false;
-		}
-
-		return parent::hasRouteAccess($route);
 	}
 
 }
