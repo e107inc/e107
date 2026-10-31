@@ -70,4 +70,16 @@ class MailoutQueuedCredentialsCest
 		$I->dontSeeInSource(self::KEY);
 		$I->dontSeeInSource(self::PASSWORD);
 	}
+
+	public function aRecipientsPreviewShowsExampleCredentials(AcceptanceTester $I)
+	{
+		$I->loginAsDelegatedAdmin(self::MAILER, 'W');
+
+		$I->amOnPage('/e107_admin/mailout.php?mode=main&action=preview&id='.self::MAIL_ID.'&user=1');
+		$I->see(self::RECIPIENT);
+		$I->seeInSource('testing-activation');
+		$I->seeInSource('MyPass123');
+		$I->dontSeeInSource(self::KEY);
+		$I->dontSeeInSource(self::PASSWORD);
+	}
 }
