@@ -105,7 +105,7 @@ class AdminUiInlineEditFormProbe extends e_admin_form_ui
  * Stand-in for {@see e_admin_dispatcher} refusing exactly one route, the way a screen's
  * own permission map denies main/edit while leaving main/list open.
  */
-class AdminUiInlineEditDispatcherStub
+class AdminUiInlineEditDispatcherStub extends e_admin_dispatcher
 {
 	/** @var string the one route this dispatcher refuses */
 	private $denied;
