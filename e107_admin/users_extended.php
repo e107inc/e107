@@ -489,6 +489,69 @@ e107::js('footer-inline', js());
 			return $new_data;
 		}
 
+		/**
+		 * Whether the current administrator may save the field's include text: outside the post_script class it must print as a plain list of tag parameters, with no event handler, data attribute or script address, unless it is stored unchanged.
+		 *
+		 * @param array $new_data the field as it will be saved
+		 * @param array $old_data the field as stored, empty for a new one
+		 * @return bool
+		 */
+		private function maySaveIncludeText($new_data, $old_data)
+		{
+			if(!isset($new_data['user_extended_struct_parms']) || check_class(e107::getPref('post_script', e_UC_NOBODY)))
+			{
+				return true;
+			}
+
+			$tp = e107::getParser();
+			$stored = $this->includeText($tp->toDB($new_data['user_extended_struct_parms'], false, false, 'model', array('type' => 'hidden', 'field' => 'user_extended_struct_parms')));
+
+			if(isset($old_data['user_extended_struct_parms']) && $tp->isUnchangedPost($stored, $this->includeText($old_data['user_extended_struct_parms'])))
+			{
+				return true;
+			}
+
+			$printed = $tp->toHTML($stored);
+			$space = '[\t\n\f\r ]*+';
+			$attribute = $space.'([^\t\n\f\r "\'<>\/=]++)(?:'.$space.'='.$space.'("[^"]*+"|\'[^\']*+\'|[^\t\n\f\r "\'>][^\t\n\f\r >]*+))?';
+
+			if(!preg_match('/^(?:'.$attribute.'|'.$space.'\/)*+'.$space.'$/D', $printed))
+			{
+				return false;
+			}
+
+			preg_match_all('/'.$attribute.'/', $printed, $attributes, PREG_SET_ORDER);
+
+			foreach($attributes as $match)
+			{
+				if(preg_match('/^(?:on|data-)/i', $match[1]) || (isset($match[2]) && !$tp->maySaveLinkAddress(trim($match[2], '"\''))))
+				{
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		/**
+		 * @return string why the field's include text was not saved
+		 */
+		private function includeTextRefused()
+		{
+			return defset('EXTLAN_INCLUDE_TEXT_SCRIPT_REFUSED', "Only members of the class that can post &lt;script&gt; and similar tags may save field include text that is not a plain list of tag parameters, or that holds an event handler such as onfocus, a data-* parameter or an address that starts with javascript:, vbscript: or data:.");
+		}
+
+		/**
+		 * @param string $parms a field's user_extended_struct_parms
+		 * @return string its include text, the part before the first ^,^
+		 */
+		private function includeText($parms)
+		{
+			$parts = explode('^,^', (string) $parms);
+
+			return $parts[0];
+		}
+
 
 		// ------- Customize Create --------
 
@@ -518,6 +581,12 @@ e107::js('footer-inline', js());
 			}
 
 			$new_data = $this->compileData($new_data);
+
+			if(!$this->maySaveIncludeText($new_data, array()))
+			{
+				$mes->addError($this->includeTextRefused());
+				return false;
+			}
 
 			$field_info = $ue->user_extended_type_text($new_data['user_extended_struct_type'], $new_data['user_extended_struct_default']);
 
@@ -602,6 +671,14 @@ e107::js('footer-inline', js());
 				return false;
 			}
 
+			$new_data = $this->compileData($new_data);
+
+			if(!$this->maySaveIncludeText($new_data, $old_data))
+			{
+				$mes->addError($this->includeTextRefused());
+				return false;
+			}
+
 			if ($ue->user_extended_field_exist($new_data['user_extended_struct_name']))
 			{
 				$type = isset($new_data['user_extended_struct_type']) ? $new_data['user_extended_struct_type'] : $old_data['user_extended_struct_type'];
@@ -621,8 +698,6 @@ e107::js('footer-inline', js());
 
 
 			}
-
-			$new_data = $this->compileData($new_data);
 
 
 			return $new_data;
