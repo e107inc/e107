@@ -59,6 +59,15 @@ class InlineEditPermsCest
 	/** An action no news item page answers to, so the default action, the list, runs in its place. */
 	const ROUTE_ITEM_NO_PAGE = '/e107_admin/newspost.php?mode=main&action=p7ienopage';
 
+	/** The submitted news list, which the permission that moderates submissions opens. */
+	const ROUTE_SUBMITTED_LIST = '/e107_admin/newspost.php?mode=sub&action=list';
+
+	/** The submitted news list in its grid layout. */
+	const ROUTE_SUBMITTED_GRID = '/e107_admin/newspost.php?mode=sub&action=grid';
+
+	/** The submitted news editor, which no link on the page opens. */
+	const ROUTE_SUBMITTED_EDIT = '/e107_admin/newspost.php?mode=sub&action=edit&id=';
+
 	/** An action no submitted news page answers to. */
 	const ROUTE_SUBMITTED_NO_PAGE = '/e107_admin/newspost.php?mode=sub&action=p7ienopage';
 
@@ -736,6 +745,52 @@ class InlineEditPermsCest
 
 		$this->requestWithASubmissionAs($I, 'p7iecategory', self::ROUTE_SUBMITTED_LIST_AJAX_PAGE);
 		$this->seeRefusedWithout($I, self::SUBMISSION_TITLE);
+	}
+
+	/** The submitted news grid is the submitted news list in another layout, so its delete answers to the permission that moderates submissions, as the list's does. */
+	public function aCategoryAdministratorCannotDeleteASubmissionThroughTheSubmittedNewsGrid(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse the submitted news grid\'s delete to an administrator who may only edit categories');
+
+		$submissionId = $this->seedSubmission($I, $this->seedCategory($I));
+		$this->loginAsAdminHolding($I, 'p7iecategory');
+
+		$this->sendConfirmedRowDelete($I, self::ROUTE_SUBMITTED_GRID, $submissionId);
+
+		$I->seeInDatabase('e107_submitnews', array('submitnews_id' => $submissionId));
+	}
+
+	/** The submitted news editor is not one the page offers, so it answers to main administrators and not to a news permission. */
+	public function aCategoryAdministratorCannotRecategoriseASubmission(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse the submitted news editor\'s save to an administrator who may only edit categories');
+
+		$categoryId = $this->seedCategory($I);
+		$otherCategoryId = $this->seedCategory($I);
+		$submissionId = $this->seedSubmission($I, $categoryId);
+		$this->loginAsAdminHolding($I, 'p7iecategory');
+
+		$this->postWithToken($I, self::ROUTE_SUBMITTED_EDIT.$submissionId, array(
+			'etrigger_submit'       => 'update',
+			'submit_value'          => $submissionId,
+			'__after_submit_action' => 'list',
+			'submitnews_category'   => $otherCategoryId,
+		));
+
+		$I->seeInDatabase('e107_submitnews', array('submitnews_id' => $submissionId, 'submitnews_category' => $categoryId));
+	}
+
+	/** Positive control: the permission that moderates submissions still deletes one from the submitted news list. */
+	public function aSubmittedNewsAdministratorStillDeletesASubmission(AcceptanceTester $I)
+	{
+		$I->wantTo('Keep the submitted news delete working for an administrator who may moderate submissions');
+
+		$submissionId = $this->seedSubmission($I, $this->seedCategory($I));
+		$this->loginAsAdminHolding($I, 'p7iesubmitted');
+
+		$this->sendConfirmedRowDelete($I, self::ROUTE_SUBMITTED_LIST, $submissionId);
+
+		$I->dontSeeInDatabase('e107_submitnews', array('submitnews_id' => $submissionId));
 	}
 
 	public function aNewsCreatorCannotOpenTheCategoryListThroughItsAjaxPage(AcceptanceTester $I)

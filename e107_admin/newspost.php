@@ -63,15 +63,35 @@ class news_admin extends e_admin_dispatcher
 	//Route access. (equivalent of getperms() for each mode/action )
 	protected $perm = array(
 		'main/list'     => 'H|H0|H1|H2',
+		'main/grid'     => 'H|H0|H1|H2',
+		'main/filter'   => 'H|H0|H1|H2',
 		'main/create'   => 'H|H0',
 		'main/edit'     => 'H|H1', // edit button and inline editing in list mode.
+		'main/inline'   => 'H|H1',
 		'main/delete'   => 'H|H2', // delete button in list mode.
 		'cat/list'      => 'H',
+		'cat/grid'      => 'H',
+		'cat/filter'    => 'H',
 		'cat/create'    => 'H|H3|H4|H5',
 		'cat/edit'      => 'H|H4', // edit button and inline editing in list mode.
+		'cat/inline'    => 'H|H4',
+		'cat/sort'      => 'H|H4',
 		'cat/delete'    => 'H|H5', // delete button in list mode.
 		'main/settings' => '0',
-		'sub/list'      => 'N'
+		'main/maint'    => '0',
+		'main/prefs'    => '0',
+		'main/sort'     => '0',
+		'main/submitted' => '0',
+		'cat/prefs'     => '0',
+		'sub/list'      => 'N',
+		'sub/grid'      => 'N',
+		'sub/filter'    => 'N',
+		'sub/delete'    => 'N',
+		'sub/create'    => '0',
+		'sub/edit'      => '0',
+		'sub/inline'    => '0',
+		'sub/prefs'     => '0',
+		'sub/sort'      => '0',
 	);
 
 

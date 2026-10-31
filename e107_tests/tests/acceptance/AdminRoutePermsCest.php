@@ -260,6 +260,38 @@ class AdminRoutePermsCest
 		'p7rp5admin'     => '5',    // custom pages
 		'p7rpJadmin'     => 'J',    // custom menus
 		'p7rp5J1admin'   => '5.J1', // custom pages, and deleting custom pages and menus
+		'p7rpAadmin'     => 'A',    // media manager
+		'p7rpHadmin'     => 'H',    // post news, all areas except settings
+		'p7rpH0admin'    => 'H0',   // create news items
+		'p7rpH1admin'    => 'H1',   // edit news items
+		'p7rpNadmin'     => 'N',    // moderate submitted news
+	);
+
+	/**
+	 * Routes with a page that the users, news and media manager maps name for a delegated permission: login name => routes
+	 * under e107_admin/ that answer to the permission it holds. A delete route has no page, so its entries are proven by a
+	 * delete instead, in {@see eachDeleteRouteAPermissionMapNamesStillDeletesForItsPermission()}.
+	 */
+	const DECLARED_ROUTES = array(
+		'p7rpAadmin'  => array(
+			'image.php?mode=main&action=grid', 'image.php?mode=main&action=list', 'image.php?mode=main&action=create',
+			'image.php?mode=main&action=edit', 'image.php?mode=main&action=inline', 'image.php?mode=main&action=filter',
+			'image.php?mode=main&action=prefs', 'image.php?mode=main&action=avatar', 'image.php?mode=cat&action=list',
+			'image.php?mode=cat&action=grid', 'image.php?mode=cat&action=create', 'image.php?mode=cat&action=edit',
+			'image.php?mode=cat&action=inline', 'image.php?mode=cat&action=filter',
+		),
+		'p7rpH0admin' => array('newspost.php?mode=main&action=list', 'newspost.php?mode=main&action=grid', 'newspost.php?mode=main&action=filter'),
+		'p7rpH1admin' => array('newspost.php?mode=main&action=inline', 'newspost.php?mode=main&action=edit'),
+		'p7rpHadmin'  => array('newspost.php?mode=cat&action=grid', 'newspost.php?mode=cat&action=filter'),
+		'p7rpNadmin'  => array('newspost.php?mode=sub&action=list', 'newspost.php?mode=sub&action=grid', 'newspost.php?mode=sub&action=filter'),
+		'p7rpU0admin' => array(
+			'users.php?mode=main&action=list', 'users.php?mode=main&action=grid', 'users.php?mode=main&action=filter',
+			'users.php?mode=main&action=userclass', 'users.php?mode=main&action=test',
+		),
+		'p7rpU3admin' => array(
+			'users.php?mode=ranks&action=list', 'users.php?mode=ranks&action=grid', 'users.php?mode=ranks&action=create',
+			'users.php?mode=ranks&action=edit', 'users.php?mode=ranks&action=inline', 'users.php?mode=ranks&action=filter',
+		),
 	);
 
 	/** The delegated administrators whose permission opens one users page of its own: login name => that page. */
@@ -939,6 +971,126 @@ class AdminRoutePermsCest
 		$this->sendRowTrigger($I, self::ROUTE_LIST, 'ban', $victimId);
 
 		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 1));
+	}
+
+	/** Positive control: an administrator the user list refuses opens the users page on the page their permission names, not on a refusal. */
+	public function aQuickAddOptionsOrRanksAdministratorLandsOnTheirOwnUsersPage(AcceptanceTester $I)
+	{
+		$I->wantTo('Open the users page on Quick Add, the user options or the user ranks for the administrator who holds that one');
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpU1admin');
+		$I->amOnPage('/e107_admin/users.php');
+		$I->seeElement('input[name="loginname"]');
+
+		$this->switchToDelegatedAdmin($I, 'p7rpU2admin');
+		$I->amOnPage('/e107_admin/users.php');
+		$I->seeElement('input[name="user_new_period"]');
+
+		$this->switchToDelegatedAdmin($I, 'p7rpU3admin');
+		$I->dontSeeInDatabase('e107_generic', array('gen_type' => 'user_rank_data'));
+		$I->amOnPage('/e107_admin/users.php');
+		$I->dontSee('You do not have permission to view this page.');
+		$I->seeInDatabase('e107_generic', array('gen_type' => 'user_rank_data'));
+	}
+
+	/** Positive control: a request that names an action and no mode is served in the default mode, as it always was, whichever page the administrator would land on. */
+	public function aRequestNamingAUsersActionAndNoModeStillOpensItInTheDefaultMode(AcceptanceTester $I)
+	{
+		$I->wantTo('Serve the user options and Quick Add for a request naming the action alone to administrators who also hold the user ranks');
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpU2admin', '.U3');
+		$I->amOnPage('/e107_admin/users.php?action=prefs');
+		$I->seeElement('input[name="user_new_period"]');
+
+		$this->switchToDelegatedAdmin($I, 'p7rpU1admin', '.U3');
+		$I->amOnPage('/e107_admin/users.php?action=add');
+		$I->seeElement('input[name="loginname"]');
+	}
+
+	/** Positive control: landing an administrator on another users page leaves the default action of every other mode alone, so the ranks mode still opens on its list. */
+	public function aQuickAddAndRanksAdministratorStillOpensTheRanksModeOnItsList(AcceptanceTester $I)
+	{
+		$I->wantTo('Serve the ranks list for a request naming the ranks mode alone to an administrator holding Quick Add User and the user ranks');
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpU1admin', '.U3');
+		$I->dontSeeInDatabase('e107_generic', array('gen_type' => 'user_rank_data'));
+		$I->amOnPage('/e107_admin/users.php?mode=ranks');
+		$I->dontSee('You do not have permission to view this page.');
+		$I->seeInDatabase('e107_generic', array('gen_type' => 'user_rank_data'));
+	}
+
+	/** A user action that turns the request into another route answers to that route's permission, so an administrator holding only Quick Add User cannot reach the log-out-as page through one. */
+	public function aQuickAddAdministratorCannotReachAnotherRouteThroughAUserAction(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse the log-out-as route, reached through a user action, to an administrator holding only Quick Add User');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rpU1admin');
+		$token = $this->grabTokenFrom($I, self::ROUTE_ADD);
+
+		$I->stopFollowingRedirects();
+		$I->sendPostRequest(self::ROUTE_ADD, array('useraction' => array($victimId => 'logoutas'), 'e-token' => $token));
+		$I->seeResponseCodeIs(200);
+		$I->see('You do not have permission to view this page.');
+	}
+
+	/** Positive control: each route a permission map names for a delegated permission still opens to an administrator holding that permission alone. */
+	public function eachRouteAPermissionMapNamesStillOpensToItsPermission(AcceptanceTester $I)
+	{
+		$I->wantTo('Open every route the users, news and media manager maps name for a delegated permission to an administrator holding it alone');
+
+		foreach(self::DECLARED_ROUTES as $loginName => $routes)
+		{
+			$this->switchToDelegatedAdmin($I, $loginName);
+
+			foreach($routes as $route)
+			{
+				$I->amOnPage('/e107_admin/'.$route);
+				$I->dontSee('You do not have permission to view this page.');
+			}
+		}
+	}
+
+	/** Positive control: each delete route a permission map names for a delegated permission still deletes a row for an administrator holding that permission alone. */
+	public function eachDeleteRouteAPermissionMapNamesStillDeletesForItsPermission(AcceptanceTester $I)
+	{
+		$I->wantTo('Delete a media item, a media category, a member and a rank for the administrator holding the permission each map names');
+
+		$media = $I->haveMediaItem(array(
+			'media_name' => 'p7rp media',
+			'media_url'  => '{e_MEDIA_IMAGE}p7rp-absent.png',
+		));
+		$category = $I->haveMediaCategory(array(
+			'media_cat_owner'    => 'p7rp',
+			'media_cat_category' => 'p7rp_image',
+			'media_cat_title'    => 'p7rp category',
+			'media_cat_sef'      => 'p7rp-category',
+		));
+		$member = $this->seedVictim($I);
+		$rank = $this->seedGenericRow($I, 'user_rank_data', 'p7rp rank', 0);
+
+		$deletes = array(
+			'p7rpAadmin'  => array(
+				array('/e107_admin/image.php?mode=main&action=list', $media, 'e107_core_media', array('media_id' => $media)),
+				array('/e107_admin/image.php?mode=cat&action=list', $category, 'e107_core_media_cat', array('media_cat_id' => $category)),
+			),
+			'p7rpU0admin' => array(array(self::ROUTE_LIST, $member, 'e107_user', array('user_id' => $member))),
+			'p7rpU3admin' => array(array(self::ROUTE_RANKS, $rank, 'e107_generic', array('gen_id' => $rank))),
+		);
+
+		foreach($deletes as $loginName => $rows)
+		{
+			$this->switchToDelegatedAdmin($I, $loginName);
+
+			foreach($rows as $delete)
+			{
+				list($route, $id, $table, $row) = $delete;
+
+				$this->sendConfirmedRowDelete($I, $route, $id);
+
+				$I->dontSeeInDatabase($table, $row);
+			}
+		}
 	}
 
 	/**
@@ -1903,18 +2055,61 @@ class AdminRoutePermsCest
 		$this->seeTheCustomPageOptionsRefusedInEveryMode($I);
 	}
 
-	/** cpage.php opens no route its permission map does not name, to the main administrator either. */
-	public function theCustomPageAdminRefusesARouteItsMapDoesNotName(AcceptanceTester $I)
+	/** cpage.php leaves its options, its overview grid and every route its map does not name to main administrators, so it opens none of them to the permissions it delegates. */
+	public function theCustomPageAdminRefusesTheRoutesItLeavesToMainAdministrators(AcceptanceTester $I)
 	{
-		$I->wantTo('Refuse every custom page route the permission map does not declare');
+		$I->wantTo('Refuse the custom page routes left to main administrators to a custom pages and menus administrator');
 
-		$I->loginAsAdmin();
+		$this->loginAsDelegatedAdmin($I, 'p7rp5admin', '.J');
 
-		foreach(array('mode=cat&action=prefs', 'mode=overview&action=grid', 'mode=dialog&action=list', 'mode=page&action=p7rpundeclared') as $query)
+		foreach(array('mode=cat&action=prefs', 'mode=overview&action=grid', 'mode=dialog&action=list') as $query)
 		{
 			$I->amOnPage('/e107_admin/cpage.php?'.$query);
 			$I->see('You do not have permission to view this page.');
 		}
+	}
+
+	/** Positive control: an action with no page stands in for the default action, which is then checked as its own route. */
+	public function aRequestNamingACustomPageActionWithNoPageOpensTheListToThoseWhoMaySeeIt(AcceptanceTester $I)
+	{
+		$I->wantTo('Give a custom-pages administrator the page list for an action it does not have, and refuse it to a custom-menus administrator');
+
+		$this->seedPageRow($I, 'p7rp stale action page', '');
+
+		$this->loginAsDelegatedAdmin($I, 'p7rp5admin');
+		$I->amOnPage('/e107_admin/cpage.php?mode=page&action=p7rpundeclared');
+		$I->dontSee('You do not have permission to view this page.');
+		$I->see('p7rp stale action page');
+
+		$this->switchToDelegatedAdmin($I, 'p7rpJadmin');
+		$I->amOnPage('/e107_admin/cpage.php?mode=page&action=p7rpundeclared');
+		$I->see('You do not have permission to view this page.');
+		$I->dontSee('p7rp stale action page');
+	}
+
+	/** The chapter fields handler answers on its own route alone: its action named under another mode serves that mode's default action instead. */
+	public function aMenusAdministratorCannotLoadAChaptersFieldsThroughAnotherMode(AcceptanceTester $I)
+	{
+		$I->wantTo('Keep the chapter fields handler from answering a custom-menus administrator under the menu or overview mode');
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpJadmin');
+		$token = $this->grabTokenFrom($I, self::ROUTE_MENU_CREATE);
+
+		foreach(array('menu', 'overview') as $mode)
+		{
+			$I->sendPostRequest('/e107_admin/cpage.php?mode='.$mode.'&action=chapter-change&ajax_used=1', array('page_chapter' => '0', 'e-token' => $token));
+			$I->dontSeeInSource('#tab');
+		}
+	}
+
+	/** Positive control: a menu divider names no route, so the media manager menu still draws the divider an administrator's media category permission shows them. */
+	public function aMediaCategoryAdministratorStillSeesTheMediaMenuDivider(AcceptanceTester $I)
+	{
+		$I->wantTo('Draw the media categories divider of the media manager menu for an administrator holding the media manager and media category permissions');
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpAadmin', '.A2');
+		$I->amOnPage('/e107_admin/image.php?mode=main&action=grid');
+		$I->seeNumberOfElements('li[role="separator"]', 1);
 	}
 
 	/** Positive control: an admin menu divider names no action, so the custom page admin menu keeps both of its dividers. */

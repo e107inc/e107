@@ -1040,6 +1040,8 @@ class e_admin_dispatcher
 	 * Optional - generic entry point access restriction (via getperms()) 
 	 * Value of this for plugins would be always 'P'.
 	 * When an array is detected, route mode/action = admin perms is used. (similar to $access)
+	 * A route named with null answers to whoever the page and its mode admit; a non-empty array that does not
+	 * name a route leaves that route to main administrators.
 	 * More detailed access control is granted with $access and $modes[MODE]['perm'] or  $modes[MODE]['userclass'] settings
 	 *
 	 * @var string|array
@@ -1217,8 +1219,22 @@ class e_admin_dispatcher
 
 
 
-		if(!$this->hasRouteAccess($route))
+		$allowed = $this->hasRouteAccess($route);
+
+		if(!$allowed && $this->isUnnamedRouteWithNoPage($route))
 		{
+			$request->setAction($request->getDefaultAction());
+			$route = $currentMode.'/'.$request->getAction();
+			$allowed = $this->hasRouteAccess($route);
+		}
+
+		if(!$allowed)
+		{
+			if($this->isUnnamedActionRoute($route) && $this->hasRouteClassAccess($route))
+			{
+				trigger_error('<b>'.get_class($this).'::$perm does not name the route '.$route.'.</b> A non-empty $perm map leaves every route it does not name to main administrators: name the route with the admin perm code it needs, or with null to leave it to the page and mode checks.', E_USER_DEPRECATED); // NO LAN
+			}
+
 			$request->setAction('e403');
 			e107::getMessage()->addError(LAN_NO_PERMISSIONS)
 				->addDebug('Route access restriction triggered:'.$route);
@@ -1226,6 +1242,28 @@ class e_admin_dispatcher
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether a non-empty $perm map leaves out the requested route and its mode's controller has no page for the action, so that the request's default action can be served in its place, as {@see e_admin_controller::_preDispatch()} would, before any controller code reads the action.
+	 *
+	 * @param string $route
+	 * @return bool
+	 */
+	private function isUnnamedRouteWithNoPage($route)
+	{
+		if(!$this->isUnnamedActionRoute($route))
+		{
+			return false;
+		}
+
+		$request = $this->getRequest();
+		$mode = $request->getModeName();
+		$class = isset($this->modes[$mode]['controller']) ? $this->modes[$mode]['controller'] : null;
+		list(, $action) = explode('/', $this->canonicalizeRoute($route), 2);
+
+		return is_string($class) && class_exists($class) && is_subclass_of($class, 'e_admin_controller')
+			&& !e_admin_controller::classHasActionPage($class, $action, $request);
 	}
 
 	/**
@@ -1264,8 +1302,34 @@ class e_admin_dispatcher
 	 */
 	public function hasRouteAccess($route)
 	{
+		$route = $this->canonicalizeRoute($route);
+
+		if(!$this->hasRouteClassAccess($route))
+		{
+			return false;
+		}
+
+		$perm = $this->routePermCode($route);
+
+		if($perm !== null && !e107::getUser()->checkAdminPerms($perm))
+		{
+			e107::getMessage()->addDebug('Admin Permissions Failed.' .$perm.' ('.$route.')');
+			return false;
+		}
+
+
+		return true;
+	}
+
+	/**
+	 * Whether the administrator's classes admit a route under $access.
+	 *
+	 * @param string $route
+	 * @return bool
+	 */
+	private function hasRouteClassAccess($route)
+	{
 		$access = $this->canonicalizeKeys($this->access, array($this, 'canonicalizeRoute'));
-		$perm = is_array($this->perm) ? $this->canonicalizeKeys($this->perm, array($this, 'canonicalizeRoute')) : $this->perm;
 		$route = $this->canonicalizeRoute($route);
 
 		if(isset($access[$route]) && !e107::getUser()->checkClass($access[$route], false))
@@ -1274,14 +1338,59 @@ class e_admin_dispatcher
 			return false;
 		}
 
-		if(is_array($perm) && isset($perm[$route]) && !e107::getUser()->checkAdminPerms($perm[$route]))
+		return true;
+	}
+
+	/**
+	 * The admin perm code a canonical route answers to in a non-empty $perm map, '0' for an action route the map does not name, or null for none.
+	 *
+	 * @param string $route
+	 * @return string|null
+	 */
+	private function routePermCode($route)
+	{
+		$perm = $this->routeMap();
+
+		if(isset($perm[$route]))
 		{
-			e107::getMessage()->addDebug('Admin Permissions Failed.' .$perm[$route]);
-			return false;
+			return $perm[$route];
 		}
 
+		return $this->isUnnamedActionRoute($route) ? '0' : null;
+	}
 
-		return true;
+	/**
+	 * Whether a non-empty $perm map leaves out a route that names an action.
+	 *
+	 * @param string $route
+	 * @return bool
+	 */
+	private function isUnnamedActionRoute($route)
+	{
+		$route = $this->canonicalizeRoute($route);
+		$slash = strpos($route, '/');
+
+		return $slash !== false && $slash !== strlen($route) - 1 && $this->mapsRoutes() && !array_key_exists($route, $this->routeMap());
+	}
+
+	/**
+	 * $perm keyed by canonical route when it is a non-empty route map, else an empty array.
+	 *
+	 * @return array
+	 */
+	private function routeMap()
+	{
+		return $this->mapsRoutes() ? $this->canonicalizeKeys($this->perm, array($this, 'canonicalizeRoute')) : array();
+	}
+
+	/**
+	 * Whether $perm is a non-empty route map rather than one code for the whole page.
+	 *
+	 * @return bool
+	 */
+	private function mapsRoutes()
+	{
+		return is_array($this->perm) && !empty($this->perm);
 	}
 
 	/**
@@ -1360,21 +1469,31 @@ class e_admin_dispatcher
 	}
 
 	/**
-	 * Search through access for an approved route.
-	 * Returns false if no approved route found.
+	 * The first $access route the administrator's classes allow, else, on a page whose $perm maps its routes and for a request that names neither a mode nor an action, the first admin menu route they may open, else false.
 	 *
 	 * @return string|bool
 	 */
 	private function getApprovedAccessRoute()
 	{
-		if(empty($this->access))
+		foreach((array) $this->access as $route=>$uclass)
+		{
+			if(check_class($uclass))
+			{
+				return $route;
+			}
+		}
+
+		$request = $this->getRequest();
+
+		if(!$this->mapsRoutes() || $request->getQuery('mode', '') !== '' || $request->getQuery('action', '') !== '')
 		{
 			return false;
 		}
 
-		foreach($this->access as $route=>$uclass)
+		foreach((array) $this->adminMenu as $route => $item)
 		{
-			if(check_class($uclass))
+			if(strpos($route, '/') !== false && empty($item['divider']) && empty($item['url']) && empty($item['uri'])
+				&& $this->opensMenuItem($route, $item))
 			{
 				return $route;
 			}
@@ -1692,18 +1811,12 @@ class e_admin_dispatcher
 		foreach($this->adminMenu as $key => $val)
 		{
 
-			if(isset($val['perm']) && $val['perm']!=='' && !getperms($val['perm']))
+			if(!$this->opensMenuItem($key, $val))
 			{
 				continue;
 			}
 
-			$tmp = explode('/', trim($key, '/'), 3);
-
-			// sync with mode/route access
-			if(!$this->hasModeAccess($tmp[0]) || !$this->hasRouteAccess($tmp[0].'/'.varset($tmp[1])))
-			{
-				continue;
-			}
+			$tmp = array_pad(explode('/', trim($key, '/'), 3), 2, null);
 
 			// custom 'selected' check
 			if(isset($val['selected']) && $val['selected'])
@@ -1837,6 +1950,41 @@ class e_admin_dispatcher
 	//	$var['_icon_'] = $icon;
 
 		return e107::getNav()->admin($this->menuTitle, $selected, $var);
+	}
+
+	/**
+	 * Whether the administrator may open an admin menu item: its perm marker, its mode and its route all admit them. A link item may lead to another page, which checks the request it receives, so one whose key the $perm map does not name answers to $access alone.
+	 *
+	 * @param string $key menu key, 'mode/action'
+	 * @param array $item the item's declaration in the admin menu
+	 * @return bool
+	 */
+	private function opensMenuItem($key, $item)
+	{
+		if(isset($item['perm']) && $item['perm']!=='' && !getperms($item['perm']))
+		{
+			return false;
+		}
+
+		$tmp = explode('/', trim($key, '/'), 3);
+		$route = $tmp[0].'/'.varset($tmp[1]);
+
+		if(!$this->hasModeAccess($tmp[0]))
+		{
+			return false;
+		}
+
+		if(!empty($item['divider']))
+		{
+			return true;
+		}
+
+		if((!empty($item['url']) || !empty($item['uri'])) && $this->isUnnamedActionRoute($route))
+		{
+			return $this->hasRouteClassAccess($route);
+		}
+
+		return $this->hasRouteAccess($route);
 	}
 
 
@@ -2353,22 +2501,60 @@ class e_admin_controller
 	 */
 	private function endsInTheAjaxInfix($action)
 	{
-		$request = $this->getRequest();
-		$ajaxSuffix = $request->canonicalizeAction($this->toMethodName('', 'page', true));
-		$page = $request->canonicalizeAction($this->toMethodName($action, 'page', false));
-
-		return (string) substr($page, -strlen($ajaxSuffix)) === $ajaxSuffix;
+		return self::endsInAjaxSuffix($this->getRequest(), $this->toMethodName($action, 'page', false), $this->toMethodName('', 'page', true));
 	}
 
 	/**
-	 * Whether a method named from the request is an action method: one the admin UI does not declare, or declares under the capitalised name {@see e_admin_request::camelize()} gives an action.
+	 * Whether a page name ends in the ajax page suffix, compared in the request's canonical action form.
+	 *
+	 * @param e_admin_request $request
+	 * @param string $page
+	 * @param string $ajaxSuffix
+	 * @return bool
+	 */
+	private static function endsInAjaxSuffix($request, $page, $ajaxSuffix)
+	{
+		$ajaxSuffix = $request->canonicalizeAction($ajaxSuffix);
+
+		return (string) substr($request->canonicalizeAction($page), -strlen($ajaxSuffix)) === $ajaxSuffix;
+	}
+
+	/**
+	 * Whether a method named from the request is an action method of this controller.
 	 *
 	 * @param string $method
 	 * @return bool
 	 */
 	private function isActionMethod($method)
 	{
-		if(!method_exists($this, $method))
+		return self::isActionMethodOf($this, $method);
+	}
+
+	/**
+	 * Whether a controller class has a page of its own for an action, plain or ajax, under the page names {@see toMethodName()} gives by default.
+	 *
+	 * @internal for {@see e_admin_dispatcher::checkAccess()}, which asks before the controller exists
+	 * @param string $class
+	 * @param string $action
+	 * @param e_admin_request $request
+	 * @return bool
+	 */
+	public static function classHasActionPage($class, $action, $request)
+	{
+		return !self::endsInAjaxSuffix($request, $action.'Page', 'AjaxPage')
+			&& (self::isActionMethodOf($class, $action.'Page') || self::isActionMethodOf($class, $action.'AjaxPage'));
+	}
+
+	/**
+	 * Whether a method named from the request is an action method: one the admin UI does not declare, or declares under the capitalised name {@see e_admin_request::camelize()} gives an action.
+	 *
+	 * @param string|e_admin_controller $controller class name or instance
+	 * @param string $method
+	 * @return bool
+	 */
+	private static function isActionMethodOf($controller, $method)
+	{
+		if(!method_exists($controller, $method))
 		{
 			return false;
 		}

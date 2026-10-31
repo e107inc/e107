@@ -60,10 +60,23 @@ class users_admin extends e_admin_dispatcher
 		'main/userclass'    => '4|U0',
 		'main/test'         => '4|U0',
 		'main/edit'         => '4',
+		'main/admin'        => '3',
 		'main/add'          => '4|U1|U0',
 		'main/prefs'        => '4|U2',
 		'main/maintenance'  => '4',
 		'main/ranks'        => '4|U3',
+		'main/create'       => '0',
+		'main/logoutas'     => '0',
+		'main/sort'         => '0',
+		'ranks/list'        => '4|U3',
+		'ranks/grid'        => '4|U3',
+		'ranks/create'      => '4|U3',
+		'ranks/edit'        => '4|U3',
+		'ranks/inline'      => '4|U3',
+		'ranks/delete'      => '4|U3',
+		'ranks/filter'      => '4|U3',
+		'ranks/prefs'       => '0',
+		'ranks/sort'        => '0',
 	);
 
 
@@ -137,6 +150,8 @@ JS;
 		// Catch useraction
 		if (isset($_POST['useraction']))
 		{
+			$route = $this->getRequest()->getMode().'/'.$this->getRequest()->getAction();
+
 			if(is_array($_POST['useraction']))
 			{
 				foreach ($_POST['useraction'] as $key => $val)
@@ -238,6 +253,10 @@ JS;
 				break;
 			}
 			
+			if($this->getRequest()->getMode().'/'.$this->getRequest()->getAction() !== $route)
+			{
+				$this->checkAccess();
+			}
 		}
 		
 		return parent::runObservers($run_header);
