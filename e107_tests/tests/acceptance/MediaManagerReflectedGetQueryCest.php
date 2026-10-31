@@ -48,7 +48,8 @@ class MediaManagerReflectedGetQueryCest
 
 	public function theForValueIsTextInTheDebugMessages(AcceptanceTester $I)
 	{
-		$I->amOnPage('/e107_admin/image.php?[debug=basic]mode=main&action=dialog&iframe=1&image=1&for='.self::twice('R3DBG<b>'));
+		$I->setCookie('e107_debug_level', 'level=255');
+		$I->amOnPage('/e107_admin/image.php?mode=main&action=dialog&iframe=1&image=1&for='.self::twice('R3DBG<b>'));
 
 		$I->dontSeeInSource('R3DBG<b>');
 		$I->seeInSource('For:R3DBG&lt;b&gt;');
