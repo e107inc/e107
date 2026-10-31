@@ -454,7 +454,6 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 
 		// Log to user audit log if enabled
 		$signup_data['user_id'] = $nid;
-		$signup_data['signup_key'] = $u_key;
 		$signup_data['user_realname'] = $tp->toDB($_POST['realname']);
 
 		$admin_log->user_audit(USER_AUDIT_SIGNUP,$signup_data);
