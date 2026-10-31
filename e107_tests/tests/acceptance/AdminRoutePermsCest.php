@@ -934,6 +934,24 @@ class AdminRoutePermsCest
 		$I->seeElement($editItem);
 	}
 
+	/** A field batch answers to the mode's edit route, so the batch menu leaves the field batches off for an administrator that route refuses. */
+	public function theBatchMenuLeavesOffTheFieldBatchesTheEditRouteRefuses(AcceptanceTester $I)
+	{
+		$I->wantTo('Leave the field batches off the user list\'s batch menu for a user moderator, and keep them for an administrator holding 4');
+
+		$this->seedVictim($I);
+		$banBatch = 'select[name="etrigger_batch"] option[value="user_ban__1"]';
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$I->amOnPage(self::ROUTE_LIST);
+		$I->seeElement('select[name="etrigger_batch"] option[value="delete"]');
+		$I->dontSeeElement($banBatch);
+
+		$this->switchToDelegatedAdmin($I, 'p7rp4admin');
+		$I->amOnPage(self::ROUTE_LIST);
+		$I->seeElement($banBatch);
+	}
+
 	/** The user list's row controls ban, activate and delete accounts, so they answer to the list's permission too. */
 	public function aQuickAddOptionsOrRanksAdministratorCannotModerateMembersFromTheUserList(AcceptanceTester $I)
 	{

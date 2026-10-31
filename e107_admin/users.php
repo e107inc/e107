@@ -1033,7 +1033,7 @@ class users_admin_ui extends e_admin_ui
 		}
 
 		$isTyped = $this->isTypedBatchTrigger($type);
-		$field = $isTyped ? varset($trigger[1], '') : $type;
+		$field = $this->batchTriggerField($trigger);
 
 		if(!$this->isBatchField($field))
 		{

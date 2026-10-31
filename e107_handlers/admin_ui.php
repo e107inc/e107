@@ -3478,6 +3478,17 @@ class e_admin_controller_ui extends e_admin_controller
 	}
 
 	/**
+	 * Whether this administrator may write the named field from the list, inline or by a field batch; by default, whoever holds the mode's edit route.
+	 *
+	 * @param string $field
+	 * @return bool
+	 */
+	public function hasListWriteAccess($field)
+	{
+		return $this->hasModeRouteAccess('edit');
+	}
+
+	/**
 	 * Whether a posted batch trigger carries its target field in its second segment, as
 	 * {@see e_admin_controller_ui::_handleListBatch()} dispatches it.
 	 *
@@ -3487,6 +3498,17 @@ class e_admin_controller_ui extends e_admin_controller
 	protected function isTypedBatchTrigger($type)
 	{
 		return in_array($type, $this->typedBatchCommands(), true);
+	}
+
+	/**
+	 * The field a posted batch trigger writes, for a command in its declared spelling: its second segment for a typed command, and the command itself for any other.
+	 *
+	 * @param array $trigger segments of the posted batch trigger; a command in any other spelling comes back as itself
+	 * @return string
+	 */
+	protected function batchTriggerField(array $trigger)
+	{
+		return $this->isTypedBatchTrigger($trigger[0]) ? varset($trigger[1], '') : $trigger[0];
 	}
 
 	/**
@@ -3538,36 +3560,37 @@ class e_admin_controller_ui extends e_admin_controller
 	}
 
 	/**
-	 * The route a batch command writes through: delete for a delete, create for a copy, none for the export and the commands that write other tables, and edit for a field write or any other handler.
+	 * Whether this administrator may run a posted batch: a delete answers to the delete route, a copy to the create route, a field batch to {@see e_admin_controller_ui::hasListWriteAccess()} for its field, any other handler to the edit route, and the export and the commands that write other tables to none.
 	 *
-	 * @param string $command leading segment of the posted batch trigger, in its declared spelling
+	 * @param array $trigger segments of the posted batch trigger, the command in its declared spelling
 	 * @param string $actionName
-	 * @return string|null
+	 * @return bool
 	 */
-	private function batchRoute($command, $actionName)
+	private function hasBatchAccess(array $trigger, $actionName)
 	{
+		$command = $trigger[0];
+
 		if($command === 'delete')
 		{
-			return 'delete';
+			return $this->hasModeRouteAccess('delete');
 		}
 
 		if($command === 'copy')
 		{
-			return 'create';
+			return $this->hasModeRouteAccess('create');
 		}
 
 		if($command === 'export' || $command === 'url' || $command === 'featurebox')
 		{
-			return null;
+			return true;
 		}
 
-		if($this->isTypedBatchTrigger($command) || $this->getFieldAttr($command, 'batch', false)
-			|| $this->batchHandler($command, $actionName) !== null)
+		if($this->isTypedBatchTrigger($command) || $this->getFieldAttr($command, 'batch', false))
 		{
-			return 'edit';
+			return $this->hasListWriteAccess($this->batchTriggerField($trigger));
 		}
 
-		return null;
+		return $this->batchHandler($command, $actionName) === null || $this->hasModeRouteAccess('edit');
 	}
 
 	/**
@@ -4345,9 +4368,7 @@ class e_admin_controller_ui extends e_admin_controller
 			return $this;
 		}
 
-		$route = $this->batchRoute($trigger[0], $actionName);
-
-		if(!$this->batchOffered($trigger[0]) || ($route !== null && !$this->hasModeRouteAccess($route)))
+		if(!$this->batchOffered($trigger[0]) || !$this->hasBatchAccess($trigger, $actionName))
 		{
 			e107::getMessage()->addError(LAN_NO_PERMISSIONS);
 
@@ -7310,7 +7331,7 @@ class e_admin_ui extends e_admin_controller_ui
 			$this->fields[$_name]['inline'] = true;
 		}
 
-		$mayWrite = $this->hasModeRouteAccess('edit');
+		$mayWrite = $this->hasListWriteAccess($_name);
 		$noedit = !empty($this->fields[$_name]['noedit']) || array_key_exists($_name, $this->pinnedColumns());
 
 		if(!$mayWrite || $noedit || !empty($this->fields[$_name]['nolist']) || empty($this->fields[$_name]['inline']) || empty($_token) || !password_verify(session_id(),$_token))
@@ -8600,7 +8621,11 @@ class e_admin_form_ui extends e_form
 		if(!$controller->getDispatcher()->hasRouteAccess($editRoute))
 		{
 			$fields['options']['readParms']['editClass'] = e_UC_NOBODY; // display the edit button.
-			foreach($fields as $k=>$v) // disable inline editing.
+		}
+
+		foreach($fields as $k=>$v)
+		{
+			if(!$controller->hasListWriteAccess($k))
 			{
 				$fields[$k]['inline'] = false;
 			}
@@ -9190,7 +9215,7 @@ class e_admin_form_ui extends e_form
 				$searchFieldOpts['searchfield__' .$key] = $val['title'];
 			}
 
-			if(empty($val[$type])) // ie. filter = false or batch = false.
+			if(empty($val[$type]) || ($type === 'batch' && !$this->getController()->hasListWriteAccess($key)))
 			{
 				continue;
 			}
