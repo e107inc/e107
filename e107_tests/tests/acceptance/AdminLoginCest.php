@@ -77,9 +77,10 @@ class AdminLoginCest
 		$I->expectOutboundRequest('i1.ytimg.com');
 
 		$this->e107Login($I);
+		$I->setCookie('e107_debug_level', 'level=255');
 
 		$urls = array(
-			'admin.php?[debug=basic+]',
+			'admin.php',
 			'admin_log.php',
 			'admin_log.php?mode=audit&action=list',
 			'admin_log.php?mode=main&action=maintenance',

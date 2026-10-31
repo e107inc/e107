@@ -1807,9 +1807,26 @@ class e_core_session extends e_session
     }
 
     /**
-     * @return bool whether the request presented a token at all, valid or not
+     * Does the browser say this request came from this origin, or from the user's own address bar or bookmark?
+     *
+     * @param bool $navigation whether it must also be a page or frame being opened, not a subresource, a script's fetch or a prefetch
+     * @return bool|null null when the browser sent no Sec-Fetch-Site, as none does on plain HTTP
      */
-    private static function hasSubmittedToken()
+    public static function requestStartedHere($navigation = false)
+    {
+        if(self::fetchMetadata('FETCH_SITE') === '')
+        {
+            return null;
+        }
+
+        return !self::fetchMetadataDisavows(self::CSRF_CHECK_SAME_ORIGIN)
+            && (!$navigation || self::fetchMetadataDescribes(array('navigate'), array('document', 'iframe')));
+    }
+
+    /**
+     * @return bool whether the request presented a token at all, valid or not; only {@see e_core_session::check()} can say whether to trust it
+     */
+    public static function hasSubmittedToken()
     {
         return (isset($_POST['e-token']) || (self::queryTokens() !== array())
             || isset($_SERVER['HTTP_X_E_TOKEN']) || isset($_POST['e_token']));
