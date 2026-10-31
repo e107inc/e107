@@ -841,6 +841,8 @@ class mailout_main_ui extends e_admin_ui
 			    'USERID'            => '555',
 				'LOGINNAME'         => 'johnE',
 			    'ACTIVATION_LINK'   => SITEURL.'signup.php?testing-activation',
+			    'ACTIVATION_URL'    => SITEURL.'signup.php?testing-activation',
+			    'SIGNUP_LINK'       => 'testing-activation',
 			    'PASSWORD'          => 'MyPass123',
 			    'NEWSLETTER'        => SITEURL."newsletter/?id=example1234567",
 			    'UNSUBSCRIBE'       => SITEURL."unsubscribe/?id=example1234567"
@@ -852,7 +854,12 @@ class mailout_main_ui extends e_admin_ui
 					->select('*')->from('mail_recipients')
 					->where('mail_detail_id', (int) $id)->where('mail_recipient_id', (int) $user)->setMaxResults(1)
 					->fetchRow();
-				$shortcodes = e107::unserialize(stripslashes($userData['mail_target_info']));
+				$values = empty($userData['mail_target_info']) ? null : e107::unserialize(stripslashes($userData['mail_target_info']));
+
+				if(is_array($values))
+				{
+					$shortcodes = array_merge($values, array_intersect_key($shortcodes, array_flip(array('ACTIVATION_LINK', 'ACTIVATION_URL', 'SIGNUP_LINK', 'PASSWORD'))));
+				}
 			}
 
 			if(!isset($shortcodes['MAILREF']))
