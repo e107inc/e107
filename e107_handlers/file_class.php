@@ -1125,6 +1125,14 @@ class e_file
 			$path = $this->remoteFilePath($type) . $local_file;
 			$fp = fopen($path, 'w');
 
+			if($fp === false)
+			{
+				$this->error = 'Could not open ' . $this->remoteFilePath($type) . $local_file . ' for writing';
+				error_log($this->error);
+
+				return false;
+			}
+
 			// The transfer's own budget belongs to cURL: curlOptions() sets
 			// CURLOPT_TIMEOUT from this same value, and curlFollow() spends one
 			// budget across the whole redirect chain. PHP's execution limit is a

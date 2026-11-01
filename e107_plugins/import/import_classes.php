@@ -277,6 +277,177 @@ class base_import_class
 	}
 
 	/**
+	 * Extensions the importer stores, keyed by the type getimagesize() reports.
+	 *
+	 * @return array
+	 */
+	protected function importableImageTypes()
+	{
+		$types = array(
+			IMAGETYPE_GIF  => 'gif',
+			IMAGETYPE_JPEG => 'jpg',
+			IMAGETYPE_PNG  => 'png',
+			IMAGETYPE_BMP  => 'bmp',
+			IMAGETYPE_ICO  => 'ico',
+		);
+
+		if(defined('IMAGETYPE_WEBP'))
+		{
+			$types[IMAGETYPE_WEBP] = 'webp';
+		}
+
+		return $types;
+	}
+
+	/**
+	 * The extension a downloaded file's own bytes call for.
+	 *
+	 * @param string $path absolute path of the downloaded file
+	 * @return string|false extension without a dot, or false when the bytes are not an importable image
+	 */
+	protected function verifiedImageExtension($path)
+	{
+		if(!is_file($path) || filesize($path) < 1)
+		{
+			return false;
+		}
+
+		$info = @getimagesize($path);
+		$types = $this->importableImageTypes();
+
+		if(empty($info[2]) || !isset($types[$info[2]]))
+		{
+			return false;
+		}
+
+		return $types[$info[2]];
+	}
+
+	/**
+	 * The stored name for an address, without its extension; the same address always gives the same name.
+	 *
+	 * @param string $url    address the image came from
+	 * @param string $prefix caller's leader for the name, e.g. the member an avatar belongs to
+	 * @return string
+	 */
+	protected function localImageBase($url, $prefix = '')
+	{
+		$path = parse_url($url, PHP_URL_PATH);
+		$name = empty($path) ? '' : basename($path);
+		$name = preg_replace('/\.[^.]*$/', '', $name);
+		$name = trim(preg_replace('/[^A-Za-z0-9_-]/', '_', $name), '_');
+
+		if($name === '')
+		{
+			$name = 'image';
+		}
+
+		return preg_replace('/[^A-Za-z0-9_-]/', '', $prefix).substr($name, 0, 60).'_'.substr(md5($url), 0, 10);
+	}
+
+	/**
+	 * The stored name for an address, under the verified extension.
+	 *
+	 * @param string $url    address the image came from
+	 * @param string $ext    verified extension, without a dot
+	 * @param string $prefix caller's leader for the name
+	 * @return string
+	 */
+	protected function localImageName($url, $ext, $prefix = '')
+	{
+		return $this->localImageBase($url, $prefix).'.'.$ext;
+	}
+
+	/**
+	 * The name an address is already stored under in $dir, if it is.
+	 *
+	 * @param string $dir    absolute directory, with a trailing slash
+	 * @param string $url    address the image came from
+	 * @param string $prefix caller's leader for the name
+	 * @return string|false
+	 */
+	protected function storedImageName($dir, $url, $prefix = '')
+	{
+		$base = $this->localImageBase($url, $prefix);
+
+		foreach($this->importableImageTypes() as $ext)
+		{
+			if(is_file($dir.$base.'.'.$ext))
+			{
+				return $base.'.'.$ext;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Download a remote file into e_TEMP through the fetch {@see e_file::isUrlSafe()} guards.
+	 *
+	 * @param string $url
+	 * @param string $localName file name relative to e_TEMP
+	 * @return boolean
+	 */
+	protected function fetchRemoteFile($url, $localName)
+	{
+		return (bool) e107::getFile()->getRemoteFile($url, $localName, 'temp');
+	}
+
+	/**
+	 * Fetch a remote image and store it in $dir under a name and an extension chosen here, never by the remote host.
+	 *
+	 * @param string $url    image address taken from the remote source
+	 * @param string $dir    absolute directory to store into, with a trailing slash
+	 * @param string $prefix caller's leader for the stored name
+	 * @return string|false the stored file name, or false when nothing was stored
+	 */
+	protected function importRemoteImage($url, $dir, $prefix = '')
+	{
+		$stored = $this->storedImageName($dir, $url, $prefix);
+
+		if($stored !== false)
+		{
+			return $stored;
+		}
+
+		$staged = 'import_'.md5($url.'.'.microtime()).'.tmp';
+
+		if(!$this->fetchRemoteFile($url, $staged))
+		{
+			@unlink(e_TEMP.$staged);
+
+			return false;
+		}
+
+		$ext = $this->verifiedImageExtension(e_TEMP.$staged);
+
+		if($ext === false)
+		{
+			@unlink(e_TEMP.$staged);
+
+			return false;
+		}
+
+		$name = $this->localImageName($url, $ext, $prefix);
+
+		if(file_exists($dir.$name))
+		{
+			@unlink(e_TEMP.$staged);
+
+			return $name;
+		}
+
+		if(!rename(e_TEMP.$staged, $dir.$name))
+		{
+			@unlink(e_TEMP.$staged);
+
+			return false;
+		}
+
+		return $name;
+	}
+
+	/**
 	 * @param $source
 	 * @param $target
 	 */

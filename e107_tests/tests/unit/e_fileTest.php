@@ -1061,6 +1061,14 @@ class e_fileTest extends \Codeception\Test\Unit
 		$this->assertStringContainsString('private/reserved IP', $this->fl->getErrorMessage());
 	}
 
+	public function testGetRemoteFileRefusesATargetItCannotOpen()
+	{
+		$result = @$this->fl->getRemoteFile('http://93.184.216.34/logo.png', 'no_such_folder_'.uniqid().'/logo.png');
+
+		$this->assertFalse($result);
+		$this->assertStringContainsString('Could not open', $this->fl->getErrorMessage());
+	}
+
 	/**
 	 * `getRemoteContent()` should refuse SSRF candidates without making
 	 * any cURL call and surface a meaningful error message.
