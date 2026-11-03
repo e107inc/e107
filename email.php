@@ -157,10 +157,9 @@ if (isset($_POST['emailsubmit']))
 	{
 		$emailurl = strip_tags($_POST['referer']);
 		$message = '';
-		$row = $sql->createQueryBuilder()
-			->select('news_title', 'news_body', 'news_extended', 'news_author')->from('news')
-			->where('news_id', (int) $parms)
-			->fetchRow();
+		/** @var e_news_item $item */
+		$item = e107::getObject('e_news_item');
+		$row = $item->load($parms)->toArray();
 		if($row)
 		{
 			$message = "<h3 class='email_heading'>".$row['news_title']."</h3><br />".$row['news_body']."<br />".$row['news_extended']."<br /><br /><a href='{e_BASE}news.php?extend.".$parms."'>{e_BASE}news.php?extend.".$parms."</a><br />";
