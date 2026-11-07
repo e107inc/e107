@@ -226,18 +226,40 @@ class e_token_injectorTest extends \Test\Unit
 		$this->assertNotInjected('<form method="post" action="data:text/html,x">x</form>');
 	}
 
-	public function testEntityEncodedOffOriginActionIsRefused()
+	/**
+	 * @dataProvider entityEncodedOffOriginActions
+	 * @param string $action action attribute, as written
+	 */
+	public function testEntityEncodedOffOriginActionIsRefused($action)
 	{
-		$this->assertNotInjected('<form method="post" action="&#47;&#47;evil.example.net/pay">x</form>');
+		$this->assertNotInjected('<form method="post" action="' . $action . '">x</form>');
+	}
+
+	public function entityEncodedOffOriginActions()
+	{
+		return array(
+			'numeric references' => array('&#47;&#47;evil.example.net/pay'),
+			'a reference HTML 4 does not name' => array('&sol;&sol;evil.example.net/pay'),
+			'a numeric reference without its semicolon' => array('&#47&#47evil.example.net/pay'),
+			'a reference to a control character first' => array('&#12;//evil.example.net/pay'),
+		);
 	}
 
 	/**
-	 * Browsers strip tab, carriage return and newline from a URL before parsing it.
+	 * Browsers strip tab, carriage return and newline from anywhere in a URL, and every control character and space from either end.
 	 */
 	public function testControlCharactersInTheActionDoNotHideTheHost()
 	{
 		$this->assertNotInjected("<form method=\"post\" action=\"htt\np://evil.example.net/pay\">x</form>");
 		$this->assertNotInjected("<form method=\"post\" action=\"//evil.\texample.net/pay\">x</form>");
+		$this->assertNotInjected("<form method=\"post\" action=\"\f//evil.example.net/pay\">x</form>");
+		$this->assertNotInjected("<form method=\"post\" action=\"\x01//evil.example.net/pay\">x</form>");
+	}
+
+	public function testAnAmpersandInTheQueryOrFragmentKeepsTheToken()
+	{
+		$this->assertInjected('<form method="post" action="/x.php?a=1&amp;b=2&c">x</form>');
+		$this->assertInjected('<form method="post" action="/x.php#a&amp;b">x</form>');
 	}
 
 	public function testAGreaterThanInsideAnAttributeDoesNotSplitTheTag()
