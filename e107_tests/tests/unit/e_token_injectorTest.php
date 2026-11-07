@@ -119,6 +119,32 @@ class e_token_injectorTest extends \Test\Unit
 	}
 
 	/**
+	 * @dataProvider formTagsReadAttributeByAttribute
+	 * @param string $tag
+	 * @param bool   $tokenised
+	 */
+	public function testAFormIsJudgedByTheAttributesABrowserReads($tag, $tokenised)
+	{
+		$this->assertTokenCount($tokenised ? 1 : 0, $this->inject($tag . 'a</form>'));
+	}
+
+	public function formTagsReadAttributeByAttribute()
+	{
+		return array(
+			'method inside another value' => array('<form title="method=post" action="/search.php">', false),
+			'action inside another value' => array('<form method="post" title="action=/x" action="https://elsewhere.example/">', false),
+			'address inside another value, and no action' => array('<form method="post" title="action=https://elsewhere.example/">', true),
+			'a second method' => array('<form method="get" method="post" action="/x">', false),
+			'a second action' => array('<form method="post" action="https://elsewhere.example/" action="/x">', false),
+			'a second action after a same-site one' => array('<form method="post" action="/x" action="https://elsewhere.example/">', true),
+			'a second method spelled in another case' => array('<form METHOD="post" method="get" action="/x">', true),
+			'a method with more than the keyword' => array('<form method="post x" action="/x">', false),
+			'a method with a space before the keyword' => array('<form method=" post" action="/x">', false),
+			'a method written with a character reference' => array('<form method="&#112;ost" action="/x">', true),
+		);
+	}
+
+	/**
 	 * The one that costs data rather than security. The language-file editor and
 	 * several plugin admin areas put form markup inside a textarea, and an input
 	 * written in there is saved back into the content.

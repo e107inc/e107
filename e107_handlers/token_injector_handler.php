@@ -79,8 +79,15 @@ class e_token_injector
 		. '(?<x>-*+>|[^<-]*+(?:(?:-(?!->)|<scr[iI]pt(?=[\t\n\f\r />])(?&d)|<(?!/?scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+'
 		. '(?:-->|(?=</scr[iI]pt[\t\n\f\r />])|\z))'
 		. '(?<d>[^<-]*+(?:(?:-(?!->)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:</scr[iI]pt(?=[\t\n\f\r />])|(?=-->)|\z))'
-		. '(?<a>(?:[\t\n\f\r /]*+[^\t\n\f\r />][^\t\n\f\r />=]*+'
-		. '(?:[\t\n\f\r ]*+=[\t\n\f\r ]*+(?:"[^"]*+(?:"|\z)|\'[^\']*+(?:\'|\z)|[^\t\n\f\r >"\'][^\t\n\f\r >]*+)?)?)*+[\t\n\f\r /]*+))~is';
+		. '(?<a>(?:' . self::ATTRIBUTE . ')*+[\t\n\f\r /]*+))~is';
+
+	/**
+	 * Matches one attribute of a start tag as a browser reads it, with its name as the first group and its unquoted value as the second.
+	 *
+	 * @internal
+	 */
+	const ATTRIBUTE = '[\t\n\f\r /]*+([^\t\n\f\r />][^\t\n\f\r />=]*+)'
+		. '(?:[\t\n\f\r ]*+=[\t\n\f\r ]*+(?|"([^"]*+)(?:"|\z)|\'([^\']*+)(?:\'|\z)|([^\t\n\f\r >"\'][^\t\n\f\r >]*+))?)?';
 
 	/**
 	 * Gate and transform a finished page.
@@ -193,22 +200,48 @@ class e_token_injector
 	 */
 	public static function isEligibleForm($tag, array $hosts)
 	{
-		if(!preg_match('~(?<![\w-])method\s*=\s*["\']?\s*post\b~i', $tag))
+		$attributes = self::readAttributes($tag, array('method', 'action'));
+
+		if(!isset($attributes['method']) || eShims::strtolower($attributes['method']) !== 'post')
 		{
 			return false;
 		}
 
-		if(!preg_match('~(?<![\w-])act[iI]on\s*=\s*("[^"]*"|\'[^\']*\'|[^\s"\'>]+)~i', $tag, $match))
+		if(!isset($attributes['action']))
 		{
 			return true;
 		}
 
-		$action = trim($match[1], '"\'');
-		$action = html_entity_decode($action, ENT_QUOTES, 'UTF-8');
-		$action = str_replace(array("\t", "\n", "\r"), '', $action);
+		$action = str_replace(array("\t", "\n", "\r"), '', $attributes['action']);
 		$action = trim($action);
 
 		return self::isSameOrigin($action, $hosts);
+	}
+
+	/**
+	 * Read the named attributes of a start tag, keeping the first of each name as a browser does.
+	 *
+	 * @param string   $tag   start tag, as written
+	 * @param string[] $names ASCII-lowercase names to read; reading stops once all are found
+	 * @return array<string, string> decoded values by name, for the names the tag carries
+	 */
+	private static function readAttributes($tag, array $names)
+	{
+		$offset = preg_match('~^<[^\t\n\f\r />]*+~', $tag, $name) ? strlen($name[0]) : 0;
+		$attributes = array();
+
+		while(count($attributes) < count($names) && preg_match('~\G' . self::ATTRIBUTE . '~', $tag, $match, 0, $offset))
+		{
+			$offset += strlen($match[0]);
+			$key = eShims::strtolower($match[1]);
+
+			if(!isset($attributes[$key]) && in_array($key, $names, true))
+			{
+				$attributes[$key] = isset($match[2]) ? html_entity_decode($match[2], ENT_QUOTES, 'UTF-8') : '';
+			}
+		}
+
+		return $attributes;
 	}
 
 	/**
