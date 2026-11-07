@@ -29,7 +29,7 @@ class page_related // replace 'e_' with 'plugin-folder_'
 			$keywords[] = "FIND_IN_SET('".$sql->escape($tag)."', page_metakeys)";
 		}
 
-		$query = "SELECT * FROM #page WHERE page_id != ".(int) $parm['current']." AND page_class REGEXP '".e_CLASS_REGEXP."'  AND (".implode(' OR ', $keywords).")  ORDER BY page_datestamp DESC LIMIT ".(int) $parm['limit'];
+		$query = "SELECT * FROM #page WHERE page_id != ".(int) $parm['current']." AND page_class REGEXP '".e_CLASS_REGEXP."' AND page_password LIKE '' AND (".implode(' OR ', $keywords).")  ORDER BY page_datestamp DESC LIMIT ".(int) $parm['limit'];
 				
 		if($sql->gen($query))
 		{		
