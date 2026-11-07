@@ -121,13 +121,7 @@ if(!empty($menu_pref['banner_campaign']) /*&& !empty($menu_pref['banner_amount']
 		if($tags = e107::getRegistry('core/form/related'))
 		{
 			$qb = e107::getDb()->createQueryBuilder();
-			$keywords = array();
-			foreach(explode(',', $tags) as $tag)
-			{
-				$keywords[] = $qb->expr()->findInSet('banner_keywords', $tag);
-			}
-
-			$ord[] = " (".$qb->expr()->anyOf(...$keywords)->getSql().") > 0 DESC";
+			$ord[] = " (".$qb->expr()->findAnyInSet('banner_keywords', explode(',', $tags))->getSql().") > 0 DESC";
 			$params += $qb->getParameters();
 		}
 

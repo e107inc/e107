@@ -24,16 +24,10 @@ class page_related // replace 'e_' with 'plugin-folder_'
 		$items = array();
 
 		$qb = $sql->createQueryBuilder();
-		$keywords = array();
-		foreach(explode(',', $tags) as $tag)
-		{
-			$keywords[] = $qb->expr()->findInSet('page_metakeys', $tag);
-		}
-
 		$rows = $qb->select('*')->from('page')
 			->where('page_id', '!=', (int) $parm['current'])
 			->where(\e107\Userclass\Membership::current()->predicate('page_class'))
-			->where($qb->expr()->anyOf(...$keywords))
+			->where($qb->expr()->findAnyInSet('page_metakeys', explode(',', $tags)))
 			->orderBy('page_datestamp', 'DESC')
 			->setMaxResults((int) $parm['limit'])
 			->fetchAll();

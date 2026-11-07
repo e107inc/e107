@@ -30,17 +30,12 @@ class news_related // include plugin-folder in the name.
 		}
 
 		$qb = e107::getDb()->createQueryBuilder();
-		$keywords = array();
-		foreach(explode(',', $tags) as $tag)
-		{
-			$keywords[] = $qb->expr()->findInSet('n.news_meta_keywords', $tag);
-		}
 
 		/** @var e_news_tree $tree */
 		$tree = e107::getObject('e_news_tree');
 		$tree->setParam('nocount', true);
 		$rows = $tree->loadJoinActive(0, true, array(
-			'db_where'  => 'n.news_id != '.(int) $parm['current'].' AND ('.$qb->expr()->anyOf(...$keywords)->getSql().')',
+			'db_where'  => 'n.news_id != '.(int) $parm['current'].' AND ('.$qb->expr()->findAnyInSet('n.news_meta_keywords', explode(',', $tags))->getSql().')',
 			'db_params' => $qb->getParameters(),
 			'db_limit'  => $limit,
 		))->toArray();
