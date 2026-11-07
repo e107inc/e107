@@ -2721,7 +2721,7 @@ class e_front_model extends e_model
 			break;
 		}
 
-		if(E107_DEBUG_LEVEL == E107_DBG_SQLQUERIES)
+		if(E107_DEBUG_LEVEL == E107_DBG_SQLQUERIES && e107::getUser()->isMainAdmin())
 		{
 			$this->addMessageDebug('SQL Qry: '.print_a($qry,true), null);
 		}

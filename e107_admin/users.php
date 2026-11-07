@@ -872,7 +872,10 @@ class users_admin_ui extends e_admin_ui
 			$email = (isset($new_data['user_email']) && $new_data['user_email']) ? $new_data['user_email'] : $old_data['user_email'];
 			$new_data['user_password'] = e107::getUserSession()->HashPassword($savePassword, $loginname);
 
-			e107::getMessage()->addDebug("Password Hash: ".$new_data['user_password']);
+			if(e107::getUser()->isMainAdmin())
+			{
+				e107::getMessage()->addDebug("Password Hash: ".$new_data['user_password']);
+			}
 		}
 		
 		if(!$this->canGrantAdmin())
@@ -2160,7 +2163,7 @@ class users_admin_ui extends e_admin_ui
 		if(!$key || !$sysuser->getValue('ban'))
 		{
 			$mes->addError(USRLAN_232);
-			$mes->addDebug("key: ".$key." ban: ".$sysuser->getValue('ban'));
+			$mes->addDebug((e107::getUser()->isMainAdmin() ? "key: ".$key." " : '')."ban: ".$sysuser->getValue('ban'));
 			return false;
 		}
 		
@@ -2512,7 +2515,10 @@ class users_admin_ui extends e_admin_ui
 		$user_data['user_password'] = $userMethods->HashPassword($savePassword, $user_data['user_loginname']);
 		$user_data['user_join'] = time();
 
-		e107::getMessage()->addDebug("Password Hash: ".$user_data['user_password']);
+		if(e107::getUser()->isMainAdmin())
+		{
+			e107::getMessage()->addDebug("Password Hash: ".$user_data['user_password']);
+		}
 		
 		if ($userMethods->needEmailPassword())
 		{

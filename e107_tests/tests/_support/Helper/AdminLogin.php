@@ -33,6 +33,7 @@ class AdminLogin extends AppFixture
 	// the marker is independent of the logged-in account's display name.
 	const CONTROL_PANEL_MARKER = "'s Control Panel";
 	const TOKEN_FIELD_PATTERN = '/name=[\'"]e-token[\'"][^>]*value=[\'"]([^\'"]+)[\'"]/';
+	const INLINE_TOKEN_PATTERN = '/data-token=[\'"]([^\'"]+)[\'"]/';
 	const SIGN_IN_PROBE = 'e107_tests_sign_in_probe.php';
 	const SIGNED_IN_ADMIN = 'SIGNED_IN_ADMIN';
 
@@ -229,10 +230,32 @@ class AdminLogin extends AppFixture
 	 */
 	public function grabToken()
 	{
+		return $this->grabRendered(self::TOKEN_FIELD_PATTERN, 'e-token');
+	}
+
+	/**
+	 * The `data-token` the page the browser is on gives its inline editors.
+	 *
+	 * @return string
+	 * @throws \RuntimeException When the page renders no inline editor.
+	 */
+	public function grabInlineToken()
+	{
+		return $this->grabRendered(self::INLINE_TOKEN_PATTERN, 'inline-edit token');
+	}
+
+	/**
+	 * @param string $pattern a regular expression whose first group is the value
+	 * @param string $what the value's name, for the exception
+	 * @return string
+	 * @throws \RuntimeException When the page renders no match.
+	 */
+	private function grabRendered($pattern, $what)
+	{
 		$matches = array();
-		if (!preg_match(self::TOKEN_FIELD_PATTERN, $this->browser()->grabPageSource(), $matches))
+		if (!preg_match($pattern, $this->browser()->grabPageSource(), $matches))
 		{
-			throw new \RuntimeException('The current page rendered no e-token to post back.');
+			throw new \RuntimeException('The current page rendered no '.$what.' to post back.');
 		}
 
 		return $matches[1];

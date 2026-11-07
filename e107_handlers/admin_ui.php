@@ -6120,10 +6120,14 @@ class e_admin_controller_ui extends e_admin_controller
 		$adminTriggerName = 'admin_ui_'.$name;
 
 
-		e107::getMessage()->addDebug('Event triggers fired (<b>' .$triggerName. '</b>, <b>' . $adminTriggerName."</b>) 
-		<a class='e-expandit' href='#view-event-data-".$name."'>Toggle data</a>
-		<div id='view-event-data-".$name."' class='e-hideme'>" . 	print_a($eventData, true). '</div>'
-		);
+		$fired = 'Event triggers fired (<b>' .$triggerName. '</b>, <b>' . $adminTriggerName.'</b>)';
+
+		if(e107::getUser()->isMainAdmin())
+		{
+			$fired .= " \n\t\t<a class='e-expandit' href='#view-event-data-".$name."'>Toggle data</a>\n\t\t<div id='view-event-data-".$name."' class='e-hideme'>".print_a($eventData, true).'</div>';
+		}
+
+		e107::getMessage()->addDebug($fired);
 
 		if($halt = e107::getEvent()->trigger($adminTriggerName, $eventData))
 		{
