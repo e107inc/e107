@@ -2602,6 +2602,42 @@ class e_front_model extends e_model
     	return $this->_db_qry;
     }
 
+	/**
+	 * Report a save the database refused, which empties the admin log's queue and logs its table, record and error, none of the values it carried but one that error may quote.
+	 *
+	 * @param string $message
+	 * @param boolean $session
+	 * @param string $table
+	 * @param mixed $record the id, or ids, of the record saved
+	 * @return e_model
+	 */
+	protected function addSaveError($message, $session, $table, $record)
+	{
+		e107::getLog()->clear();
+
+		return $this->addMessageError($message, $session, $table === 'admin_log' ? array() : $this->sqlErrorLogData($table, $this->_db_errno, $this->_db_errmsg, array(
+			'id' => is_array($record) ? implode(',', $record) : $record,
+		)));
+	}
+
+	/**
+	 * @param string $table
+	 * @param integer $errno
+	 * @param string $errmsg
+	 * @param array $detail what the entry names of the statement or the record, between the error and the url
+	 * @return array the admin log's details of a statement the database refused
+	 */
+	protected function sqlErrorLogData($table, $errno, $errmsg, array $detail)
+	{
+		return array(
+			'TABLE'     => $table,
+			'error_no'  => $errno,
+			'error_msg' => $errmsg,
+		) + $detail + array(
+			'url'       => e_REQUEST_URI,
+		);
+	}
+
     /**
      * @return boolean
      */
@@ -2626,16 +2662,7 @@ class e_front_model extends e_model
 
 		if($this->_db_errno)
 		{
-			$data = array(
-				'TABLE'     => $this->getModelTable(),
-				'error_no'  => $this->_db_errno,
-				'error_msg' => $this->_db_errmsg,
-				'qry'       => $this->_db_qry,
-				'url'       => e_REQUEST_URI,
-			);
-
-
-			$this->addMessageError('SQL Select Error', false, $data); //TODO - Lan
+			$this->addMessageError('SQL Select Error', false, $this->sqlErrorLogData($this->getModelTable(), $this->_db_errno, $this->_db_errmsg, array('qry' => $this->_db_qry))); //TODO - Lan
 			// already done by the parent
 			//$this->addMessageDebug('SQL Error #'.$this->_db_errno.': '.$sql->getLastErrorText());
 		}
@@ -2858,15 +2885,7 @@ class e_front_model extends e_model
 
 			if($this->_db_errno)
 			{
-				$data = array(
-					'TABLE'     => $table,
-					'error_no' => $this->_db_errno,
-					'error_msg' => $this->_db_errmsg,
-					'qry'       => $this->_db_qry,
-					'url'       => e_REQUEST_URI,
-				);
-
-				$this->addMessageError('SQL Update Error', $session_messages, $data); //TODO - Lan
+				$this->addSaveError('SQL Update Error', $session_messages, $table, $this->getId()); //TODO - Lan
 				$this->addMessageDebug('SQL Error #'.$this->_db_errno.': '.$sql->getLastErrorText());
 				return false;
 			}
@@ -3142,9 +3161,7 @@ class e_admin_model extends e_front_model
 			$this->_db_errno = $sql->getLastErrorNumber();
 			$this->_db_errmsg = $sql->getLastErrorText();
 
-			$logData = ($table != 'admin_log') ? array('TABLE'=>$table, 'ERROR'=>$this->_db_errmsg, 'QRY'=>print_r($sqlQry,true)) : false;
-
-			$this->addMessageError('SQL Insert Error', $session_messages, $logData); //TODO - Lan
+			$this->addSaveError('SQL Insert Error', $session_messages, $table, $this->getId()); //TODO - Lan
 			$this->addMessageDebug('SQL Error #'.$this->_db_errno.': '.$this->_db_errmsg);
 			$this->addMessageDebug('SQL QRY Error '.print_a($sqlQry,true));
 
@@ -3193,9 +3210,7 @@ class e_admin_model extends e_front_model
 
 			if($this->_db_errno)
 			{
-				$logData = ($table != 'admin_log') ? array('TABLE'=>$table, 'ERROR'=>$this->_db_errmsg, 'QRY'=> print_r($this->_db_qry,true)) : false;
-
-				$this->addMessageError('SQL Replace Error', $session_messages, $logData); //TODO - Lan
+				$this->addSaveError('SQL Replace Error', $session_messages, $table, $this->getId()); //TODO - Lan
 				$this->addMessageDebug('SQL Error #'.$this->_db_errno.': '.$sql->getLastErrorText());
 			}
 		}
@@ -3530,17 +3545,7 @@ class e_tree_model extends e_front_model
 
 			if($sql->getLastErrorNumber())
 			{
-
-				$data = array(
-					'TABLE'     => $this->getModelTable(),
-					'error_no' => $sql->getLastErrorNumber(),
-					'error_msg' => $sql->getLastErrorText(),
-					'qry'       => $sql->getLastQuery(),
-					'url'       => e_REQUEST_URI,
-				);
-
-
-				$this->addMessageError('Application Error - DB query failed.', false, $data) // TODO LAN
+				$this->addMessageError('Application Error - DB query failed.', false, $this->sqlErrorLogData($this->getModelTable(), $sql->getLastErrorNumber(), $sql->getLastErrorText(), array('qry' => $sql->getLastQuery()))) // TODO LAN
 					->addMessageDebug('SQL Error #'.$sql->getLastErrorNumber().': '.$sql->getLastErrorText())
 					->addMessageDebug($sql->getLastQuery());
 			}
@@ -4103,16 +4108,7 @@ class e_front_tree_model extends e_tree_model
 		{
 			if($sql->getLastErrorNumber())
 			{
-				$data = array(
-					'TABLE'     => $table ,
-					'error_no' => $this->_db_errno,
-					'error_msg' => $this->_db_errmsg,
-					'qry'       => $this->_db_qry,
-					'url'       => e_REQUEST_URI,
-				);
-
-
-				$this->addMessageError(LAN_UPDATED_FAILED, $session_messages, $data);
+				$this->addSaveError(LAN_UPDATED_FAILED, $session_messages, $table, $ids);
 				$this->addMessageDebug('SQL Error #'.$sql->getLastErrorNumber().': '.$sql->getLastErrorText());
 			}
 			else
@@ -4188,16 +4184,7 @@ class e_admin_tree_model extends e_front_tree_model
 		{
 			if($sql->getLastErrorNumber())
 			{
-				$data = array(
-					'TABLE'     => $table,
-					'error_no' => $this->_db_errno,
-					'error_msg' => $this->_db_errmsg,
-					'qry'       => $this->_db_qry,
-					'url'       => e_REQUEST_URI,
-				);
-
-
-				$this->addMessageError('SQL Delete Error: ' . $sql->getLastQuery(), $session_messages, $data); //TODO - Lan
+				$this->addMessageError('SQL Delete Error: ' . $sql->getLastQuery(), $session_messages, $this->sqlErrorLogData($table, $this->_db_errno, $this->_db_errmsg, array('qry' => $this->_db_qry))); //TODO - Lan
 				$this->addMessageDebug('SQL Error #'.$sql->getLastErrorNumber().': '.$sql->getLastErrorText());
 			}
 		}
