@@ -115,18 +115,12 @@ class news_sitelink // include plugin-folder in the name.
 
 	function last_ten()
 	{
-		$sql = e107::getDb();
 		$sublinks = array();
 
-		$nobody_regexp = "(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)";
-
-		$qb = $sql->createQueryBuilder();
-		$rows = $qb->select('*')->from('news')
-			->where(\e107\Userclass\Membership::current()->predicate('news_class'))
-			->whereNot(function($q) use ($nobody_regexp) {
-				$q->where($q->expr()->regexp('news_class', $nobody_regexp));
-			})
-			->orderBy('news_datestamp', 'DESC')->setMaxResults(10)->fetchAll();
+		/** @var e_news_tree $tree */
+		$tree = e107::getObject('e_news_tree');
+		$tree->setParam('nocount', true);
+		$rows = $tree->loadJoinActive(0, true, array('db_limit' => 10))->toArray();
 
 		if($rows)
 		{

@@ -858,7 +858,7 @@ class e_news_tree extends e_front_tree_model
 		$limitParts = array_map('intval', explode(',', (string) $db_limit, 2));
 		$db_limit = (count($limitParts) > 1) ? $limitParts[0] . ',' . $limitParts[1] : (string) $limitParts[0];
 
-		$query = "SELECT  SQL_CALC_FOUND_ROWS n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon FROM #news AS n
+		$query = "SELECT  ".($this->getParam('nocount') ? '' : 'SQL_CALC_FOUND_ROWS ')."n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon FROM #news AS n
 			LEFT JOIN #user AS u ON n.news_author = u.user_id
 			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
 			{$where}
@@ -875,7 +875,7 @@ class e_news_tree extends e_front_tree_model
 	 *
 	 * @param mixed $category_id
 	 * @param boolean $force
-	 * @param array $params DB query parameters
+	 * @param array $params as {@see e_news_tree::loadJoin()} takes them; db_where narrows the active items and db_params binds its placeholders
 	 * @return e_news_tree
 	 */
 	public function loadJoinActive($category_id = 0, $force = false, $params = array())
@@ -886,12 +886,12 @@ class e_news_tree extends e_front_tree_model
 		$time = time();
 		$rule = \e107\Userclass\Membership::current()->predicate('n.news_class');
 		
-		$where .= ($where ? ' AND ' : '')."n.news_start < {$time} AND (n.news_end=0 || n.news_end>{$time})
+		$where = ($where ? '('.$where.') AND ' : '')."n.news_start < {$time} AND (n.news_end=0 || n.news_end>{$time})
 			AND ".$rule->getSql()." AND NOT (n.news_class REGEXP ".$nobody_regexp.")
 		";
 		
 		$params['db_where'] = $where;
-		$params['db_params'] = $rule->getParameters();
+		$params['db_params'] = array_merge((array) varset($params['db_params'], array()), $rule->getParameters());
 
 		$this->_cache_string = null; // disable sys cache, otherwise we get a new cache file every time the time() changes.
 		
