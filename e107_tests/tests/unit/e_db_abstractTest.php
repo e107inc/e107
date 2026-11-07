@@ -1639,9 +1639,12 @@ abstract class e_db_abstractTest extends \Codeception\Test\Unit
 		global $queryinfo;
 
 		$listed = $queryinfo;
-		$queryString = $_SERVER['QUERY_STRING'];
+		$server = $_SERVER;
 		$queryinfo = array();
 		$_SERVER['QUERY_STRING'] = 'showsql';
+		$_SERVER['HTTP_SEC_FETCH_SITE'] = 'none';
+		$_SERVER['HTTP_SEC_FETCH_MODE'] = 'navigate';
+		$_SERVER['HTTP_SEC_FETCH_DEST'] = 'document';
 
 		try
 		{
@@ -1649,7 +1652,7 @@ abstract class e_db_abstractTest extends \Codeception\Test\Unit
 		}
 		finally
 		{
-			$_SERVER['QUERY_STRING'] = $queryString;
+			$_SERVER = $server;
 		}
 
 		$listing = implode("\n", $queryinfo);
