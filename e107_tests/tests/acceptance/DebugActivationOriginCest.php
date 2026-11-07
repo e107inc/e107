@@ -21,13 +21,13 @@ class DebugActivationOriginCest
 
 	public function _after(AcceptanceTester $I)
 	{
-		$this->browserSaysNothing($I);
+		$I->haveFetchMetadata();
 		$I->restoreSitePrefs();
 	}
 
 	public function aLinkFromAnotherSiteSwitchesNothingOn(AcceptanceTester $I)
 	{
-		$this->browserSays($I, 'cross-site');
+		$I->haveFetchMetadata('cross-site');
 
 		$this->open($I, '[debug=basic!]');
 		$I->seeInSource('LEVEL=0;PANELS=0;');
@@ -41,23 +41,23 @@ class DebugActivationOriginCest
 	{
 		$I->setCookie(self::COOKIE, 'level=255');
 
-		$this->browserSays($I, 'cross-site');
+		$I->haveFetchMetadata('cross-site');
 		$this->open($I);
 		$I->seeInSource('LEVEL=0;PANELS=0;');
 
-		$this->browserSays($I, 'same-origin', 'cors', 'empty');
+		$I->haveFetchMetadata('same-origin', 'cors', 'empty');
 		$this->open($I);
 		$I->seeInSource('LEVEL=255;PANELS=1;');
 	}
 
 	public function theAddressBarAndThisSitesOwnLinksStillSwitchItOn(AcceptanceTester $I)
 	{
-		$this->browserSays($I, 'none');
+		$I->haveFetchMetadata('none');
 		$this->open($I, '[debug=basic!]');
 		$I->seeInSource('LEVEL=255;PANELS=1;');
 		$I->seeCookie(self::COOKIE);
 
-		$this->browserSays($I, 'same-origin');
+		$I->haveFetchMetadata('same-origin');
 		$this->open($I, '[debug=sql]');
 		$I->seeInSource('LEVEL=512;PANELS=1;');
 
@@ -70,7 +70,7 @@ class DebugActivationOriginCest
 
 	public function anImageOnThisSiteCannotSwitchItOn(AcceptanceTester $I)
 	{
-		$this->browserSays($I, 'same-origin', 'no-cors', 'image');
+		$I->haveFetchMetadata('same-origin', 'no-cors', 'image');
 
 		$this->open($I, '[debug=basic!]');
 		$I->seeInSource('LEVEL=0;PANELS=0;');
@@ -110,11 +110,11 @@ class DebugActivationOriginCest
 
 	public function aStuckLevelCanBeTurnedOffFromAnywhere(AcceptanceTester $I)
 	{
-		$this->browserSays($I, 'same-origin');
+		$I->haveFetchMetadata('same-origin');
 		$this->open($I, '[debug=basic!]');
 		$I->seeCookie(self::COOKIE);
 
-		$this->browserSaysNothing($I);
+		$I->haveFetchMetadata();
 		$this->open($I, '[debug=-]');
 		$I->dontSeeCookie(self::COOKIE);
 	}
@@ -140,7 +140,7 @@ class DebugActivationOriginCest
 		$this->open($I);
 		$I->seeInSource('LEVEL=255;PANELS=1;');
 
-		$this->browserSays($I, 'same-origin');
+		$I->haveFetchMetadata('same-origin');
 		$I->amOnPage('/e107_admin/admin.php?x=1&e-token=' . $token[1]);
 		$links = $this->grabDebugMenuLinks($I);
 		$I->assertArrayHasKey('basic', $links);
@@ -155,7 +155,7 @@ class DebugActivationOriginCest
 	{
 		$I->loginAsAdmin();
 
-		$this->browserSays($I, 'cross-site');
+		$I->haveFetchMetadata('cross-site');
 		$this->open($I, 'showsql');
 		$I->seeInSource('LISTED=0;');
 
@@ -168,14 +168,14 @@ class DebugActivationOriginCest
 	{
 		$I->loginAsAdmin();
 
-		$this->browserSays($I, 'none');
+		$I->haveFetchMetadata('none');
 		$this->open($I, 'showsql');
 		$this->seeQueriesListed($I);
 
 		$I->amOnPage('/e107_admin/admin.php?showsql');
 		$I->seeInSource(self::LISTING);
 
-		$this->browserSays($I, 'same-origin');
+		$I->haveFetchMetadata('same-origin');
 		$this->open($I, 'showsql');
 		$this->seeQueriesListed($I);
 
@@ -217,32 +217,6 @@ class DebugActivationOriginCest
 	private function open(AcceptanceTester $I, $query = '')
 	{
 		$I->amOnPage('/' . self::PROBE_FILE . (($query === '') ? '' : '?' . $query));
-	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @param string $site
-	 * @param string $mode
-	 * @param string $dest
-	 * @return void
-	 */
-	private function browserSays(AcceptanceTester $I, $site, $mode = 'navigate', $dest = 'document')
-	{
-		$I->haveHttpHeader('Sec-Fetch-Site', $site);
-		$I->haveHttpHeader('Sec-Fetch-Mode', $mode);
-		$I->haveHttpHeader('Sec-Fetch-Dest', $dest);
-	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @return void
-	 */
-	private function browserSaysNothing(AcceptanceTester $I)
-	{
-		foreach(array('Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Sec-Fetch-Dest') as $header)
-		{
-			$I->deleteHeader($header);
-		}
 	}
 
 	/**

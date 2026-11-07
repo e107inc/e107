@@ -2279,6 +2279,9 @@ class error_handler
 
 	}
 
+	/**
+	 * @return string|false the error panel, with each error's back trace only for a main administrator
+	 */
 	function return_errors()
 	{
 		$index = 0; $colours[0] = "#C1C1C1"; $colours[1] = "#B6B6B6";
@@ -2286,7 +2289,7 @@ class error_handler
 
 	//	print_a($this->errors);
 
-		if (E107_DBG_ERRBACKTRACE)
+		if (E107_DBG_ERRBACKTRACE && e107::getUser()->isMainAdmin())
 		{
 
 

@@ -116,6 +116,33 @@ class Acceptance extends E107Base
 	}
 
 	/**
+	 * Send the Sec-Fetch-* headers a browser puts on one kind of request, in place of any the last request sent.
+	 *
+	 * @param string|null $site Sec-Fetch-Site, or null to send none of them
+	 * @param string $mode Sec-Fetch-Mode
+	 * @param string $dest Sec-Fetch-Dest
+	 * @return void
+	 */
+	public function haveFetchMetadata($site = null, $mode = 'navigate', $dest = 'document')
+	{
+		$browser = $this->getModule('PhpBrowser');
+
+		foreach(['Site', 'Mode', 'Dest', 'User'] as $name)
+		{
+			$browser->deleteHeader('Sec-Fetch-' . $name);
+		}
+
+		if($site === null)
+		{
+			return;
+		}
+
+		$browser->haveHttpHeader('Sec-Fetch-Site', $site);
+		$browser->haveHttpHeader('Sec-Fetch-Mode', $mode);
+		$browser->haveHttpHeader('Sec-Fetch-Dest', $dest);
+	}
+
+	/**
 	 * Show the run's probe secret on every request, so a fixture in the docroot
 	 * answers this suite and nobody else, and start with e107's counters clear.
 	 *

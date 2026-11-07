@@ -200,10 +200,10 @@ if ((ADMIN || $pref['developer']) && E107_DEBUG_LEVEL)
 /*
  changes by jalist 24/01/2005:
  show sql queries
- usage: add ?showsql to query string, must be admin
+ usage: add ?showsql to query string, must be a main admin
  */
 
-if (ADMIN && isset($queryinfo) && is_array($queryinfo))
+if (e107::getUser()->isMainAdmin() && isset($queryinfo) && is_array($queryinfo))
 {
 	$c = 1;
 	$mySQLInfo = $sql->mySQLinfo;
