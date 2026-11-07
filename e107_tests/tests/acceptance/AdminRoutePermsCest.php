@@ -286,7 +286,7 @@ class AdminRoutePermsCest
 		'p7rpNadmin'  => array('newspost.php?mode=sub&action=list', 'newspost.php?mode=sub&action=grid', 'newspost.php?mode=sub&action=filter'),
 		'p7rpU0admin' => array(
 			'users.php?mode=main&action=list', 'users.php?mode=main&action=grid', 'users.php?mode=main&action=filter',
-			'users.php?mode=main&action=userclass', 'users.php?mode=main&action=test',
+			'users.php?mode=main&action=inline', 'users.php?mode=main&action=test',
 		),
 		'p7rpU3admin' => array(
 			'users.php?mode=ranks&action=list', 'users.php?mode=ranks&action=grid', 'users.php?mode=ranks&action=create',
@@ -897,34 +897,66 @@ class AdminRoutePermsCest
 		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::TAKEN_EMAIL));
 	}
 
-	/** The moderator also holds U3 only for the inline-edit token the ranks list draws, which the user list no longer draws for U0. */
-	public function aUserModeratorCannotChangeAMembersEmailAddressInline(AcceptanceTester $I)
+	/** A member's email address and user classes answer to the permission that manages users, so the user list draws a user moderator no inline editor for either and refuses a posted change to them. */
+	public function aUserModeratorCannotChangeAMembersEmailAddressOrClassesInline(AcceptanceTester $I)
 	{
-		$I->wantTo('Refuse an inline change of a member\'s email address to a user moderator, and keep it for an administrator holding 4');
+		$I->wantTo('Refuse an inline change of a member\'s email address or user classes to a user moderator, and keep both for an administrator holding 4');
 
 		$victimId = $this->seedVictim($I);
 
-		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin', '.U3');
-		$this->sendInline($I, $victimId, 'user_email', self::TAKEN_EMAIL, self::ROUTE_RANKS);
-		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::VICTIM_USER.'@example.com'));
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$I->amOnPage(self::ROUTE_LIST);
+		$I->dontSeeElement($this->inlineEditor('user_email'));
+		$I->dontSeeElement($this->inlineEditor('user_class'));
+
+		$this->sendInline($I, $victimId, 'user_email', self::TAKEN_EMAIL);
+		$this->sendInline($I, $victimId, 'user_class', (string) self::MANAGED_CLASS);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::VICTIM_USER.'@example.com', 'user_class' => ''));
 
 		$this->switchToDelegatedAdmin($I, 'p7rp4admin');
+		$I->amOnPage(self::ROUTE_LIST);
+		$I->seeElement($this->inlineEditor('user_email'));
+		$I->seeElement($this->inlineEditor('user_class'));
+
 		$this->sendInline($I, $victimId, 'user_email', self::TAKEN_EMAIL);
-		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::TAKEN_EMAIL));
+		$this->sendInline($I, $victimId, 'user_class', (string) self::MANAGED_CLASS);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_email' => self::TAKEN_EMAIL, 'user_class' => (string) self::MANAGED_CLASS));
 	}
 
-	/** The editor and the field batches answer to 4, so the user list offers a user moderator no editor and refuses its field batches, and keeps its ban control. */
-	public function theUserListOffersAUserModeratorNoEditorAndRefusesItsFieldBatches(AcceptanceTester $I)
+	/** Positive control: a user moderator still corrects a member's display name, real name and custom title from the user list, which draws an inline editor for each. */
+	public function aUserModeratorStillCorrectsAMembersNamesAndTitleInline(AcceptanceTester $I)
 	{
-		$I->wantTo('Leave the editor off the user list for a user moderator and refuse it a field batch, and keep the editor for an administrator holding 4');
+		$I->wantTo('Keep the inline display name, real name and custom title edits on the user list for a user moderator');
+
+		$victimId = $this->seedVictim($I);
+		$corrected = array('user_name' => 'p7rprenamed', 'user_login' => 'p7rp Real Name', 'user_customtitle' => 'p7rp title');
+
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+		$this->postWithToken($I, self::ROUTE_LIST, array(
+			'etrigger_ecolumns' => 'Save',
+			'e-columns'         => array_merge(array('user_ban', 'user_email', 'user_class'), array_keys($corrected)),
+		));
+
+		$I->amOnPage(self::ROUTE_LIST);
+
+		foreach($corrected as $field => $value)
+		{
+			$I->seeElement($this->inlineEditor($field));
+			$this->sendInline($I, $victimId, $field, $value);
+		}
+
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId) + $corrected);
+	}
+
+	/** The editor answers to 4, so the user list offers a user moderator no editor, and keeps its ban control. */
+	public function theUserListOffersAUserModeratorNoEditor(AcceptanceTester $I)
+	{
+		$I->wantTo('Leave the editor off the user list for a user moderator, and keep it for an administrator holding 4');
 
 		$victimId = $this->seedVictim($I);
 		$editItem = 'li.user-action-usersettings a[data-action-user="'.$victimId.'"]';
 
 		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
-		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $victimId);
-		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 0));
-
 		$I->amOnPage(self::ROUTE_LIST);
 		$I->seeElement('li.user-action-ban a[data-action-user="'.$victimId.'"]');
 		$I->dontSeeElement($editItem);
@@ -934,22 +966,150 @@ class AdminRoutePermsCest
 		$I->seeElement($editItem);
 	}
 
-	/** A field batch answers to the mode's edit route, so the batch menu leaves the field batches off for an administrator that route refuses. */
-	public function theBatchMenuLeavesOffTheFieldBatchesTheEditRouteRefuses(AcceptanceTester $I)
+	/** The status batch is the moderator's, as the ban control is, and every other field batch answers to the permission that manages users. */
+	public function aUserModeratorRunsTheStatusBatchAndNoOtherFieldBatch(AcceptanceTester $I)
 	{
-		$I->wantTo('Leave the field batches off the user list\'s batch menu for a user moderator, and keep them for an administrator holding 4');
+		$I->wantTo('Keep the status batch for a user moderator and refuse it the hide email, user class and administrator batches');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'bool__user_hideemail__0', $victimId);
+		$this->sendBatch($I, self::ROUTE_LIST, 'ucadd__user_class__'.self::MANAGED_CLASS, $victimId);
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_admin__1', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_hideemail' => 1, 'user_class' => '', 'user_admin' => 0));
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 1));
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__0', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 0));
+	}
+
+	/** A user moderator's inline display name edit renames a member and no administrator. */
+	public function aUserModeratorCannotRenameAnAdministratorInline(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse an inline rename of another administrator to a user moderator');
+
+		$victimId = $this->seedVictim($I);
+		$adminId = $this->seedOtherAdmin($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+
+		$this->sendInline($I, $victimId, 'user_name', 'p7rprenamed');
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_name' => 'p7rprenamed'));
+
+		$this->sendInline($I, $adminId, 'user_name', 'p7rprenamedadmin');
+		$I->seeInDatabase('e107_user', array('user_id' => $adminId, 'user_name' => self::OTHER_ADMIN));
+		$I->seeInDatabase('e107_admin_log', array('dblog_remarks like' => 'Refused an edit of administrator '.$adminId.' %'));
+	}
+
+	/** A user moderator's status batch sets only a status the batch menu offers, in the menu's own spelling, and a holder of 4 is not held to it. */
+	public function aUserModeratorSetsOnlyAStatusTheBatchMenuOffers(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse a user moderator a status batch the menu does not offer, and keep it for an administrator holding 4');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+
+		foreach(array('user_ban__5', 'user_ban__1__1', 'bool__user_ban__1', 'boolreverse__user_ban', 'attach__user_ban__1', 'ucadd__user_ban__1') as $trigger)
+		{
+			$this->sendBatch($I, self::ROUTE_LIST, $trigger, $victimId);
+
+			$I->assertSame('0', (string) $I->grabFromDatabase('e107_user', 'user_ban', array('user_id' => $victimId)),
+				'p7rpU0admin changed '.self::VICTIM_USER.'\'s status by posting etrigger_batch='.$trigger.'.');
+			$I->seeInDatabase('e107_admin_log', array('dblog_remarks like' => 'Refused the trigger '.$trigger.' %'));
+		}
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__3', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 3));
+
+		$this->switchToDelegatedAdmin($I, 'p7rp4admin');
+		$this->sendBatch($I, self::ROUTE_LIST, 'bool__user_ban__1', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 1));
+	}
+
+	/** The Set user class page answers to 4, so a user moderator is refused it by its address, at the end of the row menu's user action and on a posted update. */
+	public function aUserModeratorCannotSetAMembersClassesOnTheSetUserClassPage(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse the Set user class page to a user moderator, and keep it for an administrator holding 4');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+
+		$token = $this->grabTokenFrom($I, self::ROUTE_LIST);
+
+		$I->amOnPage(self::ROUTE_USERCLASS.$victimId);
+		$I->see('You do not have permission to view this page.');
+
+		$I->sendPostRequest(self::ROUTE_LIST, array('useraction' => array($victimId => 'userclass'), 'userid' => $victimId, 'e-token' => $token));
+		$I->seeInCurrentUrl('action=userclass');
+		$I->see('You do not have permission to view this page.');
+
+		$this->sendUserclassPage($I, $victimId, array(self::MANAGED_CLASS), self::ROUTE_LIST);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_class' => ''));
+
+		$this->switchToDelegatedAdmin($I, 'p7rp4admin');
+		$this->sendUserclassPage($I, $victimId, array(self::MANAGED_CLASS));
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_class' => (string) self::MANAGED_CLASS));
+	}
+
+	/** The batch menu offers a field batch only to an administrator who may run it, so a user moderator is offered the status batch and none of the other field batches. */
+	public function theBatchMenuOffersAUserModeratorTheStatusBatchAndNoOtherFieldBatch(AcceptanceTester $I)
+	{
+		$I->wantTo('Offer a user moderator the status batch and no other field batch on the user list, and keep the others for an administrator holding 4');
 
 		$this->seedVictim($I);
-		$banBatch = 'select[name="etrigger_batch"] option[value="user_ban__1"]';
+		$otherBatches = array('user_hideemail', 'user_class');
 
 		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
 		$I->amOnPage(self::ROUTE_LIST);
-		$I->seeElement('select[name="etrigger_batch"] option[value="delete"]');
-		$I->dontSeeElement($banBatch);
+		$I->seeElement($this->batchOption('delete'));
+		$I->seeElement($this->batchOption('user_ban__1'));
+
+		foreach(array_merge($otherBatches, array('user_admin')) as $field)
+		{
+			$I->dontSeeElement($this->batchOption($field, '*='));
+		}
 
 		$this->switchToDelegatedAdmin($I, 'p7rp4admin');
 		$I->amOnPage(self::ROUTE_LIST);
-		$I->seeElement($banBatch);
+		$I->seeElement($this->batchOption('user_ban__1'));
+
+		foreach($otherBatches as $field)
+		{
+			$I->seeElement($this->batchOption($field, '*='));
+		}
+	}
+
+	/** Positive control: a user moderator keeps the row controls and the delete and export batches, none of which writes through the editor. */
+	public function aUserModeratorKeepsTheRowControlsAndTheDeleteAndExportBatches(AcceptanceTester $I)
+	{
+		$I->wantTo('Keep the unban, verify and make-not-verified controls and the delete and export batches for a user moderator');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rpU0admin');
+
+		$I->amOnPage(self::ROUTE_LIST);
+		$I->seeElement('li.user-action-deluser a[data-action-user="'.$victimId.'"]');
+		$I->seeElement($this->batchOption('export'));
+
+		$I->updateInDatabase('e107_user', array('user_ban' => 1), array('user_id' => $victimId));
+		$this->sendRowTrigger($I, self::ROUTE_LIST, 'unban', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 2));
+
+		$this->sendRowTrigger($I, self::ROUTE_LIST, 'verify', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 0));
+
+		$I->updateInDatabase('e107_user', array('user_ban' => 3), array('user_id' => $victimId));
+		$this->sendRowTrigger($I, self::ROUTE_LIST, 'reqverify', $victimId);
+		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 2));
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'export', $victimId);
+		$I->assertNotSame(false, strpos($I->grabPageSource(), '<e107Export'),
+			'The export batch no longer streams an export to a user moderator.');
+
+		$this->sendConfirmedBatchDelete($I, self::ROUTE_LIST, $victimId);
+		$I->dontSeeInDatabase('e107_user', array('user_id' => $victimId));
 	}
 
 	/** The user list's row controls ban, activate and delete accounts, so they answer to the list's permission too. */
@@ -2649,7 +2809,7 @@ class AdminRoutePermsCest
 
 	/**
 	 * The scenario the advisory leads with, which nothing under e107_tests pinned. user_ban is
-	 * on the batch menu the page runs for a holder of 4, and a batch writes through
+	 * on the batch menu the page runs for a holder of 4 or U0, and a batch writes through
 	 * e_admin_tree_model::batchUpdate(), which never reaches beforeUpdate(): ticking another
 	 * administrator's row and choosing Banned locked them out of the site.
 	 *
@@ -2658,27 +2818,32 @@ class AdminRoutePermsCest
 	 */
 	public function aDelegatedAdministratorCannotBanAnAdministratorThroughTheBatch(AcceptanceTester $I)
 	{
-		$I->wantTo('Refuse a user_ban batch on an administrator to a delegated administrator');
+		$I->wantTo('Refuse a user_ban batch on an administrator to a delegated administrator and a user moderator');
 
 		$victimId = $this->seedVictim($I);
 		$adminId = $this->seedOtherAdmin($I);
-		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
-		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $victimId);
+		foreach(array('p7rp4admin', 'p7rpU0admin') as $loginName)
+		{
+			$this->switchToDelegatedAdmin($I, $loginName);
+			$I->updateInDatabase('e107_user', array('user_ban' => 0), array('user_id' => $victimId));
 
-		$I->assertSame('1',
-			(string) $I->grabFromDatabase('e107_user', 'user_ban', array('user_id' => $victimId)),
-			'The user_ban batch no longer bans an ordinary member for a delegated administrator, '
-			.'so the refusal below is a broken batch menu rather than an authorisation boundary.');
+			$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $victimId);
 
-		$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $adminId);
+			$I->assertSame('1',
+				(string) $I->grabFromDatabase('e107_user', 'user_ban', array('user_id' => $victimId)),
+				'The user_ban batch no longer bans an ordinary member for '.$loginName.', '
+				.'so the refusal below is a broken batch menu rather than an authorisation boundary.');
 
-		$I->assertSame('0',
-			(string) $I->grabFromDatabase('e107_user', 'user_ban', array('user_id' => $adminId)),
-			'A delegated administrator holding 4 banned '.self::OTHER_ADMIN.' by posting '
-			.'etrigger_batch=user_ban__1 to '.self::ROUTE_LIST.'.');
+			$this->sendBatch($I, self::ROUTE_LIST, 'user_ban__1', $adminId);
 
-		$I->seeInDatabase('e107_admin_log', array('dblog_remarks like' => '%Refused the trigger user_ban%'));
+			$I->assertSame('0',
+				(string) $I->grabFromDatabase('e107_user', 'user_ban', array('user_id' => $adminId)),
+				$loginName.' banned '.self::OTHER_ADMIN.' by posting '
+				.'etrigger_batch=user_ban__1 to '.self::ROUTE_LIST.'.');
+
+			$I->seeInDatabase('e107_admin_log', array('dblog_remarks like' => '%Refused the trigger user_ban% '.$loginName.')'));
+		}
 	}
 
 	/**
@@ -3448,6 +3613,25 @@ class AdminRoutePermsCest
 	}
 
 	/**
+	 * @param string $field column the inline editor writes
+	 * @return string selector for that column's inline editor on the list
+	 */
+	private function inlineEditor($field)
+	{
+		return 'a.e-editable[data-name="'.$field.'"]';
+	}
+
+	/**
+	 * @param string $value the batch command the option posts, or the part of it to match
+	 * @param string $match the attribute operator: '=' for the whole value, '*=' for a part of it
+	 * @return string selector for that option of the list's batch menu
+	 */
+	private function batchOption($value, $match = '=')
+	{
+		return 'select[name="etrigger_batch"] option[value'.$match.'"'.$value.'"]';
+	}
+
+	/**
 	 * Post the shape a confirm screen's Cancel button posts for a selection of two or more: the
 	 * ids and the cancel key, and not the confirm key, because a browser sends the button that
 	 * was clicked and not its sibling. A one-row selection posts etrigger_delete keyed by the id
@@ -3488,14 +3672,18 @@ class AdminRoutePermsCest
 	 *
 	 * @param int $id row to apply it to
 	 * @param array $classes class ids the boxes are ticked for
+	 * @param string|null $tokenRoute a page the administrator may open, to take the e-token from; the Set user class page when omitted
 	 * @return void
 	 */
-	private function sendUserclassPage(AcceptanceTester $I, $id, array $classes)
+	private function sendUserclassPage(AcceptanceTester $I, $id, array $classes, $tokenRoute = null)
 	{
-		$this->postWithToken($I, self::ROUTE_USERCLASS.$id, array(
+		$route = self::ROUTE_USERCLASS.$id;
+
+		$I->sendPostRequest($route, array(
 			'etrigger_updateclass' => 'update',
 			'userid'               => $id,
 			'userclass'            => $classes,
+			'e-token'              => $this->tokenFor($I, $tokenRoute === null ? $route : $tokenRoute),
 		));
 	}
 
