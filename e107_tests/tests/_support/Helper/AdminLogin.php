@@ -61,6 +61,17 @@ class AdminLogin extends CodeceptionModule
 	}
 
 	/**
+	 * Sign in as the administrator and open the search settings, which register every bundled search for everyone, as on any site whose admin has opened them once; the administrator stays signed in.
+	 *
+	 * @return void
+	 */
+	public function haveTheSearchSettingsOpened()
+	{
+		$this->loginAsAdmin();
+		$this->resolveBrowserModule()->amOnPage('/e107_admin/search.php');
+	}
+
+	/**
 	 * Fill in and submit the admin login form the browser is on, asserting nothing about where it leads.
 	 *
 	 * @param string $user login name

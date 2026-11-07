@@ -142,8 +142,7 @@ class ForumSubforumParentVisibilityCest
 
 	public function theSearchLeavesTheSubForumOutForAGuest(AcceptanceTester $I)
 	{
-		$I->loginAsAdmin();
-		$I->amOnPage('/e107_admin/search.php');
+		$I->haveTheSearchSettingsOpened();
 
 		$I->resetAllCookies();
 		$I->amOnPage('/search.php?q=Zqxsubword&t=forum&r=0');

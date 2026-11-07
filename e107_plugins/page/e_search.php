@@ -132,7 +132,7 @@ class page_search extends e_search // include plugin-folder in the name.
 
 		$time = time();
 
-		$qry = " (c.chapter_visibility IN (".USERCLASS_LIST.") OR p.page_chapter = 0) AND p.page_class IN (".USERCLASS_LIST.") AND p.page_text != '' AND ";
+		$qry = " (c.chapter_visibility IN (".USERCLASS_LIST.") OR p.page_chapter = 0) AND p.page_class IN (".USERCLASS_LIST.") AND p.page_text != '' AND p.page_password LIKE '' AND ";
 
 		if(!empty($parm['cat']) && $parm['cat'] != 'all')
 		{
