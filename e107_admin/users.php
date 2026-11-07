@@ -63,9 +63,9 @@ class users_admin extends e_admin_dispatcher
 		'main/list'         => '4|U0',
 		'main/grid'         => '4|U0',
 		'main/filter'       => '4|U0',
-		'main/inline'       => '4',
+		'main/inline'       => '4|U0',
 		'main/delete'       => '4|U0',
-		'main/userclass'    => '4|U0',
+		'main/userclass'    => '4',
 		'main/test'         => '4|U0',
 		'main/edit'         => '4',
 		'main/admin'        => '3',
@@ -776,6 +776,16 @@ class users_admin_ui extends e_admin_ui
 
 
 	/**
+	 * A user moderator, who holds U0 and not the editor, writes a member's status, display name, real name and custom title from the list, and no other field.
+	 */
+	public function hasListWriteAccess($field)
+	{
+		return parent::hasListWriteAccess($field)
+			|| (in_array($field, array('user_ban', 'user_name', 'user_login', 'user_customtitle'), true)
+				&& e107::getUser()->checkAdminPerms('U0'));
+	}
+
+	/**
 	 * Whether the caller may grant or revoke administrator status. '3' is
 	 * "Modify Admin perms", which is what ListUnadminTrigger() and
 	 * AdminObserver() already require, and what the permission widgets already
@@ -1424,7 +1434,30 @@ class users_admin_ui extends e_admin_ui
 			return $this->refusesClassBatch($type, varset($trigger[$isTyped ? 2 : 1], ''));
 		}
 
+		if($field === 'user_ban')
+		{
+			return $this->refusesStatusBatch($trigger);
+		}
+
 		return ($field === 'user_admin' || $field === 'user_perms') && !$this->canGrantAdmin();
+	}
+
+	/**
+	 * Whether a user moderator, who writes the status without the editor, posted a status batch the batch menu does not offer.
+	 *
+	 * @param array $trigger segments of the posted batch trigger
+	 * @return bool true when the batch must not run
+	 */
+	private function refusesStatusBatch(array $trigger)
+	{
+		if(parent::hasListWriteAccess('user_ban'))
+		{
+			return false;
+		}
+
+		$offered = array_map('strval', array_keys($this->getUI()->user_ban('', 'batch')));
+
+		return count($trigger) !== 2 || $trigger[0] !== 'user_ban' || !in_array($trigger[1], $offered, true);
 	}
 
 	/**
