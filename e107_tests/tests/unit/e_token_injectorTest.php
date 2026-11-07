@@ -662,4 +662,44 @@ class e_token_injectorTest extends \Codeception\Test\Unit
 			'many equals signs in one tag' => array('<a href=' . str_repeat('=', 200000) . '>l</a>'),
 		);
 	}
+
+	/**
+	 * A browser ignores a form start tag until the open form's </form>, and what follows belongs to the open form.
+	 *
+	 * @dataProvider formsAlreadyOpen
+	 * @param string $open
+	 */
+	public function testAFormStartedWhileAnotherIsOpenGetsNoToken($open)
+	{
+		$this->assertNotInjected($open . '<form method="post" action="/x">a</form>');
+	}
+
+	public function formsAlreadyOpen()
+	{
+		return array(
+			'off-site form' => array('<form method="post" action="https://evil.example/collect"><div>'),
+			'GET form' => array('<form method="get" action="/search.php">'),
+			'form whose element an end tag closed' => array('<div><form method="get" action="/search.php"></div>'),
+			'form end tag in raw text' => array('<form method="get" action="/search.php"><style></form></style>'),
+			'form end tag in a template' => array('<form method="get" action="/search.php"><template></form></template>'),
+			'form end tag in noscript text' => array('<form method="get" action="/search.php"><noscript></form></noscript>'),
+			'template start tag in noscript text' => array('<form method="get" action="/search.php"><noscript><template></noscript>'),
+			'noscript end tag in a template' => array('<form method="get" action="/search.php"><template></noscript></form></template>'),
+			'template end tag with no template open' => array('<form method="get" action="/search.php"></template>'),
+			'tag whose name only begins with template' => array('<form method="get" action="/search.php"><template-x>'),
+			'form end tag followed by a vertical tab' => array("<form method=\"get\" action=\"/search.php\"></form\v>"),
+		);
+	}
+
+	public function testAFormAfterAClosedFormGetsItsToken()
+	{
+		$this->assertInjected('<form method="get" action="/search.php"></form data-x=">"><form method="post" action="/x">a</form>');
+	}
+
+	public function testAFormInATemplateLeavesTheNextFormItsToken()
+	{
+		$out = $this->inject('<template><form method="post" action="/t"></template><form method="post" action="/x">a</form>');
+
+		$this->assertTokenCount(2, $out);
+	}
 }
