@@ -93,6 +93,15 @@ class PageRelatedTest extends \Test\Unit
 		$this->assertFalse(strpos($html, $this->marker.'-unrelated'), 'A page that shares only an empty keyword is not.');
 	}
 
+	public function testTheRenderedListKeepsTheTypesItWasAskedForWhenGivenNoLimit()
+	{
+		$this->haveKeywordedPage('listed', $this->marker);
+
+		$html = (string) e107::getForm()->renderRelated(array('types' => 'page'), $this->marker, array('page' => 0));
+
+		$this->assertNotFalse(strpos($html, $this->marker.'-listed'));
+	}
+
 	/**
 	 * @param string $tags the comma-separated keywords to relate to, as the page being read stores them
 	 * @param int $current page_id of the page being read

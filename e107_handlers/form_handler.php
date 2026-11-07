@@ -5126,7 +5126,7 @@ var_dump($select_options);*/
 
 		if(!varset($parm['limit']))
 		{
-			$parm = array('limit' => 5);
+			$parm['limit'] = 5;
 		}
 
 		if(!varset($parm['types']))
