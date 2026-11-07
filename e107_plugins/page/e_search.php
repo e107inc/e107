@@ -140,7 +140,7 @@ class page_search extends e_search // include plugin-folder in the name.
 		$chapter = $visitor->predicate('c.chapter_visibility');
 		$page = $visitor->predicate('p.page_class');
 
-		$qry = " (".$chapter->getSql()." OR p.page_chapter = 0) AND ".$page->getSql()." AND p.page_text != '' AND ";
+		$qry = " (".$chapter->getSql()." OR p.page_chapter = 0) AND ".$page->getSql()." AND p.page_text != '' AND p.page_password LIKE '' AND ";
 
 		if(!empty($parm['cat']) && $parm['cat'] != 'all')
 		{

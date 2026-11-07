@@ -21,8 +21,7 @@ class ForumSearchForumListCest
 			\Helper\ForumFixture::CLASS_MOD_A, 5, 0);
 		$I->purgeForumPermCache();
 
-		$I->loginAsAdmin();
-		$I->amOnPage('/e107_admin/search.php');
+		$I->haveTheSearchSettingsOpened();
 	}
 
 	public function _after(AcceptanceTester $I)
