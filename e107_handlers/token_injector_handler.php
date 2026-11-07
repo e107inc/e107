@@ -430,9 +430,7 @@ class e_token_injector
 			return $content;
 		}
 
-		$meta = '<meta name="' . self::FIELD_NAME . '" content="' . $token . '" />' . "\n";
-
-		return substr($content, 0, $position) . $meta . substr($content, $position);
+		return substr_replace($content, '<meta name="' . self::FIELD_NAME . '" content="' . $token . '" />' . "\n", $position, 0);
 	}
 
 	/**
