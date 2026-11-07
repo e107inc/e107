@@ -34,8 +34,13 @@ class banner_shortcodes extends e_shortcode
 
 		if($tags = e107::getRegistry('core/form/related'))
 		{
-			$tags_regexp = "'(^|,)(" . str_replace(",", "|", $tags) . ")(,|$)'";
-			$query .= " AND banner_keywords REGEXP " . $tags_regexp;
+			$keywords = array();
+			foreach(explode(',', $tags) as $tag)
+			{
+				$keywords[] = "FIND_IN_SET('".$sql->escape($tag)."', banner_keywords)";
+			}
+
+			$query .= " AND (".implode(' OR ', $keywords).")";
 		}
 
 		$query .= "	ORDER BY RAND() LIMIT 1";

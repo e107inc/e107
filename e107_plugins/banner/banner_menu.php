@@ -112,8 +112,13 @@ if(!empty($menu_pref['banner_campaign']) /*&& !empty($menu_pref['banner_amount']
 
 		if($tags =	e107::getRegistry('core/form/related'))
 		{
-			$tags_regexp = "'(^|,)(".str_replace(",", "|", $tags).")(,|$)'";
-			$ord[] = " banner_keywords REGEXP ".$tags_regexp." DESC";
+			$keywords = array();
+			foreach(explode(',', $tags) as $tag)
+			{
+				$keywords[] = "FIND_IN_SET('".e107::getDb()->escape($tag)."', banner_keywords)";
+			}
+
+			$ord[] = " (".implode(' OR ', $keywords).") > 0 DESC";
 		}
 
 		$ord[] = " 	RAND($seed) ASC";
