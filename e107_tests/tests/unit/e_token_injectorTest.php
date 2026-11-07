@@ -146,6 +146,9 @@ class e_token_injectorTest extends \Codeception\Test\Unit
 			'a method with more than the keyword' => array('<form method="post x" action="/x">', false),
 			'a method with a space before the keyword' => array('<form method=" post" action="/x">', false),
 			'a method written with a character reference' => array('<form method="&#112;ost" action="/x">', true),
+			'an off-site action after four other attributes' => array('<form method="post" class="a" id="b" title="c" action="https://elsewhere.example/">', false),
+			'a second method after four other attributes' => array('<form class="a" id="b" title="c" method="get" method="post" action="/x">', false),
+			'a method and an action after four other attributes' => array('<form class="a" id="b" title="c" data-d="d" method="post" action="/x">', true),
 		);
 	}
 
