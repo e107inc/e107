@@ -60,34 +60,68 @@ class e_token_injector
 	const FIELD_NAME = 'e-token';
 
 	/**
-	 * Matches <form> and <template> start and end tags, with the name and any slash as its first group.
-	 * Everything else is read as a browser with scripting on reads it, and skipped.
-	 * Not modelled: foreign content (svg, math), where a token can land in what a browser reads as an attribute.
+	 * Matches an attribute name, whose first character may be an equals sign.
 	 *
 	 * @internal
 	 */
-	const PATTERN = '~<(/?(?:form|template))(?=[\t\n\f\r />])(?&a)>'
-		. '|(?:<!--(?:-?>|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))'
-		. '|<(?:!|\?|/(?![a-zA-Z]))[^>]*+(?:>|\z)'
-		. '|<pla[iI]ntext(?=[\t\n\f\r />]).*+'
-		. '|<(?:(?<r>textarea|style|xmp|noembed|noframes)|(?<ti>t[iI]tle)|(?<if>[iI]frame)|noscr[iI]pt)(?=[\t\n\f\r />])'
-		. '(?&t)[^<]*+(?:<(?!/(?&e)[\t\n\f\r />])[^<]*+)*+(?:</(?&e)(?&t)|\z)'
-		. '|<scr[iI]pt(?=[\t\n\f\r />])(?&t)[^<]*+(?:(?:<!--(?&x)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<]*+)*+(?:</scr[iI]pt(?&t)|\z)'
-		. '|</?[a-zA-Z][^\t\n\f\r />]*+(?&t))(*SKIP)(*F)'
-		. '(?(DEFINE)(?<t>(?&a)(?:>|\z))'
-		. '(?<e>(?(<r>)\k<r>|(?(<ti>)t[iI]tle|(?(<if>)[iI]frame|noscr[iI]pt))))'
-		. '(?<x>-*+>|[^<-]*+(?:(?:-(?!->)|<scr[iI]pt(?=[\t\n\f\r />])(?&d)|<(?!/?scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+'
-		. '(?:-->|(?=</scr[iI]pt[\t\n\f\r />])|\z))'
-		. '(?<d>[^<-]*+(?:(?:-(?!->)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:</scr[iI]pt(?=[\t\n\f\r />])|(?=-->)|\z))'
-		. '(?<a>(?:' . self::ATTRIBUTE . ')*+[\t\n\f\r /]*+))~is';
+	const ATTRIBUTE_NAME = '[^\t\n\f\r />][^\t\n\f\r />=]*+';
+
+	/**
+	 * Matches the equals sign between an attribute's name and its value, with the whitespace around it.
+	 *
+	 * @internal
+	 */
+	const ATTRIBUTE_EQUALS = '[\t\n\f\r ]*+=[\t\n\f\r ]*+';
+
+	/**
+	 * Matches an unquoted attribute value.
+	 *
+	 * @internal
+	 */
+	const ATTRIBUTE_UNQUOTED = '[^\t\n\f\r >"\'][^\t\n\f\r >]*+';
 
 	/**
 	 * Matches one attribute of a start tag as a browser reads it, with its name as the first group and its unquoted value as the second.
 	 *
 	 * @internal
 	 */
-	const ATTRIBUTE = '[\t\n\f\r /]*+([^\t\n\f\r />][^\t\n\f\r />=]*+)'
-		. '(?:[\t\n\f\r ]*+=[\t\n\f\r ]*+(?|"([^"]*+)(?:"|\z)|\'([^\']*+)(?:\'|\z)|([^\t\n\f\r >"\'][^\t\n\f\r >]*+))?)?';
+	const ATTRIBUTE = '[\t\n\f\r /]*+(' . self::ATTRIBUTE_NAME . ')(?:' . self::ATTRIBUTE_EQUALS
+		. '(?|"([^"]*+)"?+|\'([^\']*+)\'?+|(' . self::ATTRIBUTE_UNQUOTED . '))?)?';
+
+	/**
+	 * Matches the attributes of a tag up to its closing >, capturing nothing.
+	 *
+	 * @internal
+	 */
+	const ATTRIBUTES = '(?:[\t\n\f\r /]*+' . self::ATTRIBUTE_NAME . '(?:' . self::ATTRIBUTE_EQUALS
+		. '(?:"[^"]*+"?+|\'[^\']*+\'?+|' . self::ATTRIBUTE_UNQUOTED . ')?)?)*+[\t\n\f\r /]*+';
+
+	/**
+	 * Matches the rest of a tag after its name: its attributes and the closing > a page may leave out.
+	 *
+	 * @internal
+	 */
+	const TAG_REST = self::ATTRIBUTES . '>?+';
+
+	/**
+	 * Matches <form> and <template> start and end tags, with the name and any slash as its first group.
+	 * Everything else is read as a browser with scripting on reads it, and skipped.
+	 * Not modelled: foreign content (svg, math), where a token can land in what a browser reads as an attribute.
+	 *
+	 * @internal
+	 */
+	const PATTERN = '~<(?:(?!/?+[a-eg-hj-moq-ru-wyzA-EG-HJ-MOQ-RU-WYZ]|/[iInNpPsSxX]|[iI](?![fF])|[sS](?![cCtT])|/[tT](?![eE])|[tT](?![eEiI])|[pP](?![lL])|/?+[fF](?![oO])|[nN](?![oO])|[xX](?![mM]))'
+		. '(?:(/?(?:form|template))(?=[\t\n\f\r />])' . self::ATTRIBUTES . '>'
+		. '|(?:!--(?:-?>|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))'
+		. '|(?:!|\?|/(?![a-zA-Z]))[^>]*+>?+'
+		. '|pla[iI]ntext(?=[\t\n\f\r />]).*+'
+		. '|(?:(?<r>textarea|style|xmp|noembed|noframes)|(?<ti>t[iI]tle)|(?<if>[iI]frame)|noscr[iI]pt)(?=[\t\n\f\r />])' . self::TAG_REST
+		. '[^<]*+(?:<(?!/(?(<r>)\k<r>|(?(<ti>)t[iI]tle|(?(<if>)[iI]frame|noscr[iI]pt)))[\t\n\f\r />])[^<]*+)*+(?:</[^\t\n\f\r />]*+' . self::TAG_REST . '|\z)'
+		. '|scr[iI]pt(?=[\t\n\f\r />])' . self::TAG_REST . '[^<]*+(?:(?:<!--(?:-*+>|[^<-]*+(?:(?:-(?!->)'
+		. '|<scr[iI]pt(?=[\t\n\f\r />])[^<-]*+(?:(?:-(?!->)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:</scr[iI]pt(?=[\t\n\f\r />])|(?=-->)|\z)'
+		. '|<(?!/?scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:-->|(?=</scr[iI]pt[\t\n\f\r />])|\z))'
+		. '|<(?!/scr[iI]pt[\t\n\f\r />]))[^<]*+)*+(?:</scr[iI]pt' . self::TAG_REST . '|\z))(*SKIP)(*F))'
+		. '|/?[a-zA-Z](?:[^>=]*+>|[^\t\n\f\r />]*+' . self::TAG_REST . ')(*SKIP)(*F))~is';
 
 	/**
 	 * Gate and transform a finished page.
