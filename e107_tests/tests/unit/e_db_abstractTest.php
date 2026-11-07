@@ -2586,4 +2586,29 @@ abstract class e_db_abstractTest extends \Test\Unit
 		$this->assertTrue($empty,"isEmpty() or truncate() failed");
 	}
 
+	public function testTheShowsqlListingShowsAQueryAsText()
+	{
+		global $queryinfo;
+
+		$listed = $queryinfo;
+		$queryString = $_SERVER['QUERY_STRING'];
+		$queryinfo = array();
+		$_SERVER['QUERY_STRING'] = 'showsql';
+
+		try
+		{
+			$this->db->gen("SELECT 'R3<b>x</b>' AS listed");
+		}
+		finally
+		{
+			$_SERVER['QUERY_STRING'] = $queryString;
+		}
+
+		$listing = implode("\n", $queryinfo);
+		$queryinfo = $listed;
+
+		$this->assertStringNotContainsString("'R3<b>x</b>'", $listing);
+		$this->assertStringContainsString('&#039;R3&lt;b&gt;x&lt;/b&gt;&#039;', $listing);
+	}
+
 }
