@@ -114,14 +114,21 @@ if(!empty($menu_pref['banner_campaign']) /*&& !empty($menu_pref['banner_amount']
 
 		$query .= " ORDER BY ";
 
-		// ORDER BY RAND() / a REGEXP-weighted sort cannot be expressed by the query
+		// ORDER BY RAND() / a keyword-weighted sort cannot be expressed by the query
 		// builder's validated ORDER BY, so this stays bound execute() (T3).
 		$ord = array();
 
 		if($tags = e107::getRegistry('core/form/related'))
 		{
-			$params['tagregexp'] = "(^|,)(".str_replace(",", "|", $tags).")(,|$)";
-			$ord[] = " banner_keywords REGEXP :tagregexp DESC";
+			$qb = e107::getDb()->createQueryBuilder();
+			$keywords = array();
+			foreach(explode(',', $tags) as $tag)
+			{
+				$keywords[] = $qb->expr()->findInSet('banner_keywords', $tag);
+			}
+
+			$ord[] = " (".$qb->expr()->anyOf(...$keywords)->getSql().") > 0 DESC";
+			$params += $qb->getParameters();
 		}
 
 		$ord[] = " RAND(".(int) $seed.") ASC";

@@ -54,8 +54,13 @@ class banner_shortcodes extends e_shortcode
 
 		if($tags = e107::getRegistry('core/form/related'))
 		{
-			$tags_regexp = "(^|,)(" . str_replace(",", "|", $tags) . ")(,|$)";
-			$qb->where($qb->expr()->regexp('banner_keywords', $tags_regexp));
+			$keywords = array();
+			foreach(explode(',', $tags) as $tag)
+			{
+				$keywords[] = $qb->expr()->findInSet('banner_keywords', $tag);
+			}
+
+			$qb->where($qb->expr()->anyOf(...$keywords));
 		}
 
 		$qb->inRandomOrder()->setMaxResults(1);
