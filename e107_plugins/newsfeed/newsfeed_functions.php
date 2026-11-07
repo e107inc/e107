@@ -204,12 +204,12 @@ class newsfeedClass
 					{
 						$temp['newsfeed_description'] = 'default';		// This prevents db writes if no better data found
 						
-						if($rss->channel['description'])
+						if(self::text($rss->channel, 'description'))
 						{
 							$newsfeed_des = $tp -> toDB($rss->channel['description']);
 							$temp['newsfeed_description'] = $newsfeed_des;
 						}
-						elseif($rss->channel['tagline'])
+						elseif(self::text($rss->channel, 'tagline'))
 						{
 							$newsfeed_des = $tp -> toDB($rss -> channel['tagline']);
 							$temp['newsfeed_description'] = $newsfeed_des;
@@ -227,9 +227,9 @@ class newsfeedClass
 					}
 
 					$temp['channel_image'] = array(
-						'link'  => varset($rss->image['link'], ''),
-						'url'   => varset($rss->image['url'], ''),
-						'title' => varset($rss->image['title'], ''),
+						'link'  => self::text($rss->image, 'link'),
+						'url'   => self::text($rss->image, 'url'),
+						'title' => self::text($rss->image, 'title'),
 					);
 
 					$serializedArray = e107::serialize($temp, 'json');
@@ -344,13 +344,13 @@ class newsfeedClass
 					$vars['FEEDIMAGE'] = ($newsfeed_image === 'default')
 						? $this->renderChannelImage(varset($rss['channel_image'], array()))
 						: (!empty($newsfeed_image) ? "<img src='".$tp->toUrlAttribute($newsfeed_image)."' alt='' />" : '');
-					$vars['FEEDLANGUAGE'] = htmlspecialchars(varset($rss['channel']['language'], ''), ENT_QUOTES, 'UTF-8');
+					$vars['FEEDLANGUAGE'] = htmlspecialchars(self::text($rss['channel'], 'language'), ENT_QUOTES, 'UTF-8');
 
-					if($rss['channel']['lastbuilddate'])
+					if(self::text($rss['channel'], 'lastbuilddate'))
 					{
 						$pubbed = $rss['channel']['lastbuilddate'];
 					}
-					else if($rss['channel']['dc']['date'])
+					else if(self::text(varset($rss['channel']['dc']), 'date'))
 					{
 						$pubbed = $rss['channel']['dc']['date'];
 					}
@@ -359,15 +359,17 @@ class newsfeedClass
 						$pubbed = NFLAN_34;
 					}
 
-					if(empty($rss['channel']['link']) || ($rss['channel']['link'] === '/'))
+					$channelLink = self::text($rss['channel'], 'link');
+
+					if(empty($channelLink) || ($channelLink === '/'))
 					{
-					    $rss['channel']['link'] = $feed['newsfeed_url'];
+					    $channelLink = $feed['newsfeed_url'];
 					}
 
 					$vars['FEEDLASTBUILDDATE']  = NFLAN_33.htmlspecialchars($pubbed, ENT_QUOTES, 'UTF-8');
-					$vars['FEEDCOPYRIGHT']      = htmlspecialchars(vartrue($rss['channel']['copyright'], ''), ENT_QUOTES, 'UTF-8');
-					$vars['FEEDTITLE']          = "<a href='".$tp->toUrlAttribute($rss['channel']['link'])."' rel='external'>".htmlspecialchars(vartrue($rss['channel']['title'], ''), ENT_QUOTES, 'UTF-8')."</a>";
-					$vars['FEEDLINK']           = $tp->toUrlAttribute($rss['channel']['link']);
+					$vars['FEEDCOPYRIGHT']      = htmlspecialchars(self::text($rss['channel'], 'copyright') ?: '', ENT_QUOTES, 'UTF-8');
+					$vars['FEEDTITLE']          = "<a href='".$tp->toUrlAttribute($channelLink)."' rel='external'>".htmlspecialchars(self::text($rss['channel'], 'title') ?: '', ENT_QUOTES, 'UTF-8')."</a>";
+					$vars['FEEDLINK']           = $tp->toUrlAttribute($channelLink);
 
 
 					if($feed['newsfeed_active'] == 2 or $feed['newsfeed_active'] == 3)
@@ -389,12 +391,12 @@ class newsfeedClass
 
 
 
-						$itemTitle                  = htmlspecialchars(varset($item['title'], ''), ENT_QUOTES, 'UTF-8');
-						$itemLink                   = $tp->toUrlAttribute(varset($item['link'], ''));
+						$itemTitle                  = htmlspecialchars(self::text($item, 'title'), ENT_QUOTES, 'UTF-8');
+						$itemLink                   = $tp->toUrlAttribute(self::text($item, 'link'));
 
 						$vars['FEEDITEMLINK']       = "<a href='".$itemLink."' rel='external'>".$itemTitle."</a>\n";
-						$feeditemtext               = preg_replace("#\[[a-z0-9=]+\]|\[\/[a-z]+\]|\{[A-Z_]+\}#si", "", strip_tags(varset($item['description'], '')));
-						$vars['FEEDITEMCREATOR']    = htmlspecialchars(vartrue($item['author'], ''), ENT_QUOTES, 'UTF-8');
+						$feeditemtext               = preg_replace("#\[[a-z0-9=]+\]|\[\/[a-z]+\]|\{[A-Z_]+\}#si", "", strip_tags(self::text($item, 'description')));
+						$vars['FEEDITEMCREATOR']    = htmlspecialchars(self::text($item, 'author') ?: '', ENT_QUOTES, 'UTF-8');
 
 						if ($where == 'main')
 						{
@@ -471,17 +473,29 @@ class newsfeedClass
 	 */
 	private function renderChannelImage($image)
 	{
-		if(empty($image['url']))
+		if(!self::text($image, 'url'))
 		{
 			return '';
 		}
 
 		$tp = e107::getParser();
 
-		return "<a href='".$tp->toUrlAttribute(varset($image['link'], ''))."' rel='external'><img src='"
+		return "<a href='".$tp->toUrlAttribute(self::text($image, 'link'))."' rel='external'><img src='"
 			.$tp->toUrlAttribute($image['url'])."' alt='"
-			.$tp->toAttribute(varset($image['title'], ''), true)
+			.$tp->toAttribute(self::text($image, 'title'), true)
 			."' style='vertical-align: middle;' /></a>";
+	}
+
+	/**
+	 * $values[$key] when $values is an array holding a string there, otherwise ''.
+	 *
+	 * @param mixed $values
+	 * @param string $key
+	 * @return string
+	 */
+	private static function text($values, $key)
+	{
+		return is_array($values) && isset($values[$key]) && is_string($values[$key]) ? $values[$key] : '';
 	}
 }
 
