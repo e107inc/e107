@@ -213,7 +213,7 @@ class e_token_injector
 		}
 
 		$action = str_replace(array("\t", "\n", "\r"), '', $attributes['action']);
-		$action = trim($action);
+		$action = trim($action, "\x00..\x20");
 
 		return self::isSameOrigin($action, $hosts);
 	}
@@ -248,6 +248,7 @@ class e_token_injector
 	 * Would a browser send this form action back to one of our own hosts?
 	 *
 	 * Fails closed: anything that cannot be resolved with certainty is refused.
+	 * An ampersand before the query or fragment is refused.
 	 *
 	 * @param string $action decoded form action
 	 * @param array  $hosts  normalised hosts that count as this origin
@@ -258,6 +259,11 @@ class e_token_injector
 		if($action === '' || $action[0] === '#' || $action[0] === '?')
 		{
 			return true;
+		}
+
+		if(strpos((string) substr($action, 0, strcspn($action, '?#')), '&') !== false)
+		{
+			return false;
 		}
 
 		// A backslash is normalised to a slash by browsers, so "\\evil.com" and
