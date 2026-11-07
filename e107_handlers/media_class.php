@@ -589,7 +589,7 @@ class e_media
 		$qb = e107::getDb()->createQueryBuilder();
 		$qb->select($fields)->from('core_media')
 			->where($qb->expr()->regexp('media_category', $catpattern))
-			->where(\e107\Userclass\Membership::current()->predicate('media_userclass'))
+			->where(\e107\Userclass\Membership::current()->predicateOrBlank('media_userclass'))
 			->where($qb->expr()->like('media_type', $typepattern));
 
 		if($search)
@@ -642,7 +642,7 @@ class e_media
 
 		$qb = e107::getDb()->createQueryBuilder();
 		$qb->select('*')->from('core_media')
-			->where(\e107\Userclass\Membership::current()->predicate('media_userclass'))
+			->where(\e107\Userclass\Membership::current()->predicateOrBlank('media_userclass'))
 			->where($qb->expr()->like('media_category', '_icon%'));
 
 		if($type)

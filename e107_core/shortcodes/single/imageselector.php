@@ -49,7 +49,7 @@ function imageselector_shortcode($parm = '', $mod = '')
 		{
 			$qb = $sql->createQueryBuilder();
 			$qb->select('*')->from('core_media')
-				->where(\e107\Userclass\Membership::current()->predicate('media_userclass'));
+				->where(\e107\Userclass\Membership::current()->predicateOrBlank('media_userclass'));
 			if(vartrue($parms['media']) && $parms['media'] !== 'all')
 			{
 				$qb->where('media_category', $tp->toDB($parms['media']));

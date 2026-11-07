@@ -77,7 +77,7 @@ class downloadCategory
 		$downloadParams = array();
 		if ($membership)
 		{
-			$visible = $membership->predicate('d.download_visible');
+			$visible = $membership->predicateOrBlank('d.download_visible');
 			$downloadOn .= ' AND '.$visible->getSql();
 			$downloadParams = $visible->getParameters();
 		}

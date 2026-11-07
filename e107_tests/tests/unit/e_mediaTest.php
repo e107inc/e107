@@ -604,6 +604,48 @@
 		/**
 		 * @return array
 		 */
+		public function blankUserclasses()
+		{
+			return array(
+				'empty, the column default' => array(''),
+				'spaces only'               => array('   '),
+			);
+		}
+
+		/**
+		 * @dataProvider blankUserclasses
+		 * @param string $userclass a media_userclass the library reads as public
+		 */
+		public function testARowWithABlankUserclassIsListedForEveryone($userclass)
+		{
+			$ids = array();
+
+			try
+			{
+				foreach(array('mediatestblank' => 'image/jpeg', '_icon_16' => 'image/png') as $category => $type)
+				{
+					$ids[$category] = (int) e107::getDb()->createQueryBuilder()->insert('core_media')->insertGetId(array(
+						'media_name'      => 'mediatest blank userclass',
+						'media_category'  => $category,
+						'media_url'       => '{e_MEDIA}mediatest-blank-userclass-'.$category,
+						'media_type'      => $type,
+						'media_userclass' => $userclass,
+					));
+					$this->assertGreaterThan(0, $ids[$category]);
+				}
+
+				$this->assertArrayHasKey($ids['mediatestblank'], $this->md->getImages('mediatestblank'));
+				$this->assertArrayHasKey($ids['_icon_16'], $this->md->getIcons('16'));
+			}
+			finally
+			{
+				e107::getDb()->createQueryBuilder()->delete('core_media')->where('media_name', 'mediatest blank userclass')->execute();
+			}
+		}
+
+		/**
+		 * @return array
+		 */
 		public function commonRows()
 		{
 			return array(

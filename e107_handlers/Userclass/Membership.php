@@ -17,11 +17,11 @@ use InvalidArgumentException;
 /**
  * The userclasses a visitor belongs to, as an SQL predicate over a column that
  * stores a class rule: a class id, the negative of one for "all but that
- * class", or a comma list of either. The predicate decides exactly what
- * {@see check_class()} decides for the same rule, with one exception: a blank
- * or non-numeric single value admits everyone, as the readers that compared
- * the column with the visitor's ids as numbers always did. The ids are bound
- * as integers, so a varchar column is compared the same way here.
+ * class", or a comma list of either. The predicate admits no rule that
+ * {@see check_class()} refuses, and refuses some that it admits, among them a
+ * class or language name and a single value that is not an integer between
+ * spaces. The ids are bound as integers, so a varchar column is compared the
+ * same way here.
  *
  * <code>
  * $qb->where(Membership::current()->predicate('fb_class'));
@@ -137,10 +137,24 @@ final class Membership
 			.' AND '.$entries.' REGEXP '.$this->bind(array('(^|,)('.$alternation.')(,|$)'), $params)
 			.' AND '.$entries.' NOT REGEXP '.$this->bind(array('(^|,)-('.$alternation.')(,|$)'), $params);
 
-		$sql = '(('.$quoted." NOT LIKE '%,%' AND (".$single.' OR ('.$inverted.')))'
+		$sql = '(('.$quoted." NOT LIKE '%,%' AND TRIM(".$quoted.") REGEXP '^-?[0-9]+$' AND (".$single.' OR ('.$inverted.')))'
 			.' OR ('.$quoted." LIKE '%,%' AND ".$list.'))';
 
 		return SqlFragment::raw($sql, $params);
+	}
+
+	/**
+	 * {@see Membership::predicate()}, except that an empty rule, or one of spaces only, admits everyone: for a column e107 itself writes or reads blank as public.
+	 *
+	 * @param string $column a column name, or alias.column
+	 * @return SqlFragment
+	 * @throws InvalidArgumentException when $column is not an identifier
+	 */
+	public function predicateOrBlank($column)
+	{
+		$rule = $this->predicate($column);
+
+		return SqlFragment::raw('(TRIM('.IdentifierFilter::identifier($column).") = '' OR ".$rule->getSql().')', $rule->getParameters());
 	}
 
 	/**

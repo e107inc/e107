@@ -647,7 +647,7 @@ class pageClass
 
 			if($layout == 'panel') // When in 'panel' mode, allow Menus to be rendered while checking menu_class.
 			{
-				$qb->where($visitor->predicate('menu_class'));
+				$qb->where($visitor->predicateOrBlank('menu_class'));
 			}
 			else
 			{

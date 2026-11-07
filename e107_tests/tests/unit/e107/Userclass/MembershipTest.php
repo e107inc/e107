@@ -23,14 +23,14 @@ class MembershipTest extends \Test\Unit
 
 	/**
 	 * Every shape a class rule takes: ids, inverted ids, the fixed classes,
-	 * comma lists mixing them, the two values no widget writes but the readers
-	 * have always admitted, and the padded or broken lists a hand edit leaves.
+	 * comma lists mixing them, the blank and the name no 2.x form writes, and the
+	 * padded or broken lists a hand edit leaves.
 	 *
 	 * @var string[]
 	 */
 	private static $rules = array(
 		'0', '5', '-5', '253', '-253', '255', '-255', '7', '-7',
-		'', 'abc', ' 5', ' -5 ',
+		'', ' ', 'abc', ' 5', ' -5 ',
 		'5,253', '5,-7', '-5,-7', '253,-5', '-5,253', '7,-5', '253,255', '0,-5',
 		'5, 253', '253,abc', 'abc,-5', '0,', ',0', '5,,253',
 	);
@@ -106,7 +106,7 @@ class MembershipTest extends \Test\Unit
 
 		$this->assertInstanceOf(SqlFragment::class, $fragment);
 		$this->assertSame(
-			"((`n`.`news_class` NOT LIKE '%,%' AND (`n`.`news_class` IN (:p, :p) OR (`n`.`news_class` < 0 AND `n`.`news_class` NOT IN (:p))))"
+			"((`n`.`news_class` NOT LIKE '%,%' AND TRIM(`n`.`news_class`) REGEXP '^-?[0-9]+$' AND (`n`.`news_class` IN (:p, :p) OR (`n`.`news_class` < 0 AND `n`.`news_class` NOT IN (:p))))"
 			." OR (`n`.`news_class` LIKE '%,%' AND REPLACE(`n`.`news_class`, ' ', '') NOT REGEXP '(^,|,,|,$)'"
 			." AND REPLACE(`n`.`news_class`, ' ', '') REGEXP :p AND REPLACE(`n`.`news_class`, ' ', '') NOT REGEXP :p))",
 			preg_replace('/:uc\d+/', ':p', $fragment->getSql())
@@ -178,7 +178,7 @@ class MembershipTest extends \Test\Unit
 				}
 
 				$this->assertSame(
-					$this->checkClassAdmits($rule, $classes),
+					check_class($rule, $classes),
 					in_array($rule, $admitted, true),
 					sprintf('rule "%s" in %s for classes %s', $rule, $column, $classes)
 				);
@@ -194,26 +194,6 @@ class MembershipTest extends \Test\Unit
 			'a guest'                  => array('254,0,249'),
 			'everyone only'            => array('0'),
 		);
-	}
-
-	/**
-	 * What check_class() says, except for the two values the numeric readers
-	 * always admitted and check_class() does not: a blank, and a single value
-	 * that is not a number.
-	 *
-	 * @param string $rule
-	 * @param string $classes
-	 * @return bool
-	 */
-	private function checkClassAdmits($rule, $classes)
-	{
-		$trimmed = trim($rule);
-		if($trimmed === '' || (strpos($trimmed, ',') === false && !is_numeric($trimmed)))
-		{
-			return true;
-		}
-
-		return (bool) check_class($rule, $classes);
 	}
 
 	/**

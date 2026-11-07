@@ -736,7 +736,7 @@ class download
 		$total_downloads = $countQb->from("download")
 			->where('download_category', (int) $this->qry['id'])
 			->where('download_active', '>', 0)
-			->where(\e107\Userclass\Membership::current()->predicate('download_visible'))
+			->where(\e107\Userclass\Membership::current()->predicateOrBlank('download_visible'))
 			->count();
 		
 		
@@ -746,7 +746,7 @@ class download
 
 			/* there are subcats - display them ... */
 			$visitor = \e107\Userclass\Membership::current();
-			$visible = $visitor->predicate('d.download_visible');
+			$visible = $visitor->predicateOrBlank('d.download_visible');
 
 			$subQb = $sql->createQueryBuilder();
 			$subQb->select('dc.*')
@@ -841,7 +841,7 @@ class download
 			->select('*')->from('download')
 			->where('download_category', (int) $this->qry['id'])
 			->where('download_active', '>', 0)
-			->where(\e107\Userclass\Membership::current()->predicate('download_visible'))
+			->where(\e107\Userclass\Membership::current()->predicateOrBlank('download_visible'))
 			->orderBy($orderColumn, $orderDir)
 			->setFirstResult((int) $this->qry['from'])
 			->setMaxResults((int) $this->qry['view'])
@@ -1172,7 +1172,7 @@ class download
 			->leftJoin('download_category', 'dc', $qb->expr()->compareColumns('d.download_category', 'dc.download_category_id'))
 			->where('d.download_id', (int) $id)
 			->where('d.download_active', '>', 0)
-			->where($visitor->predicate('d.download_visible'))
+			->where($visitor->predicateOrBlank('d.download_visible'))
 			->where($visitor->predicate('dc.download_category_class'))
 			->setMaxResults(1)
 			->fetchRow();

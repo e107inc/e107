@@ -124,7 +124,7 @@ class download_search extends e_search // include plugin-folder in the name.
 		
 		$visitor = \e107\Userclass\Membership::current();
 		
-		$visible = $visitor->predicate('d.download_visible');
+		$visible = $visitor->predicateOrBlank('d.download_visible');
 		
 		$category = $visitor->predicate('c.download_category_class');
 		

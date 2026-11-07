@@ -749,7 +749,7 @@ class comment
 					->innerJoin('download_category', 'dc', $qb->expr()->compareColumns('d.download_category', 'dc.download_category_id'))
 					->where('d.download_id', $id)
 					->where($visitor->predicate('dc.download_category_class'))
-					->where($visitor->predicate('d.download_visible'))
+					->where($visitor->predicateOrBlank('d.download_visible'))
 					->where('d.download_active', '>', 0)
 					->where('d.download_comment', '>', 0)
 					->fetchRow();
@@ -1857,7 +1857,7 @@ class comment
 								->innerJoin('download_category', 'dc', $dqb->expr()->compareColumns('d.download_category', 'dc.download_category_id'))
 								->where('d.download_id', $row['comment_item_id'])
 								->where(\e107\Userclass\Membership::current()->predicate('dc.download_category_class'))
-								->where(\e107\Userclass\Membership::current()->predicate('d.download_visible'))
+								->where(\e107\Userclass\Membership::current()->predicateOrBlank('d.download_visible'))
 								->where('d.download_active', '>', 0)
 								->where('d.download_comment', '>', 0)
 								->fetchRow();

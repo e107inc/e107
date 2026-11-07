@@ -71,7 +71,7 @@ foreach($search_prefs['comments_handlers'] as $h_key => $value)
 
 			foreach(varset($comments_class[$h_key], array()) as $column)
 			{
-				$rule = $visitor->predicate($column);
+				$rule = $column instanceof \e107\Database\SqlFragment ? $column : $visitor->predicate($column);
 				$parent[] = $rule->getSql();
 				$params += $rule->getParameters();
 			}

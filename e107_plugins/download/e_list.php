@@ -44,7 +44,7 @@ class list_download
 		$visitor = \e107\Userclass\Membership::current();
 		$category = $visitor->predicate('dc.download_category_class');
 		$class = $visitor->predicate('d.download_class');
-		$visible = $visitor->predicate('d.download_visible');
+		$visible = $visitor->predicateOrBlank('d.download_visible');
 
 		$qry = "SELECT d.download_id, d.download_name, d.download_author, d.download_datestamp,
 		   dc.download_category_id, dc.download_category_name, dc.download_category_class

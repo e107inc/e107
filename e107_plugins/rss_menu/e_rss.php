@@ -199,7 +199,7 @@ class rss_menu_rss
 				// a feed is; download_class is who may then fetch the file.
 				$qb->innerJoin('download_category', 'dc',
 						$qb->expr()->compareColumns('dc.download_category_id', 'p.download_category'))
-					->where($visitor->predicate('p.download_visible'))
+					->where($visitor->predicateOrBlank('p.download_visible'))
 					->where($visitor->predicate('p.download_class'))
 					->where($visitor->predicate('dc.download_category_class'))
 					->where('p.download_active', '!=', 0)

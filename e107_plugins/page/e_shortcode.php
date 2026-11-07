@@ -183,7 +183,7 @@ class page_shortcodes extends e_shortcode
 					->from('page', 'p')
 					->leftJoin('page_chapters', 'ch', $qb->expr()->compareColumns('p.page_chapter', 'ch.chapter_id'))
 					->where(\e107\Userclass\Membership::current()->predicate('ch.chapter_visibility'))
-					->where(\e107\Userclass\Membership::current()->predicate('p.menu_class'))
+					->where(\e107\Userclass\Membership::current()->predicateOrBlank('p.menu_class'))
 					->where('ch.chapter_sef', $sef)
 					->orderBy('p.page_order', 'ASC');
 

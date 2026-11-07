@@ -102,7 +102,7 @@ class download_rss // plugin-folder + '_rss'
 		$tmp = $qb->where('d.download_active', '>', 0)
 			->where(\e107\Userclass\Membership::current()->predicate('dc.download_category_class'))
 			->where(\e107\Userclass\Membership::current()->predicate('d.download_class'))
-			->where(\e107\Userclass\Membership::current()->predicate('d.download_visible'))
+			->where(\e107\Userclass\Membership::current()->predicateOrBlank('d.download_visible'))
 			->orderBy('d.download_datestamp', 'DESC')
 			->setFirstResult(0)->setMaxResults((int) $limit)
 			->fetchAll();
