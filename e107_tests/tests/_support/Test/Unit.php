@@ -574,6 +574,23 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * Makes the given model the current user for one test; call what it returns in a finally block.
+	 *
+	 * @param \e_user_model $user who {@see \e107::getUser()} returns until the restore runs
+	 * @return callable puts back the current user it replaced
+	 */
+	protected function withCurrentUser(\e_user_model $user)
+	{
+		$saved = \e107::getRegistry('core/e107/current_user');
+		\e107::setRegistry('core/e107/current_user', $user);
+
+		return static function () use ($saved)
+		{
+			\e107::setRegistry('core/e107/current_user', $saved);
+		};
+	}
+
+	/**
 	 * Switches one locale category for one test, skipping the test where none of $locales is installed; call what it returns in a finally block.
 	 *
 	 * @param int $category an LC_* constant
