@@ -9,6 +9,7 @@
 
 	class e107_db_debugTest extends \Codeception\Test\Unit
 	{
+		use \Test\CurrentUser;
 
 		/** @var e107_db_debug */
 		protected $dbg;
@@ -157,7 +158,7 @@
 				$debugger->setValue($db, e107::getDebug());
 			}
 
-			$result = $this->dbg->Show_SQL_Details(true);
+			$result = $this->sqlDetailsForAMainAdmin();
 
 			$this::assertStringNotContainsString('<b>probe</b>', $result);
 			$this::assertStringContainsString('&lt;b&gt;probe&lt;/b&gt;', $result);
@@ -186,7 +187,7 @@
 			$this->dbg->logTime('e107_db_debugTest');
 			$this->dbg->Mark_Query('SELECT <b>probe</b>', 'PDO', false, array(), 0.0, '');
 
-			$result = $this->dbg->Show_SQL_Details(true);
+			$result = $this->sqlDetailsForAMainAdmin();
 
 			$this::assertStringContainsString('Error in query:', $result);
 			$this::assertStringNotContainsString('<b>probe</b>', $result);
@@ -199,10 +200,26 @@
 			$this->dbg->logTime('e107_db_debugTest');
 			$this->dbg->Mark_Query("UPDATE probe SET quote = '&#039;', broken = '\xC3('", 'PDO', true, array(), 0.0, '');
 
-			$result = $this->dbg->Show_SQL_Details(true);
+			$result = $this->sqlDetailsForAMainAdmin();
 
 			$this::assertStringContainsString('quote = &#039;&amp;#039;&#039;', $result);
 			$this::assertStringContainsString("broken = &#039;\xEF\xBF\xBD(&#039;", $result);
 		}
 
+		/**
+		 * @return string|false the SQL analysis as a main administrator is shown it
+		 */
+		private function sqlDetailsForAMainAdmin()
+		{
+			$restore = $this->withCurrentUser(new e_user_model(array('user_id' => 1, 'user_admin' => 1, 'user_perms' => '0')));
+
+			try
+			{
+				return $this->dbg->Show_SQL_Details(true);
+			}
+			finally
+			{
+				$restore();
+			}
+		}
 	}
