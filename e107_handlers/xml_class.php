@@ -949,7 +949,7 @@ class xmlClass
 	 * @param array $tables - table names without the prefix
 	 * @param array|null $plugPrefs
 	 * @param array|null $themePrefs
-	 * @param array $options [optional] debug, return, query, fields, exclude (column names to leave out of every exported row)
+	 * @param array $options [optional] debug, return, query, fields, exclude (column names to leave out of every exported row, and column => keys to leave out of the array that column stores)
 	 * @return string text / file for download
 	 */
 	public function e107Export($xmlprefs, $tables, $plugPrefs=null, $themePrefs=null, $options = array())
@@ -1102,6 +1102,11 @@ class xmlClass
 							continue;
 						}
 
+						if(isset($exclude[$key]))
+						{
+							$val = $this->withoutStoredKeys($val, (array) $exclude[$key]);
+						}
+
 						$text .= "\t\t\t<field name=\"".$key."\">".$this->e107ExportValue($val,$key)."</field>\n";
 					}
 
@@ -1160,6 +1165,26 @@ class xmlClass
 			exit;
 
 		}
+	}
+
+	/**
+	 * @param mixed $stored a column's value, holding an array as e107 stores one
+	 * @param string[] $keys keys to leave out of that array
+	 * @return mixed the value as stored when it neither holds nor names any of them, else what can be read of the array without them
+	 */
+	private function withoutStoredKeys($stored, array $keys)
+	{
+		$data = e107::unserialize($stored);
+		$data = is_array($data) ? $data : array();
+		$text = (string) $stored;
+		$keys = array_flip($keys);
+
+		if(!array_intersect_key($data, $keys) && str_replace(array_keys($keys), '', $text) === $text)
+		{
+			return $stored;
+		}
+
+		return array_diff_key($data, $keys);
 	}
 
 	/**
