@@ -33,6 +33,9 @@ if(!defined('e107_INIT'))
  * - the action has to resolve to this host, because a form posting to a payment
  *   gateway or an external search would otherwise hand the session's CSRF token
  *   to a third party. Anything that cannot be proven same-origin is left alone;
+ * - no other form may be open, because a browser ignores a <form> start tag
+ *   until the open form's </form> and the token would join the open form. A
+ *   form inside <template> is exempt, and opens or closes nothing;
  * - markup inside <textarea>, <script> and HTML comments is never touched. The
  *   language-file editor and several plugin admin areas legitimately place form
  *   markup inside a textarea, and writing into one corrupts the content on save.
@@ -57,12 +60,13 @@ class e_token_injector
 	const FIELD_NAME = 'e-token';
 
 	/**
-	 * Matches <form> start tags; everything else is read as a browser with scripting on reads it, and skipped.
+	 * Matches <form> and <template> start and end tags, with the name and any slash as its first group.
+	 * Everything else is read as a browser with scripting on reads it, and skipped.
 	 * Not modelled: foreign content (svg, math), where a token can land in what a browser reads as an attribute.
 	 *
 	 * @internal
 	 */
-	const PATTERN = '~<form(?=[\t\n\f\r />])(?&a)>'
+	const PATTERN = '~<(/?(?:form|template))(?=[\t\n\f\r />])(?&a)>'
 		. '|(?:<!--(?:-?>|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))'
 		. '|<(?:!|\?|/(?![a-zA-Z]))[^>]*+(?:>|\z)'
 		. '|<pla[iI]ntext(?=[\t\n\f\r />]).*+'
@@ -136,10 +140,42 @@ class e_token_injector
 
 		$field = '<input type="hidden" name="' . self::FIELD_NAME . '" value="' . $token . '" />';
 
+		$formIsOpen = false;
+		$templateDepth = 0;
+
 		$replaced = preg_replace_callback(
 			self::PATTERN,
-			function ($match) use ($field, $hosts)
+			function ($match) use ($field, $hosts, &$formIsOpen, &$templateDepth)
 			{
+				$closing = ($match[1][0] === '/');
+
+				if(strcasecmp(ltrim($match[1], '/'), 'template') === 0)
+				{
+					$templateDepth = $closing ? max(0, $templateDepth - 1) : $templateDepth + 1;
+
+					return $match[0];
+				}
+
+				if($closing)
+				{
+					if($templateDepth === 0)
+					{
+						$formIsOpen = false;
+					}
+
+					return $match[0];
+				}
+
+				if($templateDepth === 0)
+				{
+					if($formIsOpen)
+					{
+						return $match[0];
+					}
+
+					$formIsOpen = true;
+				}
+
 				return e_token_injector::isEligibleForm($match[0], $hosts) ? $match[0] . $field : $match[0];
 			},
 			$content
