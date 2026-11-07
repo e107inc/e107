@@ -81,12 +81,11 @@ class e_token_injector
 	const ATTRIBUTE_UNQUOTED = '[^\t\n\f\r >"\'][^\t\n\f\r >]*+';
 
 	/**
-	 * Matches one attribute of a start tag as a browser reads it, with its name as the first group and its unquoted value as the second.
+	 * Matches whatever follows an attribute's name as a browser reads it, with the value, quotes removed, as its one group.
 	 *
 	 * @internal
 	 */
-	const ATTRIBUTE = '[\t\n\f\r /]*+(' . self::ATTRIBUTE_NAME . ')(?:' . self::ATTRIBUTE_EQUALS
-		. '(?|"([^"]*+)"?+|\'([^\']*+)\'?+|(' . self::ATTRIBUTE_UNQUOTED . '))?)?';
+	const ATTRIBUTE_VALUE = '(?:' . self::ATTRIBUTE_EQUALS . '(?|"([^"]*+)"?+|\'([^\']*+)\'?+|(' . self::ATTRIBUTE_UNQUOTED . '))?)?';
 
 	/**
 	 * Matches the attributes of a tag up to its closing >, capturing nothing.
@@ -122,6 +121,14 @@ class e_token_injector
 		. '|<(?!/?scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:-->|(?=</scr[iI]pt[\t\n\f\r />])|\z))'
 		. '|<(?!/scr[iI]pt[\t\n\f\r />]))[^<]*+)*+(?:</scr[iI]pt' . self::TAG_REST . '|\z))(*SKIP)(*F))'
 		. '|/?[a-zA-Z](?:[^>=]*+>|[^\t\n\f\r />]*+' . self::TAG_REST . ')(*SKIP)(*F))~is';
+
+	/**
+	 * Reads up to four attributes of a start tag from the offset, stopping once a method and an action are read, with the first method's name and value as the first two groups, the first action's as the next two, and the sixth set when another attribute follows.
+	 */
+	private static $methodAndAction = '~\G(?:^<[^\t\n\f\r />]*+)?(?:[\t\n\f\r /]*+(?:'
+		. '(?(1)(?!)|([mM][eE][tT][hH][oO][dD])(?![^\t\n\f\r />=])' . self::ATTRIBUTE_VALUE . '(?(3)(*ACCEPT)))'
+		. '|(?(3)(?!)|([aA][cC][tT][iI][oO][nN])(?![^\t\n\f\r />=])' . self::ATTRIBUTE_VALUE . '(?(1)(*ACCEPT)))'
+		. '|' . self::ATTRIBUTE_NAME . self::ATTRIBUTE_VALUE . ')){0,4}+(?:(?=[\t\n\f\r /]*+' . self::ATTRIBUTE_NAME . ')()|)~';
 
 	/**
 	 * Gate and transform a finished page.
@@ -234,9 +241,9 @@ class e_token_injector
 	 */
 	public static function isEligibleForm($tag, array $hosts)
 	{
-		$attributes = self::readAttributes($tag, array('method', 'action'));
+		$attributes = self::readAttributes($tag);
 
-		if(!isset($attributes['method']) || eShims::strtolower($attributes['method']) !== 'post')
+		if(!isset($attributes['method']) || strcasecmp($attributes['method'], 'post') !== 0)
 		{
 			return false;
 		}
@@ -253,25 +260,28 @@ class e_token_injector
 	}
 
 	/**
-	 * Read the named attributes of a start tag, keeping the first of each name as a browser does.
+	 * Read the method and action of a start tag, keeping the first of each name as a browser does.
 	 *
-	 * @param string   $tag   start tag, as written
-	 * @param string[] $names ASCII-lowercase names to read; reading stops once all are found
+	 * @param string $tag start tag, as written
 	 * @return array<string, string> decoded values by name, for the names the tag carries
 	 */
-	private static function readAttributes($tag, array $names)
+	private static function readAttributes($tag)
 	{
-		$offset = preg_match('~^<[^\t\n\f\r />]*+~', $tag, $name) ? strlen($name[0]) : 0;
 		$attributes = array();
+		$offset = 0;
+		$more = true;
 
-		while(count($attributes) < count($names) && preg_match('~\G' . self::ATTRIBUTE . '~', $tag, $match, 0, $offset))
+		while($more && count($attributes) < 2 && preg_match(self::$methodAndAction, $tag, $match, 0, $offset))
 		{
 			$offset += strlen($match[0]);
-			$key = eShims::strtolower($match[1]);
+			$more = isset($match[6]);
 
-			if(!isset($attributes[$key]) && in_array($key, $names, true))
+			foreach(array('method' => 1, 'action' => 3) as $name => $group)
 			{
-				$attributes[$key] = isset($match[2]) ? html_entity_decode($match[2], ENT_QUOTES, 'UTF-8') : '';
+				if(!isset($attributes[$name]) && !empty($match[$group]))
+				{
+					$attributes[$name] = isset($match[$group + 1]) ? html_entity_decode($match[$group + 1], ENT_QUOTES, 'UTF-8') : '';
+				}
 			}
 		}
 
