@@ -30,6 +30,7 @@ class AdminLogin extends CodeceptionModule
 	// the marker is independent of the logged-in account's display name.
 	const CONTROL_PANEL_MARKER = "'s Control Panel";
 	const TOKEN_FIELD_PATTERN = '/name=[\'"]e-token[\'"][^>]*value=[\'"]([^\'"]+)[\'"]/';
+	const INLINE_TOKEN_PATTERN = '/data-token=[\'"]([^\'"]+)[\'"]/';
 
 	/**
 	 * Log into the admin area and assert the control-panel marker is shown, first storing a cheap hash of a matching password ({@see AdminLogin::cheapenStoredHash()}); it declares e107.org, which the dashboard it lands on asks for a new release.
@@ -152,10 +153,32 @@ class AdminLogin extends CodeceptionModule
 	 */
 	public function grabToken()
 	{
+		return $this->grabRendered(self::TOKEN_FIELD_PATTERN, 'e-token');
+	}
+
+	/**
+	 * The `data-token` the page the browser is on gives its inline editors.
+	 *
+	 * @return string
+	 * @throws \RuntimeException When the page renders no inline editor.
+	 */
+	public function grabInlineToken()
+	{
+		return $this->grabRendered(self::INLINE_TOKEN_PATTERN, 'inline-edit token');
+	}
+
+	/**
+	 * @param string $pattern a regular expression whose first group is the value
+	 * @param string $what the value's name, for the exception
+	 * @return string
+	 * @throws \RuntimeException When the page renders no match.
+	 */
+	private function grabRendered($pattern, $what)
+	{
 		$matches = array();
-		if (!preg_match(self::TOKEN_FIELD_PATTERN, $this->resolveBrowserModule()->grabPageSource(), $matches))
+		if (!preg_match($pattern, $this->resolveBrowserModule()->grabPageSource(), $matches))
 		{
-			throw new \RuntimeException('The current page rendered no e-token to post back.');
+			throw new \RuntimeException('The current page rendered no '.$what.' to post back.');
 		}
 
 		return $matches[1];
