@@ -35,10 +35,7 @@ class e_token_injectorTest extends \Codeception\Test\Unit
 
 	private function assertInjected($html)
 	{
-		$this->assertStringContainsString(
-			'<input type="hidden" name="e-token" value="' . self::TOKEN . '" />',
-			$this->inject($html)
-		);
+		$this->assertStringContainsString(self::field(), $this->inject($html));
 	}
 
 	private function assertNotInjected($html)
@@ -51,6 +48,30 @@ class e_token_injectorTest extends \Codeception\Test\Unit
 		$this->assertSame($expected, substr_count($out, 'name="e-token"'));
 	}
 
+	private static function field()
+	{
+		return '<input type="hidden" name="e-token" value="' . self::TOKEN . '" />';
+	}
+
+	private function underLocale($locale, $assertions)
+	{
+		$previous = setlocale(LC_CTYPE, 0);
+
+		if(setlocale(LC_CTYPE, $locale . '.UTF-8', $locale . '.utf8') === false)
+		{
+			self::markTestSkipped('No ' . $locale . ' locale is installed.');
+		}
+
+		try
+		{
+			$assertions();
+		}
+		finally
+		{
+			setlocale(LC_CTYPE, $previous);
+		}
+	}
+
 	public function testPostFormGetsTheToken()
 	{
 		$this->assertInjected('<form method="post" action="/admin.php"><input name="a" /></form>');
@@ -61,7 +82,7 @@ class e_token_injectorTest extends \Codeception\Test\Unit
 		$out = $this->inject('<form method="post"><table><tr><td>x</td></tr></table></form>');
 
 		$this->assertSame(
-			'<form method="post"><input type="hidden" name="e-token" value="' . self::TOKEN . '" /><table><tr><td>x</td></tr></table></form>',
+			'<form method="post">' . self::field() . '<table><tr><td>x</td></tr></table></form>',
 			$out
 		);
 	}
@@ -75,30 +96,15 @@ class e_token_injectorTest extends \Codeception\Test\Unit
 
 	public function testTheTokenStaysOutOfForeignFormsWhateverTheLocale()
 	{
-		$previous = setlocale(LC_CTYPE, 0);
-
-		if (setlocale(LC_CTYPE, 'tr_TR.UTF-8', 'tr_TR.utf8') === false)
-		{
-			self::markTestSkipped('No Turkish locale is installed.');
-		}
-
-		try
+		$this->underLocale('tr_TR', function ()
 		{
 			$this->assertNotInjected('<form method="post" action="MAILTO:someone@evil.example"><input name="a" /></form>');
 			$this->assertNotInjected('<form method="post" ACTION="https://evil.example/collect"><input name="a" /></form>');
-			$this->assertNotInjected('<SCRIPT>var t = \'<form method="post" action="/x">\';</SCRIPT>');
 			$this->assertNotInjected('<TITLE><form method="post" action="/x"></title>');
-			$this->assertNotInjected('<IFRAME><form method="post" action="/x"></IFRAME>');
-			$this->assertNotInjected('<NOSCRIPT><form method="post" action="/x"></NOSCRIPT>');
-			$this->assertNotInjected('<PLAINTEXT><form method="post" action="/x">a');
 			$this->assertNotInjected('<SCRIPT><!--<SCRIPT></SCRIPT><form method="post" action="/x"></SCRIPT>');
 			$this->assertInjected('<SCRIPT>var t = 1;</script><form method="post" action="/x">a</form>');
 			$this->assertInjected('<TITLE>t</TITLE><IFRAME></IFRAME><NOSCRIPT></NOSCRIPT><SCRIPT><!--<SCRIPT></SCRIPT>--></SCRIPT><form method="post" action="/x">a</form>');
-		}
-		finally
-		{
-			setlocale(LC_CTYPE, $previous);
-		}
+		});
 	}
 
 	public function testGetFormIsLeftAlone()
@@ -749,5 +755,78 @@ class e_token_injectorTest extends \Codeception\Test\Unit
 		$out = $this->inject('<template><form method="post" action="/t"></template><form method="post" action="/x">a</form>');
 
 		$this->assertTokenCount(2, $out);
+	}
+
+	/**
+	 * The scan clears a tag by its first two letters, so every element another branch reads must still reach that branch, in any letter case and under a Turkish locale.
+	 *
+	 * @dataProvider elementsTheScanReadsInEveryLetterCase
+	 * @param string      $html
+	 * @param string      $expected
+	 * @param string|null $locale
+	 */
+	public function testEveryElementTheScanReadsReachesItsReadingInAnyLetterCase($html, $expected, $locale)
+	{
+		$check = function () use ($html, $expected)
+		{
+			$this->assertSame($expected, $this->inject($html));
+		};
+
+		if($locale === null)
+		{
+			$check();
+		}
+		else
+		{
+			$this->underLocale($locale, $check);
+		}
+	}
+
+	public function elementsTheScanReadsInEveryLetterCase()
+	{
+		$field = self::field();
+		$cases = array();
+
+		foreach(array('form', 'template', 'textarea', 'style', 'xmp', 'noembed', 'noframes', 'title', 'iframe', 'noscript', 'script', 'plaintext') as $name)
+		{
+			$upper = strtr($name, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+			$upperFirst = '';
+			$lowerFirst = '';
+
+			for($i = 0; $i < strlen($name); $i++)
+			{
+				$upperFirst .= ($i % 2) ? $name[$i] : $upper[$i];
+				$lowerFirst .= ($i % 2) ? $upper[$i] : $name[$i];
+			}
+
+			foreach(array('lower case' => $name, 'upper case' => $upper, 'upper case first' => $upperFirst, 'lower case first' => $lowerFirst) as $spelling => $tag)
+			{
+				if($name === 'form')
+				{
+					$html = '<' . $tag . ' method="post" action="/a"></' . $tag . '><form method="post" action="/b">';
+					$expected = '<' . $tag . ' method="post" action="/a">' . $field . '</' . $tag . '><form method="post" action="/b">' . $field;
+				}
+				elseif($name === 'template')
+				{
+					$html = '<form method="post" action="/a"><' . $tag . '><form method="post" action="/b"></form></' . $tag . '><form method="post" action="/c">';
+					$expected = '<form method="post" action="/a">' . $field . '<' . $tag . '><form method="post" action="/b">' . $field . '</form></' . $tag . '><form method="post" action="/c">';
+				}
+				elseif($name === 'plaintext')
+				{
+					$html = '<' . $tag . '><form method="post" action="/x">';
+					$expected = $html;
+				}
+				else
+				{
+					$html = '<' . $tag . '><form method="post" action="/in"></' . $tag . '><form method="post" action="/out">';
+					$expected = $html . $field;
+				}
+
+				$cases[$name . ', ' . $spelling] = array($html, $expected, null);
+				$cases[$name . ', ' . $spelling . ', Turkish locale'] = array($html, $expected, 'tr_TR');
+			}
+		}
+
+		return $cases;
 	}
 }
