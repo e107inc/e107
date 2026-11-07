@@ -27,6 +27,7 @@ class page_related // replace 'e_' with 'plugin-folder_'
 		$rows = $qb->select('*')->from('page')
 			->where('page_id', '!=', (int) $parm['current'])
 			->where(\e107\Userclass\Membership::current()->predicate('page_class'))
+			->where($qb->expr()->like('page_password', ''))
 			->where($qb->expr()->findAnyInSet('page_metakeys', explode(',', $tags)))
 			->orderBy('page_datestamp', 'DESC')
 			->setMaxResults((int) $parm['limit'])

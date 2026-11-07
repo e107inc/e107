@@ -73,6 +73,15 @@ class PageRelatedTest extends \Test\Unit
 		$this->assertSame(array($this->marker.'-first', $this->marker.'-second'), $this->relatedTitles($this->marker.','.$other, $current));
 	}
 
+	public function testAPasswordProtectedPageIsLeftOutOfTheList()
+	{
+		$this->haveKeywordedPage('open', $this->marker);
+		$this->haveKeywordedPage('protected', $this->marker, 0, 1, array('page_password' => 'pw'));
+		$this->haveKeywordedPage('spaced', $this->marker, 0, 2, array('page_password' => ' '));
+
+		$this->assertSame(array($this->marker.'-open'), $this->relatedTitles($this->marker));
+	}
+
 	public function testTheRenderedListRelatesNoPageThroughAnEmptyKeyword()
 	{
 		$this->haveKeywordedPage('shared', $this->marker);
@@ -101,14 +110,15 @@ class PageRelatedTest extends \Test\Unit
 	 * @param string $keywords the page's stored keywords
 	 * @param int $class who may read it
 	 * @param int $age how many seconds older than the newest planted page it is
+	 * @param array $columns further page columns
 	 * @return int page_id
 	 */
-	private function haveKeywordedPage($name, $keywords, $class = 0, $age = 0)
+	private function haveKeywordedPage($name, $keywords, $class = 0, $age = 0, array $columns = array())
 	{
-		return $this->havePage($this->marker.'-'.$name, array(
+		return $this->havePage($this->marker.'-'.$name, array_merge(array(
 			'page_metakeys'  => $keywords,
 			'page_class'     => (string) $class,
 			'page_datestamp' => $this->newest - $age,
-		));
+		), $columns));
 	}
 }
