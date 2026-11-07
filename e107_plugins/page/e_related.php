@@ -23,9 +23,13 @@ class page_related // replace 'e_' with 'plugin-folder_'
 		$sql = e107::getDb();
 		$items = array();
 
-		$tag_regexp = "'(^|,)(".$sql->escape(str_replace(",", "|", $tags)).")(,|$)'";
+		$keywords = array();
+		foreach(explode(',', $tags) as $tag)
+		{
+			$keywords[] = "FIND_IN_SET('".$sql->escape($tag)."', page_metakeys)";
+		}
 
-		$query = "SELECT * FROM #page WHERE page_id != ".(int) $parm['current']." AND page_class REGEXP '".e_CLASS_REGEXP."'  AND page_metakeys REGEXP ".$tag_regexp."  ORDER BY page_datestamp DESC LIMIT ".(int) $parm['limit'];
+		$query = "SELECT * FROM #page WHERE page_id != ".(int) $parm['current']." AND page_class REGEXP '".e_CLASS_REGEXP."'  AND (".implode(' OR ', $keywords).")  ORDER BY page_datestamp DESC LIMIT ".(int) $parm['limit'];
 				
 		if($sql->gen($query))
 		{		
@@ -33,12 +37,10 @@ class page_related // replace 'e_' with 'plugin-folder_'
 			{
 				$row    = pageHelper::addSefFields($row);
 				
-				$id = $row['page_chapter'];
-				$title = (vartrue($this->chapterName[$id])) ? $this->chapterName[$id]." | ".$row['page_title'] : $row['page_title'];
 				$route = !empty($row['page_chapter']) ? 'page/view/index' : 'page/view/other';
 
 				$items[] = array(
-					'title'			=> $title,
+					'title'			=> $row['page_title'],
 					'url'			=> e107::getUrl()->create($route, $row), // '{e_BASE}news.php?extend.'.$row['news_id'],
 					'summary'		=> $row['page_metadscr'],
 					'image'			=> $row['menu_image']
