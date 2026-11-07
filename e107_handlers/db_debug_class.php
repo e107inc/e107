@@ -327,7 +327,7 @@ class e107_db_debug
 
 	/**
 	 * @param $force
-	 * @return false|string
+	 * @return false|string false for anyone but a main administrator, whatever $force says
 	 */
 	function Show_SQL_Details($force = false)
 	{
@@ -336,7 +336,7 @@ class e107_db_debug
 		//
 		// Show stats from aSQLdetails array
 		//
-		if(!E107_DBG_SQLQUERIES && !E107_DBG_SQLDETAILS && ($force === false))
+		if((!E107_DBG_SQLQUERIES && !E107_DBG_SQLDETAILS && ($force === false)) || !e107::getUser()->isMainAdmin())
 		{
 			return false;
 		}
@@ -937,6 +937,57 @@ class e107_db_debug
 		}
 
 	/**
+	 * @return string the rows listing the e107 object, where E_DEV asks for it, and each registry entry
+	 */
+	private function objectRows()
+		{
+
+			$e107 = e107::getInstance();
+			$text = '';
+
+			if($_SERVER['E_DEV'] == 'true')
+			{
+				$text .= "
+				<tr>
+					<th colspan='2'><h2>e107 Object</h2></td>
+				</tr>";
+
+					foreach($e107 as $key=>$val)
+					{
+						$text .= "
+						<tr>
+							<td>".$key."</td>
+							<td><pre>" . htmlspecialchars(print_r($val, true)) . "</pre></td>
+						</tr>";
+					}
+			}
+
+			$text .= "
+			<tr>
+				<th colspan='2'><h2>Registry</h2></td>
+			</tr>";
+
+			$regis = e107::getRegistry('_all_');
+			ksort($regis);
+			$c = 0;
+			foreach($regis as $key=>$val)
+			{
+				$id = "view-registry-".$c;
+
+				$text .= "<tr>
+				<td>".$key."</td>
+				<td><a href='#".$id."' class='btn btn-sm btn-default e-expandit'>View</a><div id='".$id."' class='e-hideme'>" . print_a($val,true). "</div></td>
+				</tr>";
+				$c++;
+
+			}
+
+			return $text;
+		}
+
+	/**
+	 * Lists the e107 object and the registry only for a main administrator.
+	 *
 	 * @param $force
 	 * @return false|string
 	 */
@@ -949,7 +1000,6 @@ class e107_db_debug
 			}
 
 
-			$e107 = e107::getInstance();
 			$sql = e107::getDb();
 
 			$text = "<table class='table table-striped table-condensed debug-footer' style='width:100%'>
@@ -1001,41 +1051,9 @@ class e107_db_debug
 			
 			
 ";
-			if($_SERVER['E_DEV'] == 'true')
+			if(e107::getUser()->isMainAdmin())
 			{
-				$text .= "
-				<tr>
-					<th colspan='2'><h2>e107 Object</h2></td>
-				</tr>";
-
-					foreach($e107 as $key=>$val)
-					{
-						$text .= "
-						<tr>
-							<td>".$key."</td>
-							<td><pre>" . htmlspecialchars(print_r($val, true)) . "</pre></td>
-						</tr>";
-					}
-			}
-
-			$text .= "
-			<tr>
-				<th colspan='2'><h2>Registry</h2></td>
-			</tr>";
-
-			$regis = e107::getRegistry('_all_');
-			ksort($regis);
-			$c = 0;
-			foreach($regis as $key=>$val)
-			{
-				$id = "view-registry-".$c;
-
-				$text .= "<tr>
-				<td>".$key."</td>
-				<td><a href='#".$id."' class='btn btn-sm btn-default e-expandit'>View</a><div id='".$id."' class='e-hideme'>" . print_a($val,true). "</div></td>
-				</tr>";
-				$c++;
-
+				$text .= $this->objectRows();
 			}
 
 			$text .= "
