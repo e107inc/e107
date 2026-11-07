@@ -180,12 +180,47 @@ class e107_debug {
 	}
 
 	/**
+	 * @return bool whether the address asks for the showsql query listing and this request may choose to show it; a token decides only once class2.php's check has validated it, so the queries before that check go unlisted
+	 */
+	public static function listsQueries()
+	{
+		if(strpos((string) varset($_SERVER['QUERY_STRING']), 'showsql') === false)
+		{
+			return false;
+		}
+
+		$judged = self::judged();
+
+		return ($judged === null) ? self::tokenIsJudged() : $judged;
+	}
+
+	/**
 	 * May this request choose a debug level: a same-origin or typed request by the browser's word, or one carrying a token where the browser says nothing?
 	 *
 	 * @param bool $remembered whether the debug cookie is asking, rather than the address
 	 * @return bool
 	 */
 	private static function mayChoose($remembered = false)
+	{
+		$judged = self::judged($remembered);
+
+		if($judged === null)
+		{
+			self::$byToken = true;
+
+			return true;
+		}
+
+		return $judged;
+	}
+
+	/**
+	 * What the browser says about whether this request may choose, before any token is taken into account.
+	 *
+	 * @param bool $remembered whether the debug cookie is asking, rather than the address
+	 * @return bool|null null when the browser says nothing and only the token the request carries could let it choose
+	 */
+	private static function judged($remembered = false)
 	{
 		$started = e_core_session::requestStartedHere(!$remembered);
 
@@ -199,9 +234,7 @@ class e107_debug {
 			return true;
 		}
 
-		self::$byToken = self::$byToken || e_core_session::hasSubmittedToken();
-
-		return self::$byToken;
+		return e_core_session::hasSubmittedToken() ? null : false;
 	}
 
 	/**

@@ -338,7 +338,7 @@ class e_db_mysql implements e_db
 		{
 			$this->dbg->log($query);
 		}
-		if ($debug !== FALSE || strpos($_SERVER['QUERY_STRING'], 'showsql') !== false)
+		if ($debug !== FALSE || e107_debug::listsQueries())
 		{
 			$debugQry = is_array($query) ? print_a($query,true) : htmlspecialchars((string) $query, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 			$queryinfo[] = "<b>{$qry_from}</b>: ".$debugQry;

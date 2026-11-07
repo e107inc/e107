@@ -1,13 +1,17 @@
 <?php
 
+use Helper\AdminLogin;
+
 /**
- * A debug level, from the address or from the cookie the address sets, is honoured only on a request the browser says came from this site or its own address bar, or one carrying the site's token where the browser says nothing; turning it off is honoured from anywhere.
+ * A debug level, from the address or from the cookie the address sets, and the showsql query listing are honoured only on a request the browser says came from this site or its own address bar, or one carrying the site's token where the browser says nothing; turning a debug level off is honoured from anywhere.
  */
 class DebugActivationOriginCest
 {
 	const PROBE_FILE = 'e107_tests_debug_origin_probe.php';
 
 	const COOKIE = 'e107_debug_level';
+
+	const LISTING = "class='e-debug query-notice'";
 
 	/** e_UC_ADMIN, the class that may see the admin bar's debug menu once admin_navbar_debug names it */
 	const ADMINS = 254;
@@ -101,7 +105,7 @@ class DebugActivationOriginCest
 	{
 		$I->haveSitePrefUntilAfter('csrf_enforce', 0);
 
-		$this->open($I, '[debug=basic!]e-token=forged');
+		$this->open($I, '[debug=basic!]e-token=');
 		$I->seeInSource('Unauthorized access!');
 		$I->dontSeeInSource('LEVEL=');
 		$I->dontSeeCookie(self::COOKIE);
@@ -148,6 +152,64 @@ class DebugActivationOriginCest
 		{
 			$I->assertStringNotContainsString('e-token=', $link);
 		}
+	}
+
+	public function aLinkFromAnotherSiteCannotListTheQueries(AcceptanceTester $I)
+	{
+		$I->loginAsAdmin();
+
+		$this->browserSays($I, 'cross-site');
+		$this->open($I, 'showsql');
+		$I->seeInSource('LISTED=0;');
+
+		$I->amOnPage('/e107_admin/admin.php?showsql');
+		$I->seeInSource(AdminLogin::CONTROL_PANEL_MARKER);
+		$I->dontSeeInSource(self::LISTING);
+	}
+
+	public function theAddressBarAndThisSitesOwnLinksStillListTheQueries(AcceptanceTester $I)
+	{
+		$I->loginAsAdmin();
+
+		$this->browserSays($I, 'none');
+		$this->open($I, 'showsql');
+		$this->seeQueriesListed($I);
+
+		$I->amOnPage('/e107_admin/admin.php?showsql');
+		$I->seeInSource(self::LISTING);
+
+		$this->browserSays($I, 'same-origin');
+		$this->open($I, 'showsql');
+		$this->seeQueriesListed($I);
+
+		$I->amOnPage('/e107_admin/admin.php?showsql');
+		$I->seeInSource(self::LISTING);
+	}
+
+	public function aBrowserThatSaysNothingNeedsTheSitesTokenToListTheQueries(AcceptanceTester $I)
+	{
+		$this->open($I, 'showsql');
+		$I->seeInSource('LISTED=0;');
+
+		$this->open($I, 'showsql&e-token=' . rawurlencode($this->grabTokenFromProbe($I)));
+		$this->seeQueriesListed($I);
+	}
+
+	public function aTokenNothingJudgesCannotListTheQueries(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('csrf_enforce', 0);
+
+		$this->open($I, 'showsql&e-token=');
+		$I->seeInSource('LISTED=0;');
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @return void
+	 */
+	private function seeQueriesListed(AcceptanceTester $I)
+	{
+		$I->assertSame(1, preg_match('/LISTED=[1-9]/', $I->grabPageSource()));
 	}
 
 	/**
@@ -230,8 +292,9 @@ class DebugActivationOriginCest
 $_E107['allow_guest'] = true;
 require_once(__DIR__.'/class2.php');
 {{E107_TEST_PROBE_GUARD}}
-global $error_handler;
-echo 'LEVEL='.E107_DEBUG_LEVEL.';PANELS='.($error_handler->debug ? 1 : 0).'; TOKEN='.defset('e_TOKEN');
+global $error_handler, $queryinfo;
+e107::getDb()->execute('SELECT 1');
+echo 'LEVEL='.E107_DEBUG_LEVEL.';PANELS='.($error_handler->debug ? 1 : 0).'; LISTED='.count((array) $queryinfo).'; TOKEN='.defset('e_TOKEN');
 PHP;
 	}
 }
