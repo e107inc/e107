@@ -459,6 +459,75 @@
 				'An unreported reason still has to read as a sentence.');
 		}
 
+		/**
+		 * @dataProvider storedPrefs
+		 * @param string $stored user_prefs as a site may hold it
+		 * @param array|string $kept what the export may write of it
+		 */
+		public function testE107ExportLeavesOutOnlyTheExcludedKeysOfAStoredArray($stored, $kept)
+		{
+			$db = e107::getDb();
+			$ids = array();
+
+			foreach(array('with' => $stored, 'without' => var_export(array('xml_export_pref' => 'other'), true)) as $name => $prefs)
+			{
+				$ids[$name] = (int) $db->insert('user', array(
+					'user_name'      => 'xml_export_'.$name,
+					'user_loginname' => 'xml_export_'.$name,
+					'user_email'     => 'xml_export_'.$name.'@example.com',
+					'user_password'  => md5('xml_export_'.$name),
+					'user_join'      => 1262304000,
+					'user_class'     => '',
+					'user_prefs'     => $prefs,
+				));
+			}
+
+			try
+			{
+				$this->assertNotEmpty($ids['with']);
+				$this->assertNotEmpty($ids['without']);
+
+				$export = function ($exclude) use ($ids)
+				{
+					$options = array('return' => true, 'query' => 'user_id IN ('.implode(',', $ids).')', 'exclude' => $exclude);
+					$text = $this->_xml->e107Export(null, array('user'), null, null, $options);
+
+					return (string) substr($text, strpos($text, '<database>'));
+				};
+
+				$plain = $export(array('user_password', 'user_sess'));
+				$stripped = $export(array('user_password', 'user_sess', 'user_prefs' => array('email_password')));
+
+				$this->assertStringContainsString($this->_xml->e107ExportValue($stored), $plain);
+				$this->assertStringNotContainsString('xml-export-hash', $stripped);
+				$this->assertSame(str_replace($this->_xml->e107ExportValue($stored), $this->_xml->e107ExportValue($kept), $plain), $stripped);
+			}
+			finally
+			{
+				$db->delete('user', 'user_id IN ('.implode(',', array_map('intval', $ids)).')');
+			}
+		}
+
+		/**
+		 * @return array user_prefs holding the hash in each form e107 reads, alone, or cut short, then cut short or naming it without the hash, with what the export may write of each
+		 */
+		public function storedPrefs()
+		{
+			$prefs = array('xml_export_pref' => 'kept', 'email_password' => 'xml-export-hash');
+			$kept = array('xml_export_pref' => 'kept');
+
+			return array(
+				'var_export'         => array(var_export($prefs, true), $kept),
+				'slashed var_export' => array(addslashes(var_export($prefs, true)), $kept),
+				'PHP serialize'      => array(serialize($prefs), $kept),
+				'JSON'               => array(json_encode($prefs), $kept),
+				'the hash alone'     => array(var_export(array('email_password' => 'xml-export-hash'), true), array()),
+				'cut short'          => array((string) substr(var_export($prefs, true), 0, -4), array()),
+				'cut short, no hash' => array((string) substr(var_export($kept, true), 0, -4), (string) substr(var_export($kept, true), 0, -4)),
+				'naming it, no hash' => array(var_export(array('xml_export_pref' => 'email_password'), true), array('xml_export_pref' => 'email_password')),
+			);
+		}
+
 		/** The router cache goes as soon as the preferences are saved, so a table row that throws afterwards cannot leave imported URL profiles unrouted. */
 		public function testE107ImportClearsTheRouterCacheBeforeATableRowCanThrow()
 		{

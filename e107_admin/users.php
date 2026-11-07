@@ -1727,15 +1727,15 @@ class users_admin_ui extends e_admin_ui
 
 	/**
 	 * The export batch reads rather than writes, so the administrator rule stands aside for it;
-	 * what it writes out is narrowed instead, because e107Xml::e107Export() otherwise streams
-	 * every column of the row, the password hash and the session key included.
+	 * what it writes out is narrowed instead, because {@see xmlClass::e107Export()} otherwise streams
+	 * every column of the row, the password hashes and the session key included.
 	 *
 	 * @param array $selected
 	 * @return void
 	 */
 	protected function handleListExportBatch($selected)
 	{
-		$this->getTreeModel()->setParam('export_exclude', array('user_password', 'user_sess'));
+		$this->getTreeModel()->setParam('export_exclude', array('user_password', 'user_sess', 'user_prefs' => array('email_password')));
 
 		parent::handleListExportBatch($selected);
 	}

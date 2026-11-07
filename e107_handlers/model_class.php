@@ -4468,7 +4468,7 @@ class e_admin_tree_model extends e_front_tree_model
 
 	/**
 	 * Export Selected Data
-	 * Every column of the table is streamed unless the 'export_exclude' param names columns to leave out.
+	 * Every column of the table is streamed unless the 'export_exclude' param names columns, or keys of the array a column stores, to leave out.
 	 * @param $ids
 	 * @return null
 	 */

@@ -3054,8 +3054,8 @@ class AdminRoutePermsCest
 
 	/**
 	 * The export batch is exempt from the administrator rule because it only reads. What it
-	 * read was every column of every selected row: e_front_tree_model::export() named no
-	 * columns and e107Xml::e107Export() falls back to SELECT *, so the password hash and the
+	 * read was every column of every selected row: {@see e_front_tree_model::export()} named no
+	 * columns and {@see xmlClass::e107Export()} falls back to SELECT *, so the password hash and the
 	 * session key of any row a delegated administrator could tick came back as a download.
 	 *
 	 * The row itself has to be in the file, or an export that had simply stopped working would
@@ -3063,10 +3063,12 @@ class AdminRoutePermsCest
 	 */
 	public function theUserExportStreamsNoCredentials(AcceptanceTester $I)
 	{
-		$I->wantTo('Keep the password hash and the session key out of the user export');
+		$I->wantTo('Keep the password hashes and the session key out of the user export');
 
 		$victimId = $this->seedVictim($I);
 		$victimPassword = (string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $victimId));
+		$emailHash = \Test\Password::hash(self::VICTIM_USER.'@example.com');
+		$I->updateInDatabase('e107_user', array('user_prefs' => var_export(array('email_password' => $emailHash, 'p7rpexportpref' => 'kept'), true)), array('user_id' => $victimId));
 		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
 		$this->sendBatch($I, self::ROUTE_LIST, 'export', $victimId);
@@ -3084,6 +3086,12 @@ class AdminRoutePermsCest
 
 		$I->assertSame(false, strpos($export, 'user_sess'),
 			'The user export streamed user_sess, which is the key signup.php activates an account with.');
+
+		$I->assertSame(false, strpos($export, $emailHash),
+			'The user export streamed the email_password hash held in user_prefs.');
+
+		$I->assertNotSame(false, strpos($export, "'p7rpexportpref' => 'kept'"),
+			'The user export dropped the rest of user_prefs along with email_password.');
 	}
 
 	// -----------------------------------------------------------------
