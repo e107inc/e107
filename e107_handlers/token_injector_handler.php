@@ -190,14 +190,16 @@ class e_token_injector
 
 		$formIsOpen = false;
 		$templateDepth = 0;
+		$lastTag = null;
+		$lastReplacement = '';
 
 		$replaced = preg_replace_callback(
 			self::PATTERN,
-			function ($match) use ($field, $hosts, &$formIsOpen, &$templateDepth)
+			function ($match) use ($field, $hosts, &$formIsOpen, &$templateDepth, &$lastTag, &$lastReplacement)
 			{
 				$closing = ($match[1][0] === '/');
 
-				if(strcasecmp(ltrim($match[1], '/'), 'template') === 0)
+				if(strcasecmp($match[1], $closing ? '/template' : 'template') === 0)
 				{
 					$templateDepth = $closing ? max(0, $templateDepth - 1) : $templateDepth + 1;
 
@@ -224,7 +226,13 @@ class e_token_injector
 					$formIsOpen = true;
 				}
 
-				return e_token_injector::isEligibleForm($match[0], $hosts) ? $match[0] . $field : $match[0];
+				if($match[0] !== $lastTag)
+				{
+					$lastTag = $match[0];
+					$lastReplacement = e_token_injector::isEligibleForm($match[0], $hosts) ? $match[0] . $field : $match[0];
+				}
+
+				return $lastReplacement;
 			},
 			$content
 		);
