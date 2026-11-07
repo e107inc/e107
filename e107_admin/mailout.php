@@ -262,6 +262,11 @@ class mailout_admin extends e_admin_dispatcher
 					
 	);	
 
+	protected $access = array(
+		'recipients/create'	=> e_UC_MAINADMIN,
+		'recipients/edit'	=> e_UC_MAINADMIN,
+	);
+
 	protected $adminMenu = array(
 	//	'makemail/makemail'		=> array('caption'=> LAN_MAILOUT_190, 	'perm' => 'W', 'url'=>e_SELF),
 		'main/list'			=> array('caption'=> LAN_MANAGE, 		'perm'=>  'W'),
