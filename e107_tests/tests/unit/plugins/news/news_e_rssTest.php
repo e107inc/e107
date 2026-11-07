@@ -8,12 +8,10 @@
 class news_e_rssTest extends \Codeception\Test\Unit
 {
 	use \Test\CorePrefs;
+	use \Test\NewsRows;
 
 	/** @var string */
 	private $marker;
-
-	/** @var int[] news_id of every row a test planted */
-	private $planted = array();
 
 	protected function _before()
 	{
@@ -24,10 +22,7 @@ class news_e_rssTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		foreach($this->planted as $id)
-		{
-			e107::getDb()->delete('news', 'news_id = '.(int) $id);
-		}
+		$this->removeNewsItems();
 	}
 
 	public function testAnItemOpenToCommentsCarriesTheCommentsLink()
@@ -124,21 +119,9 @@ class news_e_rssTest extends \Codeception\Test\Unit
 	 */
 	private function haveNews($which, $closedToComments, $renderType = '0')
 	{
-		$id = e107::getDb()->insert('news', array(
-			'news_title'          => $this->marker.'-'.$which,
-			'news_body'           => 'body',
+		return $this->haveNewsItem($this->marker.'-'.$which, array(
 			'news_allow_comments' => $closedToComments ? 1 : 0,
-			'news_class'          => '0',
-			'news_author'         => 1,
-			'news_datestamp'      => time() - 60,
-			'news_start'          => 0,
-			'news_end'            => 0,
 			'news_render_type'    => $renderType,
 		));
-
-		$this->assertNotEmpty($id, 'Could not seed a news item.');
-		$this->planted[] = $id;
-
-		return $id;
 	}
 }
