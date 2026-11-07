@@ -5115,12 +5115,12 @@ var_dump($select_options);*/
 	public function renderRelated($parm, $tags, $curVal, $template=null) //XXX TODO Cache!
 	{
 
-		if(empty($tags))
-		{
-			return;	
-		}
+		$tags = implode(',', array_filter(explode(',', str_replace(', ', ',', (string) $tags)), 'strlen'));
 
-		$tags = str_replace(', ',',', $tags); //BC Fix, all tags should be comma separated without spaces ie. one,two NOT one, two
+		if($tags === '')
+		{
+			return;
+		}
 
 		e107::setRegistry('core/form/related',$tags); // TODO Move to elsewhere so it works without rendering? e107::related() set and get by plugins?
 

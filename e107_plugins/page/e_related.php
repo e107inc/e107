@@ -23,16 +23,17 @@ class page_related // replace 'e_' with 'plugin-folder_'
 		$sql = e107::getDb();
 		$items = array();
 
-		// $tags is admin-set DB content; preserve e107's storage transform (toDB)
-		// applied to the original query, then bind the assembled REGEXP pattern.
-		$tags = e107::getParser()->toDB($tags);
-		$tag_regexp = "(^|,)(".str_replace(",", "|", $tags).")(,|$)";
-
 		$qb = $sql->createQueryBuilder();
+		$keywords = array();
+		foreach(explode(',', $tags) as $tag)
+		{
+			$keywords[] = $qb->expr()->findInSet('page_metakeys', $tag);
+		}
+
 		$rows = $qb->select('*')->from('page')
 			->where('page_id', '!=', (int) $parm['current'])
 			->where(\e107\Userclass\Membership::current()->predicate('page_class'))
-			->where($qb->expr()->regexp('page_metakeys', $tag_regexp))
+			->where($qb->expr()->anyOf(...$keywords))
 			->orderBy('page_datestamp', 'DESC')
 			->setMaxResults((int) $parm['limit'])
 			->fetchAll();
