@@ -306,8 +306,8 @@ class MailoutCsrfCest
 	}
 
 	/**
-	 * mailout.php's only gate is getperms('W') at the top of the file, class
-	 * mailout_admin declares neither $perm nor $access, and
+	 * mailout.php's only gate for this route is getperms('W') at the top of the
+	 * file, class mailout_admin asks nothing more of it, and
 	 * e_admin_dispatcher::checkAccess() consults nothing else. The '0' on the menu
 	 * entry is read by renderMenu(), which decides whether the entry is drawn and
 	 * lets the route through either way, so every administrator who could open
