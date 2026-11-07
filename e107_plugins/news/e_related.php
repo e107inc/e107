@@ -23,20 +23,30 @@ class news_related // include plugin-folder in the name.
 	{
 		$sql = e107::getDb();
 		$items = array();
+		$limit = (int) $parm['limit'];
 
-		$tag_regexp = "'(^|,)(".$sql->escape(str_replace(",", "|", $tags)).")(,|$)'";
+		if($limit < 1)
+		{
+			return null;
+		}
 
-	//	$query = "SELECT * FROM #news WHERE news_id != ".$parm['current']." AND news_class REGEXP '".e_CLASS_REGEXP."'  AND news_meta_keywords REGEXP ".$tag_regexp."  ORDER BY news_datestamp DESC LIMIT ".$parm['limit'];
+		$keywords = array();
+		foreach(explode(',', $tags) as $tag)
+		{
+			$keywords[] = "FIND_IN_SET('".$sql->escape($tag)."', n.news_meta_keywords)";
+		}
 
-		$query = "SELECT n.*, nc.category_id, nc.category_name, nc.category_sef 
-		FROM #news AS n
-		LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-		WHERE n.news_id != ".(int) $parm['current']." AND n.news_class REGEXP '".e_CLASS_REGEXP."'  AND n.news_meta_keywords REGEXP ".$tag_regexp."  ORDER BY n.news_datestamp DESC LIMIT ".(int) $parm['limit'];
+		/** @var e_news_tree $tree */
+		$tree = e107::getObject('e_news_tree');
+		$tree->setParam('nocount', true);
+		$rows = $tree->loadJoinActive(0, true, array(
+			'db_where' => 'n.news_id != '.(int) $parm['current'].' AND ('.implode(' OR ', $keywords).')',
+			'db_limit' => $limit,
+		))->toArray();
 
-
-		if($sql->gen($query))
-		{		
-			while($row = $sql->fetch())
+		if($rows)
+		{
+			foreach($rows as $row)
 			{
 				$thumbs = !empty($row['news_thumbnail']) ?  explode(",",$row['news_thumbnail']) : array();
 

@@ -115,16 +115,16 @@ class news_sitelink // include plugin-folder in the name.
 
 	function last_ten()
 	{
-		$sql = e107::getDb();
 		$sublinks = array();
-		
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-		$query = "SELECT * FROM #news WHERE news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") ORDER BY news_datestamp DESC LIMIT 10";
 
+		/** @var e_news_tree $tree */
+		$tree = e107::getObject('e_news_tree');
+		$tree->setParam('nocount', true);
+		$rows = $tree->loadJoinActive(0, true, array('db_limit' => 10))->toArray();
 
-		if($sql->gen($query))
-		{		
-			while($row = $sql->fetch())
+		if($rows)
+		{
+			foreach($rows as $row)
 			{
 				$sublinks[] = array(
 					'link_name'			=> $row['news_title'],

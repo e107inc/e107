@@ -820,7 +820,7 @@ class e_news_tree extends e_front_tree_model
 		$limitParts = array_map('intval', explode(',', (string) $db_limit, 2));
 		$db_limit = (count($limitParts) > 1) ? $limitParts[0] . ',' . $limitParts[1] : (string) $limitParts[0];
 
-		$query = "SELECT  SQL_CALC_FOUND_ROWS n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon FROM #news AS n
+		$query = "SELECT  ".($this->getParam('nocount') ? '' : 'SQL_CALC_FOUND_ROWS ')."n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon FROM #news AS n
 			LEFT JOIN #user AS u ON n.news_author = u.user_id
 			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
 			{$where}
@@ -846,7 +846,7 @@ class e_news_tree extends e_front_tree_model
 		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
 		$time = time();
 		
-		$where .= ($where ? ' AND ' : '')."n.news_start < {$time} AND (n.news_end=0 || n.news_end>{$time})
+		$where = ($where ? '('.$where.') AND ' : '')."n.news_start < {$time} AND (n.news_end=0 || n.news_end>{$time})
 			AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$nobody_regexp.")
 		";
 		
