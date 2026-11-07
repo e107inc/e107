@@ -57,27 +57,26 @@ class e_token_injector
 	const FIELD_NAME = 'e-token';
 
 	/**
-	 * One pass over the page. The alternation order matters: a comment, a
-	 * textarea or a script is consumed whole and handed back untouched, so a
-	 * <form> written inside one is never seen as a form.
+	 * Matches <form> start tags; everything else is read as a browser with scripting on reads it, and skipped.
+	 * Not modelled: foreign content (svg, math), where a token can land in what a browser reads as an attribute.
 	 *
-	 * The last two branches consume any other complete tag, and they are what
-	 * keeps the first three honest. Without them the scan could start inside an
-	 * attribute value, so `<div data-x="<script>">` in a news item began a script
-	 * that ran to the theme's footer and quietly swallowed every form between.
-	 * The page rendered perfectly and its forms went out with no token. Now a tag
-	 * is always consumed whole, so its attribute values are never a match start.
-	 *
-	 * Each of the tag branches is followed by a lenient twin matching to the
-	 * first ">", for a tag whose quotes do not balance (`title="Don"t"`). That is
-	 * what a browser's tokenizer does with one, and matching it is better than
-	 * skipping the tag and resuming the scan in the middle of it.
-	 *
-	 * Every repetition is possessive. A lazy .*? costs one backtrack per
-	 * character, which a page carrying a large inline script pushes past
-	 * pcre.backtrack_limit, and the whole pass would then silently do nothing.
+	 * @internal
 	 */
-	const PATTERN = '~<!--(?:[^-]++|-(?!->|-!>))*+--!?>|<textarea\b[^>]*+>[^<]*+(?:<(?!/textarea\s*+>)[^<]*+)*+</textarea\s*+>|<scr[iI]pt\b[^>]*+>[^<]*+(?:<(?!/scr[iI]pt\s*+>)[^<]*+)*+</scr[iI]pt\s*+>|<form\b(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>|<form\b[^>]*+>|<[a-zA-Z][a-zA-Z0-9:._-]*+(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>|<[a-zA-Z][a-zA-Z0-9:._-]*+[^>]*+>~is';
+	const PATTERN = '~<form(?=[\t\n\f\r />])(?&a)>'
+		. '|(?:<!--(?:-?>|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))'
+		. '|<(?:!|\?|/(?![a-zA-Z]))[^>]*+(?:>|\z)'
+		. '|<pla[iI]ntext(?=[\t\n\f\r />]).*+'
+		. '|<(?:(?<r>textarea|style|xmp|noembed|noframes)|(?<ti>t[iI]tle)|(?<if>[iI]frame)|noscr[iI]pt)(?=[\t\n\f\r />])'
+		. '(?&t)[^<]*+(?:<(?!/(?&e)[\t\n\f\r />])[^<]*+)*+(?:</(?&e)(?&t)|\z)'
+		. '|<scr[iI]pt(?=[\t\n\f\r />])(?&t)[^<]*+(?:(?:<!--(?&x)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<]*+)*+(?:</scr[iI]pt(?&t)|\z)'
+		. '|</?[a-zA-Z][^\t\n\f\r />]*+(?&t))(*SKIP)(*F)'
+		. '(?(DEFINE)(?<t>(?&a)(?:>|\z))'
+		. '(?<e>(?(<r>)\k<r>|(?(<ti>)t[iI]tle|(?(<if>)[iI]frame|noscr[iI]pt))))'
+		. '(?<x>-*+>|[^<-]*+(?:(?:-(?!->)|<scr[iI]pt(?=[\t\n\f\r />])(?&d)|<(?!/?scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+'
+		. '(?:-->|(?=</scr[iI]pt[\t\n\f\r />])|\z))'
+		. '(?<d>[^<-]*+(?:(?:-(?!->)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:</scr[iI]pt(?=[\t\n\f\r />])|(?=-->)|\z))'
+		. '(?<a>(?:[\t\n\f\r /]*+[^\t\n\f\r />][^\t\n\f\r />=]*+'
+		. '(?:[\t\n\f\r ]*+=[\t\n\f\r ]*+(?:"[^"]*+(?:"|\z)|\'[^\']*+(?:\'|\z)|[^\t\n\f\r >"\'][^\t\n\f\r >]*+)?)?)*+[\t\n\f\r /]*+))~is';
 
 	/**
 	 * Gate and transform a finished page.
@@ -141,11 +140,6 @@ class e_token_injector
 			self::PATTERN,
 			function ($match) use ($field, $hosts)
 			{
-				if(strncasecmp($match[0], '<form', 5) !== 0)
-				{
-					return $match[0];
-				}
-
 				return e_token_injector::isEligibleForm($match[0], $hosts) ? $match[0] . $field : $match[0];
 			},
 			$content
