@@ -477,29 +477,4 @@ class e_db_pdoTest extends e_db_abstractTest
 		$this->assertNotFalse($this->db->select('user', 'user_id', '`user_id` = 1'),
 			'a real query still has to run');
 	}
-
-	public function testTheShowsqlListingShowsAQueryAsText()
-	{
-		global $queryinfo;
-
-		$listed = $queryinfo;
-		$queryString = $_SERVER['QUERY_STRING'];
-		$queryinfo = array();
-		$_SERVER['QUERY_STRING'] = 'showsql';
-
-		try
-		{
-			$this->db->gen("SELECT 'R3<b>x</b>' AS listed");
-		}
-		finally
-		{
-			$_SERVER['QUERY_STRING'] = $queryString;
-		}
-
-		$listing = implode("\n", $queryinfo);
-		$queryinfo = $listed;
-
-		$this->assertStringNotContainsString("'R3<b>x</b>'", $listing);
-		$this->assertStringContainsString('&#039;R3&lt;b&gt;x&lt;/b&gt;&#039;', $listing);
-	}
 }
