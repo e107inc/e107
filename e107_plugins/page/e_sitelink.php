@@ -371,11 +371,7 @@ class page_sitelink // include plugin-folder in the name.
 
 		if(!empty($options['chapter']))
 		{
-			$title = $sql->createQueryBuilder()
-				->select('chapter_name')->from('page_chapters')
-				->where('chapter_id', (int) $options['chapter'])
-				->where(\e107\Userclass\Membership::current()->predicate('chapter_visibility'))
-				->fetchOne();
+			$title = $this->visibleChapterName($options['chapter']);
 			$outArray 	= array();
 
 			if(!$title)
@@ -392,9 +388,9 @@ class page_sitelink // include plugin-folder in the name.
 		if(!empty($options['book']) || varset($options['chapters']) === false)
 		{
 			$useBookFilter = true;
-			if($useTitle && !empty($row['book_name']))
+			if($useTitle && !empty($row['book_id']))
 			{
-				$title = $row['book_name'];  // set the caption as main book title.
+				$title = $this->visibleChapterName($row['book_id']);
 			}
 		}
 
@@ -405,10 +401,8 @@ class page_sitelink // include plugin-folder in the name.
 		{
 			$qb->where('chapter_parent', (int) $options['book']);
 		}
-		else
-		{
-			$qb->where(\e107\Userclass\Membership::current()->predicate('chapter_visibility'));
-		}
+
+		$qb->where(\e107\Userclass\Membership::current()->predicate('chapter_visibility'));
 
 		$books = $qb->orderBy('chapter_order', 'ASC')->fetchAll();
 		foreach($books as $row)
@@ -446,5 +440,18 @@ class page_sitelink // include plugin-folder in the name.
 
 		if(!$title) return $ret;
 		return array('title' => $title, 'body' => $ret);
+	}
+
+	/**
+	 * @param int $id chapter_id of a book or chapter
+	 * @return string|null its name, or null when the visitor may not see it
+	 */
+	private function visibleChapterName($id)
+	{
+		return e107::getDb()->createQueryBuilder()
+			->select('chapter_name')->from('page_chapters')
+			->where('chapter_id', (int) $id)
+			->where(\e107\Userclass\Membership::current()->predicate('chapter_visibility'))
+			->fetchOne();
 	}
 }

@@ -25,7 +25,7 @@ class page_shortcodes extends e_shortcode
 			if(($action == 'listPages' || $action == 'listChapters') && vartrue($this->request['id']))
 			{
 				$this->var = e107::getDb()->createQueryBuilder()
-					->select('chapter_id', 'chapter_name', 'chapter_meta_description', 'chapter_sef')
+					->select('chapter_id', 'chapter_name', 'chapter_meta_description', 'chapter_sef', 'chapter_visibility')
 					->from('page_chapters')
 					->where('chapter_id', (int) $this->request['id'])
 					->setMaxResults(1)
@@ -36,13 +36,19 @@ class page_shortcodes extends e_shortcode
 			{
 				$qb = e107::getDb()->createQueryBuilder();
 				$rows = $qb
-					->select('p.page_id', 'c.chapter_name', 'c.chapter_meta_description')
+					->select('p.page_id', 'c.chapter_name', 'c.chapter_meta_description', 'c.chapter_visibility')
 					->from('page', 'p')
 					->leftJoin('page_chapters', 'c', $qb->expr()->compareColumns('p.page_chapter', 'c.chapter_id'))
 					->where('p.page_id', (int) $this->request['id'])
 					->setMaxResults(1)
 					->fetchAll();
 				$this->var = $rows[0];
+			}
+
+			if(isset($this->var['chapter_visibility']) && !check_class($this->var['chapter_visibility']))
+			{
+				$this->var['chapter_name'] = '';
+				$this->var['chapter_meta_description'] = '';
 			}
 					
 			

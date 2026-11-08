@@ -55,13 +55,15 @@ class cpage_shortcodes extends e_shortcode
 		$this->var['page_chapter'] = intval($id);	
 	}
 	
-	// Return data for a specific chapter-id - XXX @SecretR - without $page defined above, this will return nothing. All $this->var need to be replaced with $this->var
+	/**
+	 * @return array|false the current page's chapter, if it sits in a book and the visitor may see it
+	 */
 	function getChapter()
 	{
 		
 		$id = varset($this->var['page_chapter']);
 		
-		if(!empty($this->chapterData[$id]['chapter_id']) && $this->chapterData[$id]['chapter_parent'] > 0)
+		if(!empty($this->chapterData[$id]['chapter_id']) && $this->chapterData[$id]['chapter_parent'] > 0 && check_class($this->chapterData[$id]['chapter_visibility']))
 		{
 			return $this->chapterData[$id];	
 		}
@@ -69,12 +71,24 @@ class cpage_shortcodes extends e_shortcode
 	}
 	
 	
-	// Return data for a specific book-id
+	/**
+	 * @return array|false the book with that id, or the current page's book when the id is empty, if the visitor may see it
+	 */
 	function getBook($cid='')
+	{
+		$row = $this->findBook($cid);
+
+		return ($row && check_class($row['chapter_visibility'])) ? $row : false;
+	}
+
+	/**
+	 * @return array|false the book with that id, or the current page's book when the id is empty, whoever may see it
+	 */
+	private function findBook($cid)
 	{
 		if(empty($cid))
 		{
-			$pid = $this->var['page_chapter'];
+			$pid = varset($this->var['page_chapter']);
 			$cid = isset($this->chapterData[$pid]['chapter_parent']) ?  $this->chapterData[$pid]['chapter_parent'] : 0;
 		}
 
@@ -660,7 +674,7 @@ class cpage_shortcodes extends e_shortcode
 			return null;
 		}
 		
-		if($brow = $this->getBook($row['chapter_parent']))
+		if($brow = $this->findBook($row['chapter_parent']))
 		{
 			$row['book_sef']  = vartrue($brow['chapter_sef'],"no-sef-found"); //$this->getBook();
 		
@@ -691,8 +705,7 @@ class cpage_shortcodes extends e_shortcode
 		$action = varset($request['action']);
 
 		$row = $this->getChapter();
-		$parent = isset($row['chapter_parent']) ? (int) $row['chapter_parent'] : 0;
-		$brow = $this->getBook($parent);
+		$brow = $this->getBook();
 
 		if(empty($brow['chapter_sef']) || $this->breadcrumbComplete === true || ($action === 'listBooks'))
 		{
@@ -700,13 +713,11 @@ class cpage_shortcodes extends e_shortcode
 			return null;
 		}
 
-
-		$row['book_sef']  = vartrue($brow['chapter_sef'],"no-sef-found"); //$this->getBook();
-
 		$breadcrumb[] = array('text'=> $brow['chapter_name'], 'url'=> e107::getUrl()->create('page/book/index', $brow,'allow=chapter_id,chapter_sef,book_sef,page_sef'));
 
-		if($action !== 'listChapters')
+		if($row && $action !== 'listChapters')
 		{
+			$row['book_sef'] = $brow['chapter_sef'];
 			$breadcrumb[] = array('text'=> $row['chapter_name'], 'url'=> e107::getUrl()->create('page/chapter/index', $row,'allow=chapter_id,chapter_sef,book_sef'));
 		}
 
@@ -724,12 +735,7 @@ class cpage_shortcodes extends e_shortcode
 
 	function sc_chapter_breadcrumb()
 	{
-		$brow = array();
-		
-		if($row = $this->getChapter())
-		{
-			$brow = $this->getBook($row['chapter_parent']);
-		}
+		$brow = $this->getBook();
 
 		if(empty($brow['chapter_sef']))
 		{

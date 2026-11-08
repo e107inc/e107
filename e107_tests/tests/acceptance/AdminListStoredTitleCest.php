@@ -54,10 +54,6 @@ class AdminListStoredTitleCest
 	 */
 	private function chapter($parent, $name)
 	{
-		return array(
-			'chapter_parent' => $parent, 'chapter_name' => $name, 'chapter_sef' => 'chapter-q7d-'.$parent, 'chapter_template' => 'default',
-			'chapter_meta_description' => '', 'chapter_meta_keywords' => '', 'chapter_icon' => '', 'chapter_fields' => '',
-			'chapter_manager' => 254, 'chapter_image' => '', 'chapter_order' => 0, 'chapter_visibility' => 0,
-		);
+		return \Test\Rows::chapter(array('chapter_parent' => $parent, 'chapter_name' => $name, 'chapter_sef' => 'chapter-q7d-'.$parent, 'chapter_template' => 'default'));
 	}
 }

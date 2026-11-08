@@ -636,7 +636,7 @@ class pageClass
 					'CHAPTER_ICON'			=> $this->chapterIcon($row['chapter_icon']),
 					'CHAPTER_IMAGE'			=> new \e107\Pages\ChapterImage($tp, $row['chapter_image']),
 					'CHAPTER_DESCRIPTION'	=> $tp->toHTML($row['chapter_meta_description'], true,'BODY'),
-					'CHAPTER_BREADCRUMB'	=> !empty($_GET['ch']) ? $frm->breadcrumb($bread) : ''
+					'CHAPTER_BREADCRUMB'	=> (!empty($_GET['ch']) && (empty($row['chapter_parent']) || $this->batch->getBook($row['chapter_parent']))) ? $frm->breadcrumb($bread) : ''
 		);		
 	
 		

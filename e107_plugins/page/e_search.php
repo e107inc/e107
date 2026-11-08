@@ -40,7 +40,7 @@ class page_search extends e_search // include plugin-folder in the name.
 
 	private function getName($chapter)
 	{
-		return varset($this->catList[$chapter]['chapter_name'], false);			
+		return isset($this->catList[$chapter]) && $this->isVisible($chapter) ? $this->catList[$chapter]['chapter_name'] : false;
 	}	
 
 	private function isVisible($chapter)
@@ -62,7 +62,8 @@ class page_search extends e_search // include plugin-folder in the name.
 		{
 			if(!empty($row['chapter_parent']) && $this->isVisible($key))
 			{
-				$catList[] = array('id' => $key, 'title' => $this->getName($row['chapter_parent'])." - ".$row['chapter_name']);
+				$book = $this->getName($row['chapter_parent']);
+				$catList[] = array('id' => $key, 'title' => ($book === false ? '' : $book." - ").$row['chapter_name']);
 			}
 		}
 			
@@ -106,7 +107,8 @@ class page_search extends e_search // include plugin-folder in the name.
 		else // Page with book/chapter 
 		{
 			$route = 'page/view/index'; 	
-			$pre = $tp->toHTML($row['book_name'],false,'TITLE').' &raquo; '. $tp->toHTML($row['chapter_name'],false,'TITLE'). " | ";
+			$book = $this->getName($row['chapter_parent']);
+			$pre = ($book === false ? '' : $tp->toHTML($book,false,'TITLE').' &raquo; '). $tp->toHTML($row['chapter_name'],false,'TITLE'). " | ";
 		}
 		
 				
