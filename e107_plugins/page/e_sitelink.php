@@ -342,7 +342,7 @@ class page_sitelink // include plugin-folder in the name.
 		
 		if(!empty($options['chapter']))
 		{
-			$title = $sql->retrieve('page_chapters', 'chapter_name', 'chapter_id='.intval($options['chapter']).' AND chapter_visibility IN ('.USERCLASS_LIST.')' );
+			$title = $this->visibleChapterName($options['chapter']);
 			$outArray 	= array();
 
 			if(!$title)
@@ -358,10 +358,10 @@ class page_sitelink // include plugin-folder in the name.
 
 		if(!empty($options['book']) || varset($options['chapters']) === false)
 		{
-			$filter = "chapter_parent = ".intval($options['book']);
-			if($useTitle && !empty($row['book_name']))
+			$filter = "chapter_parent = ".intval($options['book'])." AND ".$filter;
+			if($useTitle && !empty($row['book_id']))
 			{
-				$title = $row['book_name'];  // set the caption as main book title.
+				$title = $this->visibleChapterName($row['book_id']);
 			}
 		}
 
@@ -402,5 +402,14 @@ class page_sitelink // include plugin-folder in the name.
 
 		if(!$title) return $ret;
 		return array('title' => $title, 'body' => $ret);
+	}
+
+	/**
+	 * @param int $id chapter_id of a book or chapter
+	 * @return string|null its name, or null when the visitor may not see it
+	 */
+	private function visibleChapterName($id)
+	{
+		return e107::getDb()->retrieve('page_chapters', 'chapter_name', 'chapter_id='.intval($id).' AND chapter_visibility IN ('.USERCLASS_LIST.')');
 	}
 }

@@ -7,6 +7,28 @@ namespace Test;
 final class Rows
 {
 	/**
+	 * @param array $columns the columns this book or chapter is about
+	 * @return array an e107_page_chapters row, every other column empty or at its default
+	 */
+	public static function chapter(array $columns)
+	{
+		return array_merge(array(
+			'chapter_parent'           => 0,
+			'chapter_name'             => '',
+			'chapter_sef'              => '',
+			'chapter_meta_description' => '',
+			'chapter_meta_keywords'    => '',
+			'chapter_manager'          => 254,
+			'chapter_icon'             => '',
+			'chapter_image'            => '',
+			'chapter_order'            => 0,
+			'chapter_template'         => '',
+			'chapter_visibility'       => 0,
+			'chapter_fields'           => '',
+		), $columns);
+	}
+
+	/**
 	 * @param array $columns the columns this banner is about
 	 * @return array an e107_banner row, every other column empty or at its default
 	 */

@@ -16,8 +16,8 @@ use e107;
  */
 trait ScriptAccess
 {
-	/** @var array the class that could post script and the phpunit flag, as they were found */
-	private $savedScriptAccess = array();
+	/** @var mixed the class that could post script, as it was found */
+	private $savedScriptAccess;
 
 	/**
 	 * Keeps the class that may post script and lets no one post script, with the phpunit flag that stops check_class() granting every class on the command line.
@@ -26,12 +26,8 @@ trait ScriptAccess
 	 */
 	protected function holdScriptAccess()
 	{
-		$this->savedScriptAccess = array(
-			'class'   => e107::getParser()->getScriptAccess(),
-			'phpunit' => isset($GLOBALS['_E107']['phpunit']) ? $GLOBALS['_E107']['phpunit'] : null,
-		);
-
-		$GLOBALS['_E107']['phpunit'] = true;
+		$this->savedScriptAccess = e107::getParser()->getScriptAccess();
+		CommandLineClasses::judge();
 		e107::getParser()->setScriptAccess(e_UC_NOBODY);
 	}
 
@@ -42,15 +38,7 @@ trait ScriptAccess
 	 */
 	protected function restoreScriptAccess()
 	{
-		e107::getParser()->setScriptAccess($this->savedScriptAccess['class']);
-
-		if($this->savedScriptAccess['phpunit'] === null)
-		{
-			unset($GLOBALS['_E107']['phpunit']);
-		}
-		else
-		{
-			$GLOBALS['_E107']['phpunit'] = $this->savedScriptAccess['phpunit'];
-		}
+		e107::getParser()->setScriptAccess($this->savedScriptAccess);
+		CommandLineClasses::restore();
 	}
 }

@@ -21,7 +21,6 @@ trait PostClasses
 	 */
 	protected function withPostClasses($html, $script, $run, $php = null)
 	{
-		global $_E107;
 		$prefs = array('post_html' => $html, 'post_script' => $script);
 
 		if($php !== null)
@@ -30,8 +29,7 @@ trait PostClasses
 		}
 
 		$restore = $this->withCorePrefs($prefs);
-		$flag = isset($_E107['phpunit']) ? $_E107['phpunit'] : null;
-		$_E107['phpunit'] = true;
+		CommandLineClasses::judge();
 		\e107::getParser()->setScriptAccess(false);
 
 		try
@@ -40,15 +38,7 @@ trait PostClasses
 		}
 		finally
 		{
-			if($flag === null)
-			{
-				unset($_E107['phpunit']);
-			}
-			else
-			{
-				$_E107['phpunit'] = $flag;
-			}
-
+			CommandLineClasses::restore();
 			$restore();
 			\e107::getParser()->setScriptAccess(false);
 		}

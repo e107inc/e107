@@ -24,14 +24,20 @@ class page_shortcodes extends e_shortcode
 			
 			if(($action == 'listPages' || $action == 'listChapters') && vartrue($this->request['id']))
 			{
-				$this->var = e107::getDb()->retrieve('page_chapters','chapter_id, chapter_name, chapter_meta_description, chapter_sef','chapter_id = '.intval($this->request['id']).' LIMIT 1');	
+				$this->var = e107::getDb()->retrieve('page_chapters','chapter_id, chapter_name, chapter_meta_description, chapter_sef, chapter_visibility','chapter_id = '.intval($this->request['id']).' LIMIT 1');	
 			}
 			
 			if($action == 'showPage' && vartrue($this->request['id'])) // get chapter and description from current. 
 			{
-				$query = "SELECT p.page_id,c.chapter_name,c.chapter_meta_description FROM #page AS p LEFT JOIN #page_chapters AS c ON p.page_chapter = c.chapter_id WHERE p.page_id = ".intval($this->request['id'])." LIMIT 1 "; 
+				$query = "SELECT p.page_id,c.chapter_name,c.chapter_meta_description,c.chapter_visibility FROM #page AS p LEFT JOIN #page_chapters AS c ON p.page_chapter = c.chapter_id WHERE p.page_id = ".intval($this->request['id'])." LIMIT 1 "; 
 				$rows = e107::getDb()->retrieve($query,true);
 				$this->var = $rows[0];	
+			}
+
+			if(isset($this->var['chapter_visibility']) && !check_class($this->var['chapter_visibility']))
+			{
+				$this->var['chapter_name'] = '';
+				$this->var['chapter_meta_description'] = '';
 			}
 					
 			

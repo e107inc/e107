@@ -143,12 +143,7 @@ class CpageChapterMetaCest
 	 */
 	private function seedChapter(AcceptanceTester $I, $row)
 	{
-		return $I->haveInDatabase('e107_page_chapters', array_merge(array(
-			'chapter_manager'    => 254,
-			'chapter_image'      => '',
-			'chapter_order'      => 0,
-			'chapter_visibility' => 0,
-		), $row));
+		return $I->haveInDatabase('e107_page_chapters', \Test\Rows::chapter($row));
 	}
 
 	/**
