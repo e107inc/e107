@@ -175,6 +175,27 @@ class CommentRoutesParentVisibilityCest
 	}
 
 	/**
+	 * A page whose password is only spaces is locked, as page.php treats it, so neither the menu nor the feed publishes its comments.
+	 */
+	public function aPasswordOfSpacesKeepsThePagesCommentsFromTheMenuAndTheFeed(AcceptanceTester $I)
+	{
+		$this->havePageComment($I, 'CMTPAGESPACES', ' ', 1);
+		$this->amOnCustomPage($I, 'CMTPAGESPACES');
+		$I->seeElement('#pwform');
+		$I->dontSeeInSource('Text of CMTPAGESPACES');
+
+		$this->haveCommentMenu($I);
+
+		$I->amOnPage('/news.php');
+		$I->seeInSource('Text of CMTPAGEPUBLIC');
+		$I->dontSeeInSource('Text of CMTPAGESPACES');
+
+		$this->amOnCommentFeed($I);
+		$I->seeInSource('Text of CMTPAGEPUBLIC');
+		$I->dontSeeInSource('Text of CMTPAGESPACES');
+	}
+
+	/**
 	 * Neither the menu nor the feed publishes a comment left on a forum poll, which only its forum thread shows.
 	 */
 	public function forumPollCommentsReachNeitherTheMenuNorTheFeed(AcceptanceTester $I)

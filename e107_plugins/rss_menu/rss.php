@@ -583,7 +583,7 @@ class rssCreate
 				break;
 
 			case 'page':
-				$where .= " AND ".$this->classPermits('p.page_class')." AND p.page_password = ''"
+				$where .= " AND ".$this->classPermits('p.page_class')." AND p.page_password LIKE ''"
 					." AND p.page_comment_flag > 0";
 				break;
 		}

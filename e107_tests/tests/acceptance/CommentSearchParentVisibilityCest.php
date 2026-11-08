@@ -19,7 +19,7 @@ class CommentSearchParentVisibilityCest
 	/** What the search must not publish, the restricted item's own title included. One per condition. */
 	private static $refused = array('CMTSTAFF', 'Fixture Staff News', 'CMTNOBODY', 'CMTFUTURE', 'CMTEXPIRED',
 		'CMTBLOCKED', 'CMTPENDING', 'CMTDLCATEGORY', 'CMTDLVISIBLE', 'CMTDLINACTIVE',
-		'CMTPAGECLASS', 'CMTPAGEPASSWORD', 'CMTFORUMPOLL', 'CMTNEWSOFF', 'CMTDLOFF', 'CMTPAGEOFF');
+		'CMTPAGECLASS', 'CMTPAGEPASSWORD', 'CMTPAGESPACES', 'CMTFORUMPOLL', 'CMTNEWSOFF', 'CMTDLOFF', 'CMTPAGEOFF');
 
 	/** @var int */
 	private $publicNews;
@@ -74,6 +74,7 @@ class CommentSearchParentVisibilityCest
 		$this->havePageComment($I, 'CMTPAGEPUBLIC', 0, '');
 		$this->havePageComment($I, 'CMTPAGECLASS', self::CLASS_STAFF, '');
 		$this->havePageComment($I, 'CMTPAGEPASSWORD', 0, 'fixture-secret');
+		$this->havePageComment($I, 'CMTPAGESPACES', 0, ' ');
 
 		$this->haveComment($I, 'CMTPOLL', 4, $this->havePoll($I, 'Fixture Poll', 1), 0);
 		$this->forumPoll = $this->havePoll($I, 'Fixture Forum Poll', 2);
