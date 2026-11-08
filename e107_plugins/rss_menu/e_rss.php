@@ -217,7 +217,7 @@ class rss_menu_rss
 
 			case 'page':
 				$this->whereClassPermits($qb, $visitor, 'p.page_class');
-				$qb->where('p.page_password', '')
+				$qb->where($qb->expr()->like('p.page_password', ''))
 					->where('p.page_comment_flag', '>', 0);
 				break;
 		}

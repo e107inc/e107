@@ -24,7 +24,7 @@ class CommentSearchParentVisibilityCest
 	/** What the search must not publish to an anonymous visitor, the restricted item's own title included. One per condition, and one whose handler states none. */
 	private static $refused = array('CMTSTAFF', 'Fixture Staff News', 'CMTNOBODY', 'CMTFUTURE', 'CMTEXPIRED',
 		'CMTBLOCKED', 'CMTPENDING', 'CMTDLCATEGORY', 'CMTDLVISIBLE', 'CMTDLINACTIVE',
-		'CMTPAGECLASS', 'CMTPAGEPASSWORD', 'CMTFORUMPOLL', 'CMTPROFILE',
+		'CMTPAGECLASS', 'CMTPAGEPASSWORD', 'CMTPAGESPACES', 'CMTFORUMPOLL', 'CMTPROFILE',
 		'CMTNOTGUEST', 'CMTMIXED', 'CMTMEMBERSNOTSTAFF', 'CMTDLMIXED', 'CMTDLCATMIXED', 'CMTPAGEMIXED',
 		'CMTNEWSOFF', 'CMTDLOFF', 'CMTPAGEOFF');
 
@@ -116,6 +116,7 @@ class CommentSearchParentVisibilityCest
 		$this->havePageComment($I, 'CMTPAGEPUBLIC', 0, '');
 		$this->havePageComment($I, 'CMTPAGECLASS', self::CLASS_STAFF, '');
 		$this->havePageComment($I, 'CMTPAGEPASSWORD', 0, 'fixture-secret');
+		$this->havePageComment($I, 'CMTPAGESPACES', 0, ' ');
 		$this->havePageComment($I, 'CMTPAGENOTSTAFF', '-'.self::CLASS_STAFF, '');
 		$this->havePageComment($I, 'CMTPAGEMIXED', '0,-252', '');
 		$this->havePageComment($I, 'CMTPAGENOBODY', '0,255', '');
