@@ -784,8 +784,16 @@ class e_thumbnail
 
 		$fname = e107::getParser()->thumbCacheFile($this->_src_cache, $options);
 		$cache_filename = e_CACHE_IMAGE . $fname;
+		$cacheable = $this->mayCache();
 
-		$this->sendCachedImage($cache_filename, $thumbnfo);
+		if($cacheable)
+		{
+			$this->sendCachedImage($cache_filename, $thumbnfo);
+		}
+		elseif(is_file($cache_filename))
+		{
+			@unlink($cache_filename);
+		}
 
 		// No Cached file found - proceed with image creation.
 
@@ -842,7 +850,11 @@ class e_thumbnail
 
 
 		$imageData = (string) $img->encode($thumbnfo['extension'], $this->_thumbQuality);
-		e107::writeFileAtomic($cache_filename, $imageData);
+
+		if($cacheable)
+		{
+			e107::writeFileAtomic($cache_filename, $imageData);
+		}
 
 		$this->_request = array(); // reset the request.
 
@@ -861,6 +873,16 @@ class e_thumbnail
 
 
 
+
+	/**
+	 * Whether this response may be written to the image cache and answered from it; one that depends on the caller only while that cache lies under e_SYSTEM_BASE.
+	 *
+	 * @return bool
+	 */
+	private function mayCache()
+	{
+		return !$this->_classGated || e107::getFile()->resolveSendRoot(e_CACHE_IMAGE, array(e_SYSTEM_BASE)) !== false;
+	}
 
 	/**
 	 * When caching is enabled, send the cached image with headers and then exit the script.

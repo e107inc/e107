@@ -478,6 +478,110 @@
 		}
 
 		/**
+		 * A library item made private after its thumbnail was cached under e_MEDIA_STATIC is made afresh for the holder of its class, and the cache keeps no copy of it.
+		 */
+		public function testRestrictedThumbnailIsNotCachedWhereTheWebServerServesIt()
+		{
+			$cacheDir = e_MEDIA_IMAGE.'cache/';
+			$cacheDirExisted = is_dir($cacheDir);
+
+			$this->restrictMediaRow('{e_IMAGE}logo.png', '0');
+
+			$php = <<<'PHP'
+require_once(e_HANDLER.'e_thumbnail_class.php');
+class e_thumbnailMemberCaller extends e_thumbnail
+{
+	protected function userClasses()
+	{
+		return array(e_UC_MEMBER);
+	}
+}
+$thumbnail = function ()
+{
+	$thm = new e_thumbnailMemberCaller();
+	$thm->init(e107::getPref(), array('src' => 'e_IMAGE/logo.png', 'w' => 37));
+	return $thm;
+};
+$public = $thumbnail();
+$public->setDebug(true);
+$publicServed = $public->checkSrc();
+$copy = $public->sendImage();
+$publicCached = is_file($copy);
+e107::getDb()->createQueryBuilder()->update('core_media')->set('media_userclass', (string) e_UC_MEMBER)->where('media_url', '{e_IMAGE}logo.png')->execute();
+$before = glob(e_CACHE_IMAGE.'*');
+$gated = $thumbnail();
+$gatedServed = $gated->checkSrc();
+register_shutdown_function(function () use ($copy, $before, $publicServed, $publicCached, $gatedServed)
+{
+	$answer = (string) ob_get_clean();
+	$written = array_diff(glob(e_CACHE_IMAGE.'*'), $before);
+	echo 'THUMBNAIL-CACHE '.json_encode(array(
+		'relocated'      => e107::getFile()->resolveSendRoot(e_CACHE_IMAGE, array(e_MEDIA)) !== false,
+		'publicServed'   => $publicServed,
+		'publicCached'   => $publicCached,
+		'gatedServed'    => $gatedServed,
+		'gatedAnswered'  => strpos($answer, "\x89PNG") !== false,
+		'publicCopyLeft' => is_file($copy),
+		'gatedWritten'   => array_values(array_map('basename', $written)),
+	))."\n";
+	@unlink($copy);
+	foreach($written as $file)
+	{
+		@unlink($file);
+	}
+});
+ob_start();
+$gated->sendImage();
+PHP;
+
+			try
+			{
+				list($output) = $this->runInBootedCliDefining(array('e_MEDIA_STATIC' => true), $php, self::BUFFERED);
+			}
+			finally
+			{
+				if(!$cacheDirExisted && is_dir($cacheDir))
+				{
+					@rmdir($cacheDir);
+				}
+			}
+
+			$seen = self::reportedAfter($output, 'THUMBNAIL-CACHE ', 'the e_MEDIA_STATIC child');
+
+			self::assertTrue($seen['relocated'], 'e_MEDIA_STATIC did not move the image cache under e_MEDIA, so nothing here is measured.');
+			self::assertTrue($seen['publicServed'] && $seen['publicCached'], 'The public thumbnail was not cached, so the cache under test is not working.');
+			self::assertTrue($seen['gatedServed'], 'The holder of the class was refused the restricted item.');
+			self::assertTrue($seen['gatedAnswered'], 'The holder of the class was not sent the restricted thumbnail.');
+			self::assertFalse($seen['publicCopyLeft'], 'The copy cached while the item was public stayed in the image cache under e_MEDIA, which the web server hands to anyone who names it, after the item was restricted and its thumbnail requested.');
+			self::assertSame(array(), $seen['gatedWritten'], 'A thumbnail of a class-restricted item was written to the image cache under e_MEDIA, which the web server hands to anyone who names it.');
+		}
+
+		/**
+		 * Under the shipped layout the image cache lies in e_SYSTEM_BASE, so a restricted thumbnail is still cached.
+		 */
+		public function testRestrictedThumbnailIsCachedUnderTheSystemFolder()
+		{
+			$this->restrictMediaRow('{e_IMAGE}logo.png', (string) e_UC_MEMBER);
+
+			$thm = $this->thumbnailFor(array(e_UC_MEMBER), 'e_IMAGE/logo.png');
+			$thm->setRequest(array('src' => 'e_IMAGE/logo.png', 'w' => 41));
+			$thm->setDebug(true);
+
+			self::assertTrue($thm->checkSrc(), 'The holder of the class was refused the restricted item.');
+
+			$copy = $thm->sendImage();
+
+			try
+			{
+				self::assertTrue(is_file($copy), 'A restricted thumbnail was not cached in the image cache under e_SYSTEM_BASE: '.$copy);
+			}
+			finally
+			{
+				@unlink($copy);
+			}
+		}
+
+		/**
 		 * An e_thumbnail whose caller identity is supplied rather than looked
 		 * up. The class resolves it from USERCLASS_LIST or from a session, and
 		 * a unit run has the first of those and no way to change it, so the
