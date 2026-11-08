@@ -116,6 +116,41 @@ class ecacheTest extends \Codeception\Test\Unit
 
 	}
 
+	/**
+	 * Clearing the image cache removes a thumbnail in every encoding the thumbnailer writes, under either cache layout's naming.
+	 */
+	public function testClearAllImageRemovesEveryThumbnailEncoding()
+	{
+		$names = array('thumb_ecachetest_0x0.png.cache.bin');
+
+		foreach(array('gif', 'jpg', 'jpeg', 'png', 'webp') as $ext)
+		{
+			$names[] = 'ecachetest_0x0.'.$ext;
+		}
+
+		try
+		{
+			foreach($names as $name)
+			{
+				$this->assertNotFalse(file_put_contents(e_CACHE_IMAGE.$name, 'x'));
+			}
+
+			$this->cache->clearAll('image');
+
+			foreach($names as $name)
+			{
+				$this->assertFalse(is_file(e_CACHE_IMAGE.$name), $name.' survived clearing the image cache.');
+			}
+		}
+		finally
+		{
+			foreach($names as $name)
+			{
+				@unlink(e_CACHE_IMAGE.$name);
+			}
+		}
+	}
+
 	public function testClearAllSourceDeletesWhatTheSourceCacheWroteAndNothingElse()
 	{
 		$template = self::unseenTemplate();

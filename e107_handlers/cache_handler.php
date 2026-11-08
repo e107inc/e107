@@ -432,7 +432,7 @@ class ecache {
 		if($type === 'image')
 		{
 			$path = e_CACHE_IMAGE;
-			$mask = ($mask == null) ? '.*(\.cache\.bin|\.jpg|\.jpeg|\.png|\.gif)' : $mask;
+			$mask = ($mask == null) ? '.*(\.cache\.bin|\.jpg|\.jpeg|\.png|\.gif|\.webp)' : $mask;
 		}
 
 		if($type === 'js')
