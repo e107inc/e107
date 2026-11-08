@@ -102,7 +102,7 @@ if (count($newsFeed->feedList))
 			$url = e107::url('newsfeed', 'source', $feed); // e_SELF."?show.{$feed['newsfeed_id']}
 
 			$vars['FEEDNAME'] = "<a href='".$url."'>".e107::getParser()->toHTML($feed['newsfeed_name'], false, 'TITLE,scparse_off,defs_off')."</a>";
-			$vars['FEEDDESCRIPTION'] = ((!$feed['newsfeed_description'] || $feed['newsfeed_description'] == "default") ? "&nbsp;" : $feed['newsfeed_description']);
+			$vars['FEEDDESCRIPTION'] = ((!$feed['newsfeed_description'] || $feed['newsfeed_description'] == "default") ? "&nbsp;" : htmlspecialchars($feed['newsfeed_description'], ENT_QUOTES, 'UTF-8', false));
 //			$FEEDIMAGE = $feed['newsfeed_image'];	// This needs splitting up. Not used ATM anyway, so disable for now
 			$data .= e107::getParser()->simpleParse($NEWSFEED_LIST, $vars);
 		}
