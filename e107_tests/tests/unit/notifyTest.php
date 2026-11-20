@@ -55,6 +55,76 @@ class notifyTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array one stored plugin entry each: its event id, its include, its legacy flag, the folders in e_notify_list and in plug_installed, and the callback it registers, or null
+	 */
+	public function storedPluginEntries()
+	{
+		$none = array();
+		$blank = array('_blank');
+		$callback = array('_blank_notify', 'example_event');
+
+		return array(
+			'a listed folder'                                    => array('example_event', '_blank', '0', $blank, $none, $callback),
+			'a listed legacy folder'                             => array('example_event', 'example-legacy', '1', array('example-legacy'), $none, 'notify_example_event'),
+			'an installed folder missing from the list'          => array('example_event', '_blank', '0', $none, $blank, $callback),
+			'an installed legacy folder missing from the list'   => array('example_event', '_blank', '1', $none, $blank, 'notify_example_event'),
+			'an installed folder without an e_notify.php'        => array('example_event', 'example-installed', '0', $none, array('example-installed'), null),
+			'an installed legacy folder without an e_notify.php' => array('example_event', 'example-installed', '1', $none, array('example-installed'), null),
+			'a folder neither listed nor installed'              => array('example_event', '_blank', '0', $none, $none, null),
+			'a legacy folder neither listed nor installed'       => array('example_event', '_blank', '1', $none, $none, null),
+			'a path that leads back into a listed folder'        => array('example_event', '_blank/../_blank', '0', $blank, $blank, null),
+			'a legacy path that leads back into a listed folder' => array('example_event', '_blank/../_blank', '1', $blank, $blank, null),
+			'a folder that is not a string'                      => array('example_event', $blank, '0', $blank, $blank, null),
+			'an id that names a static method'                   => array('e107::getPref', '_blank', '0', $blank, $blank, null),
+			'a legacy id that is not a plain word'               => array('example-event', 'example-legacy', '1', array('example-legacy'), $none, null),
+		);
+	}
+
+	/**
+	 * A stored plugin entry registers only under a plain-word id, for a plugin in e_notify_list or an installed plugin with an e_notify.php.
+	 * @dataProvider storedPluginEntries
+	 * @param string $id
+	 * @param string|array $include
+	 * @param string $legacy
+	 * @param string[] $listed
+	 * @param string[] $installed
+	 * @param array|string|null $callback
+	 */
+	public function testRegisterEventsAcceptsOnlyPlainIdsFromNotifyingPlugins($id, $include, $legacy, $listed, $installed, $callback)
+	{
+		$event = e107::getEvent();
+
+		$this->nt->notify_prefs['event'] = array(
+			$id => array('class' => '254', 'include' => $include, 'legacy' => $legacy),
+		);
+
+		$restore = $this->withCorePrefs(array(
+			'e_notify_list'  => array_combine($listed, $listed),
+			'plug_installed' => array_fill_keys($installed, '1.0'),
+		));
+
+		try
+		{
+			$this->nt->registerEvents();
+
+			if($callback === null)
+			{
+				$this->assertArrayNotHasKey($id, $event->functions);
+			}
+			else
+			{
+				$this->assertArrayHasKey($id, $event->functions);
+				$this->assertContains($callback, $event->functions[$id]);
+			}
+		}
+		finally
+		{
+			$restore();
+			unset($event->functions[$id], $event->includes[$id]);
+		}
+	}
+
+	/**
 	 * Each line of the user verification notice puts a value after its label, and the labels used to carry the space themselves.
 	 *
 	 * @see https://github.com/e107inc/e107/issues/6331
