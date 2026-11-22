@@ -79,10 +79,30 @@ class gallery_shortcodes extends e_shortcode
 		$plugPrefs = e107::getPlugConfig('gallery')->getPref();
 		$hook = varset($plugPrefs['pp_hook'], 'data-gal');
 
-		$text = "<a class='gallery-caption' title='" . $tp->toAttribute($this->var['media_caption']) . "' href='" . $tp->thumbUrl($this->var['media_url'], $this->attFull) . "' " . $hook . "='prettyPhoto[slide]' >";     // Erase  rel"lightbox.Gallery2"  - Write "prettyPhoto[slide]"
-		$text .= $this->var['media_caption'];
+		$caption = $this->mediaHtml('media_caption');
+
+		$text = "<a class='gallery-caption' title='" . $tp->toAttribute($this->prettyPhotoText($caption)) . "' href='" . $tp->thumbUrl($this->var['media_url'], $this->attFull) . "' " . $hook . "='prettyPhoto[slide]' >";     // Erase  rel"lightbox.Gallery2"  - Write "prettyPhoto[slide]"
+		$text .= $caption;
 		$text .= "</a>";
 		return $text;
+	}
+
+	/**
+	 * @param string $field 'media_caption' or 'media_description'
+	 * @return string that field of the image as the HTML its author saved
+	 */
+	private function mediaHtml($field)
+	{
+		return (string) e107::getParser()->toHTML($this->var[$field], false, 'TITLE,scparse_off,defs_off');
+	}
+
+	/**
+	 * @param string $html
+	 * @return string $html with each % that prettyPhoto's unescape() would decode written as %25, so the HTML it shows from a title or an alt is $html
+	 */
+	private function prettyPhotoText($html)
+	{
+		return preg_replace('/%(?=[0-9a-f]{2}|u[0-9a-f]{4})/i', '%25', $html);
 	}
 
 	function sc_gallery_description($parm = '')
@@ -130,8 +150,7 @@ class gallery_shortcodes extends e_shortcode
 		$rel = ($this->slideMode == true) ? 'prettyPhoto[pp_gal]' : 'prettyPhoto[pp_gal]';
 
 		//$att        = array('aw'=>$w, 'ah'=>$h, 'x'=>1, 'crop'=>1);
-		$caption = $tp->toAttribute($this->var['media_caption']);
-		$att = array('w' => $w, 'h' => $h, 'class' => $class, 'alt' => $caption, 'x' => 1, 'crop' => 1);
+		$att = array('w' => $w, 'h' => $h, 'class' => $class, 'alt' => $this->prettyPhotoText($this->mediaHtml('media_caption')), 'x' => 1, 'crop' => 1);
 
 
 		$srcFull = $tp->thumbUrl($this->var['media_url'], $this->attFull);
@@ -154,7 +173,7 @@ class gallery_shortcodes extends e_shortcode
 			return $tp->replaceConstants($this->var['media_url'], 'full');
 		}
 
-		$description = $tp->toAttribute($this->var['media_description']);
+		$description = $tp->toAttribute($this->prettyPhotoText($this->mediaHtml('media_description')));
 
 		$text = "<a class='" . $class . "' title='" . $description . "' href='" . $srcFull . "' " . $hook . "='" . $rel . "'>";
 		$text .= $tp->toImage($this->var['media_url'], $att);
