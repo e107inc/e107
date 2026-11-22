@@ -64,10 +64,11 @@ if (!isset($req_year)) $req_year = $cur_year;
 // --------------------------------
 $first_post = $bcSql->createQueryBuilder()
 	->select('news_id', 'news_datestamp')->from('news')
+	->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
 	->orderBy('news_datestamp')
 	->setFirstResult(0)->setMaxResults(1)
 	->fetchRow();
-$start_year = date("Y", $first_post['news_datestamp']);
+$start_year = $first_post ? date("Y", $first_post['news_datestamp']) : $cur_year;
 $end_year = $cur_year;
 	
 	
@@ -90,7 +91,8 @@ for($i = $start_year; $i <= $end_year; $i++)
 	{
 		$year_selector .= " selected='selected'";
 		$newsRows = $bcSql->createQueryBuilder()
-			->select('news_id', 'news_datestamp', 'news_class')->from('news')
+			->select('news_id', 'news_datestamp')->from('news')
+			->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
 			->where('news_datestamp', '>', $start)
 			->where('news_datestamp', '<', $end)
 			->fetchEach();
@@ -99,13 +101,10 @@ for($i = $start_year; $i <= $end_year; $i++)
 		{
 			foreach ($newsRows as $news)
 			{
-				if (check_class($news['news_class']))
+				list($xmonth, $xday) = explode(" ", date("n j", $news['news_datestamp']));
+				if (!$day_links[$xmonth][$xday]) 
 				{
-					list($xmonth, $xday) = explode(" ", date("n j", $news['news_datestamp']));
-					if (!$day_links[$xmonth][$xday]) 
-					{
-						$day_links[$xmonth][$xday] = e107::getUrl()->create('news/list/day', 'id='.formatDate($req_year, $xmonth, $xday));
-					}
+					$day_links[$xmonth][$xday] = e107::getUrl()->create('news/list/day', 'id='.formatDate($req_year, $xmonth, $xday));
 				}
 			}
 		}

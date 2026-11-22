@@ -111,14 +111,10 @@ if (USER == TRUE || ADMIN == TRUE)
 
 		if (vartrue($loginPrefs['new_news']))
 		{
-			$nobody_regexp = "(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)";
 			$newsQb = $sql->createQueryBuilder();
             $menu_data['new_news'] = $newsQb->from('news')
 				->where('news_datestamp', '>', $time)
-				->where(\e107\Userclass\Membership::current()->predicate('news_class'))
-				->whereNot(function($q) use ($nobody_regexp) {
-					$q->where($q->expr()->regexp('news_class', $nobody_regexp));
-				})
+				->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
 				->count();
 			$new_total += $menu_data['new_news'];
 		}

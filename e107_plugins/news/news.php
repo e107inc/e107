@@ -30,8 +30,6 @@ class news_front
 	private $cacheString = 'news.php_default_';
 	private $from = 0;
 	private $order = 'news_datestamp';
-	private $nobody_regexp = '';
-	private $nobodyRegexpValue = '';
 	private $ix = null;
 	private $newsUrlparms = array();
 	private $text = null;
@@ -73,8 +71,6 @@ class news_front
 			return;
 		}
 
-		$this->nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-		$this->nobodyRegexpValue = "(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)"; // same pattern, unquoted for value binding
 		$this->ix = new news;
 
 		$this->setConstants();
@@ -1269,22 +1265,6 @@ class news_front
 
 		// <-- Cache
 
-	/*	if(isset($this->pref['trackbackEnabled']) && $this->pref['trackbackEnabled'])
-		{
-			$query = "
-		    SELECT COUNT(tb.trackback_pid) AS tb_count, n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef,
-			nc.category_icon, nc.category_meta_keywords, nc.category_meta_description
-		    FROM #news AS n
-			LEFT JOIN #user AS u ON n.news_author = u.user_id
-			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-			LEFT JOIN #trackback AS tb ON tb.trackback_pid  = n.news_id
-			WHERE n.news_id=".intval($this->subAction)." AND n.news_class REGEXP '".e_CLASS_REGEXP."'
-			AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-			AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-			GROUP by n.news_id";
-		}
-		else
-		{*/
 			$viewColumns = array(
 				'n.*', 'u.user_id', 'u.user_name', 'u.user_customtitle', 'u.user_image', 'u.user_login',
 				'nc.category_id', 'nc.category_name', 'nc.category_sef', 'nc.category_icon',
@@ -1293,7 +1273,6 @@ class news_front
 
 			$qb = $this->newsBaseQuery($viewColumns);
 			$qb->where('n.news_id', (int) $this->subAction);
-	//	}
 
 
 		$news = $qb->fetchRow();
@@ -1479,32 +1458,22 @@ class news_front
 
 	/**
 	 * Build the base news query builder: the SELECT/JOINs shared by every news
-	 * listing, with the common visibility predicates (class, "nobody" class,
-	 * start/end window) already applied. Every value is bound; identifiers are
-	 * static. Callers add their specific filters, ORDER BY and LIMIT.
+	 * listing, with {@see e_news_item::visibleTo()} for the visitor already
+	 * applied. Every value is bound; identifiers are static. Callers add their
+	 * specific filters, ORDER BY and LIMIT.
 	 *
 	 * @param array $columns SELECT column list (qualified, e.g. 'n.*', 'u.user_id').
 	 * @return QueryBuilder
 	 */
 	private function newsBaseQuery($columns)
 	{
-		$now = time();
 		$qb  = e107::getDb()->createQueryBuilder();
 
 		$qb->select($columns)
 			->from('news', 'n')
 			->leftJoin('user', 'u', $qb->expr()->compareColumns('n.news_author', 'u.user_id'))
 			->leftJoin('news_category', 'nc', $qb->expr()->compareColumns('n.news_category', 'nc.category_id'))
-			->where(\e107\Userclass\Membership::current()->predicate('n.news_class'))
-			->whereNot(function (QueryBuilder $q)
-			{
-				$q->where($q->expr()->regexp('n.news_class', $this->nobodyRegexpValue));
-			})
-			->where($qb->expr()->lt('n.news_start', $now))
-			->where(function (QueryBuilder $q) use ($now)
-			{
-				$q->where('n.news_end', 0)->orWhere($q->expr()->gt('n.news_end', $now));
-			});
+			->where(e_news_item::visibleTo(\e107\Userclass\Membership::current()));
 
 		return $qb;
 	}
@@ -1610,24 +1579,8 @@ class news_front
 
 			case "item" :
 				$news_total = 1;
-			/*	if(isset($this->pref['trackbackEnabled']) && $this->pref['trackbackEnabled'])
-				{
-					$query = "
-			    SELECT COUNT(tb.trackback_pid) AS tb_count, n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef,
-				nc.category_icon, nc.category_meta_keywords, nc.category_meta_description, nc.category_template
-				FROM #news AS n
-				LEFT JOIN #user AS u ON n.news_author = u.user_id
-				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				LEFT JOIN #trackback AS tb ON tb.trackback_pid  = n.news_id
-				WHERE n.news_id=".$this->subAction." AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-				GROUP by n.news_id";
-				}
-				else
-				{*/
 					$qb = $this->newsBaseQuery($defaultColumns);
 					$qb->where('n.news_id', (int) $this->subAction);
-		//		}
 
 				$noNewsMessage = LAN_NEWS_83;
 				break;
@@ -1687,7 +1640,6 @@ class news_front
 			default :
 				//$action = '';
 				$this->cacheString = 'news.php_default_';		// Make sure its sensible
-				//	$news_total = $sql->db_Count("news", "(*)", "WHERE news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") AND news_start < ".time()." AND (news_end=0 || news_end>".time().") AND news_render_type<2" );
 
 				if(!isset($this->pref['newsposts_archive']))
 				{
@@ -1696,30 +1648,10 @@ class news_front
 				$interval = $this->pref['newsposts']-$this->pref['newsposts_archive'];		// Number of 'full' posts to show
 
 				// Get number of news item to show
-			/*	if(isset($this->pref['trackbackEnabled']) && $this->pref['trackbackEnabled']) {
-					$query = "
-				SELECT SQL_CALC_FOUND_ROWS COUNT(tb.trackback_pid) AS tb_count, n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image,  nc.category_id,
-				nc.category_name, nc.category_sef, nc.category_icon, nc.category_meta_keywords, nc.category_meta_description, nc.category_template, 
-				COUNT(*) AS tbcount
-				FROM #news AS n
-				LEFT JOIN #user AS u ON n.news_author = u.user_id
-				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				LEFT JOIN #trackback AS tb ON tb.trackback_pid  = n.news_id
-				WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-				AND (FIND_IN_SET('0', n.news_render_type) OR FIND_IN_SET(1, n.news_render_type))
-				GROUP by n.news_id
-				ORDER BY news_sticky DESC, ".$this->order." DESC LIMIT ".intval($this->from).",".ITEMVIEW;
-				}
-				else
-				{*/
 					$qb = $this->getQuery();
 
 					$countQb = $this->newsBaseQuery(array('n.news_id'));
 					$countQb->where($this->newsRenderTypePredicate($countQb));
-
-
-			//	}
 
 				$noNewsMessage = LAN_NEWS_83;
 		}	// END - switch($action)

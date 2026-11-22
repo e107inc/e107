@@ -113,7 +113,7 @@ if(false === $cached)
 	
 	$newsRows = $sql->createQueryBuilder()
 		->select('news_id', 'news_datestamp')->from('news')
-		->where(\e107\Userclass\Membership::current()->predicate('news_class'))
+		->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
 		->where(function($q)
 		{
 			$q->where($q->expr()->findInSet('news_render_type', '0'))

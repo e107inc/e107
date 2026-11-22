@@ -64,20 +64,12 @@ if(!class_exists('tagcloud_menu'))
 				return $text;
 			}
 
-			$nobody_regexp = '(^|,)(' . str_replace(",", "|", e_UC_NOBODY) . ')(,|$)';
 			$wordCount = 0;
 
-			$now = time();
 			$qb = $sql->createQueryBuilder();
 			$result = $qb->select('news_id', 'news_meta_keywords')->from('news')
 				->where('news_meta_keywords', '!=', '')
-				->where(\e107\Userclass\Membership::current()->predicate('news_class'))
-				->where($qb->expr()->not($qb->expr()->regexp('news_class', $nobody_regexp)))
-				->where('news_start', '<', $now)
-				->where($qb->expr()->anyOf(
-					$qb->expr()->eq('news_end', 0),
-					$qb->expr()->gt('news_end', $now)
-				))
+				->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
 				->fetchAll();
 
 			if ($result)

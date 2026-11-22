@@ -731,16 +731,9 @@ class comment
 		switch ($this->getTable(is_numeric($type) ? (int) $type : $type))
 		{
 			case 'news':
-				$now = time();
 				return (bool) $qb->select('news_id')->from('news')
 					->where('news_id', $id)
-					->where($visitor->predicate('news_class'))
-					->where($qb->expr()->not($qb->expr()->regexp('news_class', e_NOBODY_REGEXP)))
-					->where('news_start', '<', $now)
-					->where($qb->expr()->anyOf(
-						$qb->expr()->eq('news_end', 0),
-						$qb->expr()->gt('news_end', $now)
-					))
+					->where(e_news_item::visibleTo($visitor, ''))
 					->where('news_allow_comments', 0)
 					->fetchRow();
 
@@ -1821,17 +1814,10 @@ class comment
 					switch ($row['comment_type'])
 					{
 						case '0': // news
-							$now = time();
 							$nqb = $sql2->createQueryBuilder();
 							$row2 = $nqb->select('*')->from('news')
 								->where('news_id', $row['comment_item_id'])
-								->where(\e107\Userclass\Membership::current()->predicate('news_class'))
-								->where($nqb->expr()->not($nqb->expr()->regexp('news_class', e_NOBODY_REGEXP)))
-								->where('news_start', '<', $now)
-								->where($nqb->expr()->anyOf(
-									$nqb->expr()->eq('news_end', 0),
-									$nqb->expr()->gt('news_end', $now)
-								))
+								->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
 								->where('news_allow_comments', 0)
 								->fetchRow();
 							if ($row2)

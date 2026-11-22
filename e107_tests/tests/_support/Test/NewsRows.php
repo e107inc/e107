@@ -24,16 +24,7 @@ trait NewsRows
 	 */
 	protected function haveNewsItem($title, array $columns = array())
 	{
-		$id = \e107::getDb()->createQueryBuilder()->insert('news')->insertGetId(array_merge(array(
-			'news_title'       => $title,
-			'news_body'        => 'body',
-			'news_class'       => '0',
-			'news_author'      => 1,
-			'news_datestamp'   => time() - 60,
-			'news_start'       => 0,
-			'news_end'         => 0,
-			'news_render_type' => '0',
-		), $columns));
+		$id = \e107::getDb()->createQueryBuilder()->insert('news')->insertGetId(Rows::publishedNews($title, $columns));
 
 		$this->assertNotEmpty($id, 'could not plant the news item this test needs');
 		$this->newsRows[] = (int) $id;

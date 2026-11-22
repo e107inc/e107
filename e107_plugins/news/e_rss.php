@@ -85,19 +85,14 @@ class news_rss // plugin-folder + '_rss'
 		$this->showImages           = vartrue($pref['rss_shownewsimage'],false);
 		$this->summaryDescription   =  vartrue($pref['rss_summarydiz'],false);
 
-		$nobody_regexp  = "(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)";
 		$limit          = (int) vartrue($parms['limit'],10);
-		$now            = time();
 
 		$qb = e107::getDb()->createQueryBuilder();
 		$qb->select('n.*', 'u.user_id', 'u.user_name', 'u.user_email', 'u.user_customtitle', 'nc.category_name', 'nc.category_sef', 'nc.category_icon')
 			->from('news', 'n')
 			->leftJoin('user', 'u', $qb->expr()->compareColumns('n.news_author', 'u.user_id'))
 			->leftJoin('news_category', 'nc', $qb->expr()->compareColumns('n.news_category', 'nc.category_id'))
-			->where(\e107\Userclass\Membership::current()->predicate('n.news_class'))
-			->where($qb->expr()->not($qb->expr()->regexp('n.news_class', $nobody_regexp)))
-			->where('n.news_start', '<', $now)
-			->where($qb->expr()->anyOf($qb->expr()->eq('n.news_end', 0), $qb->expr()->gt('n.news_end', $now)));
+			->where(e_news_item::visibleTo(\e107\Userclass\Membership::current()));
 
 		if(empty($pref['rss_othernews']))
 		{

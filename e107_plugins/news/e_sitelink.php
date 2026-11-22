@@ -65,8 +65,6 @@ class news_sitelink // include plugin-folder in the name.
 		$sql = e107::getDb();
 		$sublinks = array();
 
-//		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-
 		if($type == null)
 		{
 			$type = 'short';

@@ -232,11 +232,16 @@
 			{
 				$id = ($tmp[0] == "reply" ? $tmp[3] : $tmp[2]);
 				$news = $sql->createQueryBuilder()
-					->select('news_title', 'news_class')->from('news')
-					->where('news_id', (int) $id)->fetchRow();
-				$online_location_page = ($tmp[0] == "reply" ? COMMENT . ": " . ONLINE_EL12 . " > " . $news['news_title'] : COMMENT . ": " . $news['news_title']);
+					->select('news_title')->from('news')
+					->where('news_id', (int) $id)
+					->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
+					->fetchRow();
 				$online_location = "comment.php?comment.news.$id";
-				if(!check_class($news['news_class']))
+				if($news)
+				{
+					$online_location_page = ($tmp[0] == "reply" ? COMMENT . ": " . ONLINE_EL12 . " > " . $news['news_title'] : COMMENT . ": " . $news['news_title']);
+				}
+				else
 				{
 					$class_check = false;
 					$online_location_page = COMMENT . ": \"" . CLASSRESTRICTED . "\"";

@@ -151,6 +151,40 @@ final class Rows
 	}
 
 	/**
+	 * @param string $title how the test finds the item again
+	 * @param array $columns news columns that differ from a published item everybody can read
+	 * @return array an e107_news row
+	 */
+	public static function publishedNews($title, array $columns = array())
+	{
+		return self::news(array_merge(array(
+			'news_title'     => $title,
+			'news_body'      => 'body',
+			'news_class'     => '0',
+			'news_author'    => 1,
+			'news_datestamp' => time() - 60,
+		), $columns));
+	}
+
+	/**
+	 * @param array $columns the columns this menu placement is about
+	 * @return array an e107_menus row, every other column empty or at its default
+	 */
+	public static function menu(array $columns)
+	{
+		return array_merge(array(
+			'menu_name'     => '',
+			'menu_location' => 0,
+			'menu_order'    => 0,
+			'menu_class'    => '0',
+			'menu_pages'    => '',
+			'menu_path'     => '',
+			'menu_layout'   => '',
+			'menu_parms'    => '',
+		), $columns);
+	}
+
+	/**
 	 * @param array $columns the columns this page is about
 	 * @return array an e107_page row, every other column empty or at its default
 	 */

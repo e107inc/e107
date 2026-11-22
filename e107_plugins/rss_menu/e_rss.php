@@ -185,12 +185,7 @@ class rss_menu_rss
 		switch($name)
 		{
 			case 'news':
-				$this->whereClassPermits($qb, $visitor, 'p.news_class');
-				$qb->where('p.news_start', '<', $now)
-					->where($qb->expr()->anyOf(
-						$qb->expr()->eq('p.news_end', 0),
-						$qb->expr()->gt('p.news_end', $now)
-					))
+				$qb->where(e_news_item::visibleTo($visitor, 'p'))
 					->where('p.news_allow_comments', 0);
 				break;
 
