@@ -62,6 +62,17 @@ class gallery_shortcodes extends e_shortcode
 
 
 
+	/**
+	 * @return string the pp_hook pref when it is an attribute name, data-gal otherwise
+	 */
+	private function prettyPhotoHook()
+	{
+		$prefs = e107::getPlugConfig('gallery')->getPref();
+		$hook = varset($prefs['pp_hook'], 'data-gal');
+
+		return (is_string($hook) && preg_match('/^[a-z_:][a-z0-9_:.-]*$/i', $hook)) ? $hook : 'data-gal';
+	}
+
 	function sc_gallery_caption($parm = '')
 	{
 		$tp = e107::getParser();
@@ -76,8 +87,7 @@ class gallery_shortcodes extends e_shortcode
 		// Load prettyPhoto settings and files.
 		gallery_load_prettyphoto();
 
-		$plugPrefs = e107::getPlugConfig('gallery')->getPref();
-		$hook = varset($plugPrefs['pp_hook'], 'data-gal');
+		$hook = $this->prettyPhotoHook();
 
 		$caption = $this->mediaHtml('media_caption');
 
@@ -137,8 +147,7 @@ class gallery_shortcodes extends e_shortcode
 		// Load prettyPhoto settings and files.
 		gallery_load_prettyphoto();
 		
-		$plugPrefs = e107::getPlugConfig('gallery')->getPref();
-		$hook = varset($plugPrefs['pp_hook'], 'data-gal');
+		$hook = $this->prettyPhotoHook();
 
 		$tp = e107::getParser();
 		$parms = eHelper::scParams($parm);
