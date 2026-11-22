@@ -42,18 +42,24 @@ class news_featurebox // include plugin-folder in the name.
 		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
 		$query = "SELECT * FROM #news WHERE news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") AND FIND_IN_SET(5,news_render_type) ORDER BY news_datestamp DESC LIMIT 10";
 		
+		$news = e107::getScBatch('news');
+		$shown = $news->getScVar('news_item');
+
 		if($sql->gen($query))
 		{		
 			while($row = $sql->fetch())
 			{
+				$news->setScVar('news_item', $row);
+				$image = $news->handleMultiple(array());
 				$fbox[] = array(
 					'title'			=> $row['news_title'],
 					'url'			=> '{e_BASE}news.php?extend.'.$row['news_id'],
 					'body'			=> $row['news_summary'],
-					'image'			=> $row['news_image'],
+					'image'			=> varset($image['file']),
 					'class'			=> $row['news_class']
 				);
 			}
+			$news->setScVar('news_item', $shown);
 			
 			return $fbox;
 	    };
