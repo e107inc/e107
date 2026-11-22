@@ -297,7 +297,7 @@ class rss_form_ui extends e_admin_form_ui
 
 				$link = e107::url('rss_menu', 'rss', array('rss_type' => $type, 'rss_url' => $curVal, 'rss_topicid' => $topic));
 
-				return "<a href='" . $link . "'>" . $curVal . "</a>";
+				return "<a href='" . $link . "'>" . $this->storedTextAsHtml($curVal) . "</a>";
 				break;
 
 			case 'write': // Edit Page
