@@ -61,4 +61,5 @@ return [
     'LAN_SOCIAL_ADMIN_08' => "Note: In most cases, you will need to obtain an application ID and secret key from social login providers.nIf a provider's name is a link, that link should take you to the login application configuration documentation.nnYou may test your configuration with the following URL after enabling the [b]Test Page[/b] option:",
     'LAN_SOCIAL_ADMIN_09' => "Your callback URL is:",
     'LAN_SOCIAL_ADMIN_51' => "Social Login System",
+    'LAN_SOCIAL_ADMIN_MAIN_ADMIN_SETS_SERVER' => "Only a main administrator can change this, because it decides which server says who a visitor is.",
 ];
