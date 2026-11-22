@@ -13,6 +13,8 @@
 class e_formLinkColumnTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\HtmlAttributes;
+
 	/**
 	 * @return array values a browser runs as script when the link is followed
 	 */
@@ -57,6 +59,36 @@ class e_formLinkColumnTest extends \Codeception\Test\Unit
 	public function testAFileColumnLinksToAFileWhoseStoredNameHoldsAnEntity()
 	{
 		self::assertSame('<a href="https://e107.org/a&amp;b.zip" title="Direct link to a&amp;b.zip" rel="external">a&amp;b.zip</a>', $this->column('file', 'https://e107.org/a&amp;b.zip'));
+	}
+
+	public function testAFileColumnPrintsAPlainNameAsBefore()
+	{
+		self::assertSame('<a href="https://e107.org/files/report_v2-final.pdf" title="Direct link to report_v2-final.pdf" rel="external">report_v2-final.pdf</a>', $this->column('file', 'https://e107.org/files/report_v2-final.pdf'));
+	}
+
+	/**
+	 * @return array stored values whose name, after the last slash, holds markup
+	 */
+	public function namesHoldingMarkup()
+	{
+		return array(
+			'an element'                 => array('{e_MEDIA_FILE}a/<img src=x onerror=alert(1)>.zip'),
+			'a quote'                    => array('{e_MEDIA_FILE}a/x" onmouseover="alert(1).zip'),
+			'the rest of a kept comment' => array('<!-- a/<svg onload=alert(1)> -->'),
+		);
+	}
+
+	/**
+	 * @dataProvider namesHoldingMarkup
+	 * @param string $stored
+	 */
+	public function testAFileColumnPrintsItsNameAsText($stored)
+	{
+		$column = $this->column('file', $stored);
+
+		self::assertSame(array(), $this->handlerAttributes($column), $column);
+		self::assertSame(array(basename($stored)), $this->attributesOf($column, '//a/text()'), $column);
+		self::assertSame(array('Direct link to '.basename($stored)), $this->attributesOf($column, '//a/@title'), $column);
 	}
 
 	/**
