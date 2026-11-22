@@ -55,6 +55,21 @@ class DownloadSettingsSaveCest
 		$I->seeInField('input[name=recent_download_days]', $days);
 	}
 
+	public function theDownloadsPagesLeaveTheCoreUploadSettingsAlone(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('upload_enabled', 0);
+		$I->haveSitePrefUntilAfter('upload_class', 255);
+		$I->haveSitePrefUntilAfter('upload_maxfilesize', '2M');
+
+		$this->saveAsADownloadsAdministrator($I, array(
+			'updateuploadoptions' => 1, 'upload_enabled' => 1, 'upload_class' => 0, 'upload_maxfilesize' => '9M',
+		));
+
+		$I->assertSame('0', $I->haveSitePref('upload_enabled', 0));
+		$I->assertSame('255', $I->haveSitePref('upload_class', 255));
+		$I->assertSame('2M', $I->haveSitePref('upload_maxfilesize', '2M'));
+	}
+
 	/**
 	 * @param AcceptanceTester $I
 	 * @param array $changes the settings to post differently
