@@ -203,15 +203,16 @@ class newsletter_mailout
 			while ($row = $sql->fetch())
 			{
 				$checked = (isset($selects[$row['newsletter_id']])) ? " checked='checked'" : '';
+				$caption = e107::getParser()->attributeValue($row['newsletter_title']);
 				
 				if ($allow_edit)
 				{
-					$var[$c]['caption'] = $row['newsletter_title'];
+					$var[$c]['caption'] = $caption;
 					$var[$c]['html'] = $frm->checkbox('nl_category_sel[]',$row['newsletter_id'] ,$checked);
 				}
 				elseif($checked)
 				{
-					$var[$c]['caption'] = $row['newsletter_title'];
+					$var[$c]['caption'] = $caption;
 					$var[$c]['html'] = LAN_YES;
 				}
 				$c++;
