@@ -178,6 +178,8 @@ require_once("includes/social_login_config.php");
 
 class social_ui extends e_admin_ui
 {
+		/** Provider options that choose which server, or which realm or site of a server, says who a visitor is: only a main administrator may set them. */
+		const SERVER_OPTIONS = array('url', 'realm', 'domain', 'authorization_server', 'tenant', 'site', 'openid_identifier');
 
 		protected $pluginTitle		= LAN_PLUGIN_SOCIAL_NAME;
 		protected $pluginName		= 'social';
@@ -255,7 +257,7 @@ class social_ui extends e_admin_ui
 				{
 					if($this->isSupportedProvider($provider_name))
 					{
-						$this->social_login_config_manager->setProviderConfig($provider_name, $raw_updated_social_login);
+						$this->saveProviderSettings($provider_name, $raw_updated_social_login);
 					}
 				}
 
@@ -629,6 +631,57 @@ class social_ui extends e_admin_ui
 		return $text;
 	}
 
+	/**
+	 * Stores a provider's posted settings, with each server option as stored unless a main administrator posted them.
+	 *
+	 * A post that empties the provider's other settings removes it, unless server options were all it held.
+	 *
+	 * @param string $providerName
+	 * @param mixed  $posted
+	 * @return void
+	 */
+	private function saveProviderSettings($providerName, $posted)
+	{
+		$manager = $this->social_login_config_manager;
+
+		if(e107::getUser()->isMainAdmin())
+		{
+			$manager->setProviderConfig($providerName, $posted);
+			return;
+		}
+
+		$serverOptions = array_flip(self::SERVER_OPTIONS);
+		$stored = (array) $manager->getProviderConfig($providerName);
+		$storedServers = array_intersect_key($stored, $serverOptions);
+		$posted = is_array($posted) ? array_diff_key($posted, $serverOptions) : array();
+
+		$manager->setProviderConfig($providerName, $posted);
+
+		if($manager->getProviderConfig($providerName) !== null || !array_diff_key($stored, $serverOptions))
+		{
+			$manager->setProviderConfig($providerName, $posted + $storedServers);
+		}
+	}
+
+	/**
+	 * A provider option's field options and help text, made read-only with a line saying why where the signed-in administrator may not change the option.
+	 *
+	 * @param string $fieldSlash
+	 * @param array  $frm_options
+	 * @param string $description
+	 * @return array the field options, then the help text
+	 */
+	private function serverOptionField($fieldSlash, array $frm_options, $description)
+	{
+		if(in_array($fieldSlash, self::SERVER_OPTIONS, true) && !e107::getUser()->isMainAdmin())
+		{
+			$frm_options['readonly'] = 1;
+			$description .= ' '.defset('LAN_SOCIAL_ADMIN_MAIN_ADMIN_SETS_SERVER', 'Only a main administrator can change this, because it decides which server says who a visitor is.');
+		}
+
+		return array($frm_options, $description);
+	}
+
 	private function getLabel($fieldSlash)
 	{
 			$labels = array(
@@ -686,6 +739,8 @@ class social_ui extends e_admin_ui
 				'placeholder' => $placeholder,
 			];
 
+			list($frm_options, $description) = $this->serverOptionField($fieldSlash, $frm_options, $description);
+
 			$text .= "<tr><td>".$this->getLabel($fieldSlash)."</td><td>";
 			$text .= $frm->text("social_login[$provider_name][$field]", $placeholder, 256, $frm_options);
 			$text .= "<div class='smalltext field-help'>$description</div>";
@@ -734,6 +789,8 @@ class social_ui extends e_admin_ui
 			{
 				$frm_options['readonly'] = 1; ;
 			}
+
+			list($frm_options, $description) = $this->serverOptionField($fieldSlash, $frm_options, $description);
 
 			$text .= "<tr><td class='col-label'>".$this->getLabel($fieldSlash)."</td>";
 			$text .= "<td>".$frm->text("social_login[$provider_name][$field]",	$slcm->getProviderConfig($provider_name, $fieldSlash),	256, $frm_options).

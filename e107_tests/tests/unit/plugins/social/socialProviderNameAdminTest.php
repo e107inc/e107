@@ -11,6 +11,7 @@
  * @group plugins
  *
  * Provider names in the social plugin's login configuration: which names the save the login forms share keeps, and how the admin pages and the update print the names a site holds, including names no provider has.
+ * Also which of a provider's server options an administrator other than a main administrator may change.
  */
 class socialProviderNameAdminTest extends \Codeception\Test\Unit
 {
@@ -21,6 +22,9 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 
 	/** What the add form posts for Facebook. */
 	const FACEBOOK_POST = array('enabled' => '1', 'keys' => array('id' => '1234567890123456', 'secret' => 'a-secret'));
+
+	/** The main administrator's row, read as an administrator who is not a main administrator. */
+	const SOCIAL_ADMIN = array('user_perms' => 'P');
 
 	protected function _after()
 	{
@@ -148,6 +152,126 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * Each provider option that chooses the server, or the realm or site of a server, that says who a visitor is, with the provider it belongs to.
+	 *
+	 * @return array[]
+	 */
+	public function serverOptions()
+	{
+		return array(
+			'Mastodon url'                   => array('Mastodon', 'Mastodon-OAuth2', 'url'),
+			'Keycloak url'                   => array('Keycloak', 'Keycloak-OAuth2', 'url'),
+			'Keycloak realm'                 => array('Keycloak', 'Keycloak-OAuth2', 'realm'),
+			'OktaOIDC domain'                => array('OktaOIDC', 'OktaOIDC-OAuth2', 'domain'),
+			'OktaOIDC authorization_server'  => array('OktaOIDC', 'OktaOIDC-OAuth2', 'authorization_server'),
+			'MicrosoftGraph tenant'          => array('MicrosoftGraph', 'MicrosoftGraph-OAuth2', 'tenant'),
+			'StackExchange site'             => array('StackExchange', 'StackExchange-OAuth2', 'site'),
+			'Steam openid_identifier'        => array('Steam', 'Steam-OpenID', 'openid_identifier'),
+		);
+	}
+
+	/**
+	 * @dataProvider serverOptions
+	 * @param string $provider
+	 * @param string $stored
+	 * @param string $option
+	 */
+	public function testAnotherAdministratorsSaveKeepsAStoredServerOption($provider, $stored, $option)
+	{
+		$login = array($stored => array('enabled' => '1', $option => 'https://before.example.invalid'));
+		$after = $this->save(array($provider => array('enabled' => '1', $option => 'https://after.example.invalid')), $login, self::SOCIAL_ADMIN);
+
+		self::assertSame('https://before.example.invalid', $after[$stored][$option], 'Only a main administrator may change '.$provider."'s ".$option);
+	}
+
+	/**
+	 * @dataProvider serverOptions
+	 * @param string $provider
+	 * @param string $stored
+	 * @param string $option
+	 */
+	public function testAnotherAdministratorCannotSetAServerOption($provider, $stored, $option)
+	{
+		$after = $this->save(array($provider => array('enabled' => '1', $option => 'https://after.example.invalid')), array(), self::SOCIAL_ADMIN);
+
+		self::assertArrayNotHasKey($option, $after[$stored], 'Only a main administrator may set '.$provider."'s ".$option);
+	}
+
+	/**
+	 * @dataProvider serverOptions
+	 * @param string $provider
+	 * @param string $stored
+	 * @param string $option
+	 */
+	public function testTheMainAdministratorChangesAServerOption($provider, $stored, $option)
+	{
+		$login = array($stored => array('enabled' => '1', $option => 'https://before.example.invalid'));
+		$after = $this->save(array($provider => array('enabled' => '1', $option => 'https://after.example.invalid')), $login);
+
+		self::assertSame('https://after.example.invalid', $after[$stored][$option]);
+	}
+
+	public function testAnotherAdministratorStillChangesTheRestOfAProvider()
+	{
+		$login = array('Mastodon-OAuth2' => array('enabled' => '1', 'url' => 'https://before.example.invalid', 'keys' => array('id' => 'before')));
+		$after = $this->save(array('Mastodon' => array('enabled' => '1', 'keys' => array('id' => 'after'))), $login, self::SOCIAL_ADMIN);
+
+		self::assertSame(array('enabled' => '1', 'keys' => array('id' => 'after'), 'url' => 'https://before.example.invalid'), $after['Mastodon-OAuth2']);
+	}
+
+	public function testAnotherAdministratorStillRemovesAProviderWithAStoredServerOption()
+	{
+		$login = array(
+			'Facebook-OAuth2' => self::FACEBOOK_POST,
+			'Mastodon-OAuth2' => array('enabled' => '1', 'url' => 'https://before.example.invalid', 'keys' => array('id' => 'before')),
+		);
+		$after = $this->save(array('Mastodon' => array('enabled' => '0', 'url' => 'https://before.example.invalid', 'keys' => array('id' => ''))), $login, self::SOCIAL_ADMIN);
+
+		self::assertSame(array('Facebook-OAuth2' => self::FACEBOOK_POST), $after);
+	}
+
+	public function testAnotherAdministratorsSaveKeepsADisabledProviderHoldingOnlyAServerOption()
+	{
+		$login = array(
+			'Facebook-OAuth2' => self::FACEBOOK_POST,
+			'Steam-OpenID'    => array('openid_identifier' => 'http://steamcommunity.com/openid'),
+		);
+		$after = $this->save(array('Steam' => array('enabled' => '0', 'openid_identifier' => 'http://steamcommunity.com/openid', 'keys' => array('secret' => ''))), $login, self::SOCIAL_ADMIN);
+
+		self::assertSame($login, $after);
+	}
+
+	public function testTheConfigurePageShowsAnotherAdministratorAServerOptionItCannotChange()
+	{
+		$login = array('Mastodon-OAuth2' => array('enabled' => '1', 'url' => 'https://before.example.invalid'));
+
+		self::assertSame(array('readonly'), $this->serverFieldFlags($this->page('action=configure', $login, '', self::SOCIAL_ADMIN)));
+		self::assertSame(array(), $this->serverFieldFlags($this->page('action=configure', $login)));
+	}
+
+	public function testTheAddFormShowsAnotherAdministratorAServerOptionItCannotSet()
+	{
+		self::assertSame(array('readonly'), $this->serverFieldFlags($this->page('action=modify&id=Mastodon', array(), '', self::SOCIAL_ADMIN)));
+		self::assertSame(array(), $this->serverFieldFlags($this->page('action=modify&id=Mastodon', array())));
+	}
+
+	/**
+	 * @param string $page
+	 * @return string[] readonly and disabled, as far as Mastodon's url field carries them
+	 */
+	private function serverFieldFlags($page)
+	{
+		$fields = $this->query($page, '//input[@name="social_login[Mastodon][url]"]');
+
+		self::assertSame(1, $fields->length, "The page did not print one url field for Mastodon:\n".$page);
+
+		return array_values(array_filter(array('readonly', 'disabled'), function ($flag) use ($fields)
+		{
+			return $fields->item(0)->hasAttribute($flag);
+		}));
+	}
+
+	/**
 	 * @param string $page
 	 * @return string the label a page prints for Facebook, linked to the documentation Hybridauth names for it
 	 */
@@ -165,13 +289,14 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	 * @param string $query the page's query string less its mode
 	 * @param array  $login what the social_login preference holds, by stored provider name
 	 * @param string $php   more for the child to run before the page
+	 * @param array  $as    columns of the main admin's row to read differently, so that e107::getUser() is an administrator who is not a main administrator
 	 * @return string everything the page wrote
 	 */
-	private function page($query, array $login, $php = '')
+	private function page($query, array $login, $php = '', array $as = array())
 	{
 		putenv('QUERY_STRING=mode=main&'.$query);
 
-		$seed = "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
+		$seed = "e107::getUser()->setData(array_merge(e107::getDb()->retrieve('user', '*', 'user_id = 1'), ".var_export($as, true).")); ";
 		$seed .= "e107::getConfig()->set('social_login', ".var_export($login, true)."); ";
 		$seed .= "register_shutdown_function(function() { \$docs = (new ReflectionClass('Hybridauth\\\\Provider\\\\Facebook'))->getDefaultProperties(); ";
 		$seed .= "echo \"\\nFACTS:\".json_encode(array('title' => LAN_SOCIAL_ADMIN_10, 'href' => \$docs['apiDocumentation'])).\"\\n\"; }); ";
@@ -184,19 +309,20 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Posts to the save the login forms share, as the add form does and as the main admin, with the social login configuration held in memory and the save itself refused, so nothing is written.
+	 * Posts to the save the login forms share, as the add form does and as the main admin unless $as says otherwise, with the social login configuration held in memory and the save itself refused, so nothing is written.
 	 *
 	 * @param array $posted what the form posts as social_login, by provider name
 	 * @param array $login  what the social_login preference holds before the save, by stored provider name
+	 * @param array $as     as for {@see socialProviderNameAdminTest::page()}
 	 * @return array what the social_login preference holds once the save has run
 	 */
-	private function save(array $posted, array $login)
+	private function save(array $posted, array $login, array $as = array())
 	{
 		$php = "\$_POST = ".var_export(array('save_social_logins' => '1', 'social_login' => $posted), true)."; ";
 		$php .= "e107::getConfig()->addValidationError('forced by socialProviderNameAdminTest'); ";
 		$php .= "register_shutdown_function(function() { echo \"\\nSTORED:\".json_encode(e107::getConfig()->get('social_login')).\"\\n\"; }); ";
 
-		$page = $this->page('action=add', $login, $php);
+		$page = $this->page('action=add', $login, $php, $as);
 
 		self::assertSame(1, preg_match('/^STORED:(.*)$/m', $page, $match), "The save did not report what it kept:\n".$page);
 
