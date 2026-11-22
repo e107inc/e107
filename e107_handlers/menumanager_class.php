@@ -1067,8 +1067,9 @@ class e_menuManager
 		$tp = e107::getParser();
 
 		$id = intval($_POST['menu_id']);
+		$path = (string) $sql->createQueryBuilder()->select('menu_path')->from('menus')->where('menu_id', $id)->fetchOne();
 
-		if(isset($_POST['menu_parms'])) // generic params
+		if(isset($_POST['menu_parms']) && !file_exists(e_PLUGIN.$path.'e_menu.php')) // generic params
 		{
 			$parms = $tp->filter($_POST['menu_parms']);
 			$parms = strip_tags($parms);

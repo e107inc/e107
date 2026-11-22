@@ -103,7 +103,7 @@ $end = $template['end']; ;
 
 e107::plugLan('news');
 
-$caption = !empty($parm['caption'][e_LANGUAGE]) ? $parm['caption'][e_LANGUAGE] : LAN_NEWSARCHIVE_MENU_TITLE;
+$caption = !empty($parm['caption'][e_LANGUAGE]) ? e107::getParser()->toHTML($parm['caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off') : LAN_NEWSARCHIVE_MENU_TITLE;
 
 e107::getRender()->tablerender($caption, $start.$text.$end, 'news-archive-menu');
 

@@ -17,7 +17,7 @@ if($text === '')
 	return;
 }
 
-$caption = isset($parm['caption'][e_LANGUAGE]) ? $parm['caption'][e_LANGUAGE] : LAN_PLUGIN_NAVIGATION_NAME;
+$caption = isset($parm['caption'][e_LANGUAGE]) ? e107::getParser()->toHTML($parm['caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off') : LAN_PLUGIN_NAVIGATION_NAME;
 
 e107::getRender()->tablerender($caption, $text);
                             

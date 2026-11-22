@@ -535,7 +535,7 @@ class news {
 
 			if(isset($parms['caption'][e_LANGUAGE]))
 			{
-				$parms['caption'] = $parms['caption'][e_LANGUAGE];
+				$parms['caption'] = e107::getParser()->toHTML($parms['caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off');
 			}
 
 			if(!empty($parms['caption']) && is_string($parms['caption']) && defined($parms['caption']))
@@ -1063,7 +1063,7 @@ class e_news_tree extends e_front_tree_model
 
 				if(!empty($parms['caption'][e_LANGUAGE]))
 				{
-					$caption = $parms['caption'][e_LANGUAGE];
+					$caption = e107::getParser()->toHTML($parms['caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off');
 				}
 
 				$mod = true === $tablerender ? 'news_latest_menu' : $tablerender;
@@ -1314,7 +1314,7 @@ class e_news_category_tree extends e_front_tree_model
 
 				if(!empty($parms['caption'][e_LANGUAGE]))
 				{
-					$caption = $parms['caption'][e_LANGUAGE];
+					$caption = e107::getParser()->toHTML($parms['caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off');
 				}
 
 				$mod = true === $tablerender ? 'news_categories_menu' : $tablerender;
