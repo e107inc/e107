@@ -1194,6 +1194,8 @@ $columnInfo = array(
 				$temp[$expected_param] = $_POST[$expected_param];
 			}
 
+			$temp['download_denied'] = $tp->toDB($temp['download_denied']);
+
 			$temp['download_subsub'] = $_POST['download_subsub'] ? '1' : '0';
 			$temp['download_incinfo'] = $_POST['download_incinfo'] ? '1' : '0';
 
