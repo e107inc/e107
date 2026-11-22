@@ -88,8 +88,8 @@ class download_shortcodes extends e_shortcode
 		{
 			case 'mirror':
 				$breadcrumb[] = array('text' => LAN_PLUGIN_DOWNLOAD_NAME, 'url' => e107::url('download', 'index'));
-				$breadcrumb[] = array('text' => $this->var['download_category_name'], 'url' => e107::url('download', 'category', $this->var)); // e_SELF."?action=list&id=".$this->var['download_category_id']);
-				$breadcrumb[] = array('text' => $this->var['download_name'], 'url' => e107::url('download', 'item', $this->var)); //  e_SELF."?action=view&id=".$this->var['download_id']);
+				$breadcrumb[] = array('text' => $this->storedTitle($this->var['download_category_name']), 'url' => e107::url('download', 'category', $this->var)); // e_SELF."?action=list&id=".$this->var['download_category_id']);
+				$breadcrumb[] = array('text' => $this->storedTitle($this->var['download_name']), 'url' => e107::url('download', 'item', $this->var)); //  e_SELF."?action=view&id=".$this->var['download_id']);
 				$breadcrumb[] = array('text' => LAN_dl_67, 'url' => null);
 				break;
 
@@ -102,20 +102,20 @@ class download_shortcodes extends e_shortcode
 
 				if (!empty($this->grandparent))
 				{
-					$breadcrumb[] = array('text' => $this->grandparent['download_category_name'], 'url' => ($this->grandparent['download_category_id']) ? e107::url('download', 'category', $this->grandparent) : null);
+					$breadcrumb[] = array('text' => $this->storedTitle($this->grandparent['download_category_name']), 'url' => ($this->grandparent['download_category_id']) ? e107::url('download', 'category', $this->grandparent) : null);
 				}
 
 				if (!empty($this->parent))
 				{
-					$breadcrumb[] = array('text' => $this->parent['download_category_name'], 'url' => ($this->parent['download_category_id']) ? e107::url('download', 'category', $this->parent) : null);
+					$breadcrumb[] = array('text' => $this->storedTitle($this->parent['download_category_name']), 'url' => ($this->parent['download_category_id']) ? e107::url('download', 'category', $this->parent) : null);
 				}
 
 				if (isset($this->var['download_category_name']))
 				{
-					$breadcrumb[] = array('text' => $this->var['download_category_name'], 'url' => ($this->var['download_category_id']) ? e107::url('download', 'category', $this->var) : null);
+					$breadcrumb[] = array('text' => $this->storedTitle($this->var['download_category_name']), 'url' => ($this->var['download_category_id']) ? e107::url('download', 'category', $this->var) : null);
 				}
 
-				$breadcrumb[] = array('text' => varset($this->var['download_name']), 'url' => null);
+				$breadcrumb[] = array('text' => $this->storedTitle(varset($this->var['download_name'])), 'url' => null);
 				break;
 		}
 
@@ -443,7 +443,7 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_list_author()
 	{
-		return !empty($this->var['download_author']) ? $this->var['download_author'] : "";
+		return !empty($this->var['download_author']) ? $this->storedTitle($this->var['download_author']) : "";
 	}
 
 	function sc_download_list_requested()
@@ -650,7 +650,7 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_category()
 	{
-		return $this->var['download_category_name'];
+		return $this->storedTitle($this->var['download_category_name']);
 	}
 
 	function sc_download_category_description($parm = null)
@@ -687,7 +687,7 @@ class download_shortcodes extends e_shortcode
 			return $tp->toHTML($link[$parm], true, 'TITLE');
 		}
 
-		return $this->var['download_name'];
+		return $this->storedTitle($this->var['download_name']);
 	}
 
 	function sc_download_view_name_linked()
@@ -701,12 +701,12 @@ class download_shortcodes extends e_shortcode
 				"href"    => $url,
 				"onclick" => $this->getAgreeTextAsHtmlEventAttribute(),
 				"title"   => defined('LAN_dl_46') ? LAN_dl_46 : null,
-			]) . ">{$this->var['download_name']}</a>";
+			]) . ">" . $this->storedTitle($this->var['download_name']) . "</a>";
 	}
 
 	function sc_download_view_author()
 	{
-		return !empty($this->var['download_author']) ? $this->var['download_author'] : "";
+		return !empty($this->var['download_author']) ? $this->storedTitle($this->var['download_author']) : "";
 	}
 
 	function sc_download_view_authoremail()
@@ -922,8 +922,8 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_view_caption()
 	{
-		$text = $this->var['download_category_name'];
-		$text .= ($this->var['download_category_description']) ? " [ " . $this->var['download_category_description'] . " ]" : "";
+		$text = $this->storedTitle($this->var['download_category_name']);
+		$text .= ($this->var['download_category_description']) ? " [ " . $this->storedTitle($this->var['download_category_description']) . " ]" : "";
 
 		return $text;
 	}
@@ -933,7 +933,7 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_mirror_request()
 	{
-		return $this->var['download_name'];
+		return $this->storedTitle($this->var['download_name']);
 	}
 
 	function sc_download_mirror_request_icon()
@@ -948,7 +948,7 @@ class download_shortcodes extends e_shortcode
 			return null;
 		}
 
-		return "<a href='{$this->mirror['dlmirror']['mirror_url']}' rel='external'>" . $this->mirror['dlmirror']['mirror_name'] . "</a>";
+		return "<a href='{$this->mirror['dlmirror']['mirror_url']}' rel='external'>" . $this->storedTitle($this->mirror['dlmirror']['mirror_name']) . "</a>";
 	}
 
 	function sc_download_mirror_image()
@@ -958,7 +958,7 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_mirror_location()
 	{
-		return !empty($this->mirror['dlmirror']['mirror_location']) ? $this->mirror['dlmirror']['mirror_location'] : '';
+		return !empty($this->mirror['dlmirror']['mirror_location']) ? $this->storedTitle($this->mirror['dlmirror']['mirror_location']) : '';
 	}
 
 	function sc_download_mirror_description()
@@ -1245,6 +1245,15 @@ class download_shortcodes extends e_shortcode
 		//return "<img src='".e_IMAGE."icons/{$ret[($count!=0)]}' alt='*'/>";
 	}
 
+
+	/**
+	 * @param string|null $stored a name or title as toDB() stored it
+	 * @return string|null the HTML its author saved, with any shortcode or constant's name in it left as text
+	 */
+	private function storedTitle($stored)
+	{
+		return e107::getParser()->toHTML($stored, false, 'TITLE,scparse_off,defs_off');
+	}
 
 	private function isNewDownload($last_val)
 	{

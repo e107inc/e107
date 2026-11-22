@@ -1383,7 +1383,7 @@ $columnInfo = array(
 	            foreach ($mirrorList as $mirror)
 	            {
 	               extract($mirror);
-	               $text .= "<option value='{$mirror_id}'".($mirror_id == $mirrorArray[($count-1)]['id'] ? " selected='selected'" : "").">{$mirror_name}</option>\n";
+	               $text .= "<option value='{$mirror_id}'".($mirror_id == $mirrorArray[($count-1)]['id'] ? " selected='selected'" : "").">".$tp->toHTML($mirror_name, false, 'TITLE,scparse_off,defs_off')."</option>\n";
 	            }
 	
 	            $text .= "</select>

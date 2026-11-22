@@ -960,8 +960,8 @@ class download
 
 		$breadcrumb 	= array();
 		$breadcrumb[]	= array('text' => LAN_PLUGIN_DOWNLOAD_NAME,			'url' => e107::url('download','index', $dlrow));
-		$breadcrumb[]	= array('text' => $dlrow['download_category_name'],	'url' => e107::url('download','category', $dlrow)); 
-		$breadcrumb[]	= array('text' => $dlrow['download_name'],			'url' => e107::url('download','item', $dlrow)); 
+		$breadcrumb[]	= array('text' => $tp->toHTML($dlrow['download_category_name'], false, 'TITLE,scparse_off,defs_off'),	'url' => e107::url('download','category', $dlrow)); 
+		$breadcrumb[]	= array('text' => $tp->toHTML($dlrow['download_name'], false, 'TITLE,scparse_off,defs_off'),			'url' => e107::url('download','item', $dlrow)); 
 		$breadcrumb[]	= array('text' => LAN_dl_45,						'url' => null);
 
 		e107::breadcrumb($breadcrumb);
