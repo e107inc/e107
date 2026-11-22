@@ -29,17 +29,12 @@
  */
 $eplug_admin = true;
 require_once(__DIR__.'/../../class2.php');
-if(!getperms('P') || !e107::isInstalled('alt_auth'))
-{
-	e107::redirect('admin');
-	exit(); 
-}
-require_once(e_HANDLER.'form_handler.php');
-$frm = e107::getForm();
-require_once(e_ADMIN.'auth.php');
 e107::includeLan(e_PLUGIN.'alt_auth/languages/'.e_LANGUAGE.'/admin_alt_auth.php');
 define('ALT_AUTH_ACTION', 'main');
 require_once(e_PLUGIN.'alt_auth/alt_auth_adminmenu.php');
+require_once(e_HANDLER.'form_handler.php');
+$frm = e107::getForm();
+require_once(e_ADMIN.'auth.php');
 require_once(e_HANDLER.'user_extended_class.php');
 $euf = new e107_user_extended;
 
