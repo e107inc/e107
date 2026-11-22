@@ -961,12 +961,12 @@ $columnInfo = array(
 		                  $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($row['download_name']).'</a></td>';
 		                  $text .= '<td>'.$tp->toHTML($row['download_category_name']).'</td>';
 		                  if (strlen($row['download_url']) > 0) {
-		                     $text .= '<td>'.$row['download_url'].'</td>';
+		                     $text .= '<td>'.$tp->toHTML($row['download_url'], false, 'TITLE,scparse_off,defs_off').'</td>';
 		                  } else {
-		   					   $mirrorArray = download::makeMirrorArray($row['download_mirror'], TRUE);
+		   					   $mirrorArray = $this->makeMirrorArray($row['download_mirror'], TRUE);
 		                     $text .= '<td>';
 		                     foreach($mirrorArray as $mirror) {
-		                        $text .= $mirror['url'].'<br/>';
+		                        $text .= $tp->toAttribute($mirror['url'], true).'<br/>';
 		                     }
 		                     $text .= '</td>';
 		                  }
@@ -1015,10 +1015,10 @@ $columnInfo = array(
 		                  if (strlen($row['download_url']) > 0) {
 		                     $text .= '<td>'.$tp->toHTML($row['download_url']).'</td>';
 		                  } else {
-		   					   $mirrorArray = download::makeMirrorArray($row['download_mirror'], TRUE);
+		   					   $mirrorArray = $this->makeMirrorArray($row['download_mirror'], TRUE);
 		                     $text .= '<td>';
 		                     foreach($mirrorArray as $mirror) {
-		                        $text .= $mirror['url'].'<br/>';
+		                        $text .= $tp->toAttribute($mirror['url'], true).'<br/>';
 		                     }
 		                     $text .= '</td>';
 		                  }
