@@ -150,7 +150,7 @@ class adminstyle_infopanel
 	}
 
 	/**
-	 * Save preferences.
+	 * Save a dashboard preference: to the core preferences while dashboard preferences apply to all administrators, and then only for one who may alter site preferences, otherwise to the administrator's own.
 	 *
 	 * @param $key
 	 * @param $value
@@ -164,9 +164,12 @@ class adminstyle_infopanel
 		// Save as $pref.
 		if($adminPref == 1)
 		{
-			e107::getConfig()
-				->setPosted($key, $value)
-				->save();
+			if(e107::getUser()->checkAdminPerms('1'))
+			{
+				e107::getConfig()
+					->setPosted($key, $value)
+					->save();
+			}
 		}
 		// Save as $user_pref.
 		else
