@@ -22,3 +22,16 @@ This behavior will be maintained until all existing code depending on the behavi
 |`^2.3`|`./e107_handlers/vendor/`|Yes|Yes|Dependencies begin moving to be managed by Composer.  Dependencies target the lowest version of PHP supported by e107 (`config.platform.php` option in `./composer.json`).  Where no release of a dependency both runs on that floor and is free of security advisories, the modern release is taken.  Every re-vendor is then passed through the downgrade tooling in `e107_tests/_tools/rector`, which rewrites it for that floor and for what newer PHP releases deprecate.|
 |`^3`|`./e107_handlers/vendor/`|Yes|No|All dependency code is deleted from the core repository's `./e107_handlers/vendor/` folder.  The e107 installer runs `composer install` at the beginning of the install process.  The e107 self-updater runs `composer install` after deploying the desired e107 version.  Only e107 releases may have dependencies bundled in the release package for offline/Intranet/firewalled installations.
 
+
+## Local Changes
+
+Some vendored files carry changes of e107's own that upstream does not have.
+Re-vendoring a package replaces them with upstream's copies, and the test named for each change fails until the change is carried over or upstream has made it.
+
+- `hybridauth/hybridauth/src/Thirdparty/OpenID/LightOpenID.php`:
+  - discovery reads the headers and the body of the response a redirect ends at;
+  - a returning assertion is refused when discovery moves its claimed identifier, finds an endpoint or a local identifier other than the ones the assertion names, or the assertion does not sign its identifiers;
+  - the curl transport no longer turns off the check of a server's TLS certificate.
+- `hybridauth/hybridauth/src/Provider/Steam.php`: a returning assertion is refused, before anything is fetched for it, unless it names one Steam identity and Steam's own endpoint.
+
+Each is tested in `e107_tests/tests/unit/HybridauthOpenIDTest.php`.

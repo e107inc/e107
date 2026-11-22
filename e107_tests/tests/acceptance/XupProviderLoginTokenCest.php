@@ -50,6 +50,9 @@ class XupProviderLoginTokenCest
 	/** An OpenID provider: it records no handshake and cannot be given a token. */
 	const OPENID_PROVIDER = 'Steam';
 
+	/** An OpenID provider that fetches whatever identifier comes back to it, where Steam refuses one that is not Steam's first. */
+	const DISCOVERING_OPENID_PROVIDER = 'StackExchangeOpenID';
+
 	/** The handshake record loginNeedsToken() reads for the OAuth2 provider. */
 	const OAUTH2_HANDSHAKE = 'facebook.authorization_state';
 
@@ -268,12 +271,12 @@ class XupProviderLoginTokenCest
 		preg_match('#^SITEURL:(.*)$#m', $I->probe('act=siteurl'), $match);
 		$siteUrl = trim($match[1]);
 		$identifier = $siteUrl.'<b>e107tests-identifier</b>';
-		$I->amOnPage(self::ROUTE.'&provider='.self::OPENID_PROVIDER.'&'.http_build_query(array(
+		$I->amOnPage(self::ROUTE.'&provider='.self::DISCOVERING_OPENID_PROVIDER.'&'.http_build_query(array(
 			'openid.ns'           => 'http://specs.openid.net/auth/2.0',
 			'openid.mode'         => 'id_res',
 			'openid.claimed_id'   => $identifier,
 			'openid.identity'     => $identifier,
-			'openid.return_to'    => $siteUrl.'index.php?route=system/xup/login&provider='.self::OPENID_PROVIDER,
+			'openid.return_to'    => $siteUrl.'index.php?route=system/xup/login&provider='.self::DISCOVERING_OPENID_PROVIDER,
 			'openid.assoc_handle' => 'e107tests',
 			'openid.signed'       => 'mode',
 			'openid.sig'          => 'e107tests',
@@ -423,6 +426,7 @@ switch(\$act)
 			'keys' => array('key' => 'e107testsconsumerkey', 'secret' => 'e107testsconsumersecret'),
 		));
 		\$manager->setProviderConfig('Steam', array('enabled' => 1));
+		\$manager->setProviderConfig('StackExchangeOpenID', array('enabled' => 1));
 		\$manager->saveConfig();
 		\$manager->setFlag(social_login_config::ENABLE_BIT_GLOBAL, true);
 		e107::getDb()->delete('user', "user_loginname='$loginname'");
