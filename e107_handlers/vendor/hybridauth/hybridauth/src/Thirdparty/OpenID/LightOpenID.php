@@ -281,7 +281,6 @@ class LightOpenID
         curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($curl, CURLOPT_HEADER, false);
         curl_setopt($curl, CURLOPT_USERAGENT, $this->user_agent);
-        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
 
         if ($method == 'POST') {
@@ -316,42 +315,34 @@ class LightOpenID
             }
         }
 
+        $headers = array();
+        curl_setopt($curl, CURLOPT_HEADERFUNCTION, function ($curl, $header) use (&$headers) {
+            if (strncasecmp($header, 'HTTP/', 5) === 0) {
+                $headers = array();
+            } elseif (($pos = strpos($header, ':')) !== false) {
+                $headers[strtolower(trim((string) substr($header, 0, $pos)))] = trim((string) substr($header, $pos + 1));
+            }
+
+            return strlen($header);
+        });
+
         if ($method == 'POST') {
             curl_setopt($curl, CURLOPT_POST, true);
             curl_setopt($curl, CURLOPT_POSTFIELDS, $params);
         } elseif ($method == 'HEAD') {
-            curl_setopt($curl, CURLOPT_HEADER, true);
             curl_setopt($curl, CURLOPT_NOBODY, true);
         } else {
-            curl_setopt($curl, CURLOPT_HEADER, true);
             curl_setopt($curl, CURLOPT_HTTPGET, true);
         }
         $response = curl_exec($curl);
 
         if ($method == 'HEAD' && curl_getinfo($curl, CURLINFO_HTTP_CODE) == 405) {
             curl_setopt($curl, CURLOPT_HTTPGET, true);
-            $response = curl_exec($curl);
-            $response = (string) substr($response, 0, strpos($response, "\r\n\r\n"));
+            curl_exec($curl);
         }
 
         if ($method == 'HEAD' || $method == 'GET') {
-            $header_response = $response;
-
-            # If it's a GET request, we want to only parse the header part.
-            if ($method == 'GET') {
-                $header_response = (string) substr($response, 0, strpos($response, "\r\n\r\n"));
-            }
-
-            $headers = array();
-            foreach (explode("\n", $header_response) as $header) {
-                $pos = strpos($header, ':');
-                if ($pos !== false) {
-                    $name = strtolower(trim((string) substr($header, 0, $pos)));
-                    $headers[$name] = trim((string) substr($header, $pos+1));
-                }
-            }
-
-            if ($update_claimed_id) {
+            if ($update_claimed_id && curl_getinfo($curl, CURLINFO_REDIRECT_COUNT) > 0) {
                 # Update the claimed_id value in case of redirections.
                 $effective_url = curl_getinfo($curl, CURLINFO_EFFECTIVE_URL);
                 # Ignore the fragment (some cURL versions don't handle it well).
@@ -384,6 +375,11 @@ class LightOpenID
     {
         $headers = array();
         foreach ($array as $header) {
+            if (strncasecmp($header, 'HTTP/', 5) === 0) {
+                $headers = array();
+                continue;
+            }
+
             $pos = strpos($header, ':');
             if ($pos !== false) {
                 $name = strtolower(trim((string) substr($header, 0, $pos)));
@@ -1087,9 +1083,31 @@ class LightOpenID
             return false;
         }
 
-        $server = $this->discover($this->claimed_id);
+        $claimed_id = $this->claimed_id;
+        $this->identity = $claimed_id;
+        $server = $this->discover($claimed_id);
 
-        foreach (explode(',', $this->data['openid_signed']) as $item) {
+        if ($this->claimed_id !== $claimed_id) {
+            return false;
+        }
+
+        $signed = explode(',', $this->data['openid_signed']);
+
+        if (!isset($this->data['openid_identity'])
+            || $this->data['openid_identity'] !== $this->identity
+            || !in_array('identity', $signed, true)
+        ) {
+            return false;
+        }
+
+        if (isset($this->data['openid_ns'])
+            && (!isset($this->data['openid_op_endpoint']) || $this->data['openid_op_endpoint'] !== $server
+                || !in_array('claimed_id', $signed, true))
+        ) {
+            return false;
+        }
+
+        foreach ($signed as $item) {
             $value = $this->data['openid_' . str_replace('.', '_', $item)];
             $params['openid.' . $item] = $value;
         }

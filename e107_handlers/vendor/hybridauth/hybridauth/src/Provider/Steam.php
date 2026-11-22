@@ -49,6 +49,10 @@ class Steam extends OpenIDAdapter
      */
     public function authenticateFinish()
     {
+        if ($this->openIdClient->mode == 'id_res' && !$this->isSteamAssertion($this->openIdClient->data)) {
+            throw new UnexpectedApiResponseException('Provider returned an assertion that is not from Steam.');
+        }
+
         parent::authenticateFinish();
 
         $userProfile = $this->storage->get($this->providerId . '.user');
@@ -82,6 +86,23 @@ class Steam extends OpenIDAdapter
 
         // store user profile
         $this->storage->set($this->providerId . '.user', $userProfile);
+    }
+
+    /**
+     * Whether a positive assertion names a Steam identity and Steam's own endpoint, before anything is fetched for it.
+     *
+     * @param array $data the OpenID response parameters
+     *
+     * @return bool
+     */
+    protected function isSteamAssertion(array $data)
+    {
+        return isset($data['openid_ns'], $data['openid_op_endpoint'], $data['openid_claimed_id'], $data['openid_identity'])
+            && $data['openid_ns'] === 'http://specs.openid.net/auth/2.0'
+            && $data['openid_op_endpoint'] === 'https://steamcommunity.com/openid/login'
+            && is_string($data['openid_claimed_id'])
+            && $data['openid_identity'] === $data['openid_claimed_id']
+            && preg_match('#^https://steamcommunity\.com/openid/id/\d+\z#', $data['openid_claimed_id']) === 1;
     }
 
     /**
