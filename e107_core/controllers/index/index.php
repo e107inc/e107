@@ -46,6 +46,9 @@ class core_index_index_controller extends eController
 		
 		
 		$request = $this->getRequest();
+		list($page, $qstr) = explode('?', $location.'?');
+		$file = $tp->replaceConstants('{e_BASE}'.$page);
+
 		// new url format; if set to 'url:' only it'll resolve current main module (if any)
 		if(strpos($location, 'url:') === 0)
 		{
@@ -95,9 +98,8 @@ class core_index_index_controller extends eController
 			}
 		}
 		// Enter in legacy mod, include the front page
-		elseif(strpos($location, '.php') !== false)
+		elseif(e_file::isSitePhpFile($file, e_ROOT, array(e107::getFolder('media_base'), e107::getFolder('system_base'))))
 		{
-			list($page, $qstr) = explode("?", $location."?");
 			$request->setLegacyPage($page)
 				->setLegacyQstring($qstr);
 				
@@ -105,7 +107,7 @@ class core_index_index_controller extends eController
 			define('e_FRONTPAGE', true);
 			define('e_URL_LEGACY', $location);
 
-			eFront::isLegacy('{e_BASE}'.$page);
+			eFront::isLegacy($file);
 			e107::canonical('_SITEURL_');
 
 			return;
@@ -113,7 +115,7 @@ class core_index_index_controller extends eController
 		// Redirect
 		else
 		{
-			$location = SITEURL.$location;
+			$location = $this->siteAddress($location);
 			if(e_REQUEST_URL != $location)
 			{
 				header("Location: {$location}");
@@ -132,4 +134,20 @@ class core_index_index_controller extends eController
 		$this->getResponse()->setParam('render', false);
 	}
 
+	/**
+	 * @param string $location a front page location the home page does not run as a file
+	 * @return string the address on this site that $location names, with its {e_...} paths expanded
+	 */
+	private function siteAddress($location)
+	{
+		if(strpos($location, '{') === false)
+		{
+			return SITEURL.$location;
+		}
+
+		$tp = e107::getParser();
+		$path = $tp->replaceConstants($tp->replaceConstants($location, 'abs'));
+
+		return ((strpos($path, '/') === 0) ? SITEURLBASE : SITEURL).$path;
+	}
 }
