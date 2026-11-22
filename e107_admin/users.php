@@ -1085,7 +1085,7 @@ class users_admin_ui extends e_admin_ui
 	}
 
 	/**
-	 * Whether a user_class batch writes or withdraws a class {@see users_admin_ui::checkAllowed()} bars.
+	 * Whether a user_class batch writes a class {@see users_admin_ui::refusesAddedClasses()} refuses, or withdraws one {@see users_admin_ui::checkAllowed()} bars.
 	 *
 	 * @param string $type leading segment of the posted batch trigger
 	 * @param string $named the segment of the trigger that names a class, if it has one
@@ -1098,7 +1098,10 @@ class users_admin_ui extends e_admin_ui
 			return false;
 		}
 
-		if($this->refusesClasses($this->classIdsIn($named)))
+		$named = $this->classIdsIn($named);
+		$withdraws = in_array($type, array('deattach', 'ucremove'), true);
+
+		if($withdraws ? $this->refusesClasses($named) : $this->refusesAddedClasses($named))
 		{
 			return true;
 		}
@@ -1133,7 +1136,7 @@ class users_admin_ui extends e_admin_ui
 	}
 
 	/**
-	 * Whether every class the posted list adds or drops answers to {@see users_admin_ui::checkAllowed()}.
+	 * Whether the posted list adds a class {@see users_admin_ui::refusesAddedClasses()} refuses, or drops one {@see users_admin_ui::checkAllowed()} bars.
 	 *
 	 * @param string|array $posted
 	 * @param string|array $stored
@@ -1144,7 +1147,18 @@ class users_admin_ui extends e_admin_ui
 		$posted = $this->classIdsIn($posted);
 		$stored = $this->classIdsIn($stored);
 
-		return $this->refusesClasses(array_diff($posted, $stored) + array_diff($stored, $posted));
+		return $this->refusesAddedClasses(array_diff($posted, $stored)) || $this->refusesClasses(array_diff($stored, $posted));
+	}
+
+	/**
+	 * Whether any of these classes, given to an account, is one no account may hold or the caller may not assign.
+	 *
+	 * @param array $classes class ids
+	 * @return bool
+	 */
+	private function refusesAddedClasses($classes)
+	{
+		return $classes !== e107::getUserClass()->classesTakingMembers($classes) || $this->refusesClasses($classes);
 	}
 
 	/**
@@ -2250,7 +2264,7 @@ class users_admin_ui extends e_admin_ui
 
 		if (!isset ($user_data['user_class']))
 		{
-			$initial = $this->classIdsIn(varset($pref['initial_user_classes'])) + array(e_UC_MEMBER => e_UC_MEMBER);
+			$initial = $this->classIdsIn(e107::getUserClass()->classesTakingMembers(varset($pref['initial_user_classes']))) + array(e_UC_MEMBER => e_UC_MEMBER);
 			$user_data['user_class'] = implode(',', $initial);
 		}
 

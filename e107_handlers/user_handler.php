@@ -1007,7 +1007,7 @@ Following fields auto-filled in code as required:
 		{
 			if(isset($pref['initial_user_classes']))   // Any initial user classes to be set at some stage
 			{
-				$initClasses = explode(',', $pref['initial_user_classes']);
+				$initClasses = e107::getUserClass()->classesTakingMembers(explode(',', $pref['initial_user_classes']));
 			}
 
 			if($doProbation && (varset($pref['user_new_period'], 0) > 0))
@@ -1709,7 +1709,7 @@ class e_user_provider
 
 			if (!empty($pref['initial_user_classes']))
 			{
-				$userdata['user_class'] = $pref['initial_user_classes'];
+				$userdata['user_class'] = e107::getUserClass()->classesTakingMembers($pref['initial_user_classes']);
 			}
 			elseif (!empty($pref['user_new_period']))
 			{
