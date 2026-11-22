@@ -8843,7 +8843,7 @@ class form
 	 */
 	public function form_text($form_name, $form_size, $form_value, $form_maxlength = FALSE, $form_class = 'tbox form-control', $form_readonly = '', $form_tooltip = '', $form_js = '') {
 		$name = ($form_name ? " id='".$form_name."' name='".$form_name."'" : '');
-		$value = (isset($form_value) ? " value='".$form_value."'" : '');
+		$value = (isset($form_value) ? " value='".e107::getParser()->attributeValue($form_value)."'" : '');
 		$size = ($form_size ? " size='".$form_size."'" : '');
 		$maxlength = ($form_maxlength ? " maxlength='".$form_maxlength."'" : '');
 		$readonly = ($form_readonly ? " readonly='readonly'" : '');
@@ -8864,7 +8864,7 @@ class form
 	 */
 	public function form_password($form_name, $form_size, $form_value, $form_maxlength = FALSE, $form_class = 'tbox form-control', $form_readonly = '', $form_tooltip = '', $form_js = '') {
 		$name = ($form_name ? " id='".$form_name."' name='".$form_name."'" : '');
-		$value = (isset($form_value) ? " value='".$form_value."'" : '');
+		$value = (isset($form_value) ? " value='".e107::getParser()->attributeValue($form_value)."'" : '');
 		$size = ($form_size ? " size='".$form_size."'" : '');
 		$maxlength = ($form_maxlength ? " maxlength='".$form_maxlength."'" : '');
 		$readonly = ($form_readonly ? " readonly='readonly'" : '');
