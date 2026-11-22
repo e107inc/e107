@@ -515,7 +515,7 @@ class news {
 
 		$cacheString = 'nq_news_grid_menu_'.md5(serialize($parm));
 
-		$cached = e107::getCache()->retrieve($cacheString);
+		$cached = e107::getCache()->retrieve($cacheString, e_news_item::cacheAge(e107::getCache(), e107::getDb()));
 
 		if(false === $cached)
 		{
@@ -765,6 +765,45 @@ class e_news_item extends e_front_model
 			.' AND NOT ('.$class.' REGEXP '.\e107\Database\SqlFragment::placeholders(array('(^|,)'.e_UC_NOBODY.'(,|$)'), $params).')',
 			$params
 		);
+	}
+
+	/**
+	 * Minutes a cached rendering of news items may have been kept, for {@see ecache::retrieve()}: none written before a minute had passed since the clock last started or ended an item.
+	 *
+	 * Runs two queries on $db while $cache is on, and none while it is off.
+	 * The age is below zero, down to -1, for the minute after a start or end date passes, so that every entry is refused.
+	 *
+	 * @param ecache $cache the cache the rendering is read from
+	 * @param e_db $db the connection the news table is read through
+	 * @param int|float|false $maximumAge the caller's own limit in minutes, false for none
+	 * @return int|float|false
+	 */
+	public static function cacheAge(ecache $cache, e_db $db, $maximumAge = false)
+	{
+		if(!$cache->UserCacheActive)
+		{
+			return $maximumAge;
+		}
+
+		$now = time();
+		$started = (int) $db->createQueryBuilder()
+			->selectAggregate('MAX', 'news_start')->from('news')
+			->where('news_start', '>', 0)->where('news_start', '<', $now)
+			->fetchOne();
+		$ended = (int) $db->createQueryBuilder()
+			->selectAggregate('MAX', 'news_end')->from('news')
+			->where('news_end', '>', 0)->where('news_end', '<=', $now)
+			->fetchOne();
+
+		$changed = max($started > 0 ? $started + 1 : 0, $ended);
+		if($changed === 0)
+		{
+			return $maximumAge;
+		}
+
+		$age = ($now - $changed) / 60 - 1;
+
+		return ($maximumAge === false) ? $age : min($maximumAge, $age);
 	}
 }
 

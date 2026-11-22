@@ -19,7 +19,7 @@ use e107\Database\SqlFragment;
 if (!defined('e107_INIT')) { exit; }
 
 // Load Data
-if($cacheData = e107::getCache()->retrieve("nq_othernews"))
+if($cacheData = e107::getCache()->retrieve("nq_othernews", e_news_item::cacheAge(e107::getCache(), e107::getDb())))
 {
 	echo $cacheData;
 	return;

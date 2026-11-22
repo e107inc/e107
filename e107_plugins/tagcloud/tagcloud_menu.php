@@ -59,7 +59,7 @@ if(!class_exists('tagcloud_menu'))
 
 			$cacheTag = 'nq_tagcloud_'.md5(serialize($parm));
 
-			if ($text = e107::getCache()->retrieve($cacheTag, 5))
+			if ($text = e107::getCache()->retrieve($cacheTag, e_news_item::cacheAge(e107::getCache(), e107::getDb(), 5)))
 			{
 				return $text;
 			}

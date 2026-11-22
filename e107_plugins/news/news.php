@@ -880,10 +880,11 @@ class news_front
 		$e107cache = e107::getCache();
 		$this->addDebug("checkCache", 'true');
 		$e107cache->setMD5(null);
+		$maximumAge = e_news_item::cacheAge($e107cache, e107::getDb(), $this->cacheRefreshTime);
 
-		$cache_data = $e107cache->retrieve($cacheString, $this->cacheRefreshTime);
-		$cache_title = $e107cache->retrieve($cacheString."_title", $this->cacheRefreshTime);
-		$cache_diz = $e107cache->retrieve($cacheString."_diz", $this->cacheRefreshTime);
+		$cache_data = $e107cache->retrieve($cacheString, $maximumAge);
+		$cache_title = $e107cache->retrieve($cacheString."_title", $maximumAge);
+		$cache_diz = $e107cache->retrieve($cacheString."_diz", $maximumAge);
 		$etitle = ($cache_title != "e_PAGETITLE") ? $cache_title : "";
 		$ediz = ($cache_diz != "META_DESCRIPTION") ? $cache_diz : "";
 
