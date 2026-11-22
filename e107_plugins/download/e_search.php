@@ -102,9 +102,9 @@ class download_search extends e_search // include plugin-folder in the name.
 		$res['link'] 		= e107::url('download', 'item', $row);
 		$res['pre_title'] 	= $tp->toHTML($row['download_category_name'],false,'TITLE_PLAIN')." | ";
 		$res['title'] 		= $row['download_name'];
-		$res['pre_summary'] = "<div class='smalltext'><a href='".$download_index_url."'>".LAN_197."</a> -> <a href='".$download_category_url."'>".$row['download_category_name']."</a></div>";
+		$res['pre_summary'] = "<div class='smalltext'><a href='".$download_index_url."'>".LAN_197."</a> -> <a href='".$download_category_url."'>".$tp->toHTML($row['download_category_name'], false, 'TITLE,scparse_off,defs_off')."</a></div>";
 		$res['summary'] 	= $row['download_description'];
-		$res['detail'] 		= LAN_SEARCH_15." ".$row['download_author']." | ".LAN_SEARCH_66.": ".$datestamp;
+		$res['detail'] 		= LAN_SEARCH_15." ".$tp->toHTML($row['download_author'], false, 'TITLE,scparse_off,defs_off')." | ".LAN_SEARCH_66.": ".$datestamp;
 
 		return $res;
 	}

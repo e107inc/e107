@@ -56,10 +56,11 @@ class list_download
 		else
 		{
 			$list_data = array();
+			$tp = e107::getParser();
 			while($row = $this->parent->e107->sql->fetch())
 			{
 				$record = array();
-				$rowheading = $this->parent->parse_heading($row['download_name']);
+				$rowheading = $tp->attributeValue($this->parent->parse_heading(strip_tags($row['download_name'])));
 				$record['icon'] = $bullet;
 				$record['heading'] = "<a href='".e_BASE."download.php?view.".$row['download_id']."'>".$rowheading."</a>";
 				$record['author'] = (vartrue($this->parent->settings['author']) ? $row['download_author'] : "");
