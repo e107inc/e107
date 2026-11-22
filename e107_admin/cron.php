@@ -666,7 +666,7 @@ class cron_admin_ui extends e_admin_ui
 			}
 			$class_name .= '_cron';
 			$status = $this->cronExecuteMethod($class_name, $method_name) ? E_MESSAGE_SUCCESS : E_MESSAGE_ERROR;
-			$mes->add(LAN_CRON_RUNNING.":<b>".$cron_name."</b>", $status);
+			$mes->add(LAN_CRON_RUNNING.":<b>".e107::getParser()->attributeValue($cron_name)."</b>", $status);
 		}
 		
 		
