@@ -41,6 +41,31 @@ PHP
 	}
 
 	/**
+	 * A cloud cached before an item's end date passed is not served once it has.
+	 */
+	public function testACachedCloudLosesTheTagsOfAnItemOnceItEnds()
+	{
+		$report = $this->cloudReport(<<<'PHP'
+$cache->UserCacheActive = true;
+$cache->clear('nq_tagcloud');
+$report = array('before' => $menu->render());
+e107::getDb()->update('news', 'news_end = '.(time() - 30).' WHERE news_id = '.$id);
+\Test\ContentCache::backdate(e_CACHE_CONTENT, 120);
+$report['cached'] = $menu->render();
+$cache->clear('nq_tagcloud');
+$report['fresh'] = $menu->render();
+PHP
+		, \Test\Rows::publishedNews('tagcloud_menuTest', array(
+			'news_meta_keywords' => 'tagcloudendingtag',
+			'news_end'           => time() + 3600,
+		)));
+
+		self::assertStringContainsString('tagcloudendingtag', $report['before']);
+		self::assertStringNotContainsString('tagcloudendingtag', $report['fresh']);
+		self::assertSame($report['fresh'], $report['cached']);
+	}
+
+	/**
 	 * Two clouds asked for with different parameters are cached apart, so neither is handed the other.
 	 */
 	public function testACachedCloudIsKeptToTheParametersItWasBuiltWith()

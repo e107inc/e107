@@ -18,7 +18,7 @@ $scbatch = e107::getScBatch('news');
 
 
 $cString = 'nq_news_categories_sc';
-$cached = e107::getCache()->retrieve($cString);
+$cached = e107::getCache()->retrieve($cString, e_news_item::cacheAge(e107::getCache(), e107::getDb()));
 
 if(false !== $cached)
 {

@@ -9,7 +9,7 @@
 if (!defined('e107_INIT')) { exit; }
 
 $cString = 'nq_news_months_menu_'.md5(serialize($parm).USERCLASS_LIST.e_LANGUAGE);
-$cached = e107::getCache()->retrieve($cString);
+$cached = e107::getCache()->retrieve($cString, e_news_item::cacheAge(e107::getCache(), e107::getDb()));
 
 if(!empty($parm))
 {

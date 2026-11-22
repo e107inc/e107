@@ -9,7 +9,7 @@
 if (!defined('e107_INIT')) { exit; }
 
 $cacheString = 'nq_news_categories_menu_'.md5(serialize($parm).USERCLASS_LIST.e_LANGUAGE);
-$cached = e107::getCache()->retrieve($cacheString);
+$cached = e107::getCache()->retrieve($cacheString, e_news_item::cacheAge(e107::getCache(), e107::getDb()));
 if(false === $cached)
 {
 	e107::plugLan('news');

@@ -12,7 +12,7 @@ namespace Test;
 use e107;
 
 /**
- * A links-table row as the navigation renderers receive it, and the legacy renderer run over it.
+ * A links-table row as the navigation renderers receive it, and the legacy renderers run over it.
  */
 trait SitelinkRows
 {
@@ -38,12 +38,26 @@ trait SitelinkRows
 	}
 
 	/**
-	 * Renders a row with {@see \sitelinks::makeLink()}, setting for the call the $tp global it reads, which class2.php defines on a real request.
+	 * Renders a row with {@see \sitelinks::makeLink()}, through {@see \Test\SitelinkRows::withParserGlobal()}.
 	 *
 	 * @param array $row
 	 * @return string
 	 */
 	protected static function makeLink($row)
+	{
+		return self::withParserGlobal(function () use ($row)
+		{
+			return e107::getSitelinks()->makeLink($row, false, array('linkstart' => '', 'linkclass' => '', 'linkend' => ''), false);
+		});
+	}
+
+	/**
+	 * Runs $render with the $tp global the legacy link renderers read, which class2.php defines on a real request, and puts back what was there before.
+	 *
+	 * @param callable $render
+	 * @return mixed what $render returns
+	 */
+	protected static function withParserGlobal(callable $render)
 	{
 		$hadParser = array_key_exists('tp', $GLOBALS);
 		$parser = $hadParser ? $GLOBALS['tp'] : null;
@@ -51,7 +65,7 @@ trait SitelinkRows
 
 		try
 		{
-			return e107::getSitelinks()->makeLink($row, false, array('linkstart' => '', 'linkclass' => '', 'linkend' => ''), false);
+			return $render();
 		}
 		finally
 		{

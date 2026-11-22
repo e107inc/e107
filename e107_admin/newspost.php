@@ -753,13 +753,25 @@ class news_admin_ui extends e_admin_ui
 		$this->clearCache();
 	}
 
+	/**
+	 * Clears the news caches after every batch from the list, as saving a single item does.
+	 */
+	protected function _handleListBatch($batch_trigger)
+	{
+		$result = parent::_handleListBatch($batch_trigger);
+		$this->clearCache();
+
+		return $result;
+	}
+
 	function clearCache()
 	{
 		$ecache = e107::getCache();
 		$ecache->clear("news.php"); //TODO change it to 'news_*' everywhere
 		$ecache->clear("news_", false, true); //NEW global news cache prefix
-		$ecache->clear("othernews"); //TODO change it to 'news_other' everywhere
-		$ecache->clear("othernews2"); //TODO change it to 'news_other2' everywhere
+		$ecache->clear("othernews", false, true); //TODO change it to 'news_other' everywhere
+		$ecache->clear("tagcloud", false, true);
+		$ecache->clear("sitelinks_");
 
 
 		//$ecache->clear("nq_news_"); - supported by cache::clear() now
