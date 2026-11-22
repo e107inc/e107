@@ -6399,7 +6399,59 @@ class e_parse
 
 
 	/**
-	 * Display an icon from a glyph name, an image path, or icon markup: an empty <i> element whose one attribute is a quoted class list is returned as it is, and any other text starting '<i ' is read, encoded, as an icon name.
+	 * Icon markup {@see e_parse::toIcon()} may return, or null when the text is anything else.
+	 *
+	 * @param string $icon text starting '<i '
+	 * @return string|null
+	 */
+	private function iconMarkup($icon)
+	{
+		if (!preg_match('/^<i((?:\s+[a-z][a-z-]*=(?:"[^"]*"|\'[^\']*\'))+)\s*><\/i>\s*$/D', $icon, $element))
+		{
+			return null;
+		}
+
+		preg_match_all('/\s+([a-z][a-z-]*)=(?:"([^"]*)"|\'([^\']*)\')/', $element[1], $attributes, PREG_SET_ORDER);
+
+		$hasClass = false;
+		$encoded = true;
+		$rebuilt = '<i';
+
+		foreach ($attributes as $attribute)
+		{
+			$name = $attribute[1];
+			$value = isset($attribute[3]) ? $attribute[3] : $attribute[2];
+
+			if ($name === 'class')
+			{
+				if (!preg_match('/^[A-Za-z0-9_ .-]*$/D', $value))
+				{
+					return null;
+				}
+
+				$hasClass = true;
+			}
+			elseif ($name !== 'title' && strpos($name, 'aria-') !== 0)
+			{
+				return null;
+			}
+
+			$safe = $this->attributeValue($value);
+			$encoded = $encoded && $safe === $value;
+			$rebuilt .= ' ' . $name . '="' . $safe . '"';
+		}
+
+		if (!$hasClass)
+		{
+			return null;
+		}
+
+		return $encoded ? $icon : $rebuilt . '></i>';
+	}
+
+
+	/**
+	 * Display an icon from a glyph name, an image path, or icon markup: an empty <i> element with a quoted class list and only title or aria-* attributes beside it is returned with every value encoded, as it is when already encoded, and any other text starting '<i ' is read, encoded, as an icon name.
 	 *
 	 * @param string $icon
 	 * @example $tp->toIcon("{e_IMAGES}icons/something.png");
@@ -6419,9 +6471,11 @@ class e_parse
 
 		if (strpos($icon, '<i ') === 0)
 		{
-			if (preg_match('/^<i\s+class=([\'"])[A-Za-z0-9_ .-]*\1\s*><\/i>\s*$/D', $icon))
+			$markup = $this->iconMarkup($icon);
+
+			if ($markup !== null)
 			{
-				return $icon;
+				return $markup;
 			}
 
 			$icon = $this->attributeValue($icon);
