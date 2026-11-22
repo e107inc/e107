@@ -37,7 +37,7 @@ class faqs_search extends e_search // include plugin-folder in the name.
 		$res = array();
 
 	    $res['link'] 		= $url = e107::url('faqs','category', $row); // e_PLUGIN . "faq/faq.php?cat." . $cat_id . "." . $link_id . "";
-	    $res['pre_title'] 	= $row['faq_info_title'] ? $row['faq_info_title'] .' | ' : "";
+	    $res['pre_title'] 	= $row['faq_info_title'] ? e107::getParser()->toHTML($row['faq_info_title'], false, 'TITLE,scparse_off,defs_off') .' | ' : "";
 	    $res['title'] 		= $row['faq_question'];
 	    $res['summary'] 	= substr($row['faq_answer'], 0, 100)."....  ";
 	    $res['detail'] 		= e107::getParser()->toDate($row['faq_datestamp'],'long');
