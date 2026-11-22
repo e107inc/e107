@@ -1070,7 +1070,7 @@ $columnInfo = array(
 		                        $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($row['download_name']).'</a></td>';
 		                        $text .= '<td>'.$tp->toHTML($row['download_category_name']).'</td>';
 		                        $text .= '<td>'.$tp->toHTML($row['download_url']).'</td>';
-		                        $text .= '<td>'.$row['download_filesize'].' / ';
+		                        $text .= '<td>'.$tp->toAttribute($row['download_filesize'], true).' / ';
 		                        $text .= $filesize;
 		                        $text .= '</td>';
 		                        $text .= '<td>
@@ -1331,7 +1331,7 @@ $columnInfo = array(
 	                    <tr>
 	                       <td>".DOWLAN_66."</td>
 	                       <td class='form-inline'>
-	                          <input class='form-control' type='text' name='download_filesize_external' size='8' value='{$download_filesize}' maxlength='10'/>
+	                          <input class='form-control' type='text' name='download_filesize_external' size='8' value='".$tp->toAttribute($download_filesize, true)."' maxlength='10'/>
 	                       	 <select class='form-control' name='download_filesize_unit'>
 						      <option value='B'{$b_sel}>".CORE_LAN_B."</option>
 						      <option value='KB'{$kb_sel}>".CORE_LAN_KB."</option>
