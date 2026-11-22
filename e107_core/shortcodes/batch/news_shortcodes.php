@@ -1294,8 +1294,6 @@ class news_shortcodes extends e_shortcode
 	 */
 	private function getNavQuery($type)
 	{
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-
 		$var = $this->getScVar('news_item');
 
 		$dir = ($type === 'next') ? '>=' : '<=';
@@ -1307,8 +1305,7 @@ class news_shortcodes extends e_shortcode
 				FROM #news AS n
 				LEFT JOIN #user AS u ON n.news_author = u.user_id
 				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
+				WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 				AND (FIND_IN_SET('0', n.news_render_type) OR FIND_IN_SET(1, n.news_render_type))
 				AND n.news_datestamp ".$dir . (int) $var['news_datestamp']. " AND n.news_id != ".(int) $var['news_id']." ORDER by n.news_datestamp ".$sort." LIMIT 1";
 

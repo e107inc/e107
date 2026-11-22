@@ -29,7 +29,6 @@ class news_front
 	private $cacheString = 'news.php_default_';
 	private $from = 0;
 	private $order = 'news_datestamp';
-	private $nobody_regexp = '';
 	private $ix = null;
 	private $newsUrlparms = array();
 	private $text = null;
@@ -68,7 +67,6 @@ class news_front
 			return;
 		}
 
-		$this->nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
 		$this->ix = new news;
 
 		$this->setConstants();
@@ -983,15 +981,13 @@ class news_front
 				$renTypeQry = " AND (n.news_render_type REGEXP '(^|,)(".implode("|", $this->pref['news_list_templates']).")(,|$)')";
 			}
 
-		//	$news_total = $sql->count("news", "(*)", "WHERE news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") AND news_start < ".time()." AND (news_end=0 || news_end>".time().")". str_replace("n.news", "news", $renTypeQry));
 			$query = "
 			SELECT SQL_CALC_FOUND_ROWS n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon,
 			nc.category_meta_keywords, nc.category_meta_description
 			FROM #news AS n
 			LEFT JOIN #user AS u ON n.news_author = u.user_id
 			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-			WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.") AND n.news_start < ".time()."
-			AND (n.news_end=0 || n.news_end>".time().") ";
+			WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)." ";
 
 			$query .= $renTypeQry;
 
@@ -1004,7 +1000,6 @@ class news_front
 		elseif ($this->action == 'cat') // show archive of all news items in a particular category using list-style template.
 		{
 
-		//	$news_total = $sql->count("news", "(*)", "WHERE news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") AND news_start < ".time()." AND (news_end=0 || news_end>".time().") AND news_category=".intval($sub_action));
 
 			$query = "
 			SELECT SQL_CALC_FOUND_ROWS n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon, nc.category_meta_keywords,
@@ -1013,8 +1008,7 @@ class news_front
 			LEFT JOIN #user AS u ON n.news_author = u.user_id
 			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
 			WHERE n.news_category=".intval($this->subAction)."
-			AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-			AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
+			AND ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 			ORDER BY n.news_datestamp DESC
 			LIMIT ". $this->from .",".NEWSLIST_LIMIT;
 		}
@@ -1030,8 +1024,7 @@ class news_front
 			LEFT JOIN #user AS u ON n.news_author = u.user_id
 			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
 			WHERE (n.news_meta_keywords LIKE '%".$tagsearch."%' OR n.news_meta_keywords LIKE '%".$tagsearch2."%')
-			AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-			AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
+			AND ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 			ORDER BY n.news_datestamp DESC
 			LIMIT ". $this->from .",".NEWSLIST_LIMIT;
 			$category_name = defset('LAN_NEWS_309','Tag').': "'.$tagsearch.'"';
@@ -1052,8 +1045,7 @@ class news_front
 			LEFT JOIN #user AS u ON n.news_author = u.user_id
 			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
 			WHERE u.user_name = '".$authorSearch."'
-			AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-			AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
+			AND ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 			ORDER BY n.news_datestamp DESC
 			LIMIT ". $this->from .",".NEWSLIST_LIMIT;
 			$category_name = LAN_AUTHOR.': "'.$authorSearch.'"';
@@ -1266,34 +1258,14 @@ class news_front
 		$sql = e107::getDb();
 		// <-- Cache
 
-	/*	if(isset($this->pref['trackbackEnabled']) && $this->pref['trackbackEnabled'])
-		{
-			$query = "
-		    SELECT COUNT(tb.trackback_pid) AS tb_count, n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef,
-			nc.category_icon, nc.category_meta_keywords, nc.category_meta_description
-		    FROM #news AS n
-			LEFT JOIN #user AS u ON n.news_author = u.user_id
-			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-			LEFT JOIN #trackback AS tb ON tb.trackback_pid  = n.news_id
-			WHERE n.news_id=".intval($this->subAction)." AND n.news_class REGEXP '".e_CLASS_REGEXP."'
-			AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-			AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-			GROUP by n.news_id";
-		}
-		else
-		{*/
 			$query = "
 		    SELECT n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, u.user_login, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon, nc.category_meta_keywords,
 			nc.category_meta_description
 		    FROM #news AS n
 			LEFT JOIN #user AS u ON n.news_author = u.user_id
 			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-			WHERE n.news_class REGEXP '".e_CLASS_REGEXP."'
-			AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-			AND n.news_start < ".time()."
-			AND (n.news_end=0 || n.news_end>".time().")
+			WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 			AND n.news_id=".intval($this->subAction);
-	//	}
 
 
 		if ($sql->gen($query))
@@ -1479,8 +1451,7 @@ class news_front
 				FROM #news AS n
 				LEFT JOIN #user AS u ON n.news_author = u.user_id
 				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
+				WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 				AND (FIND_IN_SET('0', n.news_render_type) OR FIND_IN_SET(1, n.news_render_type))
 				ORDER BY n.news_sticky DESC, ".$this->order." DESC LIMIT ". $this->from .",".ITEMVIEW;
 
@@ -1507,15 +1478,13 @@ class news_front
 		{
 			case "list" :
 				$sub_action = intval($this->subAction);
-				//	$news_total = $sql->db_Count("news", "(*)", "WHERE news_category={$sub_action} AND news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") AND news_start < ".time()." AND (news_end=0 || news_end>".time().")");
 				$query = "
 				SELECT  SQL_CALC_FOUND_ROWS n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef,
 				nc.category_icon, nc.category_meta_keywords, nc.category_meta_description, nc.category_template 
 				FROM #news AS n
 				LEFT JOIN #user AS u ON n.news_author = u.user_id
 				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
+				WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 				AND n.news_category={$sub_action}
 				ORDER BY n.news_sticky DESC,".$this->order." DESC LIMIT ". $this->from .",".ITEMVIEW;
 
@@ -1526,30 +1495,13 @@ class news_front
 			case "item" :
 				$sub_action = intval($this->subAction);
 				$news_total = 1;
-			/*	if(isset($this->pref['trackbackEnabled']) && $this->pref['trackbackEnabled'])
-				{
-					$query = "
-			    SELECT COUNT(tb.trackback_pid) AS tb_count, n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef,
-				nc.category_icon, nc.category_meta_keywords, nc.category_meta_description, nc.category_template 
-				FROM #news AS n
-				LEFT JOIN #user AS u ON n.news_author = u.user_id
-				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				LEFT JOIN #trackback AS tb ON tb.trackback_pid  = n.news_id
-				WHERE n.news_id=".$this->subAction." AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-				GROUP by n.news_id";
-				}
-				else
-				{*/
 					$query = "
 			    SELECT n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image,  nc.category_id, nc.category_name, nc.category_sef, nc.category_icon,
 				nc.category_meta_keywords, nc.category_meta_description, nc.category_template 
 				FROM #news AS n
 				LEFT JOIN #user AS u ON n.news_author = u.user_id
 				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				WHERE n.news_id=".$sub_action." AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")";
-		//		}
+				WHERE n.news_id=".$sub_action." AND ".e_news_item::visibleToClasses(USERCLASS_LIST);
 
 				$noNewsMessage = LAN_NEWS_83;
 				break;
@@ -1585,8 +1537,7 @@ class news_front
 				FROM #news AS n
 				LEFT JOIN #user AS u ON n.news_author = u.user_id
 				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
+				WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 				AND (FIND_IN_SET('0', n.news_render_type) OR FIND_IN_SET(1, n.news_render_type)) AND n.news_datestamp BETWEEN {$startdate} AND {$enddate}
 				ORDER BY ".$this->order." DESC LIMIT ". $this->from .",".ITEMVIEW;
 
@@ -1605,7 +1556,6 @@ class news_front
 			default :
 				//$action = '';
 				$this->cacheString = 'news.php_default_';		// Make sure its sensible
-				//	$news_total = $sql->db_Count("news", "(*)", "WHERE news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") AND news_start < ".time()." AND (news_end=0 || news_end>".time().") AND news_render_type<2" );
 
 				if(!isset($this->pref['newsposts_archive']))
 				{
@@ -1614,27 +1564,7 @@ class news_front
 				$interval = $this->pref['newsposts']-$this->pref['newsposts_archive'];		// Number of 'full' posts to show
 
 				// Get number of news item to show
-			/*	if(isset($this->pref['trackbackEnabled']) && $this->pref['trackbackEnabled']) {
-					$query = "
-				SELECT SQL_CALC_FOUND_ROWS COUNT(tb.trackback_pid) AS tb_count, n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image,  nc.category_id,
-				nc.category_name, nc.category_sef, nc.category_icon, nc.category_meta_keywords, nc.category_meta_description, nc.category_template, 
-				COUNT(*) AS tbcount
-				FROM #news AS n
-				LEFT JOIN #user AS u ON n.news_author = u.user_id
-				LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-				LEFT JOIN #trackback AS tb ON tb.trackback_pid  = n.news_id
-				WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$this->nobody_regexp.")
-				AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")
-				AND (FIND_IN_SET('0', n.news_render_type) OR FIND_IN_SET(1, n.news_render_type))
-				GROUP by n.news_id
-				ORDER BY news_sticky DESC, ".$this->order." DESC LIMIT ".intval($this->from).",".ITEMVIEW;
-				}
-				else
-				{*/
 					$query = $this->getQuery();
-
-
-			//	}
 
 				$noNewsMessage = LAN_NEWS_83;
 		}	// END - switch($action)

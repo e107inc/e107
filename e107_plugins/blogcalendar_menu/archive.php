@@ -62,9 +62,9 @@ if (!isset($req_year)) $req_year = $cur_year;
 // --------------------------------
 // look for the first and last year
 // --------------------------------
-$bcSql->gen("SELECT news_id, news_datestamp from #news ORDER BY news_datestamp LIMIT 0,1");
+$bcSql->gen("SELECT news_id, news_datestamp from #news WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST, '')." ORDER BY news_datestamp LIMIT 0,1");
 $first_post = $bcSql->fetch();
-$start_year = date("Y", $first_post['news_datestamp']);
+$start_year = $first_post ? date("Y", $first_post['news_datestamp']) : $cur_year;
 $end_year = $cur_year;
 	
 	
@@ -86,17 +86,14 @@ for($i = $start_year; $i <= $end_year; $i++)
 	if ($i == $req_year) 
 	{
 		$year_selector .= " selected='selected'";
-		if ($bcSql->select("news", "news_id, news_datestamp, news_class", "news_datestamp > {$start} AND news_datestamp < {$end}"))
+		if ($bcSql->select("news", "news_id, news_datestamp", e_news_item::visibleToClasses(USERCLASS_LIST, '')." AND news_datestamp > {$start} AND news_datestamp < {$end}"))
 		{
 			while ($news = $bcSql->fetch())
 			{
-				if (check_class($news['news_class'])) 
+				list($xmonth, $xday) = explode(" ", date("n j", $news['news_datestamp']));
+				if (!$day_links[$xmonth][$xday]) 
 				{
-					list($xmonth, $xday) = explode(" ", date("n j", $news['news_datestamp']));
-					if (!$day_links[$xmonth][$xday]) 
-					{
-						$day_links[$xmonth][$xday] = e107::getUrl()->create('news/list/day', 'id='.formatDate($req_year, $xmonth, $xday));
-					}
+					$day_links[$xmonth][$xday] = e107::getUrl()->create('news/list/day', 'id='.formatDate($req_year, $xmonth, $xday));
 				}
 			}
 		}

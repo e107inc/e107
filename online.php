@@ -228,11 +228,14 @@
 			if($tmp[1] == "news")
 			{
 				$id = ($tmp[0] == "reply" ? $tmp[3] : $tmp[2]);
-				$sql->select("news", "news_title, news_class", "news_id=" . intval($id));
+				$sql->select("news", "news_title", "news_id=" . intval($id) . " AND " . e_news_item::visibleToClasses(USERCLASS_LIST, ''));
 				$news = $sql->fetch();
-				$online_location_page = ($tmp[0] == "reply" ? COMMENT . ": " . ONLINE_EL12 . " > " . $news['news_title'] : COMMENT . ": " . $news['news_title']);
 				$online_location = "comment.php?comment.news.$id";
-				if(!check_class($news['news_class']))
+				if($news)
+				{
+					$online_location_page = ($tmp[0] == "reply" ? COMMENT . ": " . ONLINE_EL12 . " > " . $news['news_title'] : COMMENT . ": " . $news['news_title']);
+				}
+				else
 				{
 					$class_check = false;
 					$online_location_page = COMMENT . ": \"" . CLASSRESTRICTED . "\"";

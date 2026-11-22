@@ -708,15 +708,13 @@ class comment
 	{
 		$sql = e107::getDb();
 		$id = (int) $id;
-		$now = time();
 		$type = $this->getCommentType($table);
 
 		switch ($this->getTable(is_numeric($type) ? (int) $type : $type))
 		{
 			case 'news':
 				return (bool) $sql->select('news', 'news_id', "`news_id` = ".$id
-					." AND `news_class` REGEXP '".e_CLASS_REGEXP."' AND `news_class` NOT REGEXP '".e_NOBODY_REGEXP."'"
-					." AND `news_start` < ".$now." AND (`news_end` = 0 OR `news_end` > ".$now.")"
+					." AND ".e_news_item::visibleToClasses(USERCLASS_LIST, '')
 					." AND `news_allow_comments` = 0");
 
 			case 'download':
@@ -1733,16 +1731,9 @@ class comment
 					switch ($row['comment_type'])
 					{
 						case '0': // news
-							// The feed has to answer the same question the news page
-							// does: readable class, not the nobody class, and
-							// inside its publication window.
-							$now = time();
 							$qryn = "SELECT * FROM `#news`
 								WHERE news_id=".intval($row['comment_item_id'])."
-								AND news_class REGEXP '".e_CLASS_REGEXP."'
-								AND news_class NOT REGEXP '".e_NOBODY_REGEXP."'
-								AND news_start < ".$now."
-								AND (news_end = 0 OR news_end > ".$now.")
+								AND ".e_news_item::visibleToClasses(USERCLASS_LIST, '')."
 								AND news_allow_comments = 0";
 
 							if ($sql2->gen($qryn))

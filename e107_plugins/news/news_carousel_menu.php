@@ -28,40 +28,7 @@
 	$tp = e107::getParser();
 	$template = e107::getTemplate('news', 'news_menu', 'carousel', true, true);
 
-	$nobody_regexp = "'(^|,)(" . str_replace(",", "|", e_UC_NOBODY) . ")(,|$)'";
-
 // e107::getDebug()->log("News Carousel Menu ".print_a($parms,true));
-	/*
-	$query = "
-			SELECT n.*, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon,
-			nc.category_meta_keywords, nc.category_meta_description
-			FROM #news AS n
-			LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-			WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$nobody_regexp.") AND n.news_start < ".time()."
-			AND (n.news_end=0 || n.news_end>".time().") ";
-
-		if(!empty($parms['category']))
-		{
-				$query .= " AND n.news_category = ".intval($parms['category']);
-		}
-
-		if(vartrue($parms['source']) == 'assigned')
-		{
-			$query .= " AND FIND_IN_SET(5,n.news_render_type) ";
-		}
-
-		if(vartrue($parms['source']) == 'sticky')
-		{
-			$query .= " AND n.news_sticky = 1 ";
-		}
-
-
-		$query .= " AND n.news_thumbnail != '' ";
-
-	$query .= "
-			ORDER BY n.news_sticky DESC, n.news_datestamp DESC
-			LIMIT ".$limit;
-	*/
 
 
 	$news = e107::getObject('e_news_tree');  // get news class.

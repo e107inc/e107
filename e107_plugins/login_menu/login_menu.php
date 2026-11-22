@@ -107,8 +107,7 @@ if (USER == TRUE || ADMIN == TRUE)
 
 		if (vartrue($loginPrefs['new_news']))
 		{
-			$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-            $menu_data['new_news'] = $sql->count("news", "(*)", "WHERE `news_datestamp` > {$time} AND news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.")");
+            $menu_data['new_news'] = $sql->count("news", "(*)", "WHERE `news_datestamp` > ".(int) $time." AND ".e_news_item::visibleToClasses(USERCLASS_LIST, ''));
 			$new_total += $menu_data['new_news'];
 		}
 

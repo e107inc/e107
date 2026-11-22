@@ -65,9 +65,7 @@ class news_sitelink // include plugin-folder in the name.
 		$sql = e107::getDb();
 		$sublinks = array();
 		
-//		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
 		$query = "SELECT * FROM #news_category ";
-	//	$query .= "WHERE news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (news_class REGEXP ".$nobody_regexp.") ";
 		$query .= "	ORDER BY category_order ASC";
 		
 		if($type == null)

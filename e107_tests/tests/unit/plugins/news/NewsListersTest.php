@@ -8,7 +8,7 @@
  */
 
 /**
- * Everything that lists news items outside the news pages shows only the items a news page would show.
+ * Everything that lists, counts or dates news items outside the news pages shows only the items a news page would show.
  */
 class NewsListersTest extends \Codeception\Test\Unit
 {
@@ -127,6 +127,83 @@ class NewsListersTest extends \Codeception\Test\Unit
 		$this->assertSame(array('current'), $this->markedIn(implode(' ', array_column((array) $source->process(), 'title'))));
 	}
 
+	public function testTheMonthsMenuCountsOnlyTheItemsANewsPageShows()
+	{
+		$ids = $this->haveNewsItemsAroundTheirDates($this->marker.'-m', array('news_datestamp' => mktime(12, 0, 0, 6, 15, 2003), 'news_render_type' => '0'));
+		$withHidden = e107::getMenu()->renderMenu('news', 'news_months_menu', 'year=2003 6', true);
+		$this->assertNotSame('', trim($withHidden), 'the months menu showed nothing for the planted month');
+
+		$this->removeHidden($ids);
+		$this->clearMenuCaches();
+
+		$this->assertSame(e107::getMenu()->renderMenu('news', 'news_months_menu', 'year=2003 6', true), $withHidden);
+	}
+
+	public function testTheBlogCalendarMenuLinksOnlyTheDaysOfItemsANewsPageShows()
+	{
+		$ids = $this->haveNewsItemsAroundTheirDates($this->marker.'-b', array('news_datestamp' => mktime(0, 0, 1, (int) date('n'), 1, (int) date('Y')), 'news_render_type' => '0'));
+		$withCurrent = $this->blogCalendarMenu();
+		e107::getDb()->delete('news', 'news_id = '.(int) $ids['current']);
+		$hiddenOnly = $this->blogCalendarMenu();
+		$this->removeHidden($ids);
+		$none = $this->blogCalendarMenu();
+
+		$this->assertNotSame($none, $withCurrent, 'the blog calendar menu did not link the day of an item a news page shows');
+		$this->assertSame($none, $hiddenOnly);
+	}
+
+	public function testTheLoginMenuCountsOnlyTheNewItemsANewsPageShows()
+	{
+		$this->assertTrue(USER || ADMIN, 'The login menu counts only for a signed-in visitor, so this test needs the runtime one signed in.');
+		$menuPrefs = e107::getConfig('menu');
+		$before = $menuPrefs->getPref('login_menu');
+		$menuPrefs->setPref('login_menu', array_merge((array) $before, array('new_news' => 1)));
+
+		try
+		{
+			$withHidden = $this->loginMenuNewNews();
+			$this->removeHidden($this->ids);
+			$this->assertSame($this->loginMenuNewNews(), $withHidden);
+		}
+		finally
+		{
+			$menuPrefs->setPref('login_menu', $before);
+		}
+	}
+
+	/**
+	 * @return int the new news items the login menu counted
+	 */
+	private function loginMenuNewNews()
+	{
+		e107::setRegistry('login_menu_data', null);
+		e107::getMenu()->renderMenu('login_menu', 'login_menu', '', true);
+		$data = e107::getRegistry('login_menu_data');
+
+		$this->assertArrayHasKey('new_news', (array) $data, 'the login menu did not count new news');
+
+		return (int) $data['new_news'];
+	}
+
+	/**
+	 * @return string the blog calendar menu for the current month, built afresh
+	 */
+	private function blogCalendarMenu()
+	{
+		$this->clearMenuCaches();
+
+		return e107::getMenu()->renderMenu('blogcalendar_menu', 'blogcalendar_menu', '', true);
+	}
+
+	/**
+	 * @param int[] $ids news_id by current, scheduled, ended and noone
+	 * @return void
+	 */
+	private function removeHidden(array $ids)
+	{
+		e107::getDb()->delete('news', 'news_id IN ('.implode(',', array_map('intval', array($ids['scheduled'], $ids['ended'], $ids['noone']))).')');
+	}
+
 	/**
 	 * @return int category_id of a category this test plants and takes away again
 	 */
@@ -209,5 +286,7 @@ class NewsListersTest extends \Codeception\Test\Unit
 		e107::getCache()->clear('nq_othernews');
 		e107::getCache()->clear('nq_othernews2');
 		e107::getCache()->clear('nq_news_categories_sc');
+		e107::getCache()->clear('nq_news_months_menu_');
+		e107::getCache()->clear('nq_news_blogacalendar_menu_');
 	}
 }

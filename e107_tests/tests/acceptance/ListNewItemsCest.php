@@ -185,10 +185,9 @@ class ListNewItemsCest
 	 */
 	private function amOnTheMenuAsAGuest(AcceptanceTester $I)
 	{
-		$I->haveInDatabase('e107_menus', array(
-			'menu_name' => 'list_recent_menu', 'menu_location' => self::MENU_AREA, 'menu_order' => 0,
-			'menu_class' => '0', 'menu_pages' => '', 'menu_path' => 'list_new/', 'menu_layout' => '', 'menu_parms' => '',
-		));
+		$I->haveInDatabase('e107_menus', \Test\Rows::menu(array(
+			'menu_name' => 'list_recent_menu', 'menu_path' => 'list_new/', 'menu_location' => self::MENU_AREA,
+		)));
 
 		$I->resetAllCookies();
 		$I->amOnPage('/news.php');

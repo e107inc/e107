@@ -77,6 +77,14 @@ class news_e_rssTest extends \Codeception\Test\Unit
 		$this->assertArrayHasKey($this->marker.'-other', $this->feed(array('comments_disabled' => 0, 'rss_othernews' => 1)));
 	}
 
+	public function testAnItemOpenToSeveralClassesIsListedForAMemberOfAnyOfThem()
+	{
+		$this->assertNotContains('252', explode(',', USERCLASS_LIST), 'This test needs a class list whose first entry the runtime user is outside of.');
+		$this->haveNewsItem($this->marker.'-several', array('news_class' => '252,253'));
+
+		$this->assertArrayHasKey($this->marker.'-several', $this->feed(array('comments_disabled' => 0, 'rss_othernews' => 0)));
+	}
+
 	/**
 	 * @param array $prefs core prefs to build the feed under, a null value leaving one unset
 	 * @return array[] the items the feed built, keyed by title

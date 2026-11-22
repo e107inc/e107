@@ -387,7 +387,7 @@ elseif ($action == 'comment')
 					$query = "SELECT n.*, u.user_id, u.user_name, u.user_customtitle, nc.category_name, nc.category_icon FROM #news AS n
 					LEFT JOIN #user AS u ON n.news_author = u.user_id
 					LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-					WHERE n.news_class REGEXP '".e_CLASS_REGEXP."'
+					WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 					AND n.news_id={$id}
 					AND n.news_allow_comments=0";
 			//	}

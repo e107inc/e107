@@ -559,9 +559,7 @@ class rssCreate
 		switch($name)
 		{
 			case 'news':
-				$where .= " AND ".$this->classPermits('p.news_class')
-					." AND p.news_start < ".$now
-					." AND (p.news_end = 0 OR p.news_end > ".$now.")"
+				$where .= " AND ".e_news_item::visibleToClasses(USERCLASS_LIST, 'p')
 					." AND p.news_allow_comments = 0";
 				break;
 
