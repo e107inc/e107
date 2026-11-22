@@ -20,4 +20,5 @@ define("NT_LAN_CB_3", "Posted by");
 // define("NT_LAN_CB_4", "IP Address");
 define("NT_LAN_CB_5", "Message");
 define("NT_LAN_CB_6", "Chatbox Message Posted");
+define("LAN_PLUGIN_CHATBOX_MENU_PERMISSION", "Chat box settings, including who moderates it, and pruning its posts");
 

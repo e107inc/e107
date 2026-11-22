@@ -2062,29 +2062,29 @@ class e_userperms
 		// Settings
 		"C"	=> array(defset('ADLAN_74'),defset('E_16_CACHE'), defset('E_32_CACHE')),		    // Clear the system cache
 		"F"	=> array(defset('ADLAN_58'),defset('E_16_EMOTE'), defset('E_32_EMOTE')),	        // Emoticons
-		"G"	=> array(defset('ADLAN_60'),defset('E_16_FRONT'), defset('E_32_FRONT')),		    // Front-Page Configuration
-		"L"	=> array(defset('ADLAN_132'),defset('E_16_LANGUAGE'), defset('E_32_LANGUAGE')),	// Language Packs
-		"T"	=> array(defset('ADLAN_66'),defset('E_16_META'), defset('E_32_META')),			// Meta tags
+		"G"	=> array(defset('ADLAN_60'),defset('E_16_FRONT'), defset('E_32_FRONT'), defset('ADMSLAN_PERMISSION_FRONTPAGE', '')),		    // Front-Page Configuration
+		"L"	=> array(defset('ADLAN_132'),defset('E_16_LANGUAGE'), defset('E_32_LANGUAGE'), defset('ADMSLAN_PERMISSION_LANGUAGE', '')),	// Language Packs
+		"T"	=> array(defset('ADLAN_66'),defset('E_16_META'), defset('E_32_META'), defset('ADMSLAN_PERMISSION_META', '')),			// Meta tags
 
-		"1"	=> array(defset('LAN_PREFS'),defset('E_16_PREFS'), defset('E_32_PREFS')),			// Alter Site Preferences
+		"1"	=> array(defset('LAN_PREFS'),defset('E_16_PREFS'), defset('E_32_PREFS'), defset('ADMSLAN_PERMISSION_PREFERENCES', '')),			// Alter Site Preferences
 		"X"	=> array(defset('LAN_SEARCH'),defset('E_16_SEARCH'), defset('E_32_SEARCH')),		// Search
-		"I"	=> array(defset('LAN_NAVIGATION'),defset('E_16_LINKS'), defset('E_32_LINKS')),			// Post SiteLinks
+		"I"	=> array(defset('LAN_NAVIGATION'),defset('E_16_LINKS'), defset('E_32_LINKS'), defset('ADMSLAN_PERMISSION_NAVIGATION', '')),			// Post SiteLinks
 		"8"	=> array(defset('ADMSLAN_27'),defset('E_16_LINKS'), defset('E_32_LINKS')),		// Oversee SiteLink Categories
 		"K"	=> array(defset('ADLAN_159'),defset('E_16_EURL'), defset('E_32_EURL')),			// Configure URLs
 
 		// Users
-		"3"	=> array(defset('ADLAN_8'),defset('E_16_ADMIN'), defset('E_32_ADMIN')),			// Modify Admin perms
-		"4"	=> array(defset('LAN_USER_MANAGEALL'),defset('E_16_USER'), defset('E_32_USER')),	// Manage all user access and settings etc
-		"U0" => array(defset('ADLAN_34'),defset('E_16_USER'), defset('E_32_USER')), 		    // moderate users/bans but not userclasses or extended fields,
-		"U1" => array(defset('LAN_USER_QUICKADD'),defset('E_16_USER'), defset('E_32_USER')),	// "User: Quick Add User",
-		"U2" => array(defset('LAN_USER_OPTIONS'),defset('E_16_USER'), defset('E_32_USER')),	// Manage only user-options
-		"U3" => array(defset('LAN_USER_RANKS'),defset('E_16_USER'), defset('E_32_USER')),		// Manage only user-ranks
-		"W"	=> array(defset('ADLAN_136'),defset('E_16_MAIL'), defset('E_32_MAIL')),			// Configure mail settings and mailout
+		"3"	=> array(defset('ADLAN_8'),defset('E_16_ADMIN'), defset('E_32_ADMIN'), defset('ADMSLAN_PERMISSION_ADMINISTRATORS', '')),			// Modify Admin perms
+		"4"	=> array(defset('LAN_USER_MANAGEALL'),defset('E_16_USER'), defset('E_32_USER'), defset('ADMSLAN_PERMISSION_USERS', '')),	// Manage all user access and settings etc
+		"U0" => array(defset('ADLAN_34'),defset('E_16_USER'), defset('E_32_USER'), defset('ADMSLAN_PERMISSION_USER_MODERATION', '')), 		    // moderate users/bans but not userclasses or extended fields,
+		"U1" => array(defset('LAN_USER_QUICKADD'),defset('E_16_USER'), defset('E_32_USER'), defset('ADMSLAN_PERMISSION_USER_QUICKADD', '')),	// "User: Quick Add User",
+		"U2" => array(defset('LAN_USER_OPTIONS'),defset('E_16_USER'), defset('E_32_USER'), defset('ADMSLAN_PERMISSION_USER_OPTIONS', '')),	// Manage only user-options
+		"U3" => array(defset('LAN_USER_RANKS'),defset('E_16_USER'), defset('E_32_USER'), defset('ADMSLAN_PERMISSION_USER_RANKS', '')),		// Manage only user-ranks
+		"W"	=> array(defset('ADLAN_136'),defset('E_16_MAIL'), defset('E_32_MAIL'), defset('ADMSLAN_PERMISSION_MAIL', '')),			// Configure mail settings and mailout
 
 
 		// Content
-		"5"	=> array(defset('ADLAN_42'),defset('E_16_CUST'), defset('E_32_CUST')),			// create/edit custom PAGES
-		"J"	=> array(defset('ADLAN_42'),defset('E_16_CUST'), defset('E_32_CUST')),			// create/edit custom MENUS
+		"5"	=> array(defset('ADLAN_42'),defset('E_16_CUST'), defset('E_32_CUST'), defset('ADMSLAN_PERMISSION_PAGES', '')),			// create/edit custom PAGES
+		"J"	=> array(defset('ADLAN_42'),defset('E_16_CUST'), defset('E_32_CUST'), defset('ADMSLAN_PERMISSION_CUSTOM_MENUS', '')),			// create/edit custom MENUS
 		"J1" => array(defset('ADLAN_42')." (".defset('LAN_DELETE').")",defset('E_16_CUST'), defset('E_32_CUST')),	// Delete Pages/Menus.
 
 		"H"	=> array(defset('ADLAN_0'),defset('E_16_NEWS'), defset('E_32_NEWS')),								// Post News - All Areas except settings.
@@ -2096,26 +2096,26 @@ class e_userperms
 		"H5" => array(defset('ADLAN_0')." (".defset('LAN_CATEGORY')." - ".defset('LAN_DELETE').")",defset('E_16_NEWS'), defset('E_32_NEWS')),			// Delete News Category
 
 		"N"	=> array(defset('ADLAN_0')." (".defset('LAN_SUBMITTED').")",defset('E_16_NEWS'), defset('E_32_NEWS')),			// Moderate submitted news
-		"V"	=> array(defset('ADLAN_31'),defset('E_16_UPLOADS'), defset('E_32_UPLOADS')),							// Configure public file uploads
+		"V"	=> array(defset('ADLAN_31'),defset('E_16_UPLOADS'), defset('E_32_UPLOADS'), defset('ADMSLAN_PERMISSION_UPLOADS', '')),							// Configure public file uploads
 		"M"	=> array(defset('ADLAN_28'),defset('E_16_WELCOME'), defset('E_32_WELCOME')),							// Welcome Messages
 
 		// Tools
 		"Y"	=> array(defset('ADLAN_147'),defset('E_16_INSPECT'), defset('E_32_INSPECT')),	    // File inspector
 		"9"	=> array(defset('ADLAN_40'), defset('E_16_MAINTAIN'), defset('E_32_MAINTAIN')),	// Take Down site for Maintenance
 		"O"	=> array(defset('ADLAN_149'),defset('E_16_NOTIFY'), defset('E_32_NOTIFY')),		// Notify
-		"U"	=> array(defset('ADLAN_157'),defset('E_16_CRON'), defset('E_32_CRON')),			// Schedule Tasks
-		"S"	=> array(defset('ADLAN_155'),defset('E_16_ADMINLOG'), defset('E_32_ADMINLOG')),	// System Logging
+		"U"	=> array(defset('ADLAN_157'),defset('E_16_CRON'), defset('E_32_CRON'), defset('ADMSLAN_PERMISSION_CRON', '')),			// Schedule Tasks
+		"S"	=> array(defset('ADLAN_155'),defset('E_16_ADMINLOG'), defset('E_32_ADMINLOG'), defset('ADMSLAN_PERMISSION_SYSTEM_LOGS', '')),	// System Logging
 
 		// Manage
-		"B"	=> array(defset('LAN_COMMENTMAN'),defset('E_16_COMMENT'), defset('E_32_COMMENT')),	    								// Moderate Comments
+		"B"	=> array(defset('LAN_COMMENTMAN'),defset('E_16_COMMENT'), defset('E_32_COMMENT'), defset('ADMSLAN_PERMISSION_COMMENTS', '')),	    								// Moderate Comments
 		"6"	=> array(defset('LAN_MEDIAMANAGER'),defset('E_16_FILE'), defset('E_32_FILE')),											// File-Manager  - Upload /manage files -
-		"A"	=> array(defset('LAN_MEDIAMANAGER')." (".defset('LAN_ALL').")",defset('E_16_IMAGES'), defset('E_32_IMAGES')),						// Media-Manager All Areas.
+		"A"	=> array(defset('LAN_MEDIAMANAGER')." (".defset('LAN_ALL').")",defset('E_16_IMAGES'), defset('E_32_IMAGES'), defset('ADMSLAN_PERMISSION_MEDIA', '')),						// Media-Manager All Areas.
 		"A1"=> array(defset('LAN_MEDIAMANAGER')." (".defset('LAN_UPLOAD')."/".defset('LAN_IMPORT').")",defset('E_16_IMAGES'), defset('E_32_IMAGES')),		// Media-Manager (Media Upload/Add/Import)
 		"A2"=> array(defset('LAN_MEDIAMANAGER')." (".defset('LAN_CATEGORIES').")",defset('E_16_IMAGES'), defset('E_32_IMAGES')),				// Media-Manager (Media-Categories)
 
 		"TMP"=> array(defset('ADLAN_140'),defset('E_16_THEMEMANAGER'), defset('E_32_THEMEMANAGER')),
 
-		"2"	=> array(defset('ADLAN_6'),defset('E_16_MENUS'), defset('E_32_MENUS')),		// Alter Menus
+		"2"	=> array(defset('ADLAN_6'),defset('E_16_MENUS'), defset('E_32_MENUS'), defset('ADMSLAN_PERMISSION_MENUS', '')),		// Alter Menus
 
 
 		//	"D"=> ADMSLAN_29,	// Manage Banners 				(deprecated - now a plugin)
@@ -2144,7 +2144,8 @@ class e_userperms
 			$arr = array(
 				0 => $pg->getName(),
 				1 => $pg->getIcon(16),
-				2 => $pg->getIcon(32)
+				2 => $pg->getIcon(32),
+				3 => defset('LAN_PLUGIN_'.strtoupper($plug).'_PERMISSION', '')
 			);
 
 			$key = "P".$pg->getId();
@@ -2251,18 +2252,20 @@ class e_userperms
 	/**
 	 * @param $arg
 	 * @param $perms
-	 * @param $info
+	 * @param string|array<int, string> $info the label, or the permission's info array: label, 16px icon, 32px icon and an optional description printed under the label as text
 	 * @return string
 	 */
 	function checkb($arg, $perms, $info='')
 	{
 		$frm = e107::getForm();
+		$description = '';
 
 		if(is_array($info))
 		{
 			$label		= $info[0];
 			$icon_16	= varset($info[1]);
 			$icon_32	= varset($info[2]);
+			$description = (string) varset($info[3], '');
 		}
 		elseif($info)
 		{
@@ -2272,11 +2275,12 @@ class e_userperms
 		}
 
 		$class = getperms($arg, $perms) ? 'active' : '';
+		$hint = ($description === '') ? '' : "<br /><small class='text-muted'>".e107::getParser()->attributeValue($description)."</small>";
 
 		$par = "<tr class='{$class}'>
 			<td style='text-align:center'>".$icon_16."</td>
 			<td style='text-align:center'>".$frm->checkbox('perms[]', $arg, getperms($arg, $perms))."</td>
-			<td>".$frm->label($label,'perms[]', $arg)."</td>
+			<td>".$frm->label($label,'perms[]', $arg).$hint."</td>
 			</tr>";
 
 		return $par;

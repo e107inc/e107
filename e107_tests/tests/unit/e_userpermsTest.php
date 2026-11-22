@@ -12,9 +12,17 @@ class e_userpermsTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 
+	/** @var e_userperms */
+	protected $eup;
+
 	protected function _before()
 	{
+		e107::loadAdminIcons();
+		e107::includeLan(e_LANGUAGEDIR . 'English/English.php');
 		include_once(e_HANDLER . 'user_handler.php');
+		e107::plugLan('featurebox', 'global');
+
+		$this->eup = new e_userperms();
 	}
 
 	public function testAnEmptyCodePassesAnAdminHoldingAPermissionWhicheverPageSavedThem()
@@ -85,5 +93,49 @@ class e_userpermsTest extends \Codeception\Test\Unit
 		{
 			e107::getDb()->delete('user', 'user_id = '.$id);
 		}
+	}
+
+	public function testDescribedPermissionsCarryTheirDescription()
+	{
+		$core = $this->eup->getPermList('core');
+		$plugins = $this->eup->getPermList('plugin');
+		$featurebox = 'P'.e107::getPlug()->load('featurebox')->getId();
+
+		$this->assertSame('Every site setting, including who may post HTML and script; trusted with the whole site', $core['1'][3]);
+		$this->assertArrayNotHasKey(3, $core['C']);
+		$this->assertArrayHasKey($featurebox, $plugins);
+		$this->assertSame("Feature boxes and their categories, including a category's JavaScript parameters", $plugins[$featurebox][3]);
+	}
+
+	public function testAlternateAuthenticationIsDescribedWithTheCorePermissions()
+	{
+		$this->assertSame("Which outside server members sign in through, and its connection details; trusted with the whole site", defset('LAN_PLUGIN_ALT_AUTH_PERMISSION'));
+	}
+
+	public function testCheckboxRowPrintsTheDescriptionAsText()
+	{
+		$core = $this->eup->getPermList('core');
+
+		$this->assertStringContainsString(
+			"<br /><small class='text-muted'>The site&#039;s navigation links and their options, including links a plugin&#039;s function fills</small></td>",
+			$this->eup->checkb('I', 'I.', $core['I'])
+		);
+
+		$this->assertStringContainsString(
+			"<br /><small class='text-muted'>Holds &lt;b&gt;&quot;tags&quot;&lt;/b&gt; &amp; an &amp; entity</small></td>",
+			$this->eup->checkb('X', '', array('Search', '', '', 'Holds <b>"tags"</b> & an &amp; entity'))
+		);
+	}
+
+	public function testCheckboxRowWithoutDescriptionIsUnchanged()
+	{
+		$frm = e107::getForm();
+		$info = array('Cache', "<i class='S16 e-cache-16'></i>", "<i class='S32 e-cache-32'></i> ");
+		$granted = getperms('C', 'C.');
+
+		$before = "<tr class='".($granted ? 'active' : '')."'>\n\t\t\t<td style='text-align:center'>".$info[1]."</td>\n\t\t\t<td style='text-align:center'>".$frm->checkbox('perms[]', 'C', $granted)."</td>\n\t\t\t<td>".$frm->label('Cache', 'perms[]', 'C')."</td>\n\t\t\t</tr>";
+
+		$this->assertSame($before, $this->eup->checkb('C', 'C.', $info));
+		$this->assertSame($before, $this->eup->checkb('C', 'C.', $info + array(3 => '')));
 	}
 }

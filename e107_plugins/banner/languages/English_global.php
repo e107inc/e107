@@ -10,4 +10,5 @@
  
 define("LAN_PLUGIN_BANNER_NAME",		"Banners");
 define("LAN_PLUGIN_BANNER_DESCRIPTION", "Add advertising banners to your e107 website");
+define("LAN_PLUGIN_BANNER_PERMISSION", "Banners, clients and campaigns, including HTML and JavaScript banner files");
 
