@@ -62,21 +62,21 @@ class e_userpermsTest extends \Test\Unit
 			    0 => 'Language',
 			    1 => '<i class=\'S16 e-language-16\'></i>',
 			    2 => '<i class=\'S32 e-language-32\'></i> ',
-			    3 => 'Language settings and text that pages print as markup; trusted with the whole site',
+			    3 => 'Language settings, and text that can add code to every page; gives control of the site',
 			  ),
 			  'T' =>
 			  array (
 			    0 => 'Meta Tags',
 			    1 => '<i class=\'icon S16 e-meta-16\'></i>',
 			    2 => '<i class=\'S32 e-meta-32\'></i> ',
-			    3 => 'Meta tags, and custom code added to every page; trusted with the whole site',
+			    3 => 'Meta tags, and custom code added to every page; gives control of the site',
 			  ),
 			  1 =>
 			  array (
 			    0 => 'Preferences',
 			    1 => '<i class=\'S16 e-prefs-16\'></i>',
 			    2 => '<i class=\'S32 e-prefs-32\'></i> ',
-			    3 => 'Every site setting, including who may post HTML and script; trusted with the whole site',
+			    3 => 'Every site setting, including who may post HTML and script; gives control of the site',
 			  ),
 			  'X' =>
 			  array (
@@ -89,7 +89,7 @@ class e_userpermsTest extends \Test\Unit
 			    0 => 'Navigation',
 			    1 => '<i class=\'S16 e-links-16\'></i>',
 			    2 => '<i class=\'S32 e-links-32\'></i> ',
-			    3 => 'The site\'s navigation links and their options, including links a plugin\'s function fills',
+			    3 => 'The site\'s navigation links and their options, including links a plugin generates',
 			  ),
 			  8 =>
 			  array (
@@ -108,21 +108,21 @@ class e_userpermsTest extends \Test\Unit
 			    0 => 'Administrators',
 			    1 => '<i class=\'S16 e-admins-16\'></i>',
 			    2 => '<i class=\'S32 e-admins-32\'></i>',
-			    3 => 'Make members administrators and grant them permissions; trusted with the whole site',
+			    3 => 'Make members administrators and grant them permissions; gives control of the site',
 			  ),
 			  4 =>
 			  array (
 			    0 => 'Manage all User, Userclass and Extended User-Field settings',
 			    1 => '<i class=\'S16 e-users-16\'></i>',
 			    2 => '<i class=\'S32 e-users-32\'></i> ',
-			    3 => 'Members\' accounts, user classes, extended fields and bans, including who is in each class',
+			    3 => 'Members\' accounts, user classes and who is in them, extended fields and the ban list',
 			  ),
 			  'U0' =>
 			  array (
 			    0 => 'Banlist',
 			    1 => '<i class=\'S16 e-users-16\'></i>',
 			    2 => '<i class=\'S32 e-users-32\'></i> ',
-			    3 => 'List, add, ban, verify, export and delete members, and change their names and titles',
+			    3 => 'List, add, verify, ban, export and delete members, edit names and titles; not the ban list',
 			  ),
 			  'U1' =>
 			  array (
@@ -136,7 +136,7 @@ class e_userpermsTest extends \Test\Unit
 			    0 => 'User Options',
 			    1 => '<i class=\'S16 e-users-16\'></i>',
 			    2 => '<i class=\'S32 e-users-32\'></i> ',
-			    3 => 'Member options, such as avatar uploads, signatures and who may see the members list',
+			    3 => 'Member options, such as avatar uploads and removing unverified accounts',
 			  ),
 			  'U3' =>
 			  array (
@@ -256,7 +256,7 @@ class e_userpermsTest extends \Test\Unit
 			    0 => 'Schedule Tasks',
 			    1 => '<i class=\'S16 e-cron-16\'></i>',
 			    2 => '<i class=\'S32 e-cron-32\'></i> ',
-			    3 => 'Add, change and run scheduled tasks, including any task core or a plugin can run',
+			    3 => 'Add, change and run scheduled tasks, including any system or plugin task',
 			  ),
 			  'S' =>
 			  array (
@@ -329,15 +329,27 @@ class e_userpermsTest extends \Test\Unit
 		$plugins = $this->eup->getPermList('plugin');
 		$featurebox = 'P'.e107::getPlug()->load('featurebox')->getId();
 
-		$this::assertSame('Every site setting, including who may post HTML and script; trusted with the whole site', $core['1'][3]);
+		$this::assertSame('Every site setting, including who may post HTML and script; gives control of the site', $core['1'][3]);
 		$this::assertArrayNotHasKey(3, $core['C']);
 		$this::assertArrayHasKey($featurebox, $plugins);
-		$this::assertSame("Feature boxes and their categories, including a category's JavaScript parameters", $plugins[$featurebox][3]);
+		$this::assertSame("Featureboxes and their categories, including a category's custom JavaScript", $plugins[$featurebox][3]);
 	}
 
 	public function testAlternateAuthenticationIsDescribedWithTheCorePermissions()
 	{
-		$this::assertSame("Which outside server members sign in through, and its connection details; trusted with the whole site", defset('LAN_PLUGIN_ALT_AUTH_PERMISSION'));
+		e107::getPlugin()->install('alt_auth');
+
+		try
+		{
+			$this->eup->__construct();
+			$altAuth = 'P'.e107::getPlug()->load('alt_auth')->getId();
+
+			$this::assertSame("Which outside server members sign in through, and its connection details; gives control of the site", $this->eup->getPermList('plugin')[$altAuth][3]);
+		}
+		finally
+		{
+			e107::getPlugin()->uninstall('alt_auth');
+		}
 	}
 
 	public function testCheckboxRowPrintsTheDescriptionAsText()
@@ -346,7 +358,7 @@ class e_userpermsTest extends \Test\Unit
 		$navigation = $this->eup->getPermList('core')['I'];
 
 		$this::assertStringContainsString(
-			"<br /><small class='text-muted'>The site&#039;s navigation links and their options, including links a plugin&#039;s function fills</small></td>",
+			"<br /><small class='text-muted'>The site&#039;s navigation links and their options, including links a plugin generates</small></td>",
 			$this->eup->checkb('I', 'I.', $navigation)
 		);
 
