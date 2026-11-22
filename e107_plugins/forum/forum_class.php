@@ -3214,7 +3214,7 @@ class e107forum
 		$tp = e107::getParser();
 		$frm = e107::getForm();
 
-		$forumTitle = e107::pref('forum','title', LAN_PLUGIN_FORUM_NAME);
+		$forumTitle = $tp->toHTML(e107::pref('forum','title', LAN_PLUGIN_FORUM_NAME), false, 'TITLE,scparse_off,defs_off');
 		
 //--		global $FORUM_CRUMB, $forumInfo, $threadInfo, $thread;
 //--		global $BREADCRUMB,$BACKLINK;  // Eventually we should deprecate BACKLINK

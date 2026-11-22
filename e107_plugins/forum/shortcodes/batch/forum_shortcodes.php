@@ -28,7 +28,7 @@ class forum_shortcodes extends e_shortcode
 	// START OF $FVARS
 	function sc_forumtitle()
 	{
-		return e107::pref('forum','title', defset('LAN_PLUGIN_FORUM_NAME'));
+		return e107::getParser()->toHTML(e107::pref('forum','title', defset('LAN_PLUGIN_FORUM_NAME')), false, 'TITLE,scparse_off,defs_off');
 	}
 
 // LEGACY shortcodes, to be deprecated & directly handled in template file???
