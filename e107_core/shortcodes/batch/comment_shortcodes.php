@@ -64,14 +64,15 @@ class comment_shortcodes extends e_shortcode
 	function sc_username($parm = null)
 	{
 		global $USERNAME;
+		$name = e107::getParser()->attributeValue(vartrue($this->var['comment_author_name']));
 		if (isset($this->var['comment_author_id']) && $this->var['comment_author_id'])
 		{
-			$USERNAME = $parm == 'raw' ? $this->var['comment_author_name'] : "<a href='".e107::getUrl()->create('user/profile/view', array('id' => $this->var['comment_author_id'], 'name' => $this->var['comment_author_name']))."'>".$this->var['comment_author_name']."</a>\n";
+			$USERNAME = $parm == 'raw' ? $name : "<a href='".e107::getUrl()->create('user/profile/view', array('id' => $this->var['comment_author_id'], 'name' => $this->var['comment_author_name']))."'>".$name."</a>\n";
 		}
 		else
 		{
 			$this->var['user_id'] = 0;
-			$USERNAME = preg_replace("/[0-9]+\./", '', vartrue($this->var['comment_author_name']));
+			$USERNAME = preg_replace("/[0-9]+\./", '', $name);
 			$USERNAME = str_replace("Anonymous", LAN_ANONYMOUS, $USERNAME);
 		}
 		return $USERNAME;

@@ -315,7 +315,7 @@ class comments_admin_form_ui extends e_admin_form_ui
 		switch ($mode)
 		{
 			case "read":
-				return $this->getController()->getFieldVar('comment_author_name');
+				return $this->tp->attributeValue($this->getController()->getFieldVar('comment_author_name'));
 				break;
 
 			case "write":
