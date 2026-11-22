@@ -381,6 +381,12 @@ class cron_admin_ui extends e_admin_ui
 
 			$new_data['cron_tab'] = implode(" ", $tab);
 
+			if(!preg_match('/^(?:\*|\d{1,2})(?:[ ,](?:\*|\d{1,2}))*$/', $new_data['cron_tab']))
+			{
+				e107::getMessage()->addError(LAN_CRON_SCHEDULE_REFUSED);
+				return false;
+			}
+
 			e107::getMessage()->addDebug("Cron Tab: ".$new_data['cron_tab']);
 			return $new_data;
 		}

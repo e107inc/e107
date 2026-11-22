@@ -562,42 +562,29 @@ class CronParser
 	/**
 	 * Assumes that value is not *, and creates an array of valid numbers that
 	 * the string represents.  Returns an array.
+	 *
+	 * @param string $str one field of a schedule: numbers and ranges, comma separated
+	 * @return array the numbers $str lists, sorted, each range stopping at 59, the highest value any field takes
 	 */
 	function expand_ranges($str)
 	{
 		$ret = [];
 
-		if (strpos($str, ",") !== false)
+		foreach (explode(',', $str) as $part)
 		{
-			$arParts = explode(',', $str);
-			foreach ($arParts AS $part)
+			if (strpos($part, '-') === false)
 			{
-				if (strpos($part, '-') !== false)
-				{
-					$arRange = explode('-', $part);
-					for ($i = $arRange[0]; $i <= $arRange[1]; $i++)
-					{
-						$ret[] = $i;
-					}
-				}
-				else
-				{
-					$ret[] = $part;
-				}
+				$ret[] = $part;
+				continue;
 			}
-		}
-		elseif (strpos($str, '-') !== false)
-		{
-			$arRange = explode('-', $str);
-			for ($i = $arRange[0]; $i <= $arRange[1]; $i++)
+
+			$arRange = explode('-', $part);
+			for ($i = $arRange[0]; $i <= min($arRange[1], 59); $i++)
 			{
 				$ret[] = $i;
 			}
 		}
-		else
-		{
-			$ret[] = $str;
-		}
+
 		$ret = array_unique($ret);
 		sort($ret);
 		return $ret;

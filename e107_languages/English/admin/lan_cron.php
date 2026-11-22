@@ -117,4 +117,5 @@ Note: You are advised not to delete the standard tasks.[br]",
     'LAN_CRON_SETUP_SCHTASKS_ACCOUNT_NOTE' => "Task Scheduler runs the command as the account you choose; use one that can read the site's files.",
     'LAN_CRON_SETUP_CURL_EXE_NOTE' => "curl.exe ships with Windows 10 and later; on older systems use the PHP command line option.",
     'LAN_CRON_TOKEN_REGENERATED' => "A new cron token has been generated. Update the command in your server's scheduler.",
+    'LAN_CRON_SCHEDULE_REFUSED' => "The schedule was not saved, because it holds a value its lists do not offer.",
 ];
