@@ -55,7 +55,7 @@ else
 		{
 			if(isset($parm['banner_caption'][e_LANGUAGE]))
 			{
-				$parm['banner_caption'] = $parm['banner_caption'][e_LANGUAGE];
+				$parm['banner_caption'] = e107::getParser()->toHTML($parm['banner_caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off');
 			}
 
 			$menu_pref = $parm;

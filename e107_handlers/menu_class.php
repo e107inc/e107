@@ -311,12 +311,12 @@ class e_menu
 
 					foreach($parms[$fld] as $lang => $val) // add posted language values.
 					{
-						$model->setPostedData('menu_parms/'.$fld.'/'.$lang, $val);
+						$model->setPostedData('menu_parms/'.$fld.'/'.$lang, $this->parmToStore($var, $val, isset($prev[$fld][$lang]) ? $prev[$fld][$lang] : null));
 					}
 				}
 				else
 				{
-					$model->setPostedData('menu_parms/'.$fld, $parms[$fld]);
+					$model->setPostedData('menu_parms/'.$fld, $this->parmToStore($var, $parms[$fld], isset($prev[$fld]) ? $prev[$fld] : null));
 				}
 
 			}
@@ -327,6 +327,50 @@ class e_menu
 
 		return $model->save();
 
+	}
+
+	/**
+	 * @param array $field the field as the menu's e_menu config() declares it
+	 * @param mixed $posted the value as posted
+	 * @param mixed $stored the value it replaces as stored, null for none
+	 * @return mixed $stored when the form posted it back untouched; otherwise each value in $posted through toDB(), at the saver's level, for text written for readers ('bbarea', or 'text' or 'textarea' declared 'multilan'), and through {@see e_menu::plainText()} for any other
+	 */
+	private function parmToStore(array $field, $posted, $stored)
+	{
+		$tp = e107::getParser();
+		$type = (isset($field['type']) && is_string($field['type'])) ? $field['type'] : 'text';
+
+		if($stored !== null && $tp->isUnchangedPost($posted, is_string($stored) ? html_entity_decode($stored, ENT_QUOTES) : $stored, array('type' => $type)))
+		{
+			return $stored;
+		}
+
+		if(is_array($posted))
+		{
+			$values = array();
+
+			foreach($posted as $key => $value)
+			{
+				$values[$key] = $this->parmToStore($field, $value, null);
+			}
+
+			return $values;
+		}
+
+		$forReaders = ($type === 'bbarea') || (!empty($field['multilan']) && in_array($type, array('text', 'textarea'), true));
+
+		return $forReaders ? $tp->toDB($posted) : $this->plainText($posted);
+	}
+
+	/**
+	 * @param mixed $value
+	 * @return string $value as posted when it holds no quote or angle bracket, otherwise through attributeValue()
+	 */
+	private function plainText($value)
+	{
+		$value = (string) $value;
+
+		return (strpbrk($value, '<>"\'') === false) ? $value : e107::getParser()->attributeValue($value);
 	}
 
 

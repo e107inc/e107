@@ -176,7 +176,7 @@ if (!empty($parm))
 
 	if (isset($parm['tagcloud_caption'][e_LANGUAGE]))
 	{
-		$caption = $parm['tagcloud_caption'][e_LANGUAGE];
+		$caption = e107::getParser()->toHTML($parm['tagcloud_caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off');
 	}
 }
 

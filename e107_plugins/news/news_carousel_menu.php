@@ -21,7 +21,7 @@
 
 	if(isset($parms['caption'][e_LANGUAGE]))
 	{
-		$parms['caption'] = $parms['caption'][e_LANGUAGE];
+		$parms['caption'] = e107::getParser()->toHTML($parms['caption'][e_LANGUAGE], false, 'TITLE,scparse_off,defs_off');
 	}
 
 	$limit = vartrue($parms['count'], 5);

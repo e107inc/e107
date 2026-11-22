@@ -267,6 +267,8 @@ if(!class_exists('forum_newforumposts_menu'))
                     // No multilan array, just plain text
                     $caption = vartrue($this->menuPref['caption'], LAN_PLUGIN_FORUM_LATESTPOSTS);
                 }
+
+                $caption = e107::getParser()->toHTML($caption, false, 'TITLE,scparse_off,defs_off');
                 //$caption = !empty($this->menuPref['caption'][e_LANGUAGE])  ? $this->menuPref['caption'][e_LANGUAGE] : $this->menuPref['caption'];
             }
 
