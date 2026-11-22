@@ -103,11 +103,12 @@ class banner_shortcodes extends e_shortcode
 
 			case 'html':
 			case 'js':
-			case 'php':            // Code - may 'echo' text, or may return it as a value
-				$file_data = file_get_contents(e_IMAGE . 'banners/' . $row['banner_image']);
+				$file = e107::getFile()->resolveSendPath(e_IMAGE . 'banners/' . $row['banner_image'], array(e_IMAGE . 'banners/'));
 
-				return $file_data;
-				break;
+				return $file ? file_get_contents($file) : '';
+
+			case 'php':
+				return '';
 
 			default:
 
