@@ -2250,6 +2250,21 @@ class e_userperms
 	}
 
 	/**
+	 * The stored form of the posted admin permission codes that {@see e_userperms::getPermList()} defines, or of a posted `0` alone when the saver may grant it, leaving every other code out.
+	 *
+	 * @param array $permCodes eg. array('A', 'K', '1'), as posted
+	 * @param bool $mayGrantMainAdmin whether the saver is a main admin; if not, a '0' is dropped
+	 * @param e_parse $tp the parser that encodes each code
+	 * @return string every code followed by a dot (`A.K.1.`), or `0` alone for a main admin
+	 */
+	public function serializeDefinedPerms(array $permCodes, $mayGrantMainAdmin, e_parse $tp)
+	{
+		$definedCodes = array_merge(array_keys($this->getPermList()), array('0'));
+
+		return self::serializePerms(array_intersect($permCodes, $definedCodes), $mayGrantMainAdmin, $tp);
+	}
+
+	/**
 	 * @param $arg
 	 * @param $perms
 	 * @param string|array<int, string> $info the label, or the permission's info array: label, 16px icon, 32px icon and an optional description printed under the label as text
@@ -2570,7 +2585,7 @@ class e_userperms
 		$row = $sysuser->getData();
 		$a_name = $row['user_name'];
 
-		$perm = self::serializePerms((array) $permArray, getperms('0'), $tp);
+		$perm = $this->serializeDefinedPerms((array) $permArray, getperms('0'), $tp);
 
 		//$sql->db_Update("user", "user_perms='{$perm}' WHERE user_id='{$modID}' ") 
 		if(!$sysuser->isAdmin())
