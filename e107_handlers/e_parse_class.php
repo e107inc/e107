@@ -5979,7 +5979,7 @@ class e_parse
 					$size = 'S24';
 				}
 
-				return "<i class='" . $size . ' ' . $text . "'></i>";
+				return "<i class='" . $size . ' ' . $this->attributeValue($text) . "'></i>";
 
 				break;
 
@@ -6114,13 +6114,13 @@ class e_parse
 		}
 
 
-		$idAtt = (!empty($parm['id'])) ? "id='" . $parm['id'] . "' " : '';
-		$style = (!empty($parm['style'])) ? "style='" . $parm['style'] . "' " : '';
+		$idAtt = (!empty($parm['id'])) ? "id='" . $this->attributeValue($parm['id']) . "' " : '';
+		$style = (!empty($parm['style'])) ? "style='" . $this->attributeValue($parm['style']) . "' " : '';
 		$class = (!empty($parm['class'])) ? $parm['class'] . ' ' : '';
 		$placeholder = isset($parm['placeholder']) ? $parm['placeholder'] : '';
 		$title = (!empty($parm['title'])) ? " title='" . $this->toAttribute($parm['title']) . "' " : '';
 
-		$text = '<' . $tag . " {$idAtt}class='" . $class . $prefix . $id . $size . $spin . $rotate . $fixedW . "' " . $style . $title . '>' . $placeholder . '</' . $tag . '>';
+		$text = '<' . $tag . " {$idAtt}class='" . $this->attributeValue($class . $prefix . $id . $size . $spin . $rotate . $fixedW) . "' " . $style . $title . '>' . $placeholder . '</' . $tag . '>';
 		$text .= ($options !== false) ? $options : '';
 
 		return $text;
