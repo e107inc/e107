@@ -1131,7 +1131,7 @@ e107::css('inline',"
 			switch($mode)
 			{
 				case 'read': // List Page
-					return str_replace(":::","<br />",$curVal);
+					return str_replace(":::","<br />",$this->storedTextAsHtml($curVal));
 					break;
 
 				case 'write': // Edit Page

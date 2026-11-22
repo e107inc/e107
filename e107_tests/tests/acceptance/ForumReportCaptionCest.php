@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The reported posts list names each thread in a modal caption that the admin script inserts as text.
+ * The reported posts list names each thread in a modal caption that the admin script inserts as text, and shows a report's issue text as its author saved it.
  */
 class ForumReportCaptionCest
 {
@@ -66,6 +66,25 @@ class ForumReportCaptionCest
 
 		$I->dontSeeInSource('<name-markup>');
 		$this->seeCaptionAsText($I, $thread, '<name-markup>raw probe</name-markup>');
+	}
+
+	/**
+	 * A report's issue text an HTML author saved is listed as that HTML, with each attribute value quoted.
+	 */
+	public function aReportsIssueTextKeepsItsAttributeValueQuoted(AcceptanceTester $I)
+	{
+		$thread = $I->haveForumThread('Issue probe', $this->ids['forumA'], 1);
+		$I->haveInDatabase('e107_generic', array(
+			'gen_type' => 'reported_post', 'gen_datestamp' => time(), 'gen_user_id' => 1, 'gen_ip' => 'Issue probe',
+			'gen_intdata' => $thread, 'gen_chardata' => 'Issueq4 <b title=&quot;x autofocus onfocus=issueq4() y&quot;>I</b>',
+		));
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_plugins/forum/forum_admin.php?mode=report&action=list');
+
+		$I->see('Issueq4');
+		$I->seeElement('b[title="x autofocus onfocus=issueq4() y"]');
+		$I->dontSeeElement('[onfocus^="issueq4"]');
 	}
 
 	/**
