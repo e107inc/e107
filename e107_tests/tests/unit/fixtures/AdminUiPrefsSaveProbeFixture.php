@@ -13,7 +13,7 @@ class AdminUiPrefsSaveProbeFixture extends e_admin_ui
 	/** @var array what the request posts */
 	private $posted;
 
-	/** @var AdminUiPrefsSaveConfigRecorder */
+	/** @var AdminUiPrefsSaveConfigRecorder|AdminUiPrefsSaveMemoryPref */
 	private $config;
 
 	/** @var array|null what beforePrefsSave() answers with */
@@ -23,13 +23,14 @@ class AdminUiPrefsSaveProbeFixture extends e_admin_ui
 	 * @param array      $prefs  the options the screen declares
 	 * @param array      $posted what the request posts
 	 * @param array|null $before what the screen's beforePrefsSave() returns, null for the default
+	 * @param AdminUiPrefsSaveMemoryPref|null $config the preferences the save writes to, null for a recorder
 	 */
-	public function __construct(array $prefs, array $posted, $before = null)
+	public function __construct(array $prefs, array $posted, $before = null, $config = null)
 	{
 		$this->prefs = $prefs;
 		$this->posted = $posted;
 		$this->before = $before;
-		$this->config = new AdminUiPrefsSaveConfigRecorder();
+		$this->config = ($config !== null) ? $config : new AdminUiPrefsSaveConfigRecorder();
 	}
 
 	public function getPosted($key = null, $default = null)
@@ -98,5 +99,21 @@ class AdminUiPrefsSaveConfigRecorder
 	public function setMessages()
 	{
 		return $this;
+	}
+}
+
+/**
+ * Preferences that take a save as stored ones do, posted values sanitised against their declared types, and keep it in memory.
+ */
+class AdminUiPrefsSaveMemoryPref extends e_pref
+{
+	public function save($from_post = true, $force = false, $session_messages = null)
+	{
+		if($from_post)
+		{
+			$this->mergePostedData();
+		}
+
+		return true;
 	}
 }
