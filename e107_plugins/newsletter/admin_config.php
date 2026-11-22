@@ -165,7 +165,7 @@ class newsletter
 				$text .= "
 				<tr>
 					<td>".$data['newsletter_id']."</td>
-					<td>".$data['newsletter_title']."</td>
+					<td>".$tp->attributeValue($data['newsletter_title'])."</td>
 					<td>".($subscriberCount ? "<a href='".e_SELF."?vs.".$data['newsletter_id']."'>".$subscriberCount."</a>" : $subscriberCount)."</td>
 					<td>
 						<a class='btn btn-default btn-secondary btn-large' href='".e_SELF."?edit.".$data['newsletter_id']."'>".ADMIN_EDIT_ICON."</a>
@@ -217,8 +217,8 @@ class newsletter
 				$text .= "
 				<tr>
 					<td>".$data['newsletter_id']."</td>
-					<td>".$data['newsletter_issue']."</td>
-					<td>[ ".$data['newsletter_parent']." ] ".$data['newsletter_title']."</td>
+					<td>".$tp->attributeValue($data['newsletter_issue'])."</td>
+					<td>[ ".$data['newsletter_parent']." ] ".$tp->attributeValue($data['newsletter_title'])."</td>
 					<td>".($data['newsletter_flag'] ? LAN_YES : "<input class='btn btn-default btn-secondary button' type='submit' name='nlmailnow_".$data['newsletter_id']."' value='".NLLAN_17."' onclick=\"return jsconfirm(".$tp->toAttribute($tp->toJSON(NLLAN_18)).") \" />")."</td>
 					<td><a class='btn btn-large' href='".e_SELF."?edit.".$data['newsletter_id']."'>".ADMIN_EDIT_ICON."</a><input type='image' title='".LAN_DELETE."' name='delete[issue_".$data['newsletter_id']."]' src='".ADMIN_DELETE_ICON_PATH."' onclick=\"return jsconfirm(".$tp->toAttribute($tp->toJSON(NLLAN_19." [ID: ".$data['newsletter_id']." ]")).") \"/>
 				
@@ -369,7 +369,7 @@ class newsletter
 
 			foreach($nlArray as $nl)
 			{
-				$text .= "<option value='".$nl['newsletter_id']."'>".$nl['newsletter_title']."</option>\n";
+				$text .= "<option value='".$nl['newsletter_id']."'>".$tp->attributeValue($nl['newsletter_title'])."</option>\n";
 			}
 
 			$text .= "</select></td>
