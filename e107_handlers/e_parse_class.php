@@ -6399,7 +6399,7 @@ class e_parse
 
 
 	/**
-	 * Display an icon.
+	 * Display an icon from a glyph name, an image path, or icon markup: an empty <i> element whose one attribute is a quoted class list is returned as it is, and any other text starting '<i ' is read, encoded, as an icon name.
 	 *
 	 * @param string $icon
 	 * @example $tp->toIcon("{e_IMAGES}icons/something.png");
@@ -6417,9 +6417,14 @@ class e_parse
 		//	return "<div class='alert alert-danger'>Use \$tp->toImage() instead of toIcon() for ".$icon."</div>"; // debug info only.
 		//	}
 
-		if (strpos($icon, '<i ') === 0) // if it's html (ie. css sprite) return the code.
+		if (strpos($icon, '<i ') === 0)
 		{
-			return $icon;
+			if (preg_match('/^<i\s+class=([\'"])[A-Za-z0-9_ .-]*\1\s*><\/i>\s*$/D', $icon))
+			{
+				return $icon;
+			}
+
+			$icon = $this->attributeValue($icon);
 		}
 
 		$ext = pathinfo($icon, PATHINFO_EXTENSION);
