@@ -112,13 +112,14 @@ if ($savePMP)
 	
 if (isset($_POST['update_prefs'])) 
 {
+	$tp = e107::getParser();
 	$temp = array();
-	foreach($_POST as $k => $v)
+	preg_match_all("#\\bname=(['\"])pm_option-(\\w+)\\1#", show_options($pm_prefs), $offered);
+	foreach(array_unique($offered[2]) as $k)
 	{
-		if (strpos($k, 'pm_option-') === 0)
+		if (isset($_POST['pm_option-'.$k]) && is_scalar($_POST['pm_option-'.$k]))
 		{
-			$k = str_replace('pm_option-','',$k);
-			$temp[$k] = $v;
+			$temp[$k] = $tp->toDB($_POST['pm_option-'.$k]);
 		}
 	}
 	if (e107::getLog()->logArrayDiffs($temp, $pm_prefs, 'PM_ADM_02'))
@@ -271,6 +272,10 @@ switch ($action)
 
 require_once(e_ADMIN.'footer.php');
 
+/**
+ * @param array $pm_prefs
+ * @return string the settings form; saving it stores exactly the pm_option- fields it offers
+ */
 function show_options($pm_prefs)
 {
 	$frm    = e107::getForm();
@@ -285,7 +290,7 @@ function show_options($pm_prefs)
 	<tbody>
 	<tr>
 		<td>".ADLAN_PM_16."</td>
-		<td>".$frm->text('pm_option-title', varset($pm_prefs['title']), '50')."</td>
+		<td>".$frm->text('pm_option-title', html_entity_decode(varset($pm_prefs['title']), ENT_QUOTES, 'UTF-8'), '50')."</td>
 	</tr>
 	<tr>
 		<td>".ADLAN_PM_23."</td>
@@ -367,7 +372,7 @@ function show_options($pm_prefs)
 	</tr>
 	<tr>
 		<td>".ADLAN_PM_81."</td>
-		<td class='form-inline'>".$frm->text('pm_option-v', varset($pm_prefs['pm_max_send']), '5', array('class' => 'tbox input-text'))."<span class='field-help'>".ADLAN_PM_82."</span></td>
+		<td class='form-inline'>".$frm->text('pm_option-pm_max_send', varset($pm_prefs['pm_max_send']), '5', array('class' => 'tbox input-text'))."<span class='field-help'>".ADLAN_PM_82."</span></td>
 	</tr>
 	</tbody>
 	</table>
