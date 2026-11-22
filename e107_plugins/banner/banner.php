@@ -68,6 +68,7 @@ require_once(HEADERF);
 	
 if (isset($_POST['clientsubmit'])) 
 {
+	e107::coreLan('admin', true);
 	
 	$clean_login 	= $tp->toDB($_POST['clientlogin']);
 	$clean_password = $tp->toDB($_POST['clientpassword']);
@@ -104,7 +105,7 @@ if (isset($_POST['clientsubmit']))
 			$scArray['BANNER_TABLE_CLICKPERCENTAGE'] 		= ($row['banner_clicks'] && $row['banner_impressions'] ? round(($row['banner_clicks'] / $row['banner_impressions']) * 100)."%" : "-");
 			$scArray['BANNER_TABLE_IMPRESSIONS_LEFT']		= ($row['banner_impurchased'] ? $row['banner_impurchased'] - $row['banner_impressions'] : BANNERLAN_30);
 			$scArray['BANNER_TABLE_IMPRESSIONS_PURCHASED']  = ($row['banner_impurchased'] ? $row['banner_impurchased'] : BANNERLAN_30);
-			$scArray['BANNER_TABLE_CLIENTNAME'] 			= $row['banner_clientname'];
+			$scArray['BANNER_TABLE_CLIENTNAME'] 			= $tp->attributeValue($row['banner_clientname']);
 			$scArray['BANNER_TABLE_BANNER_ID']			    = $row['banner_id'];
 			$scArray['BANNER_TABLE_BANNER_CLICKS'] 		    = $row['banner_clicks'];
 			$scArray['BANNER_TABLE_BANNER_IMPRESSIONS'] 	= $row['banner_impressions'];
