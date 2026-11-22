@@ -6204,7 +6204,7 @@ var_dump($select_options);*/
 				{
 					$url = $this->tp->replaceConstants($value, 'full');
 				}
-				$name = basename($value);
+				$name = $this->tp->attributeValue(basename($value));
 				$value = '<a href="'.$this->listLinkHref($url).'" title="Direct link to '.$name.'" rel="external">'.$name.'</a>';
 			break;
 
