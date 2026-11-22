@@ -8937,6 +8937,7 @@ class e_admin_form_ui extends e_form
 
 		if($mode === 'read')
 		{
+			$curVal = $this->storedTextAsHtml($curVal);
 			$inlinePassWillDrawIt = empty($controller->getFieldAttr($treePrefixField, 'noedit')) && !empty($parm['editable']);
 
 			if($inlinePassWillDrawIt)
