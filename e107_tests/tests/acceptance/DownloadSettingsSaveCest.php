@@ -43,6 +43,18 @@ class DownloadSettingsSaveCest
 		$I->dontSeeElement('[onmouseover]');
 	}
 
+	public function theRecentDaysSettingStaysInItsField(AcceptanceTester $I)
+	{
+		$days = "7' data-dlsetq3='1";
+		$I->haveSitePrefUntilAfter('recent_download_days', $days);
+
+		$I->loginAsAdmin();
+		$I->amOnPage(self::SETTINGS);
+
+		$I->dontSeeElement('input[data-dlsetq3]');
+		$I->seeInField('input[name=recent_download_days]', $days);
+	}
+
 	/**
 	 * @param AcceptanceTester $I
 	 * @param array $changes the settings to post differently
