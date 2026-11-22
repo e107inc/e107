@@ -55,13 +55,15 @@ Posting HTML and posting script are separate permissions, and whom to grant each
 
 A holder of the HTML permission who does not hold the script permission must not be able to make script run for any reader. A report showing that they can is in scope.
 
+The areas listed under [Trusted by Design](#trusted-by-design) as adding custom code to the site's pages are the exception: they add code whether or not their holder may post script.
+
 Content is judged by its author's permissions, never by the reader's.
 
 ### Administrators
 
 The main administrator holds every permission. A delegated administrator holds only the areas they were granted.
 
-Some permissions already let their holder run arbitrary code: posting script, and installing or uploading plugins or themes (see [Trusted by Design](#trusted-by-design)). A delegated administrator who holds one of them can already do anything on the site, so using it to gain more is not a vulnerability.
+Some permissions already give their holder control of the site (see [Trusted by Design](#trusted-by-design)). A delegated administrator who holds one of them can already do anything on the site, so using it to gain more is not a vulnerability.
 
 It is a vulnerability when a delegated administrator who holds none of those permissions:
 
@@ -71,11 +73,29 @@ It is a vulnerability when a delegated administrator who holds none of those per
 
 ### Trusted by Design
 
-The following already give their holder control of the site. A defect reachable only by someone who holds one of them is hardening:
+The following already give their holder control of the site. A defect reachable only by someone who holds one of them is hardening.
+
+Running code:
 
 - the permission to post script (see [Posting HTML and Script](#posting-html-and-script));
 - the permission to install or upload plugins or themes;
 - access from outside e107: the configuration file, the database, or a shell on the server.
+
+Adding custom code to the site's pages, whether or not their holder may post script:
+
+- Meta Tags, whose custom code fields are added to every page;
+- Language, whose text pages print as markup;
+- the Featurebox plugin's JavaScript parameters for a category;
+- the Banners plugin's HTML and JavaScript banner files.
+
+Deciding who is trusted:
+
+- Preferences, whose settings include who may post HTML and script;
+- Administrators, which grants administrator permissions;
+- the Import plugin, which can bring in accounts together with their permissions;
+- the Alternate Authentication plugin, which decides where members' sign-ins are checked.
+
+Every other permission is a boundary.
 
 ### Debug Output
 
