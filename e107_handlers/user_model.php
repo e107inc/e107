@@ -1473,7 +1473,7 @@ class e_user_model extends e_admin_model
 	 */
 	public function addClass($userClassId=null)
 	{
-		if(empty($userClassId))
+		if(empty($userClassId) || !e107::getUserClass()->takesMembers($userClassId))
 		{
 			return false;
 		}

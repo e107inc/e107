@@ -418,7 +418,7 @@ e107::coreLan('userclass2', true);
 
 			$temp = array();
 
-			foreach ($_POST['init_classes'] as $ic)
+			foreach (e107::getUserClass()->classesTakingMembers((array) $_POST['init_classes']) as $ic)
 			{
 				$temp[] = intval($ic);
 			}

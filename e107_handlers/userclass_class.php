@@ -265,7 +265,7 @@ class user_class
 
 
 	/** 
-	 *	Returns a list of user classes which can be edited by the specified classlist
+	 *	Returns a list of user classes which can be edited by the specified classlist, never one that {@see user_class::takesMembers()} refuses
 	 *
 	 *	@param string $classList - comma-separated list of classes to consider - default current user's class list
 	 *	@param boolean $asArray - if TRUE, result returned as array; otherwise result returned as string
@@ -274,13 +274,13 @@ class user_class
 	public function get_editable_classes($classList = USERCLASS_LIST, $asArray = FALSE)
 	{
 		$ret = array();
-		$blockers = array(e_UC_PUBLIC => 1, e_UC_READONLY => 1, e_UC_MEMBER => 1, e_UC_NOBODY => 1, e_UC_GUEST => 1, e_UC_NEWUSER => 1, e_UC_BOTS => 1);
+		$blockers = array(e_UC_PUBLIC => 1, e_UC_READONLY => 1, e_UC_MEMBER => 1, e_UC_GUEST => 1, e_UC_NEWUSER => 1, e_UC_BOTS => 1);
 		$possibles = array_flip(explode(',',$classList));
 		unset($possibles[e_UC_READONLY]);
 
 		foreach ($this->class_tree as $uc => $uv)
 		{
-			if (!isset($blockers[$uc]))
+			if (!isset($blockers[$uc]) && $this->takesMembers($uc))
 			{
 				$ec = $uv['userclass_editclass'];
 			//	$ec = $uv['userclass_visibility'];
@@ -1165,6 +1165,35 @@ class user_class
 
 
 	/**
+	 * Whether an account's stored class list may hold $classID; No One (e_UC_NOBODY) never does, and Admin and Main Admin (e_UC_ADMIN, e_UC_MAINADMIN) come from the account's admin rights alone.
+	 *
+	 * @param int|string $classID
+	 * @return bool
+	 */
+	public function takesMembers($classID)
+	{
+		return !in_array((int) $classID, array(e_UC_MAINADMIN, e_UC_ADMIN, e_UC_NOBODY), true);
+	}
+
+
+	/**
+	 * The entries of $classList that {@see user_class::takesMembers()} lets an account hold, in the format given; an array keeps its keys.
+	 *
+	 * @param string|array $classList comma-separated class ids, or an array of them
+	 * @return string|array
+	 */
+	public function classesTakingMembers($classList)
+	{
+		if (is_array($classList))
+		{
+			return array_filter($classList, array($this, 'takesMembers'));
+		}
+
+		return implode(',', array_filter(explode(',', (string) $classList), array($this, 'takesMembers')));
+	}
+
+
+	/**
 	 * @deprecated Alias of getUsersInClass()
 	 * @param        $classes
 	 * @param string $fieldList
@@ -2037,6 +2066,11 @@ class user_class_admin extends user_class
 	 */
 	public function class_add($cid, $uinfoArray)
 	{
+		if (!$this->takesMembers($cid))
+		{
+			return;
+		}
+
 		$e107 = e107::getInstance();
 		$uc_sql = new db;
 		foreach($uinfoArray as $uid => $curclass)

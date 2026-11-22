@@ -161,8 +161,16 @@ class alt_login extends alt_auth_base
 				else
 				{	// Normal user table
 					if (strpos($k,'user_' !== 0)) $k = 'user_'.$k;			// translate the field names (but latest handlers don't need translation)
-					$db_vals[$k] = $v;
+					$k = strtolower(trim($k));
+					if (preg_match('/^[a-z0-9_]+$/', $k))
+					{
+						$db_vals[$k] = $v;
+					}
 				}
+			}
+			if (isset($db_vals['user_class']))
+			{
+				$db_vals['user_class'] = e107::getUserClass()->classesTakingMembers($db_vals['user_class']);
 			}
 			if (count($xFields))
 			{	// We're going to have to do something with extended fields as well - make sure there's an object
@@ -257,7 +265,7 @@ class alt_login extends alt_auth_base
 				if (!isset($db_vals['user_name'])) $db_vals['user_name'] = $username;
 				if (!isset($db_vals['user_loginname'])) $db_vals['user_loginname'] = $username;
 				if (!isset($db_vals['user_join'])) $db_vals['user_join'] = time();
-				$db_vals['user_class'] = e107::getPref('initial_user_classes');
+				$db_vals['user_class'] = e107::getUserClass()->classesTakingMembers(e107::getPref('initial_user_classes'));
 				if (!isset($db_vals['user_signature'])) $db_vals['user_signature'] = '';
 				if (!isset($db_vals['user_prefs'])) $db_vals['user_prefs'] = '';
 				if (!isset($db_vals['user_perms'])) $db_vals['user_perms'] = '';
