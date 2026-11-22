@@ -378,7 +378,7 @@ class cpage_shortcodes extends e_shortcode
 			$options= $parm;
 		}
 		
-		$buttonText = (empty($this->var['menu_button_text'])) ? LAN_READ_MORE : $this->var['menu_button_text'];
+		$buttonText = (empty($this->var['menu_button_text'])) ? LAN_READ_MORE : $tp->attributeValue($this->var['menu_button_text']);
 		$buttonUrl	= (empty($this->var['menu_button_url'])) ? $url : $tp->replaceConstants($this->var['menu_button_url'], 'abs');
 		$buttonTarget = (empty($this->var['menu_button_target'])) ? '' : ' target="'.$this->var['menu_button_target'].'" '; //TODO add pref to admin area.
 
@@ -473,7 +473,7 @@ class cpage_shortcodes extends e_shortcode
 		}
 
 
-		return (empty($this->var['menu_button_text'])) ? LAN_READ_MORE : $this->var['menu_button_text'];
+		return (empty($this->var['menu_button_text'])) ? LAN_READ_MORE : e107::getParser()->attributeValue($this->var['menu_button_text']);
 	}
 
 	function sc_cmenu_button_url($parm=null)
