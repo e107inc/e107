@@ -320,6 +320,29 @@ class e_userpermsTest extends \Test\Unit
 
 	}
 
+	public function testSerializeDefinedPermsStoresOnlyTheCodesTheListDefines()
+	{
+		$this->eup->__construct();
+
+		$this::assertSame('C.4.', $this->eup->serializeDefinedPerms(array('C', 'X.0', 'NotACode', '4'), false, e107::getParser()));
+	}
+
+	public function testSerializeDefinedPermsStoresTheMainAdminCodeOnlyForASaverWhoMayGrantIt()
+	{
+		$this->eup->__construct();
+		$tp = e107::getParser();
+
+		$this::assertSame('C.4.', $this->eup->serializeDefinedPerms(array('C', '0', '4'), false, $tp));
+		$this::assertSame('0', $this->eup->serializeDefinedPerms(array('C', '0', '4'), true, $tp));
+	}
+
+	public function testSerializeDefinedPermsLetsTheCallerAloneDecideTheMainAdminCode()
+	{
+		$listWithoutMainAdmin = $this->make('e_userperms', array('full_perms' => array('C' => array(), '4' => array())));
+
+		$this::assertSame('0', $listWithoutMainAdmin->serializeDefinedPerms(array('C', '0', '4'), true, e107::getParser()));
+	}
+
 	public function testDescribedPermissionsCarryTheirDescription()
 	{
 		e107::plugLan('featurebox', 'global');

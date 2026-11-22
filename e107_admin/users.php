@@ -884,7 +884,7 @@ class users_admin_ui extends e_admin_ui
 		}
 
 		$new_data['user_perms'] = $this->canGrantAdmin() && !empty($new_data['perms'])
-			? e_userperms::serializePerms($new_data['perms'], e107::getUser()->isMainAdmin(), e107::getParser())
+			? e107::getUserPerms()->serializeDefinedPerms((array) $new_data['perms'], e107::getUser()->isMainAdmin(), e107::getParser())
 			: varset($old_data['user_perms'], '');
 
 		if($this->getAction() === 'edit')
@@ -2516,7 +2516,7 @@ class users_admin_ui extends e_admin_ui
 			if($this->canGrantAdmin())
 			{
 				$allData['data']['user_admin'] = 1;
-				$allData['data']['user_perms'] = e_userperms::serializePerms($_POST['perms'], e107::getUser()->isMainAdmin(), e107::getParser());
+				$allData['data']['user_perms'] = e107::getUserPerms()->serializeDefinedPerms((array) $_POST['perms'], e107::getUser()->isMainAdmin(), e107::getParser());
 			}
 			else
 			{
