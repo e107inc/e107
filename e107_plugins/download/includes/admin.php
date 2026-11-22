@@ -2317,7 +2317,7 @@ $columnInfo = array(
 		            		      </tr>
 		            		      <tr>
 		            		         <td>".DOWLAN_164."</td>
-		            		         <td><input type='text' name='recent_download_days' class='form-control' value='".$pref['recent_download_days']."' size='3' maxlength='3'/>
+		            		         <td><input type='text' name='recent_download_days' class='form-control' value='".$this->tp->toAttribute($pref['recent_download_days'], true)."' size='3' maxlength='3'/>
 		            		         </td>
 		            		      </tr>
 		            		   </table>
