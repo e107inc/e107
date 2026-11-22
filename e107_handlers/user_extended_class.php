@@ -1958,7 +1958,7 @@ class e107_user_extended
 				if(!empty($value))
 				{
 					sort($value);
-					$ret = implode(', ', $value);
+					$ret = e107::getParser()->attributeValue(implode(', ', $value));
 				}
 
 				break;
