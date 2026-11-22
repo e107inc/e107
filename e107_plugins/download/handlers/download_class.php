@@ -814,7 +814,14 @@ class download
 		// even if values overridden this time)
 		// $this->qry['view'] - number of entries per page
 		// $total_downloads - total number of entries matching search criteria
-		$filetotal = $sql->select("download", "*", "download_category='{$this->qry['id']}' AND download_active > 0 AND download_visible IN (" . USERCLASS_LIST . ") ORDER BY download_{$this->qry['order']} {$this->qry['sort']} LIMIT {$this->qry['from']}, ".$this->qry['view']);
+		$orderColumn = 'download_'.$this->qry['order'];
+		if(!in_array($orderColumn, $this->orderOptions, true))
+		{
+			$orderColumn = 'download_datestamp';
+		}
+		$orderDir = (strtolower((string) $this->qry['sort']) === 'asc') ? 'ASC' : 'DESC';
+
+		$filetotal = $sql->select("download", "*", "download_category='".(int) $this->qry['id']."' AND download_active > 0 AND download_visible IN (" . USERCLASS_LIST . ") ORDER BY {$orderColumn} {$orderDir} LIMIT ".(int) $this->qry['from'].", ".(int) $this->qry['view']);
 
 
 		$caption = varset($DOWNLOAD_LIST_CAPTION) ? $tp->parseTemplate($DOWNLOAD_LIST_CAPTION, TRUE, $sc) : LAN_PLUGIN_DOWNLOAD_NAME;
