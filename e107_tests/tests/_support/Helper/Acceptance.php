@@ -281,6 +281,35 @@ class Acceptance extends E107Base
 	}
 
 	/**
+	 * Empty the site's content cache, as an administrator's cache purge does.
+	 *
+	 * @return void
+	 */
+	public function purgeContentCache()
+	{
+		\Test\ContentCache::purge($this->contentCacheDirectory());
+	}
+
+	/**
+	 * Date every entry in the site's content cache back, as though each had been written $seconds ago.
+	 *
+	 * @param int $seconds
+	 * @return void
+	 */
+	public function backdateContentCache($seconds)
+	{
+		\Test\ContentCache::backdate($this->contentCacheDirectory(), $seconds);
+	}
+
+	/**
+	 * @return string
+	 */
+	private function contentCacheDirectory()
+	{
+		return APP_PATH.'/e107_system/'.self::INSTALL_SITE_PATH.'/cache/content/';
+	}
+
+	/**
 	 * Assert the last response issued a Location redirect to the site's home page and nowhere below it.
 	 *
 	 * @return void

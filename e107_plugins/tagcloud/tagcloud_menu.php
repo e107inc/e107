@@ -57,9 +57,9 @@ if(!class_exists('tagcloud_menu'))
 				$words = (int) $parm['words'];
 			}
 
-			e107::getCache()->setMD5(e_LANGUAGE);
+			$cacheTag = 'nq_tagcloud_'.md5(serialize($parm));
 
-			if ($text = e107::getCache()->retrieve('tagcloud', 5))
+			if ($text = e107::getCache()->retrieve($cacheTag, 5))
 			{
 				return $text;
 			}
@@ -102,7 +102,6 @@ if(!class_exists('tagcloud_menu'))
 
 			if(empty($wordCount))
 			{
-				e107::getCache()->clear('tagcloud');
 				return "No Tags Found";
 			}
 
@@ -143,7 +142,7 @@ if(!class_exists('tagcloud_menu'))
 
 			$text = $cloud->render();
 
-			e107::getCache()->set('tagcloud', $text);
+			e107::getCache()->set($cacheTag, $text);
 
 			//$text .= "<div style='clear:both'></div>";   moved to $template['default']['end']
 
