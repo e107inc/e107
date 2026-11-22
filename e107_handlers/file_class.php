@@ -886,6 +886,54 @@ class e_file
 			return true;
 		}
 
+		/**
+		 * @param string $path a path from the site's folder, as e_BASE spells it, or from $root
+		 * @param string $root the site's folder as an absolute path, such as e_ROOT
+		 * @param string[] $codeless folders, from the site's folder, that hold no code; an empty one refuses every path
+		 * @return bool whether $path names a .php file inside the site's folder by folder and file names alone, outside every $codeless folder; a folder linked in from elsewhere counts as inside
+		 */
+		public static function isSitePhpFile($path, $root, array $codeless = array())
+		{
+			if(!is_string($path))
+			{
+				return false;
+			}
+
+			$root = is_string($root) ? preg_replace('#[^/\\\\]\z#', '$0/', $root) : '';
+
+			if($root !== '' && strpos($path, $root) === 0)
+			{
+				$path = (string) substr($path, strlen($root));
+			}
+			else
+			{
+				$path = preg_replace('#^\./(\.?/)*#', '', $path);
+			}
+
+			if(!self::isSafeRelativePath($path) || strpbrk($path, ':\\') !== false || substr($path, -4) !== '.php')
+			{
+				return false;
+			}
+
+			foreach(explode('/', $path) as $part)
+			{
+				if($part === '' || $part === '.')
+				{
+					return false;
+				}
+			}
+
+			foreach($codeless as $folder)
+			{
+				if((string) $folder === '' || stripos($path, (string) $folder) === 0)
+				{
+					return false;
+				}
+			}
+
+			return true;
+		}
+
 
 		/**
 		 * The directories send() will serve from when a caller does not name its own.

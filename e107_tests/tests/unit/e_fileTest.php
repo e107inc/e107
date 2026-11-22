@@ -408,6 +408,79 @@ class e_fileTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * A front page or a route runs a file only when its path, as written, names a .php file in the site outside the folders its caller says hold no code, so a plugin folder linked in from elsewhere still runs.
+	 */
+	public function testIsSitePhpFile()
+	{
+		$root = '/srv/site/';
+		$codeless = array('e107_media/', 'e107_system/');
+
+		$accept = array(
+			'news.php',
+			'./news.php',
+			'././news.php',
+			'.//news.php',
+			'e107_plugins/forum/forum.php',
+			'./e107_plugins/forum/forum.php',
+			'e107_plugins/a_folder_linked_from_elsewhere/entry.php',
+			$root.'news.php',
+			$root.'e107_plugins/forum/forum.php',
+		);
+
+		foreach($accept as $path)
+		{
+			self::assertTrue(e_file::isSitePhpFile($path, $root, $codeless), 'isSitePhpFile() must accept: '.$path);
+		}
+
+		$refuse = array(
+			'README.md',
+			'news.php.txt',
+			'../x.php',
+			'./../x.php',
+			'e107_plugins/../../x.php',
+			'phar://e107_media/x.zip/a.php',
+			'phar:///tmp/x.zip/e107_plugins/forum/forum.php',
+			'/etc/x.php',
+			'/srv/other/news.php',
+			'C:/x.php',
+			'C:x.php',
+			'e107_media/abc/x.php',
+			'E107_MEDIA/abc/x.php',
+			'e107_media//abc/x.php',
+			'e107_media/./abc/x.php',
+			'./e107_media/abc/x.php',
+			'e107_system/abc/x.php',
+			$root.'e107_media/abc/x.php',
+			"news.php\n",
+			'news.php ',
+			'a\\b.php',
+			'x.php:y',
+			'{e_PLUGIN}forum/forum.php',
+			'',
+			null,
+		);
+
+		foreach($refuse as $path)
+		{
+			self::assertFalse(e_file::isSitePhpFile($path, $root, $codeless), 'isSitePhpFile() must refuse: '.var_export($path, true));
+		}
+	}
+
+	/**
+	 * The rule reads the site's folder and the folders that hold no code from its caller alone.
+	 */
+	public function testIsSitePhpFileTakesTheSiteAndItsCodelessFoldersFromItsCaller()
+	{
+		self::assertTrue(e_file::isSitePhpFile('e107_media/abc/x.php', '/srv/site/'), 'with no folder named as holding no code, a media path is the caller\'s to refuse');
+		self::assertFalse(e_file::isSitePhpFile('news.php', '/srv/site/', array('')), 'an empty folder name must refuse every path');
+		self::assertFalse(e_file::isSitePhpFile(e_ROOT.'news.php', '/srv/site/'), 'a path from another site\'s folder is absolute here');
+		self::assertTrue(e_file::isSitePhpFile(e_ROOT.'news.php', e_ROOT), 'a path from the given site\'s folder qualifies');
+		self::assertTrue(e_file::isSitePhpFile('news.php', ''), 'a relative path needs no site folder');
+		self::assertFalse(e_file::isSitePhpFile('/srv/site-old/x.php', '/srv/site'), 'a folder beside the site\'s, whose name starts with it, is outside the site');
+		self::assertTrue(e_file::isSitePhpFile('/srv/site/news.php', '/srv/site'), 'a site folder given without its closing slash still holds its files');
+	}
+
+	/**
 	 * Ref: GHSA-87hm-vh32-7c3r.
 	 */
 	public function testIsAbsolutePath()
