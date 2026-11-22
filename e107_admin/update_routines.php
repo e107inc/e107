@@ -1050,6 +1050,60 @@ function update_core_database($type = '')
 		}
 
 
+		// Accounts holding a class no account may hold, stored before such classes were refused.
+		$userClass = e107::getUserClass();
+		$heldByNobody = array();
+
+		foreach(range(e_UC_SPECIAL_BASE, e_UC_SPECIAL_END) as $classId)
+		{
+			if(!$userClass->takesMembers($classId))
+			{
+				$heldByNobody[] = $classId;
+			}
+		}
+
+		$classHoldersCleared = 0;
+		$classHoldersSkipped = 0;
+
+		do
+		{
+			$holderQuery = $sql->createQueryBuilder();
+			$classHolders = $holderQuery->select('user_id', 'user_class')->from('user')
+				->where($holderQuery->expr()->regexp('user_class', '(^|,)('.implode('|', $heldByNobody).')(,|$)'))
+				->orderBy('user_id')
+				->setFirstResult($classHoldersSkipped)
+				->setMaxResults($just_check ? 1 : 200)
+				->fetchAll();
+
+			if($classHolders && $just_check)
+			{
+				return update_needed('Some accounts hold a user class that no account may hold.');
+			}
+
+			foreach($classHolders as $classHolder)
+			{
+				if($sql->createQueryBuilder()->update('user')
+					->set('user_class', $userClass->classesTakingMembers($classHolder['user_class']))
+					->where('user_id', (int) $classHolder['user_id'])
+					->where('user_class', $classHolder['user_class'])
+					->execute())
+				{
+					$classHoldersCleared++;
+				}
+				else
+				{
+					$classHoldersSkipped++;
+				}
+			}
+		}
+		while($classHolders);
+
+		if($classHoldersCleared)
+		{
+			$log->addDebug('Accounts no longer holding a class no account may hold: '.$classHoldersCleared);
+		}
+
+
 		// add common video and audio media categories if missing.
 		$count = $sql->createQueryBuilder()->from('core_media_cat')->where('media_cat_category', '_common_video')->count();
 
