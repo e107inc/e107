@@ -51,16 +51,21 @@ class news_featurebox // include plugin-folder in the name.
 
 		if($rows)
 		{
+			$news = e107::getScBatch('news');
+			$shown = $news->getScVar('news_item');
 			foreach($rows as $row)
 			{
+				$news->setScVar('news_item', $row);
+				$image = $news->handleMultiple(array());
 				$fbox[] = array(
 					'title'			=> $row['news_title'],
 					'url'			=> '{e_BASE}news.php?extend.'.$row['news_id'],
 					'body'			=> $row['news_summary'],
-					'image'			=> $row['news_image'],
+					'image'			=> varset($image['file']),
 					'class'			=> $row['news_class']
 				);
 			}
+			$news->setScVar('news_item', $shown);
 
 			return $fbox;
 	    };
