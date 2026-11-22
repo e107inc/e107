@@ -83,7 +83,7 @@ else
 				$newsletter_datestamp = $ga->convert_date($row['newsletter_datestamp'], 'long');
 				$text .= "<tr>
 							<td>
-								".$row['newsletter_issue']."
+								".$tp->attributeValue($row['newsletter_issue'])."
 							</td>
 							<td>
 								<a href='".e_PLUGIN."newsletter/nl_archive.php?show.".$action_parent_id.".".$row['newsletter_id']."'>".$tp->toHTML($row['newsletter_title'],true)."</a>
