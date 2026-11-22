@@ -222,7 +222,7 @@ if(e_QUERY == "show" || !empty($_GET['show']))
 	foreach($nfArray as $nfa)
 	{
 		$url = (substr($nfa['gsitemap_url'],0,4)== "http")? $nfa['gsitemap_url'] : SITEURL.$tp->replaceConstants($nfa['gsitemap_url'],TRUE);
-		$text .= "<li>".$tp->toHTML($nfa['gsitemap_cat'],"","defs").": <a href='".$url."'>".$tp->toHTML($nfa['gsitemap_name'],"","defs")."</a></li>\n";
+		$text .= "<li>".$tp->toHTML($tp->attributeValue($nfa['gsitemap_cat']),"","defs").": <a href='".$url."'>".$tp->toHTML($nfa['gsitemap_name'],"","defs")."</a></li>\n";
 	}
 	$text .= "</ul></div>";
 
