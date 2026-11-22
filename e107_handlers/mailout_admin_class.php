@@ -946,7 +946,7 @@ class mailoutAdminClass extends e107MailManager
 
 			if (is_numeric($v))
 			{
-				$text .= ($v > 1) ? $tp->text_truncate($val, $v, '...') : $val;
+				$text .= $tp->attributeValue(($v > 1) ? $tp->text_truncate($val, $v, '...') : $val);
 			}
 			else
 			{
