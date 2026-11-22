@@ -333,7 +333,7 @@ if(varset($pref['cb_layer']) === 1)
 {
 
 	$text =
-		$texta . "<div style='border : 0; padding : 4px; width : auto; height : " . $pref['cb_layer_height'] . "px; overflow : auto; '>" . $text . '</div>';
+		$texta . "<div style='border : 0; padding : 4px; width : auto; height : " . (int) $pref['cb_layer_height'] . "px; overflow : auto; '>" . $text . '</div>';
 
 	$ns->tablerender($caption, $text, 'chatbox');
 
