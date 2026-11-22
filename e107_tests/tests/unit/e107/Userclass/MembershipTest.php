@@ -109,13 +109,13 @@ class MembershipTest extends \Test\Unit
 			"((`n`.`news_class` NOT LIKE '%,%' AND TRIM(`n`.`news_class`) REGEXP '^-?[0-9]+$' AND (`n`.`news_class` IN (:p, :p) OR (`n`.`news_class` < 0 AND `n`.`news_class` NOT IN (:p))))"
 			." OR (`n`.`news_class` LIKE '%,%' AND REPLACE(`n`.`news_class`, ' ', '') NOT REGEXP '(^,|,,|,$)'"
 			." AND REPLACE(`n`.`news_class`, ' ', '') REGEXP :p AND REPLACE(`n`.`news_class`, ' ', '') NOT REGEXP :p))",
-			preg_replace('/:uc\d+/', ':p', $fragment->getSql())
+			preg_replace('/:[a-z]+\d+/', ':p', $fragment->getSql())
 		);
 		$this->assertSame(
 			array(253, 0, -253, '(^|,)(253|0)(,|$)', '(^|,)-(253|0)(,|$)'),
 			array_values($fragment->getParameters())
 		);
-		preg_match_all('/:uc\d+/', $fragment->getSql(), $placeholders);
+		preg_match_all('/:[a-z]+\d+/', $fragment->getSql(), $placeholders);
 		$this->assertSame(array_keys($fragment->getParameters()), array_map(function ($placeholder) { return (string) substr($placeholder, 1); }, $placeholders[0]), 'Each placeholder is used once, in parameter order.');
 	}
 

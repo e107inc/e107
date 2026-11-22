@@ -29,9 +29,10 @@ use e107;
  *    escape hatch for SQL the builder cannot express.
  *
  * The carrier never quotes an identifier, never spells a dialect, and never
- * binds a value; it only transports a string and a parameter map produced by
- * the builder's own primitives. A builder seam accepts a SqlFragment as vouched
- * and rejects a bare string.
+ * binds a value itself; it transports a string and a parameter map, filled by
+ * the builder's own primitives or, for SQL written by hand, through
+ * {@see SqlFragment::placeholders()}. A builder seam accepts a SqlFragment as
+ * vouched and rejects a bare string.
  *
  * <code>
  * $sql = e107::getDb();
@@ -52,6 +53,9 @@ final class SqlFragment
 	 *      name => value | array('value' => mixed, 'type' => int)
 	 */
 	private $params;
+
+	/** @var int numbers every placeholder {@see SqlFragment::placeholders()} names in this request */
+	private static $sequence = 0;
 
 	/**
 	 * Not public: a fragment is only ever minted through one of the named
@@ -86,6 +90,31 @@ final class SqlFragment
 	public static function raw($sql, array $params = array())
 	{
 		return new self($sql, $params);
+	}
+
+	/**
+	 * Names a placeholder for each of $values that no other fragment of this request uses, for SQL written by hand and then passed to {@see SqlFragment::raw()} with $params.
+	 *
+	 * <code>
+	 * $params = array();
+	 * $frag = SqlFragment::raw('n.news_start < '.SqlFragment::placeholders(array(time()), $params), $params);
+	 * </code>
+	 *
+	 * @param array $values
+	 * @param array $params gains name => value for each placeholder returned
+	 * @return string the placeholders, comma-separated, in the order of $values
+	 */
+	public static function placeholders(array $values, array &$params)
+	{
+		$placeholders = array();
+		foreach($values as $value)
+		{
+			$name = 'sf'.(++self::$sequence);
+			$params[$name] = $value;
+			$placeholders[] = ':'.$name;
+		}
+
+		return implode(', ', $placeholders);
 	}
 
 	/**
