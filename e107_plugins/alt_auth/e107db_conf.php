@@ -21,12 +21,12 @@
  */
 $eplug_admin = true;
 require_once(__DIR__.'/../../class2.php');
-require_once(e_ADMIN.'auth.php');
 require_once(e_HANDLER.'form_handler.php');
 e107::includeLan(e_PLUGIN.'alt_auth/languages/'.e_LANGUAGE.'/admin_e107db_conf.php');
 e107::includeLan(e_PLUGIN.'alt_auth/languages/'.e_LANGUAGE.'/admin_alt_auth.php');
 define('ALT_AUTH_ACTION', 'e107db');
 require_once(e_PLUGIN.'alt_auth/alt_auth_adminmenu.php');
+require_once(e_ADMIN.'auth.php');
 require_once(e_PLUGIN.'alt_auth/extended_password_handler.php');
 
 

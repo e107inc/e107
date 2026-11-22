@@ -31,6 +31,12 @@ TODO:
 
 if (!defined('e107_INIT')) { exit; }
 
+if(!getperms('P') || !e107::isInstalled('alt_auth'))
+{
+	e107::redirect('admin');
+	exit;
+}
+
 /*
 
   define('AUTH_SUCCESS', -1);
