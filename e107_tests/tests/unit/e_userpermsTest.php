@@ -101,15 +101,27 @@ class e_userpermsTest extends \Codeception\Test\Unit
 		$plugins = $this->eup->getPermList('plugin');
 		$featurebox = 'P'.e107::getPlug()->load('featurebox')->getId();
 
-		$this->assertSame('Every site setting, including who may post HTML and script; trusted with the whole site', $core['1'][3]);
+		$this->assertSame('Every site setting, including who may post HTML and script; gives control of the site', $core['1'][3]);
 		$this->assertArrayNotHasKey(3, $core['C']);
 		$this->assertArrayHasKey($featurebox, $plugins);
-		$this->assertSame("Feature boxes and their categories, including a category's JavaScript parameters", $plugins[$featurebox][3]);
+		$this->assertSame("Featureboxes and their categories, including a category's custom JavaScript", $plugins[$featurebox][3]);
 	}
 
 	public function testAlternateAuthenticationIsDescribedWithTheCorePermissions()
 	{
-		$this->assertSame("Which outside server members sign in through, and its connection details; trusted with the whole site", defset('LAN_PLUGIN_ALT_AUTH_PERMISSION'));
+		e107::getPlugin()->install('alt_auth');
+
+		try
+		{
+			$this->eup->__construct();
+			$altAuth = 'P'.e107::getPlug()->load('alt_auth')->getId();
+
+			$this->assertSame("Which outside server members sign in through, and its connection details; gives control of the site", $this->eup->getPermList('plugin')[$altAuth][3]);
+		}
+		finally
+		{
+			e107::getPlugin()->uninstall('alt_auth');
+		}
 	}
 
 	public function testCheckboxRowPrintsTheDescriptionAsText()
@@ -117,7 +129,7 @@ class e_userpermsTest extends \Codeception\Test\Unit
 		$core = $this->eup->getPermList('core');
 
 		$this->assertStringContainsString(
-			"<br /><small class='text-muted'>The site&#039;s navigation links and their options, including links a plugin&#039;s function fills</small></td>",
+			"<br /><small class='text-muted'>The site&#039;s navigation links and their options, including links a plugin generates</small></td>",
 			$this->eup->checkb('I', 'I.', $core['I'])
 		);
 

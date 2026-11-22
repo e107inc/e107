@@ -11,4 +11,4 @@ define("LAN_PLUGIN_FEATUREBOX_DESCRIPTION", "Displays an animated area on the to
 define("LAN_PLUGIN_FEATUREBOX_BATCH",  		"Create Featurebox Item");
 
 define("LAN_PLUGIN_FEATUREBOX_RSSFEED", 	"This is the rss feed for the featurebox entries.");
-define("LAN_PLUGIN_FEATUREBOX_PERMISSION", "Feature boxes and their categories, including a category's JavaScript parameters");
+define("LAN_PLUGIN_FEATUREBOX_PERMISSION", "Featureboxes and their categories, including a category's custom JavaScript");
