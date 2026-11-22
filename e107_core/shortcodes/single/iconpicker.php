@@ -17,12 +17,18 @@ function iconpicker_shortcode($parm)
 		$parms = array();
 
 		parse_str($parm, $parms);
-		$name = varset($parms['id']);
 
 	
 		$sql = e107::getDb();
 		$frm = e107::getForm();
 		$tp = e107::getParser();
+
+		$name = $tp->attributeValue(varset($parms['id']));
+		$jsText = function ($text) use ($tp)
+		{
+			return str_replace('\/', '/', trim($tp->toJsString($text), '"'));
+		};
+		$jsName = $jsText(varset($parms['id']));
 		
 	
 		// $sc_parameters is currently being used to select the media-category.
@@ -58,7 +64,8 @@ function iconpicker_shortcode($parm)
 					$str = "";						
 				}
 				
-				$str .= "<a href='#".$row['media_url']."'  onclick=\"e107Helper.insertText('{$row['media_url']}','{$name}','{$name}-iconpicker'); return false; \"><img class='icon picker list%%size%%' src='".$tp->replaceConstants($row['media_url'],'abs')."' alt='{$row['media_name']}' /></a>";
+				$jsUrl = $jsText(html_entity_decode($row['media_url'], ENT_QUOTES, 'UTF-8'));
+				$str .= "<a href='#".$tp->attributeValue($row['media_url'])."'  onclick=\"e107Helper.insertText('{$jsUrl}','{$jsName}','{$jsName}-iconpicker'); return false; \"><img class='icon picker list%%size%%' src='".$tp->attributeValue($tp->replaceConstants($row['media_url'],'abs'))."' alt='".$tp->attributeValue($row['media_name'])."' /></a>";
 								
 				$lastsize = $size;
 			
