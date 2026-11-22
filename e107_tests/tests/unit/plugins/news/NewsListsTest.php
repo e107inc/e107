@@ -25,21 +25,21 @@ class NewsListsTest extends \Codeception\Test\Unit
 
 	public function testTheRelatedListShowsOnlyItemsInsideTheirDates()
 	{
-		$this->haveItemsAroundTheirDates();
+		$this->haveNewsItemsAroundTheirDates($this->marker, array('news_meta_keywords' => $this->marker));
 
 		$this->assertSame(array($this->marker.'-current'), $this->relatedTitles($this->marker, 10));
 	}
 
 	public function testARelatedListForSeveralKeywordsShowsOnlyItemsInsideTheirDates()
 	{
-		$this->haveItemsAroundTheirDates();
+		$this->haveNewsItemsAroundTheirDates($this->marker, array('news_meta_keywords' => $this->marker));
 
 		$this->assertSame(array($this->marker.'-current'), $this->relatedTitles($this->marker.','.uniqid('other', false), 10));
 	}
 
 	public function testTheActiveTreeKeepsItsConditionsAroundACallersAlternatives()
 	{
-		$this->haveItemsAroundTheirDates();
+		$this->haveNewsItemsAroundTheirDates($this->marker, array('news_meta_keywords' => $this->marker));
 
 		/** @var e_news_tree $tree */
 		$tree = e107::getObject('e_news_tree');
@@ -52,7 +52,7 @@ class NewsListsTest extends \Codeception\Test\Unit
 
 	public function testARelatedListAskedForNoItemsShowsNone()
 	{
-		$this->haveItemsAroundTheirDates();
+		$this->haveNewsItemsAroundTheirDates($this->marker, array('news_meta_keywords' => $this->marker));
 
 		$this->assertSame(array(), $this->relatedTitles($this->marker, 0));
 	}
@@ -67,7 +67,7 @@ class NewsListsTest extends \Codeception\Test\Unit
 
 	public function testTheLastTenNewsLinksShowOnlyItemsInsideTheirDates()
 	{
-		$this->haveItemsAroundTheirDates();
+		$this->haveNewsItemsAroundTheirDates($this->marker, array('news_meta_keywords' => $this->marker));
 
 		$links = new news_sitelink();
 		$titles = array_column((array) $links->last_ten(), 'link_name');
@@ -75,6 +75,7 @@ class NewsListsTest extends \Codeception\Test\Unit
 		$this->assertContains($this->marker.'-current', $titles);
 		$this->assertNotContains($this->marker.'-scheduled', $titles);
 		$this->assertNotContains($this->marker.'-ended', $titles);
+		$this->assertNotContains($this->marker.'-noone', $titles);
 	}
 
 	/**
@@ -87,19 +88,5 @@ class NewsListsTest extends \Codeception\Test\Unit
 		$related = new news_related();
 
 		return array_column((array) $related->compile($tags, array('current' => 0, 'limit' => $limit)), 'title');
-	}
-
-	/**
-	 * Plants an item inside its dates, one before its start date and one after its end date, newer than any other and keyed by the marker.
-	 *
-	 * @return void
-	 */
-	private function haveItemsAroundTheirDates()
-	{
-		$columns = array('news_meta_keywords' => $this->marker, 'news_datestamp' => time() + 3600);
-
-		$this->haveNewsItem($this->marker.'-current', $columns);
-		$this->haveNewsItem($this->marker.'-scheduled', array('news_start' => time() + 86400) + $columns);
-		$this->haveNewsItem($this->marker.'-ended', array('news_end' => time() - 86400) + $columns);
 	}
 }

@@ -694,18 +694,57 @@ class e_news_item extends e_front_model
 	{
 		
 		$id = intval($id);
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
 
 	  	$query = "SELECT n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon FROM #news AS n
 		LEFT JOIN #user AS u ON n.news_author = u.user_id
 		LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-		WHERE n.news_id={$id} AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$nobody_regexp.")
-		AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")";
+		WHERE n.news_id={$id} AND ".self::visibleToClasses(USERCLASS_LIST);
 
 		$this->setParam('db_query', $query);
 
 		parent::load($id, $force);
 		return $this;
+	}
+
+	/**
+	 * The news rows a visitor in $classes may read now: started, not yet ended, admitted by their class and not set to No One.
+	 *
+	 * Pass USERCLASS_LIST for the visitor of the current request.
+	 * The condition writes the class ids and the current time into the SQL, so build it afresh for each query.
+	 *
+	 * @since 2.3.14
+	 * @param string $classes the visitor's class ids, comma-separated as USERCLASS_LIST holds them
+	 * @param string $alias the news table's alias in the query, '' when it has none
+	 * @return string an SQL condition
+	 * @throws InvalidArgumentException when $classes holds anything but class ids, or $alias is not a table alias
+	 */
+	public static function visibleToClasses($classes, $alias = 'n')
+	{
+		$ids = array();
+		foreach(explode(',', (string) $classes) as $id)
+		{
+			$id = trim($id);
+			if(!preg_match('/^\d+$/D', $id))
+			{
+				throw new InvalidArgumentException(sprintf('"%s" is not a userclass id; a visitor holds ids of 0 or more.', $id));
+			}
+			$ids[] = (int) $id;
+		}
+
+		$prefix = ($alias === '') ? '' : $alias.'.';
+		$start = \e107\Database\IdentifierFilter::identifier($prefix.'news_start');
+		$end = \e107\Database\IdentifierFilter::identifier($prefix.'news_end');
+		$class = \e107\Database\IdentifierFilter::identifier($prefix.'news_class');
+		if($start === false || $end === false || $class === false)
+		{
+			throw new InvalidArgumentException(sprintf('"%s" is not a table alias.', $alias));
+		}
+
+		$time = time();
+
+		return $start.' < '.$time.' AND ('.$end.' = 0 OR '.$end.' > '.$time.')'
+			.' AND '.$class." REGEXP '(^|,)(".implode('|', $ids).")(,|$)'"
+			.' AND NOT ('.$class." REGEXP '(^|,)".e_UC_NOBODY."(,|$)')";
 	}
 }
 
@@ -842,15 +881,8 @@ class e_news_tree extends e_front_tree_model
 	public function loadJoinActive($category_id = 0, $force = false, $params = array())
 	{
 		$where = vartrue($params['db_where']);
-		
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-		$time = time();
-		
-		$where = ($where ? '('.$where.') AND ' : '')."n.news_start < {$time} AND (n.news_end=0 || n.news_end>{$time})
-			AND n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$nobody_regexp.")
-		";
-		
-		$params['db_where'] = $where;
+
+		$params['db_where'] = ($where ? '('.$where.') AND ' : '').e_news_item::visibleToClasses(USERCLASS_LIST);
 
 		$this->_cache_string = null; // disable sys cache, otherwise we get a new cache file every time the time() changes.
 		
@@ -1117,14 +1149,10 @@ class e_news_category_tree extends e_front_tree_model
 	public function loadActive($force = false)
 	{
 		
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-		$time = time();
-
 			$qry = "
 			SELECT COUNT(n.news_id) AS category_news_count, nc.* FROM #news_category AS nc
 			LEFT JOIN #news AS n ON n.news_category=nc.category_id
-			WHERE n.news_class REGEXP '".e_CLASS_REGEXP."' AND NOT (n.news_class REGEXP ".$nobody_regexp.")
-				AND n.news_start < ".$time." AND (n.news_end=0 || n.news_end>".$time.")
+			WHERE ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 			GROUP BY nc.category_id
 			ORDER BY nc.category_order ASC
 			";

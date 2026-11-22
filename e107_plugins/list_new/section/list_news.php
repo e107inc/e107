@@ -35,13 +35,10 @@ class list_news
 
 	function getListData()
 	{
+		$where = e_news_item::visibleToClasses(USERCLASS_LIST);
 		if($this->parent->mode == "new_page" || $this->parent->mode == "new_menu" )
 		{
-			$qry = " n.news_datestamp>".$this->parent->getlvisit();
-		}
-		else
-		{
-			$qry = " (n.news_start=0 || n.news_start < ".time().") AND (n.news_end=0 || n.news_end>".time().") ";
+			$where .= " AND n.news_datestamp>".$this->parent->getlvisit();
 		}
 
 		$bullet = $this->parent->getBullet($this->parent->settings['icon']);
@@ -54,7 +51,7 @@ class list_news
 		FROM #news AS n
 		LEFT JOIN #news_category AS c ON c.category_id = n.news_category
 		LEFT JOIN #user AS u ON n.news_author = u.user_id
-		WHERE ".$qry." AND n.news_class REGEXP '".e_CLASS_REGEXP."'
+		WHERE ".$where."
 		ORDER BY n.news_datestamp DESC LIMIT 0,".intval($this->parent->settings['amount']);
 
 		if(!$this->parent->e107->sql->gen($qry))

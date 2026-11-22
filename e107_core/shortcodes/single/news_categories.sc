@@ -115,12 +115,9 @@ $nbr_cols = (defined("NEWSCAT_COLS")) ? NEWSCAT_COLS : $nbr_cols;
 
 	// get categories
 	$sql2 = e107::getDb('sql2');
-	$_time = time();
 	$qry = "SELECT nc.*, COUNT(n.news_id) as ccount FROM #news_category AS nc 
 	LEFT JOIN #news as n ON n.news_category=nc.category_id
-	WHERE   n.news_class IN (".USERCLASS_LIST.") 
-            AND (n.news_start=0 || news_start < {$_time}) 
-            AND (n.news_end=0 || news_end > {$_time})
+	WHERE   ".e_news_item::visibleToClasses(USERCLASS_LIST)."
 	GROUP BY nc.category_id
 	ORDER BY nc.category_order ASC";
 	if(!$sql2->gen($qry))
@@ -161,13 +158,10 @@ $nbr_cols = (defined("NEWSCAT_COLS")) ? NEWSCAT_COLS : $nbr_cols;
 // Grab each news item.--------------
     	$cqry = "SELECT n.* FROM #news AS n
             WHERE news_category='".intval($category_id)."' 
-            AND news_class IN (".USERCLASS_LIST.") 
-            AND (news_start=0 || news_start < {$_time}) 
-            AND (news_end=0 || news_end > {$_time})
+            AND ".e_news_item::visibleToClasses(USERCLASS_LIST)."
             ORDER BY news_datestamp DESC LIMIT 0,".NEWSCAT_AMOUNT;
 
         $count = $sql->gen($cqry);
-		//$count = $sql->select("news", "*", "news_category='".intval($category_id)."' AND news_class IN (".USERCLASS_LIST.") AND (news_start=0 || news_start < ".time().") AND (news_end=0 || news_end>".time().")  ORDER BY news_datestamp DESC LIMIT 0,".NEWSCAT_AMOUNT);
 		if($count)
 		{
             while ($row = $sql->fetch())

@@ -39,15 +39,9 @@ class news_gsitemap
 
 	private function getNewsPosts()
 	{
-		/* public, guests */
-		$userclass_list = "0,252";
-		$_t = time();		/* public, quests */
-
         $query = "SELECT n.*, nc.category_name, nc.category_sef FROM #news AS n 
                 LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id 
-				WHERE n.news_class IN (". $userclass_list.") AND n.news_start < ".$_t." AND (n.news_end=0 || n.news_end>".time().") ORDER BY n.news_datestamp ASC ";
-
-	//	$data = $sql->retrieve("news", "*", "news_class IN (" . $userclass_list . ") AND news_start < " . $_t . "   ORDER BY news_datestamp ASC", true);
+				WHERE ".e_news_item::visibleToClasses('0,252')." ORDER BY n.news_datestamp ASC ";
 
 		return e107::getDb()->retrieve($query,true);
 
