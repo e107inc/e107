@@ -232,7 +232,7 @@ class newsfeed_form_ui extends e_admin_form_ui
 		switch($mode)
 		{
 			case 'read': // List Page
-				return $curVal;
+				return $this->storedTextAsHtml($curVal);
 			break;
 
 			case 'write': // Edit Page
