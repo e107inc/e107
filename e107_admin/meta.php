@@ -154,12 +154,12 @@ class meta_admin_ui extends e_admin_ui
 					</tr>
 					<tr>
 						<td>" . LAN_COPYRIGHT . "</td>
-						<td><input class='tbox form-control input-xxlarge' size='70' type='text' name='meta_copyright' value=\"" . varset($meta_copyright[e_LANGUAGE]) . "\" /></td>
+						<td><input class='tbox form-control input-xxlarge' size='70' type='text' name='meta_copyright' value=\"" . $tp->attributeValue(varset($meta_copyright[e_LANGUAGE])) . "\" /></td>
 					</tr>
 
 					<tr>
 						<td>" . LAN_AUTHOR . "</td>
-						<td><input class='tbox form-control input-xxlarge' size='70' type='text' name='meta_author' value=\"" . varset($meta_author[e_LANGUAGE]) . "\" /></td>
+						<td><input class='tbox form-control input-xxlarge' size='70' type='text' name='meta_author' value=\"" . $tp->attributeValue(varset($meta_author[e_LANGUAGE])) . "\" /></td>
 					</tr>
 
 					<tr>
