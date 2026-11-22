@@ -174,6 +174,7 @@ class e_ranks
 	function getRanks($userId, $moderator = false)
 	{
 		$e107 = e107::getInstance();
+		$tp = e107::getParser();
 		if(!$userId && USER) { $userId = USERID; }
 
 		$userData = null;
@@ -199,19 +200,19 @@ class e_ranks
 			if($userData['user_perms'] == '0')
 			{
 				//Main Site Admin
-				$data['special'] = "<img src='".$this->_getImage($this->ranks['special'][1])."' alt='".$this->_getName($this->ranks['special'][1])."' title='".$this->_getName($this->ranks['special'][1])."' />";
+				$data['special'] = "<img src='".$this->_getImage($this->ranks['special'][1])."' alt='".$tp->attributeValue($this->_getName($this->ranks['special'][1]))."' title='".$tp->attributeValue($this->_getName($this->ranks['special'][1]))."' />";
 				$data['name'] = $this->_getName($this->ranks['special'][1]);
 			}
 			else
 			{
 				//Site Admin
-				$data['special'] = "<img src='".$this->_getImage($this->ranks['special'][2])."' alt='".$this->_getName($this->ranks['special'][2])."' title='".$this->_getName($this->ranks['special'][2])."' />";
+				$data['special'] = "<img src='".$this->_getImage($this->ranks['special'][2])."' alt='".$tp->attributeValue($this->_getName($this->ranks['special'][2]))."' title='".$tp->attributeValue($this->_getName($this->ranks['special'][2]))."' />";
 				$data['name'] = $this->_getName($this->ranks['special'][2]);
 			}
 		}
 		elseif($moderator)
 		{
-			$data['special'] = "<img src='".$this->_getImage($this->ranks['special'][3])."' alt='".$this->_getName($this->ranks['special'][3])."' title='".$this->_getName($this->ranks['special'][3])."' />";
+			$data['special'] = "<img src='".$this->_getImage($this->ranks['special'][3])."' alt='".$tp->attributeValue($this->_getName($this->ranks['special'][3]))."' title='".$tp->attributeValue($this->_getName($this->ranks['special'][3]))."' />";
 			$data['name'] = $this->_getName($this->ranks['special'][3]);
 		}
 
@@ -248,7 +249,7 @@ class e_ranks
 			{
 				$data['name'] = $this->_getName($this->ranks['data'][$rank]);
 			}
-			$img_title = ($this->ranks['data'][$rank]['name'] ? " alt='{$data['name']}' title='{$data['name']}'" : ' alt = ""');
+			$img_title = ($this->ranks['data'][$rank]['name'] ? " alt='".$tp->attributeValue($data['name'])."' title='".$tp->attributeValue($data['name'])."'" : ' alt = ""');
 			$data['pic'] = "<img {$img_title} src='".$this->_getImage($this->ranks['data'][$rank])."'{$img_title} />";
 		}
 
