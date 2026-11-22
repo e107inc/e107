@@ -33,7 +33,7 @@ if (isset($_POST['updatesettings']))
 	$temp = array();
 	$temp['chatbox_posts'] = vartrue($_POST['chatbox_posts'], 5);
 	$temp['cb_layer'] = intval($_POST['cb_layer']);
-	$temp['cb_layer_height'] = max(varset($_POST['cb_layer_height'], 200), 150);
+	$temp['cb_layer_height'] = max((int) varset($_POST['cb_layer_height'], 200), 150);
 	$temp['cb_emote'] = intval($_POST['cb_emote']);
 	$temp['cb_mod'] = intval($_POST['cb_mod']);
 	$temp['cb_user_addon'] = intval($_POST['cb_user_addon']);
