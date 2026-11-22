@@ -1092,7 +1092,7 @@ class forum_post_handler
 		if ($this->forumObj->prefs->get('enclose'))
 		{
 
-			$caption = (!empty($caption)) ? $caption : $this->forumObj->prefs->get('title');
+			$caption = (!empty($caption)) ? $caption : e107::getParser()->toHTML($this->forumObj->prefs->get('title'), false, 'TITLE,scparse_off,defs_off');
 			$ns->tablerender($caption, $text, 'forum-post');
 		}
 		else

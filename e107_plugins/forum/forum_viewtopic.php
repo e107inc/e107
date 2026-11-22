@@ -380,7 +380,7 @@ require_once (HEADERF);
 
 if ($forum->prefs->get('enclose'))
 {
-	$forumTitle = empty($FORUMCAPTION) ? e107::pref('forum','title', LAN_PLUGIN_FORUM_NAME) : $tp->parseTemplate($FORUMCAPTION, true, $sc);
+	$forumTitle = empty($FORUMCAPTION) ? $tp->toHTML(e107::pref('forum','title', LAN_PLUGIN_FORUM_NAME), false, 'TITLE,scparse_off,defs_off') : $tp->parseTemplate($FORUMCAPTION, true, $sc);
 	$ns->tablerender($forumTitle, $mes->render().$forumstring,  'forum-viewtopic');
 }
 else
