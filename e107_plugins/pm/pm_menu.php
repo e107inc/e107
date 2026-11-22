@@ -148,5 +148,5 @@ if($inboxNew > 0 && $pm_prefs['popup'] && strpos(e_SELF, 'pm.php') === FALSE && 
 
 //$ns->tablerender(LAN_PM, $txt, 'pm');
 $caption = varset($pm_prefs['title'], LAN_PM);
-$caption = defset($caption, $caption);
+$caption = $tp->attributeValue(defset($caption, $caption));
 $ns->tablerender($caption, $txt, 'pm');
