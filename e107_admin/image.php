@@ -1519,7 +1519,7 @@ class media_admin_ui extends e_admin_ui
 
 		// if 'for' has no value, files are placed in /temp and not added to the db.
 
-		$maxFileSize = e107::pref('core', 'upload_maxfilesize');
+		$maxFileSize = e107::getParser()->attributeValue(e107::pref('core', 'upload_maxfilesize'));
 
 		if(empty($maxFileSize))
 		{
