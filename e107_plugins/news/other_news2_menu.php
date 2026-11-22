@@ -158,15 +158,12 @@ $param['template_key']  = 'news_menu/other2/item';
 $style 					= defset('OTHERNEWS2_CELL','padding:0px;vertical-align:top');
 $nbr_cols 				= defset('OTHERNEWS2_COLS', 1);
 
-$_t = time();
 $qb = e107::getDb()->createQueryBuilder();
 $qb->addSelect(SqlFragment::raw('n.*, u.user_id, u.user_name, u.user_customtitle, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon'))
 	->from('news', 'n')
 	->leftJoin('user', 'u', $qb->expr()->compareColumns('n.news_author', 'u.user_id'))
 	->leftJoin('news_category', 'nc', $qb->expr()->compareColumns('n.news_category', 'nc.category_id'))
-	->where(\e107\Userclass\Membership::current()->predicate('n.news_class'))
-	->where('n.news_start', '<', $_t)
-	->where($qb->expr()->anyOf($qb->expr()->eq('n.news_end', 0), $qb->expr()->gt('n.news_end', $_t)))
+	->where(e_news_item::visibleTo(\e107\Userclass\Membership::current()))
 	->where($qb->expr()->findInSet('n.news_render_type', 3))
 	->orderBy('n.news_datestamp', 'DESC')
 	->setFirstResult(0)->setMaxResults((int) defset('OTHERNEWS2_LIMIT', 5));

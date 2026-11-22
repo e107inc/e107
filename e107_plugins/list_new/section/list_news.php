@@ -35,13 +35,12 @@ class list_news
 
 	function getListData()
 	{
+		$rule = e_news_item::visibleTo(\e107\Userclass\Membership::current());
+		$where = $rule->getSql();
+		$params = $rule->getParameters();
 		if($this->parent->mode == "new_page" || $this->parent->mode == "new_menu" )
 		{
-			$qry = " n.news_datestamp>".$this->parent->getlvisit();
-		}
-		else
-		{
-			$qry = " (n.news_start=0 || n.news_start < ".time().") AND (n.news_end=0 || n.news_end>".time().") ";
+			$where .= " AND n.news_datestamp > ".\e107\Database\SqlFragment::placeholders(array((int) $this->parent->getlvisit()), $params);
 		}
 
 		$bullet = $this->parent->getBullet($this->parent->settings['icon']);
@@ -49,16 +48,15 @@ class list_news
 		$list_caption = $this->parent->settings['caption'];
 		$list_display = (vartrue($this->parent->settings['open']) ? '' : LAN_NONE);
 
-		$rule = \e107\Userclass\Membership::current()->predicate('n.news_class');
 		$qry = "
 		SELECT n.*, c.category_id AS news_category_id, c.category_name AS news_category_name, u.user_id AS news_author_id, u.user_name AS news_author_name
 		FROM #news AS n
 		LEFT JOIN #news_category AS c ON c.category_id = n.news_category
 		LEFT JOIN #user AS u ON n.news_author = u.user_id
-		WHERE ".$qry." AND ".$rule->getSql()."
+		WHERE ".$where."
 		ORDER BY n.news_datestamp DESC LIMIT 0,".intval($this->parent->settings['amount']);
 
-		if(!$this->parent->e107->sql->execute($qry, $rule->getParameters()))
+		if(!$this->parent->e107->sql->execute($qry, $params))
 		{
 			$list_data = LIST_NEWS_2;
 		}

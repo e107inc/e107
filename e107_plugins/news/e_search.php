@@ -92,10 +92,8 @@ class news_search extends e_search // include plugin-folder in the name.
 	{
 		$tp = e107::getParser();
 
-		$time = time();
-
-		$rule = \e107\Userclass\Membership::current()->predicate('news_class');
-		$qry = "(news_start < ".$time.") AND (news_end=0 OR news_end > ".$time.") AND ".$rule->getSql()." AND";
+		$rule = e_news_item::visibleTo(\e107\Userclass\Membership::current());
+		$qry = $rule->getSql()." AND";
 
 		if (isset($parm['cat']) && $parm['cat'] != 'all') {
 			$qry .= " c.category_id='".intval($parm['cat'])."' AND";

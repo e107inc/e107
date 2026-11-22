@@ -114,21 +114,20 @@ $nbr_cols = (defined("NEWSCAT_COLS")) ? NEWSCAT_COLS : $nbr_cols;
 	$param['caticon'] = NEWSCAT_CATICON;
 
 	// get categories
-	$sql2 = e107::getDb('sql2');
-	$_time = time();
-	$qry = "SELECT nc.*, COUNT(n.news_id) as ccount FROM #news_category AS nc 
-	LEFT JOIN #news as n ON n.news_category=nc.category_id
-	WHERE   n.news_class IN (".USERCLASS_LIST.") 
-            AND (n.news_start=0 || news_start < {$_time}) 
-            AND (n.news_end=0 || news_end > {$_time})
-	GROUP BY nc.category_id
-	ORDER BY nc.category_order ASC";
-	if(!$sql2->gen($qry))
+	$catQb = e107::getDb('sql2')->createQueryBuilder();
+	$catRows = $catQb->select('nc.*')->selectCount('n.news_id', 'ccount')
+		->from('news_category', 'nc')
+		->leftJoin('news', 'n', $catQb->expr()->compareColumns('n.news_category', 'nc.category_id'))
+		->where(e_news_item::visibleTo(\e107\Userclass\Membership::current()))
+		->groupBy('nc.category_id')
+		->orderBy('nc.category_order', 'ASC')
+		->fetchAll();
+	if(!$catRows)
 	{
         return '';
     }
 	$cats = array();
-	while ($row = $sql2->fetch())
+	foreach ($catRows as $row)
 	{
 		if($row['ccount'] > 0) $cats[$row['category_id']] = $row;
 	}
@@ -159,18 +158,15 @@ $nbr_cols = (defined("NEWSCAT_COLS")) ? NEWSCAT_COLS : $nbr_cols;
 		}
 
 // Grab each news item.--------------
-    	$cqry = "SELECT n.* FROM #news AS n
-            WHERE news_category='".intval($category_id)."' 
-            AND news_class IN (".USERCLASS_LIST.") 
-            AND (news_start=0 || news_start < {$_time}) 
-            AND (news_end=0 || news_end > {$_time})
-            ORDER BY news_datestamp DESC LIMIT 0,".NEWSCAT_AMOUNT;
-
-        $count = $sql->gen($cqry);
-		//$count = $sql->select("news", "*", "news_category='".intval($category_id)."' AND news_class IN (".USERCLASS_LIST.") AND (news_start=0 || news_start < ".time().") AND (news_end=0 || news_end>".time().")  ORDER BY news_datestamp DESC LIMIT 0,".NEWSCAT_AMOUNT);
-		if($count)
+		$items = $sql->createQueryBuilder()->select('n.*')->from('news', 'n')
+			->where('n.news_category', (int) $category_id)
+			->where(e_news_item::visibleTo(\e107\Userclass\Membership::current()))
+			->orderBy('n.news_datestamp', 'DESC')
+			->setFirstResult(0)->setMaxResults((int) NEWSCAT_AMOUNT)
+			->fetchAll();
+		if($items)
 		{
-            while ($row = $sql->fetch())
+            foreach ($items as $row)
             {
     			$scbatch->setScVar('news_item', $row);
     			//$row['category_name'] = $category_name;

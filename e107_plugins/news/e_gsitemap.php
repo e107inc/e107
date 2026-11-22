@@ -9,8 +9,6 @@
 *	gSitemap addon
 */
 
-use e107\Database\QueryBuilder;
-
 if (!defined('e107_INIT'))
 {
 	exit;
@@ -42,9 +40,6 @@ class news_gsitemap
 	private function getNewsPosts()
 	{
 		$guest = \e107\Userclass\Membership::fromList('0,252');
-		$_t = time();
-
-		$now = time();
 
 		$qb = e107::getDb()->createQueryBuilder();
 
@@ -52,11 +47,7 @@ class news_gsitemap
 			->select('n.*', 'nc.category_name', 'nc.category_sef')
 			->from('news', 'n')
 			->leftJoin('news_category', 'nc', $qb->expr()->compareColumns('n.news_category', 'nc.category_id'))
-			->where($guest->predicate('n.news_class'))
-			->where('n.news_start', '<', $_t)
-			->where(function (QueryBuilder $q) use ($now) {
-				$q->where('n.news_end', 0)->orWhere('n.news_end', '>', $now);
-			})
+			->where(e_news_item::visibleTo($guest))
 			->orderBy('n.news_datestamp', 'ASC')
 			->fetchAll();
 

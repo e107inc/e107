@@ -726,20 +726,45 @@ class e_news_item extends e_front_model
 	{
 		
 		$id = intval($id);
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-		$rule = \e107\Userclass\Membership::current()->predicate('n.news_class');
+		$rule = self::visibleTo(\e107\Userclass\Membership::current());
 
 	  	$query = "SELECT n.*, u.user_id, u.user_name, u.user_customtitle, u.user_image, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon FROM #news AS n
 		LEFT JOIN #user AS u ON n.news_author = u.user_id
 		LEFT JOIN #news_category AS nc ON n.news_category = nc.category_id
-		WHERE n.news_id={$id} AND ".$rule->getSql()." AND NOT (n.news_class REGEXP ".$nobody_regexp.")
-		AND n.news_start < ".time()." AND (n.news_end=0 || n.news_end>".time().")";
+		WHERE n.news_id = {ID} AND ".$rule->getSql();
 
 		$this->setParam('db_query', $query);
 		$this->setParam('db_params', $rule->getParameters());
 
 		parent::load($id, $force);
 		return $this;
+	}
+
+	/**
+	 * The news rows $membership may read now: started, not yet ended, admitted by their class and not set to No One.
+	 *
+	 * @param \e107\Userclass\Membership $membership
+	 * @param string $alias the news table's alias in the query, '' when it has none
+	 * @return \e107\Database\SqlFragment
+	 * @throws InvalidArgumentException when $alias is not a table alias
+	 */
+	public static function visibleTo(\e107\Userclass\Membership $membership, $alias = 'n')
+	{
+		$prefix = ($alias === '') ? '' : $alias.'.';
+		$rule = $membership->predicate($prefix.'news_class');
+		$params = $rule->getParameters();
+		$start = \e107\Database\IdentifierFilter::identifier($prefix.'news_start');
+		$end = \e107\Database\IdentifierFilter::identifier($prefix.'news_end');
+		$class = \e107\Database\IdentifierFilter::identifier($prefix.'news_class');
+		$time = time();
+
+		return \e107\Database\SqlFragment::raw(
+			$start.' < '.\e107\Database\SqlFragment::placeholders(array($time), $params)
+			.' AND ('.$end.' = 0 OR '.$end.' > '.\e107\Database\SqlFragment::placeholders(array($time), $params).')'
+			.' AND '.$rule->getSql()
+			.' AND NOT ('.$class.' REGEXP '.\e107\Database\SqlFragment::placeholders(array('(^|,)'.e_UC_NOBODY.'(,|$)'), $params).')',
+			$params
+		);
 	}
 }
 
@@ -881,16 +906,9 @@ class e_news_tree extends e_front_tree_model
 	public function loadJoinActive($category_id = 0, $force = false, $params = array())
 	{
 		$where = vartrue($params['db_where']);
-		
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-		$time = time();
-		$rule = \e107\Userclass\Membership::current()->predicate('n.news_class');
-		
-		$where = ($where ? '('.$where.') AND ' : '')."n.news_start < {$time} AND (n.news_end=0 || n.news_end>{$time})
-			AND ".$rule->getSql()." AND NOT (n.news_class REGEXP ".$nobody_regexp.")
-		";
-		
-		$params['db_where'] = $where;
+		$rule = e_news_item::visibleTo(\e107\Userclass\Membership::current());
+
+		$params['db_where'] = ($where ? '('.$where.') AND ' : '').$rule->getSql();
 		$params['db_params'] = array_merge((array) varset($params['db_params'], array()), $rule->getParameters());
 
 		$this->_cache_string = null; // disable sys cache, otherwise we get a new cache file every time the time() changes.
@@ -1158,15 +1176,12 @@ class e_news_category_tree extends e_front_tree_model
 	public function loadActive($force = false)
 	{
 		
-		$nobody_regexp = "'(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)'";
-		$time = time();
-		$rule = \e107\Userclass\Membership::current()->predicate('n.news_class');
+		$rule = e_news_item::visibleTo(\e107\Userclass\Membership::current());
 
 			$qry = "
 			SELECT COUNT(n.news_id) AS category_news_count, nc.* FROM #news_category AS nc
 			LEFT JOIN #news AS n ON n.news_category=nc.category_id
-			WHERE ".$rule->getSql()." AND NOT (n.news_class REGEXP ".$nobody_regexp.")
-				AND n.news_start < ".$time." AND (n.news_end=0 || n.news_end>".$time.")
+			WHERE ".$rule->getSql()."
 			GROUP BY nc.category_id
 			ORDER BY nc.category_order ASC
 			";

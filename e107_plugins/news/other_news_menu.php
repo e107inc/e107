@@ -144,15 +144,12 @@ $param['template_key']  = 'news_menu/other/item';
 $style 					= defset('OTHERNEWS_CELL');
 $nbr_cols 				= defset('OTHERNEWS_COLS');
 
-$_t = time();
 $qb = $sql->createQueryBuilder();
 $qb->addSelect(SqlFragment::raw('n.*, u.user_id, u.user_name, u.user_customtitle, nc.category_id, nc.category_name, nc.category_sef, nc.category_icon'))
 	->from('news', 'n')
 	->leftJoin('user', 'u', $qb->expr()->compareColumns('n.news_author', 'u.user_id'))
 	->leftJoin('news_category', 'nc', $qb->expr()->compareColumns('n.news_category', 'nc.category_id'))
-	->where(\e107\Userclass\Membership::current()->predicate('n.news_class'))
-	->where('n.news_start', '<', $_t)
-	->where($qb->expr()->anyOf($qb->expr()->eq('n.news_end', 0), $qb->expr()->gt('n.news_end', $_t)))
+	->where(e_news_item::visibleTo(\e107\Userclass\Membership::current()))
 	->where($qb->expr()->findInSet('n.news_render_type', 2))
 	->orderBy('n.news_datestamp', 'DESC')
 	->setFirstResult(0)->setMaxResults(OTHERNEWS_LIMIT);

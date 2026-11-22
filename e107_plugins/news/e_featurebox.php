@@ -38,12 +38,9 @@ class news_featurebox // include plugin-folder in the name.
 	{
 		$fbox = array();
 
-		$nobody_regexp = "(^|,)(".str_replace(",", "|", e_UC_NOBODY).")(,|$)";
-
 		$qb = e107::getDb()->createQueryBuilder();
 		$rows = $qb->select('*')->from('news')
-			->where(\e107\Userclass\Membership::current()->predicate('news_class'))
-			->where($qb->expr()->not($qb->expr()->regexp('news_class', $nobody_regexp)))
+			->where(e_news_item::visibleTo(\e107\Userclass\Membership::current(), ''))
 			->where($qb->expr()->findInSet('news_render_type', 5))
 			->orderBy('news_datestamp', 'DESC')
 			->setMaxResults(10)
