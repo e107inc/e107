@@ -127,7 +127,7 @@ class fb_category_ui extends e_admin_ui
 
 		if (e107::getDb()->createQueryBuilder()->from('featurebox')->where('fb_category', (int) $id)->count())
 		{
-			$this->getTreeModel()->addMessageWarning("Can't delete <strong>{$data['fb_category_title']}</strong> - category is in use!");
+			$this->getTreeModel()->addMessageWarning("Can't delete <strong>".e107::getParser()->toHTML($data['fb_category_title'], false, 'TITLE,scparse_off,defs_off')."</strong> - category is in use!");
 			return false;
 		}
 		return true;
