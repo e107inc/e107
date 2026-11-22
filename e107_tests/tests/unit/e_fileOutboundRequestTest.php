@@ -93,9 +93,6 @@ class e_fileOutboundRequestTest extends \Test\Unit
 	/** @var string|false host the harness's HTTPS vhost answers the fixture on, or false for none */
 	private static $tlsHost = false;
 
-	/** @var resource|null the `php -S` child, when this class had to start one */
-	private static $server;
-
 	protected function _before()
 	{
 		require_once(codecept_data_dir('e_fileOutboundRequestProbes.php'));
@@ -120,7 +117,10 @@ class e_fileOutboundRequestTest extends \Test\Unit
 	}
 
 	/**
-	 * Start PHP's own server over the prepared tree, and find the harness's HTTPS vhost for the TLS cases, once per process.
+	 * Find something that serves the prepared tree over HTTP, once per process, through {@see \Test\FixtureServer}.
+	 *
+	 * Only the harness's Apache speaks TLS, by the host the suite's URL names,
+	 * whose certificate is the CA bundle.
 	 *
 	 * @return void
 	 */
@@ -135,7 +135,10 @@ class e_fileOutboundRequestTest extends \Test\Unit
 		$host = empty($params['url']) ? '' : (string) parse_url($params['url'], PHP_URL_HOST);
 		self::$tlsHost = ($host !== '' && is_file(self::CA_BUNDLE) && $this->fixtureAnswers($host, 'https')) ? $host : false;
 
-		self::$authority = $this->startBuiltInServer();
+		self::$authority = \Test\FixtureServer::authority(function ($authority)
+		{
+			return $this->fixtureAnswers($authority, 'http');
+		});
 	}
 
 	/**
@@ -155,114 +158,6 @@ class e_fileOutboundRequestTest extends \Test\Unit
 		$url = $scheme . '://' . $authority . '/' . self::HOP_FIXTURE . '?hop=0&stop=0';
 
 		return @file_get_contents($url, false, $context) === self::FINAL_SENTINEL;
-	}
-
-	/**
-	 * @return string|false the authority the built-in server ended up on
-	 */
-	private function startBuiltInServer()
-	{
-		if(!function_exists('proc_open'))
-		{
-			return false;
-		}
-
-		$php = (defined('PHP_BINARY') && is_executable(PHP_BINARY)) ? PHP_BINARY : 'php';
-
-		// Every address rather than 127.0.0.1: the cross-origin case reaches the
-		// same server on a second loopback literal, and the address literal
-		// case on ::1. [::] takes both families where the host has IPv6.
-		foreach(array('[::]', '0.0.0.0') as $listen)
-		{
-			// Twice on each, every time on a fresh port: something else can take the
-			// one freePort() found before the server binds it.
-			for($attempt = 0; $attempt < 2; $attempt++)
-			{
-				$port = $this->freePort();
-				if($port === false)
-				{
-					return false;
-				}
-
-				// exec, so the handle is the server itself and stopBuiltInServer()
-				// stops it rather than the shell that started it.
-				$command = 'exec ' . escapeshellarg($php) . ' -S ' . $listen . ':' . $port . ' -t ' . escapeshellarg(APP_PATH);
-				$quiet   = array(
-					0 => array('file', '/dev/null', 'r'),
-					1 => array('file', '/dev/null', 'w'),
-					2 => array('file', '/dev/null', 'w'),
-				);
-
-				$pipes  = array();
-				$server = @proc_open($command, $quiet, $pipes);
-
-				if(!is_resource($server))
-				{
-					return false;
-				}
-
-				self::$server = $server;
-				register_shutdown_function(array(__CLASS__, 'stopBuiltInServer'));
-
-				$authority = '127.0.0.1:' . $port;
-				$outcome = \Test\Poll::until(function () use ($authority, $server)
-				{
-					if($this->fixtureAnswers($authority, 'http'))
-					{
-						return 'answering';
-					}
-
-					$status = proc_get_status($server);
-
-					return $status['running'] ? false : 'exited';
-				}, 30);
-
-				if($outcome === 'answering')
-				{
-					return $authority;
-				}
-
-				self::stopBuiltInServer();
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * @return int|false a port nothing was listening on a moment ago
-	 */
-	private function freePort()
-	{
-		$errno  = 0;
-		$errstr = '';
-		$probe  = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
-
-		if(!is_resource($probe))
-		{
-			return false;
-		}
-
-		$name = stream_socket_get_name($probe, false);
-		fclose($probe);
-
-		$port = (int) substr($name, strrpos($name, ':') + 1);
-
-		return ($port > 0) ? $port : false;
-	}
-
-	/**
-	 * @return void
-	 */
-	public static function stopBuiltInServer()
-	{
-		if(is_resource(self::$server))
-		{
-			proc_terminate(self::$server);
-			proc_close(self::$server);
-		}
-
-		self::$server = null;
 	}
 
 	/**
