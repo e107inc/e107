@@ -9,4 +9,5 @@ return [
     'LAN_DL_NT_03' => "It was reported by [x] with the following comments:",
     'LAN_DL_NT_04' => "Click [here] to view the broken download reports.",
     'LAN_DL_LATEST_01' => "Reported broken downloads",
+    'LAN_PLUGIN_DOWNLOAD_PERMISSION' => "Downloads and their categories, mirrors, limits, settings and broken-download reports",
 ];

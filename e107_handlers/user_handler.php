@@ -2159,7 +2159,8 @@ class e_userperms
 			$arr = array(
 				0 => $pg->getName(),
 				1 => $pg->getIcon(16),
-				2 => $pg->getIcon(32)
+				2 => $pg->getIcon(32),
+				3 => defset('LAN_PLUGIN_'.strtoupper($plug).'_PERMISSION', '')
 			);
 
 			$key = "P".$pg->getId();
@@ -2209,21 +2210,25 @@ class e_userperms
 			],
 			'G'   => [
 				'title'   => 'ADLAN_60',              // Front-Page Configuration
+				'description' => 'ADMSLAN_PERMISSION_FRONTPAGE',
 				'icon_16' => 'E_16_FRONT',
 				'icon_32' => 'E_32_FRONT',
 			],
 			'L'   => [
 				'title'   => 'ADLAN_132',             // Language Packs
+				'description' => 'ADMSLAN_PERMISSION_LANGUAGE',
 				'icon_16' => 'E_16_LANGUAGE',
 				'icon_32' => 'E_32_LANGUAGE',
 			],
 			'T'   => [
 				'title'   => 'ADLAN_66',              // Meta tags
+				'description' => 'ADMSLAN_PERMISSION_META',
 				'icon_16' => 'E_16_META',
 				'icon_32' => 'E_32_META',
 			],
 			'1'   => [
 				'title'   => 'LAN_PREFS',             // Alter Site Preferences
+				'description' => 'ADMSLAN_PERMISSION_PREFERENCES',
 				'icon_16' => 'E_16_PREFS',
 				'icon_32' => 'E_32_PREFS',
 			],
@@ -2234,6 +2239,7 @@ class e_userperms
 			],
 			'I'   => [
 				'title'   => 'LAN_NAVIGATION',        // Post SiteLinks
+				'description' => 'ADMSLAN_PERMISSION_NAVIGATION',
 				'icon_16' => 'E_16_LINKS',
 				'icon_32' => 'E_32_LINKS',
 			],
@@ -2251,36 +2257,43 @@ class e_userperms
 			// Users
 			'3'   => [
 				'title'   => 'ADLAN_8',               // Modify Admin perms
+				'description' => 'ADMSLAN_PERMISSION_ADMINISTRATORS',
 				'icon_16' => 'E_16_ADMIN',
 				'icon_32' => 'E_32_ADMIN',
 			],
 			'4'   => [
 				'title'   => 'LAN_USER_MANAGEALL',    // Manage all user access and settings etc
+				'description' => 'ADMSLAN_PERMISSION_USERS',
 				'icon_16' => 'E_16_USER',
 				'icon_32' => 'E_32_USER',
 			],
 			'U0'  => [
 				'title'   => 'ADLAN_34',              // moderate users/bans but not userclasses or extended fields
+				'description' => 'ADMSLAN_PERMISSION_USER_MODERATION',
 				'icon_16' => 'E_16_USER',
 				'icon_32' => 'E_32_USER',
 			],
 			'U1'  => [
 				'title'   => 'LAN_USER_QUICKADD',     // "User: Quick Add User"
+				'description' => 'ADMSLAN_PERMISSION_USER_QUICKADD',
 				'icon_16' => 'E_16_USER',
 				'icon_32' => 'E_32_USER',
 			],
 			'U2'  => [
 				'title'   => 'LAN_USER_OPTIONS',      // Manage only user-options
+				'description' => 'ADMSLAN_PERMISSION_USER_OPTIONS',
 				'icon_16' => 'E_16_USER',
 				'icon_32' => 'E_32_USER',
 			],
 			'U3'  => [
 				'title'   => 'LAN_USER_RANKS',        // Manage only user-ranks
+				'description' => 'ADMSLAN_PERMISSION_USER_RANKS',
 				'icon_16' => 'E_16_USER',
 				'icon_32' => 'E_32_USER',
 			],
 			'W'   => [
 				'title'   => 'ADLAN_136',             // Configure mail settings and mailout
+				'description' => 'ADMSLAN_PERMISSION_MAIL',
 				'icon_16' => 'E_16_MAIL',
 				'icon_32' => 'E_32_MAIL',
 			],
@@ -2288,11 +2301,13 @@ class e_userperms
 			// Content
 			'5'   => [
 				'title'   => 'ADLAN_42',              // create/edit custom PAGES
+				'description' => 'ADMSLAN_PERMISSION_PAGES',
 				'icon_16' => 'E_16_CUST',
 				'icon_32' => 'E_32_CUST',
 			],
 			'J'   => [
 				'title'   => 'ADLAN_42',              // create/edit custom MENUS
+				'description' => 'ADMSLAN_PERMISSION_CUSTOM_MENUS',
 				'icon_16' => 'E_16_CUST',
 				'icon_32' => 'E_32_CUST',
 			],
@@ -2354,6 +2369,7 @@ class e_userperms
 			],
 			'V'   => [
 				'title'   => 'ADLAN_31',              // Configure public file uploads
+				'description' => 'ADMSLAN_PERMISSION_UPLOADS',
 				'icon_16' => 'E_16_UPLOADS',
 				'icon_32' => 'E_32_UPLOADS',
 			],
@@ -2381,11 +2397,13 @@ class e_userperms
 			],
 			'U'   => [
 				'title'   => 'ADLAN_157',             // Schedule Tasks
+				'description' => 'ADMSLAN_PERMISSION_CRON',
 				'icon_16' => 'E_16_CRON',
 				'icon_32' => 'E_32_CRON',
 			],
 			'S'   => [
 				'title'   => 'ADLAN_155',             // System Logging
+				'description' => 'ADMSLAN_PERMISSION_SYSTEM_LOGS',
 				'icon_16' => 'E_16_ADMINLOG',
 				'icon_32' => 'E_32_ADMINLOG',
 			],
@@ -2393,6 +2411,7 @@ class e_userperms
 			// Manage
 			'B'   => [
 				'title'   => 'LAN_COMMENTMAN',        // Moderate Comments
+				'description' => 'ADMSLAN_PERMISSION_COMMENTS',
 				'icon_16' => 'E_16_COMMENT',
 				'icon_32' => 'E_32_COMMENT',
 			],
@@ -2404,6 +2423,7 @@ class e_userperms
 			'A'   => [
 				'title'     => ['LAN_MEDIAMANAGER', 'LAN_ALL'],
 				'separator' => ' (',                // Media-Manager All Areas
+				'description' => 'ADMSLAN_PERMISSION_MEDIA',
 				'icon_16'   => 'E_16_IMAGES',
 				'icon_32'   => 'E_32_IMAGES',
 			],
@@ -2427,6 +2447,7 @@ class e_userperms
 			],
 			'2'   => [
 				'title'   => 'ADLAN_6',               // Alter Menus
+				'description' => 'ADMSLAN_PERMISSION_MENUS',
 				'icon_16' => 'E_16_MENUS',
 				'icon_32' => 'E_32_MENUS',
 			],
@@ -2482,6 +2503,11 @@ class e_userperms
 				1 => defset($data['icon_16'], 'e-' . strtolower(str_replace('E_16_', '', $data['icon_16'])) . '-16'),
 				2 => defset($data['icon_32'], 'e-' . strtolower(str_replace('E_32_', '', $data['icon_32'])) . '-32')
 			);
+
+			if(isset($data['description']))
+			{
+				$this->core_perms[$perm][3] = defset($data['description'], '');
+			}
 		}
 	}
 
@@ -2544,18 +2570,20 @@ class e_userperms
 	/**
 	 * @param $arg
 	 * @param $perms
-	 * @param $info
+	 * @param string|array<int, string> $info the label, or the permission's info array: label, 16px icon, 32px icon and an optional description printed under the label as text
 	 * @return string
 	 */
 	function checkb($arg, $perms, $info='')
 	{
 		$frm = e107::getForm();
+		$description = '';
 
 		if(is_array($info))
 		{
 			$label		= $info[0];
 			$icon_16	= varset($info[1]);
 			$icon_32	= varset($info[2]);
+			$description = (string) varset($info[3], '');
 		}
 		elseif($info)
 		{
@@ -2565,11 +2593,12 @@ class e_userperms
 		}
 
 		$class = getperms($arg, $perms) ? 'active' : '';
+		$hint = ($description === '') ? '' : "<br /><small class='text-muted'>".e107::getParser()->attributeValue($description)."</small>";
 
 		$par = "<tr class='{$class}'>
 			<td style='text-align:center'>".$icon_16."</td>
 			<td style='text-align:center'>".$frm->checkbox('perms[]', $arg, getperms($arg, $perms))."</td>
-			<td>".$frm->label($label,'perms[]', $arg)."</td>
+			<td>".$frm->label($label,'perms[]', $arg).$hint."</td>
 			</tr>";
 
 		return $par;

@@ -16,4 +16,5 @@ return [
     'NT_LAN_CB_3' => "Posted by",
     'NT_LAN_CB_5' => "Message",
     'NT_LAN_CB_6' => "Chatbox Message Posted",
+    'LAN_PLUGIN_CHATBOX_MENU_PERMISSION' => "Chat box settings, including who moderates it, and pruning its posts",
 ];

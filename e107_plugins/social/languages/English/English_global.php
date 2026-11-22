@@ -15,4 +15,5 @@ return [
     'LAN_PLUGIN_SOCIAL_XUP_SIGNUP'  => "Sign-in with your [x] account",
     'LAN_PLUGIN_SOCIAL_XUP_REG'     => "Register with your [x] account",
     'LAN_PLUGIN_SOCIAL_NAME'        => "Social",
+    'LAN_PLUGIN_SOCIAL_PERMISSION'  => "Social sign-in providers, the site's social links, and sharing and widget settings",
 ];
