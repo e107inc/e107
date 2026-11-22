@@ -768,6 +768,24 @@ class e_news_item extends e_front_model
 	}
 
 	/**
+	 * The news rows a visitor in $classes may read now, as {@see e_news_item::visibleTo()} gives them for that membership.
+	 *
+	 * Pass USERCLASS_LIST for the visitor of the current request.
+	 * The condition holds the current time, so build it afresh for each query.
+	 * Hand the fragment to a seam that binds its values: {@see \e107\Database\QueryBuilder::where()}, or getSql() with getParameters(); concatenated into SQL text, its placeholders stay unbound and the query fails.
+	 * In 2.3.x it returns SQL text instead, and a stored class value other than ids and id lists, such as an "all but" entry or a blank, can be read differently there.
+	 *
+	 * @param string $classes the visitor's class ids, comma-separated as USERCLASS_LIST holds them
+	 * @param string $alias the news table's alias in the query, '' when it has none
+	 * @return \e107\Database\SqlFragment
+	 * @throws InvalidArgumentException when $classes holds anything but class ids, or $alias is not a table alias
+	 */
+	public static function visibleToClasses($classes, $alias = 'n')
+	{
+		return self::visibleTo(\e107\Userclass\Membership::fromList($classes), $alias);
+	}
+
+	/**
 	 * Minutes a cached rendering of news items may have been kept, for {@see ecache::retrieve()}: none written before a minute had passed since the clock last started or ended an item.
 	 *
 	 * Runs two queries on $db while $cache is on, and none while it is off.
