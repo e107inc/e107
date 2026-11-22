@@ -619,7 +619,7 @@ class admin_log_form_ui extends e_admin_form_ui
 
 
 
-				$val = trim($curVal);
+				$val = $this->storedTextAsHtml(trim($curVal));
 				if(defined($val))
 				{
 					$val = constant($val);
@@ -664,7 +664,7 @@ class admin_log_form_ui extends e_admin_form_ui
 		switch($mode)
 		{
 			case 'read': // List Page
-				return $curVal;
+				return $this->storedTextAsHtml($curVal);
 			break;
 			
 			case 'filter':
@@ -730,7 +730,7 @@ class admin_log_form_ui extends e_admin_form_ui
 		switch($mode)
 		{
 			case 'read': // List Page
-				$val =$curVal;
+				$val = $this->storedTextAsHtml($curVal);
 				if((strpos($val, '|') !== FALSE) && (strpos($val, '@') !== FALSE))
 				{
 					list($file, $rest) = explode('|', $val);
@@ -859,8 +859,9 @@ class dblog_ui extends e_admin_ui
 				case 'br':
 					return '<br />';
 				case 'link':
+					$tp = e107::getParser();
 					$temp = (string) substr($matches[2], 1);
-					return "<a href='{$temp}'>{$temp}</a>";
+					return "<a href='".$tp->toUrlAttribute(str_replace("'", '%27', $tp->bbcodeTextAsTyped($temp)))."'>".$tp->attributeValue($temp)."</a>";
 				case 'test':
 					return '----TEST----';
 				default:
