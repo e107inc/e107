@@ -137,54 +137,55 @@ class base_import_class
 		
 		
 		if (!$result) return FALSE;
+		$target = FALSE;
 		switch($this->currentTask)
 		{
 	  		case 'users' :
-				return $this->copyUserData($initial, $result);
+				$target = $this->copyUserData($initial, $result);
 			break;
 
 	  		case 'userclass' :
-				return $this->copyUserClassData($initial, $result);
+				$target = $this->copyUserClassData($initial, $result);
 			break;
 
 			case 'news' :
-				return $this->copyNewsData($initial, $result);
+				$target = $this->copyNewsData($initial, $result);
 	  		break;
 
 			case 'newscategory' :
-				return $this->copyNewsCategoryData($initial, $result);
+				$target = $this->copyNewsCategoryData($initial, $result);
 	  		break;
 
 			case 'page' :
-				return $this->copyPageData($initial, $result);
+				$target = $this->copyPageData($initial, $result);
 	  		break;
 
 			case 'pagechapter' :
-				return $this->copyPageChapterData($initial, $result);
+				$target = $this->copyPageChapterData($initial, $result);
 	  		break;
 
 			case 'links' :
-				return $this->copyLinksData($initial, $result);
+				$target = $this->copyLinksData($initial, $result);
 	  		break;
 
 			case 'media' :
-				return $this->copyMediaData($initial, $result);
+				$target = $this->copyMediaData($initial, $result);
 	  		break;
 						
 	  		case 'forum' :
-				return $this->copyForumData($initial, $result);
+				$target = $this->copyForumData($initial, $result);
 	  		break; 
 			
 			case 'forumthread' :
-				return $this->copyForumThreadData($initial, $result);
+				$target = $this->copyForumThreadData($initial, $result);
 	  		break;
 				
 	  		case 'forumpost' :
-				return $this->copyForumPostData($initial, $result);
+				$target = $this->copyForumPostData($initial, $result);
 	  		break;
 			
 			case 'forumtrack' :
-				return $this->copyForumTrackData($initial, $result);
+				$target = $this->copyForumTrackData($initial, $result);
 	  		break;
 		  
 	  		case 'polls' :
@@ -193,7 +194,7 @@ class base_import_class
 	  		
 		}
 
-    	return FALSE;
+    	return ($mode == 'db' || $target === FALSE) ? $target : e107::getParser()->toDB($target);
 	}
 
 

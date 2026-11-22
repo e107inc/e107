@@ -92,6 +92,11 @@ class links_import
 	 */
 	function saveData($row)
 	{	
+		if(!e107::getParser()->maySaveLinkAddress($row['link_url']))
+		{
+			return 2;
+		}
+
 		if(!$result = $this->pageDB->db_Insert('links',$row))
 		{
 	     	return 4;
