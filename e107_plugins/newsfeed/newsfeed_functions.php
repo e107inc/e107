@@ -451,7 +451,7 @@ class newsfeedClass
 		}
 		else
 		{
-			$ret['title'] = varset($feed['newsfeed_name'])." ".varset($NEWSFEED_MAIN_CAPTION);
+			$ret['title'] = $tp->toHTML(varset($feed['newsfeed_name']), false, 'TITLE,scparse_off,defs_off')." ".varset($NEWSFEED_MAIN_CAPTION);
 		}
 		$ret['text'] = $text;
 
