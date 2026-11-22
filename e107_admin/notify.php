@@ -383,7 +383,7 @@ class plugin_notify_admin_ui extends e_admin_ui
 			if(varset($this->notify_prefs['event'][$id]['class']) == 'email')
 			{
             	$disp='display:visible';
-				$value = $tp -> toForm(varset($this->notify_prefs['event'][$id]['email']));
+				$value = $tp->attributeValue(varset($this->notify_prefs['event'][$id]['email']));
 			}
 			else
 			{
