@@ -291,6 +291,11 @@ class e_url
 					$redirect = e107::getParser()->replaceConstants($newLocation);
 					list($file, $query) = array_pad(explode('?', $redirect, 2), 2, '');
 
+					if(!e_file::isSitePhpFile($file, e_ROOT))
+					{
+						continue;
+					}
+
 					$get = array();
 					if(!empty($query))
 					{
