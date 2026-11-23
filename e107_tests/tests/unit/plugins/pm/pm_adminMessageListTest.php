@@ -7,22 +7,24 @@
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  */
 
+require_once(__DIR__.'/pm_fixture.php');
+
 /**
  * @group plugins
  *
  * The private messages admin's list of messages prints a sender's name stored with markup or a quote as text.
  */
-class pm_adminMessageListTest extends \Test\Unit
+class pm_adminMessageListTest extends pm_fixture
 {
 	use \Test\MemberRows;
-	use \Test\PrivateMsgTable;
 
 	/** @var int */
 	private $messageId;
 
 	protected function _before()
 	{
-		$this->requirePrivateMsgTable();
+		parent::_before();
+		$this->requireTable('private_msg');
 
 		$this->messageId = (int) e107::getDb()->insert('private_msg', array(
 			'pm_from'        => $this->haveMemberNamed(self::storedName(), 'e107tests_pm_sender'),
@@ -43,10 +45,9 @@ class pm_adminMessageListTest extends \Test\Unit
 	protected function _after()
 	{
 		e107::getDb()->createQueryBuilder()->delete('private_msg')->where('pm_id', $this->messageId)->execute();
-		$this->dropPrivateMsgTable();
-
 		$this->dropMemberRows();
 		putenv('QUERY_STRING');
+		parent::_after();
 	}
 
 	public function testTheSenderColumnPrintsAStoredNameAsText()
