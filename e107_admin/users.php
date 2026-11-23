@@ -2174,9 +2174,11 @@ class users_admin_ui extends e_admin_ui
 			return false;
 		}
 
-		if(!$key || !$sysuser->getValue('ban'))
+		$pending = $this->awaitsActivation($sysuser);
+
+		if(!$key || !$pending)
 		{
-			$mes->addError(USRLAN_232);
+			$mes->addError($pending ? USRLAN_232 : defset('USRLAN_RESEND_NOT_PENDING', "No activation email was sent, because this account is not awaiting activation."));
 			$mes->addDebug((e107::getUser()->isMainAdmin() ? "key: ".$key." " : '')."ban: ".$sysuser->getValue('ban'));
 			return false;
 		}
@@ -2244,6 +2246,15 @@ class users_admin_ui extends e_admin_ui
 			$mes->addError(USRLAN_141.": ".e107::getParser()->attributeValue($sysuser->getName()).' ('.e107::getParser()->attributeValue($sysuser->getValue('email')).')');
 		}
 		return $check;
+	}
+
+	/**
+	 * @param e_system_user $sysuser
+	 * @return bool whether the account awaits activation, the one state an activation link can complete
+	 */
+	private function awaitsActivation($sysuser)
+	{
+		return (int) $sysuser->getValue('ban') === 2;
 	}
 
 	/**
@@ -2328,7 +2339,9 @@ class users_admin_ui extends e_admin_ui
 		
 		$text = "<a href='".e_REQUEST_HTTP."?mode=main&amp;action=list'>".LAN_BACK."</a>";
 		$text .= '<pre>'.htmlspecialchars($this->getParam('testSucces')).'</pre>';
-		$text .= "	<div>
+		if($this->awaitsActivation($sysuser))
+		{
+			$text .= "	<div>
 					<form method='post' action='".e_REQUEST_HTTP."?mode=main&amp;action=list'>
 					<fieldset id='core-user-testemail'>
 						<div class='buttons-bar center'>
@@ -2340,6 +2353,7 @@ class users_admin_ui extends e_admin_ui
 					</fieldset>
 					</form>
 					</div>";
+		}
 
 		$response->appendBody($text);
 	}
