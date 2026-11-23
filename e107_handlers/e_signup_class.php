@@ -426,7 +426,6 @@ class e_signup
 
 		$userMethods = e107::getUserSession();
 		$sql        = e107::getDb();
-		$tp         = e107::getParser();
 		$log        = e107::getLog();
 
 
@@ -455,32 +454,26 @@ class e_signup
 				e107::coreLan('signup');
 			}
 
+			$row = $sql->createQueryBuilder()
+				->select('*')->from('user')->where('user_id', (int) $qs[1])->fetchRow();
+
 			// When user clicks twice on the email activation link or admin manually activated the account already.
-			if(e107::getDb()->createQueryBuilder()->from('user')
-				->where('user_id', (int) $qs[1])->where('user_ban', 0)->where('user_sess', '')
-				->count()) //TODO XXX check within last 24 hours only?
+			if($row && (int) $row['user_ban'] === USER_VALIDATED && ((string) $row['user_sess'] === '' || hash_equals((string) $row['user_sess'], (string) $qs[2]))) //TODO XXX check within last 24 hours only?
 			{
 				return 'exists';
 			}
 
-
-			e107::getCache()->clear("online_menu_totals");
-
-			$userSess = $tp->toDB($qs[2], true);
-			$row = e107::getDb()->createQueryBuilder()
-				->select('*')->from('user')->where('user_sess', $userSess)->setMaxResults(1)->fetchRow();
-
-			if ($row)
+			if ($row && (int) $row['user_ban'] === USER_REGISTERED_NOT_VALIDATED && (string) $row['user_sess'] !== '' && hash_equals((string) $row['user_sess'], (string) $qs[2]))
 			{
+				e107::getCache()->clear("online_menu_totals");
+
 				$dbData = array();
-				$dbData['WHERE'] = " user_sess='".$userSess."' ";
 				$dbData['data'] = array('user_ban'=>'0', 'user_sess'=>'');
 
 
 				// Set initial classes, and any which the user can opt to join
 				if ($init_class = $userMethods->userClassUpdate($row))
 				{
-					//print_a($init_class); exit;
 					$dbData['data']['user_class'] = $init_class;
 				}
 
@@ -497,12 +490,17 @@ class e_signup
 					$type = isset($dbData['_FIELD_TYPES'][$col]) ? $dbData['_FIELD_TYPES'][$col] : 'str';
 					$qb->setTyped($col, $val, $type);
 				}
-				$newID = $qb->where('user_sess', $userSess)->execute(); // affected rows (int) or false on error
+				$newID = $qb->where('user_id', (int) $row['user_id'])->where('user_ban', USER_REGISTERED_NOT_VALIDATED)->where('user_sess', $row['user_sess'])->execute(); // affected rows (int) or false on error
 
 				if($newID === false)
 				{
 					$log->addEvent(10,debug_backtrace(),'USER','Verification Fail', print_r($row,true),false, LOG_TO_ROLLING);
 					return 'failed';
+				}
+
+				if($newID === 0)
+				{
+					return 'exists';
 				}
 
 				// Log to user audit log if enabled

@@ -68,7 +68,7 @@
 				'user_loginname'    => 'e_signup',
 				'user_email'        => 'test@test.com',
 				'user_sess' => $sess,
-				'user_ban' => 1,
+				'user_ban' => USER_REGISTERED_NOT_VALIDATED,
 			);
 
 			$num = e107::getDb()->insert('user', $insert);
@@ -91,6 +91,75 @@
 		}
 
 
+		public function emptyReducingCodeProvider()
+		{
+			return array(
+				'a control character' => array("\x01"),
+				'a space'             => array(' '),
+				'a newline'           => array("\n"),
+			);
+		}
+
+
+		/**
+		 * @dataProvider emptyReducingCodeProvider
+		 * @param string $code a code toDB() reduces to an empty one, which the main administrator holds
+		 */
+		public function testAnEmptyReducingActivationCodeActivatesNobodyAndLiftsNoBan($code)
+		{
+			$id = $this->haveAccount('bannedbystander', 'bannedbystander@example.com', USER_BANNED, '');
+			$before = $this->userTableSnapshot();
+
+			$result = $this->sup->processActivationLink('activate.0.'.$code);
+			$after = $this->userTableSnapshot();
+			$this->deleteUser($id);
+
+			$this->assertEquals($before, $after, 'an empty-reducing activation code must leave every account as it was, the banned one still banned');
+			$this->assertEquals('invalid', $result, 'an empty-reducing activation code must match no account at id 0');
+		}
+
+		public function testABannedAccountStaysBannedWhenItsOwnCodeIsReplayed()
+		{
+			$code = 'Bn7kQ2xT9wR4mL6pA1sD3fG5hJ8cV0zE';
+
+			$this->assertLinkLeavesTheAccountAsItWas(USER_BANNED, $code, $code, 'invalid');
+		}
+
+		/** An admin can set a pending account active before its link is followed, which leaves the code in place. */
+		public function testAnAccountActivatedBeforeItsLinkWasFollowedIsToldItIsActive()
+		{
+			$code = 'Ad5mN8qR2tW4yB6dF1hJ3lK7sV9xC0eG';
+
+			$this->assertLinkLeavesTheAccountAsItWas(USER_VALIDATED, $code, $code, 'exists');
+		}
+
+		/** A case-insensitive lookup would let a pending code in another letter case activate the account. */
+		public function testACaseVariantOfAPendingCodeDoesNotActivateTheAccount()
+		{
+			$code = 'aB3dE5gH7jK9mN1pQ2sT4vW6xY8zC0eF';
+
+			$this->assertLinkLeavesTheAccountAsItWas(USER_REGISTERED_NOT_VALIDATED, $code, strtoupper($code), 'invalid');
+		}
+
+		public function testAPendingAccountIsActivatedByItsOwnCodeAndNothingElseChanges()
+		{
+			$code = 'Pk4mZ8qR2tW6yB1dF3hJ5lN7sV9xC0eG';
+			$before = $this->userTableSnapshot();
+			$id = $this->haveAccount('pendingok', 'pendingok@example.com', USER_REGISTERED_NOT_VALIDATED, $code);
+
+			$result = $this->sup->processActivationLink('activate.'.$id.'.'.$code);
+			$after = $this->userTableSnapshot();
+			$this->deleteUser($id);
+			$state = $after[$id];
+			unset($after[$id]);
+
+			$this->assertEquals('success', $result, 'a pending account must be activated by its own code');
+			$this->assertEquals('0', $state[0], 'an activated account is no longer banned');
+			$this->assertEquals('', $state[1], 'an activated account no longer carries an activation code');
+			$this->assertEquals($before, $after, 'activating one account must change no other account');
+		}
+
+
 		/**
 		 * The resend form checked the password itself, so a guess left none of
 		 * the evidence the same guess leaves on the login form.
@@ -100,7 +169,7 @@
 			$name = 'resendvictim';
 			$email = $name.'@example.com';
 
-			$this->haveUnactivatedUser($name, $email);
+			$this->haveAccount($name, $email);
 			$this->havePrefs(array('user_reg_veri' => 1, 'roll_log_active' => 1));
 
 			require_once(e_HANDLER.'login.php');
@@ -141,7 +210,7 @@
 			$name = 'resendquiet';
 			$email = $name.'@example.com';
 
-			$this->haveUnactivatedUser($name, $email);
+			$this->haveAccount($name, $email);
 			$this->havePrefs(array('user_reg_veri' => 1));
 
 			$out = $this->runResend($name, 'not-the-password', 'moved-'.$email,
@@ -163,7 +232,7 @@
 			$email = $name.'@example.com';
 			$moved = 'moved-'.$email;
 
-			$this->haveUnactivatedUser($name, $email);
+			$this->haveAccount($name, $email);
 			$this->havePrefs(array('user_reg_veri' => 1, 'roll_log_active' => 1, 'passwordEncoding' => 1));
 
 			$before = $this->failureEvidenceFor($name);
@@ -182,7 +251,7 @@
 		public function testTheResendPreviewLeavesTheAccountsPasswordAlone()
 		{
 			$name = 'resendkeepspassword';
-			$id = $this->haveUnactivatedUser($name, $name.'@example.com');
+			$id = $this->haveAccount($name, $name.'@example.com');
 			$this->havePrefs(array('user_reg_veri' => 1, 'signup_option_password' => 0));
 
 			$before = $this->valueOf($name, 'user_password');
@@ -200,20 +269,22 @@
 		/**
 		 * @param string $name
 		 * @param string $email
+		 * @param int $ban the account's user_ban; pending unless given
+		 * @param string $sess the account's user_sess
 		 * @return int user id
 		 */
-		private function haveUnactivatedUser($name, $email)
+		private function haveAccount($name, $email, $ban = USER_REGISTERED_NOT_VALIDATED, $sess = 'resend-fixture-session')
 		{
-			$id = e107::getDb()->insert('user', array(
+			$id = e107::getDb()->createQueryBuilder()->insert('user')->insertGetId(array(
 				'user_name'      => $name,
 				'user_loginname' => $name,
 				'user_login'     => $name,
 				'user_email'     => $email,
 				'user_password'  => md5(self::RESEND_PASSWORD),
 				'user_join'      => time(),
-				'user_ban'       => USER_REGISTERED_NOT_VALIDATED,
+				'user_ban'       => $ban,
 				'user_class'     => '',
-				'user_sess'      => 'resend-fixture-session',
+				'user_sess'      => $sess,
 			));
 
 			$this->assertNotEmpty($id, 'could not write the account this test needs');
@@ -356,6 +427,54 @@
 			list($output, ) = $this->runInBootedCli($php);
 
 			return implode("\n", $output);
+		}
+
+
+		/**
+		 * @param int $ban the account's user_ban
+		 * @param string $stored the account's user_sess
+		 * @param string $linkCode the code the link carries
+		 * @param string $expected what the link must answer
+		 * @return void
+		 */
+		private function assertLinkLeavesTheAccountAsItWas($ban, $stored, $linkCode, $expected)
+		{
+			$id = $this->haveAccount('activationlinktarget', 'activationlinktarget@example.com', $ban, $stored);
+
+			$result = $this->sup->processActivationLink('activate.'.$id.'.'.$linkCode);
+			$after = $this->userTableSnapshot();
+			$this->deleteUser($id);
+
+			$this->assertEquals(array((string) $ban, $stored, ''), $after[$id], 'the link must leave the account\'s ban, code and classes as they were');
+			$this->assertEquals($expected, $result, 'the link must answer '.$expected.' for this account');
+		}
+
+
+		/**
+		 * @return array every account's ban, session and classes, keyed by user id
+		 */
+		private function userTableSnapshot()
+		{
+			$snap = array();
+
+			foreach(e107::getDb()->createQueryBuilder()->select('*')->from('user')->fetchAll() as $row)
+			{
+				$snap[(int) $row['user_id']] = array((string) $row['user_ban'], (string) $row['user_sess'], (string) $row['user_class']);
+			}
+
+			ksort($snap);
+
+			return $snap;
+		}
+
+
+		/**
+		 * @param int $id
+		 * @return void
+		 */
+		private function deleteUser($id)
+		{
+			e107::getDb()->createQueryBuilder()->delete('user')->where('user_id', (int) $id)->execute();
 		}
 
 	}
