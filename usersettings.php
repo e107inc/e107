@@ -57,6 +57,9 @@ class usersettings_front // Begin Usersettings rewrite.
 	/** Session key holding a change awaiting confirmation of the current password. */
 	const PENDING_CHANGE = 'usersettings_pending_change';
 
+	/** Pattern of the code an account deletion confirmation link carries. */
+	const DELETE_CODE_PATTERN = '#**************************************************************************#';
+
 
 	private $template = array();
 	private $sc = null;
@@ -158,7 +161,7 @@ class usersettings_front // Begin Usersettings rewrite.
 		$subject = defset("LAN_USET_53", "Account Removal Confirmation"); // Load LAN with fall-back.
 		$caption = defset('LAN_USET_54', "Confirmation Email Sent"); // Load LAN with fall-back.
 
-		$hash = e107::getUserSession()->generateRandomString("#**************************************************************************#");
+		$hash = e107::getUserSession()->generateRandomString(self::DELETE_CODE_PATTERN);
 
 		$link = SITEURL."usersettings.php?del=".$hash; // Security measure - user must be logged in to utilize the link.
 
@@ -213,14 +216,16 @@ class usersettings_front // Begin Usersettings rewrite.
 
 	private function processUserDelete($hash)
 	{
-		if(!e107::getDb()->select('user', '*',"user_id = ".USERID." AND user_sess='".e107::getDb()->escape($hash)."' LIMIT 1")) // user must be logged in AND have correct hash.
+		$sql = e107::getDb();
+		$account = $sql->select('user', 'user_sess', 'user_id = :id LIMIT 1', array('id' => (int) e107::getUser()->getId())) ? $sql->fetch() : false;
+
+		if(!is_string($hash) || strlen($hash) !== strlen(self::DELETE_CODE_PATTERN) || !preg_match('/\A[\w-]+\z/', $hash)
+			|| empty($account) || !hash_equals((string) $account['user_sess'], $hash))
 		{
 			return false;
 		}
 
 		$arr = e107::getAddonConfig('e_user', '', 'delete', USERID);
-
-		$sql = e107::getDb();
 
 		foreach($arr as $plugin)
 		{
