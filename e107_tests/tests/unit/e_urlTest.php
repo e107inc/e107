@@ -144,7 +144,7 @@ class e_urlTest extends \Codeception\Test\Unit
 
 				$read[] = $plugin.' ['.$key.']';
 
-				if(!is_file($target))
+				if(!is_file($target) || !e_file::isSitePhpFile($target, e_ROOT))
 				{
 					$missing[] = $plugin.' ['.$key.'] '.$route['redirect'].' => '.$target;
 				}
@@ -155,7 +155,7 @@ class e_urlTest extends \Codeception\Test\Unit
 
 		self::assertContains('_blank [index]', $read, 'The route this test was written for was not read, '
 			. 'so a green result here would mean nothing.');
-		self::assertSame(array(), $missing, 'These bundled e_url entries do not resolve to a file on disk, '
+		self::assertSame(array(), $missing, 'These bundled e_url entries do not resolve to a PHP file in the site, '
 			. 'so e_url::run() drops through to the site 404 for the routes they own.');
 	}
 
@@ -227,6 +227,40 @@ class e_urlTest extends \Codeception\Test\Unit
 	public function testARouteWhoseTargetHasNoQueryStringRaisesNoWarning()
 	{
 		self::assertSame(array(), $this->routedGet('probe/', array(), '{e_PLUGIN}routeprobe/absent.php'));
+	}
+
+	/**
+	 * With no address, the front page is the request {@see e_url::run()} routes, and a route includes no file outside the site, whatever the front page holds ahead of the route.
+	 */
+	public function testARouteIncludesNoFileOutsideTheSiteThatTheFrontPageNames()
+	{
+		$ahead = sys_get_temp_dir().'/e107_url_ahead_'.getmypid().'/';
+		mkdir($ahead.'routeprobe', 0755, true);
+		file_put_contents($ahead.'routeprobe/page.php', '');
+		$restore = $this->withCorePrefs(array('frontpage' => array('all' => $ahead.'probe/1')));
+		$raised = array();
+		set_error_handler(function ($severity, $message) use (&$raised)
+		{
+			$raised[] = $message;
+
+			return true;
+		});
+
+		try
+		{
+			$url = $this->ranRoute('', 'probe/(\d+)', 'routeprobe/page.php?id=$1');
+		}
+		finally
+		{
+			restore_error_handler();
+			$restore();
+			unlink($ahead.'routeprobe/page.php');
+			rmdir($ahead.'routeprobe');
+			rmdir($ahead);
+		}
+
+		self::assertNull($url->getInclude(), 'The route included a file outside the site that the front page named.');
+		self::assertSame(array(), $raised, 'Routing the front page raised these.');
 	}
 
 	/**
@@ -445,5 +479,30 @@ class e_urlTest extends \Codeception\Test\Unit
 		unset($reported['printed']);
 
 		return $reported;
+	}
+
+	/**
+	 * @return e_url one that has run $request against a 'routeprobe' plugin's single route, $regex to $redirect
+	 */
+	private function ranRoute($request, $regex, $redirect)
+	{
+		$restore = $this->withCorePrefs(array('url_config' => null, 'url_aliases' => null, 'e_url_list' => array('routeprobe' => 1)));
+
+		try
+		{
+			$url = new e_url();
+			(new ReflectionProperty('e_url', '_request'))->setValue($url, $request);
+			(new ReflectionProperty('e_url', '_config'))->setValue($url, array('routeprobe' => array('probe' => array(
+				'regex'    => $regex,
+				'redirect' => $redirect,
+			))));
+			$url->run();
+
+			return $url;
+		}
+		finally
+		{
+			$restore();
+		}
 	}
 }
