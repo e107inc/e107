@@ -2981,7 +2981,7 @@ class e_user_extended_model extends e_admin_model
 		$ftype = $structure_model->getValue('type') == 6 ? 'integer' : 'string';
 
 		// 0- field control (html) attributes;1 - regex; 2 - validation error msg;
-		$parms = explode('^,^', $structure_model->getValue('parms'));
+		$parms = array_pad(explode('^,^', (string) $structure_model->getValue('parms')), 3, '');
 
 		// validaton rules
 		$vtype = $parms[1] ? 'regex' : $ftype;
