@@ -206,6 +206,9 @@ class AdminRoutePermsCest
 	 */
 	const BARRED_CLASS = 250;
 
+	/** Forum Moderators, a class an account can hold whose userclass_editclass is {@see AdminRoutePermsCest::BARRED_CLASS}. */
+	const MAIN_ADMIN_MANAGED_CLASS = 248;
+
 	/** PRIVATEMENU, whose userclass_editclass is 254, a class every administrator holds. */
 	const MANAGED_CLASS = 1;
 
@@ -3188,12 +3191,12 @@ class AdminRoutePermsCest
 			'The inline editor no longer writes a class this administrator may manage, so the '
 			.'refusal asserted below is a broken editor rather than an authorisation boundary.');
 
-		$this->sendInline($I, $victimId, 'user_class', self::MANAGED_CLASS.','.self::BARRED_CLASS);
+		$this->sendInline($I, $victimId, 'user_class', self::MANAGED_CLASS.','.self::MAIN_ADMIN_MANAGED_CLASS);
 
 		$I->assertSame((string) self::MANAGED_CLASS,
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
 			'A delegated administrator holding 4 put '.self::VICTIM_USER.' in class '
-			.self::BARRED_CLASS.' by posting name=user_class to the inline route. That class carries '
+			.self::MAIN_ADMIN_MANAGED_CLASS.' by posting name=user_class to the inline route. That class carries '
 			.'userclass_editclass '.self::BARRED_CLASS.', which this account does not hold, and the '
 			.'Set user class page refuses the same id with USRLAN_231.');
 	}
@@ -3235,9 +3238,9 @@ class AdminRoutePermsCest
 		$victimId = $this->seedVictim($I);
 		$I->loginAsAdmin();
 
-		$this->sendInline($I, $victimId, 'user_class', (string) self::BARRED_CLASS);
+		$this->sendInline($I, $victimId, 'user_class', (string) self::MAIN_ADMIN_MANAGED_CLASS);
 
-		$I->assertSame((string) self::BARRED_CLASS,
+		$I->assertSame((string) self::MAIN_ADMIN_MANAGED_CLASS,
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
 			'The main administrator can no longer set a user class inline, which is the feature '
 			.'rather than the defect.');
@@ -3266,18 +3269,18 @@ class AdminRoutePermsCest
 			'The user class batch no longer runs for a class this administrator may manage, so the '
 			.'refusals below are a broken batch menu rather than an authorisation boundary.');
 
-		$this->sendBatch($I, self::ROUTE_LIST, 'ucadd__user_class__'.self::BARRED_CLASS, $victimId);
+		$this->sendBatch($I, self::ROUTE_LIST, 'ucadd__user_class__'.self::MAIN_ADMIN_MANAGED_CLASS, $victimId);
 
 		$I->assertSame((string) self::MANAGED_CLASS,
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
-			'A delegated administrator holding 4 attached class '.self::BARRED_CLASS.' to '
-			.self::VICTIM_USER.' by posting etrigger_batch=ucadd__user_class__'.self::BARRED_CLASS.'.');
+			'A delegated administrator holding 4 attached class '.self::MAIN_ADMIN_MANAGED_CLASS.' to '
+			.self::VICTIM_USER.' by posting etrigger_batch=ucadd__user_class__'.self::MAIN_ADMIN_MANAGED_CLASS.'.');
 
-		$this->sendBatch($I, self::ROUTE_LIST, 'attach__user_class__'.self::BARRED_CLASS, $victimId);
+		$this->sendBatch($I, self::ROUTE_LIST, 'attach__user_class__'.self::MAIN_ADMIN_MANAGED_CLASS, $victimId);
 
 		$I->assertSame((string) self::MANAGED_CLASS,
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
-			'A delegated administrator holding 4 attached class '.self::BARRED_CLASS.' through the '
+			'A delegated administrator holding 4 attached class '.self::MAIN_ADMIN_MANAGED_CLASS.' through the '
 			.'generic comma spelling, which the batch menu does not render and which reaches '
 			.'e_admin_ui::handleCommaBatch() all the same.');
 	}
@@ -3294,11 +3297,11 @@ class AdminRoutePermsCest
 		$victimId = $this->seedVictim($I);
 		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
-		$this->sendBatch($I, self::ROUTE_LIST, 'user_class__'.self::BARRED_CLASS, $victimId);
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_class__'.self::MAIN_ADMIN_MANAGED_CLASS, $victimId);
 
 		$I->assertSame('',
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
-			'A delegated administrator holding 4 set user_class to '.self::BARRED_CLASS.' by naming '
+			'A delegated administrator holding 4 set user_class to '.self::MAIN_ADMIN_MANAGED_CLASS.' by naming '
 			.'the column in etrigger_batch, the same shape that reached user_password and '
 			.'user_email before this page confined a batch to its declared columns.');
 	}
@@ -3392,9 +3395,9 @@ class AdminRoutePermsCest
 		$victimId = $this->seedVictim($I);
 		$I->loginAsAdmin();
 
-		$this->sendBatch($I, self::ROUTE_LIST, 'ucadd__user_class__'.self::BARRED_CLASS, $victimId);
+		$this->sendBatch($I, self::ROUTE_LIST, 'ucadd__user_class__'.self::MAIN_ADMIN_MANAGED_CLASS, $victimId);
 
-		$I->assertSame((string) self::BARRED_CLASS,
+		$I->assertSame((string) self::MAIN_ADMIN_MANAGED_CLASS,
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
 			'The main administrator can no longer run the user class batch, which is the feature '
 			.'rather than the defect.');
@@ -3507,12 +3510,12 @@ class AdminRoutePermsCest
 			'The Set user class page no longer writes a class this administrator may manage, so the '
 			.'refusal asserted below is a broken page rather than an authorisation boundary.');
 
-		$this->sendUserclassPage($I, $victimId, array(self::MANAGED_CLASS, self::BARRED_CLASS));
+		$this->sendUserclassPage($I, $victimId, array(self::MANAGED_CLASS, self::MAIN_ADMIN_MANAGED_CLASS));
 
 		$I->assertSame((string) self::MANAGED_CLASS,
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
 			'A delegated administrator holding 4 put '.self::VICTIM_USER.' in class '
-			.self::BARRED_CLASS.' by posting userclass[] to the Set user class page. That class '
+			.self::MAIN_ADMIN_MANAGED_CLASS.' by posting userclass[] to the Set user class page. That class '
 			.'carries userclass_editclass '.self::BARRED_CLASS.', which this account does not hold.');
 	}
 
@@ -3547,13 +3550,13 @@ class AdminRoutePermsCest
 
 		$I->amOnPage(self::ROUTE_ADD);
 		$I->sendPostRequest(self::ROUTE_ADD,
-			$this->quickAddPayload($I, null, null, array(self::MANAGED_CLASS, self::BARRED_CLASS)));
+			$this->quickAddPayload($I, null, null, array(self::MANAGED_CLASS, self::MAIN_ADMIN_MANAGED_CLASS)));
 
-		$I->assertNotContains((string) self::BARRED_CLASS,
+		$I->assertNotContains((string) self::MAIN_ADMIN_MANAGED_CLASS,
 			explode(',', (string) $I->grabFromDatabase('e107_user', 'user_class',
 				array('user_loginname' => self::CREATED_USER))),
 			'A delegated administrator holding U1 ("Quick Add User") and nothing else created '
-			.self::CREATED_USER.' in class '.self::BARRED_CLASS.' by posting class[]. That class '
+			.self::CREATED_USER.' in class '.self::MAIN_ADMIN_MANAGED_CLASS.' by posting class[]. That class '
 			.'carries userclass_editclass '.self::BARRED_CLASS.', which this account does not hold, '
 			.'and the Set user class page refuses the same id with USRLAN_231.');
 
