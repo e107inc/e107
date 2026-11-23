@@ -409,7 +409,6 @@ class e_signup
 
 		$userMethods = e107::getUserSession();
 		$sql        = e107::getDb();
-		$tp         = e107::getParser();
 		$log        = e107::getLog();
 
 
@@ -438,58 +437,60 @@ class e_signup
 				e107::coreLan('signup');
 			}
 
+			$row = $sql->select('user', '*', 'user_id = :id LIMIT 1', array('id' => (int) $qs[1])) ? $sql->fetch() : false;
+
 			// When user clicks twice on the email activation link or admin manually activated the account already.
-			if($sql->select("user", "user_id", "user_id = ".intval($qs[1])." AND user_ban = 0 AND user_sess='' " ) ) //TODO XXX check within last 24 hours only?
+			if($row && (int) $row['user_ban'] === USER_VALIDATED && ((string) $row['user_sess'] === '' || hash_equals((string) $row['user_sess'], (string) $qs[2]))) //TODO XXX check within last 24 hours only?
 			{
 				return 'exists';
 			}
 
-
-			e107::getCache()->clear("online_menu_totals");
-
-			if ($sql->select("user", "*", "user_sess='".$tp->toDB($qs[2], true)."' LIMIT 1"))
+			if ($row && (int) $row['user_ban'] === USER_REGISTERED_NOT_VALIDATED && (string) $row['user_sess'] !== '' && hash_equals((string) $row['user_sess'], (string) $qs[2]))
 			{
-				if ($row = $sql->fetch())
+				e107::getCache()->clear("online_menu_totals");
+
+				$dbData = array();
+				$dbData['WHERE'] = "user_id = ".(int) $row['user_id']." AND user_ban = ".USER_REGISTERED_NOT_VALIDATED." AND user_sess = '".$sql->escape($row['user_sess'])."'";
+				$dbData['data'] = array('user_ban'=>'0', 'user_sess'=>'');
+
+
+				// Set initial classes, and any which the user can opt to join
+				if ($init_class = $userMethods->userClassUpdate($row))
 				{
-					$dbData = array();
-					$dbData['WHERE'] = " user_sess='".$tp->toDB($qs[2], true)."' ";
-					$dbData['data'] = array('user_ban'=>'0', 'user_sess'=>'');
-
-
-					// Set initial classes, and any which the user can opt to join
-					if ($init_class = $userMethods->userClassUpdate($row))
-					{
-						//print_a($init_class); exit;
-						$dbData['data']['user_class'] = $init_class;
-					}
-
-					$userMethods->addNonDefaulted($dbData);
-					validatorClass::addFieldTypes($userMethods->userVettingInfo,$dbData);
-					$newID = $sql->update('user',$dbData);
-
-					if($newID === false)
-					{
-						$log->addEvent(10,debug_backtrace(),'USER','Verification Fail', print_r($row,true),false, LOG_TO_ROLLING);
-						return 'failed';
-					}
-
-					// Log to user audit log if enabled
-					$log->user_audit(USER_AUDIT_EMAILACK,$row);
-
-					e107::getEvent()->trigger('userveri', $row);			// Legacy event
-					e107::getEvent()->trigger('user_signup_activated', $row);
-					e107::getEvent()->trigger('userfull', $row);			// 'New' event
-
-					if (!empty($this->pref['autologinpostsignup']) && !e107::isCli())
-					{
-						require_once(e_HANDLER.'login.php');
-						$usr = new userlogin();
-						$usr->login($row['user_loginname'], md5($row['user_name'].$row['user_password'].$row['user_join']), 'signup');
-					}
-
-
-					return 'success';
+					$dbData['data']['user_class'] = $init_class;
 				}
+
+				$userMethods->addNonDefaulted($dbData);
+				validatorClass::addFieldTypes($userMethods->userVettingInfo,$dbData);
+				$newID = $sql->update('user',$dbData);
+
+				if($newID === false)
+				{
+					$log->addEvent(10,debug_backtrace(),'USER','Verification Fail', print_r($row,true),false, LOG_TO_ROLLING);
+					return 'failed';
+				}
+
+				if($newID === 0)
+				{
+					return 'exists';
+				}
+
+				// Log to user audit log if enabled
+				$log->user_audit(USER_AUDIT_EMAILACK,$row);
+
+				e107::getEvent()->trigger('userveri', $row);			// Legacy event
+				e107::getEvent()->trigger('user_signup_activated', $row);
+				e107::getEvent()->trigger('userfull', $row);			// 'New' event
+
+				if (!empty($this->pref['autologinpostsignup']) && !e107::isCli())
+				{
+					require_once(e_HANDLER.'login.php');
+					$usr = new userlogin();
+					$usr->login($row['user_loginname'], md5($row['user_name'].$row['user_password'].$row['user_join']), 'signup');
+				}
+
+
+				return 'success';
 			}
 			else
 			{
