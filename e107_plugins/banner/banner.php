@@ -72,10 +72,16 @@ if (isset($_POST['clientsubmit']))
 	
 	$clean_login 	= $tp->toDB($_POST['clientlogin']);
 	$clean_password = $tp->toDB($_POST['clientpassword']);
+	$found = false;
 	
 	// check login 
 	// TODO: massive clean-up (integrate e107 users, proper login handling, password encryption for new and existing records)
-	if (!$sql->select("banner", "*", "`banner_clientlogin` = '{$clean_login}' AND `banner_clientpassword` = '{$clean_password}'")) {
+	if (is_string($clean_login) && is_string($clean_password))
+	{
+		$found = $sql->select("banner", "*", "`banner_clientlogin` = '{$clean_login}' AND `banner_clientpassword` = '{$clean_password}' AND `banner_clientlogin` != '' AND `banner_clientpassword` != ''");
+	}
+
+	if (!$found) {
 		$mes->addError(BANNERLAN_20);
 		$ns->tablerender(LAN_PLUGIN_BANNER_NAME, $mes->render());
 		require_once(FOOTERF);
