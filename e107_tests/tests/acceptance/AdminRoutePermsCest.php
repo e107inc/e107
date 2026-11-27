@@ -3221,12 +3221,7 @@ class AdminRoutePermsCest
 		$victimId = $this->seedVictim($I);
 		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
 
-		$this->sendInline($I, $victimId, 'user_class', (string) self::MANAGED_CLASS);
-
-		$I->assertSame((string) self::MANAGED_CLASS,
-			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
-			'The inline editor no longer writes a class this administrator may manage, so the '
-			.'refusal asserted below is a broken editor rather than an authorisation boundary.');
+		$this->theInlineEditorWritesTheManagedClass($I, $victimId);
 
 		$this->sendInline($I, $victimId, 'user_class', self::MANAGED_CLASS.','.self::MAIN_ADMIN_MANAGED_CLASS);
 
@@ -3263,6 +3258,24 @@ class AdminRoutePermsCest
 			.'The widget never renders that class, so this is what an ordinary click does.');
 	}
 
+	/** The inline editor must refuse an empty save that drops a user class this administrator may not manage, the withdrawal {@see AdminRoutePermsCest::aDelegatedAdministratorCannotStripABarredUserClassInline()} makes by omitting the class. */
+	public function aDelegatedAdministratorCannotStripABarredUserClassWithAnEmptyInlineSave(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse an empty inline save that drops a user class this administrator may not manage');
+
+		$victimId = $this->seedVictim($I, self::BARRED_CLASS);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendInline($I, $victimId, 'user_class', null);
+
+		$I->assertSame((string) self::BARRED_CLASS,
+			$this->storedUserClass($I, $victimId),
+			'A delegated administrator holding 4 emptied user_class on '.self::VICTIM_USER.', which held '
+			.'class '.self::BARRED_CLASS.', by saving the inline editor with no value. A valueless save '
+			.'reaches beforeUpdate() as a null user_class, which skips the class guard unless it is first '
+			.'read as the empty withdrawal it is.');
+	}
+
 	/**
 	 * Positive control for the whole of the user class guard: the main
 	 * administrator manages every class, and the inline editor must keep
@@ -3281,6 +3294,55 @@ class AdminRoutePermsCest
 			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
 			'The main administrator can no longer set a user class inline, which is the feature '
 			.'rather than the defect.');
+	}
+
+	/** The inline editor must refuse a user_class the guard reads as a managed class but the safestr filter then stores as a barred one. */
+	public function aDelegatedAdministratorCannotSmuggleABarredUserClassInline(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse an inline user class the guard reads as managed and the filter stores as barred');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->theInlineEditorWritesTheManagedClass($I, $victimId);
+
+		$this->sendInline($I, $victimId, 'user_class', '2<x>50');
+
+		$I->assertNotContains((string) self::BARRED_CLASS,
+			explode(',', $this->storedUserClass($I, $victimId)),
+			'A delegated administrator holding 4 put '.self::VICTIM_USER.' in class '.self::BARRED_CLASS
+			.' by posting name=user_class=2<x>50 to the inline route. users_admin_ui::refusesClassChange() '
+			.'reads (int)"2<x>50" as class '.self::NAMED_ALLOWED_CLASS.', which userclass_editclass '
+			.self::MANAGED_EDITCLASS.' lets this account manage, and the model then stores the value through '
+			.'the safestr filter (strip_tags then htmlspecialchars) as class '.self::BARRED_CLASS.'.');
+	}
+
+	/** The user edit form must refuse a scalar user_class the guard reads as a managed class but the safestr filter then stores as a barred one. */
+	public function aDelegatedAdministratorCannotSmuggleABarredUserClassThroughTheEditForm(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse an edit-form user class the guard reads as managed and the filter stores as barred');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendEdit($I, $victimId, self::VICTIM_USER, (string) self::MANAGED_CLASS);
+
+		$I->assertSame((string) self::MANAGED_CLASS,
+			$this->storedUserClass($I, $victimId),
+			'The edit form no longer writes a class this administrator may manage, so the refusal '
+			.'asserted below is a broken editor rather than an authorisation boundary.');
+
+		$this->sendEdit($I, $victimId, self::VICTIM_USER, '2<x>50');
+
+		$I->assertNotContains((string) self::BARRED_CLASS,
+			explode(',', $this->storedUserClass($I, $victimId)),
+			'A delegated administrator holding 4 put '.self::VICTIM_USER.' in class '.self::BARRED_CLASS
+			.' by posting a scalar user_class=2<x>50 to the edit route. users_admin_ui::refusesClassChange() '
+			.'reads (int)"2<x>50" as class '.self::NAMED_ALLOWED_CLASS.', which userclass_editclass '
+			.self::MANAGED_EDITCLASS.' lets this account manage, and the model then stores the value through '
+			.'the safestr filter as class '.self::BARRED_CLASS.'. The rendered form posts user_class[] as an '
+			.'array, which beforeUpdate() casts to integers through classesAfterTree(); a scalar post reaches '
+			.'refusesClassChange() unparsed.');
 	}
 
 	/**
@@ -3902,6 +3964,32 @@ class AdminRoutePermsCest
 			'user_ban'              => 0,
 			'e-token'               => $I->grabToken(),
 		);
+	}
+
+	/** @return string the user_class the application has stored for the account $id. */
+	private function storedUserClass(AcceptanceTester $I, $id)
+	{
+		return (string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $id));
+	}
+
+	/** Post the user edit form for $id with $userClass in the user_class field and the rest as {@see AdminRoutePermsCest::editPayload()} builds it. */
+	private function sendEdit(AcceptanceTester $I, $id, $loginName, $userClass)
+	{
+		$I->amOnPage(self::ROUTE_EDIT.$id);
+		$payload = $this->editPayload($I, $id, $loginName);
+		$payload['user_class'] = $userClass;
+		$I->sendPostRequest(self::ROUTE_EDIT.$id, $payload);
+	}
+
+	/** Assert the inline editor still writes {@see AdminRoutePermsCest::MANAGED_CLASS} for a delegated administrator, so a refusal asserted afterwards is an authorisation boundary and not a broken editor. */
+	private function theInlineEditorWritesTheManagedClass(AcceptanceTester $I, $victimId)
+	{
+		$this->sendInline($I, $victimId, 'user_class', (string) self::MANAGED_CLASS);
+
+		$I->assertSame((string) self::MANAGED_CLASS,
+			$this->storedUserClass($I, $victimId),
+			'The inline editor no longer writes a class this administrator may manage, so the '
+			.'refusal asserted below is a broken editor rather than an authorisation boundary.');
 	}
 
 	/**
