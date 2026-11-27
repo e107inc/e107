@@ -90,19 +90,15 @@ require_once(e_HANDLER."form_handler.php");
 
 if (isset($_POST['delp']))
 {
+	$currentUser = e107::getUser();
 	$tmp = explode(".", e_QUERY);
-	if ($tmp[0]=="self")
+	$photoOwner = ($tmp[0] == "self") ? $currentUser->getId() : (int) varset($tmp[1], 0);
+
+	if ($photoOwner > 0 && ($photoOwner === $currentUser->getId() || $currentUser->checkAdminPerms('4')))
 	{
-		$tmp[1]=USERID;
-	}
-	if (USERID == $tmp[1] || (ADMIN && getperms("4")))
-	{
-		$row = $sql->createQueryBuilder()->select('user_sess')->from('user')
-			->where('user_id', USERID)->fetchRow();
-		@unlink(e_AVATAR_UPLOAD.$row['user_sess']);
 		$sql->createQueryBuilder()->update('user')
-			->set('user_sess', '')->where('user_id', (int) $tmp[1])->execute();
-		e107::redirect(e_SELF."?id.".$tmp[1]);
+			->set('user_sess', '')->where('user_id', $photoOwner)->execute();
+		e107::redirect(e_SELF."?id.".$photoOwner);
 		exit;
 	}
 }

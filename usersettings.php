@@ -494,6 +494,7 @@ class usersettings_front // Begin Usersettings rewrite.
 			unset($ueVals);
 			unset($passtemp1);
 			unset($passtemp2);
+			unset($_POST['user_sess']);
 
 			if (!vartrue($pref['auth_method']))
 			{
