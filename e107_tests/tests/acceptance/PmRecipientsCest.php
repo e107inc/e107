@@ -15,6 +15,9 @@ class PmRecipientsCest
 	/** LAN_PM_17, which a send naming nobody who exists is refused with. */
 	const NOT_FOUND = 'User not found';
 
+	/** LAN_PM_18, which a send to one member who has blocked the sender is refused with. */
+	const BLOCKED = 'You are not allowed to send PMs to:';
+
 	/** e_UC_MEMBER and e_UC_NOBODY, which the test process does not define. */
 	const CLASS_MEMBER = 253;
 	const CLASS_NOBODY = 255;
@@ -138,6 +141,44 @@ class PmRecipientsCest
 		$delivered = $this->delivered($I);
 		$I->assertContains($this->bob, $delivered);
 		$I->assertNotContains($this->carol, $delivered);
+	}
+
+	public function aBlockHoldsWhenTheBlockerIsNamedInASendToSeveralMembers(AcceptanceTester $I)
+	{
+		$this->reset($I, array('multi_class' => self::CLASS_MEMBER));
+		$I->haveInDatabase('e107_private_msg_block', $this->blockOfAliceBy($this->bob));
+
+		$this->send($I, array('pm_to' => 'pmrcptbob, pmrcptcarol'));
+
+		$I->assertSame(array($this->carol), $this->delivered($I));
+		$I->seeInDatabase('e107_private_msg_block', array('pm_block_to' => $this->bob, 'pm_block_count' => 1));
+	}
+
+	public function aBlockRefusesASendToTheBlockerAlone(AcceptanceTester $I)
+	{
+		$this->reset($I, array());
+		$I->haveInDatabase('e107_private_msg_block', $this->blockOfAliceBy($this->bob));
+
+		$this->send($I, array('pm_to' => 'pmrcptbob'));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(0, $this->stored($I));
+		$I->assertStringContainsString(self::BLOCKED, $page);
+		$I->seeInDatabase('e107_private_msg_block', array('pm_block_to' => $this->bob, 'pm_block_count' => 1));
+	}
+
+	/**
+	 * @param int $blocker
+	 * @return array a row for private_msg_block, as block_add() writes it
+	 */
+	private function blockOfAliceBy($blocker)
+	{
+		return array(
+			'pm_block_from' => $this->alice,
+			'pm_block_to' => $blocker,
+			'pm_block_datestamp' => time() - 60,
+			'pm_block_count' => 0,
+		);
 	}
 
 	/**
