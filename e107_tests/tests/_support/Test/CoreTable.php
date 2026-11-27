@@ -2,7 +2,7 @@
 namespace Test;
 
 /**
- * A table that core_sql.php or a bundled plugin's SQL file declares, or a column that core_sql.php declares, and the suite's database, a v2.3.0 dump with no plugin tables, lacks; a test that creates one drops it again, since the files of a batch share a database.
+ * A table or a column that core_sql.php or a bundled plugin's SQL file declares and the suite's database, a v2.3.0 dump, lacks; a test that creates one drops it again, since the files of a batch share a database.
  */
 final class CoreTable
 {
@@ -45,14 +45,15 @@ final class CoreTable
 	}
 
 	/**
-	 * Adds whichever of these columns a core table lacks, each as the server builds it from core_sql.php's declaration, in one statement that adds all or none.
+	 * Adds whichever of these columns a table lacks, each as the server builds it from an SQL file's declaration, in one statement that adds all or none.
 	 *
 	 * @param string $name the table, without the table prefix
 	 * @param string[] $columns
+	 * @param string $file the declaring file, e.g. e_PLUGIN.'featurebox/featurebox_sql.php'
 	 * @return string[] the columns this call added
-	 * @throws \RuntimeException when core_sql.php does not declare the table or a column, or the database will not add one
+	 * @throws \RuntimeException when the file does not declare the table or a column, or the database will not add one
 	 */
-	public static function addColumns($name, array $columns)
+	public static function addDeclaredColumns($name, array $columns, $file)
 	{
 		$db = \e107::getDb();
 		$missing = array();
@@ -70,7 +71,7 @@ final class CoreTable
 			return array();
 		}
 
-		$declared = self::declaration($name, e_CORE.'sql/core_sql.php');
+		$declared = self::declaration($name, $file);
 		$intent = (new self())->schemaIntentFor($declared);
 		$built = (new \e107\Database\Schema\Declared\Materialiser($db, new \e107\Database\Schema\Introspect\SchemaReader($db), MPREFIX))->materialise($declared, $intent['engine'], $intent['charset']);
 
@@ -82,7 +83,7 @@ final class CoreTable
 
 			if($definition === null)
 			{
-				throw new \RuntimeException('core_sql.php declares no '.$name.'.'.$column.' column');
+				throw new \RuntimeException(basename($file).' declares no '.$name.'.'.$column.' column');
 			}
 
 			$alter->addColumnRaw($db->createQueryBuilder()->raw($definition->getDdl()));
@@ -90,7 +91,7 @@ final class CoreTable
 
 		if($alter->execute() === false)
 		{
-			throw new \RuntimeException('Could not add the '.$name.' columns core_sql.php declares: '.implode(', ', $missing));
+			throw new \RuntimeException('Could not add the '.$name.' columns '.basename($file).' declares: '.implode(', ', $missing));
 		}
 
 		return $missing;

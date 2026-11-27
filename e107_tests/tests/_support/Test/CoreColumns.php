@@ -10,7 +10,7 @@
 namespace Test;
 
 /**
- * Core table columns a unit test adds where the suite's database lacks them, and drops again.
+ * Columns that core or a bundled plugin declares, which a unit test adds where the suite's database lacks them, and drops again.
  */
 trait CoreColumns
 {
@@ -18,7 +18,7 @@ trait CoreColumns
 	private $addedCoreColumns = array();
 
 	/**
-	 * Adds whichever of these columns the table lacks, as {@see CoreTable::addColumns()} does; call {@see CoreColumns::dropCoreColumns()} from _after().
+	 * Adds whichever of these columns a core table lacks, as {@see CoreColumns::haveDeclaredColumns()} does from core_sql.php.
 	 *
 	 * @param string $table without the table prefix
 	 * @param string[] $columns
@@ -26,7 +26,20 @@ trait CoreColumns
 	 */
 	protected function haveCoreColumns($table, array $columns)
 	{
-		$added = CoreTable::addColumns($table, $columns);
+		$this->haveDeclaredColumns($table, $columns, e_CORE.'sql/core_sql.php');
+	}
+
+	/**
+	 * Adds whichever of these columns the table lacks, as {@see CoreTable::addDeclaredColumns()} does; call {@see CoreColumns::dropCoreColumns()} from _after().
+	 *
+	 * @param string $table without the table prefix
+	 * @param string[] $columns
+	 * @param string $file the declaring SQL file
+	 * @return void
+	 */
+	protected function haveDeclaredColumns($table, array $columns, $file)
+	{
+		$added = CoreTable::addDeclaredColumns($table, $columns, $file);
 
 		if($added)
 		{
