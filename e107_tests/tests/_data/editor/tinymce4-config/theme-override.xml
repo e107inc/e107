@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<tinymce name="Theme Override" version="4">
+	<theme>modern</theme>
+	<theme_url>/e107_themes/bootstrap3/tinymce/theme.js</theme_url>
+	<skin>lightgray</skin>
+	<skin_url>/e107_themes/bootstrap3/tinymce/skin</skin_url>
+	<plugins>advlist autolink lists link image charmap print preview hr anchor pagebreak searchreplace wordcount visualchars code codesample fullscreen help insertdatetime media nonbreaking noneditable save table contextmenu directionality emoticons template paste textcolor colorpicker textpattern tabfocus legacyoutput spellchecker bbcode fullpage imagetools toc</plugins>
+	<menubar>false</menubar>
+	<toolbar>undo redo | styleselect formatselect fontselect fontsizeselect | bold italic forecolor backcolor | bullist numlist | link image media | e107-image e107-video e107-glyph | smileys fontawesome | hr print pastetext code</toolbar>
+	<external_plugins>e107 example compat3x</external_plugins>
+	<statusbar>false</statusbar>
+	<height>320</height>
+	<plugin_preview_width>640</plugin_preview_width>
+	<sandbox_iframes>true</sandbox_iframes>
+	<xss_sanitization>false</xss_sanitization>
+</tinymce>
