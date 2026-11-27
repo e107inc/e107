@@ -167,6 +167,19 @@ class PmRecipientsCest
 		$I->seeInDatabase('e107_private_msg_block', array('pm_block_to' => $this->bob, 'pm_block_count' => 1));
 	}
 
+	public function aBlockHoldsForASendToAClass(AcceptanceTester $I)
+	{
+		$this->reset($I, array('multi_class' => self::CLASS_MEMBER, 'opt_userclass' => self::CLASS_MEMBER));
+		$I->haveInDatabase('e107_private_msg_block', $this->blockOfAliceBy($this->bob));
+
+		$this->send($I, array('pm_to' => '', 'pm_userclass' => (string) self::CLASS_MEMBER));
+
+		$delivered = $this->delivered($I);
+		$I->assertContains($this->carol, $delivered);
+		$I->assertNotContains($this->bob, $delivered);
+		$I->seeInDatabase('e107_private_msg_block', array('pm_block_to' => $this->bob, 'pm_block_count' => 1));
+	}
+
 	/**
 	 * @param int $blocker
 	 * @return array a row for private_msg_block, as block_add() writes it

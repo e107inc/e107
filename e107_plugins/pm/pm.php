@@ -597,7 +597,7 @@
 							return LAN_PM_17;
 						}
 
-						$sendVars['to_array'] = $this->permittedRecipients($this->withoutBlockers($recipients));
+						$sendVars['to_array'] = $this->permittedRecipients($recipients);
 					}
 					else
 					{
@@ -757,7 +757,7 @@
 
 
 		/**
-		 * The recipients {@see private_message::classLimitsAllow()} lets the current user write to.
+		 * The recipients {@see private_message::classLimitsAllow()} lets the current user write to, less those who have blocked them; counts each such refusal against its block.
 		 *
 		 * @param array $recipients user rows, each carrying its user_id
 		 * @return array
@@ -774,7 +774,7 @@
 				}
 			}
 
-			return $permitted;
+			return $this->withoutBlockers($permitted);
 		}
 
 
