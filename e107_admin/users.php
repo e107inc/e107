@@ -607,8 +607,14 @@ class users_admin_ui extends e_admin_ui
 			return false;
 		}
 
+		if(array_key_exists('user_class', $new_data) && $new_data['user_class'] === null)
+		{
+			$new_data['user_class'] = '';
+		}
+
 		if(isset($new_data['user_class'])
-			&& $this->refusesClassChange($new_data['user_class'], varset($old_data['user_class'], '')))
+			&& (!$this->isClassList($new_data['user_class'])
+				|| $this->refusesClassChange($new_data['user_class'], varset($old_data['user_class'], ''))))
 		{
 			$this->refuseAdminAction('Refused a user class change on user '.(int) $id);
 			return false;
