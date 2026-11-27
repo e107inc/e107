@@ -1,8 +1,7 @@
 <?php
 
 /**
- * Newsletter administration unsubscribes an arbitrary account from an
- * arbitrary newsletter on a bare GET.
+ * Newsletter administration changing its data on a bare GET.
  *
  * admin_config.php splits e_QUERY on dots, so ?remove.<newsletter>.<user>
  * reaches remove_subscribers(), which rewrites the newsletter's subscriber
@@ -19,7 +18,11 @@
  * itself, because a guard that refuses ordinary admin navigation would be
  * worse than the hole it closes.
  *
+ * The page's default route reached {@see newsletter::createNewsletter()}, a
+ * save handler, from ?create in the same way.
+ *
  * @see e107_plugins/newsletter/admin_config.php  newsletter::remove_subscribers()
+ * @see e107_plugins/newsletter/admin_config.php  newsletter::createNewsletter()
  */
 class NewsletterCsrfCest
 {
@@ -118,6 +121,32 @@ class NewsletterCsrfCest
 			'newsletter_id' => $this->newsletterId,
 			'newsletter_subscribers' => chr(1).$this->bystander,
 		));
+	}
+
+	public function aGetToTheSaveHandlerCreatesNoNewsletter(AcceptanceTester $I)
+	{
+		$I->wantTo('create no newsletter from a bare GET');
+
+		$stored = $I->grabNumRecords('e107_newsletter');
+
+		$I->amOnPage(self::ADMIN.'?create');
+		$I->amOnPage(self::ADMIN.'?Create');
+
+		$I->seeNumRecords($stored, 'e107_newsletter');
+	}
+
+	public function theLinkedFormPagesStillDrawTheirForms(AcceptanceTester $I)
+	{
+		$I->wantTo('keep the new, issue and edit forms the admin menu and buttons link to');
+
+		$I->amOnPage(self::ADMIN.'?define');
+		$I->seeElement('input', array('name' => 'newsletter_title'));
+
+		$I->amOnPage(self::ADMIN.'?make');
+		$I->seeElement('select', array('name' => 'newsletter_parent'));
+
+		$I->amOnPage(self::ADMIN.'?edit.'.$this->newsletterId);
+		$I->seeInField(array('name' => 'newsletter_title'), 'CSRF fixture');
 	}
 
 	/**
