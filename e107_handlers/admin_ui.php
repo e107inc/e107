@@ -4604,6 +4604,20 @@ class e_admin_controller_ui extends e_admin_controller
 	}
 
 	/**
+	 * The segments of a posted batch trigger as {@see e_admin_controller_ui::_handleListBatch()} dispatches them, so a guard judges what the batch writes.
+	 *
+	 * @param string $batch_trigger
+	 * @return string[] the command in its declared spelling, then the field and value segments as the dispatcher reads them
+	 */
+	protected function batchTriggerSegments($batch_trigger)
+	{
+		$trigger = e107::getParser()->toDB(explode('__', (string) $batch_trigger));
+		$trigger[0] = $this->batchCommand($trigger[0]);
+
+		return $trigger;
+	}
+
+	/**
 	 * Handle posted batch options routine
 	 * @param string $batch_trigger
 	 * @return e_admin_controller_ui
@@ -4614,8 +4628,7 @@ class e_admin_controller_ui extends e_admin_controller
 		//$multi_name = vartrue($this->fields['checkboxes']['toggle'], 'multiselect');
 		$multi_name = $this->getFieldAttr('checkboxes', 'toggle', 'multiselect');
 		$selected = array_values($this->getPosted($multi_name, array()));
-		$trigger = $tp->toDB(explode('__', $batch_trigger));
-		$trigger[0] = $this->batchCommand($trigger[0]);
+		$trigger = $this->batchTriggerSegments($batch_trigger);
 
 		if(!empty($selected))
 		{

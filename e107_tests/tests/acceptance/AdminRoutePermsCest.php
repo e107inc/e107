@@ -198,6 +198,12 @@ class AdminRoutePermsCest
 	 */
 	const MEMBER_CLASS = 253;
 
+	/** CONTACT PEOPLE, a second class a fresh install lets any administrator manage. */
+	const NAMED_ALLOWED_CLASS = 2;
+
+	/** The userclass_editclass a stock install gives the managed class, which every administrator holds. */
+	const MANAGED_EDITCLASS = 254;
+
 	/** An account awaiting activation, which is what the mass reset acts on. */
 	const PENDING_USER = 'p7rppending';
 
@@ -3435,6 +3441,106 @@ class AdminRoutePermsCest
 	}
 
 	/**
+	 * A class carried into an untyped user class batch as a comma entity reaches the column as two classes though the trigger reads as one.
+	 */
+	public function aDelegatedAdministratorCannotCarryABarredUserClassIntoAnUntypedBatchAsACommaEntity(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse a barred class carried into an untyped user class batch as a comma entity');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_class__'.self::MANAGED_CLASS.'&#44;'.self::BARRED_CLASS, $victimId);
+
+		$I->assertNotContains((string) self::BARRED_CLASS,
+			explode(',', (string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId))),
+			'A delegated administrator holding 4 put '.self::VICTIM_USER.' in class '.self::BARRED_CLASS
+			.' by posting a comma entity the batch dispatcher decodes after the guard has read the trigger.');
+	}
+
+	/**
+	 * The attach spelling of the same comma entity, which merges the decoded classes into the account.
+	 */
+	public function aDelegatedAdministratorCannotCarryABarredUserClassIntoAnAttachBatchAsACommaEntity(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse a barred class carried into an attach user class batch as a comma entity');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'attach__user_class__'.self::MANAGED_CLASS.'&#44;'.self::BARRED_CLASS, $victimId);
+
+		$I->assertNotContains((string) self::BARRED_CLASS,
+			explode(',', (string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId))),
+			'A delegated administrator holding 4 attached class '.self::BARRED_CLASS.' to '.self::VICTIM_USER
+			.' through a comma entity the batch dispatcher decodes after the guard has read the trigger.');
+	}
+
+	/**
+	 * The boolean batch commands write a class of their own, so they stay refused when the caller may not manage the class they write.
+	 */
+	public function aDelegatedAdministratorCannotSetABarredUserClassThroughABooleanBatch(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse a boolean user class batch that writes a class this administrator may not manage');
+
+		$victimId = $this->seedVictim($I);
+		$I->amOnProbe('act=narrow');
+		$I->see('PROBE_OK');
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'bool__user_class__'.self::NAMED_ALLOWED_CLASS, $victimId);
+
+		$I->assertNotContains((string) self::MANAGED_CLASS,
+			explode(',', (string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId))),
+			'A delegated administrator holding 4 put '.self::VICTIM_USER.' in class '.self::MANAGED_CLASS
+			.', whose userclass_editclass was narrowed beyond this account, through a boolean batch.');
+
+		$I->updateInDatabase('e107_user', array('user_class' => ''), array('user_id' => $victimId));
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'boolreverse__user_class', $victimId);
+
+		$I->assertNotContains((string) self::MANAGED_CLASS,
+			explode(',', (string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId))),
+			'A delegated administrator holding 4 put '.self::VICTIM_USER.' in class '.self::MANAGED_CLASS
+			.' through a boolreverse batch, which writes the same class a boolean batch does.');
+	}
+
+	/**
+	 * A batch value that is not a list of class ids is refused though its leading digits name a class this administrator manages.
+	 */
+	public function aDelegatedAdministratorCannotRunAUserClassBatchWhoseValueIsNotAClassList(AcceptanceTester $I)
+	{
+		$I->wantTo('Refuse a user class batch whose value is not a list of class ids');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_class__'.self::MANAGED_CLASS.'x', $victimId);
+
+		$I->assertSame('',
+			(string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId)),
+			'A delegated administrator holding 4 wrote user_class from a batch value that is not a list of '
+			.'class ids, which the guard reduces to a class it manages while the column stores the value whole.');
+	}
+
+	/**
+	 * Positive control for the comma guard: a plain batch of a class this administrator manages still assigns it.
+	 */
+	public function aDelegatedAdministratorStillRunsAPlainUserClassBatch(AcceptanceTester $I)
+	{
+		$I->wantTo('Keep a plain allowed user class batch assigning the class');
+
+		$victimId = $this->seedVictim($I);
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendBatch($I, self::ROUTE_LIST, 'user_class__'.self::MANAGED_CLASS, $victimId);
+
+		$I->assertContains((string) self::MANAGED_CLASS,
+			explode(',', (string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $victimId))),
+			'A plain batch of a class this administrator manages no longer assigns it.');
+	}
+
+	/**
 	 * The guard e_admin_controller_ui already carried for a userclass batch
 	 * hands the whole class row to e_user_model::checkClass(), which iterates
 	 * an array argument's values and returns false on the first non-numeric
@@ -4132,6 +4238,9 @@ class AdminRoutePermsCest
 	private function probeSource()
 	{
 		$safe = self::PREF_SAFE;
+		$managed = self::MANAGED_CLASS;
+		$managedEditclass = self::MANAGED_EDITCLASS;
+		$barredEditclass = self::BARRED_CLASS;
 
 		return <<<PHP
 <?php
@@ -4179,6 +4288,15 @@ switch(isset(\$_GET['act']) ? \$_GET['act'] : '')
 
 		\$core->set('user_new_period', $safe)->save(false, true, false);
 
+		\$db->update('userclass_classes', 'userclass_editclass=$managedEditclass WHERE userclass_id=$managed');
+		e107::getUserClass()->clearCache();
+
+		echo "PROBE_OK\n";
+		break;
+
+	case 'narrow':
+		\$db->update('userclass_classes', 'userclass_editclass=$barredEditclass WHERE userclass_id=$managed');
+		e107::getUserClass()->clearCache();
 		echo "PROBE_OK\n";
 		break;
 

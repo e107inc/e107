@@ -1404,7 +1404,7 @@ class users_admin_ui extends e_admin_ui
 			return false;
 		}
 
-		$trigger = explode('__', $batch_trigger);
+		$trigger = $this->batchTriggerSegments($batch_trigger);
 		$type = $trigger[0];
 
 		// The export batch reads.
@@ -1464,10 +1464,10 @@ class users_admin_ui extends e_admin_ui
 	}
 
 	/**
-	 * Whether a user_class batch writes a class {@see users_admin_ui::refusesAddedClasses()} refuses, or withdraws one {@see users_admin_ui::checkAllowed()} bars.
+	 * Whether a user_class batch writes a class {@see users_admin_ui::refusesAddedClasses()} refuses, or withdraws one {@see users_admin_ui::checkAllowed()} bars, or writes anything but the class list it names.
 	 *
-	 * @param string $type leading segment of the posted batch trigger
-	 * @param string $named the segment of the trigger that names a class, if it has one
+	 * @param string $type the batch command, as {@see e_admin_controller_ui::batchTriggerSegments()} gives it
+	 * @param string $named the segment of the trigger that names a class, as stored, if it has one
 	 * @return bool true when the batch must not run
 	 */
 	private function refusesClassBatch($type, $named)
@@ -1475,6 +1475,11 @@ class users_admin_ui extends e_admin_ui
 		if($type === 'ucdelall')
 		{
 			return false;
+		}
+
+		if(in_array($type, array('bool', 'boolreverse', 'sefgen'), true) || !$this->isClassList($named))
+		{
+			return true;
 		}
 
 		$named = $this->classIdsIn($named);
@@ -1488,6 +1493,17 @@ class users_admin_ui extends e_admin_ui
 		$attaches = array('attach', 'deattach', 'ucadd', 'ucremove');
 
 		return !in_array($type, $attaches, true) && $this->refusesClasses($this->selectedClassIds());
+	}
+
+	/**
+	 * Whether a value is a comma-separated list of class ids, or empty: the one shape user_class is stored in.
+	 *
+	 * @param mixed $value
+	 * @return bool
+	 */
+	private function isClassList($value)
+	{
+		return is_scalar($value) && preg_match('/\A(\d+(,\d+)*)?\z/', (string) $value) === 1;
 	}
 
 	/**
