@@ -18,7 +18,7 @@ class AdminListPost
 	 * A batch as the list's batch menu posts it.
 	 *
 	 * @param string $trigger etrigger_batch value
-	 * @param int $id the one row the selection carries
+	 * @param int|string $id the one row the selection carries
 	 * @param string $selection name of the list's checkbox column
 	 * @return array
 	 */
@@ -34,7 +34,7 @@ class AdminListPost
 	/**
 	 * The request a batch delete's confirm screen finishes with, the ids in delete_confirm_value.
 	 *
-	 * @param int $id row to delete
+	 * @param int|string $id row to delete
 	 * @param string $command the batch command, as the confirm screen or a caller spells it
 	 * @return array
 	 */

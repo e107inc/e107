@@ -40,7 +40,7 @@ trait AdminListPosting
 	 * @param \AcceptanceTester $I
 	 * @param string $route
 	 * @param string $trigger etrigger_batch value
-	 * @param int $id the one row the selection carries
+	 * @param int|string $id the one row the selection carries
 	 * @param string $selection name of the list's checkbox column
 	 * @return void
 	 */
@@ -67,7 +67,7 @@ trait AdminListPosting
 	 *
 	 * @param \AcceptanceTester $I
 	 * @param string $route
-	 * @param int $id row to delete
+	 * @param int|string $id row to delete
 	 * @param string $command the batch command, as the confirm screen or a caller spells it
 	 * @return void
 	 */
