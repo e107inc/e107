@@ -15,6 +15,12 @@
 		/** @var e107plugin */
 		protected $ep;
 
+		/** @var array<string,mixed>|null the search preferences' handler lists before this test changed them */
+		private $searchHandlerState = null;
+
+		/** @var array<string,bool> plugin folder => whether it was installed before this test installed it */
+		private $pluginState = array();
+
 		/** @var array<string,mixed> url_* core preferences before this test seeded them */
 		private $urlPrefState = array();
 
@@ -56,10 +62,56 @@
 		}
 
 		/**
-		 * Put back the url_* preferences this test seeded, pass or fail.
+		 * Install a plugin for the length of one test, from a known state, given back by {@see e107pluginTest::_after()} pass or fail.
+		 *
+		 * @param string $plugin plugin folder name
+		 * @return mixed whatever {@see e107plugin::install_plugin_xml()} returned
+		 */
+		private function havePluginInstalled($plugin)
+		{
+			if(!array_key_exists($plugin, $this->pluginState))
+			{
+				$this->pluginState[$plugin] = $this->pluginIsInstalled($plugin);
+			}
+
+			if($this->pluginIsInstalled($plugin))
+			{
+				e107::getPlugin()->install_plugin_xml($plugin, 'uninstall', array('delete_tables' => true));
+			}
+
+			return e107::getPlugin()->install_plugin_xml($plugin, 'install');
+		}
+
+		/**
+		 * @param string $plugin plugin folder name
+		 * @return bool whether the plugin table flags it installed
+		 */
+		private function pluginIsInstalled($plugin)
+		{
+			return (bool) e107::getDb()->retrieve('plugin', 'plugin_installflag', "plugin_path = '".e107::getParser()->toDB($plugin)."'");
+		}
+
+		/**
+		 * Put back every plugin's installed state, then what this test seeded, pass or fail.
 		 */
 		protected function _after()
 		{
+			foreach($this->pluginState as $plugin => $wasInstalled)
+			{
+				$isInstalled = $this->pluginIsInstalled($plugin);
+
+				if($wasInstalled && !$isInstalled)
+				{
+					e107::getPlugin()->install_plugin_xml($plugin, 'install');
+				}
+				elseif(!$wasInstalled && $isInstalled)
+				{
+					e107::getPlugin()->install_plugin_xml($plugin, 'uninstall', array('delete_tables' => true));
+				}
+			}
+
+			$this->pluginState = array();
+
 			foreach($this->urlPrefState as $pref => $value)
 			{
 				e107::getConfig()->set($pref, $value);
@@ -73,6 +125,8 @@
 			}
 
 			$this->fixtureCommentTypes = array();
+
+			$this->restoreSearchHandlers();
 		}
 
 
@@ -433,5 +487,88 @@
 			$this->assertTrue($actual, "Link still exists after supposed removal");
 
 
+		}
+
+		public function testInstallingAPluginRegistersItsSearchArea()
+		{
+			$this->searchConfig()->removePref('plug_handlers/chatbox_menu')->save(false, true, false);
+
+			$this->havePluginInstalled('chatbox_menu');
+
+			$stored = $this->storedSearchPrefs();
+			$this->assertTrue(isset($stored['plug_handlers']['chatbox_menu']), 'The plugin installer left the chatbox search area unregistered');
+		}
+
+		public function testManageSearchRegistersAnAreaOnceAndAReinstallKeepsItsClass()
+		{
+			$this->searchConfig()->removePref('plug_handlers/chatbox_menu')->save(false, true, false);
+
+			e107::getPlugin()->manage_search('install', 'chatbox_menu');
+
+			$stored = $this->storedSearchPrefs();
+			$this->assertTrue(isset($stored['plug_handlers']['chatbox_menu']), 'Installing the chatbox left its search area unregistered');
+			$this->assertSame(0, (int) $stored['plug_handlers']['chatbox_menu']['class']);
+
+			$this->searchConfig()->setPref('plug_handlers/chatbox_menu', array('class' => 255) + $stored['plug_handlers']['chatbox_menu'])->save(false, true, false);
+
+			foreach(array('uninstall', 'install', 'upgrade', 'refresh') as $action)
+			{
+				e107::getPlugin()->manage_search($action, 'chatbox_menu');
+			}
+
+			$this->assertSame(255, (int) $this->storedSearchPrefs()['plug_handlers']['chatbox_menu']['class'], 'Reinstalling the chatbox reopened a search area its administrator had closed');
+		}
+
+		/**
+		 * The search configuration, its handler lists remembered first for {@see e107pluginTest::restoreSearchHandlers()}.
+		 *
+		 * @return e_pref
+		 */
+		private function searchConfig()
+		{
+			$config = e107::getConfig('search');
+
+			if($this->searchHandlerState === null)
+			{
+				$this->searchHandlerState = array_intersect_key($config->getPref(), array_flip(array('plug_handlers', 'comments_handlers')));
+			}
+
+			return $config;
+		}
+
+		/**
+		 * @return void
+		 */
+		private function restoreSearchHandlers()
+		{
+			if($this->searchHandlerState === null)
+			{
+				return;
+			}
+
+			$config = e107::getConfig('search');
+
+			foreach(array('plug_handlers', 'comments_handlers') as $key)
+			{
+				if(array_key_exists($key, $this->searchHandlerState))
+				{
+					$config->setPref($key, $this->searchHandlerState[$key]);
+				}
+				else
+				{
+					$config->removePref($key);
+				}
+			}
+
+			$config->save(false, true, false);
+			$this->searchHandlerState = null;
+		}
+
+		/**
+		 * @return array the search preferences as the database holds them
+		 */
+		private function storedSearchPrefs()
+		{
+			return e107::unserialize(e107::getDb()->retrieve('core', 'e107_value', "e107_name = 'search_prefs'"));
 		}
 	}
