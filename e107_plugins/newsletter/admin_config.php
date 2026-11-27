@@ -66,16 +66,17 @@ else
 			}
 			$nl -> view_subscribers($id);
 			break;
+		case 'define' :
+			$nl -> defineNewsletter();
+			break;
+		case 'make' :
+			$nl -> makeNewsletter();
+			break;
+		case 'edit' :
+			$nl -> editNewsletter($id);
+			break;
 		default:
-			$function = $action.'Newsletter';
-			if (method_exists($nl, $function))
-			{
-				$nl -> $function($id);
-			}
-			else
-			{
-				exit;
-			}
+			exit;
 	}
 }
 
