@@ -990,6 +990,7 @@ class users_admin_ui extends e_admin_ui
 			return;
 		}
 
+		$userid = intval($userid);
 		$sql = e107::getDb();
 		$tp = e107::getParser();
 		$sysuser = e107::getSystemUser($userid, false);
@@ -1032,6 +1033,7 @@ class users_admin_ui extends e_admin_ui
 			return;
 		}
 
+		$userid = intval($userid);
 		$sql = e107::getDb();
 		$mes = e107::getMessage();
 		$admin_log = e107::getLog();
@@ -1106,6 +1108,7 @@ class users_admin_ui extends e_admin_ui
 			return;
 		}
 
+		$userid = intval($userid);
 		$e_event = e107::getEvent();
 		$admin_log = e107::getLog();
 		$sysuser = e107::getSystemUser($userid, false);
@@ -2185,7 +2188,7 @@ class users_admin_ui extends e_admin_ui
 	 */
 	protected function resendActivation($id, $lfile = '')
 	{
-
+		$id = intval($id);
 		$sysuser = e107::getSystemUser($id, false);
 		$key = $sysuser->getValue('sess');
 		$mes = e107::getMessage();
@@ -2417,6 +2420,7 @@ class users_admin_ui extends e_admin_ui
 			return;
 		}
 
+		$userid = intval($userid);
 		$sysuser = e107::getSystemUser($userid, false);
 		
 		if(!$sysuser->getId())

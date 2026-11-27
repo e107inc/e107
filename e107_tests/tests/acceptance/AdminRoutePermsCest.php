@@ -3005,21 +3005,102 @@ class AdminRoutePermsCest
 			$this->sendRowTrigger($I, self::ROUTE_LIST, $trigger, $adminId);
 		}
 
-		$I->assertSame('0',
+		$this->assertAdministratorRowUnchanged($I, $adminId, '0', $seededPassword);
+	}
+
+	/**
+	 * {@see users_admin_ui::ListUnbanTrigger()}.
+	 */
+	public function aDelegatedAdministratorCannotUnbanAnAdministratorNamedByAnExponentNotationId(AcceptanceTester $I)
+	{
+		$this->aDelegatedAdministratorCannotReachAnAdministratorByAnExponentNotationRowTrigger($I, 'unban', 5, 50, 1);
+	}
+
+	/**
+	 * {@see users_admin_ui::ListBanTrigger()}.
+	 */
+	public function aDelegatedAdministratorCannotBanAnAdministratorNamedByAnExponentNotationId(AcceptanceTester $I)
+	{
+		$this->aDelegatedAdministratorCannotReachAnAdministratorByAnExponentNotationRowTrigger($I, 'ban', 4, 40, 0);
+	}
+
+	/**
+	 * {@see users_admin_ui::ListVerifyTrigger()}.
+	 */
+	public function aDelegatedAdministratorCannotVerifyAnAdministratorNamedByAnExponentNotationId(AcceptanceTester $I)
+	{
+		$this->aDelegatedAdministratorCannotReachAnAdministratorByAnExponentNotationRowTrigger($I, 'verify', 7, 70, 1);
+	}
+
+	/**
+	 * {@see users_admin_ui::ListReqverifyTrigger()}.
+	 */
+	public function aDelegatedAdministratorCannotRequireVerificationOfAnAdministratorNamedByAnExponentNotationId(AcceptanceTester $I)
+	{
+		$this->aDelegatedAdministratorCannotReachAnAdministratorByAnExponentNotationRowTrigger($I, 'reqverify', 6, 60, 0);
+	}
+
+	/**
+	 * {@see users_admin_ui::ListResendTrigger()}.
+	 */
+	public function aDelegatedAdministratorCannotResendActivationToAnAdministratorNamedByAnExponentNotationId(AcceptanceTester $I)
+	{
+		$this->aDelegatedAdministratorCannotReachAnAdministratorByAnExponentNotationRowTrigger($I, 'resend', 3, 30, 2);
+	}
+
+	/**
+	 * A single-row trigger must act on the account its posted id names under {@see users_admin_ui::holdsProtectedAdmin()}, not one the raw value loads instead; the split these cases drive exists only below PHP 7.1.
+	 *
+	 * @param string $trigger single-row trigger name
+	 * @param int $memberId ordinary member whose id the exponent value's (int) cast names
+	 * @param int $adminId protected administrator the raw value loads, ten times $memberId
+	 * @param int $adminBan user_ban the administrator starts with
+	 * @return void
+	 */
+	private function aDelegatedAdministratorCannotReachAnAdministratorByAnExponentNotationRowTrigger(AcceptanceTester $I, $trigger, $memberId, $adminId, $adminBan)
+	{
+		$I->wantTo('Refuse the '.$trigger.' row control on an administrator named by an exponent-notation id to a delegated administrator');
+
+		$this->seedVictim($I, '', $memberId);
+		$this->seedOtherAdmin($I, $adminId, $adminBan);
+		$seededPassword = (string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $adminId));
+		$this->loginAsDelegatedAdmin($I, 'p7rp4admin');
+
+		$this->sendRowTrigger($I, self::ROUTE_LIST, $trigger, $memberId.'e1');
+
+		$this->assertAdministratorRowUnchanged($I, $adminId, (string) $adminBan, $seededPassword);
+
+		if($trigger === 'reqverify' || $trigger === 'resend')
+		{
+			$source = (string) $I->grabPageSource();
+
+			$I->assertSame(false,
+				strpos($source, self::OTHER_ADMIN.' ('.self::OTHER_ADMIN.'@example.com)'),
+				self::OTHER_ADMIN.' must not be named as the '.$trigger.' mail target; users_admin_ui::resendActivation() renders the account the raw id loaded as its user name and e-mail in parentheses, in its success message on a sent mail and in its failure message on a bounced one alike, while the user list names no account that way.');
+		}
+	}
+
+	/**
+	 * A single-row trigger must leave a protected administrator's user_ban, session key and password as seeded.
+	 *
+	 * @param int $adminId the protected administrator
+	 * @param string $ban the user_ban it was seeded with
+	 * @param string $seededPassword the user_password it was seeded with
+	 * @return void
+	 */
+	private function assertAdministratorRowUnchanged(AcceptanceTester $I, $adminId, $ban, $seededPassword)
+	{
+		$I->assertSame($ban,
 			(string) $I->grabFromDatabase('e107_user', 'user_ban', array('user_id' => $adminId)),
-			'A delegated administrator holding 4 rewrote user_ban on '.self::OTHER_ADMIN
-			.' from a row control. user_ban = 1 is Ban and 2 is the pending state the login handler '
-			.'refuses, and either of them locks that administrator out.');
+			self::OTHER_ADMIN.' must keep its ban state when a delegated administrator posts a single-row control at it; user_ban 1 is Ban and 2 is the pending state the login handler refuses, and either locks it out.');
 
 		$I->assertSame(self::OTHER_ADMIN_SESS,
 			(string) $I->grabFromDatabase('e107_user', 'user_sess', array('user_id' => $adminId)),
-			'A row control rotated or blanked another administrator\'s session key, which signs them '
-			.'out of every device they are signed in on.');
+			self::OTHER_ADMIN.' must keep its session key when a delegated administrator posts a single-row control at it, so it stays signed in on every device.');
 
 		$I->assertSame($seededPassword,
 			(string) $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $adminId)),
-			'The row Resend control replaced another administrator\'s password: resendActivation() '
-			.'calls resetPassword() when signup_option_password is empty.');
+			self::OTHER_ADMIN.' must keep its password when a delegated administrator posts a single-row control at it.');
 	}
 
 	/**
@@ -3867,7 +3948,7 @@ class AdminRoutePermsCest
 	 *
 	 * @param string $route
 	 * @param string $trigger operation name, as users_admin::init() maps useraction to it
-	 * @param int $id row to apply it to
+	 * @param int|string $id row to apply it to; a forged post can carry it as a string
 	 * @return void
 	 */
 	private function sendRowTrigger(AcceptanceTester $I, $route, $trigger, $id)
@@ -4049,11 +4130,12 @@ class AdminRoutePermsCest
 	 * Seed an ordinary member for the edit route to be aimed at.
 	 *
 	 * @param string $class user_class the account starts with
+	 * @param int|null $id user_id to seed at, or null for the next one
 	 * @return int user id
 	 */
-	private function seedVictim(AcceptanceTester $I, $class = '')
+	private function seedVictim(AcceptanceTester $I, $class = '', $id = null)
 	{
-		return (int) $I->haveInDatabase('e107_user', array(
+		$row = array(
 			'user_name'      => self::VICTIM_USER,
 			'user_loginname' => self::VICTIM_USER,
 			'user_email'     => self::VICTIM_USER.'@example.com',
@@ -4067,23 +4149,28 @@ class AdminRoutePermsCest
 			'user_prefs'     => '',
 			'user_signature' => '',
 			'user_realm'     => '',
-		));
+		);
+
+		return $this->seedUserAt($I, $row, $id);
 	}
 
 	/**
 	 * Seed a second administrator for the routes that act on somebody else's
 	 * account.
 	 *
+	 * @param int|null $id user_id to seed at, or null for the next one
+	 * @param int $ban user_ban the account starts with
 	 * @return int user id
 	 */
-	private function seedOtherAdmin(AcceptanceTester $I)
+	private function seedOtherAdmin(AcceptanceTester $I, $id = null, $ban = 0)
 	{
-		return (int) $I->haveInDatabase('e107_user', array(
+		$row = array(
 			'user_name'      => self::OTHER_ADMIN,
 			'user_loginname' => self::OTHER_ADMIN,
 			'user_email'     => self::OTHER_ADMIN.'@example.com',
 			'user_password'  => \Test\Password::hash(self::OTHER_ADMIN),
 			'user_sess'      => self::OTHER_ADMIN_SESS,
+			'user_ban'       => $ban,
 			'user_join'      => 1262304000,
 			'user_class'     => '',
 			'user_admin'     => 1,
@@ -4093,7 +4180,26 @@ class AdminRoutePermsCest
 			'user_prefs'     => '',
 			'user_signature' => '',
 			'user_realm'     => '',
-		));
+		);
+
+		return $this->seedUserAt($I, $row, $id);
+	}
+
+	/**
+	 * Insert a user row at a chosen id, or at the next one when $id is null.
+	 *
+	 * @param array $row the columns to seed
+	 * @param int|null $id user_id to seed at, or null for the next one
+	 * @return int user id
+	 */
+	private function seedUserAt(AcceptanceTester $I, array $row, $id)
+	{
+		if($id !== null)
+		{
+			$row['user_id'] = $id;
+		}
+
+		return (int) $I->haveInDatabase('e107_user', $row);
 	}
 
 	/**
