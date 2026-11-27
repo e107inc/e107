@@ -108,7 +108,6 @@ if (isset($_POST['delp']))
 }
 
 $qs = explode(".", e_QUERY);
-$self_page =($qs[0] == 'id' && intval($qs[1]) == USERID);
 
 if (!defined("USER_WIDTH")){ define("USER_WIDTH","width:95%"); }
 
@@ -134,13 +133,6 @@ $user_shortcodes->legacyTemplate = array(
 
 $user_frm = new form;
 require_once(HEADERF);
-
-if (!$full_perms && !$self_page)
-{
-	$ns->tablerender(LAN_ERROR, "<div style='text-align:center'>".LAN_USER_55."</div>");
-	require_once(FOOTERF);
-	exit;
-}
 
 if (isset($_POST['records']))
 {
@@ -188,6 +180,15 @@ elseif ($records > $user_list_max)
 if (isset($_POST['records']))
 {
 	$from -= $from % $records;
+}
+
+$self_page = isset($id) && $id > 0 && $id === e107::getUser()->getId();
+
+if (!$full_perms && !$self_page)
+{
+	$ns->tablerender(LAN_ERROR, "<div style='text-align:center'>".LAN_USER_55."</div>");
+	require_once(FOOTERF);
+	exit;
 }
 
 if (isset($id))
