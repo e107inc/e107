@@ -433,7 +433,7 @@ class private_message
 	 *		['receipt'] - set TRUE if read receipt required
 	 *		['uploaded'] - list of attachments (if any) - each is an array('size', 'name')
 	 *		['to_userclass'] - set TRUE if sending to a user class
-	 *		['to_array'] = array of recipients
+	 *		['to_array'] = array of recipients; with ['pm_userclass'], the members of that class to send to
 	 *		['pm_userclass'] = target user class
 	 *		['to_info'] = recipients array of array('user_id', 'user_class')
 	 *
@@ -526,7 +526,7 @@ class private_message
 			if(!empty($vars['pm_userclass']))
 			{
 				$toclass = e107::getUserClass()->getName($vars['pm_userclass']);
-				$tolist = $this->get_users_inclass($vars['pm_userclass']);
+				$tolist = isset($vars['to_array']) ? $vars['to_array'] : $this->get_users_inclass($vars['pm_userclass']);
 				$ret .= LAN_PM_38.": {$toclass}<br />";
 				$class = TRUE;
 				$info['pm_sent_del'] = 1; // keep the outbox clean and limited to 1 entry when sending to an entire class.
@@ -1043,25 +1043,44 @@ class private_message
 	 */
 	function canSendTo($uid)
 	{
-		if(empty($uid))
+		$user = e107::user($uid);
+
+		if(empty($user['user_id']))
 		{
 			return false;
 		}
 
-		if(!empty($this->pmPrefs['vip_class']))
-		{
-			if(check_class($this->pmPrefs['vip_class'],null,$uid) && !check_class($this->pmPrefs['vip_class']))
-			{
-				return false;
-			}
+		return $this->classLimitsAllow($uid);
+	}
 
+
+	/**
+	 * {@see private_message::canSendTo()} for a user id known to have an account; reads it only when a limit could refuse it.
+	 *
+	 * @param int $uid user_id of the person to send to
+	 * @return bool
+	 */
+	protected function classLimitsAllow($uid)
+	{
+		$vip = varset($this->pmPrefs['vip_class'], e_UC_NOBODY);
+
+		if(!empty($vip) && $vip != e_UC_NOBODY && !check_class($vip) && check_class($vip, null, $uid))
+		{
+			return false;
+		}
+
+		$sendTo = vartrue($this->pmPrefs['send_to_class'], e_UC_MEMBER);
+
+		if($sendTo == e_UC_MEMBER)
+		{
+			return true;
 		}
 
 		$user = e107::user($uid);
 
 		$uclass = explode(",", $user['user_class']);
 
-		if($this->pmPrefs['send_to_class'] == 'matchclass')
+		if($sendTo == 'matchclass')
 		{
 			$tmp = explode(",", USERCLASS);
 			$result = array_intersect($uclass, $tmp);
@@ -1069,7 +1088,7 @@ class private_message
 			return !empty($result);
 		}
 
-		return in_array($this->pmPrefs['send_to_class'], $uclass);
+		return in_array($sendTo, $uclass);
 
 	}
 

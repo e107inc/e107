@@ -1,0 +1,269 @@
+<?php
+
+/**
+ * Who a member may write to, as the send form's every way of naming recipients posts it: one member, several, or a class.
+ */
+class PmRecipientsCest
+{
+	const PROBE_FILE = 'e107_tests_pm_recipients_probe.php';
+	const PM = '/e107_plugins/pm/pm.php';
+	const SUBJECT = 'pm recipients';
+
+	/** LAN_PM_114, which the send form shows for a recipient the class limits forbid. */
+	const FORBIDDEN = 'You do not have access to send to this user.';
+
+	/** LAN_PM_17, which a send naming nobody who exists is refused with. */
+	const NOT_FOUND = 'User not found';
+
+	/** e_UC_MEMBER and e_UC_NOBODY, which the test process does not define. */
+	const CLASS_MEMBER = 253;
+	const CLASS_NOBODY = 255;
+
+	const CLASS_STAFF = 62;
+
+	/** @var int */
+	private $alice;
+
+	/** @var int */
+	private $bob;
+
+	/** @var int in the staff class */
+	private $carol;
+
+	public function _before(AcceptanceTester $I)
+	{
+		$I->havePluginInstalled('pm');
+		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
+
+		$I->haveUserClass(self::CLASS_STAFF, 'fixture_pm_staff');
+
+		$this->alice = $I->haveForumMember('pmrcptalice');
+		$this->bob = $I->haveForumMember('pmrcptbob');
+		$this->carol = $I->haveForumMember('pmrcptcarol', self::CLASS_MEMBER.','.self::CLASS_STAFF);
+	}
+
+	public function _after(AcceptanceTester $I)
+	{
+		$I->dropPluginInstall('pm');
+		$I->dropForumProbe();
+		$I->dropPluginProbe();
+	}
+
+	public function aMemberLimitedToOneClassCannotWriteToSomeoneOutsideIt(AcceptanceTester $I)
+	{
+		$this->reset($I, array('send_to_class' => self::CLASS_STAFF));
+
+		$this->send($I, array('pm_to' => (string) $this->bob));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(array(), $this->delivered($I));
+		$I->assertStringContainsString(self::FORBIDDEN, $page);
+	}
+
+	public function aSendToClassNeverStoredLetsAMemberWriteToAnyMember(AcceptanceTester $I)
+	{
+		$this->reset($I, array('send_to_class' => null));
+
+		$this->send($I, array('pm_to' => 'pmrcptbob'));
+
+		$I->assertSame(array($this->bob), $this->delivered($I));
+	}
+
+	public function theSendPageStillRefusesAnIdWithNoAccount(AcceptanceTester $I)
+	{
+		$this->reset($I, array());
+
+		$I->amOnPage(self::PM.'?send.999999');
+
+		$I->see(self::FORBIDDEN);
+	}
+
+	public function aMemberLimitedToOneClassMayWriteToSomeoneInIt(AcceptanceTester $I)
+	{
+		$this->reset($I, array('send_to_class' => self::CLASS_STAFF));
+
+		$this->send($I, array('pm_to' => 'pmrcptcarol'));
+
+		$I->assertSame(array($this->carol), $this->delivered($I));
+	}
+
+	public function aVipCannotBeWrittenToByAMemberOutsideTheirClass(AcceptanceTester $I)
+	{
+		$this->reset($I, array('vip_class' => self::CLASS_STAFF));
+
+		$this->send($I, array('pm_to' => (string) $this->carol));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(array(), $this->delivered($I));
+		$I->assertStringContainsString(self::FORBIDDEN, $page);
+	}
+
+	public function aSendToSeveralMembersLeavesOutThoseTheLimitForbids(AcceptanceTester $I)
+	{
+		$this->reset($I, array('send_to_class' => self::CLASS_STAFF, 'multi_class' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => 'pmrcptbob, pmrcptcarol'));
+
+		$I->assertSame(array($this->carol), $this->delivered($I));
+	}
+
+	public function aSendToSeveralMembersWhomTheLimitAllForbidsIsRefused(AcceptanceTester $I)
+	{
+		$this->reset($I, array('send_to_class' => self::CLASS_STAFF, 'multi_class' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => 'pmrcptbob, admin'));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(0, $this->stored($I));
+		$I->assertStringContainsString(self::FORBIDDEN, $page);
+	}
+
+	public function aSendToSeveralMembersNoneOfWhomExistsIsRefused(AcceptanceTester $I)
+	{
+		$this->reset($I, array('multi_class' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => 'pmrcptnobody1, pmrcptnobody2'));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(0, $this->stored($I));
+		$I->assertStringContainsString(self::NOT_FOUND, $page);
+	}
+
+	public function aSendToAClassLeavesOutTheVipsTheSenderMayNotWriteTo(AcceptanceTester $I)
+	{
+		$this->reset($I, array('vip_class' => self::CLASS_STAFF, 'multi_class' => self::CLASS_MEMBER, 'opt_userclass' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => '', 'pm_userclass' => (string) self::CLASS_MEMBER));
+
+		$delivered = $this->delivered($I);
+		$I->assertContains($this->bob, $delivered);
+		$I->assertNotContains($this->carol, $delivered);
+	}
+
+	/**
+	 * Stores these limits over the plugin's defaults, then signs alice in.
+	 *
+	 * @param AcceptanceTester $I
+	 * @param array $prefs pm preference => class id, or null to remove it
+	 * @return void
+	 */
+	private function reset(AcceptanceTester $I, array $prefs)
+	{
+		$prefs += array(
+			'send_to_class' => self::CLASS_MEMBER,
+			'vip_class' => self::CLASS_NOBODY,
+			'multi_class' => self::CLASS_NOBODY,
+			'opt_userclass' => self::CLASS_NOBODY,
+		);
+
+		$prefs['notify_class'] = self::CLASS_NOBODY;
+
+		foreach($prefs as $name => $class)
+		{
+			$I->havePluginPref('pm', $name, $class);
+		}
+
+		$I->probe('act=reset');
+		$I->loginToForum('pmrcptalice');
+	}
+
+	/**
+	 * Posts the send form as alice, with the fields the form would carry.
+	 *
+	 * @param AcceptanceTester $I
+	 * @param array $to pm_to, and pm_userclass for a class send
+	 * @return void
+	 */
+	private function send(AcceptanceTester $I, array $to)
+	{
+		$I->sendPostRequest(self::PM, $to + array(
+			'postpm'     => '1',
+			'numsent'    => '0',
+			'pm_subject' => self::SUBJECT,
+			'pm_message' => 'Hello.',
+			'e-token'    => $I->grabForumToken(self::PM.'?send'),
+		));
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @return int[] the members whose inbox holds this test's message
+	 */
+	private function delivered(AcceptanceTester $I)
+	{
+		return array_map('intval', array_filter(explode(',', $this->grabStored($I, 'DELIVERED')), 'strlen'));
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @return int rows this test's message left, outbox copies included
+	 */
+	private function stored(AcceptanceTester $I)
+	{
+		return (int) $this->grabStored($I, 'STORED');
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string $field DELIVERED or STORED
+	 * @return string
+	 */
+	private function grabStored(AcceptanceTester $I, $field)
+	{
+		if (!preg_match('/'.$field.'=([\d,]*)/', $I->probe('act=stored'), $matches))
+		{
+			throw new \RuntimeException('The probe reported no '.$field.'.');
+		}
+
+		return $matches[1];
+	}
+
+	/**
+	 * @return string
+	 */
+	private function probeSource()
+	{
+		$subject = var_export(self::SUBJECT, true);
+
+		$php = <<<'PHP'
+<?php
+// Fixture for PmRecipientsCest.
+$_E107['allow_guest'] = true;
+require_once(__DIR__.'/class2.php');
+{{E107_TEST_PROBE_GUARD}}
+header('Content-Type: text/plain');
+
+$act = isset($_GET['act']) ? $_GET['act'] : '';
+$db = e107::getDb();
+$ours = "pm_subject = '".e107::getParser()->toDB({{SUBJECT}})."'";
+
+switch($act)
+{
+	case 'reset':
+		$db->delete('private_msg', $ours);
+
+		echo "PROBE_OK reset\n";
+		break;
+
+	case 'stored':
+		$rows = $db->retrieve('private_msg', 'pm_to, pm_read_del', $ours, true);
+		$to = array();
+		foreach($rows ?: array() as $row)
+		{
+			if(!$row['pm_read_del'])
+			{
+				$to[] = $row['pm_to'];
+			}
+		}
+
+		echo "PROBE_OK DELIVERED=".implode(',', $to)." STORED=".count($rows ?: array())."\n";
+		break;
+
+	default:
+		echo "unknown action\n";
+}
+PHP;
+
+		return str_replace('{{SUBJECT}}', $subject, $php);
+	}
+}
