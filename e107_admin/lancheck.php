@@ -652,9 +652,9 @@ class lancheck
 	 */
 	public function getOnlineLanguagePacks()
 	{
-		$xml = e107::getXml();
+		$xml = e107::getXml(false);
 
-		$feed = 'https://e107.org/languagepacks.xml';
+		$query = array();
 		$version = e_VERSION;
 
 		if(!empty($version))
@@ -662,14 +662,14 @@ class lancheck
 			$tmp = explode("-", $version);
 			$ver = varset($tmp[0]); 
 
-			$feed .= "?ver=". preg_replace('/[^\d\.]/','', $ver);
+			$query['ver'] = preg_replace('/[^\d\.]/','', $ver);
 		}
 
-		e107::getDebug()->log("Language Pack Feed: ".$feed);
+		$answer = e107::getOutboundGate()->request(e107\Outbound\Endpoints::LANGUAGE_PACK_LIST, $query);
 
 		$languages = array();
 
-		if($rawData = $xml -> loadXMLfile($feed, true))
+		if($answer->body() && $rawData = $xml->parseXml($answer->body(), true))
 		{
 
 			if(empty($rawData['language']))
@@ -721,7 +721,7 @@ class lancheck
 		}
 		else
 		{
-			e107::getDebug()->log("Language Pack Feed Failed: ".$xml->getLastErrorMessage());
+			e107::getDebug()->log("Language Pack Feed Failed: ".($answer->succeeded() ? $xml->getLastErrorMessage() : ($answer->detail() ?: $answer->reason())));
 		}
 
 

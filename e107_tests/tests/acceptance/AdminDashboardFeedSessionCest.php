@@ -273,8 +273,6 @@ if($act === 'handler')
 require_once(__DIR__.'/class2.php');
 {{E107_TEST_PROBE_GUARD}}
 
-require_once(e_HANDLER.'xml_class.php');
-
 function feed_session_state()
 {
 	return (session_status() === PHP_SESSION_ACTIVE) ? 'FEED_SESSION_HELD' : 'FEED_SESSION_RELEASED';
@@ -304,9 +302,9 @@ function feed_session_versions($type)
 	));
 }
 
-class FeedSessionXml extends xmlClass
+class FeedSessionFile extends e_file
 {
-	public function getRemoteFile($address, $timeout = 10, $postData = null)
+	public function getRemoteContent($address, $options = array())
 	{
 		$answer = isset($_GET['answer']) ? $_GET['answer'] : '';
 
@@ -347,7 +345,7 @@ class FeedSessionCache extends ecache
 switch($act)
 {
 	case 'handler':
-		e107::setRegistry('core/e107/singleton/xmlClass', new FeedSessionXml());
+		e107::setRegistry('core/e107/singleton/e107\Outbound\Gate', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), new FeedSessionFile(), new e107\Outbound\Attempts(new e107\Cache\Stamp(e_TEMP.'e107_tests_feed_session_keeps_no_record/'))));
 		e107::setRegistry('core/e107/singleton/ecache', new FeedSessionCache());
 		$_GET['e-token'] = defset('e_TOKEN');
 		require_once(e_ADMIN.'boot.php');

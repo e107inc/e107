@@ -308,6 +308,11 @@ class e_marketplace
 	 */
 	public function getVersionList($type='plugin')
 	{
+		if(!e107::getOutboundGate()->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE))
+		{
+			return array();
+		}
+
 		$cache = e107::getCache();
 		$cache->setMD5('_', false);
 
@@ -484,7 +489,10 @@ abstract class e_marketplace_adapter_abstract
 	
 		// FIXME call the service, check status first, then download (if status OK), else retireve the error break and show it
 		
-		$result 	= $this->getRemoteFile($remotefile, $localfile);
+		$result 	= e107::getOutboundGate()->attempt(e107\Outbound\Endpoints::ADDON_DOWNLOAD, function() use ($remotefile, $localfile)
+		{
+			return $this->getRemoteFile($remotefile, $localfile);
+		});
 		
 		if(!$result)
 		{
@@ -600,7 +608,10 @@ class e_marketplace_adapter_wsdl extends e_marketplace_adapter_abstract
 		try
 		{
 			//libxml_disable_entity_loader(false);
-            $this->client = new SoapClient($this->serviceUrl, $options);
+			$this->client = e107::getOutboundGate()->attempt(e107\Outbound\Endpoints::ADDON_CATALOGUE, function() use ($options)
+			{
+				return new SoapClient($this->serviceUrl, $options);
+			}) ?: null;
         }
         catch (Exception $e)
         {
@@ -663,11 +674,15 @@ class e_marketplace_adapter_wsdl extends e_marketplace_adapter_abstract
 
 
 			$this->client->__setSoapHeaders(array($header));
-			if(is_array($args) && $apply)
+			$ret = e107::getOutboundGate()->attempt(e107\Outbound\Endpoints::ADDON_CATALOGUE, function() use ($method, $args, $apply)
 			{
-				$ret = call_user_func_array(array($this->client, $method), $args);
-			}
-			else $ret = $this->client->$method($args);
+				if(is_array($args) && $apply)
+				{
+					return call_user_func_array(array($this->client, $method), $args);
+				}
+
+				return $this->client->$method($args);
+			});
 			
 			$result = $ret;
 			if(isset($ret['exception']))
@@ -809,7 +824,7 @@ class e_marketplace_adapter_xmlrpc extends e_marketplace_adapter_abstract
 		// call it
 		try
 		{
-			$xmlString = $client->loadXMLfile($url,false);
+			$xmlString = e107::getOutboundGate()->requestAt(e107\Outbound\Endpoints::ADDON_CATALOGUE, $url)->body();
 			$xml = new SimpleXMLIterator($xmlString);
 			//$result = $client->loadXMLfile($url, 'advanced');
 			$result = $this->fetch($method, $xml);

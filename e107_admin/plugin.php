@@ -101,6 +101,7 @@ class plugman_adminArea extends e_admin_dispatcher
 		'installed/uninstall'	=> 'installed/list',
 		'lans/list'             => 'create/build',
 		'online/list'           => 'online/grid',
+		'online/refused'        => 'online/grid',
 	);
 
 	protected $adminMenuIcon = 'e-plugmanager-24';
@@ -1126,6 +1127,34 @@ class plugin_online_ui extends e_admin_ui
 		public function init()
 		{
 			require_once(e_HANDLER.'e_marketplace.php');
+
+			if(!e107::getOutboundGate()->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE))
+			{
+				$this->getRequest()->setAction('refused');
+			}
+		}
+
+		/**
+		 * Stands in for every page of this mode while the add-on catalogue is not permitted.
+		 *
+		 * @return string
+		 */
+		public function RefusedPage()
+		{
+			if(e107::getOutboundGate()->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE))
+			{
+				$this->redirectAction('grid');
+			}
+
+			return e107::getMessage()->addWarning(ADLAN_PRIVACY_TIER_DARK_NO_CONTACT)->render();
+		}
+
+		/**
+		 * @return string
+		 */
+		public function RefusedAjaxPage()
+		{
+			return '';
 		}
 
 		function pluginCheck($force=false)

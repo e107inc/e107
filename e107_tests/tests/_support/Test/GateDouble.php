@@ -80,6 +80,28 @@ trait GateDouble
 	}
 
 	/**
+	 * Runs $run while the xmlClass {@see \e107::getXml()} shares holds a filter, as two admin shortcodes leave it, and puts back the one it held.
+	 *
+	 * @param callable $run
+	 * @return void
+	 */
+	protected function withAFilterOnTheSharedXml($run)
+	{
+		$shared = \e107::getXml();
+		$filter = $shared->filter;
+		$shared->filter = array('folder' => false, 'administration' => false);
+
+		try
+		{
+			$run();
+		}
+		finally
+		{
+			$shared->filter = $filter;
+		}
+	}
+
+	/**
 	 * @return \xmlClass one that fails the test when it is asked to fetch
 	 */
 	protected function xmlNeverFetching()

@@ -212,6 +212,11 @@ if(!empty($_GET['iframe']))
 
 		function DownloadPage()
 		{
+			if(!e107::getOutboundGate()->permits(e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD))
+			{
+				return e107::getMessage()->addWarning(ADLAN_PRIVACY_TIER_DARK_NO_CONTACT)->render();
+			}
+
 			if(empty($_GET['e-token']))
 			{
 				e107::getMessage()->addError("Invalid Token"); // Debug - no need for translation.
@@ -234,7 +239,11 @@ if(!empty($_GET['iframe']))
 			}
 
 
-			$result = e107::getFile()->unzipGithubArchive($this->onlinePacks[$lan]['url']);
+			$url = $this->onlinePacks[$lan]['url'];
+			$result = e107::getOutboundGate()->attempt(e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD, function() use ($url)
+			{
+				return e107::getFile()->unzipGithubArchive($url);
+			});
 
 			if(!empty($result['success']))
 			{
@@ -329,9 +338,12 @@ if(!empty($_GET['iframe']))
 				</tr>";
 			}
 
-			$text .= "<tr><th colspan='5'>".defset('LANG_LAN_151','Available')."</th></tr>"; // don't translate this.
+			if(e107::getOutboundGate()->permits(e107\Outbound\Endpoints::LANGUAGE_PACK_LIST))
+			{
+				$text .= "<tr><th colspan='5'>".defset('LANG_LAN_151','Available')."</th></tr>"; // don't translate this.
 
-			$text .= $this->renderOnlineLanguagePacks();
+				$text .= $this->renderOnlineLanguagePacks();
+			}
 
 			$text .= "
 			</tr></table>";

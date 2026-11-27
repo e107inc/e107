@@ -15,6 +15,8 @@ namespace e107\Admin;
  */
 class DashboardFeedTest extends \Test\Unit
 {
+	use \Test\GateDouble;
+
 	/** Three hours and a minute, in seconds: a copy past its lifetime. */
 	const EXPIRED = 10860;
 
@@ -27,27 +29,22 @@ class DashboardFeedTest extends \Test\Unit
 	/** @var \ecache */
 	private $cache;
 
+	/** @var \e_pref the preferences the gates read the privacy tier from */
+	private $config;
+
 	protected function _before()
 	{
 		require_once(e_HANDLER.'xml_class.php');
 
-		if(!defined('ADMINFEED'))
-		{
-			define('ADMINFEED', 'https://feed.invalid/adminfeed');
-		}
-
-		if(!defined('ADDONFEED'))
-		{
-			define('ADDONFEED', 'https://feed.invalid/feed/');
-		}
-
 		$this->cache = new \ecache();
 		$this->cache->clear('Infopanel_', true);
+		$this->config = new \e_pref('e107_tests_dashboard_feed');
 	}
 
 	protected function _after()
 	{
 		$this->cache->clear('Infopanel_', true);
+		$this->removeGate();
 	}
 
 	/**
@@ -75,22 +72,31 @@ class DashboardFeedTest extends \Test\Unit
 	}
 
 	/**
-	 * @param callable $answer stands in for xmlClass::getRemoteFile()
-	 * @return \xmlClass
+	 * @param callable|\Codeception\Stub\StubMarshaler $answer stands in for the request to e107.org
+	 * @param array $addresses as {@see \e107\Outbound\Endpoints::__construct()}
+	 * @return \e107\Outbound\Gate
 	 */
-	private function xml($answer)
+	private function asking($answer, array $addresses = array())
 	{
-		return $this->construct('xmlClass', array(), array('getRemoteFile' => $answer));
+		return $this->gate($this->config, $this->construct('e_file', array(), array('getRemoteContent' => $answer)), $addresses);
+	}
+
+	/**
+	 * @return \e107\Outbound\Gate one that fails the test when it is asked for anything
+	 */
+	private function idle()
+	{
+		return $this->asking(\Codeception\Stub\Expected::never());
 	}
 
 	/**
 	 * @param string $type
-	 * @param \xmlClass|null $xml
+	 * @param \e107\Outbound\Gate|null $gate
 	 * @return DashboardFeed
 	 */
-	private function feed($type = 'core', $xml = null)
+	private function feed($type = 'core', $gate = null)
 	{
-		return new DashboardFeed($type, $this->cache, ($xml === null) ? $this->make('xmlClass') : $xml, \e107::getParser());
+		return new DashboardFeed($type, $this->cache, ($gate === null) ? $this->idle() : $gate, new \xmlClass(), \e107::getParser());
 	}
 
 	/**
@@ -136,20 +142,20 @@ class DashboardFeedTest extends \Test\Unit
 	}
 
 	/**
-	 * @param \xmlClass $xml
+	 * @param \e107\Outbound\Gate $gate
 	 * @return string
 	 */
-	private function renew($xml)
+	private function renew($gate)
 	{
-		return $this->feed('core', $xml)->renew();
+		return $this->feed('core', $gate)->renew();
 	}
 
 	/**
-	 * @return \xmlClass one whose fetch fails
+	 * @return \e107\Outbound\Gate one whose request fails
 	 */
 	private function failing()
 	{
-		return $this->xml(function ()
+		return $this->asking(function ()
 		{
 			return false;
 		});
@@ -225,12 +231,12 @@ class DashboardFeedTest extends \Test\Unit
 	{
 		$this->keep('<p>kept</p>', 60, 60);
 
-		$this->assertSame('<p>kept</p>', $this->renew($this->make('xmlClass', array('getRemoteFile' => \Codeception\Stub\Expected::never()))));
+		$this->assertSame('<p>kept</p>', $this->renew($this->idle()));
 	}
 
 	public function testAMissingCopyIsFetchedAndKept()
 	{
-		$html = $this->renew($this->xml(function ()
+		$html = $this->renew($this->asking(function ()
 		{
 			return self::rss(self::item('First'), self::item('Second'));
 		}));
@@ -241,40 +247,82 @@ class DashboardFeedTest extends \Test\Unit
 	}
 
 	/**
-	 * @return array the feed's name, then the address it is fetched from
+	 * @return array the feed's name, the address it is fetched from, then that address when e107_config.php names another
 	 */
 	public function addresses()
 	{
 		return array(
-			'core'   => array('core', 'ADMINFEED', ''),
-			'plugin' => array('plugin', 'ADDONFEED', '?limit=3&type=plugin'),
-			'theme'  => array('theme', 'ADDONFEED', '?limit=3&type=theme'),
+			'core'   => array('core', 'https://e107.org/adminfeed', 'https://feed.invalid/adminfeed'),
+			'plugin' => array('plugin', 'https://e107.org/feed/?limit=3&type=plugin', 'https://feed.invalid/feed/?limit=3&type=plugin'),
+			'theme'  => array('theme', 'https://e107.org/feed/?limit=3&type=theme', 'https://feed.invalid/feed/?limit=3&type=theme'),
 		);
 	}
 
 	/**
 	 * @dataProvider addresses
 	 * @param string $type
-	 * @param string $constant
-	 * @param string $query
+	 * @param string $address
+	 * @param string $overridden
 	 */
-	public function testEachFeedIsFetchedFromItsOwnAddress($type, $constant, $query)
+	public function testEachFeedIsFetchedFromItsOwnAddressInThreeSecondsWithoutCookies($type, $address, $overridden)
 	{
 		$asked = array();
-
-		$this->feed($type, $this->xml(function ($address) use (&$asked)
+		$answer = function ($address, $options) use (&$asked)
 		{
-			$asked[] = $address;
+			$asked[] = array($address, $options);
 
 			return false;
-		}))->renew();
+		};
+		$elsewhere = array('news-feed' => 'https://feed.invalid/adminfeed', 'plugin-feed' => 'https://feed.invalid/feed/', 'theme-feed' => 'https://feed.invalid/feed/');
 
-		$this->assertSame(array(constant($constant).$query), $asked);
+		$this->feed($type, $this->asking($answer))->renew();
+		$this->cache->clear('Infopanel_', true);
+		$this->feed($type, $this->asking($answer, $elsewhere))->renew();
+
+		$this->assertSame(array(
+			array($address, array('timeout' => 3, 'cookies' => false)),
+			array($overridden, array('timeout' => 3, 'cookies' => false)),
+		), $asked);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function feeds()
+	{
+		return array('core' => array('core'), 'plugin' => array('plugin'), 'theme' => array('theme'));
+	}
+
+	/**
+	 * @dataProvider feeds
+	 * @param string $type
+	 */
+	public function testAFeedThePrivacyTierRefusesShowsNoKeptCopyAndAsksForNone($type)
+	{
+		$now = time();
+		$this->cache->set('Infopanel_'.$type, json_encode(array('html' => '<p>kept</p>', 'fetched' => $now - self::EXPIRED, 'checked' => $now - self::EXPIRED)), true, false, true);
+		$feed = $this->feed($type);
+
+		self::assertTrue($feed->isOn());
+		self::assertStringStartsWith('<p>kept</p>', $feed->copy());
+		self::assertTrue($feed->isDue(), 'the control: on the default tier this copy is shown and its renewal is due');
+
+		$this->config->set('privacy_tier', 'dark');
+
+		self::assertFalse($feed->isOn());
+		self::assertSame('', $feed->copy());
+		self::assertFalse($feed->isDue());
+		self::assertSame('', $feed->renew());
+		self::assertSame(array(), $this->gateRecordFiles());
+
+		$this->config->set('privacy_tier', 'functional');
+
+		self::assertStringStartsWith('<p>kept</p>', $feed->copy(), 'the kept copy is left alone, and shown again once the tier is raised');
 	}
 
 	public function testAFeedOfOneItemIsShown()
 	{
-		$html = $this->renew($this->xml(function ()
+		$html = $this->renew($this->asking(function ()
 		{
 			return self::rss(self::item('Only'));
 		}));
@@ -288,7 +336,7 @@ class DashboardFeedTest extends \Test\Unit
 	 */
 	public function testAFeedOfOneUntitledItemIsShown()
 	{
-		$html = $this->renew($this->xml(function ()
+		$html = $this->renew($this->asking(function ()
 		{
 			return self::rss('<item><link>https://example.com/untitled</link><description>Untitled</description></item>');
 		}));
@@ -320,7 +368,7 @@ class DashboardFeedTest extends \Test\Unit
 	 */
 	public function testAnEmptyFieldOfANewsItemIsShownEmpty($filled, $empty)
 	{
-		$html = $this->renew($this->xml(function () use ($filled, $empty)
+		$html = $this->renew($this->asking(function () use ($filled, $empty)
 		{
 			return self::rss(str_replace($filled, $empty, self::item('Item')));
 		}));
@@ -331,7 +379,7 @@ class DashboardFeedTest extends \Test\Unit
 
 	public function testAnUntitledSecondItemIsShownAfterTheFirst()
 	{
-		$html = $this->renew($this->xml(function ()
+		$html = $this->renew($this->asking(function ()
 		{
 			return self::rss(self::item('First'), str_replace('<title>Second</title>', '<title/>', self::item('Second')));
 		}));
@@ -343,7 +391,7 @@ class DashboardFeedTest extends \Test\Unit
 
 	public function testAnEmptyFieldOfAnAddonIsShownEmpty()
 	{
-		$html = $this->feed('plugin', $this->xml(function ()
+		$html = $this->feed('plugin', $this->asking(function ()
 		{
 			$plugin = '<plugin name="Stub" version="1.0" author="-" icon="https://example.com/i.png"><description/></plugin>';
 
@@ -372,7 +420,7 @@ class DashboardFeedTest extends \Test\Unit
 	{
 		$this->keep('<p>kept</p>', self::EXPIRED, self::EXPIRED);
 
-		$this->assertSame('<p>kept</p>', $this->renew($this->xml(function ()
+		$this->assertSame('<p>kept</p>', $this->renew($this->asking(function ()
 		{
 			return self::rss();
 		})));
@@ -400,7 +448,7 @@ class DashboardFeedTest extends \Test\Unit
 
 		try
 		{
-			$this->renew($this->xml(function ()
+			$this->renew($this->asking(function ()
 			{
 				throw new \RuntimeException('died during the fetch');
 			}));
@@ -418,9 +466,9 @@ class DashboardFeedTest extends \Test\Unit
 	{
 		$this->keep('<p>kept</p>', self::EXPIRED, self::EXPIRED);
 		$meanwhile = null;
-		$idle = $this->make('xmlClass', array('getRemoteFile' => \Codeception\Stub\Expected::never()));
+		$idle = $this->idle();
 
-		$html = $this->renew($this->xml(function () use ($idle, &$meanwhile)
+		$html = $this->renew($this->asking(function () use ($idle, &$meanwhile)
 		{
 			$meanwhile = $this->feed('core', $idle)->renew();
 
@@ -452,7 +500,7 @@ class DashboardFeedTest extends \Test\Unit
 	 */
 	public function testAnAddonCopyGainsItsLinkToMoreWhenShown()
 	{
-		$xml = $this->xml(function ()
+		$xml = $this->asking(function ()
 		{
 			$plugin = '<plugin name="Stub" version="1.0" author="-" icon="https://example.com/i.png" thumbnail="https://example.com/i.png"><description>-</description></plugin>';
 
