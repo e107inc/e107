@@ -29,7 +29,6 @@ $e_userclass = new user_class();
 
 $query = explode('.', e_QUERY);
 
-$search_prefs = e107::getConfig('search')->getPref();
 
 
 
@@ -46,22 +45,13 @@ foreach(varset($pref['e_search_list'], array()) as $file)
 		continue;	
 	}
 	
-	if (is_readable(e_PLUGIN.$file."/e_search.php") && !isset($search_prefs['plug_handlers'][$file]))
-	{
-		$search_prefs['plug_handlers'][$file] = array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10);
-		$save_search = TRUE;
-	}
-	if (is_readable(e_PLUGIN.$file.'/search/search_comments.php') && !isset($search_prefs['comments_handlers'][$file]))
-	{
-		include_once(e_PLUGIN.$file.'/search/search_comments.php');
-		$search_prefs['comments_handlers'][$file] = array('id' => $comments_type_id, 'class' => '0', 'dir' => $file);
-		unset($comments_type_id);
-		$save_search = TRUE;
-	}
+	e107::getPlugin()->manage_search('refresh', $file);
 	
 	
 
 }
+
+$search_prefs = e107::getConfig('search')->getPref();
 
 
 

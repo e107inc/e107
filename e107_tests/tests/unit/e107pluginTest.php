@@ -15,6 +15,9 @@
 		/** @var e107plugin */
 		protected $ep;
 
+		/** @var array<string,mixed>|null the search preferences' handler lists before this test changed them */
+		private $searchHandlerState = null;
+
 		/** @var array<string,bool> installed state of each plugin before this test touched it */
 		private $pluginState = array();
 
@@ -146,6 +149,8 @@
 			}
 
 			$this->fixtureCommentTypes = array();
+
+			$this->restoreSearchHandlers();
 		}
 
 
@@ -685,6 +690,89 @@
 			$this->assertStringContainsString(EPL_ADLAN_71 . ' json ' . EPL_ADLAN_72 . ' 99.0.0', $rendered, $rendered);
 
 			$mes->reset();
+		}
+
+		public function testInstallingAPluginRegistersItsSearchArea()
+		{
+			$this->searchConfig()->removePref('plug_handlers/chatbox_menu')->save(false, true, false);
+
+			$this->havePluginInstalled('chatbox_menu');
+
+			$stored = $this->storedSearchPrefs();
+			$this->assertTrue(isset($stored['plug_handlers']['chatbox_menu']), 'The plugin installer left the chatbox search area unregistered');
+		}
+
+		public function testManageSearchRegistersAnAreaOnceAndAReinstallKeepsItsClass()
+		{
+			$this->searchConfig()->removePref('plug_handlers/chatbox_menu')->save(false, true, false);
+
+			e107::getPlugin()->manage_search('install', 'chatbox_menu');
+
+			$stored = $this->storedSearchPrefs();
+			$this->assertTrue(isset($stored['plug_handlers']['chatbox_menu']), 'Installing the chatbox left its search area unregistered');
+			$this->assertSame(0, (int) $stored['plug_handlers']['chatbox_menu']['class']);
+
+			$this->searchConfig()->setPref('plug_handlers/chatbox_menu', array('class' => 255) + $stored['plug_handlers']['chatbox_menu'])->save(false, true, false);
+
+			foreach(array('uninstall', 'install', 'upgrade', 'refresh') as $action)
+			{
+				e107::getPlugin()->manage_search($action, 'chatbox_menu');
+			}
+
+			$this->assertSame(255, (int) $this->storedSearchPrefs()['plug_handlers']['chatbox_menu']['class'], 'Reinstalling the chatbox reopened a search area its administrator had closed');
+		}
+
+		/**
+		 * The search configuration, its handler lists remembered first for {@see e107pluginTest::restoreSearchHandlers()}.
+		 *
+		 * @return e_pref
+		 */
+		private function searchConfig()
+		{
+			$config = e107::getConfig('search');
+
+			if($this->searchHandlerState === null)
+			{
+				$this->searchHandlerState = array_intersect_key($config->getPref(), array_flip(array('plug_handlers', 'comments_handlers')));
+			}
+
+			return $config;
+		}
+
+		/**
+		 * @return void
+		 */
+		private function restoreSearchHandlers()
+		{
+			if($this->searchHandlerState === null)
+			{
+				return;
+			}
+
+			$config = e107::getConfig('search');
+
+			foreach(array('plug_handlers', 'comments_handlers') as $key)
+			{
+				if(array_key_exists($key, $this->searchHandlerState))
+				{
+					$config->setPref($key, $this->searchHandlerState[$key]);
+				}
+				else
+				{
+					$config->removePref($key);
+				}
+			}
+
+			$config->save(false, true, false);
+			$this->searchHandlerState = null;
+		}
+
+		/**
+		 * @return array the search preferences as the database holds them
+		 */
+		private function storedSearchPrefs()
+		{
+			return e107::unserialize(e107::getDb()->retrieve('core', 'e107_value', "e107_name = 'search_prefs'"));
 		}
 
 		/**

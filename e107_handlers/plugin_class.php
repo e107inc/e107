@@ -2789,74 +2789,62 @@ class e107plugin
 	}
 
 	/**
-	 * @param $action
-	 * @param $eplug_folder
+	 * Register for Everyone each search area a plugin ships that the search prefs lack, as it is installed, upgraded or refreshed and as Admin > Search opens; an area already registered, an uninstall included, keeps its settings.
+	 *
+	 * @param 'add'|'install'|'upgrade'|'refresh'|'remove'|'uninstall' $action
+	 * @param string $eplug_folder
 	 * @return void
 	 */
 	function manage_search($action, $eplug_folder)
 	{
-		global $sysprefs;
-		$sql = e107::getDb();
-
-		$search_prefs = e107::getConfig('search')->getPref();
-
-		//	$search_prefs = $sysprefs -> getArray('search_prefs');
-		$default = file_exists(e_PLUGIN.$eplug_folder.'/e_search.php') ? TRUE : FALSE;
-		$comments = file_exists(e_PLUGIN.$eplug_folder.'/search/search_comments.php') ? TRUE : FALSE;
-		if ($action == 'add')
+		if (!in_array($action, array('add', 'install', 'upgrade', 'refresh'), true))
 		{
-			$install_default = $default ? TRUE : FALSE;
-			$install_comments = $comments ? TRUE : FALSE;
+			return;
 		}
-		else
-			if ($action == 'remove')
-			{
-				$uninstall_default = isset($search_prefs['plug_handlers'][$eplug_folder]) ? TRUE : FALSE;
-				$uninstall_comments = isset($search_prefs['comments_handlers'][$eplug_folder]) ? TRUE : FALSE;
-			}
-			else
-				if ($action == 'upgrade')
-				{
-					if (isset($search_prefs['plug_handlers'][$eplug_folder]))
-					{
-						$uninstall_default = $default ? FALSE : TRUE;
-					}
-					else
-					{
-						$install_default = $default ? TRUE : FALSE;
-					}
-					if (isset($search_prefs['comments_handlers'][$eplug_folder]))
-					{
-						$uninstall_comments = $comments ? FALSE : TRUE;
-					}
-					else
-					{
-						$install_comments = $comments ? TRUE : FALSE;
-					}
-				}
-		if (vartrue($install_default))
+
+		$config = e107::getConfig('search');
+		$areas = $this->unregisteredSearchAreas($eplug_folder, $config->getPref());
+
+		foreach ($areas as $type => $area)
 		{
-			$search_prefs['plug_handlers'][$eplug_folder] = array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10);
+			$config->setPref($type.'/'.$eplug_folder, $area);
 		}
-		else
-			if (vartrue($uninstall_default))
-			{
-				unset($search_prefs['plug_handlers'][$eplug_folder]);
-			}
-		if (vartrue($install_comments))
+
+		if ($areas)
+		{
+			$config->save(false, false, false);
+		}
+	}
+
+	/**
+	 * The registration each search area of a plugin gets while the search prefs lack it; none for a plugin without an e_search.php.
+	 *
+	 * @param string $eplug_folder
+	 * @param array $search_prefs as {@see e_pref::getPref()} returns them
+	 * @return array{plug_handlers?: array{class: int, pre_title: int, pre_title_alt: string, chars: int, results: int}, comments_handlers?: array{id: int|string, class: string, dir: string}}
+	 */
+	private function unregisteredSearchAreas($eplug_folder, $search_prefs)
+	{
+		$areas = array();
+
+		if (!is_readable(e_PLUGIN.$eplug_folder.'/e_search.php'))
+		{
+			return $areas;
+		}
+
+		if (!isset($search_prefs['plug_handlers'][$eplug_folder]))
+		{
+			$areas['plug_handlers'] = array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10);
+		}
+
+		if (is_readable(e_PLUGIN.$eplug_folder.'/search/search_comments.php') && !isset($search_prefs['comments_handlers'][$eplug_folder]))
 		{
 			$comments_type_id = '';
-			require_once(e_PLUGIN.$eplug_folder.'/search/search_comments.php');
-			$search_prefs['comments_handlers'][$eplug_folder] = array('id' => $comments_type_id, 'class' => 0, 'dir' => $eplug_folder);
+			include_once(e_PLUGIN.$eplug_folder.'/search/search_comments.php');
+			$areas['comments_handlers'] = array('id' => $comments_type_id, 'class' => '0', 'dir' => $eplug_folder);
 		}
-		else
-			if (vartrue($uninstall_comments))
-			{
-				unset($search_prefs['comments_handlers'][$eplug_folder]);
-			}
 
-	//	e107::getConfig('search')->setPref($search_prefs)->save(true,false,false);
-
+		return $areas;
 	}
 
 	/**
