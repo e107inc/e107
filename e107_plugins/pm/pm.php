@@ -587,11 +587,8 @@
 						foreach($to_array as $to)
 						{
 							if($to_info = $this->pm_getuid($to))
-							{    // Check whether sender is blocked - if so, add one to count
-								if(!e107::getDb()->update('private_msg_block', "pm_block_count=pm_block_count+1 WHERE pm_block_from = '" . USERID . "' AND pm_block_to = '" . e107::getParser()->toDB($to) . "'"))
-								{
-									$recipients[] = $to_info;
-								}
+							{
+								$recipients[] = $to_info;
 							}
 						}
 
@@ -600,7 +597,7 @@
 							return LAN_PM_17;
 						}
 
-						$sendVars['to_array'] = $this->permittedRecipients($recipients);
+						$sendVars['to_array'] = $this->permittedRecipients($this->withoutBlockers($recipients));
 					}
 					else
 					{
@@ -618,7 +615,7 @@
 							return LAN_PM_114;
 						}
 
-						if(e107::getDb()->update('private_msg_block', "pm_block_count=pm_block_count+1 WHERE pm_block_from = '" . USERID . "' AND pm_block_to = '{$to_info['user_id']}'"))
+						if(!$this->withoutBlockers(array($to_info)))
 						{
 							return LAN_PM_18 . e107::getParser()->attributeValue($to_info['user_name']);
 						}
@@ -722,6 +719,40 @@
 
 				return $msg . $this->add($sendVars);
 			}
+		}
+
+
+		/**
+		 * These recipients less those who have blocked the current user, counting each refusal against its block.
+		 *
+		 * @param array $recipients user rows, each carrying its user_id
+		 * @return array
+		 */
+		protected function withoutBlockers($recipients)
+		{
+			$db = e107::getDb();
+			$ids = array_map('intval', array_column($recipients, 'user_id'));
+			$blocks = $db->retrieve('private_msg_block', 'pm_block_to', 'pm_block_from = ' . (int) USERID, true);
+			$blockers = array_values(array_intersect($ids, array_map('intval', $blocks ? array_column($blocks, 'pm_block_to') : array())));
+
+			if(empty($blockers))
+			{
+				return $recipients;
+			}
+
+			$db->update('private_msg_block', 'pm_block_count=pm_block_count+1 WHERE pm_block_from = ' . (int) USERID . ' AND pm_block_to IN (' . implode(',', $blockers) . ')');
+
+			$kept = array();
+
+			foreach($recipients as $to_info)
+			{
+				if(!in_array((int) $to_info['user_id'], $blockers, true))
+				{
+					$kept[] = $to_info;
+				}
+			}
+
+			return $kept;
 		}
 
 
