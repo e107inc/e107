@@ -21,7 +21,7 @@ class e_urlTest extends \Codeception\Test\Unit
 	 * to take the front end down with array_keys() on null.
 	 *
 	 * Worth knowing when reaching for an acceptance test instead:
-	 * {@see e_url::routeRequest()} guards the isLegacy() call with three
+	 * {@see e_url::matchesFor()} guards the isLegacy() call with three
 	 * short-circuiting conditions, so '/index.php' never reaches it and '/'
 	 * reaches it only as the front page's address.
 	 */
@@ -250,13 +250,28 @@ class e_urlTest extends \Codeception\Test\Unit
 		self::assertSame(array('routed' => true, 'include' => APP_PATH.'/page.php', 'query' => 'foo=1', 'get' => array('foo' => '1'), 'raised' => array()), $routed);
 	}
 
-	public function testARetriedRouteHandsThePageItsOwnQueryAndTheRequestsInEQuery()
+	/**
+	 * @dataProvider callsThatRoute
+	 * @param string[] $calls
+	 */
+	public function testARetriedRouteHandsThePageItsOwnQueryAndTheRequestsInEQuery(array $calls)
 	{
 		$routed = $this->route('probe?news.2', array('news_2' => ''), array(
 			'path' => array('regex' => '^probe\/?$', 'redirect' => APP_PATH.'/page.php?from=route'),
-		));
+		), array(), $calls);
 
 		self::assertSame(array('routed' => true, 'include' => APP_PATH.'/page.php', 'query' => 'from=route&news.2', 'get' => array('news_2' => '', 'from' => 'route'), 'raised' => array()), $routed);
+	}
+
+	/**
+	 * class2.php asks {@see e_url::matchRoute()} before index.php runs the route, which must route as it would have alone.
+	 */
+	public function callsThatRoute()
+	{
+		return array(
+			'run alone'                     => array(array('run')),
+			'run once matchRoute has asked' => array(array('matchRoute', 'run')),
+		);
 	}
 
 	public function testARouteWhosePatternReadsTheQueryStringStillWins()
@@ -354,15 +369,58 @@ class e_urlTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Runs {@see e_url::run()} in a booted single-entry child, which may define the constants a route that sets its page defines.
+	 * class2.php asks which route a request takes before it counts the visit, so the answer may not route the request.
+	 */
+	public function testMatchRouteNamesTheRouteTheRetryFindsWithoutRoutingTheRequest()
+	{
+		$matched = $this->route('probe?news.2', array('news_2' => ''), array(
+			'path' => array('alias' => 'probe', 'regex' => '^{alias}\/?$', 'redirect' => APP_PATH.'/page.php?from=route', 'noOnline' => true),
+		), array(), array('matchRoute'));
+
+		self::assertSame(array(
+			'routed'  => array(
+				'plug'   => 'routeprobe',
+				'key'    => 'path',
+				'config' => array('alias' => 'probe', 'regex' => '^probe\/?$', 'redirect' => APP_PATH.'/page.php?from=route', 'noOnline' => true),
+				'file'   => APP_PATH.'/page.php',
+				'query'  => 'from=route&news.2',
+			),
+			'include' => null,
+			'query'   => null,
+			'get'     => array('news_2' => ''),
+			'raised'  => array(),
+		), $matched);
+	}
+
+	/**
+	 * The child is a main admin, who sees run()'s SEF Debug Info for a missing page; class2.php's question must print nothing.
+	 */
+	public function testMatchRouteNamesNoRouteWhosePageIsMissingAndPrintsNothing()
+	{
+		$routes = array(
+			'path' => array('regex' => '^probe\/?$', 'redirect' => '{e_PLUGIN}routeprobe/absent.php'),
+		);
+
+		$matched = $this->route('probe', array(), $routes, array(), array('matchRoute'), $printedByMatchRoute);
+		$this->route('probe', array(), $routes, array(), array('run'), $printedByRun);
+
+		self::assertSame(array('routed' => null, 'include' => null, 'query' => null, 'get' => array(), 'raised' => array()), $matched);
+		self::assertSame('', $printedByMatchRoute);
+		self::assertStringContainsString('SEF Debug Info', $printedByRun);
+	}
+
+	/**
+	 * Calls {@see e_url::run()}, or the methods named, in a booted single-entry child, which may define the constants a route that sets its page defines.
 	 *
 	 * @param string $request the address less the site's web path, as the router reads it
 	 * @param array<string, string> $get the request's own query string, as $_GET holds it
-	 * @param array<string, array<string, string>> $routes route key => regex and redirect, all of one enabled plugin
+	 * @param array<string, array<string, string|bool>> $routes route key => regex, redirect and any other key, all of one enabled plugin
 	 * @param array<string, mixed> $prefs core preferences over the defaults here, which enable that plugin and map nothing to the legacy router
-	 * @return array<string, mixed> what run() returned, the page it set, e_QUERY, $_GET afterwards and every error raised on the way
+	 * @param string[] $calls the e_url methods called in turn on one instance
+	 * @param string|null $printed set to what the calls printed
+	 * @return array<string, mixed> what the last call returned, the page set, e_QUERY, $_GET afterwards and every error raised on the way
 	 */
-	private function route($request, array $get, array $routes, array $prefs = array())
+	private function route($request, array $get, array $routes, array $prefs = array(), array $calls = array('run'), &$printed = null)
 	{
 		$prefs += array('url_config' => array(), 'url_aliases' => array(), 'e_url_alias' => array(), 'e_url_list' => array('routeprobe' => 1));
 		$marker = 'E_URL_ROUTED=';
@@ -374,12 +432,18 @@ class e_urlTest extends \Codeception\Test\Unit
 		$php .= "\$_GET = ".var_export($get, true)."; ";
 		$php .= "\$raised = array(); ";
 		$php .= "set_error_handler(function (\$severity, \$message) use (&\$raised) { \$raised[] = \$message; return true; }); ";
-		$php .= "\$routed = \$url->run(); ";
+		$php .= "ob_start(); ";
+		$php .= "foreach(".var_export($calls, true)." as \$call) { \$routed = \$url->\$call(); } ";
+		$php .= "\$printed = ob_get_clean(); ";
 		$php .= "restore_error_handler(); ";
-		$php .= "echo \"\\n".$marker."\", json_encode(array('routed' => \$routed, 'include' => \$url->getInclude(), 'query' => defined('e_QUERY') ? e_QUERY : null, 'get' => \$_GET, 'raised' => \$raised)), \"\\n\"; ";
+		$php .= "echo \"\\n".$marker."\", json_encode(array('routed' => \$routed, 'include' => \$url->getInclude(), 'query' => defined('e_QUERY') ? e_QUERY : null, 'get' => \$_GET, 'raised' => \$raised, 'printed' => \$printed)), \"\\n\"; ";
 
 		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true), $php, self::buffered());
 
-		return self::reportedAfter($output, $marker, 'the child routing '.$request);
+		$reported = self::reportedAfter($output, $marker, 'the child routing '.$request);
+		$printed = $reported['printed'];
+		unset($reported['printed']);
+
+		return $reported;
 	}
 }
