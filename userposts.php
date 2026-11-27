@@ -36,16 +36,12 @@ if (e_QUERY)
 {
   $tmp = explode('.', e_QUERY);
   $from = intval($tmp[0]);			// Always defined
-  $action = varset($tmp[1],'exit');
+  $action = isset($_POST['fsearch']) ? 'forums' : varset($tmp[1],'exit');
   if (!isset($tmp[2])) $action = 'exit';
   $id = intval(varset($tmp[2],0));
   if ($id <= 0) $action = 'exit';
   if (($id != USERID) && !check_class(varset($pref['memberlist_access'], 253))) $action = 'exit';
   unset($tmp);
-}
-if(isset($_POST['fsearch']))
-{
-	$action = 'forums';
 }
 
 if ($action == 'exit')
