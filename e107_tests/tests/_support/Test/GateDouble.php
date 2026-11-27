@@ -1,0 +1,202 @@
+<?php
+/**
+ * e107 website system
+ *
+ * Copyright (C) 2008-2026 e107 Inc (e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ *
+ */
+
+namespace Test;
+
+use e107\Cache\Stamp;
+use e107\Outbound\Attempts;
+use e107\Outbound\Endpoints;
+use e107\Outbound\Gate;
+
+/**
+ * An outbound gate over a transport that answers from the test and writes down what it was asked, with its records in a directory of their own.
+ *
+ * Keep this trait in PHP 5.6 syntax: the unit suite runs on 5.6.
+ */
+trait GateDouble
+{
+	/** @var array[] the address and the options of each request the transport was given, in order */
+	protected $gateRequests = array();
+
+	/** @var string */
+	private $gateRecords = '';
+
+	/** @var array the xmlClass the registry held before {@see GateDouble::forbidFetchingThroughXml()}, in a list of one; empty when it was not called */
+	private $gateSavedXml = array();
+
+	/**
+	 * @param mixed $body what every request returns
+	 * @param int|null $code the cURL error number the transport reports afterwards
+	 * @param string $message the error text it reports afterwards
+	 * @return \e_file
+	 */
+	protected function gateTransport($body = '', $code = null, $message = '')
+	{
+		$requests = &$this->gateRequests;
+
+		return $this->make('e_file', array(
+			'getRemoteContent' => function ($address, $options = array()) use (&$requests, $body)
+			{
+				$requests[] = array($address, $options);
+
+				return $body;
+			},
+			'getErrorCode'     => function () use ($code)
+			{
+				return $code;
+			},
+			'getErrorMessage'  => function () use ($message)
+			{
+				return $message;
+			},
+		));
+	}
+
+	/**
+	 * @return \e_file one that fails the test when a request is made through it
+	 */
+	protected function gateTransportNeverAsked()
+	{
+		return $this->make('e_file', array('getRemoteContent' => \Codeception\Stub\Expected::never()));
+	}
+
+	/**
+	 * Puts an xmlClass that fails the test when it is asked to fetch where {@see \e107::getXml()} finds it; {@see GateDouble::removeGate()} puts back what was there.
+	 *
+	 * @return void
+	 */
+	protected function forbidFetchingThroughXml()
+	{
+		$this->gateSavedXml = array(\e107::getRegistry(self::xmlRegistryId()));
+
+		\e107::setRegistry(self::xmlRegistryId(), $this->xmlNeverFetching());
+	}
+
+	/**
+	 * @return \xmlClass one that fails the test when it is asked to fetch
+	 */
+	protected function xmlNeverFetching()
+	{
+		return $this->make('xmlClass', array(
+			'loadXMLfile'   => \Codeception\Stub\Expected::never(),
+			'getRemoteFile' => \Codeception\Stub\Expected::never(),
+		));
+	}
+
+	/**
+	 * @return Attempts over the directory {@see GateDouble::removeGate()} removes
+	 */
+	protected function gateAttempts()
+	{
+		if($this->gateRecords === '')
+		{
+			$this->gateRecords = e_TEMP.'e107_tests_gate_'.uniqid('', true).'/';
+			mkdir($this->gateRecords, 0755);
+		}
+
+		return new Attempts(new Stamp($this->gateRecords));
+	}
+
+	/**
+	 * @return string[] the names of the record files written so far
+	 */
+	protected function gateRecordFiles()
+	{
+		return ($this->gateRecords === '') ? array() : array_map('basename', glob($this->gateRecords.'*.php'));
+	}
+
+	/**
+	 * @param \e_pref $config
+	 * @param \e_file $transport
+	 * @param array $addresses as {@see Endpoints::__construct()}
+	 * @return Gate
+	 */
+	protected function gate(\e_pref $config, \e_file $transport, array $addresses = array())
+	{
+		return new Gate($config, new Endpoints($addresses), $transport, $this->gateAttempts());
+	}
+
+	/**
+	 * Registers a gate over $transport, which {@see \e107::getOutboundGate()} then hands out in place of its own, reading the tier from the core preferences as they are now; {@see GateDouble::removeGate()} takes it out again.
+	 *
+	 * @param \e_file $transport
+	 * @return void
+	 */
+	protected function installGate(\e_file $transport)
+	{
+		\e107::setRegistry(self::gateRegistryId(), $this->gate(\e107::getConfig(), $transport));
+	}
+
+	/**
+	 * Runs $run on a site that stores $tier, with a gate over $transport registered; the stored preferences and e107's own gates are back afterwards.
+	 *
+	 * @param string|null $tier null for a site that stores none
+	 * @param \e_file $transport what the gate asks through
+	 * @param callable $run
+	 * @param array $prefs other core preferences to store meanwhile
+	 * @return void
+	 */
+	protected function inTier($tier, \e_file $transport, $run, array $prefs = array())
+	{
+		$restore = $this->withCorePrefs(array('privacy_tier' => $tier) + $prefs);
+
+		try
+		{
+			$this->installGate($transport);
+			$run();
+		}
+		finally
+		{
+			$restore();
+			$this->removeGate();
+		}
+	}
+
+	/**
+	 * Call it from _after(): {@see \e107::getOutboundGate()} hands out its own gates again.
+	 *
+	 * @return void
+	 */
+	protected function removeGate()
+	{
+		\e107::setRegistry(self::gateRegistryId(), null);
+
+		if($this->gateSavedXml)
+		{
+			\e107::setRegistry(self::xmlRegistryId(), $this->gateSavedXml[0]);
+			$this->gateSavedXml = array();
+		}
+
+		if($this->gateRecords !== '')
+		{
+			array_map('unlink', glob($this->gateRecords.'*.php'));
+			rmdir($this->gateRecords);
+			$this->gateRecords = '';
+		}
+
+		$this->gateRequests = array();
+	}
+
+	/**
+	 * @return string
+	 */
+	private static function gateRegistryId()
+	{
+		return 'core/e107/singleton/e107\Outbound\Gate';
+	}
+
+	/**
+	 * @return string
+	 */
+	private static function xmlRegistryId()
+	{
+		return 'core/e107/singleton/xmlClass';
+	}
+}

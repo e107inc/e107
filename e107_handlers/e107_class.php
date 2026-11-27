@@ -1964,6 +1964,36 @@ class e107
 	}
 
 	/**
+	 * The gate every request to the e107 project's own services passes: built for each call from the settings as they are then, unless a test has registered one in its place.
+	 *
+	 * @return \e107\Outbound\Gate
+	 */
+	public static function getOutboundGate()
+	{
+		$registered = self::getRegistry('core/e107/singleton/e107\Outbound\Gate');
+
+		if($registered !== null)
+		{
+			return $registered;
+		}
+
+		$addresses = array();
+
+		if(defined('ADMINFEED'))
+		{
+			$addresses[\e107\Outbound\Endpoints::NEWS_FEED] = ADMINFEED;
+		}
+
+		if(defined('ADDONFEED'))
+		{
+			$addresses[\e107\Outbound\Endpoints::PLUGIN_FEED] = ADDONFEED;
+			$addresses[\e107\Outbound\Endpoints::THEME_FEED] = ADDONFEED;
+		}
+
+		return new \e107\Outbound\Gate(self::getConfig(), new \e107\Outbound\Endpoints($addresses), self::getFile(), new \e107\Outbound\Attempts(new \e107\Cache\Stamp(e_CACHE)));
+	}
+
+	/**
 	 * Write $data to $file so that a concurrent reader gets the old file or
 	 * the new one, never a partial one.
 	 *
