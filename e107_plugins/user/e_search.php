@@ -65,6 +65,11 @@ class user_search extends e_search // include plugin-folder in the name.
 	{
 		$tp = e107::getParser();
 
+		if (!e107::getUser()->checkClass(e107::pref('core', 'memberlist_access', 253)))
+		{
+			return "0 AND ";
+		}
+
 		$qry = "user_ban = 0 AND ";
 		
 		if (vartrue($parm['time']) && is_numeric($parm['time'])) 
