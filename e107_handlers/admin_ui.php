@@ -4318,6 +4318,27 @@ class e_admin_controller_ui extends e_admin_controller
 	}
 
 	/**
+	 * The posted ids a batch or confirmed delete acts on; an id with any character outside word characters, '-', ':' and '.' is dropped, never rewritten into another id.
+	 *
+	 * @param array $ids
+	 * @return string[]
+	 */
+	protected function wellFormedIds(array $ids)
+	{
+		$wellFormed = array();
+
+		foreach($ids as $id)
+		{
+			if((is_string($id) || is_int($id)) && preg_match('/\A[\w\-:.]+\z/', (string) $id))
+			{
+				$wellFormed[] = (string) $id;
+			}
+		}
+
+		return $wellFormed;
+	}
+
+	/**
 	 * Handle posted batch options routine
 	 * @param string $batch_trigger
 	 * @return e_admin_controller_ui
@@ -4327,19 +4348,11 @@ class e_admin_controller_ui extends e_admin_controller
 		$tp = e107::getParser();
 		//$multi_name = vartrue($this->fields['checkboxes']['toggle'], 'multiselect');
 		$multi_name = $this->getFieldAttr('checkboxes', 'toggle', 'multiselect');
-		$selected = array_values($this->getPosted($multi_name, array()));
+		$selected = array_values((array) $this->getPosted($multi_name, array()));
 		$trigger = $this->batchTriggerSegments($batch_trigger);
 
-		if(!empty($selected))
-		{
-			foreach ($selected as $i => $_sel) 
-			{
-				$selected[$i] = preg_replace('/[^\w\-:.]/', '', $_sel);
-			}
-		}
-
 		$posted = count($selected);
-		$selected = array_values(array_filter($selected, array($this->getTreeModel(), 'hasNode')));
+		$selected = array_values(array_filter($this->wellFormedIds($selected), array($this->getTreeModel(), 'hasNode')));
 
 		if(count($selected) < $posted)
 		{
@@ -6505,11 +6518,7 @@ class e_admin_ui extends e_admin_controller_ui
 			else
 			{
 				// already confirmed, resurrect selected values
-				$selected = explode(',', $this->getPosted('delete_confirm_value'));
-				foreach ($selected as $i => $_sel) 
-				{
-					$selected[$i] = preg_replace('/[^\w\-:.]/', '', $_sel);
-				}
+				$selected = $this->wellFormedIds(explode(',', (string) $this->getPosted('delete_confirm_value')));
 			}
 		}
 
