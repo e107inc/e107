@@ -1732,7 +1732,7 @@ class e_library_manager
 			);
 
 			$themes[] = array(
-				'name'  => e107::getPref('admintheme'),
+				'name'  => e107::getThemeInfo('admin'),
 				'file'  => 'admin_theme_library',
 				'class' => 'admin_theme_library',
 			);
@@ -2058,7 +2058,7 @@ class e_library_manager
 	private function loadFiles($library, $types = array('js', 'css'))
 	{
 		$siteTheme = e107::getPref('sitetheme');
-		$adminTheme = e107::getPref('admintheme');
+		$adminTheme = e107::getThemeInfo('admin');
 
 		// Load integration_files.
 		if(!empty($library['post_load_integration_files']) && !$library['post_load_integration_files'] && !empty($library['integration_files']))

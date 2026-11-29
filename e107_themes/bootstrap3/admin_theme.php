@@ -20,8 +20,6 @@ if(!defined('e107_INIT'))
 define("SEP", " <span class='fa fa-angle-double-right e-breadcrumb'></span> ");
 
 
-$adminStyle = e107::pref('core', 'admincss', 'css/bootstrap-dark.min.css');
-e107::css('theme', $adminStyle);
 e107::css('theme', 'admin_style.css');
 e107::css('theme', 'ie_all.css', null, 'all', "<!--[if IE]>", "<![endif]-->");
 

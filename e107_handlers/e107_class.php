@@ -1895,26 +1895,12 @@ class e107
 	public static function getTheme($themedir='front', $clearCache=false)
 	{
 
-		if(!defined('E107_INSTALL'))
-		{
-			if($themedir === 'front')
-			{
-				$themedir= self::getPref('sitetheme');
-			}
-
-			if($themedir === 'admin')
-			{
-				$themedir = self::getPref('admintheme');
-			}
-		}
-
-		// Get the currently used theme.
 		if ($themedir === 'current')
 		{
 			// If we are in the admin area.
 			if (deftrue('e_ADMIN_AREA', false))
 			{
-				$themedir = self::getPref('admintheme');
+				$themedir = self::getThemeInfo('admin');
 			}
 			elseif(defined('PREVIEWTHEME'))
 			{
@@ -1923,6 +1909,17 @@ class e107
 			else
 			{
 				$themedir= deftrue('USERTHEME', self::getPref('sitetheme'));
+			}
+		}
+		elseif(!defined('E107_INSTALL'))
+		{
+			if($themedir === 'front')
+			{
+				$themedir= self::getPref('sitetheme');
+			}
+			elseif($themedir === 'admin')
+			{
+				$themedir = self::getThemeInfo('admin');
 			}
 		}
 
@@ -3315,10 +3312,11 @@ class e107
 	 *
 	 * @param mixed $for true (default) - auto-detect (current), admin - admin theme, front - site theme
 	 * @param string $path default empty string (return name only), 'abs' - absolute url path, 'rel' - relative server path
-	 * @return string
+	 * @return string the admin theme is the stored admintheme only when {@see e_theme::hasAdminSide()} accepts it, bootstrap3 otherwise
 	 */
 	public static function getThemeInfo($for = true, $path = '')
 	{
+		static $adminThemes = array();
 
 		if($for === true)
 		{
@@ -3327,7 +3325,15 @@ class e107
 		switch($for )
 		{
 			case 'admin':
-				$for = self::getPref('admintheme');
+				$stored = self::getPref('admintheme');
+				$stored = is_string($stored) ? $stored : '';
+
+				if(!isset($adminThemes[$stored]))
+				{
+					$adminThemes[$stored] = self::getTheme()->hasAdminSide($stored) ? $stored : 'bootstrap3';
+				}
+
+				$for = $adminThemes[$stored];
 			break;
 
 			case 'front':
@@ -3378,7 +3384,9 @@ class e107
 
 		$ADMIN_ICONS_TEMPLATE = self::getCoreTemplate('admin_icons', null, false);
 
-		if(self::getPref('admincss') === 'css/kadmin.css')
+		$kadmin = 'css/kadmin.css';
+
+		if(self::getPref('admincss') === $kadmin && self::getTheme('admin')->getAdminCss() === $kadmin)
 		{
 			$ADMIN_ICONS_TEMPLATE['ADMIN_INSTALLPLUGIN_ICON']   = "<i class='fa fa-cog fa-2x fa-fw'></i>";
 			$ADMIN_ICONS_TEMPLATE['ADMIN_UNINSTALLPLUGIN_ICON'] = "<i class='fa fa-times fa-2x fa-fw'></i>";

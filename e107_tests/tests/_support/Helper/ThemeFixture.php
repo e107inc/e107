@@ -23,8 +23,9 @@ class ThemeFixture extends AppFixture
 	 * Put a fixture theme from tests/_data into e107_themes, and drop the cached theme list so the next request finds it.
 	 *
 	 * @param string $name the fixture directory name
+	 * @param string|null $folder the theme folder to deploy it as, when not $name
 	 */
-	public function haveThemeFixture($name)
+	public function haveThemeFixture($name, $folder = null)
 	{
 		foreach (self::$files as $file)
 		{
@@ -35,7 +36,7 @@ class ThemeFixture extends AppFixture
 				continue;
 			}
 
-			$relative = 'e107_themes/'.$name.'/'.$file;
+			$relative = 'e107_themes/'.($folder === null ? $name : $folder).'/'.$file;
 			$this->app()->writeAppFile($relative, file_get_contents($source));
 			$this->written[] = $relative;
 		}
