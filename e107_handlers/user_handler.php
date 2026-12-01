@@ -1729,10 +1729,11 @@ class e_user_provider
 			if ($uid = $sql->retrieve("user", "user_id", "user_xup='" . $sql->escape($this->userId()) . "' " . $insert . " OR user_loginname='{$userdata['user_loginname']}' OR user_name='{$userdata['user_name']}'"))
 			{
 				// $this->login($redirectUrl); // auto-login
-				$result = e107::getUser()->loginProvider($this->userId());
-                $this->updateXupProfile();
-
-                if (!$result)
+				if (e107::getUser()->loginProvider($this->userId()))
+				{
+					$this->updateXupProfile($profile);
+				}
+				elseif (!$sql->count('user', '(*)', "user_xup='" . $userdata['user_xup'] . "'"))
 				{
 					e107::getMessage()->addError("User already exists but is not connected through this social login provider");
 				}
@@ -1915,66 +1916,29 @@ class e_user_provider
 	}
 
     /**
-     * Synchronize user profile fields from social login provider
+     * Synchronise the signed-in account's profile fields from the profile its provider returned
+     *
+     * @param \Hybridauth\User\Profile $profile
      */
-    private function updateXupProfile()
+    private function updateXupProfile(\Hybridauth\User\Profile $profile)
     {
-        try
-        {
-            // detect all currently connected providers
-            $connected = $this->getHybridauth()->getConnectedProviders();
-        }
-        catch (Exception $e)
-        {
-            e107::getMessage()->addError('[' . $e->getCode() . ']' . e107::getParser()->attributeValue($e->getMessage()), 'default', true);
-            $session = e107::getSession();
-            $session->set('HAuthError', true);
-            $connected = false;
-        }
-        // no active session found
-        if (!$connected) return;
-
-        // query DB
         $sql = e107::getDb();
-        $where = array();
-        $userdata = array();
 
-        foreach ($connected as $providerId)
-        {
-            try
-            {
-                $adapter = $this->getHybridauth()->getAdapter($providerId);
-                $profile = $adapter->getUserProfile();
-            }
-            catch (\Hybridauth\Exception\Exception $e)
-            {
-                continue;
-            }
+        $userdata = array(
+            'user_name'  => $sql->escape($this->vetDisplayName($profile->displayName)),
+            'user_image' => $profile->photoURL,
+            'user_email' => $profile->email,
+        );
 
-            if (!$profile->identifier) continue;
-
-            $userdata['user_name'] = $sql->escape($this->vetDisplayName($profile->displayName));
-            $userdata['user_image'] = $profile->photoURL; // avatar
-            $userdata['user_email'] = $profile->email;
-
-            $id = $providerId . '_' . $profile->identifier;
-            $where[] = "user_xup='" . $sql->escape($id) . "'";
-        }
-        // no active session found
-        if (empty($where)) return;
-
-        $where = implode(' OR ', $where);
+        $where = 'user_id=' . (int) e107::getUser()->getId();
         if ($sql->select('user', 'user_id, user_name, user_email, user_image, user_password, user_xup', $where))
         {
-
             $user = $sql->fetch();
 
             if ($userdata['user_name'] === '')
             {
                 $userdata['user_name'] = $user['user_name'];
             }
-
-            e107::getUserSession()->makeUserCookie($user);
 
             $spref = e107::pref('social');
 

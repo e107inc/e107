@@ -10,7 +10,7 @@
 /**
  * @group plugins
  *
- * The error Hybridauth raises while it builds a provider from the stored social login configuration, as the social plugin's Configure page and a social sign-in show it; Apple's error repeats the key file named in the provider's settings.
+ * The error Hybridauth raises while it builds a provider from the stored social login configuration, as the social plugin's Configure page shows it; Apple's error repeats the key file named in the provider's settings.
  */
 class socialProviderBuildErrorTest extends \Codeception\Test\Unit
 {
@@ -32,20 +32,6 @@ class socialProviderBuildErrorTest extends \Codeception\Test\Unit
 
 		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
 		$this->assertTheErrorReadsAsText($page);
-	}
-
-	public function testASignInShowsAProviderBuildErrorAsText()
-	{
-		$php = $this->brokenApple();
-		$php .= "\$method = new \\e107\\Reflection\\ReflectionMethod('e_user_provider', 'updateXupProfile'); ";
-		$php .= "\$method->invoke(new e_user_provider()); ";
-		$php .= "echo \"\\nMESSAGES:\".e107::getMessage()->render('default', true).\"\\nEND\\n\"; ";
-
-		list($output) = $this->runInBootedCli($php, self::buffered());
-		$out = implode("\n", $output);
-
-		self::assertSame(1, preg_match('/^MESSAGES:(.*)^END$/ms', $out, $match), "The sign-in step did not finish:\n".$out);
-		$this->assertTheErrorReadsAsText($match[1]);
 	}
 
 	/**

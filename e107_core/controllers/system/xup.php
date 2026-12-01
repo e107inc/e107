@@ -46,15 +46,7 @@ class core_system_xup_controller extends eController
 	
 	public function actionLogin()
 	{
-		$allow = true;
-		$session = e107::getSession();
-		if($session->get('HAuthError'))
-		{
-			$allow = false;
-			$session->set('HAuthError', null);
-		}
-		
-		if($allow && vartrue($_GET['provider']))
+		if(vartrue($_GET['provider']))
 		{
 			$provider = e107::getUserProvider($_GET['provider']);
 			$tokenless = empty($_GET['e-token']);
