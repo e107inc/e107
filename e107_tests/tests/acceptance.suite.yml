@@ -29,3 +29,4 @@ modules:
         - \Helper\Probe:
         - \Helper\MemberFixture:
         - \Helper\MediaFixture:
+        - \Helper\SocialLoginFixture:

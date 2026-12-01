@@ -2034,7 +2034,7 @@ class e_user extends e_user_model
 		if($this->isUser()) return true;
 		
 		$userlogin = new userlogin();
-		$userlogin->loginProvider($xup);
+		$loginSuccess = $userlogin->loginProvider($xup);
 
 		$userdata  = $userlogin->getUserData();
 
@@ -2044,7 +2044,12 @@ class e_user extends e_user_model
 		}
 		
 		$this->setSessionData(true)->setData($userdata);
-			
+
+		if ($loginSuccess === false)
+		{
+			return false;
+		}
+
 		e107::getEvent()->trigger('user_xup_login', $userdata);
 
 		return $this->isUser();

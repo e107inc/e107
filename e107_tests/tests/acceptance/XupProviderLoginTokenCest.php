@@ -73,8 +73,13 @@ class XupProviderLoginTokenCest
 
 		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
 
-		preg_match('#^TOKEN:(.*)$#m', $I->probe('act=setup'), $match);
-		$this->token = trim($match[1]);
+		$this->token = $I->haveSocialLogin(array(
+			self::OAUTH2_PROVIDER => array('keys' => array('id' => 'e107testsclientid', 'secret' => 'e107testsclientsecret')),
+			self::OAUTH1_PROVIDER => array('keys' => array('key' => 'e107testsconsumerkey', 'secret' => 'e107testsconsumersecret')),
+			self::OPENID_PROVIDER => array(),
+			self::DISCOVERING_OPENID_PROVIDER => array(),
+		));
+		$I->probe('act=setup');
 
 		$I->stopFollowingRedirects();
 	}
@@ -83,6 +88,7 @@ class XupProviderLoginTokenCest
 	{
 		$I->startFollowingRedirects();
 		$I->probe('act=teardown');
+		$I->dropSocialLogin();
 		$I->dropPluginProbe();
 	}
 
@@ -268,8 +274,7 @@ class XupProviderLoginTokenCest
 		$I->wantTo('show the error of a failed OpenID sign-in as text');
 
 		$this->clearStore($I);
-		preg_match('#^SITEURL:(.*)$#m', $I->probe('act=siteurl'), $match);
-		$siteUrl = trim($match[1]);
+		$siteUrl = $I->grabSiteUrl();
 		$identifier = $siteUrl.'<b>e107tests-identifier</b>';
 		$I->amOnPage(self::ROUTE.'&provider='.self::DISCOVERING_OPENID_PROVIDER.'&'.http_build_query(array(
 			'openid.ns'           => 'http://specs.openid.net/auth/2.0',
@@ -282,8 +287,7 @@ class XupProviderLoginTokenCest
 			'openid.sig'          => 'e107tests',
 		)));
 
-		preg_match('#^ALERTS:(.*)$#m', $I->probe('act=alerts'), $alerts);
-		$shown = isset($alerts[1]) ? $alerts[1] : '';
+		$shown = $I->grabQueuedMessages();
 		$I->assertNotFalse(strpos($shown, 'e107tests-identifier'), 'The sign-in has to fail with an error that names the identifier');
 		$I->assertFalse(strpos($shown, '<b>e107tests-identifier</b>'), 'The identifier must reach the page as text');
 	}
@@ -296,11 +300,11 @@ class XupProviderLoginTokenCest
 		$I->wantTo('show why a social sign-up was refused as markup');
 
 		$I->probe('act=signout');
+		$I->haveProviderConnected(self::OPENID_PROVIDER, 'e107tests_newcomer', 'e107tests newcomer');
 		$I->probe('act=newcomer');
 		$I->amOnPage(self::ROUTE.'&provider='.self::OPENID_PROVIDER);
 
-		preg_match('#^ALERTS:(.*)$#m', $I->probe('act=alerts'), $alerts);
-		$shown = isset($alerts[1]) ? $alerts[1] : '';
+		$shown = $I->grabQueuedMessages();
 		$I->assertNotFalse(strpos($shown, '[5]'), 'The sign-up has to be refused by e107');
 		$I->assertNotFalse(strpos($shown, 'SQL Insert Error'), 'The reason has to be shown');
 		$I->assertFalse(strpos($shown, '&lt;'), "None of e107's own markup may reach the page as text: ".$shown);
@@ -317,7 +321,7 @@ class XupProviderLoginTokenCest
 	private function reconnectOpenId(AcceptanceTester $I)
 	{
 		$I->probe('act=signout');
-		$I->probe('act=connect');
+		$I->haveProviderConnected(self::OPENID_PROVIDER, self::OPENID_LOGINNAME, self::OPENID_USER);
 	}
 
 	/**
@@ -350,9 +354,9 @@ class XupProviderLoginTokenCest
 		$I->deleteHeader('Sec-Fetch-Site');
 		$I->deleteHeader('Sec-Fetch-Dest');
 
-		preg_match('#^USER:(.*)$#m', $I->probe('act=whoami'), $match);
+		$member = $I->grabSignedInMember();
 
-		return isset($match[1]) ? trim($match[1]) : '';
+		return $member['name'];
 	}
 
 	/**
@@ -396,7 +400,6 @@ class XupProviderLoginTokenCest
 	private function probeSource()
 	{
 		$provider = self::OPENID_PROVIDER;
-		$identifier = self::OPENID_LOGINNAME;
 		$username = self::OPENID_USER;
 		$loginname = self::OPENID_LOGINNAME;
 		$xup = self::OPENID_PROVIDER.'_'.self::OPENID_LOGINNAME;
@@ -408,27 +411,12 @@ require_once(__DIR__.'/class2.php');
 
 header('Content-Type: text/plain');
 
-require_once(e_PLUGIN.'social/includes/social_login_config.php');
-
 \$act = isset(\$_GET['act']) ? \$_GET['act'] : '';
 \$key = isset(\$_GET['key']) ? \$_GET['key'] : '';
-\$manager = new social_login_config(e107::getConfig('core'));
 
 switch(\$act)
 {
 	case 'setup':
-		\$manager->setProviderConfig('Facebook', array(
-			'enabled' => 1,
-			'keys' => array('id' => 'e107testsclientid', 'secret' => 'e107testsclientsecret'),
-		));
-		\$manager->setProviderConfig('Twitter', array(
-			'enabled' => 1,
-			'keys' => array('key' => 'e107testsconsumerkey', 'secret' => 'e107testsconsumersecret'),
-		));
-		\$manager->setProviderConfig('Steam', array('enabled' => 1));
-		\$manager->setProviderConfig('StackExchangeOpenID', array('enabled' => 1));
-		\$manager->saveConfig();
-		\$manager->setFlag(social_login_config::ENABLE_BIT_GLOBAL, true);
 		e107::getDb()->delete('user', "user_loginname='$loginname'");
 		e107::getDb()->insert('user', array(
 			'user_name' => '$username',
@@ -442,25 +430,11 @@ switch(\$act)
 			'user_xup' => '$xup',
 		));
 		echo "PROBE_OK setup\\n";
-		echo 'TOKEN:'.defset('e_TOKEN')."\\n";
 		break;
 
 	case 'signout':
 		e107::getUser()->logout();
 		echo "PROBE_OK signout\\n";
-		break;
-
-	case 'connect':
-		\$profile = new Hybridauth\\User\\Profile();
-		\$profile->identifier = '$identifier';
-		\$profile->displayName = '$username';
-		\$_SESSION['HYBRIDAUTH::STORAGE'][strtolower('$provider.user')] = \$profile;
-		echo "PROBE_OK connect\\n";
-		break;
-
-	case 'whoami':
-		echo "PROBE_OK whoami\\n";
-		echo 'USER:'.(e107::getUser()->isUser() ? e107::getUser()->getName() : '')."\\n";
 		break;
 
 	case 'clear':
@@ -486,37 +460,16 @@ switch(\$act)
 		echo 'VALUE:'.(is_scalar(\$held) ? \$held : 'held')."\\n";
 		break;
 
-	case 'siteurl':
-		echo "PROBE_OK siteurl\\n";
-		echo 'SITEURL:'.SITEURL."\\n";
-		break;
-
-	case 'alerts':
-		echo "PROBE_OK alerts\\n";
-		echo 'ALERTS:'.str_replace(array("\\r", "\\n"), ' ', e107::getMessage()->render('default', true))."\\n";
-		break;
-
 	case 'newcomer':
-		\$profile = new Hybridauth\\User\\Profile();
-		\$profile->identifier = 'e107tests_newcomer';
-		\$profile->displayName = 'e107tests newcomer';
-		\$_SESSION['HYBRIDAUTH::STORAGE'][strtolower('$provider.user')] = \$profile;
 		e107::getDb()->gen('DROP TRIGGER IF EXISTS e107tests_refuse_newcomer');
 		e107::getDb()->gen("CREATE TRIGGER e107tests_refuse_newcomer BEFORE INSERT ON `".MPREFIX."user` FOR EACH ROW BEGIN IF NEW.user_xup = '{$provider}_e107tests_newcomer' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'e107tests refuses this sign-up'; END IF; END");
 		echo "PROBE_OK newcomer\\n";
 		break;
 
 	case 'teardown':
-		\$manager->setFlag(social_login_config::ENABLE_BIT_GLOBAL, false);
-		\$manager->forgetProvider('Facebook');
-		\$manager->forgetProvider('Twitter');
-		\$manager->forgetProvider('Steam');
-		\$manager->saveConfig();
-		e107::getUser()->logout();
 		e107::getDb()->delete('user', "user_loginname='$loginname'");
 		e107::getDb()->gen('DROP TRIGGER IF EXISTS e107tests_refuse_newcomer');
 		e107::getDb()->delete('user', "user_xup='{$provider}_e107tests_newcomer'");
-		unset(\$_SESSION['HYBRIDAUTH::STORAGE']);
 		echo "PROBE_OK teardown\\n";
 		break;
 }

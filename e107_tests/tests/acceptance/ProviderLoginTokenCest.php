@@ -54,8 +54,9 @@ class ProviderLoginTokenCest
 
 		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
 
-		preg_match('#^TOKEN:(.*)$#m', $I->probe('act=setup'), $match);
-		$this->token = trim($match[1]);
+		$this->token = $I->haveSocialLogin(array(self::PROVIDER => array(
+			'keys' => array('id' => 'e107testsclientid', 'secret' => 'e107testsclientsecret'),
+		)));
 
 		$I->stopFollowingRedirects();
 	}
@@ -63,7 +64,7 @@ class ProviderLoginTokenCest
 	public function _after(AcceptanceTester $I)
 	{
 		$I->startFollowingRedirects();
-		$I->probe('act=teardown');
+		$I->dropSocialLogin();
 		$I->dropPluginProbe();
 	}
 
@@ -123,24 +124,10 @@ require_once(__DIR__.'/class2.php');
 
 header('Content-Type: text/plain');
 
-require_once(e_PLUGIN.'social/includes/social_login_config.php');
-
 $act = isset($_GET['act']) ? $_GET['act'] : '';
-$manager = new social_login_config(e107::getConfig('core'));
 
 switch($act)
 {
-	case 'setup':
-		$manager->setProviderConfig('Facebook', array(
-			'enabled' => 1,
-			'keys' => array('id' => 'e107testsclientid', 'secret' => 'e107testsclientsecret'),
-		));
-		$manager->saveConfig();
-		$manager->setFlag(social_login_config::ENABLE_BIT_GLOBAL, true);
-		echo "PROBE_OK setup\n";
-		echo 'TOKEN:'.defset('e_TOKEN')."\n";
-		break;
-
 	case 'state':
 		$state = '';
 		$store = isset($_SESSION['HYBRIDAUTH::STORAGE']) ? $_SESSION['HYBRIDAUTH::STORAGE'] : array();
@@ -150,14 +137,6 @@ switch($act)
 		}
 		echo "PROBE_OK state\n";
 		echo 'STATE:'.$state."\n";
-		break;
-
-	case 'teardown':
-		$manager->setFlag(social_login_config::ENABLE_BIT_GLOBAL, false);
-		$manager->forgetProvider('Facebook');
-		$manager->saveConfig();
-		unset($_SESSION['HYBRIDAUTH::STORAGE']);
-		echo "PROBE_OK teardown\n";
 		break;
 }
 PHP;

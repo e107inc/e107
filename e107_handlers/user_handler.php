@@ -1809,10 +1809,11 @@ class e_user_provider
 			if ($uid)
 			{
 				// $this->login($redirectUrl); // auto-login
-				$result = e107::getUser()->loginProvider($this->userId());
-                $this->updateXupProfile();
-
-                if (!$result)
+				if (e107::getUser()->loginProvider($this->userId()))
+				{
+					$this->updateXupProfile($profile);
+				}
+				elseif (!$sql->createQueryBuilder()->select('user_id')->from('user')->where('user_xup', $userdata['user_xup'])->fetchOne())
 				{
 					e107::getMessage()->addError("User already exists but is not connected through this social login provider");
 				}
@@ -1995,57 +1996,24 @@ class e_user_provider
 	}
 
     /**
-     * Synchronize user profile fields from social login provider
+     * Synchronise the signed-in account's profile fields from the profile its provider returned
+     *
+     * @param \Hybridauth\User\Profile $profile
      */
-    private function updateXupProfile()
+    private function updateXupProfile(\Hybridauth\User\Profile $profile)
     {
-        try
-        {
-            // detect all currently connected providers
-            $connected = $this->getHybridauth()->getConnectedProviders();
-        }
-        catch (Exception $e)
-        {
-            e107::getMessage()->addError('[' . $e->getCode() . ']' . e107::getParser()->attributeValue($e->getMessage()), 'default', true);
-            $session = e107::getSession();
-            $session->set('HAuthError', true);
-            $connected = false;
-        }
-        // no active session found
-        if (!$connected) return;
-
-        // query DB
         $sql = e107::getDb();
-        $xupIds = array();
-        $userdata = array();
 
-        foreach ($connected as $providerId)
-        {
-            try
-            {
-                $adapter = $this->getHybridauth()->getAdapter($providerId);
-                $profile = $adapter->getUserProfile();
-            }
-            catch (\Hybridauth\Exception\Exception $e)
-            {
-                continue;
-            }
-
-            if (!$profile->identifier) continue;
-
-            $userdata['user_name'] = $this->vetDisplayName($profile->displayName);
-            $userdata['user_image'] = $profile->photoURL; // avatar
-            $userdata['user_email'] = $profile->email;
-
-            $xupIds[] = $providerId . '_' . $profile->identifier;
-        }
-        // no active session found
-        if (empty($xupIds)) return;
+        $userdata = array(
+            'user_name'  => $this->vetDisplayName($profile->displayName),
+            'user_image' => $profile->photoURL,
+            'user_email' => $profile->email,
+        );
 
         $user = $sql->createQueryBuilder()
             ->select('user_id', 'user_name', 'user_email', 'user_image', 'user_password', 'user_xup')
             ->from('user')
-            ->whereIn('user_xup', $xupIds)
+            ->where('user_id', e107::getUser()->getId())
             ->fetchRow();
         if ($user)
         {
@@ -2053,9 +2021,6 @@ class e_user_provider
             {
                 $userdata['user_name'] = $user['user_name'];
             }
-
-            e107::getUserSession()->makeUserCookie($user);
-
             $spref = e107::pref('social');
 
             // Update display name or avatar image if they have changed.
