@@ -52,7 +52,7 @@ class HybridauthOpenIDTest extends \Codeception\Test\Unit
 
 		if(self::$authority === false)
 		{
-			$this->markTestSkipped('Nothing serves ' . APP_PATH . ' over HTTP and PHP\'s own server could not be started here.');
+			$this->markTestSkipped('PHP\'s own server could not be started over ' . APP_PATH . ' here.');
 		}
 	}
 
