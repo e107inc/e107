@@ -23,6 +23,7 @@ class StaleLanguagePackCest
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->haveFetchMetadata();
 		$I->restoreSitePrefs();
 	}
 
@@ -47,6 +48,7 @@ class StaleLanguagePackCest
 			$this->seePageStanding($I, $page);
 		}
 
+		$I->haveFetchMetadata('none');
 		$I->amOnPage('/e107_admin/prefs.php?[debug=basic]');
 		$I->seeInSource('phrase(s) missing from');
 
