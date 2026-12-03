@@ -508,6 +508,7 @@ $publicServed = $public->checkSrc();
 $copy = $public->sendImage();
 $publicCached = is_file($copy);
 e107::getDb()->createQueryBuilder()->update('core_media')->set('media_userclass', (string) e_UC_MEMBER)->where('media_url', '{e_IMAGE}logo.png')->execute();
+(new \e107\Media\RestrictedMedia(e107::getCache(), e107::getDb()))->forget();
 $before = glob(e_CACHE_IMAGE.'*');
 $gated = $thumbnail();
 $gatedServed = $gated->checkSrc();
