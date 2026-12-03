@@ -2,10 +2,10 @@
 namespace Test;
 
 /**
- * Something that serves the prepared tree over plain HTTP, for a test whose fixture has to be fetched the way a real server is.
+ * PHP's built-in server over the prepared tree, for a test whose fixture has to be fetched the way a real server is.
  *
- * Apache on 127.0.0.1 serves the tree where it is the tree under test. Where it is not, as in the harness's sandboxes,
- * PHP's built-in server is started over APP_PATH once per process and shared by every test that asks.
+ * It is started over APP_PATH once per process and shared by every test that asks. Apache on 127.0.0.1 is never asked:
+ * under the sandbox runner it serves the worktree, outside the sandbox the test writes its fixture into.
  *
  * Keep this class in PHP 5.6 syntax: the unit suite runs on 5.6.
  */
@@ -18,18 +18,13 @@ final class FixtureServer
 	private static $server;
 
 	/**
-	 * Where the caller's fixture is served, starting PHP's own server when Apache is not serving this tree.
+	 * Where the caller's fixture is served, starting PHP's own server on the first call.
 	 *
-	 * @param callable $answers given an authority (host, with a port when it is not the default), whether the caller's fixture is what answers there
-	 * @return string|false the authority, or false when nothing serves the tree and none could be started
+	 * @param callable $answers given an authority (host and port), whether the caller's fixture is what answers there
+	 * @return string|false the authority, host and port, or false when the server could not be started
 	 */
 	public static function authority(callable $answers)
 	{
-		if(call_user_func($answers, '127.0.0.1'))
-		{
-			return '127.0.0.1';
-		}
-
 		if(self::$builtIn === null)
 		{
 			self::$builtIn = self::startBuiltInServer($answers);

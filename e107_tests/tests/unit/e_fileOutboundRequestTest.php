@@ -117,10 +117,7 @@ class e_fileOutboundRequestTest extends \Test\Unit
 	}
 
 	/**
-	 * Find something that serves the prepared tree over HTTP, once per process, through {@see \Test\FixtureServer}.
-	 *
-	 * Only the harness's Apache speaks TLS, by the host the suite's URL names,
-	 * whose certificate is the CA bundle.
+	 * Start PHP's own server over the prepared tree through {@see \Test\FixtureServer}, and find the harness's HTTPS vhost for the TLS cases, once per process.
 	 *
 	 * @return void
 	 */
