@@ -55,10 +55,7 @@ e107::loadAdminIcons(); // Needs to be loaded before infopanel AND in boot.php
 
 $e_sub_cat = 'main';
 
-if (varset($pref['adminstyle'])=='cascade' || varset($pref['adminstyle'])=='beginner') // Deprecated Admin-include. 
-{
-    $pref['adminstyle'] = 'infopanel'; 
-}
+$pref['adminstyle'] = themeHandler::getAdminStyle(varset($pref['adminstyle']));
 
 if(in_array($pref['adminstyle'], array('infopanel', 'flexpanel')))
 {
@@ -95,7 +92,6 @@ e107::getDebug()->logTime('(Start Admin Checks)');
 e107::getDebug()->logTime('(After Admin Checks)');
 $mes = e107::getMessage();
 
-if (!isset($pref['adminstyle'])) $pref['adminstyle'] = 'infopanel';		// Shouldn't be needed - but just in case
 
 
 
