@@ -1,11 +1,12 @@
 <?php
 
 /**
- * Which themes the Theme Manager offers as the admin theme, and what the admin area renders with when the stored admin theme, skin or dashboard style cannot be used.
+ * Which themes the Theme Manager offers as the admin theme, what the admin area renders with when the stored admin theme, skin or dashboard style cannot be used, and which admin template files the admin theme overrides core's with.
  *
  * @see e_theme::hasAdminSide()
  * @see e_theme::getAdminCss()
  * @see themeHandler::getAdminStyle()
+ * @see e107::coreTemplatePath()
  */
 class AdminThemeSelectionCest
 {
@@ -45,6 +46,21 @@ class AdminThemeSelectionCest
 
 	/** The start of TPVLAN_REFUSED_NOT_AN_ADMIN_THEME. */
 	const REFUSED = 'The admin theme was not changed';
+
+	/** Prints ADMIN_REPAIRPLUGIN_ICON for each installed plugin. */
+	const PLUGIN_PAGE = '/e107_admin/plugin.php';
+
+	/** ADMIN_REPAIRPLUGIN_ICON from core's admin_icons_template.php. */
+	const CORE_ICON = "<i class='admin-ui-option fa fa-wrench fa-2x fa-fw'></i>";
+
+	const FOLDER_FILES = 'admintemplates_folder';
+
+	const ROOT_FILES = 'admintemplates_root';
+
+	const DEFINE_FILES = 'admintemplates_define';
+
+	/** A front-end page that builds a form and prints ADMIN_REPAIRPLUGIN_ICON. */
+	const ICON_PROBE = 'e107_tests_admin_icon_probe.php';
 
 	public function _before(AcceptanceTester $I)
 	{
@@ -177,8 +193,7 @@ class AdminThemeSelectionCest
 
 	public function aDeclaredAdminSkinOfAThemeWithoutAdminThemePhpIsTheOneLoaded(AcceptanceTester $I)
 	{
-		$I->haveThemeFixture(self::CLASS_FIXTURE);
-		$I->haveSitePrefUntilAfter('admintheme', self::CLASS_FIXTURE);
+		$this->haveAdminThemeFixture($I);
 		$I->haveSitePrefUntilAfter('admincss', 'css/second-admin.css');
 
 		$I->amOnPage(self::ADMIN_PAGE);
@@ -192,8 +207,7 @@ class AdminThemeSelectionCest
 
 	public function everyAdminSkinTheThemeDeclaresIsOfferedWithOrWithoutAThumbnail(AcceptanceTester $I)
 	{
-		$I->haveThemeFixture(self::CLASS_FIXTURE);
-		$I->haveSitePrefUntilAfter('admintheme', self::CLASS_FIXTURE);
+		$this->haveAdminThemeFixture($I);
 
 		$I->amOnPage(self::SKIN_TAB);
 
@@ -206,19 +220,18 @@ class AdminThemeSelectionCest
 		$I->haveThemeFixture(self::CLASS_FIXTURE);
 		$I->haveSitePrefUntilAfter('admincss', 'css/kadmin.css');
 
-		$I->amOnPage('/e107_admin/plugin.php');
+		$I->amOnPage(self::PLUGIN_PAGE);
 		$I->seeInSource(self::KADMIN_ICON);
 
 		$I->haveSitePrefUntilAfter('admintheme', self::CLASS_FIXTURE);
 
-		$I->amOnPage('/e107_admin/plugin.php');
+		$I->amOnPage(self::PLUGIN_PAGE);
 		$I->dontSeeInSource(self::KADMIN_ICON);
 	}
 
 	public function anotherThemesAdminSkinFallsBackToTheAdminThemesFirstOne(AcceptanceTester $I)
 	{
-		$I->haveThemeFixture(self::CLASS_FIXTURE);
-		$I->haveSitePrefUntilAfter('admintheme', self::CLASS_FIXTURE);
+		$this->haveAdminThemeFixture($I);
 		$I->haveSitePrefUntilAfter('admincss', 'css/modern-dark.css');
 
 		$I->amOnPage(self::ADMIN_PAGE);
@@ -226,6 +239,72 @@ class AdminThemeSelectionCest
 		$I->seeInSource('e107_themes/'.self::CLASS_FIXTURE.'/css/first-admin.css');
 		$I->dontSeeInSource('css/modern-dark.css');
 		$this->seeStored($I, 'admincss', 'css/modern-dark.css');
+	}
+
+	public function theAdminThemesTemplatesFolderOverridesTheAdminChrome(AcceptanceTester $I)
+	{
+		$this->haveAdminThemeFixture($I, self::FOLDER_FILES);
+
+		$I->amOnPage(self::ADMIN_PAGE);
+
+		$I->seeElement('#admintemplates-folder-header');
+		$I->seeElement('#admintemplates-folder-footer');
+		$I->seeElement('#admintemplates-folder-modal');
+		$I->dontSeeElement('img.admin-logo');
+	}
+
+	public function theAdminThemesTemplatesFolderOverridesTheIconsItNames(AcceptanceTester $I)
+	{
+		$this->haveAdminThemeFixture($I, self::FOLDER_FILES);
+
+		$I->amOnPage(self::PLUGIN_PAGE);
+
+		$I->seeInSource("<i class='admintemplates-folder-icon'></i>");
+		$I->dontSeeInSource(self::CORE_ICON);
+	}
+
+	public function anIconsFileThatDefinesTheConstantsItselfIsNotDefinedOver(AcceptanceTester $I)
+	{
+		$this->haveAdminThemeFixture($I, self::DEFINE_FILES);
+
+		$I->amOnPage(self::PLUGIN_PAGE.'?[debug=basic.notice+]');
+
+		$I->seeInSource("<i class='admintemplates-define-icon'></i>");
+		$I->dontSeeInSource('already defined');
+	}
+
+	public function theAdminThemesRootFilesNeverReachTheAdminArea(AcceptanceTester $I)
+	{
+		$this->haveAdminThemeFixture($I, self::ROOT_FILES);
+
+		$I->amOnPage(self::ADMIN_PAGE);
+
+		$I->seeElement('img.admin-logo');
+		$I->dontSeeElement('#admintemplates-root-header');
+
+		$I->amOnPage(self::PLUGIN_PAGE);
+
+		$I->seeInSource(self::CORE_ICON);
+		$I->dontSeeInSource('admintemplates-root-icon');
+	}
+
+	public function theSiteThemesAdminTemplatesAreNeverRead(AcceptanceTester $I)
+	{
+		$this->deployClassFixture($I, self::FOLDER_FILES);
+		$I->haveSiteTheme(self::CLASS_FIXTURE);
+		$I->haveProbe(self::ICON_PROBE, $this->iconProbeSource());
+
+		$I->amOnPage(self::ADMIN_PAGE);
+
+		$I->seeElement('img.admin-logo');
+		$I->dontSeeElement('#admintemplates-folder-header');
+
+		$I->amOnPage(self::PLUGIN_PAGE);
+
+		$I->seeInSource(self::CORE_ICON);
+		$I->dontSeeInSource('admintemplates-folder-icon');
+
+		$I->assertSame(self::CORE_ICON, $I->grabProbe(), 'a front-end form has to define the admin icons from the admin theme');
 	}
 
 	public function aThemeWithOnlyAGlobalTablestyleRendersTheAdminArea(AcceptanceTester $I)
@@ -274,6 +353,50 @@ class AdminThemeSelectionCest
 
 		$I->see(self::REFUSED);
 		$this->seeStored($I, 'admintheme', 'bootstrap3');
+	}
+
+	/**
+	 * Deploy CLASS_FIXTURE and make it the admin theme.
+	 *
+	 * @param AcceptanceTester $I
+	 * @param string|null $templates see {@see AdminThemeSelectionCest::deployClassFixture()}
+	 */
+	private function haveAdminThemeFixture(AcceptanceTester $I, $templates = null)
+	{
+		$this->deployClassFixture($I, $templates);
+		$I->haveSitePrefUntilAfter('admintheme', self::CLASS_FIXTURE);
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string|null $templates a fixture directory whose template files go into CLASS_FIXTURE as well
+	 */
+	private function deployClassFixture(AcceptanceTester $I, $templates = null)
+	{
+		$I->haveThemeFixture(self::CLASS_FIXTURE);
+
+		if($templates !== null)
+		{
+			$I->haveThemeFixture($templates, self::CLASS_FIXTURE);
+		}
+	}
+
+	/**
+	 * @return string
+	 */
+	private function iconProbeSource()
+	{
+		return <<<'PHP'
+<?php
+$_E107['allow_guest'] = true;
+require_once(__DIR__.'/class2.php');
+{{E107_TEST_PROBE_GUARD}}
+header('Content-Type: text/plain');
+
+e107::getForm();
+
+echo ADMIN_REPAIRPLUGIN_ICON;
+PHP;
 	}
 
 	/**

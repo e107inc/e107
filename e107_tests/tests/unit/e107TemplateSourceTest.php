@@ -9,7 +9,7 @@
  */
 
 /**
- * Covers the template source capture in e107::_getTemplate().
+ * Covers which file e107::getCoreTemplate() reads, and the template source capture in e107::_getTemplate().
  *
  * One physical template file can back several registry paths: the override
  * ('/ext') and non-override flavours resolve to the same core file whenever
@@ -132,6 +132,36 @@ class e107TemplateSourceTest extends \Test\Unit
 		$this->assertSame(array('start' => '<div>'), e107::getCoreTemplate($id, 'extended'));
 	}
 
+	public function testAdminOverrideReadsTheAdminThemesTemplatesFolder()
+	{
+		$id = $this->uniqueTemplateId();
+		$this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+		$this->writeTemplate($this->keyedTemplate($id, 'admin theme'), e107::getThemeInfo('admin', 'rel').'templates/'.$id.'_template.php');
+
+		$this->assertSame('admin theme', e107::getCoreTemplate($id, 'k', 'admin'));
+	}
+
+	public function testAdminOverrideLeavesTheAdminThemesRootFileClosed()
+	{
+		$id = $this->uniqueTemplateId();
+		$core = $this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+		$this->writeTemplate($this->keyedTemplate($id, 'admin theme root'), e107::getThemeInfo('admin', 'rel').$id.'_template.php');
+
+		$this->assertSame($core, e107::coreTemplatePath($id, 'admin'));
+		$this->assertSame('core', e107::getCoreTemplate($id, 'k', 'admin'));
+	}
+
+	public function testAdminOverrideKeepsARegistrySlotApartFromTheCurrentTheme()
+	{
+		$id = $this->uniqueTemplateId();
+		$this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+		$this->writeTemplate($this->keyedTemplate($id, 'current theme root'), e107::getThemeInfo(true, 'rel').$id.'_template.php');
+
+		$this->assertSame('current theme root', e107::getCoreTemplate($id, 'k'),
+			'the current theme has to fill its slot first, or the assertion below is vacuous');
+		$this->assertSame('core', e107::getCoreTemplate($id, 'k', 'admin'));
+	}
+
 	public function testV1ScStyleReachesScStyle()
 	{
 		$id = $this->uniqueTemplateId();
@@ -236,6 +266,16 @@ class e107TemplateSourceTest extends \Test\Unit
 	protected function uniqueTemplateId()
 	{
 		return 'tpsrc'.mt_rand(100000, 999999);
+	}
+
+	/**
+	 * @param string $id
+	 * @param string $value what the template's 'k' key holds
+	 * @return string the source of a v2 template file
+	 */
+	protected function keyedTemplate($id, $value)
+	{
+		return "<?php\n\$".strtoupper($id)."_TEMPLATE = array('k' => '".$value."');\n";
 	}
 
 	/**
