@@ -1219,6 +1219,8 @@ class xmlClass
 	/**
 	 * Import an e107 XML file into site preferences and DB tables
 	 *
+	 * A file that carries preferences also clears the router cache, so imported URL profiles reach the front end.
+	 *
 	 * @param string $file - e107 XML file path
 	 * @param string $mode[optional] - add|replace
 	 * @param boolean $noLogs [optional] tells pref handler to disable admin logs when true (install issues)
@@ -1273,6 +1275,8 @@ class xmlClass
 					 	->save(FALSE,TRUE);
 				}
 			}
+
+			eRouter::clearCache();
 		}
 
 
