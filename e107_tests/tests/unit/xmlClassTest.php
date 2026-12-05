@@ -389,4 +389,46 @@
 			$this->assertNotSame('', $message,
 				'An unreported reason still has to read as a sentence.');
 		}
+
+		/** The router cache goes as soon as the preferences are saved, so a table row that throws afterwards cannot leave imported URL profiles unrouted. */
+		public function testE107ImportClearsTheRouterCacheBeforeATableRowCanThrow()
+		{
+			$pref = 'e107_tests_import_router_cache';
+			$file = tempnam(sys_get_temp_dir(), 'xml');
+			file_put_contents($file, '<?xml version="1.0" encoding="utf-8"?>
+<e107Export version="2.0" timestamp="0">
+	<prefs>
+		<core name="'.$pref.'">1</core>
+	</prefs>
+	<database>
+		<dbTable name="not-a-table">
+			<item>
+				<field name="id">1</field>
+			</item>
+		</dbTable>
+	</database>
+</e107Export>');
+
+			e107::getUrl()->router()->buildGlobalConfig();
+			$this->assertTrue(is_readable(e_CACHE_URL.'config.php'));
+
+			$thrown = null;
+
+			try
+			{
+				(new xmlClass())->e107Import($file, 'replace', true);
+			}
+			catch(InvalidArgumentException $e)
+			{
+				$thrown = $e;
+			}
+			finally
+			{
+				unlink($file);
+				e107::getConfig()->remove($pref)->save(false, true, false);
+			}
+
+			$this->assertNotNull($thrown);
+			$this->assertFalse(is_readable(e_CACHE_URL.'config.php'));
+		}
 	}

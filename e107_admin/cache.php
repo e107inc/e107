@@ -95,6 +95,7 @@ if (isset($_POST['trigger_empty_cache']))
 			e107::getCache()->clearAll('browser');
 			e107::getCache()->clearAll('js');
 			e107::getCache()->clearAll('css');
+			eRouter::clearCache();
 			e107::getLog()->flushMessages(CACLAN_26);
 			$triggerName = 'default';
 		break;
