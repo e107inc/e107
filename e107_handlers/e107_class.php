@@ -5370,38 +5370,9 @@ class e107
 		}
 
 
-		if($type === "_POST" || ($type === "_SERVER" && ($key === "QUERY_STRING")))
+		if($type === "_POST" && ($base64 === false))
 		{
-			if($type === "_POST" && ($base64 === false))
-			{
-				$input = preg_replace("/(\[code\])(.*?)(\[\/code\])/is","",$input);
-			}
-
-			$regex = "/(base64_decode|chr|php_uname|fwrite|fopen|fputs|passthru|popen|proc_open|shell_exec|exec|proc_nice|proc_terminate|proc_get_status|proc_close|pfsockopen|apache_child_terminate|posix_kill|posix_mkfifo|posix_setpgid|posix_setsid|posix_setuid|phpinfo) *?\((.*) ?\;?/i";
-			if(preg_match($regex,$input))
-			{
-				self::die_http_400();
-			}
-
-			// Check for XSS JS
-			$regex = "/(document\.location|document\.write|document\.cookie)/i";
-			if(preg_match($regex,$input))
-			{
-				self::die_http_400();
-			}
-
-
-			// Suspicious HTML.
-			if(strpos($input, '<body/onload')!==false)
-			{
-				self::die_http_400();
-			}
-
-			if(preg_match("/system\((.*);.*\)/i",$input))
-			{
-				self::die_http_400();
-			}
-
+			$input = preg_replace("/(\[code\])(.*?)(\[\/code\])/is","",$input);
 		}
 
 		if($type === '_GET') // Basic XSS check.
