@@ -467,7 +467,7 @@ class banlist_ui extends e_admin_ui
 
 			// Now do the import options
 			$text .= "
-				<form enctype='multipart/form-data' method='post' action='" . e_SELF . "?transfer' id='ban_import_form' >
+				<form enctype='multipart/form-data' method='post' action='" . e_SELF . "?mode=main&amp;action=transfer' id='ban_import_form' >
 					<fieldset id='core-banlist-transfer-import'>
 						<legend>" . BANLAN_41 . "</legend>
 						<table class='table adminlist'>
