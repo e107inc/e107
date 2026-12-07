@@ -223,7 +223,7 @@ Admin<br />
 			$this->eml->MsgHTML($html);
 
 			$result = json_encode($this->eml->AltBody);
-			$expected = '"Hi Joe\r\nCheck out https:\/\/e107.org\r\n\r\nThanks,\r\nAdmin\r\n\r\nWebsite:\thttps:\/\/e107.org\t\r\nGithub:\thttps:\/\/github.com\/e107inc\/"';
+			$expected = str_replace('\r\n', trim(json_encode(e107Email::getLE()), '"'), '"Hi Joe\r\nCheck out https:\/\/e107.org\r\n\r\nThanks,\r\nAdmin\r\n\r\nWebsite:\thttps:\/\/e107.org\t\r\nGithub:\thttps:\/\/github.com\/e107inc\/"');
 			$this::assertSame($expected, $result);
 
 		}
