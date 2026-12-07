@@ -228,6 +228,7 @@ class e_formTest extends \Test\Unit
 	{
 		$this->removePages();
 		$this->restoreParserState($this->foundParserState);
+		$this->dropMemberRows();
 	}
 
 
@@ -563,6 +564,14 @@ class e_formTest extends \Test\Unit
 				self::assertStringContainsString("<option value='1'>" . \Helper\AdminLogin::ADMIN_USER . "</option>", $list);
 
 			}
+
+	public function testUserlistShowsANameThatNamesAConstantAsTheName()
+	{
+		$id = $this->haveMemberNamed('e_ROOT', 'e107tests_form_constant_name');
+
+		self::assertStringContainsString("<option value='".$id."'>e_ROOT</option>", $this->_frm->userlist('name'));
+		self::assertStringContainsString("<option value='".$id."'>e_ROOT</option>", $this->_frm->userlist('name', null, array('group' => 'class')));
+	}
 			public function testProgressBar()
 			{
 				$tests = array(
@@ -763,6 +772,9 @@ class e_formTest extends \Test\Unit
 			$result = $this->_frm->option($v,$k);
 			self::assertSame($expected, $result);
 		}
+
+		self::assertSame("<option value='1'>".LAN_YES."</option>", $this->_frm->option('LAN_YES', 1));
+		self::assertSame("<option value='1'>LAN_YES</option>", $this->_frm->option('LAN_YES', 1, false, array('dataLabels' => true)));
 	}
 
 	public function testOption_multi()

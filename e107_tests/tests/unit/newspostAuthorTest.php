@@ -88,6 +88,15 @@ class newspostAuthorTest extends \Test\Unit
 		self::assertStringContainsString("selected='selected'>".self::storedNameAsText().'</option>', $page);
 	}
 
+	public function testTheAuthorChoiceListsAMemberNamedAfterAConstantByTheirName()
+	{
+		$id = $this->haveMemberNamed('e_ROOT', 'e107tests_news_author_constant');
+
+		$page = $this->page('action=edit&id='.$this->newsId, '');
+
+		self::assertStringContainsString("<option value='".$id."#e_ROOT'>e_ROOT</option>", $page);
+	}
+
 	public function testTheFormOfAnAdministratorWhoMayNotChangeTheAuthorPrintsAStoredNameAsText()
 	{
 		$php = "e107::getConfig()->set('news_editauthor', ".e_UC_MAINADMIN."); ";

@@ -2032,6 +2032,8 @@ class e_form
 			$userName = $tp->attributeValue($userName);
 		});
 
+		$options['dataLabels'] = true;
+
 		return $this->select($name,$opt,$val,$options, varset($options['default'],null));
 
 	}
@@ -3535,6 +3537,7 @@ class e_form
 	 *      'useValues'		=> (bool)   when true uses array values as the key.
 	 *      'optDisabled'	=> (array)  list of $option_array keys whose options should be disabled. eg. array('key_1', 'key_2');
 	 *                                  A 'disabled' key is not this: it lands on the select element itself and disables the whole control.
+	 *      'dataLabels'	=> (bool)   when true no label in $option_array is read as the name of a constant: for labels that are data, such as member names.
 	 * ]
 	 * @param bool|string   $defaultBlank [optional] set to TRUE if the first entry should be blank, or to a string to use it for the blank description.
 	 * @return string       HTML text for display
@@ -3815,7 +3818,7 @@ var_dump($select_options);*/
 	 * @param $option_title
 	 * @param $value
 	 * @param bool $selected
-	 * @param string $options (eg. disabled=1)
+	 * @param string|array $options (eg. disabled=1); 'dataLabels' as {@see e_form::select()} takes it
 	 * @return string
 	 */
 	public function option($option_title, $value, $selected = false, $options = '')
@@ -3830,12 +3833,13 @@ var_dump($select_options);*/
 			$value = '';
 		}
 
+		$dataLabel = !empty($options['dataLabels']);
 		$options = $this->format_options('option', '', $options);
 		$options['selected'] = $selected; //comes as separate argument just for convenience
 
 		$ltitle = is_string($option_title) ? strtolower($option_title) : $option_title;
 
-		$label = ($ltitle === 'true' || $ltitle === 'false') ? $option_title : $this->storedTextAsHtml(defset($option_title, $option_title));
+		$label = ($ltitle === 'true' || $ltitle === 'false') ? $option_title : $this->storedTextAsHtml($dataLabel ? $option_title : defset($option_title, $option_title));
 
 		return "<option" . $this->attributes(['value' => $value]) . $this->get_attributes($options) . '>'
 			. $label .

@@ -10285,9 +10285,11 @@ class e_admin_form_ui extends e_form
 			{
 				$text .= "\t".$this->optgroup_open($optdiz[$type].defset($val['title'], $val['title']), varset($disabled))."\n";
 
+				$optionParms = ($val['type'] === 'user') ? array('dataLabels' => true) : '';
+
 				foreach($option as $okey=>$oval)
 				{
-					$text .= $this->option($oval, $okey, $selected == $okey)."\n";
+					$text .= $this->option($oval, $okey, $selected == $okey, $optionParms)."\n";
 				}
 				$text .= "\t".$this->optgroup_close()."\n";
 			}
