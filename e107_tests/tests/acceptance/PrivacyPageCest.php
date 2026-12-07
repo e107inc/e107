@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Settings > Privacy as an administrator uses it: what is saved on the page decides what the next dashboard asks e107.org for, the page's list of requests says so, and a save that brings no token stores nothing.
+ * Settings > Privacy as an administrator uses it: what is saved on the page decides what the next dashboard asks e107.org for, the page's list of requests says so, a save that brings no token stores nothing, and the page tests the connection to e107.org when asked to and when a save turns contact on, on a stack where no request can leave.
  */
 class PrivacyPageCest extends \Test\PrivacyJourney
 {
@@ -15,6 +15,23 @@ class PrivacyPageCest extends \Test\PrivacyJourney
 
 	/** The label the page's list gives the plugin news feed. */
 	const PLUGIN_FEED = 'Plugin news feed';
+
+	/** The form Test Now is in, and what a request made by hand has to post to stand in for it. */
+	const TEST_FORM = '#privacy-connectivity-test';
+	const TEST_NOW = 'etrigger_test';
+
+	/** Where the page says how the newest request to e107.org went, and what it says while there is none. */
+	const LAST_ATTEMPT = '#privacy-connectivity tbody tr:nth-child(2) td:nth-child(2)';
+	const NONE_RECORDED = 'None recorded';
+
+	/** What the page says of a test of the connection. */
+	const CONFIRMED = 'Connection to e107.org confirmed.';
+	const TEST_FAILED = 'The test request to e107.org failed.';
+	const BLOCKED = 'Outbound requests to e107.org are blocked by your host. Your selection is saved, but nothing will reach e107.org until connectivity is restored.';
+	const DARK_REFUSAL = "This site's privacy tier is Dark, so e107 does not contact e107.org or the e107 project's download sites.";
+
+	/** Why a request fails on this stack, where no name outside it can be looked up. */
+	const UNRESOLVED = "The address's name could not be looked up, or the address leads somewhere e107 does not fetch from, such as a private network.";
 
 	public function darkSetOnThePageStopsTheNextDashboardAskingForAnything(AcceptanceTester $I)
 	{
@@ -91,6 +108,91 @@ class PrivacyPageCest extends \Test\PrivacyJourney
 		$this->seeTheTierIs($I, 'functional');
 
 		$I->sendPostRequest(self::SETTINGS, $save + array('e-token' => $I->grabFreshAdminToken(self::SETTINGS)));
+		$this->seeTheTierIs($I, 'dark');
+	}
+
+	public function testNowAsksE107OrgForTheUpdateCheckAndSaysWhyItFailed(AcceptanceTester $I)
+	{
+		$I->expectOutboundRequest('e107.org');
+		$this->startAs($I, null, 0);
+
+		$I->amOnPage(self::SETTINGS);
+		$I->see(self::NONE_RECORDED, self::LAST_ATTEMPT);
+		$I->submitForm(self::TEST_FORM, array(), self::TEST_NOW);
+
+		$I->see(self::TEST_FAILED.' '.self::UNRESOLVED);
+		$I->dontSee(self::CONFIRMED);
+		$I->see('Core update check', self::LAST_ATTEMPT);
+		$I->see('Failed '.self::UNRESOLVED, self::LAST_ATTEMPT);
+		$I->assertSame(array('outbound_update_check.php'), $I->grabProbeJson('act=attempts'));
+	}
+
+	public function testNowWithoutATokenIsRefusedAndRecordsNothing(AcceptanceTester $I)
+	{
+		$this->startAs($I, null, 0);
+
+		$I->sendPostRequest(self::SETTINGS, array(self::TEST_NOW => 'test'));
+		$I->seeInSource('Unauthorized access!');
+		$I->assertSame(array(), $I->grabProbeJson('act=attempts'));
+
+		$I->amOnPage(self::SETTINGS);
+		$I->see(self::NONE_RECORDED, self::LAST_ATTEMPT);
+	}
+
+	public function inDarkTestNowIsNotOfferedAndARequestMadeByHandIsRefused(AcceptanceTester $I)
+	{
+		$this->startAs($I, 'dark', 0);
+
+		$I->amOnPage(self::SETTINGS);
+		$I->see(self::NONE_RECORDED, self::LAST_ATTEMPT);
+		$I->dontSeeElement(self::TEST_FORM);
+		$I->dontSeeElement('[name='.self::TEST_NOW.']');
+		$I->dontSee(self::DARK_REFUSAL);
+
+		$I->sendPostRequest(self::SETTINGS, array(self::TEST_NOW => 'test', 'e-token' => $I->grabFreshAdminToken(self::SETTINGS)));
+
+		$I->see(self::DARK_REFUSAL);
+		$I->dontSee(self::CONFIRMED);
+		$I->dontSee(self::TEST_FAILED);
+		$I->see(self::NONE_RECORDED, self::LAST_ATTEMPT);
+		$I->assertSame(array(), $I->grabProbeJson('act=attempts'));
+	}
+
+	public function functionalSavedOverDarkSaysE107OrgIsOutOfReachAndStaysSaved(AcceptanceTester $I)
+	{
+		$I->expectOutboundRequest('e107.org');
+		$this->startAs($I, 'dark', 0);
+
+		$this->save($I, array('privacy_tier' => 'functional'));
+
+		$I->see(self::BLOCKED.' '.self::UNRESOLVED);
+		$I->dontSee(self::CONFIRMED);
+		$I->see('Core update check', self::LAST_ATTEMPT);
+		$I->see('Failed '.self::UNRESOLVED, self::LAST_ATTEMPT);
+		$I->seeElement(self::TEST_FORM);
+		$I->assertSame(array('outbound_update_check.php'), $I->grabProbeJson('act=attempts'));
+		$this->seeTheTierIs($I, 'functional');
+	}
+
+	public function aSaveThatLeavesTheTierOrSavesDarkTestsNothing(AcceptanceTester $I)
+	{
+		$this->startAs($I, 'functional', 0);
+
+		$this->save($I, array('privacy_tier' => 'functional', 'privacy_plugin_feed' => '0'));
+
+		$I->dontSee(self::BLOCKED);
+		$I->dontSee(self::CONFIRMED);
+		$I->see(self::NONE_RECORDED, self::LAST_ATTEMPT);
+
+		$states = $this->listedStates($I);
+		$I->assertSame(self::SWITCHED_OFF, $states[self::PLUGIN_FEED], 'the save has to have stored what it posted for the test to say anything');
+
+		$this->save($I, array('privacy_tier' => 'dark'));
+
+		$I->dontSee(self::BLOCKED);
+		$I->dontSee(self::CONFIRMED);
+		$I->see(self::NONE_RECORDED, self::LAST_ATTEMPT);
+		$I->assertSame(array(), $I->grabProbeJson('act=attempts'));
 		$this->seeTheTierIs($I, 'dark');
 	}
 
