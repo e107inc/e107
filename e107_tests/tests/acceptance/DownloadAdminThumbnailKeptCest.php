@@ -33,21 +33,13 @@ class DownloadAdminThumbnailKeptCest
 	 */
 	private function haveADownloadWithAThumbnail(AcceptanceTester $I)
 	{
-		$category = $I->haveInDatabase('e107_download_category', array(
-			'download_category_name' => 'Thumbnail kept category', 'download_category_description' => 'fixture',
-			'download_category_icon' => '', 'download_category_parent' => 0, 'download_category_class' => 0,
-			'download_category_order' => 1, 'download_category_sef' => 'thumbnail-kept-category-'.uniqid(),
-		));
+		$category = $I->haveInDatabase('e107_download_category', \Test\Rows::downloadCategory(array(
+			'download_category_name' => 'Thumbnail kept category', 'download_category_sef' => 'thumbnail-kept-category-'.uniqid(),
+		)));
 
-		return $I->haveInDatabase('e107_download', array(
-			'download_name' => 'Thumbnail kept '.uniqid(), 'download_url' => 'fixture.txt',
-			'download_sef' => 'thumbnail-kept-'.uniqid(), 'download_author' => 'fixture',
-			'download_author_email' => 'fixture@example.com', 'download_author_website' => '',
-			'download_description' => 'fixture', 'download_keywords' => '', 'download_filesize' => 12,
-			'download_requested' => 0, 'download_category' => $category, 'download_active' => 1,
-			'download_datestamp' => time() - 3600, 'download_thumb' => self::THUMB, 'download_image' => '',
-			'download_comment' => 0, 'download_class' => 0, 'download_mirror' => '', 'download_mirror_type' => 0,
-			'download_visible' => 0,
-		));
+		return $I->haveInDatabase('e107_download', \Test\Rows::download(array(
+			'download_name' => 'Thumbnail kept '.uniqid(), 'download_sef' => 'thumbnail-kept-'.uniqid(), 'download_category' => $category,
+			'download_thumb' => self::THUMB,
+		)));
 	}
 }
