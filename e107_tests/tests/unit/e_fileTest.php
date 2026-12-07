@@ -1037,4 +1037,14 @@ class e_fileTest extends \Codeception\Test\Unit
 		self::assertSame(0, $status, implode("\n", $output));
 		self::assertSame(array('true false'), $output, 'rmtree() removed the tree and OPcache no longer holds the script it deleted');
 	}
+
+	public function testRmtreeRemovesAnEntryNamedZero()
+	{
+		$root = $this->makeScratchDir('rmtree');
+		$this->writeScratchFile($root.'tree/0', 'zero');
+		$this->writeScratchFile($root.'tree/a.txt', 'a');
+
+		self::assertTrue($this->fl->rmtree($root.'tree'));
+		self::assertFalse(file_exists($root.'tree'));
+	}
 }

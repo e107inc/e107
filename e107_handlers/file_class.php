@@ -2209,7 +2209,7 @@ class e_file
 			}
 			if($handle = opendir($dir))
 			{
-				while($obj = readdir($handle))
+				while(false !== ($obj = readdir($handle)))
 				{
 					if($obj != '.' && $obj != '..')
 					{
