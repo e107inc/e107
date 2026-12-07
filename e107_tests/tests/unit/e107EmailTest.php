@@ -118,6 +118,25 @@
 			$this::assertStringNotContainsString('{MEDIA1}', $this->eml->Body);
 		}
 
+		public function testPreviewThemeShortcodeNamesTheSiteTheme()
+		{
+			$siteTheme = e107::getPref('sitetheme');
+			$this::assertNotEmpty($siteTheme);
+
+			$eml = array(
+					'subject' 		=> "[THEME SHORTCODE EXAMPLE]",
+					'sender_email'	=> "noreply@test.com",
+					'sender_name'	=> "Test Person",
+					'html'			=> true,
+					'template'		=> ['subject'=>'{SUBJECT}', 'header'=>'<html lang="en"><body><img src="{THEME}images/logo.png" alt="" />', 'body'=>'<div>{BODY}</div>', 'footer'=>'</body></html>'],
+					'body'			=> "This is the body text",
+				);
+
+			$result = $this->eml->preview($eml);
+
+			$this::assertStringContainsString('src="'.e_THEME_ABS.$siteTheme.'/images/logo.png"', $result);
+		}
+
 
 		/**
 		 * Test using an email template from e107_plugins/_blank/templates/_blank_template.php
