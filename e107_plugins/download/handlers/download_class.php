@@ -529,17 +529,7 @@ class download
 			$highlight_search = TRUE;
 		}
 
-		$visitor = \e107\Userclass\Membership::current();
-
-		$qb = e107::getDb()->createQueryBuilder();
-		$dlrow = $qb->select('d.*', 'dc.*')->from('download', 'd')
-			->leftJoin('download_category', 'dc', $qb->expr()->compareColumns('d.download_category', 'dc.download_category_id'))
-			->where('d.download_id', (int) $this->qry['id'])
-			->where('d.download_active', '>', 0)
-			->where($visitor->predicate('d.download_visible'))
-			->where($visitor->predicate('dc.download_category_class'))
-			->setMaxResults(1)
-			->fetchRow();
+		$dlrow = $this->fetchVisibleRow($this->qry['id']);
 
 		if(!$dlrow)
 		{
@@ -597,7 +587,7 @@ class download
 
 		if(empty($count))
 		{
-			return $ns->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", 'download-view', true);
+			return $this->renderNoRecords('download-view');
 		}
 
 		$sc->breadcrumb();
@@ -1100,12 +1090,7 @@ class download
 	//	global $dlmirrorfile, $dlmirror;
 
 
-		$qb = $sql->createQueryBuilder();
-		$dlrow = $qb->select('d.*', 'dc.*')->from('download', 'd')
-			->leftJoin('download_category', 'dc', $qb->expr()->compareColumns('d.download_category', 'dc.download_category_id'))
-			->where('d.download_id', (int) $this->qry['id'])
-			->setMaxResults(1)
-			->fetchRow();
+		$dlrow = $this->fetchVisibleRow($this->qry['id']);
 
 		if($dlrow)
 		{
@@ -1167,7 +1152,42 @@ class download
 		
 		}
 
+		return $this->renderNoRecords('download-mirror');
+	}
 
+
+	/**
+	 * The download with this id joined to its category, or an empty array when it is inactive or the visitor may not see it or its category.
+	 *
+	 * @param int $id
+	 * @return array
+	 */
+	private function fetchVisibleRow($id)
+	{
+		$visitor = \e107\Userclass\Membership::current();
+
+		$qb = e107::getDb()->createQueryBuilder();
+
+		return $qb->select('d.*', 'dc.*')->from('download', 'd')
+			->leftJoin('download_category', 'dc', $qb->expr()->compareColumns('d.download_category', 'dc.download_category_id'))
+			->where('d.download_id', (int) $id)
+			->where('d.download_active', '>', 0)
+			->where($visitor->predicate('d.download_visible'))
+			->where($visitor->predicate('dc.download_category_class'))
+			->setMaxResults(1)
+			->fetchRow();
+	}
+
+
+	/**
+	 * The box a page renders in place of a download that does not exist or that the visitor may not see.
+	 *
+	 * @param string $id the tablerender id of the page
+	 * @return string
+	 */
+	private function renderNoRecords($id)
+	{
+		return e107::getRender()->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", $id, true);
 	}
 
 
