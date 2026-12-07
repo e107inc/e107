@@ -41,26 +41,43 @@ class pollCommentCountTest extends \Codeception\Test\Unit
 	{
 		foreach(array('4', '4', '4gallery') as $type)
 		{
-			$this->comments[] = e107::getDb()->insert('comments', array(
-				'comment_pid'          => 0,
-				'comment_item_id'      => self::POLL_ID,
-				'comment_subject'      => 'Subject',
-				'comment_author_id'    => 1,
-				'comment_author_name'  => 'fixture',
-				'comment_author_email' => '',
-				'comment_datestamp'    => time(),
-				'comment_comment'      => 'Text',
-				'comment_blocked'      => 0,
-				'comment_ip'           => '127.0.0.1',
-				'comment_type'         => $type,
-				'comment_lock'         => 0,
-				'comment_share'        => 0,
-			));
+			$this->addComment($type, 0);
 		}
 
-		$poll = new poll();
-		$text = $poll->render_poll($this->pollRow(array('poll_id' => self::POLL_ID)), 'menu', 'oldpolls', true);
+		$this->assertStringContainsString(LAN_COMMENTS.': 2</a>', $this->renderPoll());
+	}
 
-		$this->assertStringContainsString(LAN_COMMENTS.': 2</a>', $text);
+	/**
+	 * Deleting a comment from the comments page blocks it (1), and a comment held for approval is pending (2).
+	 *
+	 * @see https://github.com/e107inc/e107/issues/6768
+	 */
+	public function testAPollCountsOnlyApprovedComments()
+	{
+		foreach(array(0, 1, 2) as $blocked)
+		{
+			$this->addComment('4', $blocked);
+		}
+
+		$this->assertStringContainsString(LAN_COMMENTS.': 1</a>', $this->renderPoll());
+	}
+
+	private function addComment($type, $blocked)
+	{
+		$this->comments[] = e107::getDb()->insert('comments', \Test\Rows::comment(array(
+			'comment_item_id' => self::POLL_ID,
+			'comment_type'    => $type,
+			'comment_blocked' => $blocked,
+		)));
+	}
+
+	/**
+	 * @return string the fixture poll's results, comment count included
+	 */
+	private function renderPoll()
+	{
+		$poll = new poll();
+
+		return $poll->render_poll($this->pollRow(array('poll_id' => self::POLL_ID)), 'menu', 'oldpolls', true);
 	}
 }
