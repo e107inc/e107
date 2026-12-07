@@ -1165,6 +1165,19 @@ class system_tools
 	}
 
 	/**
+	 * SHOW TABLE STATUS rows for the tables under the connection's prefix, matched as {@see e_db::tables()} matches them; another install whose prefix begins with this one's is matched too.
+	 *
+	 * @param e_db $sql
+	 * @return array[]
+	 */
+	private function ownTableStatus($sql)
+	{
+		$sql->execute('SHOW TABLE STATUS LIKE :prefix', array('prefix' => addcslashes($sql->mySQLPrefix, '\\%_').'%'));
+
+		return $sql->rows();
+	}
+
+	/**
 	 * The character set each table should carry, as db_verify settles it for this server, keyed by physical table name; a table db_verify does not know, and the `lan_` copy of one it does, take the base table's answer or utf8mb4.
 	 *
 	 * @param string[] $tables physical table names
@@ -1217,8 +1230,7 @@ class system_tools
 		$sql 	= e107::getDb();
 		$tp = e107::getParser();
 		
-		$sql->execute('SHOW TABLE STATUS WHERE Name LIKE :prefix', array('prefix' => $config['mySQLprefix'].'%'));
-		$rows = $sql->rows();
+		$rows = $this->ownTableStatus($sql);
 
 		try
 		{
@@ -1338,10 +1350,7 @@ class system_tools
 	//	}
 		
 	
-		$schemaParams = array('schema' => $dbtable, 'prefix' => $config['mySQLprefix'].'%');
-
-		$sql->execute('SHOW TABLE STATUS WHERE Name LIKE :prefix', array('prefix' => $config['mySQLprefix'].'%'));
-		$tables = array_column($sql->rows(), 'Name');
+		$tables = array_column($this->ownTableStatus($sql), 'Name');
 
 		try
 		{
@@ -1360,11 +1369,11 @@ class system_tools
 
 		$columns = array();
 
-		if($sql->execute("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = :schema AND TABLE_NAME LIKE :prefix AND COLLATION_NAME != 'utf8mb4_general_ci' AND (data_type LIKE '%char%' OR data_type LIKE '%text%') ORDER BY TABLE_NAME, ORDINAL_POSITION", $schemaParams))
+		if($sql->execute("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = :schema AND COLLATION_NAME != 'utf8mb4_general_ci' AND (data_type LIKE '%char%' OR data_type LIKE '%text%') ORDER BY TABLE_NAME, ORDINAL_POSITION", array('schema' => $dbtable)))
 		{
 			while($row = $sql->fetch())
 			{
-				if(!in_array($row['TABLE_NAME'], $this->_utf8_exclude))
+				if(in_array($row['TABLE_NAME'], $tables, true) && !in_array($row['TABLE_NAME'], $this->_utf8_exclude))
 				{
 					$columns[$row['TABLE_NAME']][] = $row['COLUMN_NAME'];
 				}
@@ -1431,12 +1440,11 @@ class system_tools
 		// Convert Table Fields to utf8
 		$sql2 = e107::getDb('sql2');
 		
-		$sql->execute('SHOW TABLE STATUS WHERE Collation != "utf8mb4_general_ci" ');
-		while ($row = $sql->fetch())
+		foreach($this->ownTableStatus($sql) as $row)
 		{
    			$table = $row['Name'];
    			
-			if(in_array($row['Name'], $this->_utf8_exclude))
+			if($row['Collation'] === null || $row['Collation'] === 'utf8mb4_general_ci' || in_array($row['Name'], $this->_utf8_exclude))
 			{
 				continue;
 			}

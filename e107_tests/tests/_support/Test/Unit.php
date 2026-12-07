@@ -44,6 +44,9 @@ class Unit extends \Codeception\Test\Unit
 	/** The names a Turkish locale goes by, for {@see Unit::withLocale()}. */
 	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
 
+	/** The constants an admin page takes from the admin theme, which a CLI child never loads; pass as $constants to {@see Unit::renderInBootedCli()}. */
+	const ADMIN_THEME = array('SEP' => ' &raquo; ');
+
 	/** @var int addresses handed out so far, across every test in the run */
 	private static $visitorsSeated = 0;
 
