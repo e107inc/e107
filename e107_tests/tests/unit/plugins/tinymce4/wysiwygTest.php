@@ -7,6 +7,9 @@ class wysiwygTest extends \Test\Unit
 	/** @var wysiwyg */
 	protected $tm;
 
+	/** @var array|false the filter an earlier test left on the XML parser {@see wysiwyg::getConfig()} reads a template through */
+	private $filterLeftOnTheSharedXmlParser;
+
 	protected function _before()
 	{
 
@@ -21,6 +24,15 @@ class wysiwygTest extends \Test\Unit
 			$this->assertTrue(false, $e->getMessage());
 		}
 
+		$xml = e107::getXml();
+		$this->filterLeftOnTheSharedXmlParser = $xml->filter;
+		$xml->filter = false;
+
+	}
+
+	protected function _after()
+	{
+		e107::getXml()->filter = $this->filterLeftOnTheSharedXmlParser;
 	}
 
 
