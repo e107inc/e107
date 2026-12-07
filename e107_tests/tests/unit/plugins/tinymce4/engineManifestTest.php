@@ -22,6 +22,7 @@ class engineManifestTest extends \Test\Unit
 	{
 		return array(
 			'tinymce4' => array('tinymce4'),
+			'hugerte' => array('hugerte'),
 		);
 	}
 
