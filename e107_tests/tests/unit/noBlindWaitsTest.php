@@ -61,15 +61,20 @@ class noBlindWaitsTest extends \Test\Unit
 			'the actor asked to wait' => array('$I->wait(3);', array('2 wait()')),
 			'a static wait' => array('Clock::wait(3);', array('2 wait()')),
 			'a wait with spacing around the arrow' => array("\$I\n\t->wait( 3 );", array('3 wait()')),
+			'a wait through the nullsafe operator' => array('$I?->wait(3);', array('2 wait()')),
 			'one finding per call' => array("sleep(1);\nusleep(1);", array('2 sleep()', '3 usleep()')),
 			'a sleep in a comment' => array('// sleep(1)', array()),
 			'a sleep in a string' => array("\$sql = 'SELECT sleep(5)';", array()),
 			'a function declared with the name' => array('function sleep($seconds) {}', array()),
 			'a function in another namespace' => array('Clock\sleep(1);', array()),
+			'a fully qualified function in another namespace' => array('\Clock\sleep(1);', array()),
+			'a function declared by reference' => array('function &sleep($seconds) {}', array()),
 			'a method whose name starts the same way' => array('$this->waitForTheDueWindow();', array()),
 			'a property called wait' => array('$this->wait = 3;', array()),
+			'a method called sleep, through the nullsafe operator' => array('$clock?->sleep(1);', array()),
 			'a php-webdriver wait that polls a condition' => array('$driver->wait(10)->until($ready);', array()),
 			'a wait whose arguments hold parentheses, then a poll' => array('$driver->wait(max(1, $t))->until($ready);', array()),
+			'a poll chained on the next line' => array("\$driver->wait(10)\n\t->until(\$ready);", array()),
 		);
 	}
 
@@ -103,34 +108,21 @@ class noBlindWaitsTest extends \Test\Unit
 	 */
 	private function sleepingCallee(array $tokens, $i)
 	{
-		if (!is_array($tokens[$i]) || !in_array($tokens[$i][0], $this->nameTokens(), true))
+		$function = \Test\Tokens::calledFunction($tokens, $i);
+
+		if ($function !== null)
+		{
+			return in_array($function, self::$functions, true) ? $function : null;
+		}
+
+		$method = \Test\Tokens::calledMethod($tokens, $i);
+
+		if ($method === null || !in_array($method, self::$methods, true))
 		{
 			return null;
 		}
 
-		$open = \Test\Tokens::neighbourIndex($tokens, $i, 1);
-
-		if ($open === null || $tokens[$open] !== '(')
-		{
-			return null;
-		}
-
-		$parts = explode('\\', $tokens[$i][1]);
-		$name = strtolower(end($parts));
-		$before = \Test\Tokens::neighbour($tokens, $i, -1);
-		$beforeId = is_array($before) ? $before[0] : $before;
-
-		if (in_array($beforeId, array(T_OBJECT_OPERATOR, T_DOUBLE_COLON), true))
-		{
-			return in_array($name, self::$methods, true) && !$this->isFollowedByUntil($tokens, $open) ? $name : null;
-		}
-
-		if (in_array($beforeId, array(T_FUNCTION, T_NEW), true) || $this->isInAnotherNamespace($tokens, $i))
-		{
-			return null;
-		}
-
-		return in_array($name, self::$functions, true) ? $name : null;
+		return $this->isFollowedByUntil($tokens, \Test\Tokens::neighbourIndex($tokens, $i, 1)) ? null : $method;
 	}
 
 	/**
@@ -150,55 +142,13 @@ class noBlindWaitsTest extends \Test\Unit
 			}
 			elseif ($tokens[$j] === ')' && --$depth === 0)
 			{
-				$arrow = \Test\Tokens::neighbour($tokens, $j, 1);
-				$method = \Test\Tokens::neighbour($tokens, $j + 1, 1);
+				$arrow = \Test\Tokens::neighbourIndex($tokens, $j, 1);
+				$method = $arrow === null ? null : \Test\Tokens::neighbourIndex($tokens, $arrow, 1);
 
-				return is_array($arrow) && $arrow[0] === T_OBJECT_OPERATOR
-					&& is_array($method) && $method[0] === T_STRING && strtolower($method[1]) === 'until';
+				return $method !== null && \Test\Tokens::calledMethod($tokens, $method) === 'until';
 			}
 		}
 
 		return false;
-	}
-
-	/**
-	 * @param array $tokens
-	 * @param int $i
-	 * @return bool whether the name at $tokens[$i] belongs to a namespace of its own
-	 */
-	private function isInAnotherNamespace(array $tokens, $i)
-	{
-		if (defined('T_NAME_QUALIFIED') && $tokens[$i][0] === T_NAME_QUALIFIED)
-		{
-			return true;
-		}
-
-		$separator = \Test\Tokens::neighbourIndex($tokens, $i, -1);
-
-		if ($separator === null || $tokens[$separator][0] !== T_NS_SEPARATOR)
-		{
-			return false;
-		}
-
-		$qualifier = \Test\Tokens::neighbour($tokens, $separator, -1);
-
-		return is_array($qualifier) && $qualifier[0] === T_STRING;
-	}
-
-	/**
-	 * @return array the token ids a called name can carry on this PHP
-	 */
-	private function nameTokens()
-	{
-		$ids = array(T_STRING);
-
-		if (defined('T_NAME_FULLY_QUALIFIED'))
-		{
-			$ids[] = T_NAME_FULLY_QUALIFIED;
-			$ids[] = T_NAME_QUALIFIED;
-			$ids[] = T_NAME_RELATIVE;
-		}
-
-		return $ids;
 	}
 }

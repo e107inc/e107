@@ -25,6 +25,15 @@ final class Tokens
 	}
 
 	/**
+	 * @param array|string|null $token
+	 * @return string|null the source text the token covers
+	 */
+	private static function text($token)
+	{
+		return is_array($token) ? $token[1] : $token;
+	}
+
+	/**
 	 * @param array|string $token
 	 * @return bool whether the token opens a brace, counting the `{$` and `${` that open one inside a string
 	 */
@@ -74,7 +83,7 @@ final class Tokens
 	{
 		$name = self::neighbourIndex($tokens, $i, 1);
 
-		if ($name !== null && (is_array($tokens[$name]) ? $tokens[$name][1] : $tokens[$name]) === '&')
+		if ($name !== null && self::text($tokens[$name]) === '&')
 		{
 			$name = self::neighbourIndex($tokens, $name, 1);
 		}
@@ -108,7 +117,7 @@ final class Tokens
 
 			for ($j = $i; isset($tokens[$j]); $j++)
 			{
-				$text .= is_array($tokens[$j]) ? $tokens[$j][1] : $tokens[$j];
+				$text .= self::text($tokens[$j]);
 
 				if (self::opensBrace($tokens[$j]))
 				{
@@ -124,6 +133,114 @@ final class Tokens
 		}
 
 		return null;
+	}
+
+	/**
+	 * A name a PHP 8 attribute gives, such as the Sleep of `#[Sleep(1)]`, reads as a call.
+	 *
+	 * @param array $tokens
+	 * @param int $i
+	 * @return string|null the lower-cased name of the global function $tokens[$i] calls; null for a method, a declaration, an instantiation or a function of another namespace
+	 */
+	public static function calledFunction(array $tokens, $i)
+	{
+		if (!is_array($tokens[$i]) || !in_array($tokens[$i][0], self::nameIds(), true) || self::neighbour($tokens, $i, 1) !== '(')
+		{
+			return null;
+		}
+
+		list($start, $name) = self::nameAt($tokens, $i);
+		$parts = explode('\\', preg_replace('/^\\\\?(?:namespace\\\\)?/i', '', $name));
+		$previous = self::neighbourIndex($tokens, $start, -1);
+		$before = $previous === null ? null : $tokens[$previous];
+
+		if (self::text($before) === '&')
+		{
+			$before = self::neighbour($tokens, $previous, -1);
+		}
+
+		if (count($parts) > 1 || in_array(self::id($before), array_merge(self::memberOperators(), array(T_FUNCTION, T_NEW)), true))
+		{
+			return null;
+		}
+
+		return strtolower($parts[0]);
+	}
+
+	/**
+	 * @param array $tokens
+	 * @param int $i
+	 * @return string|null the lower-cased name of the method $tokens[$i] calls, on an object, through the nullsafe operator or statically
+	 */
+	public static function calledMethod(array $tokens, $i)
+	{
+		if (self::id($tokens[$i]) !== T_STRING || self::neighbour($tokens, $i, 1) !== '('
+			|| !in_array(self::id(self::neighbour($tokens, $i, -1)), self::memberOperators(), true))
+		{
+			return null;
+		}
+
+		return strtolower($tokens[$i][1]);
+	}
+
+	/**
+	 * @return array the token ids that put a method name after an object or a class on this PHP
+	 */
+	private static function memberOperators()
+	{
+		$ids = array(T_OBJECT_OPERATOR, T_DOUBLE_COLON);
+
+		if (defined('T_NULLSAFE_OBJECT_OPERATOR'))
+		{
+			$ids[] = T_NULLSAFE_OBJECT_OPERATOR;
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * @return array the token ids a called name can carry on this PHP
+	 */
+	private static function nameIds()
+	{
+		$ids = array(T_STRING);
+
+		if (defined('T_NAME_FULLY_QUALIFIED'))
+		{
+			$ids[] = T_NAME_FULLY_QUALIFIED;
+			$ids[] = T_NAME_QUALIFIED;
+			$ids[] = T_NAME_RELATIVE;
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * @param array $tokens
+	 * @param int $i index of a name token
+	 * @return array the index the name starts at, then the name as written, its separators and segments gathered on PHP before 8, which reads them as tokens of their own
+	 */
+	private static function nameAt(array $tokens, $i)
+	{
+		$start = $i;
+		$name = $tokens[$i][1];
+
+		while (($separator = self::neighbourIndex($tokens, $start, -1)) !== null && self::id($tokens[$separator]) === T_NS_SEPARATOR)
+		{
+			$start = $separator;
+			$name = '\\'.$name;
+			$segment = self::neighbourIndex($tokens, $separator, -1);
+
+			if ($segment === null || !in_array(self::id($tokens[$segment]), array(T_STRING, T_NAMESPACE), true))
+			{
+				break;
+			}
+
+			$start = $segment;
+			$name = $tokens[$segment][1].$name;
+		}
+
+		return array($start, $name);
 	}
 
 	/**
