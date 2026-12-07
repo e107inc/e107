@@ -981,10 +981,6 @@ class e_install
 		$this->stage = 2;
 		installLog::add('Stage 2 started');
 
-		if(!empty($_POST['language']))
-		{
-			$this->previous_steps['language'] = $_POST['language'];
-		}
 		$this->template->SetTag("installation_heading", LANINS_001);
 		$this->template->SetTag("stage_pre", LANINS_002);
 		$this->template->SetTag("stage_num", LANINS_021);
@@ -2109,6 +2105,11 @@ class e_install
 	{
 		installLog::add('Starting configuration import');
 
+		if($this->settleLanguage())
+		{
+			installLog::add('The language asked for is not one the installer offers, so the site is installed in English.', 'warn');
+		}
+
 		// PRE-CONFIG start - create and register blank config instances - do not load!
 		$config_aliases = array(
 			'core',
@@ -2396,10 +2397,7 @@ class e_install
 			$this->previous_steps['language'] = $_POST['language'];
 		}		
 
-		if(!isset($this->previous_steps['language']))
-		{
-			$this->previous_steps['language'] = "English";
-		}
+		$this->settleLanguage();
 
 		include_lan($this->e107->e107_dirs['LANGUAGES_DIRECTORY'].$this->previous_steps['language']."/lan_installer.php");
 		// $this->lan_file = "{$this->e107->e107_dirs['LANGUAGES_DIRECTORY']}{$this->previous_steps['language']}/lan_installer.php";
@@ -2415,6 +2413,23 @@ class e_install
 		// {
 		//		$this->raise_error("Fatal: Could not get valid language file for installation.");
 		// }
+	}
+
+	/**
+	 * Keep the chosen language only when {@see e_install::get_languages()} offers it, else use English.
+	 *
+	 * @return bool whether the chosen language was replaced
+	 */
+	private function settleLanguage()
+	{
+		if(in_array(varset($this->previous_steps['language']), $this->get_languages(), true))
+		{
+			return false;
+		}
+
+		$this->previous_steps['language'] = "English";
+
+		return true;
 	}
 
 	/**
