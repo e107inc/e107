@@ -14,6 +14,9 @@ namespace Test;
  */
 final class EditorCorpus
 {
+	/** A fixture whose stored text the editor's own output rewrites. */
+	const REWRITTEN = 'plain_text';
+
 	/**
 	 * @return array[] every fixture, by its name
 	 */

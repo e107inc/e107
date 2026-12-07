@@ -21,17 +21,33 @@
 			var t = this;
 			var getContent = ed.getContent;
 			var save = ed.save;
+			var isKept = false;
+			var isLoaded = false;
+			var isReadAtLoad = false;
+			var asLoaded;
+			var unlist = function() {
+				t['_e107_list'](ed, false);
+			};
 
             console.log('Initializing e107 TinyMce Plugin');
 
 			ed.on('beforeSetContent', function(e)
 			{
+				var box = ed.getElement();
+
 				if (e.format === 'raw')
 				{
 					return;
 				}
 
-		        e.content = t['_e107_bbcode2html'](e.content, url, ed, e.selection === true);
+				if (e.load && !isLoaded && box.value === box.defaultValue && box.hasAttribute('data-keeps-untouched'))
+				{
+					isKept = true;
+					box.addEventListener('input', unlist);
+					ed.on('remove', unlist);
+				}
+
+		        e.content = t['_e107_bbcode2html'](e.content, url, ed, e.selection === true, isKept && !isLoaded);
 
 				if (typeof e.content === 'string')
 				{
@@ -46,6 +62,35 @@
 					e.paste = false;
 				}
 			}, true);
+
+			ed.on('LoadContent', function() {
+				if (isLoaded)
+				{
+					return;
+				}
+
+				isLoaded = true;
+
+				if (!isKept)
+				{
+					return;
+				}
+
+				isReadAtLoad = true;
+
+				try
+				{
+					ed.getContent();
+				}
+				catch (error)
+				{
+					isKept = false;
+				}
+				finally
+				{
+					isReadAtLoad = false;
+				}
+			});
 
 			ed.on('ResolveName', function(e) {
 				e.name = ed.dom.encode(e.name);
@@ -141,6 +186,18 @@
 
           //      console.log(e);
           //      alert(e.content); // remove comment to test.
+
+				if (isReadAtLoad)
+				{
+					asLoaded = e.content;
+
+					return;
+				}
+
+				if (isKept && e.get && e.save)
+				{
+					t['_e107_list'](ed, e.content === asLoaded);
+				}
 
 				if (e.set) {
 					e.content = t['_e107_bbcode2html'](e.content, url, ed);
@@ -303,6 +360,30 @@
 		},
 
 		// Private methods
+
+		/**
+		 * Tells the form's save whether to keep the stored text of the editor's box: listed under e-untouched[], the box was left as it was loaded.
+		 */
+		_e107_list : function(ed, isUntouched) {
+			var box = ed.getElement();
+			var listing = this['_e107_listing'];
+
+			if (listing && listing.parentNode)
+			{
+				listing.parentNode.removeChild(listing);
+			}
+
+			this['_e107_listing'] = null;
+
+			if (isUntouched)
+			{
+				listing = this['_e107_listing'] = document.createElement('input');
+				listing.type = 'hidden';
+				listing.name = 'e-untouched[]';
+				listing.value = box.name;
+				box.parentNode.insertBefore(listing, box.nextSibling);
+			}
+		},
 
 		/**
 		 * TinyMCE finds its own marks in the editor's HTML as text, when it keeps an undo step or inserts something, so content that spells one is respelled.
@@ -557,7 +638,7 @@
 				this['_e107_stop'](ed, e, ed.settings.e107_not_converted[0]);
 			}
 
-			if (answer.leftOut && isNew && e.save)
+			if (answer.leftOut && isNew && e.save && !this['_e107_listing'])
 			{
 				this['_e107_told'] = told + ' ' + answer.leftOut;
 				this['_e107_stop'](ed, e, this['_e107_naming'](ed.settings.e107_not_saved, answer.leftOut));
@@ -567,7 +648,7 @@
 		},
 
 		// BBCode -> HTML from PunBB dialect
-		_e107_bbcode2html : function(s, url, ed, isHtml) {
+		_e107_bbcode2html : function(s, url, ed, isHtml, isKeptUntouched) {
 			s = tinymce.trim(s);
 
 			if(s === '')
@@ -582,7 +663,9 @@
 
 			if (answer.leftOut)
 			{
-				this['_e107_tellLeftOut'](ed, isHtml ? ed.settings.e107_left_out : ed.settings.e107_not_kept, answer.leftOut);
+				var ifSaved = isKeptUntouched ? ed.settings.e107_not_kept_once_changed : ed.settings.e107_not_kept;
+
+				this['_e107_tellLeftOut'](ed, isHtml ? ed.settings.e107_left_out : ifSaved, answer.leftOut);
 			}
 
 			if (answer.leftOut && isHtml)

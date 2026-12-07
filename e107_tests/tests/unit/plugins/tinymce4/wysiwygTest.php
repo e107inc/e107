@@ -121,7 +121,7 @@ class wysiwygTest extends \Test\Unit
 				$this->assertStringContainsString('has not been saved', $text[0]);
 			}
 
-			foreach(array('e107_left_out' => '[x]', 'e107_not_kept' => '[x]', 'e107_not_saved' => '[x]', 'e107_as_source' => 'source code') as $option => $holds)
+			foreach(array('e107_left_out' => '[x]', 'e107_not_kept' => '[x]', 'e107_not_kept_once_changed' => '[x]', 'e107_not_saved' => '[x]', 'e107_as_source' => 'source code') as $option => $holds)
 			{
 				$this->assertSame($mayPostScript, isset($rendered[$option]), $option);
 				$text = $mayPostScript ? json_decode($rendered[$option]) : array($holds);

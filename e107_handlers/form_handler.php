@@ -2803,13 +2803,6 @@ class e_form
 		<div class='field-spacer'><!-- --></div>\n";
 
 
-		if($source !== null || $leftOut)
-		{
-			e107::lan('tinymce4');
-			$sentence = ($source !== null) ? defset('LAN_TMCE_AS_SOURCE') : str_replace('[x]', implode(', ', $leftOut), defset('LAN_TMCE_NOT_KEPT'));
-			$ret .= "<div class='alert alert-warning'>".$this->asElementContent($sentence)."</div>\n";
-		}
-
 		$wysiwyg = e107::wysiwyg();
 
 		if($source === null && $wysiwyg === true)
@@ -2847,6 +2840,14 @@ class e_form
 		}
 
 		unset($options['keepsUntouched']);
+
+		if($source !== null || $leftOut)
+		{
+			e107::lan('tinymce4');
+			$notKept = empty($options['data-keeps-untouched']) ? 'LAN_TMCE_NOT_KEPT' : 'LAN_TMCE_NOT_KEPT_ONCE_CHANGED';
+			$sentence = ($source !== null) ? defset('LAN_TMCE_AS_SOURCE') : str_replace('[x]', implode(', ', $leftOut), defset($notKept));
+			$ret .= "<div class='alert alert-warning'>".$this->asElementContent($sentence)."</div>\n";
+		}
 
 		if($source === null && ($wysiwyg !== true || !check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN))))
 		{

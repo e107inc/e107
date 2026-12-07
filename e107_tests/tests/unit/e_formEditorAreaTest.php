@@ -394,6 +394,23 @@ class e_formEditorAreaTest extends \Test\Unit
 		$this->assertSame(is_string($content) ? 1 : 0, substr_count($shown, " data-keeps-untouched='1'"));
 	}
 
+	public function testAMarkedEditorAreaNamesWhatOnlyAChangedTextLoses()
+	{
+		$boxes = $this->withEditorPreference(function ()
+		{
+			return $this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function ()
+			{
+				$text = '[html]<p onclick="'.uniqid('a').'()">one</p>[/html]';
+				$form = e107::getForm();
+
+				return array($form->bbarea('k4w2_body', $text), $form->bbarea('k4w2_body', $text, '', '_common', 'large', array('keepsUntouched' => $text)));
+			});
+		});
+
+		$this->assertStringContainsString('If you save, this will be left out: onclick.', $boxes[0]);
+		$this->assertStringContainsString('If you change this text and save it, this will be left out: onclick.', $boxes[1]);
+	}
+
 	public function testAFieldDeclarationCannotMarkTheEditorAreaTheElementRendererDraws()
 	{
 		$marks = $this->withEditorPreference(function ()
