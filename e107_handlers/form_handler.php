@@ -2697,7 +2697,9 @@ class e_form
 			$ret .= "<div class='alert alert-warning'>".$this->asElementContent($sentence)."</div>\n";
 		}
 
-		if($source === null && e107::wysiwyg() === true) // && $wysiwyg !== false)
+		$wysiwyg = e107::wysiwyg();
+
+		if($source === null && $wysiwyg === true)
 		{
 			$eParseList = e107::getConfig()->get('e_parse_list');
 
@@ -2717,17 +2719,12 @@ class e_form
 					}
 				}
 			}
+		}
 
-            if (!check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN))) 
-            {
-                $ret .=	e107::getBB()->renderButtons($template,$help_tagid);
-            }
-
-        }
-        elseif($source === null)
-        {
-            $ret .=	e107::getBB()->renderButtons($template,$help_tagid);
-        }
+		if($source === null && ($wysiwyg !== true || !check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN))))
+		{
+			$ret .=	e107::getBB()->renderButtons($template,$help_tagid);
+		}
 
 		$ret .=	$this->textarea($name, $value, $rows, $cols, $options, $counter); // higher thank 70 will break some layouts.
 
