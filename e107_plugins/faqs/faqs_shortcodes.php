@@ -331,19 +331,28 @@ class faqs_shortcodes extends e_shortcode
 	}
 
 	/**
+	 * @return int|string the class that may ask a question, nobody while the plugin's pref was never saved
+	 */
+	private function submitQuestionClass()
+	{
+		$faqpref = e107::pref('faqs');
+
+		return varset($faqpref['submit_question'], e_UC_NOBODY);
+	}
+
+	/**
 	 * @return bool whether this caller may ask a question
 	 */
 	private function canSubmitQuestion()
 	{
-		$faqpref = e107::pref('faqs');
-
-		return check_class(varset($faqpref['submit_question'], e_UC_NOBODY));
+		return check_class($this->submitQuestionClass());
 	}
 
 	function sc_faq_submit_question($parms=null)
 	{
 
 		$faqpref = e107::pref('faqs');
+		$submitQuestion = $this->submitQuestionClass();
 
 		if(empty($faqpref['submit_question_language']) && e107::getPref('sitelanguage') != e_LANGUAGE)
 		{
@@ -351,7 +360,7 @@ class faqs_shortcodes extends e_shortcode
 		}
 
 
-		if(!empty($parms['expand']) && $faqpref['submit_question'] != e_UC_NOBODY)
+		if(!empty($parms['expand']) && $submitQuestion != e_UC_NOBODY)
 		{
 			$hide = 'e-hideme';
 			$button = "<a class='btn btn-primary e-expandit faq-submit-question' href='#form-ask-a-question'>".LAN_FAQS_ASK_A_QUESTION."</a>";
@@ -362,7 +371,7 @@ class faqs_shortcodes extends e_shortcode
 			$button = "";
 		}
 
-		if (varset($faqpref['submit_question']) != e_UC_NOBODY)
+		if ($submitQuestion != e_UC_NOBODY)
 		{
 			$frm = e107::getForm();
 
@@ -379,7 +388,7 @@ class faqs_shortcodes extends e_shortcode
 
 				$text .= $frm->close();
 			}
-			elseif($faqpref['submit_question'] == e_UC_MEMBER)
+			elseif($submitQuestion == e_UC_MEMBER)
 			{
 				$srp = array(
 					'[' => "<a href='".e_SIGNUP."'>",

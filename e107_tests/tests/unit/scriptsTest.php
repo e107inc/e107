@@ -91,13 +91,9 @@
 		public function testPluginScripts()
 		{
 			$exclude = array(
-				// Each of these loads, and reports a defect of its own that
-				// belongs to its plugin rather than to the sweep. See #6424.
+				// Loads, and reports a defect of its own that belongs to its
+				// plugin rather than to the sweep: #6343.
 				'blogcalendar_menu/config.php',
-				'faqs/admin_config.php',
-				// Still red after #6376, which #6424 has yet to catch up with:
-				// faqs_shortcodes.php line 354 reads submit_question raw.
-				'faqs/faqs.php',
 				// Warn on PHP 8 until their settings are saved: #6958.
 				'alt_auth/e107db_conf.php',
 				'alt_auth/importdb_conf.php',
