@@ -264,7 +264,7 @@ class e_search
 
 			$this->applyHandlerWhere($qb, $where);
 
-			$qb->where($qb->raw('('.$field_query.')'))->havingRaw('relevance > 0')->addOrderBy('relevance', 'DESC');
+			$qb->where($qb->raw('('.$field_query.')'))->addOrderBy('relevance', 'DESC');
 
 			foreach ($order as $sort_key => $sort_value)
 			{
