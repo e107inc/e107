@@ -2668,6 +2668,7 @@ class e_form
 	 * @param string $size     : small | medium | large
 	 * @param array  $options  {
 	 *  @type bool wysiwyg  when set to false will disable wysiwyg if active.
+	 *  @type string|null keepsUntouched internal to core and the bundled plugins: the stored text the area shows, where the form's save keeps the stored text of an area posted back untouched, as {@see e_form::untouchedEditorAreas()} tells it; null or absent where it keeps none. The text area then carries data-keeps-untouched, unless that text is not a string, is one PHP calls empty, or a browser may read the area's content differently from PHP.
 	 *  @type string class override class.
 	 *                         }
 
@@ -2806,6 +2807,13 @@ class e_form
 
 			return '';
 		}
+
+		if(isset($options['keepsUntouched']) && self::isTextToKeep($options['keepsUntouched']) && self::editorAreaText($value) !== null)
+		{
+			$options['data-keeps-untouched'] = 1;
+		}
+
+		unset($options['keepsUntouched']);
 
 		if($wysiwyg !== true || !check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN)))
 		{

@@ -279,7 +279,7 @@ class e_formEditorAreaTest extends \Test\Unit
 			'an ampersand before a digit or a semicolon' => array('R&1; A&; B&', 'R&1; A&; B&'),
 			'named references' => array('caf&eacute; &copy; 2026 &hellip; &check;', "caf\xC3\xA9 \xC2\xA9 2026 \xE2\x80\xA6 \xE2\x9C\x93"),
 			'encoded markup and quotes' => array('&lt;b&gt; &quot;x&quot; &#039;y&#039; &apos;z&apos;', '<b> "x" \'y\' \'z\''),
-			'numeric references' => array('&#8364; &#x20AC; &#X41;', "\xE2\x82\xAC \xE2\x82\xAC A"),
+			'numeric references' => array('&#8364; &#x20AC; &#X41; a&#10;b', "\xE2\x82\xAC \xE2\x82\xAC A a\nb"),
 			'a reference encoded twice' => array('&amp;lt; &amp;copy', '&lt; &copy'),
 			'markup characters as they are' => array('a < b > c', 'a < b > c'),
 			'stored HTML as it is' => array('[html]<p class="x">caf&eacute;</p>[/html]', "[html]<p class=\"x\">caf\xC3\xA9</p>[/html]"),
@@ -293,6 +293,7 @@ class e_formEditorAreaTest extends \Test\Unit
 			'a numeric reference to a C1 control' => array('a &#128; b', null),
 			'a hexadecimal reference to a C1 control' => array('a &#x99; b', null),
 			'a numeric reference to nothing' => array('a &#0; b &#; c', null),
+			'a numeric reference to a carriage return' => array('a&#13;b', null),
 			'the end of a text area' => array('a </textarea> b', null),
 			'the end of a text area in another case' => array('a </TextArea b', null),
 			'bytes that are not UTF-8' => array("[html]<p>caf\xE9</p>[/html]", null),
@@ -321,6 +322,73 @@ class e_formEditorAreaTest extends \Test\Unit
 
 			$this->assertSame(($shown === null) ? array() : array('k4w2_body' => 'stored'), $untouched);
 		}
+	}
+
+	/**
+	 * @return array[] the options of the call, then whether the text area is marked
+	 */
+	public function marks()
+	{
+		return array(
+			'no option' => array(array(), false),
+			'no stored text' => array(array('keepsUntouched' => null), false),
+			'true' => array(array('keepsUntouched' => true), false),
+			'false' => array(array('keepsUntouched' => false), false),
+			'an empty stored text' => array(array('keepsUntouched' => ''), false),
+			'a stored 0' => array(array('keepsUntouched' => '0'), false),
+			'a stored value that is no text' => array(array('keepsUntouched' => array('Fish &amp; chips')), false),
+			'a stored text' => array(array('keepsUntouched' => 'Fish &amp; chips'), true),
+			'a stored text, as a query string' => array('keepsUntouched=Fish', true),
+		);
+	}
+
+	/**
+	 * @dataProvider marks
+	 * @param array|string $options
+	 * @param bool         $marked
+	 */
+	public function testAnEditorAreaIsMarkedOnlyWhereItsCallerHandsItAStoredTextASaveMayKeep($options, $marked)
+	{
+		$html = $this->withEditorPreference(function () use ($options)
+		{
+			return e107::getForm()->bbarea('k4w2_body', 'Fish &amp; chips', '', '_common', 'large', $options);
+		});
+
+		$this->assertSame(1, preg_match('#<textarea[^>]*>[^<]*</textarea>#', $html, $box));
+		$this->assertSame("<textarea name='k4w2_body' rows='20' cols='70' id='k4w2-body' class='tbox bbarea  large input-block-level e-wysiwyg e-autoheight form-control e-autoheight'  ".($marked ? " data-keeps-untouched='1'" : '').'>Fish &amp; chips</textarea>', $box[0]);
+		$this->assertSame($marked ? 1 : 0, substr_count($html, 'keeps'));
+	}
+
+	/**
+	 * @dataProvider contents
+	 * @param mixed       $content
+	 * @param string|null $shown
+	 */
+	public function testAnEditorAreaIsMarkedOnlyWhereItsContentReadsTheSameInABrowser($content, $shown)
+	{
+		$html = $this->withEditorPreference(function () use ($content)
+		{
+			return e107::getForm()->bbarea('k4w2_body', $content, '', '_common', 'large', array('keepsUntouched' => 'stored'));
+		});
+
+		$this->assertSame(($shown === null) ? 0 : 1, substr_count($html, " data-keeps-untouched='1'"));
+	}
+
+	public function testAFieldDeclarationCannotMarkTheEditorAreaTheElementRendererDraws()
+	{
+		$marks = $this->withEditorPreference(function ()
+		{
+			$form = e107::getForm();
+
+			return array(
+				substr_count($form->renderElement('k4w2_body', 'text', array('type' => 'bbarea')), 'data-keeps-untouched'),
+				substr_count($form->renderElement('k4w2_body', 'text', array('type' => 'bbarea', 'keepsUntouched' => true)), 'data-keeps-untouched'),
+				substr_count($form->renderElement('k4w2_body', 'text', array('type' => 'bbarea', 'keepsUntouched' => 'text')), 'data-keeps-untouched'),
+				substr_count($form->renderElement('k4w2_body', 'text', array('type' => 'textarea', 'keepsUntouched' => true)), 'data-keeps-untouched'),
+			);
+		});
+
+		$this->assertSame(array(0, 0, 0, 0), $marks);
 	}
 
 	public function testAStepAskedWhileAnotherStepsDrawRunsLeavesTheOtherHearingItsAreas()
