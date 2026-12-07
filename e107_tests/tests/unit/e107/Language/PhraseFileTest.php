@@ -324,9 +324,32 @@ class PhraseFileTest extends \Codeception\Test\Unit
 		self::assertSame(array('LAN_A' => 'a', 'LAN_B' => 'LAN_B', 'LAN_C' => 'LAN_C', 'LAN_D' => 'd'), $read['phrases']);
 	}
 
+	public function testASetlocaleCallNamesItsLocales()
+	{
+		$read = $this->read(
+			"setlocale(LC_ALL, 'nl_NL.UTF-8', \"nl_NL.utf8\", 'dutch');\n".
+			"\\setlocale(LC_TIME, ['de_DE.UTF-8', 'de_DE',]);\n".
+			"setlocale(LC_COLLATE, array('fr_FR', 'fr'), 'french');\n".
+			"setlocale(LC_NUMERIC, \$locale);\n".
+			"setlocale( /* time */ LC_MESSAGES , 'en_GB' );\n".
+			"\$o->setlocale(LC_CTYPE, 'xx');\n".
+			"function f() { setlocale(LC_MONETARY, 'yy'); }\n".
+			"define('LAN_A', 'a');"
+		);
+
+		self::assertSame(array(
+			'LC_ALL'      => array('nl_NL.UTF-8', 'nl_NL.utf8', 'dutch'),
+			'LC_TIME'     => array('de_DE.UTF-8', 'de_DE'),
+			'LC_COLLATE'  => array('fr_FR', 'fr', 'french'),
+			'LC_NUMERIC'  => array(),
+			'LC_MESSAGES' => array('en_GB'),
+		), $read['locales']);
+		self::assertSame(array('LAN_A' => 'a'), $read['phrases']);
+	}
+
 	public function testNothingToReadIsEmpty()
 	{
-		self::assertSame(array('phrases' => array(), 'how' => array(), 'unsupported' => array()), $this->reader->read(''));
+		self::assertSame(array('phrases' => array(), 'how' => array(), 'unsupported' => array(), 'locales' => array()), $this->reader->read(''));
 		self::assertSame(array(), $this->phrases('// nothing here'));
 	}
 
