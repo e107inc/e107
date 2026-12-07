@@ -50,9 +50,6 @@ class privacy_admin extends e_admin_dispatcher
 
 class privacy_admin_ui extends e_admin_ui
 {
-	/** The tiers the page offers, in the order it shows them. */
-	const TIERS = Tier::FUNCTIONAL.','.Tier::DARK;
-
 	protected $pluginTitle = ADLAN_PRIVACY_PAGE;
 
 	protected $pluginName = 'core';
@@ -64,9 +61,9 @@ class privacy_admin_ui extends e_admin_ui
 			'type'       => 'method',
 			'data'       => 'str',
 			'validate'   => 'enum',
-			'rule'       => self::TIERS,
+			'rule'       => Tier::OFFERED,
 			'error'      => LAN_PRIVACY_TIER_REFUSED,
-			'writeParms' => array('tiers' => self::TIERS),
+			'writeParms' => array('tiers' => Tier::OFFERED),
 		),
 	);
 
