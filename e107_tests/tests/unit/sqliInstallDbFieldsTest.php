@@ -39,20 +39,7 @@ class sqliInstallDbFieldsTest extends \Test\Unit
 	 */
 	public static function loadRenamedInstallClass()
 	{
-		if (class_exists(self::$renamedClass, false))
-		{
-			return;
-		}
-
-		$installPhp = realpath(APP_PATH . '/install.php');
-		self::assertNotFalse($installPhp, 'install.php must exist at the expected location');
-
-		$source = file_get_contents($installPhp);
-		$classBody = \Test\Tokens::classSource($source, 'e_install');
-		self::assertNotNull($classBody, 'Unable to locate the e_install class definition in install.php');
-
-		$renamed = preg_replace('/\bclass\s+e_install\b/', 'class ' . self::$renamedClass, $classBody, 1);
-		eval($renamed);
+		self::assertTrue(\Test\Tokens::defineClassAs(APP_PATH . '/install.php', 'e_install', self::$renamedClass), 'Unable to locate the e_install class definition in install.php');
 	}
 
 	private function installer()

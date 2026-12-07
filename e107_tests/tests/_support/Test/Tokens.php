@@ -136,6 +136,33 @@ final class Tokens
 	}
 
 	/**
+	 * Define a class from a file that cannot be included, such as install.php, under another name.
+	 *
+	 * @param string $file
+	 * @param string $className
+	 * @param string $alias
+	 * @return bool whether the alias is defined, false when the file declares no such class
+	 */
+	public static function defineClassAs($file, $className, $alias)
+	{
+		if (class_exists($alias, false))
+		{
+			return true;
+		}
+
+		$source = self::classSource(file_get_contents($file), $className);
+
+		if ($source === null)
+		{
+			return false;
+		}
+
+		eval(preg_replace('/\bclass\s+' . preg_quote($className, '/') . '\b/', 'class ' . $alias, $source, 1));
+
+		return true;
+	}
+
+	/**
 	 * A name a PHP 8 attribute gives, such as the Sleep of `#[Sleep(1)]`, reads as a call.
 	 *
 	 * @param array $tokens

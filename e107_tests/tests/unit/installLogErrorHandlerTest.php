@@ -12,15 +12,7 @@ class installLogErrorHandlerTest extends \Test\Unit
 	 */
 	public static function loadRenamedInstallLog()
 	{
-		if (class_exists(self::$renamedClass, false))
-		{
-			return;
-		}
-
-		$source = \Test\Tokens::classSource(file_get_contents(APP_PATH . '/install.php'), 'installLog');
-		self::assertNotNull($source, 'install.php no longer declares installLog.');
-
-		eval(preg_replace('/\bclass\s+installLog\b/', 'class ' . self::$renamedClass, $source, 1));
+		self::assertTrue(\Test\Tokens::defineClassAs(APP_PATH . '/install.php', 'installLog', self::$renamedClass), 'install.php no longer declares installLog.');
 	}
 
 	public function testTheShutdownCallRaisesNothing()
