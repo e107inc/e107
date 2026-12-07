@@ -380,10 +380,7 @@ if($installState['mode'] === 'installed' && !isset($_GET['create_tables']))
 
 $GLOBALS['e_install_token'] = $installState['token'];
 
-// Same-browser convenience: when no signed state is posted (e.g. the admin
-// returned to the installer), fall back to the resume cookie. It is still only
-// trusted after signature verification, exactly like the posted field.
-if(!isset($_POST['previous_steps']) && isset($_COOKIE['e107install_state']))
+if(!isset($_POST['previous_steps']) && isset($_COOKIE['e107install_state']) && varset($_SERVER['REQUEST_METHOD']) === 'GET')
 {
 	$_POST['previous_steps'] = $_COOKIE['e107install_state'];
 }
