@@ -282,6 +282,7 @@ else
 // TODO - LANs
 $ADMIN_TEMPLATE['footer'] = '
 			</div>
+			<div class="admin-build">{ADMIN_SITEINFO=build}</div>
 		</div>
 	</div><!--/.row-->
 </div><!--/.fluid-container-->
