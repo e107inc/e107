@@ -1889,118 +1889,37 @@ class lancheck
 	
 	
 	
+	/**
+	 * The text phrases a language file defines, and the locales its setlocale() calls name, as {@see \e107\Language\PhraseFile} reads them.
+	 * A constant inside a phrase stays as its name; a phrase with no text of its own, or not readable without running the file, is left out.
+	 *
+	 * @param string $data the file's contents
+	 * @param string $type the key to return them under
+	 * @return array $type => name => text
+	 */
 	function fill_phrases_array($data,$type)
 	{
-		$retloc = array();
-
-		// A phrase-less file must still register its type, or it reads back as "File missing!".
-		$retloc[$type] = array();
+		$retloc = array($type => array());
 
 		if(!is_string($data) || $data === '')
 		{
 			return $retloc;
 		}
 
-		$code = (strpos($data, '<?php') === false) ? "<?php\n".$data : $data;
+		$read = (new \e107\Language\PhraseFile())->read((strpos($data, '<?php') === false) ? "<?php\n".$data : $data);
 
-		try
+		foreach($read['locales'] as $category => $names)
 		{
-			$tokens = token_get_all($code);
-		}
-		catch (\Throwable $e)
-		{
-			return $retloc;
-		} catch (\Exception $e) {
-            return $retloc;
-        }
-
-		// Drop whitespace and comments so the matcher can look at adjacent tokens.
-		$sig = array();
-		foreach($tokens as $tk)
-		{
-			if(is_array($tk))
-			{
-				if($tk[0] === T_WHITESPACE || $tk[0] === T_COMMENT || $tk[0] === T_DOC_COMMENT)
-				{
-					continue;
-				}
-				$sig[] = array($tk[0], $tk[1]);
-			}
-			else
-			{
-				$sig[] = array(null, $tk);
-			}
+			$retloc[$type][$category] = implode(', ', $names);
 		}
 
-		$count = count($sig);
-		for($i = 0; $i < $count; $i++)
+		foreach($read['phrases'] as $name => $value)
 		{
-			$id   = $sig[$i][0];
-			$text = $sig[$i][1];
+			$text = $this->textOf($value);
 
-			// setlocale(LC_*, 'value', ...);
-			if($id === T_STRING && strcasecmp($text, 'setlocale') === 0
-				&& isset($sig[$i + 1]) && $sig[$i + 1][1] === '('
-				&& isset($sig[$i + 2]) && $sig[$i + 2][0] === T_STRING)
+			if($text !== null && $this->isConstantName($name) && !isset($read['unsupported'][$name]))
 			{
-				$lcKey = $sig[$i + 2][1];
-				$lcVal = '';
-				for($j = $i + 3; $j < $count; $j++)
-				{
-					if($sig[$j][1] === ')')
-					{
-						break;
-					}
-					if($sig[$j][0] === T_CONSTANT_ENCAPSED_STRING)
-					{
-						$lcVal = $this->decodeStringToken($sig[$j][1]);
-						break;
-					}
-				}
-				$retloc[$type][$lcKey] = $lcVal;
-				continue;
-			}
-
-			// 1) Legacy: define('KEY', 'value');
-			if($id === T_STRING && strcasecmp($text, 'define') === 0
-				&& isset($sig[$i + 1]) && $sig[$i + 1][1] === '('
-				&& isset($sig[$i + 2]) && $sig[$i + 2][0] === T_CONSTANT_ENCAPSED_STRING
-				&& isset($sig[$i + 3]) && $sig[$i + 3][1] === ','
-				&& isset($sig[$i + 4]) && $sig[$i + 4][0] === T_CONSTANT_ENCAPSED_STRING)
-			{
-				$key = $this->decodeStringToken($sig[$i + 2][1]);
-				if($this->isConstantName($key))
-				{
-					$retloc[$type][$key] = $this->decodeStringToken($sig[$i + 4][1]);
-				}
-				continue;
-			}
-
-			// 2) Modern: const KEY = 'value';
-			if($id === T_CONST
-				&& isset($sig[$i + 1]) && $sig[$i + 1][0] === T_STRING
-				&& isset($sig[$i + 2]) && $sig[$i + 2][1] === '='
-				&& isset($sig[$i + 3]) && $sig[$i + 3][0] === T_CONSTANT_ENCAPSED_STRING)
-			{
-				$key = $sig[$i + 1][1];
-				if(preg_match('/^[A-Z_][A-Z0-9_]*\z/', $key))
-				{
-					$retloc[$type][$key] = $this->decodeStringToken($sig[$i + 3][1]);
-				}
-				continue;
-			}
-
-			// 3) Modern: 'KEY' => 'value' inside a returned array.
-			if($id === T_CONSTANT_ENCAPSED_STRING
-				&& isset($sig[$i + 1]) && $sig[$i + 1][0] === T_DOUBLE_ARROW
-				&& isset($sig[$i + 2]) && $sig[$i + 2][0] === T_CONSTANT_ENCAPSED_STRING)
-			{
-				$key = $this->decodeStringToken($text);
-				if(preg_match('/^[A-Z][A-Z0-9_]*\z/', $key))
-				{
-					$retloc[$type][$key] = $this->decodeStringToken($sig[$i + 2][1]);
-				}
-				continue;
+				$retloc[$type][$name] = $text;
 			}
 		}
 
@@ -2008,40 +1927,28 @@ class lancheck
 	}
 
 	/**
-	 * Decode a single PHP string-literal token (T_CONSTANT_ENCAPSED_STRING) into its
-	 * runtime value, handling the common single- and double-quote escape sequences.
+	 * A phrase's text, each constant in it standing as its name; null for a value with no text of its own, such as a flag or another phrase's name alone.
 	 *
-	 * @param string $raw The raw token text, including its surrounding quotes.
-	 * @return string
+	 * @param mixed $value as {@see \e107\Language\PhraseFile::read()} gives it
+	 * @return string|null
 	 */
-	private function decodeStringToken($raw)
+	private function textOf($value)
 	{
-		if(!is_string($raw) || strlen($raw) < 2)
+		if(!is_array($value))
 		{
-			return $raw;
+			return is_string($value) ? $value : null;
 		}
 
-		$quote = $raw[0];
-		$inner = (string) substr($raw, 1, -1);
+		$text = '';
+		$own = false;
 
-		if($quote === "'")
+		foreach($value as $part)
 		{
-			return strtr($inner, array("\\'" => "'", "\\\\" => "\\"));
+			$own = $own || !is_array($part);
+			$text .= is_array($part) ? $part[0] : $part;
 		}
 
-		if($quote === '"')
-		{
-			return strtr($inner, array(
-				'\\"'  => '"',
-				'\\\\' => '\\',
-				'\\n'  => "\n",
-				'\\t'  => "\t",
-				'\\r'  => "\r",
-				'\\$'  => '$',
-			));
-		}
-
-		return $inner;
+		return $own ? $text : null;
 	}
 
 	
