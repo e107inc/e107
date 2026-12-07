@@ -1232,6 +1232,53 @@ abstract class e_db_abstractTest extends \Test\Unit
 		$this->assertEquals(1, $this->db->foundRows());
 	}
 
+	/**
+	 * A counting SELECT that fails has no total of its own, so {@see \e107\Database\ConnectionInterface::foundRows()} must not report one.
+	 *
+	 * @see https://github.com/e107inc/e107/issues/6651
+	 */
+	public function testFoundRowsIsNotReadAfterAFailedStatement()
+	{
+		$this->db->debugMode(false);
+		$this->db->execute('SELECT SQL_CALC_FOUND_ROWS plugin_id FROM `#plugin` WHERE plugin_id >= :id LIMIT 1', array('id' => 1));
+		$this->assertGreaterThan(1, $this->db->foundRows());
+
+		$failed = $this->db->execute('SELECT SQL_CALC_FOUND_ROWS no_such_column FROM `#plugin` WHERE plugin_id >= :id LIMIT 1', array('id' => 1));
+
+		$this->assertFalse($failed);
+		$this->assertFalse($this->db->foundRows());
+	}
+
+	/**
+	 * With debugging on, the total survives the debug panel's EXPLAIN of the counting SELECT, and the next statement still clears it.
+	 *
+	 * @see https://github.com/e107inc/e107/issues/6651
+	 */
+	public function testFoundRowsIsClearedByTheNextStatementWithDebuggingOn()
+	{
+		$this->db->debugMode(true);
+		$this->db->execute('SELECT SQL_CALC_FOUND_ROWS plugin_id FROM `#plugin` LIMIT 1');
+		$this->assertGreaterThan(1, $this->db->foundRows());
+
+		$this->db->execute('SELECT 1');
+		$this->db->debugMode(false);
+
+		$this->assertFalse($this->db->foundRows());
+	}
+
+	/**
+	 * @see https://github.com/e107inc/e107/issues/6651
+	 */
+	public function testFoundRowsIsClearedByAStatementRefusedBeforeItRuns()
+	{
+		$this->db->debugMode(false);
+		$this->db->execute('SELECT SQL_CALC_FOUND_ROWS plugin_id FROM `#plugin` LIMIT 1');
+		$this->assertGreaterThan(1, $this->db->foundRows());
+
+		$this->assertFalse($this->db->execute(''));
+		$this->assertFalse($this->db->foundRows());
+	}
+
 	public function testDb_Rows()
 	{
 		$this->db->retrieve('plugin', '*');
