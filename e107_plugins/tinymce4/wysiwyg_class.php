@@ -878,18 +878,21 @@ class wysiwyg
 
 		//	$this->config['verify_css_classes']	= 'false';
 
+		$converted = array();
+
 		foreach($ret as $k=>$v)
 		{
 			if($k == 'external_plugins')
 			{
 				$ret[$k] = $this->getExternalPlugins($v);
+				$converted[$k] = true;
 			}
 		}
 
 		$text = array();
 		foreach($this->forEngine($ret) as $k=>$v)
 		{
-			if($k == 'external_plugins')
+			if(isset($converted[$k]))
 			{
 				$text[] = 'external_plugins: '. $v;
 				continue;
