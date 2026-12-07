@@ -464,6 +464,7 @@ class private_message
 		$attachlist = '';
 		$pm_options = '';
 		$ret = '';
+		$toclass = '';
 		$addOutbox = TRUE;
 		$timestamp = time();
 		$a_list = array();
@@ -526,6 +527,8 @@ class private_message
 		//	print_a($info);
 		//	print_a($vars);
 		}
+
+		$vars['pm_subject'] = varset($info['pm_subject'], '');
 
 		if(!empty($vars['pm_userclass']) || isset($vars['to_array']))
 		{
@@ -736,7 +739,7 @@ class private_message
 	 *	Send an email to notify of a PM
 	 *
 	 *	@param int $uid - not used
-	 *	@param array $pmInfo - PM details
+	 *	@param array $pmInfo - PM details, its pm_subject as the message stores it
 	 *	@param int $pmid - ID of PM in database
 	 *	@param int $attach_count - number of attachments
 	 *
@@ -789,7 +792,7 @@ class private_message
 		$senderName = !empty($sender['user_name']) ? $sender['user_name'] : defset('USERNAME', '');
 
 		$data = array();
-		$data['PM_SUBJECT']     = $pmInfo['pm_subject'];
+		$data['PM_SUBJECT']     = $this->textForTheMail($pmInfo['pm_subject']);
 		$data['PM_ATTACHMENTS'] = intval($attach_count);
 		$data['PM_DATE']        = e107::getParser()->toDate($pmInfo['pm_sent'], 'long');
 		$data['SITENAME']       = SITENAME;
