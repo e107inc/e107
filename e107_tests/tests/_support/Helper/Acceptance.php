@@ -725,19 +725,7 @@ class Acceptance extends E107Base
 			$this->pluginProbeWritten = true;
 		}
 
-		$browser = $this->getModule('PhpBrowser');
-		$browser->amOnPage('/'.self::PLUGIN_PROBE_FILE.'?'.ProbeGuard::query()
-			.'&act='.$act.'&plugin='.urlencode($plugin));
-
-		$body = $browser->grabPageSource();
-
-		if (strpos($body, 'PROBE_OK') === false)
-		{
-			throw new \RuntimeException(
-				"Plugin probe failed for \"$act $plugin\": ".trim(strip_tags($body)));
-		}
-
-		return $body;
+		return $this->getModule('\Helper\Probe')->_probe(self::PLUGIN_PROBE_FILE, 'act='.$act.'&plugin='.urlencode($plugin));
 	}
 
 	/**

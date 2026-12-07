@@ -80,17 +80,7 @@ class ForumFixture extends AppFixture
 	{
 		$this->haveForumProbe();
 
-		$browser = $this->browser();
-		$browser->amOnPage('/'.self::PROBE_FILE.'?'.ProbeGuard::query().'&'.$query);
-
-		$body = $browser->grabPageSource();
-
-		if (strpos($body, 'PROBE_OK') === false)
-		{
-			throw new \RuntimeException('Forum fixture probe failed for "'.$query.'": '.trim(strip_tags($body)));
-		}
-
-		return $body;
+		return $this->getModule('\Helper\Probe')->_probe(self::PROBE_FILE, $query);
 	}
 
 	// -----------------------------------------------------------------
