@@ -232,6 +232,15 @@
 			$this->assertGreaterThan(0, $library['loaded']);
 		}
 
+		public function testFrontEndReportsALibraryMissingFromTheThemesSubfolderAsNotFound()
+		{
+			$library = $this->loadWithLibraryPath('bootstrap5', '{THEME}vendor/bootstrap', false);
+
+			$this->assertFalse($library['installed']);
+			$this->assertSame('{THEME}vendor/bootstrap', $library['library_path']);
+			$this->assertSame('Not Found!', $library['error']);
+		}
+
 		/**
 		 * Loads $name in a booted child after pointing its library_path at $path, as a site theme's config_alter() would.
 		 *
