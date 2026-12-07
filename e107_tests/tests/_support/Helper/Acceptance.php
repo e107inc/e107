@@ -1078,6 +1078,18 @@ PHP;
 	}
 
 	/**
+	 * @param string $name a core preference that holds a string
+	 * @param string $value what the installed site has to have stored for it
+	 * @return void
+	 */
+	public function seeCorePrefInDatabase($name, $value)
+	{
+		$stored = (string) $this->getDbModule()->grabFromDatabase(self::E107_MYSQL_PREFIX.'core', 'e107_value', ['e107_name' => 'SitePrefs']);
+
+		$this->assertTrue(strpos($stored, "'".$name."' => '".$value."'") !== false, 'The core preference '.$name.' has to be stored as '.$value.'.');
+	}
+
+	/**
 	 * Drop every table and install e107 again over the empty database.
 	 *
 	 * For a test whose subject is what an install produces. Everything a Cest

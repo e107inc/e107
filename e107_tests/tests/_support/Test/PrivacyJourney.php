@@ -26,6 +26,9 @@ abstract class PrivacyJourney
 	const FIND_THEMES = '/e107_admin/theme.php?mode=main&action=online';
 	const LANGUAGE_TOOLS = '/e107_admin/language.php?mode=main&action=tools';
 
+	/** What a page that exists for e107.org's online service says in the Dark tier instead of asking it. */
+	const REFUSED = "This site's privacy tier is Dark, so e107 does not contact e107.org or the e107 project's download sites. The tier is set in Admin -> Settings -> Privacy.";
+
 	/** The heading Language > Tools puts over the packs e107.org offers. */
 	const ONLINE_PACKS = "<th colspan='5'>Available</th>";
 

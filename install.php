@@ -10,6 +10,8 @@
 *
 */
 
+use e107\Outbound\Tier;
+
 // minimal software version
 define('MIN_PHP_VERSION',   '5.6');
 define('MIN_MYSQL_VERSION', '4.1.2');
@@ -1711,6 +1713,8 @@ return [
 		$this->template->SetTag("percent", 70);
 		$this->template->SetTag("bartype", 'warning');
 
+		include_lan(e_LANGUAGEDIR.e_LANGUAGE."/admin/lan_privacy.php");
+
 		$e_forms->start_form("pref_info", $_SERVER['PHP_SELF'].($_SERVER['QUERY_STRING'] === "debug" ? "?debug" : ""));
 		$output = "
 			<div style='width: 100%; padding-left: auto; padding-right: auto; margin-bottom:20px'>
@@ -1808,6 +1812,13 @@ return [
 						<span class='field-help'>".LANINS_112."</span>
 					</td>
 				</tr>
+
+				<tr>
+					<td><label>".LAN_PRIVACY_TIER."</label></td>
+					<td>
+						<p>".LANINS_PRIVACY_DISCLOSURE."</p>".$this->privacyTierOptions()."
+					</td>
+				</tr>
 			</table>
 			<br /><br />
 			</div>
@@ -1821,6 +1832,54 @@ return [
 		return null;
 	}
 
+
+	/**
+	 * @return string[] the names of the privacy tiers the installer offers, in the order it shows them
+	 */
+	private static function privacyTiers()
+	{
+		return explode(',', Tier::OFFERED);
+	}
+
+	/**
+	 * @param mixed $name
+	 * @return bool whether $name is, letter for letter, the name of a privacy tier the installer offers
+	 */
+	private static function offersPrivacyTier($name)
+	{
+		return in_array($name, self::privacyTiers(), true);
+	}
+
+	/**
+	 * @return string the privacy tier this install has chosen so far, Functional before any choice
+	 */
+	private function privacyTier()
+	{
+		return isset($this->previous_steps['prefs'][Tier::PREF]) ? $this->previous_steps['prefs'][Tier::PREF] : Tier::FUNCTIONAL;
+	}
+
+	/**
+	 * @return string a radio button and a sentence for each privacy tier the installer offers, {@see e_install::privacyTier()} checked
+	 */
+	private function privacyTierOptions()
+	{
+		$chosen = $this->privacyTier();
+		$text = '';
+
+		foreach(self::privacyTiers() as $name)
+		{
+			$tier = 'LAN_PRIVACY_TIER_'.eShims::strtoupper($name);
+			$sentence = 'LANINS_PRIVACY_TIER_'.eShims::strtoupper($name).'_HELP';
+			$checked = ($name === $chosen) ? " checked='checked'" : '';
+
+			$text .= "
+						<div class='radio'>
+							<label><input type='radio' name='".Tier::PREF."' value='".$name."'".$checked." /> <strong>".defset($tier, $tier)."</strong><br />".defset($sentence, $sentence)."</label>
+						</div>";
+		}
+
+		return $text;
+	}
 
 	private function thumbnailSelector($name, $opts, $default='')
 	{
@@ -1923,6 +1982,9 @@ return [
 		{
 			$this->previous_steps['install_plugins'] = $tp->filter($_POST['install_plugins'],'int');
 		}
+
+		$tier = isset($_POST[Tier::PREF]) ? $_POST[Tier::PREF] : null;
+		$this->previous_steps['prefs'][Tier::PREF] = self::offersPrivacyTier($tier) ? $tier : $this->privacyTier();
 
 		// Validate
 		if(!vartrue($this->previous_steps['prefs']['sitename']))

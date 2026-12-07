@@ -5,8 +5,6 @@
  */
 class PrivacyTierDarkCest extends \Test\PrivacyJourney
 {
-	const REFUSED = "This site's privacy tier is Dark, so e107 does not contact e107.org or the e107 project's download sites. The tier is set in Admin -> Settings -> Privacy.";
-
 	const DATABASE_TOOLS = '/e107_admin/db.php';
 
 	public function nothingLeavesTheSiteInDark(AcceptanceTester $I)

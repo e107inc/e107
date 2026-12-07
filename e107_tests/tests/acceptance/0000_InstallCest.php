@@ -9,6 +9,15 @@ class InstallCest
 	/** The first table core_sql.php creates, under the installer's default prefix. */
 	const FIRST_CORE_TABLE = 'e107_admin_log';
 
+	/** What the Website Preferences step says above the privacy tiers it offers. */
+	const PRIVACY_DISCLOSURE = "Once it is installed, e107 can contact e107.org and the e107 project's download sites for such things as update checks, news in the admin area and the plugin and theme catalogue; this installer contacts neither. Each request lets the server see the IP address this site connects from, as any request does, and none sends this site's name or web address. The tier chosen here can be changed later in Admin -> Settings -> Privacy.";
+
+	/** The name the step gives each privacy tier and the sentence it puts under the name, by the value the tier's radio button posts. */
+	const PRIVACY_TIERS = array(
+		'functional' => array('Functional', "e107 contacts e107.org and the e107 project's download sites when an administrator asks for something that needs them, and automatically for such things as update checks and news in the admin area. Each of those can be switched off on its own once the site is installed; Admin -> Settings -> Privacy shows where."),
+		'dark'       => array('Dark', "e107 never contacts e107.org or the e107 project's download sites, whatever an administrator asks for. Whatever needs them does not work, such as update checks and finding plugins, themes and language packs."),
+	);
+
 	public function _before(AcceptanceTester $I)
 	{
 		$I->unlinkE107ConfigFromTestEnvironment();
@@ -67,6 +76,75 @@ class InstallCest
 		$this->checkAdminButtonWelcomeMessage($I);
 		$this->testNoUpdatesRequired($I);
 		$this->checkTinyMceIsInstalled($I);
+	}
+
+	public function installAsksForThePrivacyTier(AcceptanceTester $I)
+	{
+		$I->wantTo("See the installer say what e107 contacts and offer the privacy tiers, Functional chosen");
+
+		$this->reachWebsitePreferences($I);
+
+		$I->see('Privacy tier', 'label');
+		$I->see(self::PRIVACY_DISCLOSURE);
+		$I->seeNumberOfElements('input[type=radio][name=privacy_tier]', count(self::PRIVACY_TIERS));
+
+		foreach(self::PRIVACY_TIERS as $tier => $wording)
+		{
+			$I->seeElement('input[type=radio][name=privacy_tier][value='.$tier.']');
+			$I->see($wording[0], 'label');
+			$I->see($wording[1], 'label');
+		}
+
+		$this->seePrivacyTierChosen($I, 'functional');
+	}
+
+	public function installKeepsThePrivacyTierChosenWhenItsStepIsShownAgain(AcceptanceTester $I)
+	{
+		$I->wantTo("Go back from the confirmation and see the privacy tier I chose still chosen, whatever was posted since that the installer does not offer");
+
+		$this->reachInstallConfirmation($I, array('privacy_tier' => 'dark'));
+		$I->click('back');
+		$this->seePrivacyTierChosen($I, 'dark');
+
+		$this->postPrivacyTier($I, 'everything');
+		$I->click('back');
+		$this->seePrivacyTierChosen($I, 'dark');
+	}
+
+	public function installKeepsThePrivacyTierChosenWhenItsStepIsRefused(AcceptanceTester $I)
+	{
+		$I->wantTo("Leave the site's name empty and see the step come back with the privacy tier I chose still chosen");
+
+		$this->reachWebsitePreferences($I);
+		$I->submitForm('#pref_info', array('sitename' => '', 'privacy_tier' => 'dark'), 'submit');
+
+		$this->seePrivacyTierChosen($I, 'dark');
+	}
+
+	public function installWithTheDarkTierContactsNothing(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 in the Dark privacy tier and see neither the installer nor the first admin pages try to leave the site");
+
+		$this->installe107($I, array('privacy_tier' => 'dark'));
+		$this->loginToAdmin($I);
+
+		$I->amOnPage(\Test\PrivacyJourney::DASHBOARD);
+		$I->seeInSource("'s Control Panel");
+
+		$I->amOnPage(\Test\PrivacyJourney::FIND_PLUGINS);
+		$I->see('Find Plugins');
+		$I->see(\Test\PrivacyJourney::REFUSED);
+	}
+
+	public function installWithAPrivacyTierThatIsNotOfferedStoresFunctional(AcceptanceTester $I)
+	{
+		$I->wantTo("Post a privacy tier the installer does not offer and see the site installed as Functional");
+
+		$this->reachWebsitePreferences($I);
+		$this->postPrivacyTier($I, 'everything');
+		$this->finishInstall($I);
+
+		$I->seeCorePrefInDatabase('privacy_tier', 'functional');
 	}
 
 	public function installedSiteBlocksTheInstaller(AcceptanceTester $I)
@@ -189,6 +267,42 @@ class InstallCest
 
 	private function reachInstallConfirmation(AcceptanceTester $I, $params = array())
 	{
+		$this->reachWebsitePreferences($I, $params);
+
+		$I->fillField('sitename',     'Test Site');
+
+		if(!empty($params['sitetheme']))
+		{
+			$I->selectOption('sitetheme', $params['sitetheme']);
+		}
+
+		if(!empty($params['privacy_tier']))
+		{
+			$I->selectOption('privacy_tier', $params['privacy_tier']);
+		}
+
+		$I->click('submit');
+
+		// Step 7
+
+		$I->see("Install Confirmation", 'h3');
+	}
+
+	private function postPrivacyTier(AcceptanceTester $I, $tier)
+	{
+		$I->submitForm('#pref_info', array('sitename' => 'Test Site', 'privacy_tier' => $tier), 'submit');
+		$I->see("Install Confirmation", 'h3');
+	}
+
+	private function seePrivacyTierChosen(AcceptanceTester $I, $tier)
+	{
+		$I->see("Website Preferences", 'h3');
+		$I->seeNumberOfElements('input[name=privacy_tier][checked]', 1);
+		$I->seeOptionIsSelected('input[name=privacy_tier]', $tier);
+	}
+
+	private function reachWebsitePreferences(AcceptanceTester $I, $params = array())
+	{
 		// Step 1
 
 		$I->amOnPage('/install.php');
@@ -253,24 +367,23 @@ class InstallCest
 		// Step 6
 
 		$I->see("Website Preferences", 'h3');
-		$I->fillField('sitename',     'Test Site');
-
-		if(!empty($params['sitetheme']))
-		{
-			$I->selectOption('sitetheme', $params['sitetheme']);
-		}
-
-		$I->click('submit');
-
-		// Step 7
-
-		$I->see("Install Confirmation", 'h3');
 	}
 
 	private function installe107(AcceptanceTester $I, $params = array())
 	{
 		$this->reachInstallConfirmation($I, $params);
+		$this->finishInstall($I);
 
+		if(!empty($params['sitetheme']))
+		{
+			$I->seeInSource('e107_themes/'.$params['sitetheme']);
+		}
+
+		$I->seeCorePrefInDatabase('privacy_tier', empty($params['privacy_tier']) ? 'functional' : $params['privacy_tier']);
+	}
+
+	private function finishInstall(AcceptanceTester $I)
+	{
 		$I->click('submit');
 
 		// Step 8
@@ -286,12 +399,6 @@ class InstallCest
 
 		$I->dontSee('Unauthorized access!');
 		$I->seeInCurrentUrl('index.php');
-
-		if(!empty($params['sitetheme']))
-		{
-			$I->seeInSource('e107_themes/'.$params['sitetheme']);
-		}
-
 	}
 
 	private function loginToAdmin(AcceptanceTester $I)
