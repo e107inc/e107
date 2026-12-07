@@ -3742,7 +3742,7 @@ class e107
 	 */
 	public static function getCoreTemplate($id, $key = null, $override = true, $merge = false, $info = false)
 	{
-		$reg_path = 'core/e107/templates/'.$id.($override ? '/ext' : '').($override === 'admin' ? '/admin' : '');
+		$reg_path = self::templateRegistryPath('core/e107/templates/'.$id, $override);
 		$path = self::coreTemplatePath($id, $override);
 		$id = str_replace('/', '_', $id);
 		$ret = self::_getTemplate($id, $key, $reg_path, $path, $info);
@@ -3772,6 +3772,30 @@ class e107
 		}
 
 		return (is_array($ret_core) && is_array($ret) ? array_merge($ret_core, $ret) : $ret);
+	}
+
+	/**
+	 * One registry slot per theme folder a lookup resolves to; the front theme's keeps the bare '/ext' slot.
+	 *
+	 * @param string $regPath the slot of the template read without a theme override
+	 * @param bool|string $override see {@see e107::getThemeInfo()}
+	 * @return string
+	 */
+	private static function templateRegistryPath($regPath, $override)
+	{
+		if(!$override)
+		{
+			return $regPath;
+		}
+
+		if($override === 'admin')
+		{
+			return $regPath.'/ext/admin';
+		}
+
+		$folder = self::getThemeInfo($override);
+
+		return $regPath.'/ext'.($folder === self::getThemeInfo('front') ? '' : '/theme/'.$folder);
 	}
 
 	/**
@@ -3812,8 +3836,7 @@ class e107
 			$id = $plug_name;
 		}
 
-		$reg_path = 'plugin/'.$plug_name.'/templates/'.$id;
-		$reg_path .= ($override) ? '/ext' : '';
+		$reg_path = self::templateRegistryPath('plugin/'.$plug_name.'/templates/'.$id, $override);
 
 		$path = self::templatePath($plug_name, $id, $override);
 

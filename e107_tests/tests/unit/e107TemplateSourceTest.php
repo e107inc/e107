@@ -24,6 +24,9 @@ class e107TemplateSourceTest extends \Test\Unit
 	protected $tempFiles = array();
 
 	/** @var string[] */
+	protected $tempDirs = array();
+
+	/** @var string[] */
 	protected $capturedWarnings = array();
 
 	/** @var array|null */
@@ -62,6 +65,13 @@ class e107TemplateSourceTest extends \Test\Unit
 		}
 
 		$this->tempFiles = array();
+
+		foreach($this->tempDirs as $dir)
+		{
+			rmdir($dir);
+		}
+
+		$this->tempDirs = array();
 		$this->capturedWarnings = array();
 	}
 
@@ -135,7 +145,7 @@ class e107TemplateSourceTest extends \Test\Unit
 	public function testAdminOverrideReadsTheAdminThemesTemplatesFolder()
 	{
 		$id = $this->uniqueTemplateId();
-		$this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+		$this->writeCoreTemplate($id);
 		$this->writeTemplate($this->keyedTemplate($id, 'admin theme'), e107::getThemeInfo('admin', 'rel').'templates/'.$id.'_template.php');
 
 		$this->assertSame('admin theme', e107::getCoreTemplate($id, 'k', 'admin'));
@@ -144,7 +154,7 @@ class e107TemplateSourceTest extends \Test\Unit
 	public function testAdminOverrideLeavesTheAdminThemesRootFileClosed()
 	{
 		$id = $this->uniqueTemplateId();
-		$core = $this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+		$core = $this->writeCoreTemplate($id);
 		$this->writeTemplate($this->keyedTemplate($id, 'admin theme root'), e107::getThemeInfo('admin', 'rel').$id.'_template.php');
 
 		$this->assertSame($core, e107::coreTemplatePath($id, 'admin'));
@@ -154,12 +164,51 @@ class e107TemplateSourceTest extends \Test\Unit
 	public function testAdminOverrideKeepsARegistrySlotApartFromTheCurrentTheme()
 	{
 		$id = $this->uniqueTemplateId();
-		$this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+		$this->writeCoreTemplate($id);
 		$this->writeTemplate($this->keyedTemplate($id, 'current theme root'), e107::getThemeInfo(true, 'rel').$id.'_template.php');
 
 		$this->assertSame('current theme root', e107::getCoreTemplate($id, 'k'),
 			'the current theme has to fill its slot first, or the assertion below is vacuous');
 		$this->assertSame('core', e107::getCoreTemplate($id, 'k', 'admin'));
+	}
+
+	/**
+	 * @return array[] whether the front theme's lookup fills the registry before another theme folder's
+	 */
+	public function frontThemeLookupOrders()
+	{
+		return array(
+			'front theme first'  => array(true),
+			'other folder first' => array(false),
+		);
+	}
+
+	/**
+	 * @dataProvider frontThemeLookupOrders
+	 * @param bool $frontFirst
+	 */
+	public function testTheFrontThemeAndAnotherThemeFolderKeepRegistrySlotsApart($frontFirst)
+	{
+		$id = $this->uniqueTemplateId();
+		$this->writeCoreTemplate($id);
+		$this->writeTemplate($this->keyedTemplate($id, 'front theme'), e107::getThemeInfo('front', 'rel').'templates/'.$id.'_template.php');
+		$expected = array('front' => 'front theme', $this->otherThemeFolder() => 'core');
+
+		foreach(($frontFirst ? $expected : array_reverse($expected, true)) as $override => $value)
+		{
+			$this->assertSame($value, e107::getCoreTemplate($id, 'k', $override), 'the '.$override.' lookup did not read its own folder\'s template');
+		}
+	}
+
+	public function testPluginTemplatesKeepARegistrySlotPerThemeFolder()
+	{
+		$id = $this->uniqueTemplateId();
+		$this->writeTemplate($this->keyedTemplate($id, 'plugin'), e_PLUGIN.'gallery/templates/'.$id.'_template.php');
+		$this->writeTemplate($this->keyedTemplate($id, 'front theme'), e107::getThemeInfo('front', 'rel').'templates/gallery/'.$id.'_template.php');
+
+		$this->assertSame('plugin', e107::getTemplate('gallery', $id, 'k', $this->otherThemeFolder()),
+			'the other theme folder has no file of its own and has to fill its slot first, or the assertion below is vacuous');
+		$this->assertSame('front theme', e107::getTemplate('gallery', $id, 'k', 'front'));
 	}
 
 	public function testV1ScStyleReachesScStyle()
@@ -269,6 +318,23 @@ class e107TemplateSourceTest extends \Test\Unit
 	}
 
 	/**
+	 * @return string a bundled theme folder other than the front theme's
+	 */
+	protected function otherThemeFolder()
+	{
+		return (e107::getThemeInfo('front') === 'bootstrap5') ? 'bootstrap3' : 'bootstrap5';
+	}
+
+	/**
+	 * @param string $id
+	 * @return string the path of a core template for $id whose 'k' key reads 'core'
+	 */
+	protected function writeCoreTemplate($id)
+	{
+		return $this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+	}
+
+	/**
 	 * @param string $id
 	 * @param string $value what the template's 'k' key holds
 	 * @return string the source of a v2 template file
@@ -288,6 +354,12 @@ class e107TemplateSourceTest extends \Test\Unit
 		if($path === null)
 		{
 			$path = sys_get_temp_dir().'/e107-tpsource-'.getmypid().'-'.mt_rand(100000, 999999).'.php';
+		}
+
+		if(!is_dir(dirname($path)))
+		{
+			mkdir(dirname($path));
+			$this->tempDirs[] = dirname($path);
 		}
 
 		file_put_contents($path, $body);
