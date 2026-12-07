@@ -237,7 +237,7 @@ class wysiwyg
 
 		foreach($tmp as $val)
 		{
-			$ext[$val] = e_PLUGIN_ABS."tinymce4/plugins/".$val."/plugin.js";
+			$ext[$val] = e_PLUGIN_ABS."tinymce4/plugins/".$val."/plugin.js?".e107::getJs()->cacheToken();
 		}
 
 

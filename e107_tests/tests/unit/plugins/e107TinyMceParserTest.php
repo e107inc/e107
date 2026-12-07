@@ -349,6 +349,21 @@ Plain text paragraph 3<br />';
 			$this->assertSame(array('href', 'title'), $names);
 		}
 
+		/**
+		 * HTML the editor inserts, such as a paste, keeps its entities, so a quote inside an attribute value stays in it, and its bbcodes are still expanded.
+		 */
+		public function testTheEditorKeepsTheEntitiesOfHtmlItInsertsAndExpandsItsBbcodes()
+		{
+			$this->tm->setHtmlClass(e_UC_ADMIN);
+			$editor = new DOMDocument();
+			$editor->loadHTML('<body>'.$this->tm->toHTML('<p><a href="#" title="a &quot; data-x=&quot;1">c</a> [b]bold[/b]</p>', true).'</body>');
+			$link = $editor->getElementsByTagName('a')->item(0);
+
+			$this->assertSame('a " data-x="1', $link->getAttribute('title'));
+			$this->assertFalse($link->hasAttribute('data-x'));
+			$this->assertSame('bold', $editor->getElementsByTagName('strong')->item(0)->textContent);
+		}
+
 		public function testParsingofTable()
 		{
 				// -----------
