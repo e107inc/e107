@@ -122,6 +122,7 @@ class e_thumbpage
 
 		// Config
 
+		ob_start();
 		include($self.DIRECTORY_SEPARATOR.'e107_config.php');
 
 		// support early include feature
