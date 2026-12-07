@@ -42,3 +42,4 @@ define('LAN_LIBRARY_MANAGER_29', 'Library path');
 define('LAN_LIBRARY_MANAGER_30', 'CDN settings');
 define('LAN_LIBRARY_MANAGER_31', 'Use CDN for core libraries');
 define('LAN_LIBRARY_MANAGER_32', 'CDN provider');
+define('LAN_LIBRARY_MANAGER_FRONT_END_PATH', 'Front end: [x]');
