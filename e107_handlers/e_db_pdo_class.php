@@ -382,6 +382,7 @@ class e_db_pdo implements e_db
 		}
 
 		$this->resetLastError();
+		$this->total_results = false;
 
 		// PDO raises a ValueError on an empty statement and a TypeError on one that
 		// is not a string. Neither descends from PDOException, so neither is caught
@@ -473,16 +474,12 @@ class e_db_pdo implements e_db
 		$this->mySQLresult = $sQryRes;
 
 
-		if ($this->debugMode !== true)
-		{
-			$this->total_results = false;
-		}
 		// Need to get the total record count as well. Return code is a resource identifier
 		// Have to do this before any debug action, otherwise this bit gets messed up
 
 
 
-		if (!is_array($query) && (strpos($query,'EXPLAIN') !==0) && (strpos($query,'SQL_CALC_FOUND_ROWS') !== false) && (strpos($query,'SELECT') !== false))
+		if ($sQryRes !== false && !is_array($query) && (strpos($query,'EXPLAIN') !==0) && (strpos($query,'SQL_CALC_FOUND_ROWS') !== false) && (strpos($query,'SELECT') !== false))
 		{
 
 			$rc = $this->mySQLaccess->query('SELECT FOUND_ROWS();')->fetch(PDO::FETCH_COLUMN);

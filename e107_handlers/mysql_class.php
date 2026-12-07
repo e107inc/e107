@@ -431,6 +431,7 @@ class e_db_mysql implements e_db
 		}
 
 		$this->provide_mySQLaccess();
+		$this->total_results = false;
 
 		$b = microtime();
 
@@ -447,16 +448,12 @@ class e_db_mysql implements e_db
 		$this->mySQLresult = $sQryRes;
 
 
-		if (!E107_DEBUG_LEVEL)
-		{
-			$this->total_results = false;
-		}
 		// Need to get the total record count as well. Return code is a resource identifier
 		// Have to do this before any debug action, otherwise this bit gets messed up
 
 
 
-		if (!is_array($query) && (strpos($query,'EXPLAIN') !==0) && (strpos($query,'SQL_CALC_FOUND_ROWS') !== false) && (strpos($query,'SELECT') !== false))
+		if ($sQryRes !== false && !is_array($query) && (strpos($query,'EXPLAIN') !==0) && (strpos($query,'SQL_CALC_FOUND_ROWS') !== false) && (strpos($query,'SELECT') !== false))
 		{
 
 			$fr = mysqli_query($this->mySQLaccess, 'SELECT FOUND_ROWS()');
@@ -477,8 +474,7 @@ class e_db_mysql implements e_db
 			}
 			if(is_object($db_debug))
 			{
-				$buglink = is_null($rli) ? $this->mySQLaccess : $rli;
-				$db_debug->Mark_Query($query, $buglink, $sQryRes, $aTrace, $mytime, $pTable);
+				$db_debug->Mark_Query($query, 'PDO', $sQryRes, $aTrace, $mytime, $pTable);
 			}
 		}
 
