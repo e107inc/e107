@@ -851,6 +851,7 @@ class e107
 
 		$ret['CACHE_DB_DIRECTORY'] 			= $ret['CACHE_DIRECTORY'].'db/';
 		$ret['CACHE_URL_DIRECTORY'] 		= $ret['CACHE_DIRECTORY'].'url/';
+		$ret['CACHE_SOURCE_DIRECTORY'] 		= $ret['CACHE_DIRECTORY'].'source/';
 
 		$ret['AVATARS_UPLOAD_DIRECTORY'] 	= $ret['AVATARS_DIRECTORY'].'upload/';
 		$ret['AVATARS_DEFAULT_DIRECTORY'] 	= $ret['AVATARS_DIRECTORY'].'default/';
@@ -3511,14 +3512,14 @@ class e107
 	}
 
 	/**
-	 * A store for values worked out from source files, kept as files under e_CACHE.
+	 * A store for values worked out from source files, kept as files in the source cache folder that {@see ecache::clearAll()} empties as 'source'.
 	 *
 	 * @param string $prefix names the kind of entry
 	 * @return \e107\Cache\SourceDerived
 	 */
 	private static function sourceCache($prefix)
 	{
-		$directory = defined('e_CACHE') ? rtrim(e_CACHE, '/\\').'/' : null;
+		$directory = defined('e_CACHE') ? self::getInstance()->get_override_rel('CACHE_SOURCE') : null;
 
 		return new \e107\Cache\SourceDerived($prefix, $directory, array(__CLASS__, 'writeFileAtomic'));
 	}

@@ -7,8 +7,6 @@ class RouterCacheClearCest
 {
 	const PROBE_FILE = 'e107_tests_router_cache_probe.php';
 
-	const CACHE_PAGE = '/e107_admin/cache.php';
-
 	const DB_PAGE = '/e107_admin/db.php';
 
 	const IMPORTED_PREF = 'e107_tests_router_cache_import';
@@ -27,18 +25,9 @@ class RouterCacheClearCest
 		$I->probe('act=reset');
 	}
 
-	/**
-	 * Emptying the system cache makes the page that did it ask e107.org for the core release ({@see e107::coreUpdateAvailable()}).
-	 */
 	public function emptyingAllCachesClearsTheRouterCache(AcceptanceTester $I)
 	{
-		$I->expectOutboundRequest('e107.org');
-
-		$I->sendPostRequest(self::CACHE_PAGE, array(
-			'option_clear_cache'  => 'empty_all',
-			'trigger_empty_cache' => 1,
-			'e-token'             => $I->grabFreshAdminToken(self::CACHE_PAGE),
-		));
+		$I->emptyCache('empty_all');
 
 		$I->assertFalse($this->routerCacheIsStale($I));
 	}

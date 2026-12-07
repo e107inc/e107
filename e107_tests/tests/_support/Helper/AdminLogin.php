@@ -25,6 +25,7 @@ class AdminLogin extends CodeceptionModule
 	const ADMIN_USER = 'admin';
 	const ADMIN_PASS = 'admin';
 	const LOGIN_PATH = '/e107_admin/admin.php';
+	const CACHE_PATH = '/e107_admin/cache.php';
 	// The dashboard greets "<DisplayName>'s Control Panel"; match the suffix so
 	// the marker is independent of the logged-in account's display name.
 	const CONTROL_PANEL_MARKER = "'s Control Panel";
@@ -108,6 +109,26 @@ class AdminLogin extends CodeceptionModule
 		$this->resolveBrowserModule()->amOnPage($adminPagePath);
 
 		return $this->grabToken();
+	}
+
+	/**
+	 * Post one of Admin > Tools > Cache's choices as the signed-in administrator; a choice that empties the system cache declares e107.org, because the page that did it then asks for the core release ({@see e107::coreUpdateAvailable()}).
+	 *
+	 * @param string $option a value of the page's option_clear_cache select
+	 * @return void
+	 */
+	public function emptyCache($option)
+	{
+		if (in_array($option, array('empty_all', 'empty_syscache'), true))
+		{
+			$this->getModule('\Helper\Outbound')->expectOutboundRequest('e107.org');
+		}
+
+		$this->getModule('\Helper\Acceptance')->sendPostRequest(self::CACHE_PATH, array(
+			'option_clear_cache'  => $option,
+			'trigger_empty_cache' => 1,
+			'e-token'             => $this->grabFreshAdminToken(self::CACHE_PATH),
+		));
 	}
 
 	/**

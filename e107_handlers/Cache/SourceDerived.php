@@ -246,7 +246,7 @@ final class SourceDerived
 	 */
 	private function store(array $entry)
 	{
-		if($this->directory === null || !is_dir($this->directory) || !is_writable($this->directory))
+		if($this->directory === null || (!is_dir($this->directory) && !@mkdir($this->directory, 0775)) || !is_writable($this->directory))
 		{
 			return;
 		}
