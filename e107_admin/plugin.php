@@ -292,6 +292,7 @@ class plugin_ui extends e_admin_ui
 		            $model->set('plugin_version_file',$plg->getVersion());
 		            $model->set('plugin_install_required',$plg->getInstallRequired());
 	                $model->set('plugin_icon',$plg->getIcon(32, 'path'));
+	                $model->set('plugin_files_deletable', $this->whyFilesCannotBeDeleted($model->getData()) === null);
 
 	            }
 
@@ -304,6 +305,69 @@ class plugin_ui extends e_admin_ui
 			$this->getTreeModel()->setParam('db_query', $this->_modifyListQry(false, false, 0, false, $this->listQry))->loadBatch();
 
 			$this->setPlugData();
+		}
+
+		public function beforeDelete($data, $id)
+		{
+			$refusal = $this->whyFilesCannotBeDeleted($data);
+
+			if($refusal !== null)
+			{
+				e107::getMessage()->addError($refusal);
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
+		 * @param array $row a plugin table row
+		 * @return string|null why the folder of the row's plugin may not be deleted, or null when it may
+		 */
+		private function whyFilesCannotBeDeleted(array $row)
+		{
+			$path = varset($row['plugin_path']);
+
+			if(!in_array((string) $path, array_map('strval', e107::getPlug()->getDetected()), true) || !is_dir(e_PLUGIN.$path))
+			{
+				return EPL_ADLAN_DELETE_FILES_REFUSED_NO_FOLDER;
+			}
+
+			if(!empty($row['plugin_installflag']) || e107::isInstalled($path))
+			{
+				return EPL_ADLAN_DELETE_FILES_REFUSED_INSTALLED;
+			}
+
+			if(!is_writable(e_PLUGIN.$path))
+			{
+				return EPL_ADLAN_53;
+			}
+
+			return null;
+		}
+
+		public function afterDelete($deleted_data, $id, $deleted_check)
+		{
+			if(!$deleted_check)
+			{
+				return true;
+			}
+
+			$path = $deleted_data['plugin_path'];
+
+			if(e107::getFile()->rmtree(e_PLUGIN.$path))
+			{
+				e107::getMessage()->addSuccess(EPL_ADLAN_86.' '.e_PLUGIN.$path);
+				e107::getLog()->add('PLUGMAN_05', $path, E_LOG_INFORMATIVE, '');
+			}
+			else
+			{
+				e107::getMessage()->addError(e107::getParser()->lanVars(EPL_ADLAN_DELETE_FILES_PARTLY_LEFT, e_PLUGIN.$path));
+			}
+
+			e107::getPlug()->clearCache();
+
+			return true;
 		}
 
         private function pluginProcessUpload()
@@ -1059,6 +1123,11 @@ class plugin_form_ui extends e_admin_form_ui
 			$text .= "<a class='plugin-manager btn btn-default' href='" . e_SELF . "?mode=".$mode."&action=pull&path=".$var['plugin_path']."&e-token=".defset('e_TOKEN')."' title='" . LAN_SYNC_WITH_GIT_REPO . "'> " . ADMIN_GITSYNC_ICON . "</a>";
 		}
 
+		if(!empty($var['plugin_files_deletable']))
+		{
+			$id = (int) $var['plugin_id'];
+			$text .= $this->submit_image('etrigger_delete['.$id.']', $id, 'delete', EPL_ADLAN_59, array('class' => 'action'));
+		}
 
 		$text .= "</div>	";
 
