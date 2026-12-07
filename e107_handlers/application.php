@@ -3057,10 +3057,6 @@ class eUrlRule
 				}
 			}
 			
-			if ($pathInfo !== $matches[0])	# Additional GET params exist
-			{
-				$manager->parsePathInfo($request, ltrim((string) substr($pathInfo, strlen($matches[0])), '/'));
-			}
 			return (null !== $this->routePattern ? strtr($this->route, $tr) : $this->route);
 		}
 		else return false;
