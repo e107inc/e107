@@ -30,6 +30,9 @@ class e_media
 	/** @var string[] media types whose categories carry the type as a suffix, eg. news_image and _common_image */
 	private $typedCategories = array('image', 'video', 'audio');
 	
+	/** @var string the categories {@see e_media::importIcons()} files icons under, joined by | as a media_category regexp and a category list */
+	private $iconCategories = '_icon_16|_icon_32|_icon_48|_icon_64|_icon_svg';
+
 	protected $mimePaths = array(
 				'text'			=> e_MEDIA_FILE,
 				'multipart'		=> e_MEDIA_FILE,
@@ -77,7 +80,7 @@ class e_media
 
 	/**
 	 * Import files from specified path into media database. 
-	 * @param string $cat Category nickname
+	 * @param string $cat Category nickname; under _icon_<size> a file is imported only when one of its sides is that size.
 	 * @param string $epath path to file.
 	 * @param string $fmask [optional] filetypes eg. .jpg|.gif IMAGES is the default mask.
 	 * @param array $options
@@ -120,6 +123,7 @@ class e_media
 		
 	//	print_a($img_array);
 	//	return;
+		$iconSize = preg_match('/^_icon_(\d+)$/', $cat, $match) ? (int) $match[1] : 0;
 		$count = 0;
 		foreach($img_array as $f)
 		{
@@ -146,6 +150,12 @@ class e_media
 				continue;	
 			}
 			
+			if($iconSize && !$this->isIconOfSize(varset($f['img-width'], 0), varset($f['img-height'], 0), $iconSize))
+			{
+				$mes->addDebug("Skipped (not a ".$iconSize."px icon): ".$f['fname']);
+				continue;
+			}
+
 				
 			$fullpath = $tp->createConstants($f['path'].$f['fname'],1);
 			// echo "<br />cat=".$cat;
@@ -244,7 +254,7 @@ class e_media
 	/**
 	 * Remove Media from media table
 	 * @param string $epath remove media in the specified path.
-	 * @param string $type [optional] image|icon
+	 * @param string $type [optional] image|icon; icon is every category {@see e_media::importIcons()} files under, _icon_svg included, and image is the rest.
 	 * @return bool
 	 */
 	function removePath($epath, $type='image')
@@ -261,8 +271,7 @@ class e_media
 		$path = $tp->createConstants($epath, 'rel');
 
 		$qb = $sql->createQueryBuilder();
-		$iconPattern = '_icon_16|_icon_32|_icon_48|_icon_64';
-		$regexp = $qb->expr()->regexp('media_category', $iconPattern);
+		$regexp = $qb->expr()->regexp('media_category', $this->iconCategories);
 		$qb->delete('core_media')
 			->where($qb->expr()->like('media_url', $path."%"))
 			->where($type == 'icon' ? $regexp : $qb->expr()->not($regexp));
@@ -294,7 +303,7 @@ class e_media
 
 		return $qb->select('media_url')->from('core_media')
 			->where($qb->expr()->like('media_url', $path."%"))
-			->where($qb->expr()->regexp('media_category', '_icon_16|_icon_32|_icon_48|_icon_64|_icon_svg'))
+			->where($qb->expr()->regexp('media_category', $this->iconCategories))
 			->fetchColumn('media_url');
 	}
 
@@ -783,7 +792,7 @@ class e_media
 			$w		= 64;
 		//	$h		= 64;
 		//	$total 	= 500;
-			$total	= $this->countImages("_icon_16|_icon_32|_icon_48|_icon_64|_icon_svg",$search);
+			$total	= $this->countImages($this->iconCategories,$search);
 			$onclick_clear = "parent.document.getElementById('{$tagid}').value = '';
 		 	parent.document.getElementById('".$prevId."').innerHTML= '';
 		 	 return false;";
@@ -1538,7 +1547,7 @@ class e_media
 		{
 			list($w,$h) = explode(" x ", $dimensions);
 
-			if($w == $dim || $h == $dim)
+			if($this->isIconOfSize($w, $h, $dim))
 			{
 				return "_icon_".$dim;
 			}
@@ -1547,6 +1556,19 @@ class e_media
 
 		return "_icon_64"; // default.
 
+	}
+
+
+	/**
+	 * Whether an image of these dimensions is an icon of the given pixel size: one of its sides is that size.
+	 * @param int|string $width
+	 * @param int|string|null $height
+	 * @param int $size
+	 * @return bool
+	 */
+	private function isIconOfSize($width, $height, $size)
+	{
+		return (int) $width === $size || (int) $height === $size;
 	}
 
 
