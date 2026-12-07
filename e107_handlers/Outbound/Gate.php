@@ -11,7 +11,7 @@
 namespace e107\Outbound;
 
 /**
- * What every request to the e107 project's own services passes: it refuses them all when the site's privacy tier is Dark, and records how each of the others went.
+ * What every request to the e107 project's own services passes: it refuses them all when the site's privacy tier is Dark, records how each of the others went, and says which of them e107 may make without being asked.
  */
 class Gate
 {
@@ -54,7 +54,7 @@ class Gate
 	private $attempts;
 
 	/**
-	 * @param \e_pref $config read for the tier at every call, so a tier saved during the request is honoured at once
+	 * @param \e_pref $config read for the tier and the switches at every call, so one saved during the request is honoured at once
 	 * @param Endpoints $endpoints
 	 * @param \e_file $transport
 	 * @param Attempts $attempts
@@ -82,6 +82,31 @@ class Gate
 		$tier = new Tier($this->config->get(Tier::PREF));
 
 		return $tier->permitsContact();
+	}
+
+	/**
+	 * @param string $endpoint an {@see Endpoints} id
+	 * @return bool false when the tier, or the endpoint's switch if {@see Endpoints::rows()} names one, keeps e107 from contacting the endpoint without an administrator asking for it; true says nothing of whether e107 ever does
+	 * @throws \InvalidArgumentException when $endpoint is not an endpoint
+	 */
+	public function permitsUnprompted($endpoint)
+	{
+		if(!$this->permits($endpoint))
+		{
+			return false;
+		}
+
+		$rows = $this->endpoints->rows();
+		$switch = $rows[$endpoint]['switch'];
+
+		if($switch === null)
+		{
+			return true;
+		}
+
+		$stored = $this->config->get($switch['pref']);
+
+		return ($stored === null) ? $switch['default'] : !empty($stored);
 	}
 
 	/**

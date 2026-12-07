@@ -3577,7 +3577,7 @@ class e_file
 		{
 			case "core":
 				$localfile = 'e107-master.zip';
-				$remotefile = 'https://codeload.github.com/e107inc/e107/zip/master';
+				$remotefile = e107\Outbound\Endpoints::GITHUB_SYNC_ADDRESS;
 				$excludes = array(
 					'e107-master/.codeclimate.yml',
 					'e107-master/.editorconfig',
@@ -3601,7 +3601,7 @@ class e_file
 			// eg. https://github.com/e107translations/Spanish/archive/v2.1.5.zip
 			default:
 				// 'e107-master.zip';
-				$localfile = str_replace(array('https://github.com/e107translations/', '/archive/v'), array('', '-'), $url); //remove dirs.
+				$localfile = str_replace(array(e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD_ADDRESS, '/archive/v'), array('', '-'), $url); //remove dirs.
 				$remotefile = $url;
 				$excludes = array();
 				$excludeMatch = array('alt_auth', 'tagwords', 'faqs');

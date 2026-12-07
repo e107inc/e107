@@ -372,7 +372,7 @@ abstract class e_marketplace_adapter_abstract
 	 * e107.org download URL
 	 * @var string
 	 */
-	protected $downloadUrl = 'https://e107.org/request/';
+	protected $downloadUrl = e107\Outbound\Endpoints::ADDON_DOWNLOAD_ADDRESS;
 	
 	/**
 	 * e107.org service URL [adapter implementation required]
@@ -577,7 +577,7 @@ class e_marketplace_adapter_wsdl extends e_marketplace_adapter_abstract
 	 * e107.org WSDL URL
 	 * @var string
 	 */
-	protected $serviceUrl = 'https://e107.org/service?wsdl';
+	protected $serviceUrl = e107\Outbound\Endpoints::ADDON_CATALOGUE_SOAP_ADDRESS;
 	
 	/**
 	 * Request method POST || GET
@@ -768,7 +768,7 @@ class e_marketplace_adapter_xmlrpc extends e_marketplace_adapter_abstract
 	 * e107.org XML-rpc service
 	 * @var xmlClass
 	 */
-	protected $serviceUrl = 'https://e107.org/xservice';
+	protected $serviceUrl = e107\Outbound\Endpoints::ADDON_CATALOGUE_XML_ADDRESS;
 	
 	/**
 	 * Request method POST || GET
