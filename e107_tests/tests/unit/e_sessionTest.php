@@ -244,7 +244,6 @@
 					'mode ' . $mode . ' Fetch Metadata expectation');
 			}
 
-			// Off asks for nothing at all.
 			$this::assertFalse(e_session::modeUsesToken(e_session::TOKEN_CHECK_OFF));
 			$this::assertFalse(e_session::modeUsesFetchMetadata(e_session::TOKEN_CHECK_OFF));
 		}
@@ -398,6 +397,32 @@
 		}
 
 		/**
+		 * Off lets a request without a token through and refuses one whose token is wrong.
+		 */
+		public function testOffRefusesOnlyAWrongToken()
+		{
+			$mode = e_session::TOKEN_CHECK_OFF;
+			$crossSite = array('cross-site', 'navigate', 'document', '?1');
+
+			$this::assertTrue($this->attest($mode, 'POST', null, $crossSite), 'a POST with no token');
+			$this::assertTrue($this->attest($mode, 'POST', '', $crossSite), 'a POST with an empty token');
+			$this::assertTrue($this->attest($mode, 'POST', '', $crossSite, array('GET' => array('e-token' => e107::getSession()->getFormToken()))),
+				'an empty body token beside a valid one in the query, as a Media Manager upload sends');
+			$this::assertTrue($this->attest($mode, 'GET', e107::getSession()->getFormToken(), $crossSite), 'a valid token on a GET');
+			$this::assertTrue($this->attest($mode, 'POST', e107::getSession()->getFormToken(), $crossSite), 'a valid token on a POST');
+
+			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', $crossSite), 'a GET from another site');
+			$this::assertFalse($this->attest($mode, 'POST', 'not-the-token', $crossSite), 'a POST from another site');
+			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', array()), 'a GET with no Fetch Metadata');
+			$this::assertFalse($this->attest($mode, 'POST', 'not-the-token', array()), 'a POST with no Fetch Metadata');
+			$this::assertFalse($this->attest($mode, 'POST', '', $crossSite, array('SERVER' => array('HTTP_X_E_TOKEN' => 'not-the-token'))),
+				'an empty body token beside a wrong header');
+			$this::assertFalse($this->attest($mode, 'POST', '', $crossSite, array('GET' => array('e-token' => 'not-the-token'))),
+				'an empty body token beside a wrong one in the query');
+			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', array('same-origin', 'navigate', 'document', '?1')), 'a stale token on the visitor\'s own navigation');
+		}
+
+		/**
 		 * A same-origin image is placed at this origin by whoever wrote the markup, so only the visitor's own navigation may overrule a token.
 		 */
 		public function testAWrongTokenIsExcusedOnlyOnTheVisitorsOwnNavigation()
@@ -411,7 +436,7 @@
 			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', array('same-origin', 'no-cors', 'style')), 'a stylesheet');
 			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', array('same-origin', 'cors', 'empty')), 'a script request');
 			$this::assertFalse($this->attest($mode, 'POST', 'not-the-token', array('same-origin', 'cors', 'empty')), 'a script POST');
-			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', $navigation, array('PURPOSE' => 'prefetch;prerender')), 'a prerender');
+			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', $navigation, array('SERVER' => array('HTTP_SEC_PURPOSE' => 'prefetch;prerender'))), 'a prerender');
 			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', array('cross-site', 'navigate', 'document', '?1')), 'another site');
 			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', array('none', 'navigate', 'document', '?1')), 'the address bar');
 			$this::assertFalse($this->attest($mode, 'GET', 'not-the-token', array()), 'silence');
@@ -433,7 +458,7 @@
 			{
 				$this::assertFalse($this->attest($mode, 'GET', 'anything', array('same-origin', 'no-cors', 'image')), $mode.': an image');
 				$this::assertFalse($this->attest($mode, 'GET', 'anything', array('same-origin', 'no-cors', 'empty')), $mode.': a no-cors fetch');
-				$this::assertFalse($this->attest($mode, 'GET', 'anything', array('same-origin', 'cors', 'empty'), array('PURPOSE' => 'prefetch')), $mode.': a prefetch');
+				$this::assertFalse($this->attest($mode, 'GET', 'anything', array('same-origin', 'cors', 'empty'), array('SERVER' => array('HTTP_SEC_PURPOSE' => 'prefetch'))), $mode.': a prefetch');
 				$this::assertFalse($this->attest($mode, 'GET', 'anything', array('same-site', 'navigate', 'iframe')), $mode.': a frame of another host');
 				$this::assertFalse($this->attest($mode, 'GET', 'anything', array('cross-site', 'cors', 'empty')), $mode.': another site\'s script');
 				$this::assertFalse($this->attest($mode, 'GET', 'anything', array()), $mode.': silence');
@@ -447,12 +472,12 @@
 		/**
 		 * @param int $mode
 		 * @param string $method
-		 * @param string $token sent as e-token in the query string, or in the body of a POST
+		 * @param string|null $token sent as e-token in the query string, or in the body of a POST; null sends none
 		 * @param array $fetch Sec-Fetch-Site, -Mode, -Dest and -User, as many as the browser sends
-		 * @param array $extra further Sec-* headers by their $_SERVER suffix
+		 * @param array $more fields added to the request, by superglobal: array('GET' => array(), 'POST' => array(), 'SERVER' => array())
 		 * @return bool what {@see e_core_session::attest()} decided
 		 */
-		private function attest($mode, $method, $token, array $fetch, array $extra = array())
+		private function attest($mode, $method, $token, array $fetch, array $more = array())
 		{
 			$saved = array($_SERVER, $_GET, $_POST, $_COOKIE);
 
@@ -471,22 +496,22 @@
 				$_SERVER['HTTP_SEC_FETCH_'.$name] = $value;
 			}
 
-			foreach($extra as $name => $value)
-			{
-				$_SERVER['HTTP_SEC_'.$name] = $value;
-			}
-
 			$_SERVER['REQUEST_METHOD'] = $method;
 			$_COOKIE['e_sessionTest_ambient'] = '1';
 
-			if($method === 'POST')
+			if($token !== null && $method === 'POST')
 			{
 				$_POST['e-token'] = $token;
 			}
-			else
+			elseif($token !== null)
 			{
 				$_GET['e-token'] = $token;
 			}
+
+			$more += array('GET' => array(), 'POST' => array(), 'SERVER' => array());
+			$_GET = $more['GET'] + $_GET;
+			$_POST = $more['POST'] + $_POST;
+			$_SERVER = $more['SERVER'] + $_SERVER;
 
 			try
 			{

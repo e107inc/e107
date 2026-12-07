@@ -439,7 +439,7 @@ $text = "
 							e_session::CSRF_CHECK_SAME_ORIGIN        => PRFLAN_310,
 							e_session::TOKEN_CHECK_ENFORCE           => PRFLAN_311,
 							e_session::TOKEN_CHECK_LOG               => PRFLAN_312,
-							e_session::TOKEN_CHECK_OFF               => PRFLAN_313,
+							e_session::TOKEN_CHECK_OFF               => LAN_PREFS_CSRF_NO_PROOF_REFUSE_WRONG_TOKEN,
 						// Show what is stored, not what it resolves to, so that the
 						// recommended setting stays visibly distinct from whichever
 						// mode it happens to point at in this release.

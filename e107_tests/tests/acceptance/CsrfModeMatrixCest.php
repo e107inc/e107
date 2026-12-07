@@ -61,19 +61,23 @@ class CsrfModeMatrixCest
 	}
 
 	/**
-	 * Off is the escape hatch for an operator whose site is broken and who needs
-	 * it working now. It has to mean off, including for a token that is present
-	 * and wrong, or it is not an escape hatch.
+	 * Off lets a request without a token through and refuses one whose token is wrong.
 	 */
-	public function offAcceptsEverything(AcceptanceTester $I)
+	public function offAllowsAMissingTokenButNotAWrongOne(AcceptanceTester $I)
 	{
 		$this->setMode($I, self::OFF);
 
 		$this->post($I);
 		$I->seeInSource('PROBE_REACHED');
 
-		$this->post($I, array('e-token' => 'not-even-close'));
+		$this->post($I, array('e-token' => ''));
 		$I->seeInSource('PROBE_REACHED');
+
+		$this->post($I, array('e-token' => 'not-even-close'));
+		$I->seeInSource('Unauthorized access!');
+
+		$this->post($I, array('e-token' => 'not-even-close'), 'cross-site');
+		$I->seeInSource('Unauthorized access!');
 
 		$this->post($I, array(), 'cross-site');
 		$I->seeInSource('PROBE_REACHED');
@@ -348,7 +352,7 @@ class CsrfModeMatrixCest
 	 */
 	public function aStateChangingGetIsGuardedInEveryMode(AcceptanceTester $I)
 	{
-		foreach(array(self::TOKEN_ENFORCE, self::TOKEN_OR_SITE) as $mode)
+		foreach(array(self::OFF, self::TOKEN_ENFORCE, self::TOKEN_OR_SITE) as $mode)
 		{
 			$this->setMode($I, $mode);
 
@@ -388,7 +392,7 @@ class CsrfModeMatrixCest
 	 */
 	public function aTokenSpelledInsideAnotherParameterIsStillJudged(AcceptanceTester $I)
 	{
-		foreach(array(self::TOKEN_LOG, self::TOKEN_ENFORCE, self::TOKEN_OR_SITE) as $mode)
+		foreach(array(self::OFF, self::TOKEN_LOG, self::TOKEN_ENFORCE, self::TOKEN_OR_SITE) as $mode)
 		{
 			$this->setMode($I, $mode);
 			$I->amOnProbe('csrf_matrix_spelled=1%26e-token=not-the-token');

@@ -738,8 +738,7 @@ class e_session
 	}
 
 	/**
-	 * Does this mode look for a token? If not, none is minted or published, and
-	 * one that arrives anyway is ignored rather than validated.
+	 * Whether this mode asks a write for a token, and so has one published into the site's forms.
 	 *
 	 * @param int|null $mode defaults to the active mode
 	 * @return bool
@@ -1617,7 +1616,7 @@ class e_core_session extends e_session
 
 		if($mode === self::TOKEN_CHECK_OFF)
 		{
-			return true;
+			return $this->submittedTokenIsValid(true);
 		}
 
 		$usesToken = self::modeUsesToken($mode);
@@ -1698,9 +1697,10 @@ class e_core_session extends e_session
 	 * Every token the request submitted has to validate, not merely one of them,
 	 * so that a good token in one place cannot cover a forged one in another.
 	 *
-	 * @return bool false if any submitted token failed, or if none was submitted
+	 * @param bool $missingIsFine whether a request with no token, or only empty ones, passes
+	 * @return bool false if any submitted token failed, or if none was submitted and that is not fine
 	 */
-	private function submittedTokenIsValid()
+	private function submittedTokenIsValid($missingIsFine = false)
 	{
 		$submitted = array_merge(self::queryTokens(), array(
 			isset($_POST['e-token']) ? $_POST['e-token'] : null,
@@ -1712,7 +1712,7 @@ class e_core_session extends e_session
 
 		foreach($submitted as $token)
 		{
-			if($token === null)
+			if($token === null || ($missingIsFine && $token === ''))
 			{
 				continue;
 			}
@@ -1725,7 +1725,7 @@ class e_core_session extends e_session
 			$found = true;
 		}
 
-		return $found;
+		return $found || $missingIsFine;
 	}
 
 	/**

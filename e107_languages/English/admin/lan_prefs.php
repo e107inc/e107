@@ -336,3 +336,4 @@ define("PRFLAN_311", "Security token, refuse without one");
 define("PRFLAN_312", "Security token, allow without one and log it");
 define("PRFLAN_313", "Accept anything");
 define("PRFLAN_314", "The browser check is unavailable on this address. Browsers only send Sec-Fetch-Site to a secure address, so on a site served over plain HTTP the header never arrives and a setting that asks for nothing else would refuse every submission. Serve this site over HTTPS to use it.");
+define("LAN_PREFS_CSRF_NO_PROOF_REFUSE_WRONG_TOKEN", "No proof required, but a wrong security token is refused");
