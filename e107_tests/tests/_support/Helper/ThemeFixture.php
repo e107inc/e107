@@ -8,7 +8,7 @@ class ThemeFixture extends AppFixture
 	const PROBE_FILE = 'e107_tests_theme_fixture_probe.php';
 
 	/** What a fixture theme may be made of; anything else in the fixture directory is not deployed. */
-	private static $files = array('theme.php', 'theme.xml', 'fpw_template.php', 'login_template.php', 'online_menu_template.php', 'templates/fpw_template.php', 'templates/online/online_menu_template.php', 'templates/usersettings_template.php', 'templates/logout_template.php');
+	private static $files = array('theme.php', 'theme.xml', 'fpw_template.php', 'login_template.php', 'online_menu_template.php', 'templates/fpw_template.php', 'templates/online/online_menu_template.php', 'templates/usersettings_template.php', 'templates/logout_template.php', 'admin_template.php', 'admin_icons_template.php', 'templates/admin_template.php', 'templates/admin_icons_template.php');
 
 	/** @var bool */
 	private $probeWritten = false;
@@ -23,8 +23,9 @@ class ThemeFixture extends AppFixture
 	 * Put a fixture theme from tests/_data into e107_themes, and drop the cached theme list so the next request finds it.
 	 *
 	 * @param string $name the fixture directory name
+	 * @param string|null $folder the theme folder to deploy it as, when not $name
 	 */
-	public function haveThemeFixture($name)
+	public function haveThemeFixture($name, $folder = null)
 	{
 		foreach (self::$files as $file)
 		{
@@ -35,7 +36,7 @@ class ThemeFixture extends AppFixture
 				continue;
 			}
 
-			$relative = 'e107_themes/'.$name.'/'.$file;
+			$relative = 'e107_themes/'.($folder === null ? $name : $folder).'/'.$file;
 			$this->app()->writeAppFile($relative, file_get_contents($source));
 			$this->written[] = $relative;
 		}

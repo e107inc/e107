@@ -34,7 +34,7 @@
 			$this->adminarea = (bool) $adminarea;
 
 			$this->legacyThemeClass = e107::getPref('sitetheme') . '_theme'; // disabled at the moment.
-			$this->adminThemeClass = e107::getPref('admintheme') . '_admintheme';    // Check for a class.
+			$this->adminThemeClass = e107::getThemeInfo('admin') . '_admintheme';    // Check for a class.
 
 			$this->load();
 		}
@@ -86,7 +86,11 @@
 				{
 					$this->thm = new $this->adminThemeClass();
 				}
-				else
+				elseif(class_exists($this->themeClass))
+				{
+					$this->thm = new $this->themeClass();
+				}
+				elseif(!function_exists('tablestyle'))
 				{
 					echo "<h3>COULDN'T FIND ".$this->adminThemeClass." CLASS</h3>";
 				}

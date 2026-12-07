@@ -2099,7 +2099,7 @@ class e_jsmanager
 	public function getCurrentTheme()
 	{
 		// XXX - USERTHEME is defined only on user session init
-		return ($this->isInAdmin() ? e107::getPref('admintheme') : deftrue('USERTHEME', e107::getPref('sitetheme')));
+		return ($this->isInAdmin() ? e107::getThemeInfo('admin') : deftrue('USERTHEME', e107::getPref('sitetheme')));
 	}
 
 	/**

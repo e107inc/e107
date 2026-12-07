@@ -1895,26 +1895,12 @@ class e107
 	public static function getTheme($themedir='front', $clearCache=false)
 	{
 
-		if(!defined('E107_INSTALL'))
-		{
-			if($themedir === 'front')
-			{
-				$themedir= self::getPref('sitetheme');
-			}
-
-			if($themedir === 'admin')
-			{
-				$themedir = self::getPref('admintheme');
-			}
-		}
-
-		// Get the currently used theme.
 		if ($themedir === 'current')
 		{
 			// If we are in the admin area.
 			if (deftrue('e_ADMIN_AREA', false))
 			{
-				$themedir = self::getPref('admintheme');
+				$themedir = self::getThemeInfo('admin');
 			}
 			elseif(defined('PREVIEWTHEME'))
 			{
@@ -1923,6 +1909,17 @@ class e107
 			else
 			{
 				$themedir= deftrue('USERTHEME', self::getPref('sitetheme'));
+			}
+		}
+		elseif(!defined('E107_INSTALL'))
+		{
+			if($themedir === 'front')
+			{
+				$themedir= self::getPref('sitetheme');
+			}
+			elseif($themedir === 'admin')
+			{
+				$themedir = self::getThemeInfo('admin');
 			}
 		}
 
@@ -3315,10 +3312,11 @@ class e107
 	 *
 	 * @param mixed $for true (default) - auto-detect (current), admin - admin theme, front - site theme
 	 * @param string $path default empty string (return name only), 'abs' - absolute url path, 'rel' - relative server path
-	 * @return string
+	 * @return string the admin theme is the stored admintheme only when {@see e_theme::hasAdminSide()} accepts it, bootstrap3 otherwise
 	 */
 	public static function getThemeInfo($for = true, $path = '')
 	{
+		static $adminThemes = array();
 
 		if($for === true)
 		{
@@ -3327,7 +3325,15 @@ class e107
 		switch($for )
 		{
 			case 'admin':
-				$for = self::getPref('admintheme');
+				$stored = self::getPref('admintheme');
+				$stored = is_string($stored) ? $stored : '';
+
+				if(!isset($adminThemes[$stored]))
+				{
+					$adminThemes[$stored] = self::getTheme()->hasAdminSide($stored) ? $stored : 'bootstrap3';
+				}
+
+				$for = $adminThemes[$stored];
 			break;
 
 			case 'front':
@@ -3376,9 +3382,11 @@ class e107
 			return $temp;
 		}
 
-		$ADMIN_ICONS_TEMPLATE = self::getCoreTemplate('admin_icons', null, false);
+		$ADMIN_ICONS_TEMPLATE = self::getCoreTemplate('admin_icons', null, 'admin');
 
-		if(self::getPref('admincss') === 'css/kadmin.css')
+		$kadmin = 'css/kadmin.css';
+
+		if(self::getPref('admincss') === $kadmin && self::getTheme('admin')->getAdminCss() === $kadmin)
 		{
 			$ADMIN_ICONS_TEMPLATE['ADMIN_INSTALLPLUGIN_ICON']   = "<i class='fa fa-cog fa-2x fa-fw'></i>";
 			$ADMIN_ICONS_TEMPLATE['ADMIN_UNINSTALLPLUGIN_ICON'] = "<i class='fa fa-times fa-2x fa-fw'></i>";
@@ -3395,7 +3403,10 @@ class e107
 
 		foreach($ADMIN_ICONS_TEMPLATE as $def=>$val)
 		{
-			define($def, $val);
+			if(!defined($def))
+			{
+				define($def, $val);
+			}
 		}
 
 		self::setRegistry($regID, $ADMIN_ICONS_TEMPLATE);
@@ -3409,7 +3420,7 @@ class e107
 	 *
 	 * @see getThemeInfo()
 	 * @param string $id part of the path/file name without _template.php part
-	 * @param boolean $override default true
+	 * @param bool|string $override see {@see e107::getThemeInfo()}; 'admin' reads the admin theme's templates/ folder only, never its root
 	 * @return string relative path
 	 */
 	public static function coreTemplatePath($id, $override = true)
@@ -3418,7 +3429,7 @@ class e107
 		$curTheme 					= self::getThemeInfo($override, 'rel');
 
 		$override_path 				= $override ? $curTheme.'templates/'.$id.'_template.php' : null;
-		$legacy_override_path 		= $override ? $curTheme.$id.'_template.php' : null;
+		$legacy_override_path 		= $override && $override !== 'admin' ? $curTheme.$id.'_template.php' : null;
 
 		$core_path 					= e_CORE.'templates/'.$id.'_template.php'; // default
 		$core_path_legacy 			= e_CORE.'templates/legacy/'.$id.'_template.php';
@@ -3723,14 +3734,14 @@ class e107
 	 *
 	 * @param string $id - file prefix, e.g. user for user_template.php
 	 * @param string|null $key
-	 * @param mixed $override see {@link getThemeInfo()} true/false,  front or admin.
+	 * @param bool|string $override see {@see e107::coreTemplatePath()}
 	 * @param boolean $merge merge theme with core templates, default is false
 	 * @param boolean $info retrieve template info only
 	 * @return string|array
 	 */
 	public static function getCoreTemplate($id, $key = null, $override = true, $merge = false, $info = false)
 	{
-		$reg_path = 'core/e107/templates/'.$id.($override ? '/ext' : '');
+		$reg_path = 'core/e107/templates/'.$id.($override ? '/ext' : '').($override === 'admin' ? '/admin' : '');
 		$path = self::coreTemplatePath($id, $override);
 		$id = str_replace('/', '_', $id);
 		$ret = self::_getTemplate($id, $key, $reg_path, $path, $info);

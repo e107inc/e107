@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<e107Theme name="Admin Side Class" version="1.0" date="2026-11-29" compatibility="2.0">
+	<author name="e107 Inc" email="nospam@e107.org" url="https://e107.org" />
+	<summary>Fixture theme with two admin skins and no admin_theme.php</summary>
+	<description>Fixture theme with two admin skins and no admin_theme.php</description>
+	<category>generic</category>
+	<stylesheets>
+		<css file="style.css" name="Default" scope="front" />
+		<css file="css/first-admin.css" name="First Admin Skin" scope="admin" />
+		<css file="css/second-admin.css" name="Second Admin Skin" scope="admin" />
+	</stylesheets>
+	<layouts>
+		<layout name='default' title='Default' default='true' />
+	</layouts>
+</e107Theme>

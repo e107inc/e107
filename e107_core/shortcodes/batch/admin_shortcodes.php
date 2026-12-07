@@ -1968,7 +1968,7 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 
 		$tmpl = strtoupper(varset($parms['tmpl'], 'E_ADMIN_NAVIGATION'));
 	//	global $$tmpl;
-		$template = e107::getCoreTemplate('admin', 'nav', false);
+		$template = e107::getCoreTemplate('admin', 'nav', 'admin');
 
 
 		if($parm === 'enav_popover') // @todo move to template and make generic.

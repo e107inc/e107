@@ -493,6 +493,76 @@ class e_themeTest extends \Test\Unit
 
 	}
 
+	public function testHasAdminSide()
+	{
+		$themes = e107::getTheme();
+
+		$this->assertTrue($themes->hasAdminSide('bootstrap3'));
+		$this->assertFalse($themes->hasAdminSide('bootstrap5'), 'bootstrap5 declares no admin-scope stylesheet and ships no admin_theme.php');
+		$this->assertFalse($themes->hasAdminSide('e107_tests_no_such_theme'));
+		$this->assertFalse($themes->hasAdminSide('../e107_themes/bootstrap3'));
+		$this->assertFalse($themes->hasAdminSide('bootstrap3/'));
+		$this->assertFalse($themes->hasAdminSide(''));
+		$this->assertFalse($themes->hasAdminSide(null));
+	}
+
+	public function testGetAdminCss()
+	{
+		$config = e107::getConfig();
+		$stored = $config->get('admincss');
+
+		try
+		{
+			$config->set('admincss', 'css/modern-dark.css');
+			$this->assertSame('css/modern-dark.css', $this->adminCssOf('bootstrap3'));
+
+			$config->set('admincss', 'style.css');
+			$this->assertSame('css/modern-light.css', $this->adminCssOf('bootstrap3'), 'a stored skin the theme does not declare for the admin area falls back to its first admin stylesheet');
+
+			$config->set('admincss', 'css/modern-dark.css');
+			$this->assertNull($this->adminCssOf('bootstrap5'));
+		}
+		finally
+		{
+			$config->set('admincss', $stored);
+		}
+	}
+
+	public function testAnAdminThemeWithoutAnAdminSideResolvesToBootstrap3()
+	{
+		$config = e107::getConfig();
+		$stored = $config->get('admintheme');
+
+		try
+		{
+			$config->set('admintheme', 'bootstrap3');
+			$this->assertSame('bootstrap3', e107::getThemeInfo('admin'));
+
+			$config->set('admintheme', 'bootstrap5');
+			$this->assertSame('bootstrap3', e107::getThemeInfo('admin'));
+			$this->assertSame(e_THEME.'bootstrap3/', e107::getThemeInfo('admin', 'rel'));
+			$this->assertSame('bootstrap5', $config->get('admintheme'), 'resolving the admin theme must not write the preference');
+
+			$config->set('admintheme', 'e107_tests_no_such_theme');
+			$this->assertSame('bootstrap3', e107::getThemeInfo('admin'));
+		}
+		finally
+		{
+			$config->set('admintheme', $stored);
+		}
+	}
+
+	/**
+	 * @param string $folder
+	 * @return string|null
+	 */
+	private function adminCssOf($folder)
+	{
+		$theme = new e_theme(array('themedir' => $folder));
+
+		return $theme->getAdminCss();
+	}
+
 	public function testGetThemeInfo()
 	{
 		$themeObj = $this->tm;
