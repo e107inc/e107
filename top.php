@@ -122,7 +122,7 @@ if ($action == 'active')
 		$text .= "</table>\n</div>";
 
 		$ftotal = $sql->createQueryBuilder()->from('forum_thread')
-			->where('thread_parent', 0)->count();
+			->whereIn('thread_forum_id', $forumList)->count();
 		$parms = "{$ftotal},{$view},{$from},".e_SELF.'?[FROM].active.forum.'.$view;
 		$text .= "<div class='nextprev'>".$tp->parseTemplate("{NEXTPREV={$parms}}").'</div>';
 		$ns->tablerender(LAN_7, $text, 'nfp');
