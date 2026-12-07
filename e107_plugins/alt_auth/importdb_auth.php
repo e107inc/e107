@@ -30,7 +30,7 @@
 */
 
 
-class auth_login extends alt_auth_base
+class auth_login_importdb extends alt_auth_base
 {
 
 	public	$Available = FALSE;		// Flag indicates whether DB connection available

@@ -29,7 +29,7 @@ Error recfrom: 10054 - winsock error for 'connection reset'
 
 define('RADIUS_DEBUG',FALSE);
 
-class auth_login extends alt_auth_base
+class auth_login_radius extends alt_auth_base
 {
 	private $server;
 	private	$secret;

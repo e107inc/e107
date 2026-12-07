@@ -31,7 +31,7 @@
 	AUTH_SUCCESS 		= valid login
 */
 
-class auth_login extends alt_auth_base
+class auth_login_e107db extends alt_auth_base
 {
 	public	$Available = FALSE;		// Flag indicates whether DB connection available
 	public	$ErrorText;				// e107 error string on exit

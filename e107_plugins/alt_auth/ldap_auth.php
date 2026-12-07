@@ -20,7 +20,7 @@
  *	@version 	$Id$;
  */
 
-class auth_login extends alt_auth_base
+class auth_login_ldap extends alt_auth_base
 {
 	private	$server;		// The LDAP server (array of possible servers)
 	private $dn;			// LDAP domain
