@@ -10,6 +10,7 @@
 class eRouterTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\CorePrefs;
 
 	/**
 	 * user.php reads its query string positionally as from.records.order, so a
@@ -58,6 +59,85 @@ class eRouterTest extends \Codeception\Test\Unit
 
 		self::assertSame('40.5.ASC', $tp->simpleParse($template, new e_vars(array('page' => 40, 'records' => 5, 'order' => 'ASC')), '0'));
 		self::assertSame('0.0.0', $tp->simpleParse($template, new e_vars(array()), '0'));
+	}
+
+	/** @var string[] override config files this test wrote, newest last */
+	private $written = array();
+
+	protected function _after()
+	{
+		foreach(array_reverse($this->written) as $file)
+		{
+			unlink($file);
+			$dir = dirname($file);
+			if(count(scandir($dir)) === 2)
+			{
+				rmdir($dir);
+			}
+		}
+		$this->written = array();
+	}
+
+	/**
+	 * @param string $module
+	 * @param string $profile
+	 * @param string $config the PHP expression config() returns
+	 * @return void
+	 */
+	private function writeOverrideConfig($module, $profile, $config = 'array()')
+	{
+		$dir = e_CORE . 'override/url/' . $module;
+		if(!is_dir($dir))
+		{
+			mkdir($dir, 0775, true);
+		}
+
+		$file = $dir . '/' . $profile . '_url.php';
+		$class = eDispatcher::getConfigClassName($module, 'override/' . $profile);
+		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn {$config};\n\t}\n}\n");
+		$this->written[] = $file;
+	}
+
+	/**
+	 * @dataProvider addressesUnderARuleEndingInAnAsterisk
+	 * @param string $address
+	 */
+	public function testARuleEndingInAnAsteriskRoutesAnAddressThatStopsAtItsMatchOrGoesOnPastIt($address)
+	{
+		$this->writeOverrideConfig('news', 'append', "array('config' => array('format' => 'path'), 'rules' => array('item/<id:[\\d]+>/*' => array('view/item')))");
+		$restoreUrlConfig = $this->withUrlConfig(array('news' => 'override/append'));
+		$query = $_GET;
+		$legacy = eFront::isLegacy();
+		$_GET = array('route' => $address);
+
+		try
+		{
+			$request = new eRequest();
+			$routed = e107::getUrl()->front()->getRouter()->route($request);
+		}
+		finally
+		{
+			$_GET = $query;
+			eFront::isLegacy($legacy);
+			$restoreUrlConfig();
+		}
+
+		self::assertTrue($routed);
+		self::assertSame('news/view/item', $request->getRoute());
+		self::assertSame(array('id' => '5'), $request->getRequestParams());
+	}
+
+	/**
+	 * @return array
+	 */
+	public function addressesUnderARuleEndingInAnAsterisk()
+	{
+		return array(
+			'stops at the match' => array('news/item/5'),
+			'goes on with a name and a value' => array('news/item/5/colour/red'),
+			'goes on with a name alone' => array('news/item/5/colour'),
+			'goes on with two names and two values' => array('news/item/5/colour/red/size/big'),
+		);
 	}
 
 	/**
