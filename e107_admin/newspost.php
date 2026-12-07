@@ -1545,7 +1545,7 @@ class news_form_ui extends e_admin_form_ui
 				}
 
 
-				$text .= $this->option($username, $row['user_id'].chr(35).$row['user_name'], $sel);
+				$text .= $this->option($username, $row['user_id'].chr(35).$row['user_name'], $sel, array('dataLabels' => true));
 			}
 
 			$text .= "</select>
