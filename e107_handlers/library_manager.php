@@ -1252,6 +1252,10 @@ class e_library_manager
 
 		$library['installed'] = false;
 
+		// TODO:
+		// Invoke callbacks in the 'pre_detect' group.
+		$this->invoke('pre_detect', $library);
+
 		// Check whether the library exists.
 		if(!isset($library['library_path']) && !empty($library['machine_name']))
 		{
@@ -1269,10 +1273,6 @@ class e_library_manager
 
 			return $library;
 		}
-
-		// TODO:
-		// Invoke callbacks in the 'pre_detect' group.
-		$this->invoke('pre_detect', $library);
 
 		if($force === true)
 		{
