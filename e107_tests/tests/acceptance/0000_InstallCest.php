@@ -215,6 +215,19 @@ class InstallCest
 		$I->see('already in progress');
 	}
 
+	public function installCookieResumesAPageLoadButNotAPostedForm(AcceptanceTester $I)
+	{
+		$I->wantTo("Resume from the cookie on a page load, but gate a form posted without its own state");
+
+		$I->amOnPage('/install.php');
+		$I->selectOption('language', 'English');
+		$I->click('start');
+		$I->see('MySQL Server Details', 'h3');
+
+		$I->sendPostRequest('/install.php', ['stage' => 3]);
+		$I->see('already in progress');
+	}
+
 	public function installErrorPageDoesNotLeakProvisioningToken(AcceptanceTester $I)
 	{
 		$I->wantTo("Keep the provisioning token and credentials out of the installer error/debug output");
