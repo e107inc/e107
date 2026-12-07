@@ -9,6 +9,8 @@ class Probe extends AppFixture
 {
 	const OK = 'PROBE_OK';
 
+	const PLAIN_TEXT = 'return document.contentType === "text/plain" ? document.body.textContent : null;';
+
 	/** @var string|null relative path of the probe the fetchers address */
 	private $file;
 
@@ -99,7 +101,10 @@ class Probe extends AppFixture
 	{
 		$this->load($relative_path, $query);
 
-		return trim($this->browser()->grabPageSource());
+		$browser = $this->browser();
+		$text = $browser instanceof \Codeception\Module\WebDriver ? $browser->executeJS(self::PLAIN_TEXT) : null;
+
+		return trim($text === null ? $browser->grabPageSource() : $text);
 	}
 
 	private function current()
