@@ -200,14 +200,11 @@ class newsfeedClass
 					{
 						$temp['newsfeed_description'] = 'default';		// This prevents db writes if no better data found
 						
-						if(self::text($rss->channel, 'description'))
+						$fromFeed = self::text($rss->channel, 'description') ?: self::text($rss->channel, 'tagline');
+
+						if($fromFeed)
 						{
-							$newsfeed_des = $tp -> toDB($rss->channel['description']);
-							$temp['newsfeed_description'] = $newsfeed_des;
-						}
-						elseif(self::text($rss->channel, 'tagline'))
-						{
-							$newsfeed_des = $tp -> toDB($rss -> channel['tagline']);
+							$newsfeed_des = $tp->toDB($fromFeed, false, false, false, 0);
 							$temp['newsfeed_description'] = $newsfeed_des;
 						}
 					

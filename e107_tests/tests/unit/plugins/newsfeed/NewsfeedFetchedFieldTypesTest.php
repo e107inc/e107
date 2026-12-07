@@ -15,6 +15,7 @@
 class NewsfeedFetchedFieldTypesTest extends \Codeception\Test\Unit
 {
 	use \Test\InstalledPlugins;
+	use \Test\PostClasses;
 
 	const NAME = 'Fetched field types fixture';
 
@@ -60,6 +61,19 @@ class NewsfeedFetchedFieldTypesTest extends \Codeception\Test\Unit
 		$this->hostAnswers('<channel><title>Fixture</title><description>Partner news</description>');
 
 		(new newsfeedClass())->getFeed($id);
+
+		self::assertSame('Partner news', $this->storedDescription($id));
+	}
+
+	public function testADescriptionIsStoredWithoutItsMarkup()
+	{
+		$id = $this->haveFeed();
+		$this->hostAnswers('<channel><title>Fixture</title><description>&lt;b&gt;Partner&lt;/b&gt; news</description>');
+
+		$this->withPostClasses(e_UC_ADMIN, e_UC_ADMIN, function () use ($id)
+		{
+			(new newsfeedClass())->getFeed($id);
+		});
 
 		self::assertSame('Partner news', $this->storedDescription($id));
 	}
