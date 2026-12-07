@@ -148,7 +148,7 @@ TEMPL;
 			$srch 			= array("<!-- bbcode-html-start -->","<!-- bbcode-html-end -->","[html]","[/html]");
 			$content 		= str_replace($srch,"",$content);
 			$content 		= $tp->parseBBTags($content,true); // parse the <bbcode> tag so we see the HTML equivalent while editing!
-			$content 		= e107::getBB()->parseBBCodes($content); 
+			$content 		= $tp->parseBBCodes($content, '');
 
 			$text = $content;
 

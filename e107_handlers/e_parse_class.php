@@ -1746,14 +1746,20 @@ class e_parse
 
 
 	/**
+	 * Expand the bbcodes in $text; one inside an attribute value of a tag is expanded encoded for that attribute.
+	 *
 	 * @param string $text
 	 * @param $postID
 	 * @return string
 	 */
 	public function parseBBCodes($text, $postID)
 	{
+		$bbcodes = function ($value) use ($postID)
+		{
+			return $this->parseBBCodesBeforeShortcodes($value, $postID, false);
+		};
 
-		return $this->parseBBCodesBeforeShortcodes($text, $postID, self::$bbcodeShortcodes);
+		return $this->parseBBCodesBeforeShortcodes($this->expandInsideTags($text, '[', $bbcodes), $postID, self::$bbcodeShortcodes);
 	}
 
 	/**
@@ -2130,7 +2136,7 @@ class e_parse
 
 						case 'scode':
 						case 'code' :
-							$full_text = $this->parseBBCodes($this->expandInsideTags($this->restoreEntitiesOutsideCode($matches[0], $opts['value']), '[', $bbcodes), $postID);
+							$full_text = $this->parseBBCodes($this->restoreEntitiesOutsideCode($matches[0], $opts['value']), $postID);
 							break;
 					}
 

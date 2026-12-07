@@ -333,6 +333,24 @@ Plain text paragraph 3<br />';
 		}
 
 
+		/**
+		 * A bbcode written inside an attribute value of stored HTML reaches the editor expanded inside that value, as the page shows it, so the tag gains no attribute.
+		 */
+		public function testTheEditorKeepsABbcodeInsideAnAttributeValueInThatValue()
+		{
+			$this->tm->setHtmlClass(e_UC_ADMIN);
+			$editor = new DOMDocument();
+			$editor->loadHTML('<body>'.$this->tm->toHTML('[html]<p><a href="#" title="[url=http://a.test/]x[/url] y">t</a></p>[/html]').'</body>');
+			$names = array();
+
+			foreach($editor->getElementsByTagName('a')->item(0)->attributes as $attribute)
+			{
+				$names[] = $attribute->nodeName;
+			}
+
+			$this->assertSame(array('href', 'title'), $names);
+		}
+
 		public function testParsingofTable()
 		{
 				// -----------
