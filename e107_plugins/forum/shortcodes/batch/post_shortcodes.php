@@ -211,7 +211,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 			$quoteName = $tp->attributeValue($this->var['user_name'] ? $this->var['user_name'] : $this->var['post_user_anon']);
 			$quote = sprintf("[quote=%s]\n%s\n[/quote]\n", $quoteName, $post);
 			$text = $tp->post_toForm($quote)."\n\n";
-			$editorText = $quote."\n\n";
+			$editorText = str_replace(array('[html]', '[/html]'), array('&#91;html]', '&#91;/html]'), $quote)."\n\n";
 			$this->var['action'] = 'rp';
 		}
 		elseif($this->var['action'] == 'edit')

@@ -65,6 +65,27 @@ class forum_post_shortcodesTest extends \Test\Unit
 		$this->assertTheEditorGetsTheQuotedLinkAsWritten('[html]'.self::QUOTED_LINK.'[/html]', 'admin');
 	}
 
+	/**
+	 * Nothing in a quoted post or its author's name makes the [html] marker, which would have the editor's converter skip its decoding.
+	 *
+	 * @dataProvider markerMakers
+	 */
+	public function testNothingInAQuotedPostOrItsAuthorsNameMakesTheHtmlMarker($entry, $author)
+	{
+		$this->assertTheEditorGetsTheQuotedLinkAsWritten($entry, $author);
+	}
+
+	/** @return array[] a post as stored and its author's name */
+	public function markerMakers()
+	{
+		return array(
+			'a nested marker, in a post stored as text' => array('x[ht[/html]ml]'.self::QUOTED_LINK, 'admin'),
+			'a name ending in [html, on a post stored as text' => array(self::QUOTED_LINK, 'admin[html'),
+			'a nested marker, in a post stored as HTML' => array('[html]x[ht[/html]ml]'.self::QUOTED_LINK.'[/html]', 'admin'),
+			'a name ending in [html, on a post stored as HTML' => array('[html]'.self::QUOTED_LINK.'[/html]', 'admin[html'),
+		);
+	}
+
 	public function testHiddenBlocksAreSealedAndTheRestIsQuotedAsWritten()
 	{
 		$box = $this->quoteBox('Before [hide]FIRST[/hide] between [b]bold[/b] [hide=x]SECOND[/hide] after');
