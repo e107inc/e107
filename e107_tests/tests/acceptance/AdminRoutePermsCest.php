@@ -688,6 +688,39 @@ class AdminRoutePermsCest
 			'The edit route must grant the codes beside a posted main-administrator code and drop that code.');
 	}
 
+	/** An edit takes administrator permissions from the permission table, and from nothing else in the post. */
+	public function anEditTakesAdminPermissionsFromThePermissionTableAlone(AcceptanceTester $I)
+	{
+		$I->wantTo('Store the permission table on a user edit, and not a user_perms value posted beside it');
+
+		$victimId = $this->seedVictim($I);
+		$I->loginAsAdmin();
+
+		$I->amOnPage(self::ROUTE_EDIT.$victimId);
+		$payload = $this->editPayload($I, $victimId, self::VICTIM_USER);
+		$payload['perms'] = array(self::GRANTED_PERMS);
+		$payload['user_perms'] = '1';
+		$I->sendPostRequest(self::ROUTE_EDIT.$victimId, $payload);
+
+		$I->assertSame(self::GRANTED_PERMS.'.',
+			(string) $I->grabFromDatabase('e107_user', 'user_perms', array('user_id' => $victimId)),
+			'An edit stored something other than the permission table it was sent.');
+
+		$I->amOnPage(self::ROUTE_EDIT.$victimId);
+		$payload = $this->editPayload($I, $victimId, self::VICTIM_USER);
+		$payload['user_customtitle'] = 'Saved with nothing ticked';
+		$payload['user_perms'] = '1';
+		$I->sendPostRequest(self::ROUTE_EDIT.$victimId, $payload);
+
+		$I->assertSame('Saved with nothing ticked',
+			(string) $I->grabFromDatabase('e107_user', 'user_customtitle', array('user_id' => $victimId)),
+			'The edit with nothing ticked was not saved, so the permissions check below proves nothing.');
+
+		$I->assertSame(self::GRANTED_PERMS.'.',
+			(string) $I->grabFromDatabase('e107_user', 'user_perms', array('user_id' => $victimId)),
+			'An edit with nothing ticked replaced the stored permissions with the user_perms value posted beside the permission table.');
+	}
+
 	// -----------------------------------------------------------------
 	// item 3: the route permission map
 	// -----------------------------------------------------------------
