@@ -80,6 +80,19 @@ class newsletter_legacy_menuTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testAButtonNameTheMenuNeverRendersChangesNoList()
+	{
+		$this->seed(array(4), array(1, 12));
+
+		foreach(array('nlUnsubscribe_'.$this->later.'x', 'nlUnsubscribe_0'.$this->later, 'nlUnsubscribe_'.$this->later."\n", 'x'.'nlUnsubscribe_'.$this->later) as $button)
+		{
+			$page = $this->press($button);
+
+			self::assertSame(chr(1).'1'.chr(1).'12', $this->storedSubscribers($this->later), $button." changed the list:\n".$page);
+			self::assertSame(chr(1).'4', $this->storedSubscribers($this->first), $button.' changed another list');
+		}
+	}
+
 	/**
 	 * @param int[] $first the first newsletter's subscribers
 	 * @param int[] $later the later newsletter's subscribers
