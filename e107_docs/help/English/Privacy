@@ -1,0 +1,12 @@
+
+Q>	What is the privacy tier?
+A>	The privacy tier decides whether e107 itself may contact e107.org and the e107 project's download sites. In Functional, e107 contacts them when an administrator asks for something that needs them, and automatically for whatever is switched on. In Dark, e107 never contacts them, not even when an administrator asks, so whatever needs them stops working, such as update checks and finding plugins, themes and language packs. An administrator who holds the Preferences permission sets the tier on the Privacy page, under Settings.
+
+Q>	What are the switches under the tier?
+A>	Each switch stops one thing e107 does automatically, such as fetching news for the dashboard or checking for updates. Switching one off does not stop what an administrator asks for: searching for a plugin still works. The core update check has its switch in Preferences, and the Privacy page shows how it is set. A scheduled task that an administrator has set up to check for core updates is not stopped by that switch; turning the task off in Schedule Tasks stops it, and so does the Dark tier.
+
+Q>	Where can I see what e107 contacts?
+A>	The Privacy page has a list, What e107 Contacts, of each request e107 itself makes to e107.org and the e107 project's download sites. Its status for each request comes from the same checks e107 makes before sending it: whether the tier allows it and, when e107 would send it automatically, whether the switch for it is on.
+
+Q>	Does the Dark tier stop my site contacting anything at all?
+A>	No. The tier governs only e107's own requests to e107.org and the e107 project's download sites. It does not govern hosts an administrator has set up, such as a mail server or a login provider, nor what a visitor's browser loads because of the themes, plugins and content in use, nor requests a plugin or theme makes on its own. The paragraph under the list on the Privacy page says where each of those is set.

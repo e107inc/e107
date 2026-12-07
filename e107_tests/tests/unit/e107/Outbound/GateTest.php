@@ -562,4 +562,13 @@ class GateTest extends \Test\Unit
 
 		self::assertSame(array(), self::unprompted($gate));
 	}
+
+	public function testTheCatalogueIsThatOfTheEndpointsTheGateRequestsFrom()
+	{
+		$moved = array('news-feed' => 'https://mirror.example/adminfeed');
+		$gate = $this->gate($this->config, $this->gateTransportNeverAsked(), $moved);
+
+		self::assertSame((new Endpoints($moved))->rows(), $gate->catalogue());
+		self::assertNotSame((new Endpoints())->rows(), $gate->catalogue());
+	}
 }

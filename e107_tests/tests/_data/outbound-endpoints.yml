@@ -19,28 +19,28 @@ e107.org:
   - url: https://e107.org/releases.php (?channel=preview on the preview channel)
     purpose: core release check
     side: server
-    trigger: the admin navigation's {ADMIN_UPDATE} on any admin page, cached a day; pref check_updates (on by default), pref update_channel; also a scheduled task, off by default
-    where: e107::coreUpdateAvailable(), admin_shortcodes::sc_admin_update(), _system_cron::checkCoreUpdate()
+    trigger: the admin navigation's {ADMIN_UPDATE} on any admin page, cached a day, and {ADMIN_COREUPDATE} where an admin theme renders it (no core template does), cached an hour; pref check_updates (a new install stores it on; off when absent), pref update_channel; also a scheduled task, off by default, which the pref does not reach
+    where: e107::coreUpdateAvailable(), admin_shortcodes::sc_admin_update(), admin_shortcodes::sc_admin_coreupdate(), _system_cron::checkCoreUpdate()
     seen: [unit, acceptance, webdriver]
     gate: update-check
   - url: https://e107.org/adminfeed
     purpose: news on the admin dashboard
     side: server
-    trigger: every dashboard load, by the dashboard's request to admin.php?mode=core&type=feed; no pref, not cached; constant ADMINFEED
+    trigger: dashboard load, by its request to admin.php?mode=core&type=feed; pref privacy_news_feed (on unless stored off), cached 3 hours; constant ADMINFEED
     where: e107_admin/boot.php
     seen: [acceptance, webdriver]
     gate: news-feed
   - url: https://e107.org/feed/?limit=3&type=plugin, &type=theme
     purpose: plugin and theme news on the admin dashboard
     side: server
-    trigger: dashboard load, by its request to admin.php?mode=addons; no pref, cached 3 hours; constant ADDONFEED
+    trigger: dashboard load, by its request to admin.php?mode=addons; prefs privacy_plugin_feed and privacy_theme_feed (on unless stored off), cached 3 hours; constant ADDONFEED
     where: e107_admin/boot.php
     seen: [acceptance, webdriver]
     gate: [plugin-feed, theme-feed]
   - url: https://e107.org/service?wsdl, then the SOAP endpoint the WSDL names; without ext/soap https://e107.org/xservice?action=getList&type=...
     purpose: add-on catalogue and version lists
     side: server
-    trigger: the add-on update check on the dashboard (main administrators, once a session, kept 12 hours); opening Find plugins or Find themes
+    trigger: the add-on update check on the dashboard (main administrators, once a session, kept 12 hours; pref privacy_addon_update_check, on unless stored off); opening Find plugins or Find themes
     where: e_marketplace::getVersionList(), e_marketplace_adapter_wsdl, e_marketplace_adapter_xmlrpc, admin_shortcodes::getUpdateable(), plugin_online_ui (e107_admin/plugin.php), theme_admin_ui (e107_admin/theme.php)
     seen: [acceptance, webdriver]
     gate: addon-catalogue
@@ -313,6 +313,11 @@ configured:
     side: browser (glyph CSS on the server, by e_media::getGlyphs())
     trigger: visitors and administrators using them
     where: e107_plugins/download/request.php, e107_plugins/banner/banner.php, themeHandler, e_media::getGlyphs(), e_parse::toAvatar(), newsfeedClass::renderChannelImage()
+  - pref: sitetheme_releaseUrl, which nothing in core sets; the plugin table's plugin_releaseUrl column, which the database update removes
+    purpose: ask a plugin's or theme's own release feed for a newer version; a feed whose address ends in .php is sent the add-on's folder and version
+    side: server
+    trigger: none in core; e_upgrade::releaseCheck(), checkAllPlugins() and checkSiteTheme() have no caller
+    where: e_upgrade::releaseCheck() (e107_handlers/e_upgrade_class.php)
   - pref: third-party library definitions (e_library) with a remote path and no version
     purpose: detect the library's version from its file
     side: server

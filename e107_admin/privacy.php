@@ -1,0 +1,255 @@
+<?php
+/*
+ * e107 website system
+ *
+ * Copyright (C) 2008-2026 e107 Inc (e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ *
+ * Administration Area - Privacy
+ *
+ */
+
+require_once(__DIR__.'/../class2.php');
+
+use e107\Outbound\Endpoints;
+use e107\Outbound\Gate;
+use e107\Outbound\Tier;
+
+if(!getperms('1'))
+{
+	e107::redirect('admin');
+	exit;
+}
+
+e107::coreLan('privacy', true);
+
+class privacy_admin extends e_admin_dispatcher
+{
+	protected $modes = array(
+		'main' => array(
+			'controller' => 'privacy_admin_ui',
+			'path'       => null,
+			'ui'         => 'privacy_admin_form_ui',
+			'uipath'     => null,
+		),
+	);
+
+	protected $adminMenu = array(
+		'main/prefs'    => array('caption' => LAN_SETTINGS, 'perm' => '1', 'icon' => 'fas-cogs'),
+		'main/contacts' => array('caption' => LAN_PRIVACY_CONTACTS, 'perm' => '1', 'icon' => 'fas-list'),
+	);
+
+	protected $menuTitle = ADLAN_PRIVACY_PAGE;
+
+	protected $adminMenuIcon = 'e-adminpass-24';
+}
+
+class privacy_admin_ui extends e_admin_ui
+{
+	/** The tiers the page offers, in the order it shows them. */
+	const TIERS = Tier::FUNCTIONAL.','.Tier::DARK;
+
+	protected $pluginTitle = ADLAN_PRIVACY_PAGE;
+
+	protected $pluginName = 'core';
+
+	protected $prefs = array(
+		Tier::PREF => array(
+			'title'      => LAN_PRIVACY_TIER,
+			'help'       => LAN_PRIVACY_TIER_HELP,
+			'type'       => 'method',
+			'data'       => 'str',
+			'validate'   => 'enum',
+			'rule'       => self::TIERS,
+			'error'      => LAN_PRIVACY_TIER_REFUSED,
+			'writeParms' => array('tiers' => self::TIERS),
+		),
+	);
+
+	/** @var array[] the fields the settings form shows and its save does not read, by endpoint id */
+	private $shownOnly = array();
+
+	/** @var int[] how each switch reads while nothing is stored for it, by preference */
+	private $whenAbsent = array();
+
+	/** @var Gate */
+	private $gate;
+
+	public function init()
+	{
+		$this->gate = e107::getOutboundGate();
+
+		foreach($this->gate->catalogue() as $id => $row)
+		{
+			$switch = $row['switch'];
+
+			if($switch === null)
+			{
+				continue;
+			}
+
+			$field = array('title' => $switch['label'], 'note' => $switch['purpose']);
+
+			if($id === Endpoints::UPDATE_CHECK)
+			{
+				$this->shownOnly[$id] = $field + array('type' => 'method', 'method' => 'setInPreferences', 'data' => false);
+
+				continue;
+			}
+
+			$this->prefs[$switch['pref']] = $field + array('type' => 'boolean', 'data' => 'int');
+			$this->whenAbsent[$switch['pref']] = (int) $switch['default'];
+		}
+	}
+
+	public function PrefsPage()
+	{
+		$config = e107::getConfig();
+
+		foreach($this->whenAbsent as $pref => $default)
+		{
+			if($config->get($pref) === null)
+			{
+				$this->prefs[$pref]['writeParms'] = array('default' => $default);
+			}
+		}
+
+		foreach($this->shownOnly as $id => $field)
+		{
+			$this->prefs[$id] = $field + array('writeParms' => array('state' => $this->stateOf($id)));
+		}
+
+		return parent::PrefsPage();
+	}
+
+	public function ContactsPage()
+	{
+		$rows = $this->gate->catalogue();
+
+		foreach(array_keys($rows) as $id)
+		{
+			$rows[$id]['state'] = $this->stateOf($id);
+		}
+
+		return $this->getUI()->contacts($rows);
+	}
+
+	/**
+	 * @param string $id an endpoint id
+	 * @return string a STATE_ constant of {@see privacy_admin_form_ui}: whether e107 may contact the endpoint unprompted and, when it may not, whether its switch or the tier stops it
+	 */
+	private function stateOf($id)
+	{
+		if($this->gate->permitsUnprompted($id))
+		{
+			return privacy_admin_form_ui::STATE_ALLOWED;
+		}
+
+		return $this->gate->permits($id) ? privacy_admin_form_ui::STATE_SWITCHED_OFF : privacy_admin_form_ui::STATE_DARK;
+	}
+}
+
+class privacy_admin_form_ui extends e_admin_form_ui
+{
+	const STATE_ALLOWED = 'allowed';
+	const STATE_SWITCHED_OFF = 'switched_off';
+	const STATE_DARK = 'dark';
+
+	/**
+	 * @param mixed $stored
+	 * @param string $mode
+	 * @param array $parms 'tiers' holds the names of the tiers to offer, comma separated
+	 * @return string
+	 */
+	public function privacy_tier($stored, $mode, $parms)
+	{
+		$tier = new Tier($stored);
+		$chosen = $tier->permitsContact() ? Tier::FUNCTIONAL : Tier::DARK;
+		$text = '';
+
+		foreach(explode(',', $parms['tiers']) as $name)
+		{
+			$key = 'LAN_PRIVACY_TIER_'.eShims::strtoupper($name);
+			$option = $this->radio($parms['field'], $name, $chosen === $name, array('label' => '<strong>'.defset($key, $key).'</strong>'));
+
+			$text .= '<p>'.$option.'<br />'.defset($key.'_HELP', $key.'_HELP').'</p>';
+		}
+
+		return $text;
+	}
+
+	/**
+	 * @param mixed $value
+	 * @param string $mode
+	 * @param array $parms 'state' is where the switch set in Preferences leaves its endpoint, one of this class's STATE_ constants
+	 * @return string
+	 */
+	public function setInPreferences($value, $mode, $parms)
+	{
+		$link = array("<a href='".e_ADMIN_ABS."prefs.php#nav-core-prefs-advanced'>", '</a>');
+
+		return $this->state($parms['state']).' '.str_replace(array('[', ']'), $link, LAN_PRIVACY_SET_IN_PREFERENCES);
+	}
+
+	/**
+	 * @param array[] $rows as {@see e107\Outbound\Gate::catalogue()} returns them, each with a 'state' added, one of this class's STATE_ constants
+	 * @return string
+	 */
+	public function contacts(array $rows)
+	{
+		$text = '<p>'.LAN_PRIVACY_CONTACTS_INTRO."</p>
+			<table class='table adminlist table-striped'>
+				<thead>
+					<tr>
+						<th>".LAN_PRIVACY_CONTACTS_REQUEST.'</th>
+						<th>'.LAN_PRIVACY_CONTACTS_ADDRESS.'</th>
+						<th>'.LAN_PRIVACY_CONTACTS_SENDS.'</th>
+						<th>'.LAN_PRIVACY_CONTACTS_TRIGGER.'</th>
+						<th>'.LAN_STATUS.'</th>
+					</tr>
+				</thead>
+				<tbody>';
+
+		foreach($rows as $row)
+		{
+			$text .= '
+					<tr>
+						<td><strong>'.defset($row['label'], $row['label']).'</strong><br />'.defset($row['purpose'], $row['purpose']).'</td>
+						<td>'.implode('<br />', array_map(array($this, 'asElementContent'), $row['addresses'])).'</td>
+						<td>'.defset($row['sends'], $row['sends']).'</td>
+						<td>'.defset($row['trigger'], $row['trigger']).'</td>
+						<td>'.$this->state($row['state']).'</td>
+					</tr>';
+		}
+
+		return $text.'
+				</tbody>
+			</table>
+			<br />
+			<p>'.LAN_PRIVACY_NOT_GOVERNED.'</p>';
+	}
+
+	/**
+	 * @param string $state one of this class's STATE_ constants
+	 * @return string
+	 */
+	private function state($state)
+	{
+		$phrases = array(
+			self::STATE_ALLOWED      => LAN_PRIVACY_STATE_ALLOWED,
+			self::STATE_SWITCHED_OFF => LAN_PRIVACY_STATE_SWITCHED_OFF,
+			self::STATE_DARK         => LAN_PRIVACY_STATE_DARK,
+		);
+
+		return "<span class='label ".(($state === self::STATE_ALLOWED) ? 'label-success' : 'label-default')."'>".$phrases[$state].'</span>';
+	}
+}
+
+new privacy_admin();
+
+require_once('auth.php');
+
+e107::getAdminUI()->runPage();
+
+require_once('footer.php');

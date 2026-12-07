@@ -106,6 +106,30 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @param string $file a language file that returns its phrases, relative to the English directory
+	 * @return array the phrases, by key
+	 */
+	protected static function englishPhrases($file)
+	{
+		return include(e_LANGUAGEDIR.'English/'.$file);
+	}
+
+	/**
+	 * @param string $page
+	 * @return \DOMXPath over the page as a browser builds it
+	 */
+	protected static function pageXPath($page)
+	{
+		$document = new \DOMDocument();
+		$errors = libxml_use_internal_errors(true);
+		$document->loadHTML('<?xml encoding="utf-8"?>'.$page);
+		libxml_clear_errors();
+		libxml_use_internal_errors($errors);
+
+		return new \DOMXPath($document);
+	}
+
+	/**
 	 * What the form holding a control named $field posts when nobody touches it, parsed as PHP parses a request body.
 	 *
 	 * @param string $page
@@ -114,13 +138,7 @@ class Unit extends \Codeception\Test\Unit
 	 */
 	protected function untouchedSubmission($page, $field)
 	{
-		$document = new \DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$document->loadHTML('<?xml encoding="utf-8"?>'.$page);
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
-		$path = new \DOMXPath($document);
+		$path = self::pageXPath($page);
 		$form = $path->query("//form[.//*[@name=".var_export((string) $field, true)."]]")->item(0);
 
 		if($form === null)
@@ -598,6 +616,36 @@ class Unit extends \Codeception\Test\Unit
 			array('ADMINPERMS' => $perms),
 			"e107::getUser()->setData(array('user_perms' => ".var_export($perms, true).") + e107::user(USERID)); ",
 		);
+	}
+
+	/**
+	 * Opens an admin page in a booted child as an administrator holding $perms, and fails if the page died.
+	 *
+	 * @param string $script path under the app root, e.g. 'e107_admin/db.php'
+	 * @param string $query the query string
+	 * @param string $perms user_perms, e.g. '4.3.'
+	 * @param string $seed PHP setting up request data before the script is loaded
+	 * @param array $constants name => value, defined before the child boots
+	 * @return string the page
+	 */
+	protected function openAdminPage($script, $query, $perms = '0', $seed = '', array $constants = array())
+	{
+		list($holding, $administrator) = $this->bootedAdminHolding($perms);
+
+		putenv('QUERY_STRING='.$query);
+
+		try
+		{
+			$page = $this->renderInBootedCli($script, $administrator.$seed, self::BUFFERED, $holding + $constants + array('e_ADMIN_AREA' => true));
+		}
+		finally
+		{
+			putenv('QUERY_STRING');
+		}
+
+		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
+
+		return $page;
 	}
 
 	/**

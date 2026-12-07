@@ -1,0 +1,78 @@
+<?php
+/*
+ * e107 website system
+ *
+ * Copyright (C) 2008-2026 e107 Inc (e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ *
+ * Admin Language File: Privacy
+ *
+ */
+
+return [
+    'LAN_PRIVACY_TIER' => "Privacy tier",
+    'LAN_PRIVACY_TIER_HELP' => "The privacy tier governs the requests e107 itself makes to e107.org and to the e107 project's download sites. It governs nothing else.",
+    'LAN_PRIVACY_TIER_FUNCTIONAL' => "Functional",
+    'LAN_PRIVACY_TIER_FUNCTIONAL_HELP' => "e107 contacts e107.org and the e107 project's download sites when an administrator asks for something that needs them, and automatically for whatever is switched on below.",
+    'LAN_PRIVACY_TIER_DARK' => "Dark",
+    'LAN_PRIVACY_TIER_DARK_HELP' => "e107 never contacts e107.org or the e107 project's download sites, whatever is switched on below and whatever an administrator asks for. Whatever needs them stops working, such as update checks and finding plugins, themes and language packs.",
+    'LAN_PRIVACY_TIER_REFUSED' => "Nothing was saved: choose one of the privacy tiers listed.",
+    'LAN_PRIVACY_SET_IN_PREFERENCES' => "Set in [Admin -> Preferences -> Advanced Features].",
+    'LAN_PRIVACY_STATE_ALLOWED' => "Allowed",
+    'LAN_PRIVACY_STATE_DARK' => "Off: Dark tier",
+    'LAN_PRIVACY_STATE_SWITCHED_OFF' => "Automatic: off",
+    'LAN_PRIVACY_CONTACTS' => "What e107 Contacts",
+    'LAN_PRIVACY_CONTACTS_INTRO' => "These are the requests e107 itself makes to e107.org and to the e107 project's download sites. Each lets the server see the IP address this site connects from, as any request does. None sends this site's name or web address; the list says what each does send.",
+    'LAN_PRIVACY_CONTACTS_REQUEST' => "Request",
+    'LAN_PRIVACY_CONTACTS_ADDRESS' => "Address",
+    'LAN_PRIVACY_CONTACTS_SENDS' => "What it sends",
+    'LAN_PRIVACY_CONTACTS_TRIGGER' => "When it is sent",
+    'LAN_PRIVACY_NOT_GOVERNED' => "The privacy tier governs none of the following. e107 contacts the hosts an administrator has set up, such as a mail server, a login provider or the sites the Newsfeeds plugin reads, as they are set up; each is changed where it was set up. What a visitor's browser loads, such as libraries, fonts, video embeds and social widgets, depends on the themes, plugins and content in use, and on whether e107's own libraries come from a content delivery network (CDN), which is set in Admin -> Preferences -> Libraries. Requests a plugin or theme makes on its own are that plugin's or theme's to control.",
+    'LAN_PRIVACY_UPDATE_CHECK_LABEL' => "Core update check",
+    'LAN_PRIVACY_UPDATE_CHECK_PURPOSE' => "Finds out whether a newer release of e107 is out.",
+    'LAN_PRIVACY_UPDATE_CHECK_SENDS' => "Nothing, or the update channel when that is Development Preview.",
+    'LAN_PRIVACY_UPDATE_CHECK_TRIGGER' => "A scheduled task, if an administrator has set one up to check e107.org for core updates. Automatic: any admin page, once the saved result is out of date.",
+    'LAN_PRIVACY_UPDATE_CHECK_SWITCH_LABEL' => "Core update check",
+    'LAN_PRIVACY_UPDATE_CHECK_SWITCH_PURPOSE' => "Tells administrators when a newer release of e107 is out.",
+    'LAN_PRIVACY_NEWS_FEED_LABEL' => "e107 news feed",
+    'LAN_PRIVACY_NEWS_FEED_PURPOSE' => "Supplies the e107 news for the dashboard.",
+    'LAN_PRIVACY_NEWS_FEED_SENDS' => "Nothing.",
+    'LAN_PRIVACY_NEWS_FEED_TRIGGER' => "Automatic: the dashboard, once its saved copy of the e107 news is out of date.",
+    'LAN_PRIVACY_NEWS_FEED_SWITCH_LABEL' => "e107 news on the dashboard",
+    'LAN_PRIVACY_NEWS_FEED_SWITCH_PURPOSE' => "Shows the latest news from e107.org on the dashboard.",
+    'LAN_PRIVACY_PLUGIN_FEED_LABEL' => "Plugin news feed",
+    'LAN_PRIVACY_PLUGIN_FEED_PURPOSE' => "Supplies the plugin news for the dashboard.",
+    'LAN_PRIVACY_PLUGIN_FEED_SENDS' => "That it wants plugin news, and how many items.",
+    'LAN_PRIVACY_PLUGIN_FEED_TRIGGER' => "Automatic: the dashboard, once its saved copy of the plugin news is out of date.",
+    'LAN_PRIVACY_PLUGIN_FEED_SWITCH_LABEL' => "Plugin news on the dashboard",
+    'LAN_PRIVACY_PLUGIN_FEED_SWITCH_PURPOSE' => "Shows plugin news from e107.org on the dashboard.",
+    'LAN_PRIVACY_THEME_FEED_LABEL' => "Theme news feed",
+    'LAN_PRIVACY_THEME_FEED_PURPOSE' => "Supplies the theme news for the dashboard.",
+    'LAN_PRIVACY_THEME_FEED_SENDS' => "That it wants theme news, and how many items.",
+    'LAN_PRIVACY_THEME_FEED_TRIGGER' => "Automatic: the dashboard, once its saved copy of the theme news is out of date.",
+    'LAN_PRIVACY_THEME_FEED_SWITCH_LABEL' => "Theme news on the dashboard",
+    'LAN_PRIVACY_THEME_FEED_SWITCH_PURPOSE' => "Shows theme news from e107.org on the dashboard.",
+    'LAN_PRIVACY_ADDON_CATALOGUE_LABEL' => "Plugin and theme catalogue",
+    'LAN_PRIVACY_ADDON_CATALOGUE_PURPOSE' => "Lists the plugins and themes e107.org offers, for Find Plugins and Find Themes, and tells the dashboard which installed ones have a newer version there.",
+    'LAN_PRIVACY_ADDON_CATALOGUE_SENDS' => "Whether it wants plugins or themes, how many results and from which point in the list, and the search words and category an administrator chose. It can also carry an e107.org account key, which only a plugin or custom code can set: e107 itself never does.",
+    'LAN_PRIVACY_ADDON_CATALOGUE_TRIGGER' => "An administrator opening or searching Find Plugins or Find Themes. Automatic: the add-on update check on a main administrator's dashboard, once its saved result is out of date.",
+    'LAN_PRIVACY_ADDON_CATALOGUE_SWITCH_LABEL' => "Add-on update check",
+    'LAN_PRIVACY_ADDON_CATALOGUE_SWITCH_PURPOSE' => "Tells main administrators on the dashboard when e107.org has a newer version of an installed plugin or theme.",
+    'LAN_PRIVACY_ADDON_DOWNLOAD_LABEL' => "Plugin or theme download",
+    'LAN_PRIVACY_ADDON_DOWNLOAD_PURPOSE' => "Fetches a plugin or theme an administrator chose to install.",
+    'LAN_PRIVACY_ADDON_DOWNLOAD_SENDS' => "The add-on's number and download details as the catalogue gave them, and whether it is a plugin or a theme. It can also carry an e107.org account key, which only a plugin or custom code can set, and any cookie e107 has saved for the host.",
+    'LAN_PRIVACY_ADDON_DOWNLOAD_TRIGGER' => "An administrator downloading a plugin or theme from Find Plugins, Find Themes or an add-on update notice.",
+    'LAN_PRIVACY_LANGUAGE_PACK_LIST_LABEL' => "Language pack list",
+    'LAN_PRIVACY_LANGUAGE_PACK_LIST_PURPOSE' => "Lists the language packs made for this version of e107.",
+    'LAN_PRIVACY_LANGUAGE_PACK_LIST_SENDS' => "The version number of this e107.",
+    'LAN_PRIVACY_LANGUAGE_PACK_LIST_TRIGGER' => "An administrator opening the Language-Packs page under Language, or downloading a pack from it.",
+    'LAN_PRIVACY_LANGUAGE_PACK_DOWNLOAD_LABEL' => "Language pack download",
+    'LAN_PRIVACY_LANGUAGE_PACK_DOWNLOAD_PURPOSE' => "Fetches a language pack an administrator chose, from the address the language pack list gives for it.",
+    'LAN_PRIVACY_LANGUAGE_PACK_DOWNLOAD_SENDS' => "Nothing but the pack's address from the list, and any cookie e107 has saved for the host.",
+    'LAN_PRIVACY_LANGUAGE_PACK_DOWNLOAD_TRIGGER' => "An administrator downloading a pack on the Language-Packs page under Language.",
+    'LAN_PRIVACY_GITHUB_SYNC_LABEL' => "Sync with GitHub",
+    'LAN_PRIVACY_GITHUB_SYNC_PURPOSE' => "Fetches the e107 project's latest development code, to overwrite this site's files with it.",
+    'LAN_PRIVACY_GITHUB_SYNC_SENDS' => "Nothing but any cookie e107 has saved for the host.",
+    'LAN_PRIVACY_GITHUB_SYNC_TRIGGER' => "An administrator overwriting this site's files from Sync with Github in Database, which developer mode offers.",
+];

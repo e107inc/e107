@@ -96,7 +96,7 @@ class Gate
 			return false;
 		}
 
-		$rows = $this->endpoints->rows();
+		$rows = $this->catalogue();
 		$switch = $rows[$endpoint]['switch'];
 
 		if($switch === null)
@@ -107,6 +107,14 @@ class Gate
 		$stored = $this->config->get($switch['pref']);
 
 		return ($stored === null) ? $switch['default'] : !empty($stored);
+	}
+
+	/**
+	 * @return array[] what an administrator is told about each endpoint, as {@see Endpoints::rows()} of the endpoints this gate was built over
+	 */
+	public function catalogue()
+	{
+		return $this->endpoints->rows();
 	}
 
 	/**

@@ -208,4 +208,20 @@ class EndpointsTest extends \Test\Unit
 			'github-sync'            => null,
 		), self::column(new Endpoints(), 'switch'));
 	}
+
+	public function testEveryPhraseARowNamesIsInThePrivacyLanguageFile()
+	{
+		$named = array();
+
+		foreach((new Endpoints())->rows() as $row)
+		{
+			$named[] = array($row['label'], $row['purpose'], $row['sends'], $row['trigger']);
+			$named[] = $row['switch'] ? array($row['switch']['label'], $row['switch']['purpose']) : array();
+		}
+
+		$named = call_user_func_array('array_merge', $named);
+
+		self::assertNotEmpty($named);
+		self::assertSame(array(), array_values(array_diff($named, array_keys(array_filter(self::englishPhrases('admin/lan_privacy.php'))))));
+	}
 }

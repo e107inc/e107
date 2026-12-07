@@ -172,6 +172,8 @@ class AdminLoginCest
 			'plugin.php?mode=create&action=build',
 			'plugin.php?mode=online&action=grid',
 			'prefs.php',
+			'privacy.php',
+			'privacy.php?mode=main&action=contacts',
 			'search.php',
 			'search.php?settings',
 			'theme.php',
