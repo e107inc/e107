@@ -33,7 +33,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	 *
 	 * Behaviors should use
 	 * @code
-	 *   $(selector).one('behavior-name', function () {
+	 *   $(selector).once('behavior-name').each(function () {
 	 *     ...
 	 *   });
 	 * @endcode
@@ -67,10 +67,10 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	 * to be processed, in order to allow special behaviors to detach from the
 	 * content.
 	 *
-	 * Such implementations should look for the class name that was added in their
-	 * corresponding e107.behaviors.behaviorName.attach implementation, i.e.
-	 * behaviorName-processed, to ensure the behavior is detached only from
-	 * previously processed elements.
+	 * Such implementations should look for the elements their corresponding
+	 * e107.behaviors.behaviorName.attach implementation marked, i.e.
+	 * $(context).find(selector).findOnce('behavior-name'), to ensure the behavior
+	 * is detached only from previously processed elements.
 	 *
 	 * @param context
 	 *   An element to detach behaviors from. If none is given, the document element
@@ -123,14 +123,20 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	e107.behaviors.eAJAX = {
 		attach: function (context, settings)
 		{
-			$(context).find('.e-ajax').each(function ()
+			$(context).find('.e-ajax').once('e-ajax').each(function ()
 			{
 				var $this = $(this);
 				var event = $this.attr('data-event') || e107.callbacks.getDefaultEventHandler($this);
 
-				$this.one(event, function ()
+				$this.on(event, function ()
 				{
 					var $element = $(this);
+					var request = $element.data('e-ajax-request');
+
+					if(request && request.state() === 'pending' && (event === 'click' || event === 'mousedown'))
+					{
+						return false;
+					}
 
 					var ajaxOptions = {
 						// URL for Ajax request.
@@ -634,7 +640,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 			$element.prop('disabled', true);
 		}
 
-		$.ajax({
+		var request = $.ajax({
 			type: options.type || 'POST',
 			url: options.url,
 			data: data,
@@ -700,10 +706,12 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 
                 console.log("e-ajax Error");
                 console.log("e-ajax URL: "+options.url);
-       
+
 
             }
 		});
+
+		$element.data('e-ajax-request', request);
 	};
 
 	/**
