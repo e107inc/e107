@@ -8,6 +8,9 @@ class AdminFormStoredTextCest
 	/** As toDB() stores the text, typed by an author, that closes an editor and adds an element. */
 	const STORED = 'Look &lt;/textarea&gt;&lt;img id=n2q7c src=x onerror=alert(1)&gt; here';
 
+	/** As the rich-text editor's box holds the start of STORED, encoded once more so that the editor reads it as text. */
+	const EDITOR_BOX = 'Look &amp;lt;/textarea&amp;gt;&amp;lt;img id=n2q7c';
+
 	public function aMembersCommentStaysTextInTheCommentsManager(AcceptanceTester $I)
 	{
 		$author = $I->haveMember('n2q7cmember', 'N2q7cMemberPass');
@@ -36,7 +39,7 @@ class AdminFormStoredTextCest
 
 		$I->loginAsAdmin();
 		$I->amOnPage('/e107_admin/newspost.php?mode=main&action=edit&id='.$news);
-		$I->seeInSource('Look &lt;/textarea&gt;&lt;img id=n2q7c');
+		$I->seeInSource(self::EDITOR_BOX);
 		$I->dontSeeElement('#n2q7c');
 	}
 
@@ -58,7 +61,7 @@ class AdminFormStoredTextCest
 
 		$I->loginAsAdmin();
 		$I->amOnPage('/e107_admin/cpage.php?mode=page&action=edit&id='.$page);
-		$I->seeInSource('Look &lt;/textarea&gt;&lt;img id=n2q7c');
+		$I->seeInSource(self::EDITOR_BOX);
 		$I->dontSeeElement('#n2q7c');
 	}
 }

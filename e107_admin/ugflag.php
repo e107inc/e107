@@ -89,11 +89,14 @@ $text .= "
 						<td>".$frm->radio('maintainance_flag', $elements, $pref['maintainance_flag'], TRUE)."</td>
 					</tr>";
 
+$maintenanceText = vartrue($pref['maintainance_text']);
+$richText = $frm->richTextValue($maintenanceText);
+
 //TODO multilanguage pref					
 $text .= "
 					<tr>
 						<td>".UGFLAN_5."</td>
-						<td>".$frm->bbarea('maintainance_text', vartrue($pref['maintainance_text']), 'maintenance', '_common', 'small')."<div class='smalltext clear'>".UGFLAN_6."</div></td>
+						<td>".$frm->bbarea('maintainance_text', ($richText === null) ? $maintenanceText : $richText, 'maintenance', '_common', 'small')."<div class='smalltext clear'>".UGFLAN_6."</div></td>
 					</tr>
 				</tbody>
 			</table>

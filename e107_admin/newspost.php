@@ -1627,7 +1627,12 @@ class news_form_ui extends e_admin_form_ui
 		}
 
 
-		$curValExt = $this->getController()->getModel()->get('news_extended');
+		$model = $this->getController()->getModel();
+		$richTextBody = ($model->getPostedData('news_body') === null) ? $this->richTextValue($model->get('news_body')) : null;
+		$curVal = ($richTextBody === null) ? $curVal : html_entity_decode($richTextBody, ENT_QUOTES);
+		$curValExt = $model->get('news_extended');
+		$richTextExt = $this->richTextValue($curValExt);
+		$curValExt = ($richTextExt === null) ? $curValExt : $richTextExt;
 
 
 		$text = '<ul class="nav nav-tabs">
