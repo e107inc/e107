@@ -109,6 +109,35 @@ trait ForumRows
 	}
 
 	/**
+	 * Two threads in a forum anyone may read and two in a forum nobody may, so a visitor's count of threads comes to two.
+	 *
+	 * @return void
+	 */
+	protected function haveTwoReadableThreadsAndTwoHidden()
+	{
+		$category = $this->haveForum('e107help readable category');
+		$readable = $this->haveForum('e107help readable forum', $category);
+		$hidden = $this->haveForum('e107help hidden forum', $category, e_UC_NOBODY);
+
+		foreach(array($readable, $readable, $hidden, $hidden) as $n => $forumId)
+		{
+			$this->haveForumThread('e107help thread '.$n, $forumId);
+		}
+	}
+
+	/**
+	 * Asserts that the most active topics shown one to a page, as '?<from>.active.forum.1', have page links for two threads and no more.
+	 *
+	 * @param string $printed
+	 * @return void
+	 */
+	protected function assertActiveTopicsPagedOverTwoThreads($printed)
+	{
+		self::assertStringContainsString('?1.active.forum.1', $printed, "no page link reaches the second thread:\n".$printed);
+		self::assertStringNotContainsString('?2.active.forum.1', $printed, "the page links count threads the visitor may not read:\n".$printed);
+	}
+
+	/**
 	 * A thread name as an edit stored it before edits were converted.
 	 *
 	 * @return string

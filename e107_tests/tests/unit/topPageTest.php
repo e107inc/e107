@@ -8,9 +8,10 @@
  */
 
 /**
- * The most active topics section of top.php, on a site whose forums hold no thread the request would list.
+ * The most active topics section of top.php.
  *
  * @see https://github.com/e107inc/e107/issues/6831
+ * @see https://github.com/e107inc/e107/issues/6939
  */
 class topPageTest extends \Codeception\Test\Unit
 {
@@ -52,6 +53,13 @@ class topPageTest extends \Codeception\Test\Unit
 
 			self::assertLeftNoQueryError($page, "the most active topics query for top.php?".$query." failed:\n".$page);
 		}
+	}
+
+	public function testThePageLinksCountOnlyTheThreadsTheVisitorMayRead()
+	{
+		$this->haveTwoReadableThreadsAndTwoHidden();
+
+		$this->assertActiveTopicsPagedOverTwoThreads($this->renderActiveTopics('0.active.forum.1'));
 	}
 
 	/**
