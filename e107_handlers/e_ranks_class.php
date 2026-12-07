@@ -73,6 +73,7 @@ class e_ranks
 		}
 
 		$this->fillMissingSpecialRanks();
+		$this->ranks += array('data' => array());
 	}
 
 	/**
@@ -187,7 +188,7 @@ class e_ranks
 			return $this->userRanks[$userId];
 		}
 
-		$ret = array();
+		$data = array();
 		if($userData === null)
 		{
 			$userData = e107::getSystemUser($userId)->getData(); //get_usXer_data($userId);
@@ -214,27 +215,30 @@ class e_ranks
 			$data['name'] = $this->_getName($this->ranks['special'][3]);
 		}
 
-		$userData['user_daysregged'] = max(1, round((time() - $userData['user_join']) / 86400));
-		$level = $this->_calcLevel($userData);
-
-		$lastRank = count($this->ranks['data']);
 		$rank = false;
-		if($level <= varset($this->ranks['data'][1]['thresh']))
+		if(!empty($this->ranks['data']))
 		{
-			$rank = 1;
-		}
-		elseif($level >= $this->ranks['data'][$lastRank]['thresh'])
-		{
-			$rank = $lastRank;
-		}
-		else
-		{
-			for($i=1; $i <= $lastRank; $i++)
+			$userData['user_daysregged'] = max(1, round((time() - $userData['user_join']) / 86400));
+			$level = $this->_calcLevel($userData);
+
+			$lastRank = count($this->ranks['data']);
+			if($level <= varset($this->ranks['data'][1]['thresh']))
 			{
-				if($level >= $this->ranks['data'][$i]['thresh'] && $level < $this->ranks['data'][($i+1)]['thresh'])
+				$rank = 1;
+			}
+			elseif($level >= $this->ranks['data'][$lastRank]['thresh'])
+			{
+				$rank = $lastRank;
+			}
+			else
+			{
+				for($i=1; $i <= $lastRank; $i++)
 				{
-					$rank = $i + 1;
-					break;
+					if($level >= $this->ranks['data'][$i]['thresh'] && $level < $this->ranks['data'][($i+1)]['thresh'])
+					{
+						$rank = $i + 1;
+						break;
+					}
 				}
 			}
 		}
@@ -248,6 +252,7 @@ class e_ranks
 			$data['pic'] = "<img {$img_title} src='".$this->_getImage($this->ranks['data'][$rank])."'{$img_title} />";
 		}
 
+		$data += array('name' => '', 'pic' => '');
 		$data['value'] = $rank;
 
 		$this->userRanks[$userId] = $data;
