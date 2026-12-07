@@ -204,7 +204,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 		{
 			if(typeof $.fn.tooltip !== 'undefined')
 			{
-				$(context).find('[data-toggle="tooltip"]').one('bootstrap-tooltip').each(function ()
+				$(context).find('[data-toggle="tooltip"]').once('bootstrap-tooltip').each(function ()
 				{
 					$(this).tooltip();
 				});
@@ -220,7 +220,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	e107.behaviors.eExpandIt = {
 		attach: function (context, settings)
 		{
-			$(context).find('.e-expandit').one('e-expandit').each(function ()
+			$(context).find('.e-expandit').once('e-expandit').each(function ()
 			{
 				$(this).show();
 
@@ -310,31 +310,27 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	e107.behaviors.eDialogClose = {
 		attach: function (context, settings)
 		{
-			//$(context).find('.e-dialog-close').one('e-dialog-close').each(function ()
-			//{
-			//	$(this).click(function ()
-            $(context).on('click', '.e-dialog-close', function()
+			$(document).once('e-dialog-close').on('click', '.e-dialog-close', function ()
+			{
+				var $modal = $('.modal');
+				var $parentModal = parent.$('.modal');
+				var $parentDismiss = parent.$('[data-dismiss=modal]');
+
+				if($modal.length > 0)
 				{
-					var $modal = $('.modal');
-					var $parentModal = parent.$('.modal');
-					var $parentDismiss = parent.$('[data-dismiss=modal]');
+					$modal.modal('hide');
+				}
 
-					if($modal.length > 0)
-					{
-						$modal.modal('hide');
-					}
+				if($parentModal.length > 0)
+				{
+					$parentModal.modal('hide');
+				}
 
-					if($parentModal.length > 0)
-					{
-						$parentModal.modal('hide');
-					}
-
-					if($parentDismiss.length > 0)
-					{
-						$parentDismiss.trigger({type: 'click'});
-					}
-				});
-			//});
+				if($parentDismiss.length > 0)
+				{
+					$parentDismiss.trigger({type: 'click'});
+				}
+			});
 		}
 	};
 
@@ -346,7 +342,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	e107.behaviors.eHideMe = {
 		attach: function (context, settings)
 		{
-			$(context).find('.e-hideme').one('e-hide-me').each(function ()
+			$(context).find('.e-hideme').once('e-hide-me').each(function ()
 			{
 				$(this).hide();
 			});
@@ -361,7 +357,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	e107.behaviors.buttonSubmit = {
 		attach: function (context, settings)
 		{
-			$(context).find('button[type=submit]').one('button-submit').each(function ()
+			$(context).find('button[type=submit]').once('button-submit').each(function ()
 			{
 				$(this).on('click', function ()
 					{
