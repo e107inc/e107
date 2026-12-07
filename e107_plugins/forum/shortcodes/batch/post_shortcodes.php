@@ -209,9 +209,9 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		{
 			$post = $this->quotablePost();
 			$quoteName = $tp->attributeValue($this->var['user_name'] ? $this->var['user_name'] : $this->var['post_user_anon']);
-			$quote = "[quote=%s]\n%s\n[/quote]\n";
-			$text = $tp->post_toForm(sprintf($quote, $quoteName, $post))."\n\n";
-			$editorText = sprintf($quote, $quoteName, $this->asTheEditorReadsIt($post))."\n\n";
+			$quote = sprintf("[quote=%s]\n%s\n[/quote]\n", $quoteName, $post);
+			$text = $tp->post_toForm($quote)."\n\n";
+			$editorText = $quote."\n\n";
 			$this->var['action'] = 'rp';
 		}
 		elseif($this->var['action'] == 'edit')
@@ -267,7 +267,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 	 */
 	private function asTheEditorReadsIt($text)
 	{
-		if(strpos($this->var['post_entry'], '[html]') === false)
+		if(strpos($text, '[html]') === false)
 		{
 			return $text;
 		}
