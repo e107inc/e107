@@ -967,7 +967,7 @@ class e_media
 		{
 			$this->log($newpath." already exists and will be renamed during import.");
 			$mes->addWarning($newpath." already exists and was renamed during import.");	
-			$file = $f['pathinfo']['filename']."_.".$f['pathinfo']['extension'];
+			$file = pathinfo($newpath, PATHINFO_FILENAME)."_.".pathinfo($newpath, PATHINFO_EXTENSION);
 			$newpath = $this->getPath($f['mime']).'/'.$file;						
 		}
 		
