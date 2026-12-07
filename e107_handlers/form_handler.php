@@ -153,6 +153,7 @@ class e_form
 	protected   $_field_warnings = array();
 	private     $_inline_token;
 	private static $_copyable_assets = false;
+	private static $_drawn_editor_areas;
 	public      $_snippets = false; // use snippets or not. - experimental, and may be removed -  use at own risk.
 	private     $_fontawesome = false;
 	private     $_bootstrap;
@@ -2538,6 +2539,116 @@ class e_form
 	}
 
 	/**
+	 * @internal
+	 * @param array    $posted the texts posted for a form's editor areas, by the name each is posted under
+	 * @param array    $stored the texts the save would replace, by the same names
+	 * @param callable $draw   draws those editor areas for the stored texts, as the form does and in the form's order; not called when the request lists every one of them under e-untouched
+	 * @return array the entries of $stored that are strings PHP does not call empty and whose editor area was posted back as the form showed it, or is listed in the request under e-untouched, where the editor names an area left untouched; e-untouched leaves $_POST the first time this is asked
+	 */
+	public function untouchedEditorAreas(array $posted, array $stored, callable $draw)
+	{
+		$listed = $this->listedUntouched();
+		$untouched = array();
+		$compared = array();
+
+		foreach(array_intersect_key($stored, $posted) as $name => $text)
+		{
+			if(!self::isTextToKeep($text))
+			{
+				continue;
+			}
+
+			if(in_array((string) $name, $listed, true))
+			{
+				$untouched[$name] = $text;
+			}
+			else
+			{
+				$compared[$name] = $text;
+			}
+		}
+
+		if(!$compared)
+		{
+			return $untouched;
+		}
+
+		$editor = e107::wysiwyg(null, true);
+		$recorder = self::$_drawn_editor_areas;
+		self::$_drawn_editor_areas = array();
+
+		try
+		{
+			call_user_func($draw);
+			$drawn = self::$_drawn_editor_areas;
+		}
+		finally
+		{
+			self::$_drawn_editor_areas = $recorder;
+			e107::wysiwyg($editor);
+		}
+
+		foreach(array_intersect_key($drawn, $compared) as $name => $content)
+		{
+			$shown = self::editorAreaText($content);
+
+			if($shown !== null && $this->tp->isUnchangedPost($posted[$name], $shown, array('type' => 'bbarea')))
+			{
+				$untouched[$name] = $compared[$name];
+			}
+		}
+
+		return $untouched;
+	}
+
+	/**
+	 * @return array what the request listed under e-untouched, which is moved out of $_POST the first time this is asked
+	 */
+	private function listedUntouched()
+	{
+		if(isset($_POST['e-untouched']))
+		{
+			e107::setRegistry('core/form/untouched', is_array($_POST['e-untouched']) ? $_POST['e-untouched'] : array());
+			unset($_POST['e-untouched']);
+		}
+
+		return (array) e107::getRegistry('core/form/untouched');
+	}
+
+	/**
+	 * @param mixed $stored a stored value
+	 * @return bool whether a save may keep it for an editor area posted back untouched: a string PHP does not call empty, so neither '' nor '0'
+	 */
+	private static function isTextToKeep($stored)
+	{
+		return is_string($stored) && !empty($stored);
+	}
+
+	/**
+	 * @param mixed $content what an editor area hands its text area
+	 * @return string|null the text a browser shows in that text area, null where PHP cannot tell what a browser makes of the content
+	 */
+	private static function editorAreaText($content)
+	{
+		if(!is_string($content) || preg_match('//u', $content) !== 1 || stripos($content, '</textarea') !== false)
+		{
+			return null;
+		}
+
+		preg_match_all('/&[#a-zA-Z][0-9a-zA-Z]*;?/', $content, $references);
+
+		foreach($references[0] as $reference)
+		{
+			if(html_entity_decode($reference, ENT_QUOTES | ENT_HTML5, 'UTF-8') === $reference)
+			{
+				return null;
+			}
+		}
+
+		return html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	}
+
+	/**
 	 * @param string $value text with its entities decoded
 	 * @return string the text as an element's content, its markup characters encoded so it cannot close the element
 	 */
@@ -2687,6 +2798,13 @@ class e_form
 					}
 				}
 			}
+		}
+
+		if(self::$_drawn_editor_areas !== null)
+		{
+			self::$_drawn_editor_areas[$name] = $value;
+
+			return '';
 		}
 
 		if($wysiwyg !== true || !check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN)))
