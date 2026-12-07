@@ -139,6 +139,14 @@
 			}
 
 		}
+
+		public function testImgToBBcodeKeepsALocalSrcThatIsNotAThumbnail()
+		{
+			$html = '<p><img class="img-rounded rounded bbcode bbcode-img" src="'.e_MEDIA_IMAGE_ABS.'2025-06/test.svg" alt="test" title="test"></p>';
+
+			$this->assertSame('<p>[img title=test]{e_MEDIA_IMAGE}2025-06/test.svg[/img]</p>', $this->bb->imgToBBcode($html));
+		}
+
 		public function testParseBBCodes()
 		{
 			$codes = array (
