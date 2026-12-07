@@ -1116,9 +1116,9 @@ class e_fileTest extends \Test\Unit
 	}
 
 	/**
-	 * @return array where the link sits, what it points at, and the path rmtree() is given
+	 * @return array where the link sits, what it points at, and the path the delete is given
 	 */
-	public function rmtreeLinkProvider()
+	public function linkRemovalProvider()
 	{
 		return array(
 			'a link inside the tree'            => array('tree/link', 'outside', 'tree'),
@@ -1128,19 +1128,56 @@ class e_fileTest extends \Test\Unit
 	}
 
 	/**
-	 * @dataProvider rmtreeLinkProvider
+	 * @dataProvider linkRemovalProvider
 	 * @param string $link
 	 * @param string $target
 	 * @param string $given
 	 */
 	public function testRmtreeRemovesALinkAndLeavesWhatItPointsAt($link, $target, $given)
 	{
+		$root = $this->scratchTreeWithALink($link, $target);
+
+		self::assertTrue($this->fl->rmtree($root.$given));
+		$this->assertLinkGoneAndTargetKept($root, $link, $given);
+	}
+
+	/**
+	 * @dataProvider linkRemovalProvider
+	 * @param string $link
+	 * @param string $target
+	 * @param string $given
+	 */
+	public function testRemoveDirRemovesALinkAndLeavesWhatItPointsAt($link, $target, $given)
+	{
+		$root = $this->scratchTreeWithALink($link, $target);
+
+		$this->fl->removeDir($root.$given);
+		$this->assertLinkGoneAndTargetKept($root, $link, $given);
+	}
+
+	/**
+	 * @param string $link
+	 * @param string $target
+	 * @return string a scratch folder holding tree/sub/file.txt, outside/keep.txt and $link pointing at $target
+	 */
+	private function scratchTreeWithALink($link, $target)
+	{
 		$root = $this->makeScratchDir('rmtree');
 		$this->writeScratchFile($root.'tree/sub/file.txt', 'inside');
 		$this->writeScratchFile($root.'outside/keep.txt', 'outside');
 		symlink($root.$target, $root.$link);
 
-		self::assertTrue($this->fl->rmtree($root.$given));
+		return $root;
+	}
+
+	/**
+	 * @param string $root
+	 * @param string $link
+	 * @param string $given
+	 * @return void
+	 */
+	private function assertLinkGoneAndTargetKept($root, $link, $given)
+	{
 		self::assertFalse(is_link($root.$link));
 		self::assertFalse(file_exists(rtrim($root.$given, '/')));
 		self::assertSame('outside', file_get_contents($root.'outside/keep.txt'));
