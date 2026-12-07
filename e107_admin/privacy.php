@@ -12,10 +12,12 @@
 
 require_once(__DIR__.'/../class2.php');
 
+use e107\Outbound\Answer;
 use e107\Outbound\Connectivity;
 use e107\Outbound\Endpoints;
 use e107\Outbound\Gate;
 use e107\Outbound\Tier;
+use e107\Outbound\UpdateCheck;
 
 if(!getperms('1'))
 {
@@ -80,6 +82,9 @@ class privacy_admin_ui extends e_admin_ui
 	/** @var Connectivity */
 	private $connectivity;
 
+	/** @var string the name of the tier that was stored as the save in progress began */
+	private $tierBeforeSave = '';
+
 	public function init()
 	{
 		$this->gate = e107::getOutboundGate();
@@ -125,7 +130,54 @@ class privacy_admin_ui extends e_admin_ui
 			$this->prefs[$id] = $field + array('writeParms' => array('state' => $this->stateOf($id)));
 		}
 
-		return parent::PrefsPage().$this->getUI()->connectivity($this->connectivity->lastSuccess(), $this->connectivity->lastAttempt());
+		return parent::PrefsPage().$this->getUI()->connectivity(
+			$this->connectivity->lastSuccess(),
+			$this->connectivity->lastAttempt(),
+			$this->gate->permits(Endpoints::UPDATE_CHECK)
+		);
+	}
+
+	/**
+	 * The panel's Test Now: one update check, and how it went among the page's messages.
+	 *
+	 * @return void
+	 */
+	public function PrefsTestTrigger()
+	{
+		$answer = $this->probe();
+
+		if($answer->refused())
+		{
+			e107::getMessage()->addWarning(ADLAN_PRIVACY_TIER_DARK_NO_CONTACT);
+		}
+		elseif(!$answer->succeeded())
+		{
+			e107::getMessage()->addWarning($this->failure(LAN_PRIVACY_CONNECTION_TEST_FAILED, $answer));
+		}
+	}
+
+	public function beforePrefsSave($new_data, $old_data)
+	{
+		$this->tierBeforeSave = $this->storedTier()->name();
+
+		return null;
+	}
+
+	public function afterPrefsSave()
+	{
+		$tier = $this->storedTier();
+
+		if($tier->permitsContact() && $tier->name() !== $this->tierBeforeSave)
+		{
+			$answer = $this->probe();
+
+			if(!$answer->succeeded())
+			{
+				e107::getMessage()->addWarning($this->failure($this->connectivity->unanswered($answer->reason()) ? LAN_PRIVACY_CONNECTION_BLOCKED : LAN_PRIVACY_CONNECTION_TEST_FAILED, $answer));
+			}
+		}
+
+		return null;
 	}
 
 	public function ContactsPage()
@@ -139,6 +191,40 @@ class privacy_admin_ui extends e_admin_ui
 		}
 
 		return $this->getUI()->contacts($rows);
+	}
+
+	/**
+	 * @return Answer how one update check went, asked of e107.org now whatever an earlier one saved; a success is put among the page's messages
+	 */
+	private function probe()
+	{
+		$check = new UpdateCheck($this->gate, e107::updateChannel());
+		$answer = $check->ask();
+
+		if($answer->succeeded())
+		{
+			e107::getMessage()->addSuccess(LAN_PRIVACY_CONNECTION_CONFIRMED);
+		}
+
+		return $answer;
+	}
+
+	/**
+	 * @param string $sentence what the page says of the failure
+	 * @param Answer $answer of the request that failed
+	 * @return string the sentence, then why the request failed
+	 */
+	private function failure($sentence, Answer $answer)
+	{
+		return $sentence.' '.$this->connectivity->reason($answer->reason());
+	}
+
+	/**
+	 * @return Tier
+	 */
+	private function storedTier()
+	{
+		return new Tier($this->getConfig()->get(Tier::PREF));
 	}
 
 	/**
@@ -201,10 +287,17 @@ class privacy_admin_form_ui extends e_admin_form_ui
 	/**
 	 * @param string|null $lastSuccess as {@see e107\Outbound\Connectivity::lastSuccess()} returns it
 	 * @param array|null $lastAttempt as {@see e107\Outbound\Connectivity::lastAttempt()} returns it
+	 * @param bool $offerTest whether to offer a test of the connection
 	 * @return string
 	 */
-	public function connectivity($lastSuccess, $lastAttempt)
+	public function connectivity($lastSuccess, $lastAttempt, $offerTest)
 	{
+		$test = $offerTest
+			? $this->open('privacy-connectivity-test')
+				.'<p>'.$this->admin_button('etrigger_test', 'test', 'submit', LAN_PRIVACY_CONNECTIVITY_TEST, array('class' => 'btn-default')).' '.LAN_PRIVACY_CONNECTIVITY_TEST_HELP.'</p>'
+				.$this->close()
+			: '';
+
 		return '
 			<h4>'.LAN_PRIVACY_CONNECTIVITY."</h4>
 			<table class='table adminform' id='privacy-connectivity'>
@@ -222,7 +315,7 @@ class privacy_admin_form_ui extends e_admin_form_ui
 						<td>'.(($lastAttempt === null) ? '' : $lastAttempt['request'].'<br />').$this->attempt($lastAttempt).'</td>
 					</tr>
 				</tbody>
-			</table>';
+			</table>'.$test;
 	}
 
 	/**

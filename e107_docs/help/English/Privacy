@@ -10,3 +10,6 @@ A>	The Privacy page has a list, What e107 Contacts, of each request e107 itself 
 
 Q>	Does the Dark tier stop my site contacting anything at all?
 A>	No. The tier governs only e107's own requests to e107.org and the e107 project's download sites. It does not govern hosts an administrator has set up, such as a mail server or a login provider, nor what a visitor's browser loads because of the themes, plugins and content in use, nor requests a plugin or theme makes on its own. The paragraph under the list on the Privacy page says where each of those is set.
+
+Q>	How do I know whether my site can reach e107.org?
+A>	The Privacy page shows, under Connection to e107.org, when a request to e107.org last succeeded and how the newest one went, with the reason if it failed. The list, What e107 Contacts, says how the last attempt at each request went. Test Now sends one core update check to e107.org and shows how it went. Saving a tier that allows contact in place of another sends one too, and the page says so if e107.org could not be reached; the tier stays saved whatever the check finds. In Dark no test is offered and none is made.

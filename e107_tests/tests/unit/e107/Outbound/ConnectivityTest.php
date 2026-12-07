@@ -154,6 +154,22 @@ class ConnectivityTest extends \Test\Unit
 		self::assertSame(self::written(self::NOON - self::HOUR), $connectivity->lastSuccess());
 	}
 
+	public function testOnlyAFailureThatBroughtNoAnswerBackCountsAsUnanswered()
+	{
+		$connectivity = $this->connectivity();
+		$unanswered = array();
+
+		foreach(array('dns', 'connect', 'timeout', 'tls', 'unresolved', 'http-503', 'http-404', 'empty', 'failed', 'p7rp', 'DNS', 'tier', '') as $reason)
+		{
+			if($connectivity->unanswered($reason))
+			{
+				$unanswered[] = $reason;
+			}
+		}
+
+		self::assertSame(array('dns', 'connect', 'timeout', 'tls', 'unresolved'), $unanswered);
+	}
+
 	public function testEveryReasonTheGateRecordsHasWordsOfItsOwn()
 	{
 		$phrases = self::phrases();

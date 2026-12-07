@@ -10,7 +10,7 @@
 use e107\Outbound\Endpoints;
 
 /**
- * Settings > Privacy, opened in a booted child over preferences stored for it: what its settings form shows and stores, who may open it, what its list says of each request e107 makes to the e107 project, and what it says of the requests on record.
+ * Settings > Privacy, opened in a booted child over preferences stored for it: what its settings form shows and stores, who may open it, what its list says of each request e107 makes to the e107 project, what it says of the requests on record, and when it tests the connection to e107.org and what it says of the test.
  */
 class privacyAdminPageTest extends \Test\Unit
 {
@@ -30,6 +30,13 @@ class privacyAdminPageTest extends \Test\Unit
 	/** The date formats stored for the children, which tell the two apart and the long one an hour from the next. */
 	const LONG_DATE = '%Y-%m-%d %H:%M';
 	const SHORT_DATE = '%d/%m/%Y';
+
+	/** What the update check asks for on each release channel. */
+	const STABLE_RELEASES = 'https://e107.org/releases.php';
+	const PREVIEW_RELEASES = 'https://e107.org/releases.php?channel=preview';
+
+	/** An answer the gate takes for a success, whatever is in it. */
+	const ANSWER = '<e107Release />';
 
 	/** @var callable */
 	private $restorePrefs;
@@ -98,9 +105,36 @@ class privacyAdminPageTest extends \Test\Unit
 	 */
 	private function open($query, $post = null, $perms = '0', array $constants = array(), $gate = '')
 	{
-		$seed = ($post === null) ? '' : '$_POST = '.var_export($post + array('etrigger_save' => 'update'), true)." + array('e-token' => defset('e_TOKEN')); ";
+		$seed = ($post === null) ? '' : self::posting($post + array('etrigger_save' => 'update'));
 
 		return $this->openAdminPage(self::PAGE, $query, $perms, $seed.$gate, $constants);
+	}
+
+	/**
+	 * @param string $gate as {@see privacyAdminPageTest::open()}
+	 * @param string $perms the administrator's permissions
+	 * @return string the page that answers Test Now
+	 */
+	private function pressTestNow($gate, $perms = '0')
+	{
+		return $this->openAdminPage(self::PAGE, self::SETTINGS, $perms, self::posting(array('etrigger_test' => 'test')).$gate);
+	}
+
+	/**
+	 * @param array $post
+	 * @return string PHP that makes the child's request a post of these fields and its token
+	 */
+	private static function posting(array $post)
+	{
+		return '$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ";
+	}
+
+	/**
+	 * @return string PHP giving the child a gate that holds no record and whose every request fails at the name lookup
+	 */
+	private static function gateFailing()
+	{
+		return self::gateSeedAnswering(false, 6, 'Could not resolve host: e107.org');
 	}
 
 	/**
@@ -145,6 +179,15 @@ class privacyAdminPageTest extends \Test\Unit
 		}
 
 		return $lines;
+	}
+
+	/**
+	 * @param string $page
+	 * @return DOMNodeList the buttons that test the connection
+	 */
+	private static function testButtons($page)
+	{
+		return self::pageXPath($page)->query("//form[@id='privacy-connectivity-test'][@method='post']//button[@type='submit'][@name='etrigger_test']");
 	}
 
 	/**
@@ -610,5 +653,264 @@ class privacyAdminPageTest extends \Test\Unit
 			$phrases['LAN_PRIVACY_LAST_ATTEMPT']              => $phrases[$label].self::written($attempted).$phrases[$outcome].(($reason === null) ? '' : ' '.$phrases[$reason]),
 		), self::panel($page));
 		self::assertSame(array(), self::gateSeedRequests($page), 'the panel reads what is on record and asks nothing');
+	}
+
+	/**
+	 * @return array[] what is stored, then whether the page offers to test the connection
+	 */
+	public function whereTestNowIsOffered()
+	{
+		return array(
+			'nothing stored'                 => array(array(), true),
+			'Functional'                     => array(array('privacy_tier' => 'functional'), true),
+			'a tier the page does not offer' => array(array('privacy_tier' => 'survey'), true),
+			'a tier nobody knows'            => array(array('privacy_tier' => 'p7rp'), true),
+			'the update check switched off'  => array(array('check_updates' => 0), true),
+			'Dark'                           => array(array('privacy_tier' => 'dark'), false),
+			'Dark in another case'           => array(array('privacy_tier' => ' DARK '), false),
+		);
+	}
+
+	/**
+	 * @dataProvider whereTestNowIsOffered
+	 * @param array $stored
+	 * @param bool $offered
+	 */
+	public function testTestNowIsOfferedWhileTheTierPermitsTheUpdateCheck(array $stored, $offered)
+	{
+		$this->store($stored);
+		$phrases = self::phrases();
+
+		$page = $this->open(self::SETTINGS, null, '0', array(), self::gateHolding(array()));
+		$buttons = self::testButtons($page);
+
+		self::assertSame($offered ? 1 : 0, $buttons->length);
+		self::assertSame($offered ? 1 : 0, substr_count($page, $phrases['LAN_PRIVACY_CONNECTIVITY_TEST_HELP']));
+		self::assertCount(2, self::panel($page), 'the panel says what is on record whether or not it offers the test');
+
+		if($offered)
+		{
+			self::assertSame($phrases['LAN_PRIVACY_CONNECTIVITY_TEST'], self::text($buttons->item(0)));
+			self::assertSame($phrases['LAN_PRIVACY_CONNECTIVITY_TEST'].' '.$phrases['LAN_PRIVACY_CONNECTIVITY_TEST_HELP'], self::text($buttons->item(0)->parentNode));
+		}
+	}
+
+	/**
+	 * @return array[] what is stored, then the address Test Now asks for
+	 */
+	public function whatTestNowAsksFor()
+	{
+		return array(
+			'the stable channel'            => array(array('update_channel' => 'stable'), self::STABLE_RELEASES),
+			'the preview channel'           => array(array('update_channel' => 'preview'), self::PREVIEW_RELEASES),
+			'the update check switched off' => array(array('update_channel' => 'stable', 'check_updates' => 0), self::STABLE_RELEASES),
+		);
+	}
+
+	/**
+	 * @dataProvider whatTestNowAsksFor
+	 * @param array $stored
+	 * @param string $address
+	 */
+	public function testTestNowAsksE107OrgForTheUpdateCheckOnceAndConfirmsTheConnection(array $stored, $address)
+	{
+		$this->store($stored);
+		$phrases = self::phrases();
+
+		$page = $this->pressTestNow(self::gateSeedAnswering(self::ANSWER));
+		$panel = self::panel($page);
+
+		self::assertSame(array($address), self::gateSeedRequests($page));
+		self::assertSame(1, substr_count($page, $phrases['LAN_PRIVACY_CONNECTION_CONFIRMED']));
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_TEST_FAILED'], $page);
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_BLOCKED'], $page);
+		self::assertNotSame($phrases['LAN_PRIVACY_NONE_RECORDED'], $panel[$phrases['LAN_PRIVACY_CONNECTIVITY_LAST_SUCCESS']]);
+		self::assertStringStartsWith($phrases['LAN_PRIVACY_UPDATE_CHECK_LABEL'], $panel[$phrases['LAN_PRIVACY_LAST_ATTEMPT']]);
+		self::assertStringEndsWith($phrases['LAN_PRIVACY_ATTEMPT_SUCCEEDED'], $panel[$phrases['LAN_PRIVACY_LAST_ATTEMPT']]);
+	}
+
+	/**
+	 * @return array[] the cURL error number and the error text the transport reports, then the key of the phrase that words the failure and the status that phrase shows
+	 */
+	public function howARequestFails()
+	{
+		return array(
+			'at the name lookup'       => array(6, 'Could not resolve host: e107.org', 'LAN_PRIVACY_REASON_DNS', ''),
+			'at the connection'        => array(7, 'Failed to connect to e107.org port 443', 'LAN_PRIVACY_REASON_CONNECT', ''),
+			'by running out of time'   => array(28, 'Operation timed out', 'LAN_PRIVACY_REASON_TIMEOUT', ''),
+			'at the secure connection' => array(60, 'SSL certificate problem', 'LAN_PRIVACY_REASON_TLS', ''),
+			'with a server error'      => array(0, 'HTTP 503 answer from: '.self::STABLE_RELEASES, 'LAN_PRIVACY_REASON_HTTP', '503'),
+			'with an empty answer'     => array(0, 'Empty answer from: '.self::STABLE_RELEASES, 'LAN_PRIVACY_REASON_EMPTY', ''),
+			'with nothing known of it' => array(0, 'p7rp', 'LAN_PRIVACY_REASON_FAILED', ''),
+		);
+	}
+
+	/**
+	 * @dataProvider howARequestFails
+	 * @param int $code
+	 * @param string $message
+	 * @param string $reason
+	 * @param string $status
+	 */
+	public function testTestNowSaysWhyTheRequestFailed($code, $message, $reason, $status)
+	{
+		$this->store(array('update_channel' => 'stable'));
+		$phrases = self::phrases();
+		$worded = str_replace('[x]', $status, $phrases[$reason]);
+
+		$page = $this->pressTestNow(self::gateSeedAnswering(false, $code, $message));
+		$panel = self::panel($page);
+
+		self::assertSame(array(self::STABLE_RELEASES), self::gateSeedRequests($page));
+		self::assertSame(1, substr_count($page, $phrases['LAN_PRIVACY_CONNECTION_TEST_FAILED'].' '.$worded));
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_CONFIRMED'], $page);
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_BLOCKED'], $page);
+		self::assertSame($phrases['LAN_PRIVACY_NONE_RECORDED'], $panel[$phrases['LAN_PRIVACY_CONNECTIVITY_LAST_SUCCESS']]);
+		self::assertStringStartsWith($phrases['LAN_PRIVACY_UPDATE_CHECK_LABEL'], $panel[$phrases['LAN_PRIVACY_LAST_ATTEMPT']]);
+		self::assertStringEndsWith($phrases['LAN_PRIVACY_ATTEMPT_FAILED'].' '.$worded, $panel[$phrases['LAN_PRIVACY_LAST_ATTEMPT']]);
+	}
+
+	public function testInDarkTestNowIsRefusedAsksNothingAndRecordsNothing()
+	{
+		$this->store(array('privacy_tier' => 'dark'));
+		$phrases = self::phrases();
+		$refusal = self::englishPhrases('admin/lan_admin.php')['ADLAN_PRIVACY_TIER_DARK_NO_CONTACT'];
+
+		$looked = $this->open(self::SETTINGS, null, '0', array(), self::gateSeedAnswering(self::ANSWER));
+		$page = $this->pressTestNow(self::gateSeedAnswering(self::ANSWER));
+
+		self::assertStringNotContainsString($refusal, $looked);
+		self::assertSame(1, substr_count($page, $refusal));
+		self::assertSame(array(), self::gateSeedRequests($page));
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_CONFIRMED'], $page);
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_TEST_FAILED'], $page);
+		self::assertSame(array(
+			$phrases['LAN_PRIVACY_CONNECTIVITY_LAST_SUCCESS'] => $phrases['LAN_PRIVACY_NONE_RECORDED'],
+			$phrases['LAN_PRIVACY_LAST_ATTEMPT']              => $phrases['LAN_PRIVACY_NONE_RECORDED'],
+		), self::panel($page));
+	}
+
+	/**
+	 * @return array[] the tier stored before the save, then the seed of the child's gate, then what the save says of its test: the key of the sentence, the key of the reason that follows it (null for none) and the status that reason shows
+	 */
+	public function savesThatChangeTheTierToOneThatPermitsContact()
+	{
+		return array(
+			'from Dark, e107.org answering'               => array('dark', self::gateSeedAnswering(self::ANSWER), 'LAN_PRIVACY_CONNECTION_CONFIRMED', null, ''),
+			'from Dark, e107.org out of reach'            => array('dark', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS', ''),
+			'from Dark, the request running out of time'  => array('dark', self::gateSeedAnswering(false, 28, 'Operation timed out'), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_TIMEOUT', ''),
+			'from Dark, no connection opening'            => array('dark', self::gateSeedAnswering(false, 7, 'Failed to connect to e107.org port 443'), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_CONNECT', ''),
+			'from Dark, the secure connection failing'    => array('dark', self::gateSeedAnswering(false, 60, 'SSL certificate problem'), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_TLS', ''),
+			'from Dark, e107.org answering with an error' => array('dark', self::gateSeedAnswering(false, 0, 'HTTP 503 answer from: '.self::STABLE_RELEASES), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_HTTP', '503'),
+			'from Dark, e107.org answering with nothing'  => array('dark', self::gateSeedAnswering(false, 0, 'Empty answer from: '.self::STABLE_RELEASES), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_EMPTY', ''),
+			'from Dark, a failure nothing is known of'    => array('dark', self::gateSeedAnswering(false, 0, 'p7rp'), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_FAILED', ''),
+			'from a tier the page does not offer'         => array('survey', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS', ''),
+		);
+	}
+
+	/**
+	 * @dataProvider savesThatChangeTheTierToOneThatPermitsContact
+	 * @param string $before
+	 * @param string $gate
+	 * @param string $said
+	 * @param string|null $reason
+	 * @param string $status
+	 */
+	public function testSavingATierThatPermitsContactInPlaceOfAnotherTestsTheConnectionAndKeepsTheChoice($before, $gate, $said, $reason, $status)
+	{
+		$this->store(array('privacy_tier' => $before, 'update_channel' => 'stable', 'check_updates' => 0));
+		$phrases = self::phrases();
+		$sentences = array('LAN_PRIVACY_CONNECTION_CONFIRMED', 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_CONNECTION_TEST_FAILED');
+
+		$page = $this->open(self::SETTINGS, array('privacy_tier' => 'functional'), '0', array(), $gate);
+
+		self::assertSame(array(self::STABLE_RELEASES), self::gateSeedRequests($page));
+		self::assertSame(1, substr_count($page, $phrases[$said].(($reason === null) ? '' : ' '.str_replace('[x]', $status, $phrases[$reason]))));
+
+		foreach(array_diff($sentences, array($said)) as $other)
+		{
+			self::assertStringNotContainsString($phrases[$other], $page, $other);
+		}
+
+		self::assertStringContainsString(self::englishPhrases('admin/lan_admin.php')['LAN_SETSAVED'], $page, 'whatever the test finds, the page says the settings are saved');
+		self::assertSame('functional', self::stored()['privacy_tier']);
+		self::assertSame(1, self::testButtons($page)->length, 'the page a save answers with offers the test the tier now permits');
+	}
+
+	/**
+	 * @return array[] the tier stored before the save, null for none, then the tier the save posts
+	 */
+	public function savesThatTestNothing()
+	{
+		return array(
+			'Functional over nothing stored'       => array(null, 'functional'),
+			'Functional over Functional'           => array('functional', 'functional'),
+			'Functional over a tier nobody knows'  => array('p7rp', 'functional'),
+			'Dark over Functional'                 => array('functional', 'dark'),
+			'Dark over nothing stored'             => array(null, 'dark'),
+			'Dark over Dark'                       => array('dark', 'dark'),
+			'Dark over Dark in another case'       => array(' DARK ', 'dark'),
+		);
+	}
+
+	/**
+	 * @dataProvider savesThatTestNothing
+	 * @param string|null $before
+	 * @param string $saved
+	 */
+	public function testASaveThatLeavesTheTierOrSavesDarkTestsNothing($before, $saved)
+	{
+		$this->store(array('privacy_tier' => $before, 'privacy_news_feed' => 1));
+		$phrases = self::phrases();
+
+		$page = $this->open(self::SETTINGS, array('privacy_tier' => $saved, 'privacy_news_feed' => '0'), '0', array(), self::gateSeedAnswering(self::ANSWER));
+		$after = self::stored();
+
+		self::assertSame(array(), self::gateSeedRequests($page));
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_CONFIRMED'], $page);
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_BLOCKED'], $page);
+		self::assertSame($saved, $after['privacy_tier']);
+		self::assertEquals(0, $after['privacy_news_feed'], 'the save has to have stored what it posted for the test to say anything');
+	}
+
+	/**
+	 * @dataProvider tiersThePageDoesNotOffer
+	 * @param mixed $tier
+	 */
+	public function testARefusedSaveTestsNothing($tier)
+	{
+		$this->store(array('privacy_tier' => 'dark'));
+		$phrases = self::phrases();
+
+		$post = array('privacy_news_feed' => '0') + (($tier === null) ? array() : array('privacy_tier' => $tier));
+
+		$page = $this->open(self::SETTINGS, $post, '0', array(), self::gateSeedAnswering(self::ANSWER));
+
+		self::assertStringContainsString($phrases['LAN_PRIVACY_TIER_REFUSED'], $page);
+		self::assertSame(array(), self::gateSeedRequests($page));
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_CONFIRMED'], $page);
+		self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_BLOCKED'], $page);
+		self::assertSame('dark', self::stored()['privacy_tier']);
+	}
+
+	public function testAnAdministratorWithoutThePreferencesPermissionTestsNothing()
+	{
+		$this->store(array('privacy_tier' => 'dark'));
+		$phrases = self::phrases();
+
+		include_once(e_HANDLER.'user_handler.php');
+		$permissions = new e_userperms();
+		$others = implode('.', array_diff(array_keys($permissions->getPermList('core')), array('1'))).'.';
+
+		$saved = $this->open(self::SETTINGS, array('privacy_tier' => 'functional'), $others, array(), self::gateSeedAnswering(self::ANSWER));
+
+		$this->store();
+		$pressed = $this->pressTestNow(self::gateSeedAnswering(self::ANSWER), $others);
+
+		foreach(array($saved, $pressed) as $page)
+		{
+			self::assertSame(array(), self::gateSeedRequests($page));
+			self::assertStringNotContainsString($phrases['LAN_PRIVACY_CONNECTION_CONFIRMED'], $page);
+		}
 	}
 }

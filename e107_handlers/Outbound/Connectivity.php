@@ -25,6 +25,9 @@ class Connectivity
 		'unresolved' => 'LAN_PRIVACY_REASON_UNRESOLVED',
 	);
 
+	/** @var string[] the failure reasons that mean no answer came back from the server */
+	private $unanswered = array('dns', 'connect', 'timeout', 'tls', 'unresolved');
+
 	/** @var Gate */
 	private $gate;
 
@@ -113,6 +116,15 @@ class Connectivity
 		}
 
 		return $this->phrases->lanVars(isset($this->reasons[$code]) ? $this->reasons[$code] : 'LAN_PRIVACY_REASON_FAILED', array());
+	}
+
+	/**
+	 * @param string $code why a request failed, as {@see Answer::reason()} gives it
+	 * @return bool whether no answer came back from the server; false where it answered, and where nothing is known of the failure
+	 */
+	public function unanswered($code)
+	{
+		return in_array((string) $code, $this->unanswered, true);
 	}
 
 	/**
