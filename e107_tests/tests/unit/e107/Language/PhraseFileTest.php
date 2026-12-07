@@ -171,6 +171,46 @@ class PhraseFileTest extends \Codeception\Test\Unit
 		self::assertSame(array('LAN_B' => 'c'), $read['how']);
 	}
 
+	public function testTheBodyOfTheCheckThatE107IsNotLoadedNeverRuns()
+	{
+		$checks = array(
+			"if (!defined('e107_INIT')) { exit; }",
+			"if(!defined(\"e107_INIT\")) exit();",
+			"if ( ! defined('e107_INIT'))\n{\n\theader('Location: /');\n\tdie('No direct access');\n}",
+			"if (!defined('e107_INIT')) { return; }",
+			"if (!defined('e107_INIT')) return;",
+			"if (!defined('e107_INIT')) exit ?>\n<?php",
+			"if (\$x) if (!defined('e107_INIT')) { exit; }",
+		);
+
+		foreach($checks as $check)
+		{
+			$read = $this->read($check."\ndefine('LAN_AFTER', 'a');\nreturn ['LAN_LISTED' => 'l'];");
+
+			self::assertSame(array('LAN_AFTER' => 'd', 'LAN_LISTED' => 'a'), $read['how'], $check);
+		}
+
+		self::assertSame(array(), $this->phrases("if (!defined('e107_INIT')) exit ?>\n<?php exit ?>\n<?php define('LAN_NEVER', 'n');"));
+	}
+
+	public function testAnyOtherBodyOrConditionAroundTheCheckStaysConditional()
+	{
+		$bodies = array(
+			"if (!defined('e107_INIT') || \$x) { exit; }",
+			"if (!defined('e107_INIT')) foreach(\$a as \$b) exit;",
+			"if (!defined('e107_INIT')): exit; endif;",
+			"if (!defined('e107_INIT')) function lan_never() {}\nreturn;",
+			"if (!defined('e107_INIT')) class LanNever {}\nexit;",
+		);
+
+		foreach($bodies as $body)
+		{
+			$read = $this->read($body."\ndefine('LAN_AFTER', 'a');");
+
+			self::assertSame(array('LAN_AFTER' => 'c'), $read['how'], $body);
+		}
+	}
+
 	public function testAConstantStaysAPartAndTheLiteralsStayThemselves()
 	{
 		$phrases = $this->phrases(
