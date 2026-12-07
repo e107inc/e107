@@ -30,4 +30,5 @@ return [
     'LAN_LIBRARY_MANAGER_30' => "CDN settings",
     'LAN_LIBRARY_MANAGER_31' => "Use CDN for core libraries",
     'LAN_LIBRARY_MANAGER_32' => "CDN provider",
+    'LAN_LIBRARY_MANAGER_FRONT_END_PATH' => "Front end: [x]",
 ];

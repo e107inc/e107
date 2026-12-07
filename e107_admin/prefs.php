@@ -2112,6 +2112,7 @@ $text .= '<tbody>';
 
 $lib = e107::getLibrary();
 $libraries = $lib->info();
+$frontEnd = $lib->info(null, true);
 
 foreach($libraries as $machineName => $library)
 {
@@ -2126,12 +2127,14 @@ foreach($libraries as $machineName => $library)
 	$provider = libraryGetProvider($details);
 	$status = libraryGetStatus($details);
 	$links = libraryGetLinks($details);
+	$path = libraryGetPath($details);
+	$frontEndPath = empty($frontEnd[$machineName]['library_path']) ? $path : libraryGetPath($frontEnd[$machineName]);
 
 	$text .= '<tr>';
 	$text .= '<td>' . $name . '</td>';
 	$text .= '<td class="text-center">' . $provider . '</td>';
-	$text .= '<td class="smalltext">' . varset($details['library_path']);
-	$text .= !empty($details['path']) ? '/'. $details['path'] : '';
+	$text .= '<td class="smalltext">' . $path;
+	$text .= ($frontEndPath !== $path) ? '<br />' . e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_FRONT_END_PATH, $frontEndPath) : '';
 	$text .= '</td>';
 	$text .= '<td class="text-center">' . varset($details['version']) . '</td>';
 	$text .= '<td class="text-center">' . $status . '</td>';
@@ -2398,6 +2401,16 @@ function libraryGetName($machineName, $details)
 {
 	$text = e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_27, array($machineName));
 	return '<span data-toggle="tooltip" data-bs-toggle="tooltip" data-placement="top" title="' . $text . '">' . $details['name'] . '</span>';
+}
+
+/**
+ * Helper function to get a library's path as its definition writes it, path constants unresolved.
+ */
+function libraryGetPath($details)
+{
+	$path = varset($details['library_path']);
+
+	return empty($details['path']) ? $path : $path . '/' . $details['path'];
 }
 
 /**
