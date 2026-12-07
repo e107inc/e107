@@ -82,6 +82,23 @@
 			$this->sweep(e_BASE, $exclude);
 		}
 
+		/**
+		 * Every Alternate Authentication method page, one per process.
+		 *
+		 * @see https://github.com/e107inc/e107/issues/6958
+		 */
+		public function testAltAuthMethodPages()
+		{
+			$paths = array();
+
+			foreach(array('e107db_conf.php', 'importdb_conf.php', 'ldap_conf.php', 'otherdb_conf.php', 'radius_conf.php') as $file)
+			{
+				$paths[] = realpath(e_PLUGIN . 'alt_auth/' . $file);
+			}
+
+			$this->assertScriptsAreClean($this->runScripts($paths));
+		}
+
 		public function testACleanScriptReportsClean()
 		{
 			$report = $this->onlyReport($this->runScripts(array($this->fixture('clean.php'))));

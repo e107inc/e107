@@ -60,7 +60,7 @@ class alt_auth_otherdb extends alt_auth_admin
 		$text .= "<tr><td colspan='2'>".IMPORTDB_LAN_11."</td></tr>";
 		$text .= "<tr><td>".IMPORTDB_LAN_9."</td><td>";
 
-		$text .= $this->altAuthGetPasswordSelector('importdb_password_method', $frm, $parm['importdb_password_method'], TRUE);
+		$text .= $this->altAuthGetPasswordSelector('importdb_password_method', $frm, varset($parm['importdb_password_method']), TRUE);
 
 		$text .= "</td></tr>";
 
