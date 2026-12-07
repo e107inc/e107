@@ -120,7 +120,6 @@ class AdminSaveHasErrorGuardCest
 	 */
 	private function openNewsItem(\WebDriverTester $I, $id)
 	{
-		$I->expectOutboundRequest('cdnjs.cloudflare.com');
 		$I->amOnPage(self::NEWS_EDIT.$id);
 		$I->waitForElement(self::META_TITLE.'.has-error', self::TIMEOUT);
 	}
