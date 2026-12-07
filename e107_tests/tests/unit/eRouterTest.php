@@ -10,6 +10,7 @@
 class eRouterTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\CorePrefs;
 
 	/**
 	 * user.php reads its query string positionally as from.records.order, so a
@@ -96,5 +97,83 @@ class eRouterTest extends \Codeception\Test\Unit
 
 		self::assertSame(0, $status, implode("\n", $output));
 		self::assertSame(array('false'), $output, 'once clearCache() has deleted the URL config, nothing reports it readable, so the next request rebuilds it');
+	}
+
+	/**
+	 * @dataProvider routeParametersThatAreLists
+	 * @param array $parameter what PHP makes of a query such as route[]=x
+	 * @param string $mainModule
+	 * @param int $redirectOnError the "redirect on error" preference
+	 */
+	public function testARouteParameterThatIsAListIsRoutedToTheNotFoundRoute(array $parameter, $mainModule, $redirectOnError)
+	{
+		$restoreUrlConfig = $this->withUrlConfig(array('news' => 'core/sef'));
+		$restorePrefs = $this->withCorePrefs(array('url_main_module' => $mainModule, 'url_error_redirect' => $redirectOnError));
+		$redirection = e107::getRedirect();
+		$redirects = array();
+		e107::setRegistry('core/e107/singleton/redirection', $this->make('redirection', array(
+			'redirect' => function ($url, $replace = true, $status = null) use (&$redirects)
+			{
+				$redirects[] = array($url, $status);
+			},
+		)));
+		$query = $_GET;
+		$legacy = eFront::isLegacy();
+		$_GET = array('route' => $parameter, 'kept' => 'yes');
+		eFront::isLegacy('news.php');
+
+		try
+		{
+			$router = new eRouter();
+			$request = new eRequest();
+			$routed = $router->route($request);
+			$left = $_GET;
+			$legacyLeft = eFront::isLegacy();
+
+			$_GET = array('route' => $parameter);
+			$checked = new eRequest();
+			$found = $router->route($checked, true);
+		}
+		finally
+		{
+			$_GET = $query;
+			eFront::isLegacy($legacy);
+			e107::setRegistry('core/e107/singleton/redirection', $redirection);
+			$restorePrefs();
+			$restoreUrlConfig();
+		}
+
+		self::assertSame($mainModule, $router->getMainModule());
+		self::assertTrue($routed);
+		self::assertTrue($request->routed);
+		self::assertSame($router->notFoundRoute, $request->getRoute());
+		self::assertSame(array($router->notFoundRoute), $request->getRouteHistory());
+		self::assertSame(array('kept' => 'yes'), $left);
+		self::assertSame('', $legacyLeft);
+		self::assertFalse($found);
+		self::assertTrue($checked->routed);
+		self::assertSame(array(), $checked->getRouteHistory());
+		self::assertCount($redirectOnError, $redirects);
+
+		foreach($redirects as $redirect)
+		{
+			self::assertStringContainsString('system/error/404', $redirect[0]);
+			self::assertStringContainsString('type=routeError', $redirect[0]);
+			self::assertSame(404, $redirect[1]);
+		}
+	}
+
+	/**
+	 * @return array
+	 */
+	public function routeParametersThatAreLists()
+	{
+		return array(
+			'route[]=x' => array(array('x'), '', 0),
+			'route[]=' => array(array(''), '', 0),
+			'route[a][b]=x' => array(array('a' => array('b' => 'x')), '', 0),
+			'route[]=x on a site whose main module is news' => array(array('x'), 'news', 0),
+			'route[]=x with the redirect on error preference on' => array(array('x'), '', 1),
+		);
 	}
 }
