@@ -34,12 +34,13 @@ class wordpress_import extends base_import_class
 	public $description	= 'Import Users, News, Content and Links';
 	public $supported	= array('users','news','page','links');
 	public $mprefix		= 'wp_';	
+	public $newsAuthor	= 0;
 	
 	function init()
 	{
 
 
-		$this->newsAuthor	= intval($_POST['news_author']);
+		$this->newsAuthor	= intval(varset($_POST['news_author'], 0));
 
 	//	if($data = e107::getDb('phpbb')->retrieve('userclass_classes','userclass_id',"userclass_name='FORUM_MODERATOR' "))
 	//	{

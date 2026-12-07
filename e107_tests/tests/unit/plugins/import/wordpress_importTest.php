@@ -1,0 +1,108 @@
+<?php
+/**
+ * e107 website system
+ *
+ * Copyright (C) 2008-2026 e107 Inc (e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ *
+ */
+
+class wordpress_importTest extends \Codeception\Test\Unit
+{
+	/** @var array */
+	private $postBefore;
+
+	protected function _before()
+	{
+		require_once(e_PLUGIN.'import/providers/wordpress_import_class.php');
+
+		$this->postBefore = $_POST;
+	}
+
+	protected function _after()
+	{
+		$_POST = $this->postBefore;
+	}
+
+	/**
+	 * The options page is opened by a GET, so nothing is posted; PHP 8.2 and later deprecate assigning an undeclared property.
+	 */
+	public function testOpeningTheImportOptionsRaisesNothing()
+	{
+		$_POST = array();
+		$raised = array();
+
+		set_error_handler(function ($severity, $message) use (&$raised)
+		{
+			if(!(error_reporting() & $severity))
+			{
+				return false;
+			}
+
+			$raised[] = $message;
+
+			return true;
+		});
+
+		try
+		{
+			(new wordpress_import())->init();
+		}
+		finally
+		{
+			restore_error_handler();
+		}
+
+		self::assertSame(array(), $raised);
+	}
+
+	public function testTheNewsAuthorOverrideReplacesThePostsAuthor()
+	{
+		self::assertSame(7, $this->importNews(array('news_author' => '7'))['news_author']);
+	}
+
+	public function testNoNewsAuthorOverrideKeepsThePostsAuthor()
+	{
+		self::assertSame('3', $this->importNews(array('news_author' => '0'))['news_author']);
+	}
+
+	/**
+	 * Maps a WordPress post to a news row the way an import run does, after the configuration form posted $form.
+	 *
+	 * @return array
+	 */
+	private function importNews(array $form, array $post = array())
+	{
+		$_POST = $form;
+		$wordpress = new wordpress_import();
+		$wordpress->init();
+
+		$target = array();
+		$source = $this->wordpressPost($post);
+
+		$wordpress->copyNewsData($target, $source);
+
+		return $target;
+	}
+
+	/**
+	 * @param array $columns the columns of the wp_posts row that differ from a published post open to comments
+	 * @return array
+	 */
+	private function wordpressPost(array $columns)
+	{
+		return array_merge(array(
+			'post_author'    => '3',
+			'post_date'      => '2012-01-25 04:11:22',
+			'post_content'   => 'Body',
+			'post_title'     => 'Title',
+			'post_excerpt'   => '',
+			'post_status'    => 'publish',
+			'comment_status' => 'open',
+			'post_name'      => 'title',
+			'post_password'  => '',
+			'comment_count'  => '0',
+		), $columns);
+	}
+}
