@@ -1883,7 +1883,7 @@ class e_system_user extends e_user_model
 		
 		$ret['send_html'] 		= true;
 		$ret['email_body'] 		= $template; // e107::getParser()->parseTemplate(str_replace($search, $replace, $template)); - performed in mail handler. 
-		$ret['preview'] 		= $ret['mail_body']; // Non-standard field
+		$ret['preview'] 		= $ret['email_body']; // Non-standard field
 		$ret['shortcodes'] 		= $sc;
 		
 		return $ret;
