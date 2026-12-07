@@ -2189,13 +2189,19 @@ class e_file
 		}
 
 		/**
-		 * Delete a complete directory tree
+		 * Delete a complete directory tree; a link, given or inside the tree, is removed without following it.
 		 *
 		 * @param string $dir
 		 * @return boolean success
 		 */
 		function rmtree($dir)
 		{
+			$path = rtrim($dir, '/');
+
+			if(is_link($path))
+			{
+				return @unlink($path) || @rmdir($path);
+			}
 
 			if(substr($dir, -1) != '/')
 			{
@@ -2207,7 +2213,7 @@ class e_file
 				{
 					if($obj != '.' && $obj != '..')
 					{
-						if(is_dir($dir . $obj))
+						if(is_dir($dir . $obj) || is_link($dir . $obj))
 						{
 							if(!$this->rmtree($dir . $obj))
 							{
@@ -2216,6 +2222,8 @@ class e_file
 						}
 						elseif(is_file($dir . $obj))
 						{
+							e107::invalidateOpcache($dir . $obj);
+
 							if(!unlink($dir . $obj))
 							{
 								return false;
