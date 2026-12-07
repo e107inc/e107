@@ -44,6 +44,14 @@ class BanlistImportCest
 			'the import replaced or deleted another upload of its name, or left its own upload behind');
 	}
 
+	public function aRefusedUploadIsNamedAsTheAdminPickedIt(AcceptanceTester $I)
+	{
+		$this->import($I, 'bans.dat');
+
+		$I->see("Filename: 'bans.dat'");
+		$I->dontSee('_bans.dat');
+	}
+
 	/**
 	 * Post the import form with UPLOAD's bytes under $name.
 	 *
