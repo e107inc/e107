@@ -2727,6 +2727,11 @@ class eUrlRule
 	 * @var array
 	 */
 	public $allowVars = array();
+
+	/**
+	 * @var array|false allowVars as the rule declares it, which {@see eUrlRule::createUrl()} rewrites
+	 */
+	private $declaredAllowVars = array();
 	
 	/**
 	 * Should be values matched vs route patterns when assembling URLs
@@ -2803,6 +2808,7 @@ class eUrlRule
 			}
 			
 			$this->setData($route);
+			$this->declaredAllowVars = $this->allowVars;
 			if($this->defaultParams && is_string($this->defaultParams))
 			{
 				parse_str($this->defaultParams, $this->defaultParams);
@@ -3004,23 +3010,47 @@ class eUrlRule
 			$url = str_replace('%20','-', strtolower($url));
 		}
 
+		if ($this->append)
+		{
+			$pairs = array();
+			foreach ($params as $key => $value)
+			{
+				if ($this->isSpareName($manager, $key) && $this->isPathSegment($value)) $pairs[$key] = $value;
+			}
+			$params = array_diff_key($params, $pairs);
+			if ($pairs) $url = ($url === '' ? '' : $url.'/').$manager->createPathInfo($pairs, array('equal' => '/', 'amp' => '/', 'encode' => true));
+		}
+
 		if(empty($params))
 		{
 			 return $url !== '' ? $url.$suffix : $url;
 		}
 
-		// apppend not supported, maybe in the future...?
-		if ($this->append) $url .= '/'.$manager->createPathInfo($params, '/', '/').$suffix;
-		else
-		{
-			if ($url !== '') $url = $url.$suffix;
+		if ($url !== '') $url = $url.$suffix;
 
-			$options['equal'] = '=';
-			$url .= '?'.$manager->createPathInfo($params, $options);
-		}
-	
+		$options['equal'] = '=';
+		$url .= '?'.$manager->createPathInfo($params, $options);
 
 		return rtrim($url, '/');
+	}
+
+	/**
+	 * @param eRouter $manager
+	 * @param int|string $name
+	 * @return bool whether a rule ending in an asterisk carries a spare parameter of this name in its address
+	 */
+	private function isSpareName($manager, $name)
+	{
+		return $this->declaredAllowVars !== false && (string) $name !== $manager->routeVar && preg_match('/^[A-Za-z][A-Za-z0-9_]*\z/', (string) $name) === 1;
+	}
+
+	/**
+	 * @param mixed $text
+	 * @return bool whether $text, once encoded, reaches {@see eRouter::route()} as one segment of a path
+	 */
+	private function isPathSegment($text)
+	{
+		return is_scalar($text) && (string) $text !== '' && strpbrk((string) $text, "/\\.\0") === false;
 	}
 
 	/**
