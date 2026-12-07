@@ -3,6 +3,8 @@
 
 class InstallCest
 {
+	use \Test\HtmlAttributes;
+
 	const MYSQL_PREFIX = 'e107_';
 
 	public function _before(AcceptanceTester $I)
@@ -104,6 +106,21 @@ class InstallCest
 
 		$I->sendPostRequest('/install.php', ['stage' => 3]);
 		$I->see('already in progress');
+	}
+
+	public function installShowsASiteNameWithAnApostropheBackInFull(AcceptanceTester $I)
+	{
+		$I->wantTo("Show a site name holding an apostrophe back in full when the preferences step asks again");
+
+		$I->amOnPage('/install.php');
+		$I->sendPostRequest('/install.php', [
+			'stage'    => 7,
+			'u_name'   => 'admin',
+			'pass1'    => 'install-pw-1',
+			'pass2'    => 'install-pw-1',
+			'sitename' => "Joe's Site",
+		]);
+		$I->assertSame(["Joe's Site"], $this->attributesOf($I->grabPageSource(), "//input[@id='sitename']/@value"));
 	}
 
 	public function installErrorPageDoesNotLeakProvisioningToken(AcceptanceTester $I)
