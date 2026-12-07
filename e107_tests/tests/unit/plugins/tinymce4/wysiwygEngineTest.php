@@ -21,6 +21,9 @@ class wysiwygEngineTest extends \Test\Unit
 	/** @var array tinymce4 preference => the value {@see wysiwygEngineTest::pin()} found */
 	private $found = array();
 
+	/** @var array|false the filter {@see wysiwygEngineTest::_before()} found on the shared XML parser, which {@see wysiwyg::getConfig()} reads its template through */
+	private $foundFilter = false;
+
 	/** @var string[] options HugeRTE is not given */
 	private static $leftOut = array('language', 'language_url', 'theme', 'theme_url', 'skin', 'skin_url');
 
@@ -66,6 +69,9 @@ class wysiwygEngineTest extends \Test\Unit
 
 	protected function _before()
 	{
+		$this->foundFilter = e107::getXml()->filter;
+		e107::getXml()->filter = false;
+
 		require_once(e_PLUGIN.'tinymce4/wysiwyg_class.php');
 
 		$this->restoreCorePrefs = $this->withCorePrefs(array('sitetheme' => basename(THEME), 'smiley_activate' => '1', 'emotepack' => 'default'));
@@ -88,6 +94,8 @@ class wysiwygEngineTest extends \Test\Unit
 		}
 
 		call_user_func($this->restoreCorePrefs);
+
+		e107::getXml()->filter = $this->foundFilter;
 	}
 
 	/**
