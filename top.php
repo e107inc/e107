@@ -152,7 +152,6 @@ if ($action == 'top')
 	if ($subaction == 'forum' || $subaction == 'all')
 	{
 		require_once (e_PLUGIN.'forum/forum_class.php');
-		$forum = new e107forum();
 
 		$qry = "
 		SELECT ue.*, u.* FROM `#user_extended` AS ue
@@ -176,8 +175,7 @@ if ($action == 'top')
 		{
 			while ($row = $sql2->fetch())
 			{
-				//$ldata = get_level($row['user_id'], $row['user_plugin_forum_posts'], $row['user_comments'], $row['user_chats'], $row['user_visits'], $row['user_join'], $row['user_admin'], $row['user_perms'], $pref);
-				$ldata = $rank->getRanks($row['user_id'], (USER && $forum->isModerator(USERID)));
+				$ldata = $rank->getRanks($row['user_id']);
 
 				if(vartrue($ldata['special']))
 				{
