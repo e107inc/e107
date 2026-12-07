@@ -11,7 +11,7 @@
 namespace Test;
 
 /**
- * Bundled plugins a test installs for their tables when the suite's database lacks them, uninstalled again by {@see InstalledPlugins::uninstallInstalledPlugins()}.
+ * Bundled plugins a test installs when the suite's site lacks them or their tables, uninstalled again by {@see InstalledPlugins::uninstallInstalledPlugins()}.
  */
 trait InstalledPlugins
 {
@@ -25,7 +25,7 @@ trait InstalledPlugins
 	 */
 	protected function installPluginFor($plugin, $table)
 	{
-		if(\e107::getDb()->execute("SHOW TABLES LIKE '".MPREFIX.$table."'"))
+		if(\e107::isInstalled($plugin) && \e107::getDb()->execute("SHOW TABLES LIKE '".MPREFIX.$table."'"))
 		{
 			return;
 		}
