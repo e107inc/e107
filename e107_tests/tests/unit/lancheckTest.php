@@ -9,6 +9,7 @@
 
 	class lancheckTest extends \Codeception\Test\Unit
 	{
+		const SCRATCH_PLUGIN = 'temptest6109';
 
 		/** @var lancheck */
 		protected $lan;
@@ -525,7 +526,7 @@
 		 */
 		protected function writeScratchPlugin($files)
 		{
-			$plugin = 'temptest6109';
+			$plugin = self::SCRATCH_PLUGIN;
 
 			foreach($files as $name => $body)
 			{
@@ -585,24 +586,31 @@
 			$transLanguage->setAccessible(true);
 			$transLanguage->setValue($this->lan, $language);
 
-			$_SESSION['lancheck'][$language] = array('file' => 0, 'def' => 0, 'bom' => 0, 'utf' => 0, 'total' => 0);
+			$_SESSION['lancheck'][$language] = array('file' => 0, 'def' => 0, 'bom' => 0, 'utf' => 0, 'parse' => 0, 'total' => 0);
+		}
+
+		/**
+		 * Verify the scratch plugin's Dutch file against an English one that defines LAN_TEST_FLAT.
+		 *
+		 * @param string $dutch the Dutch file's body, without the opening tag
+		 * @return string the rows check_lanfiles() renders
+		 */
+		protected function verifyDutch($dutch)
+		{
+			$plugin = $this->writeScratchPlugin(array(
+				'English.php' => "define('LAN_TEST_FLAT', 'flat');\n",
+				'Dutch.php'   => $dutch,
+			));
+
+			$this->startVerifying('Dutch');
+
+			return $this->lan->check_lanfiles('P', $plugin, 'English', 'Dutch');
 		}
 
 		/** A pack with no BOM and no trailing content never gets a 'bom' entry. */
 		public function testCheck_lanfilesAcceptsAPackWithoutABomEntry()
 		{
-			$plugin = $this->writeScratchPlugin(array(
-				'English.php' => "define('LAN_TEST_FLAT', 'flat');
-",
-				'Dutch.php'   => "define('LAN_TEST_FLAT', 'plat');
-",
-			));
-
-			$this->startVerifying('Dutch');
-
-			$text = $this->lan->check_lanfiles('P', $plugin, 'English', 'Dutch');
-
-			$this->assertStringContainsString($plugin, $text);
+			$this->assertStringContainsString(self::SCRATCH_PLUGIN, $this->verifyDutch("define('LAN_TEST_FLAT', 'plat');\n"));
 		}
 
 		/**
@@ -611,16 +619,82 @@
 		 */
 		public function testCheck_lanfilesEditLinkHoistsTheSaveButton()
 		{
-			$plugin = $this->writeScratchPlugin(array(
-				'English.php' => "define('LAN_TEST_FLAT', 'flat');\n",
-				'Dutch.php'   => "define('LAN_TEST_FLAT', 'plat');\n",
-			));
+			$this->assertStringContainsString("data-modal-submit='true'", $this->verifyDutch("define('LAN_TEST_FLAT', 'plat');\n"));
+		}
 
-			$this->startVerifying('Dutch');
+		/**
+		 * @return array the Dutch file's body, the error Verify should show for it, and whether this PHP can find that error
+		 */
+		public function unparsableTranslationProvider()
+		{
+			return array(
+				'a quote left unescaped' => array(
+					"define(\"LAN_TEST_FLAT\", \"a \"b\" c\");\n",
+					'/syntax error.* on line 2/',
+					defined('TOKEN_PARSE'),
+				),
+				'a modifier written twice' => array(
+					"class e107_tests_lancheck_doubled { public public \$x; }\ndefine('LAN_TEST_FLAT', 'plat');\n",
+					'/Multiple access type modifiers.* on line 2/',
+					class_exists('CompileError'),
+				),
+				'a message PHP cuts short inside a character' => array(
+					"define(\"LAN_TEST_FLAT\", \"Нажмите\" \"OK чтобы удалить эту запись навсегда\");\n",
+					'/syntax error.* on line 2/',
+					defined('TOKEN_PARSE'),
+				),
+			);
+		}
 
-			$text = $this->lan->check_lanfiles('P', $plugin, 'English', 'Dutch');
+		/**
+		 * @dataProvider unparsableTranslationProvider
+		 * @param string $dutch
+		 * @param string $error
+		 * @param bool   $findable
+		 */
+		public function testVerifyListsATranslationFileThatDoesNotParse($dutch, $error, $findable)
+		{
+			if(!$findable)
+			{
+				$this->markTestSkipped('PHP '.PHP_VERSION.' cannot find this error without stopping.');
+			}
 
-			$this->assertStringContainsString("data-modal-submit='true'", $text);
+			$this->lan->errorsOnly(true);
+
+			$text = $this->verifyDutch($dutch);
+
+			$this->assertStringContainsString(self::SCRATCH_PLUGIN, $text, 'errors-only mode lists the file');
+			$this->assertSame(1, preg_match($error, $text), 'PHP\'s message and line are shown');
+			$this->assertSame(1, $_SESSION['lancheck']['Dutch']['total'], 'the file counts as an error, so no pack is built from it');
+		}
+
+		public function testVerifyRunsNothingInTheFilesItChecks()
+		{
+			$this->verifyDutch("function e107_tests_lancheck_never_declared() {}\ndefine('LAN_TEST_FLAT', 'plat');\n");
+
+			$this->assertFalse(function_exists('e107_tests_lancheck_never_declared'));
+			$this->assertSame(0, $_SESSION['lancheck']['Dutch']['total']);
+		}
+
+		public function testVerifySaysOnceThatThisPhpCannotTellWhetherFilesParse()
+		{
+			if(defined('TOKEN_PARSE'))
+			{
+				$this->markTestSkipped('PHP '.PHP_VERSION.' can tell whether a file parses.');
+			}
+
+			$this->lan->errorsOnly(true);
+
+			$this->assertSame('', $this->verifyDutch("define('LAN_TEST_FLAT', 'plat');\n"), 'errors-only mode still hides a clean file');
+			$this->assertSame(0, $_SESSION['lancheck']['Dutch']['total'], 'a file nobody could check is not an error, so a pack can still be built');
+
+			e107::coreLan('admin', true);
+			$this->loadEditScreenLans();
+			$this->lan->core_plugins = array(self::SCRATCH_PLUGIN);
+			$this->lan->core_themes = array();
+			$page = $this->lan->check_all('render', 'Dutch');
+
+			$this->assertSame(1, substr_count($page['text'], PHP_VERSION), 'the page says once that this PHP cannot tell');
 		}
 
 	}
