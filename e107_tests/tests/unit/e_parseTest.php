@@ -1772,6 +1772,23 @@ EXPECTED;
 	}
 
 	/**
+	 * parseBBCodes() expands a bbcode inside an attribute value encoded for that attribute, so the tag gains no attribute.
+	 */
+	public function testParseBBCodesKeepsABbcodeInsideAnAttributeValueInThatValue()
+	{
+		$html = new DOMDocument();
+		$html->loadHTML('<body>'.$this->tp->parseBBCodes('<a href="#" title="[url=http://a.test/]x[/url] y">t</a>', '').'</body>');
+		$names = array();
+
+		foreach($html->getElementsByTagName('a')->item(0)->attributes as $attribute)
+		{
+			$names[] = $attribute->nodeName;
+		}
+
+		self::assertSame(array('href', 'title'), $names);
+	}
+
+	/**
 	 * toDB() leaves no [html] marker in a member's text, however deeply nested.
 	 */
 	public function testToDBLeavesNoHtmlMarkerInAMembersText()
