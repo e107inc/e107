@@ -21,7 +21,12 @@
 
 			ed.on('beforeSetContent', function(e)
 			{
-		        e.content = t['_e107_bbcode2html'](e.content, url);
+				if (e.format === 'raw')
+				{
+					return;
+				}
+
+		        e.content = t['_e107_bbcode2html'](e.content, url, e.selection === true);
 
 			});
 
@@ -229,7 +234,7 @@
 		},
 
 		// BBCode -> HTML from PunBB dialect
-		_e107_bbcode2html : function(s, url) {
+		_e107_bbcode2html : function(s, url, isHtml) {
 			s = tinymce.trim(s);
 
 			if(s === '')
@@ -243,7 +248,7 @@
 			var p = $.ajax({
 					type: "POST",
 					url: url + "/parser.php",
-					data: { content: s, mode: 'tohtml' },
+					data: { content: s, mode: 'tohtml', html: isHtml ? 1 : 0 },
 					async: false,
 
 					dataType: "html",

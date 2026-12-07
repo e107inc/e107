@@ -92,6 +92,29 @@ class wysiwygTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * A browser that kept a plugin's script from before an update fetches the updated one, since its address changes with the site's script cache token.
+	 */
+	public function testExternalPluginScriptsAreAddressedByTheSitesScriptCacheToken()
+	{
+		$js = e107::getJs();
+		$id = $js->getCacheId();
+
+		try
+		{
+			$before = json_decode($this->tm->getExternalPlugins('e107'), true)['e107'];
+			$js->setCacheId($id + 1);
+			$after = json_decode($this->tm->getExternalPlugins('e107'), true)['e107'];
+		}
+		finally
+		{
+			$js->setCacheId($id);
+		}
+
+		$this->assertStringStartsWith(e_PLUGIN_ABS.'tinymce4/plugins/e107/plugin.js?', $before);
+		$this->assertNotSame($before, $after);
+	}
+
+	/**
 	 * @return array[] an option, and an element of a theme's own template that names it and holds nothing; the XML loader hands the blank ones over as text only on PHP below 7.4, and as it does the empty ones from 7.4
 	 */
 	public function elementsThatHoldNothing()

@@ -1649,7 +1649,7 @@ class e_jsmanager
 	 *
 	 * @return string
 	 */
-	private function cacheToken()
+	public function cacheToken()
 	{
 		return $this->getCacheId().'.'.substr(md5(defset('e_VERSION', '')), 0, 8);
 	}

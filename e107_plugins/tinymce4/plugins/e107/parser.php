@@ -87,7 +87,7 @@ TEMPL;
 
 		if($mode === 'tohtml')
 		{
-			$html =  $this->toHTML($_POST['content']);
+			$html =  $this->toHTML($_POST['content'], !empty($_POST['html']));
 		}
 		elseif($mode === 'tobbcode')
 		{
@@ -114,7 +114,14 @@ TEMPL;
 	}
 
 
-	public function toHTML($content)
+	/**
+	 * Give the editor stored text as HTML, or expand the e107 codes of HTML it is inserting, such as a paste, keeping that HTML's entities.
+	 *
+	 * @param string $content
+	 * @param bool   $isHtml true when $content is HTML the editor is inserting
+	 * @return string
+	 */
+	public function toHTML($content, $isHtml = false)
 	{
 		$tp = e107::getParser();
 		$fa = e107::getTheme()->getFontAwesome(); // get the frontend theme's fontawesome version.
@@ -130,9 +137,9 @@ TEMPL;
 		//	$content = e107::getBB()->htmltoBBcode($content);	//XXX This breaks inserted images from media-manager. :/
 		e107::getBB()->setClass($this->getMediaCategory());
 
-		if(check_class($this->postHtmlClass)) // raw HTML within [html] tags.
+		if($isHtml || check_class($this->postHtmlClass))
 		{
-			if(strpos($content,"[html]") === false) // BC - convert old BB code text to html.
+			if(!$isHtml && strpos($content,"[html]") === false) // BC - convert old BB code text to html.
 			{
 				e107::getBB()->clearClass();
 
