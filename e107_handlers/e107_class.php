@@ -157,6 +157,41 @@ class e107
 
 	protected static $_breadcrumb = array();
 
+	/**
+	 * Old names still read by legacy themes, by the language file whose phrases they name; {@see e107::includeLan()} defines them once that file has loaded.
+	 *
+	 * @var array<string, array<string, string>>
+	 */
+	private static $legacyLanAliases = array(
+		'lan_contact.php' => array(
+			'LANCONTACT_00' => 'LAN_CONTACT_00',
+			'LANCONTACT_01' => 'LAN_CONTACT_01',
+			'LANCONTACT_02' => 'LAN_CONTACT_02',
+			'LANCONTACT_03' => 'LAN_CONTACT_03',
+			'LANCONTACT_04' => 'LAN_CONTACT_04',
+			'LANCONTACT_05' => 'LAN_CONTACT_05',
+			'LANCONTACT_06' => 'LAN_CONTACT_06',
+			'LANCONTACT_07' => 'LAN_CONTACT_07',
+			'LANCONTACT_08' => 'LAN_CONTACT_08',
+			'LANCONTACT_09' => 'LAN_CONTACT_09',
+			'LANCONTACT_10' => 'LAN_CONTACT_10',
+			'LANCONTACT_11' => 'LAN_CONTACT_11',
+			'LANCONTACT_12' => 'LAN_CONTACT_12',
+			'LANCONTACT_13' => 'LAN_CONTACT_13',
+			'LANCONTACT_14' => 'LAN_CONTACT_14',
+			'LANCONTACT_15' => 'LAN_CONTACT_15',
+			'LANCONTACT_16' => 'LAN_CONTACT_16',
+			'LANCONTACT_17' => 'LAN_CONTACT_17',
+			'LANCONTACT_18' => 'LAN_CONTACT_18',
+			'LANCONTACT_19' => 'LAN_CONTACT_19',
+			'LANCONTACT_20' => 'LAN_CONTACT_20',
+			'LANCONTACT_21' => 'LAN_CONTACT_21',
+			'LANCONTACT_22' => 'LAN_CONTACT_22',
+			'LANCONTACT_23' => 'LAN_CONTACT_23',
+			'LANCONTACT_24' => 'LAN_CONTACT_24',
+		),
+	);
+
 
 
 	/**
@@ -4164,7 +4199,8 @@ class e107
 	 * it returns the result of the include operation (typically 1 for success). For new-style files returning an array,
 	 * it defines constants from the array. For a file in any language but English, each phrase its English counterpart
 	 * has and it lacks is then defined, in English or, with the noLanguageSubs preference on, as its own name
-	 * ({@see \e107\Language\Fallback::fill()}).
+	 * ({@see \e107\Language\Fallback::fill()}). Old names that legacy themes still read for its phrases, such as
+	 * LANCONTACT_03 for LAN_CONTACT_03, are then defined as well, unless something defined them first.
 	 *
 	 * For modern language loading, consider using e107::lan(), e107::coreLan(), e107::plugLan(), or e107::themeLan()
 	 * as they provide more structured and maintainable options.
@@ -4212,6 +4248,8 @@ class e107
 
 		$fallback->fill($path, (bool) self::getPref('noLanguageSubs', false), $applied);
 
+		self::defineLegacyLanAliases($path);
+
 		if($applied)
 		{
 			return true; // New-style success indicator
@@ -4219,6 +4257,22 @@ class e107
 
 		// Old-style behavior: return the include result or empty string if unset
 		return (isset($ret)) ? $ret : "";
+	}
+
+	/**
+	 * Defines the old names {@see e107::$legacyLanAliases} lists for a language file, each not defined yet whose phrase is.
+	 *
+	 * @param string $path the language file, in any language
+	 * @return void
+	 */
+	private static function defineLegacyLanAliases($path)
+	{
+		$file = basename($path);
+
+		if(isset(self::$legacyLanAliases[$file]))
+		{
+			self::getLanguage()->bcDefs(self::$legacyLanAliases[$file]);
+		}
 	}
 
 	/**

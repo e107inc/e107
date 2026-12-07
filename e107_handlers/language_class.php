@@ -749,9 +749,9 @@ class language{
 	 * Replacement-LAN constants already loaded from English/English.php
 	 * at bcDefs() call time can resolve via defined()/constant(). Mappings
 	 * whose replacement comes from a lazily-loaded LAN file (e.g.
-	 * LAN_FPW22 from lan_fpw.php) silently no-op here and must be handled
-	 * by per-entrypoint bcDefs($localList) calls that run after the
-	 * relevant coreLan().
+	 * LAN_FPW22 from lan_fpw.php) silently no-op here; they have to run
+	 * once that file has loaded, as {@see e107::includeLan()} does for
+	 * every loader of lan_contact.php.
 	 *
 	 * @param array $bcList legacyLAN => Replacement-LAN
 	 */

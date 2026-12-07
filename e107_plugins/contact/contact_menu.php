@@ -11,21 +11,6 @@ $head = '<form id="contact-menu" action="'.e_HTTP.'contact.php" method="post" >'
 
 $foot = '</form>';
 
-$range = range(00,24);
-		$tp = e107::getParser();
-		$defs = array();
-
-		foreach($range as $val)
-		{
-			$inc = $tp->leadingZeros($val,2);
-			$legacy = 'LAN_CONTACT_'.$inc;
-		//	$defs[$legacy] = 'LANCONTACT_'.$inc;
-			$defs['LANCONTACT_'.$inc] = 'LAN_CONTACT_'.$inc;
-		}
-
-		e107::getLanguage()->bcDefs($defs);
-
-
 $template = e107::getCoreTemplate('contact','menu');
 /** @var contact_shortcodes $contact_shortcodes */
 $contact_shortcodes = e107::getScBatch('contact');
