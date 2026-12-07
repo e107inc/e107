@@ -841,18 +841,14 @@ class users_admin_ui extends e_admin_ui
 			e107::getMessage()->addDebug("Password Hash: ".$new_data['user_password']);
 		}
 		
-		if($this->canGrantAdmin())
-		{
-			if(!empty($new_data['perms']))
-			{
-				$new_data['user_perms']	= e_userperms::serializePerms($new_data['perms'], e107::getUser()->isMainAdmin(), e107::getParser());
-			}
-		}
-		else
+		if(!$this->canGrantAdmin())
 		{
 			$new_data['user_admin'] = varset($old_data['user_admin'], 0);
-			$new_data['user_perms'] = varset($old_data['user_perms'], '');
 		}
+
+		$new_data['user_perms'] = $this->canGrantAdmin() && !empty($new_data['perms'])
+			? e_userperms::serializePerms($new_data['perms'], e107::getUser()->isMainAdmin(), e107::getParser())
+			: varset($old_data['user_perms'], '');
 
 		if($this->getAction() === 'edit')
 		{
