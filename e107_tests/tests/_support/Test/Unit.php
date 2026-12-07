@@ -149,7 +149,7 @@ class Unit extends \Codeception\Test\Unit
 	 */
 	protected function untouchedSubmission($page, $field)
 	{
-		$path = self::pageXPath($page);
+		$path = self::pageXPath(self::withTextAreasAsText($page));
 		$form = $path->query("//form[.//*[@name=".var_export((string) $field, true)."]]")->item(0);
 
 		if($form === null)
@@ -183,6 +183,18 @@ class Unit extends \Codeception\Test\Unit
 		self::assertNotNull($form, "the form is not on the page:\n".$page);
 
 		return $form;
+	}
+
+	/**
+	 * @param string $page
+	 * @return string the page with the content of every text area outside a script or a comment written so that libxml reads it as a browser does: as text up to the end tag, whatever markup it holds
+	 */
+	private static function withTextAreasAsText($page)
+	{
+		return preg_replace_callback('#<script\b.*?</script\s*>|<!--.*?-->|(<textarea\b[^>]*>)(.*?)(?=</textarea\b)#is', function ($part)
+		{
+			return isset($part[1]) ? $part[1].str_replace('<', '&lt;', $part[2]) : $part[0];
+		}, $page);
 	}
 
 	/**
