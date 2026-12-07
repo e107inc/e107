@@ -329,6 +329,13 @@
 			$this->assertSame('xx_YY', $this->findLocale($language));
 		}
 
+		public function testFindLocaleReadsCodesSharingALine()
+		{
+			$language = $this->writeScratchPack("return ['CORE_LC' => 'xx', 'CORE_LC2' => 'yy'];\n");
+
+			$this->assertSame('xx_YY', $this->findLocale($language));
+		}
+
 		/**
 		 * The file to edit comes off the query string and is never checked, while
 		 * toDB() leaves ../ completely intact (it encodes for HTML, not for the
