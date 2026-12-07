@@ -400,9 +400,14 @@ class eFrontTest extends \Test\Unit
 		$this->assertErrorPage($report, 500, 'LAN_ERROR_10');
 	}
 
-	public function testALegacyScriptThatIsNotThereIsForwardedToTheNotFoundPage()
+	/**
+	 * @dataProvider legacyScriptsNamedBy
+	 * @param string $route
+	 * @param string $naming the statement that names the script, with %s for its path
+	 */
+	public function testALegacyScriptThatIsNotThereIsForwardedToTheNotFoundPage($route, $naming)
 	{
-		$report = $this->runRouteInChild('frontfixture/lifecycle/legacy', "FrontControllerFixture::\$legacyScript = '{e_BASE}e107-tests-gone.php'; ");
+		$report = $this->runRouteInChild($route, sprintf($naming, '{e_BASE}e107-tests-gone.php'));
 
 		self::assertTrue($report['returned']);
 		self::assertSame('system/error/notfound', $report['route']);
@@ -413,15 +418,31 @@ class eFrontTest extends \Test\Unit
 		self::assertStringNotContainsString('e107-tests-gone.php', $this->printedBesidesTheReport($report));
 	}
 
-	public function testALegacyScriptThatIsThereIsLeftToTheCaller()
+	/**
+	 * @dataProvider legacyScriptsNamedBy
+	 * @param string $route
+	 * @param string $naming the statement that names the script, with %s for its path
+	 */
+	public function testALegacyScriptThatIsThereIsLeftToTheCaller($route, $naming)
 	{
-		$report = $this->runRouteInChild('frontfixture/lifecycle/legacy', "FrontControllerFixture::\$legacyScript = '{e_BASE}news.php'; ");
+		$report = $this->runRouteInChild($route, sprintf($naming, '{e_BASE}news.php'));
 
 		self::assertTrue($report['returned']);
-		self::assertSame('frontfixture/lifecycle/legacy', $report['route']);
+		self::assertSame($route, $report['route']);
 		self::assertStringEndsWith('news.php', $report['legacy']);
 		self::assertFalse($report['status']);
 		self::assertSame(array(), $report['debug']);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function legacyScriptsNamedBy()
+	{
+		return array(
+			'an action' => array('frontfixture/lifecycle/legacy', "FrontControllerFixture::\$legacyScript = '%s'; "),
+			'the url config, before anything is dispatched' => array('frontfixture/lifecycle/index', "eFront::isLegacy('%s'); "),
+		);
 	}
 
 	public function testANotFoundRouteThatCannotBeDispatchedIsAServerError()
