@@ -107,4 +107,23 @@ DATA
 			$this->assertTrue($exists,"plugin folder is missing files.");
 
 		}
+
+		public function testTheSoapAdapterCallsTheServiceOverHttps()
+		{
+			if(class_exists('SoapClient', false))
+			{
+				$this->markTestSkipped('ext/soap is loaded, so the client the adapter builds cannot be stood in for');
+			}
+
+			list($location) = $this->marksFromBootedCli(
+				'require_once('.var_export(codecept_data_dir().'SoapClientRecorder.php', true).'); '.
+				'require_once(e_HANDLER."e_marketplace.php"); '.
+				'new e_marketplace_adapter_wsdl(); '.
+				'$options = SoapClient::$built[0][1]; '.
+				'echo "@@".(isset($options["location"]) ? $options["location"] : "")."@@";',
+				1
+			);
+
+			$this->assertStringStartsWith('https://', $location);
+		}
 	}

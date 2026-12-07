@@ -602,6 +602,7 @@ class e_marketplace_adapter_wsdl extends e_marketplace_adapter_abstract
 		    "uri" 					=> "http://server.soap.e107.inc.com/",
 		    'cache_wsdl'			=> WSDL_CACHE_NONE,
 		    'connection_timeout' 	=> 5,
+		    'location'			=> strstr($this->serviceUrl, '?', true),
 		);
 
 

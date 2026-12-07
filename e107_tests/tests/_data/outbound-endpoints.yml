@@ -37,7 +37,7 @@ e107.org:
     where: e107_admin/boot.php
     seen: [acceptance, webdriver]
     gate: [plugin-feed, theme-feed]
-  - url: https://e107.org/service?wsdl, then the SOAP endpoint the WSDL names; without ext/soap https://e107.org/xservice?action=getList&type=...
+  - url: https://e107.org/service?wsdl, then https://e107.org/service; without ext/soap https://e107.org/xservice?action=getList&type=...
     purpose: add-on catalogue and version lists
     side: server
     trigger: the add-on update check on the dashboard (main administrators, once a session, kept 12 hours; pref privacy_addon_update_check, on unless stored off); opening Find plugins or Find themes
