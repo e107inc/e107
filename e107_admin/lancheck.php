@@ -288,36 +288,23 @@ class lancheck
 	 */
 	private function findLocale($language)
 	{
-		if(!is_readable(e_LANGUAGEDIR.$language."/".$language.".php"))
+		$file = e_LANGUAGEDIR.$language."/".$language.".php";
+
+		if(!is_readable($file))
 		{
 			return FALSE;
 		}
 
-		$code = file_get_contents(e_LANGUAGEDIR.$language."/".$language.".php");
-		$tmp = explode("\n",$code);
+		$read = $this->fill_phrases_array(file_get_contents($file), 'main');
+		$lc = trim(varset($read['main']['CORE_LC']));
+		$lc2 = trim(varset($read['main']['CORE_LC2']));
 
-		$srch = array("define","'",'"',"(",")",";","CORE_LC2","CORE_LC",",");
-
-		foreach($tmp as $line)
-		{
-			if(strpos($line,"CORE_LC") !== FALSE && (strpos($line,"CORE_LC2") === FALSE))
-			{
-				$lc = trim(str_replace($srch,"",$line));
-			}
-			elseif(strpos($line,"CORE_LC2") !== FALSE)
-			{
-				$lc2 = trim(str_replace($srch,"",$line));
-			}
-
-		}
-
-		if(!isset($lc) || !isset($lc2) || $lc=="" || $lc2=="")
+		if($lc == "" || $lc2 == "")
 		{
 			return FALSE;
 		}
 
 		return substr($lc,0,2)."_".strtoupper(substr($lc2,0,2));
-		//
 	}
 
 

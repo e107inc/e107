@@ -167,6 +167,16 @@
 			)), $this->lan->fill_phrases_array($strings, 'orig'));
 		}
 
+		public function testFindLocaleReadsCodesSharingALine()
+		{
+			$this->getModule('\Helper\Unit')->writeAppFile('e107_languages/Temptest7047/Temptest7047.php', "<?php\ndefine(\"CORE_LC\", \"xx\"); define(\"CORE_LC2\", \"yy\");\n");
+
+			$method = new ReflectionMethod('lancheck', 'findLocale');
+			$method->setAccessible(true);
+
+			$this->assertSame('xx_YY', $method->invoke($this->lan, 'Temptest7047'));
+		}
+
 		public function testIs_utf8()
 		{
 			$strings = array(
