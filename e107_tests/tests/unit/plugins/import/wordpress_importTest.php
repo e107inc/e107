@@ -68,13 +68,44 @@ class wordpress_importTest extends \Test\Unit
 	}
 
 	/**
+	 * news_allow_comments 1 means comments are closed.
+	 *
+	 * @see https://github.com/e107inc/e107/issues/6804
+	 */
+	public function testANewsItemTakesCommentsWhereThePostDid()
+	{
+		self::assertSame(0, $this->importNews(array(), array('comment_status' => 'open'))['news_allow_comments'],
+			'A post open to comments becomes a news item open to comments.');
+		self::assertSame(1, $this->importNews(array(), array('comment_status' => 'closed'))['news_allow_comments'],
+			'A post closed to comments becomes a news item closed to comments.');
+	}
+
+	/**
+	 * page_comment_flag reads the other way round from news_allow_comments: 1 means comments are on.
+	 */
+	public function testAPageTakesCommentsWhereThePostDid()
+	{
+		$wordpress = new wordpress_import();
+
+		foreach(array('open' => 1, 'closed' => 0) as $commentStatus => $flag)
+		{
+			$target = array();
+			$source = $this->wordpressPost(array('comment_status' => $commentStatus));
+
+			$wordpress->copyPageData($target, $source);
+
+			self::assertSame($flag, $target['page_comment_flag'], 'A post '.$commentStatus.' to comments.');
+		}
+	}
+
+	/**
 	 * Maps a WordPress post to a news row the way an import run does, after the configuration form posted $form.
 	 *
 	 * @return array
 	 */
 	private function importNews(array $form, array $post = array())
 	{
-		$_POST = $form;
+		$_POST = $form + array('news_author' => '0');
 		$wordpress = new wordpress_import();
 		$wordpress->init();
 

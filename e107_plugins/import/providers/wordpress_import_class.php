@@ -255,7 +255,7 @@ class wordpress_import extends base_import_class
 			$target['news_datestamp']			= strtotime($source['post_date']);
 			$target['news_author']				= ($this->newsAuthor !=0) ? $this->newsAuthor : $source['post_author'];
 		//	$target['news_category']			= '';
-			$target['news_allow_comments']		= ($source['comment_status']=='open') ? 1 : 0;
+			$target['news_allow_comments']		= ($source['comment_status']=='open') ? 0 : 1;
 			$target['news_start']				= '';
 			$target['news_end']					= '';
 			$target['news_class']				= $this->newsClass($source['post_status']);
