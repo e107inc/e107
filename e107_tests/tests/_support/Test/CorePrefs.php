@@ -15,23 +15,13 @@ trait CorePrefs
 	 */
 	protected function withCorePrefs(array $prefs)
 	{
-		$config = \e107::getConfig();
 		$hadGlobalPref = array_key_exists('pref', $GLOBALS);
 		$savedGlobalPref = $hadGlobalPref ? $GLOBALS['pref'] : null;
-		$saved = array();
+		$restorePrefs = $this->withConfigPrefs(\e107::getConfig(), $prefs);
 
-		foreach($prefs as $key => $value)
+		return static function () use ($restorePrefs, $hadGlobalPref, $savedGlobalPref)
 		{
-			$saved[$key] = $config->get($key);
-			self::putCorePref($config, $key, $value);
-		}
-
-		return static function () use ($config, $saved, $hadGlobalPref, $savedGlobalPref)
-		{
-			foreach($saved as $key => $value)
-			{
-				self::putCorePref($config, $key, $value);
-			}
+			$restorePrefs();
 
 			if($hadGlobalPref)
 			{
@@ -133,7 +123,33 @@ trait CorePrefs
 	}
 
 	/**
-	 * Sets one core preference, or removes it when $value is null.
+	 * Sets the preferences of one configuration, such as a plugin's, for one test, a null value removing one; call what it returns in a finally block.
+	 *
+	 * @param \e_pref $config
+	 * @param array $prefs preference name => value
+	 * @return callable puts every preference named back as it was found
+	 */
+	protected function withConfigPrefs($config, array $prefs)
+	{
+		$saved = array();
+
+		foreach($prefs as $key => $value)
+		{
+			$saved[$key] = $config->get($key);
+			self::putCorePref($config, $key, $value);
+		}
+
+		return static function () use ($config, $saved)
+		{
+			foreach($saved as $key => $value)
+			{
+				self::putCorePref($config, $key, $value);
+			}
+		};
+	}
+
+	/**
+	 * Sets one preference of $config, or removes it when $value is null.
 	 *
 	 * @param \e_pref $config
 	 * @param string $key

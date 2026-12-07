@@ -14,6 +14,7 @@
 class private_messageNotifyTest extends \Codeception\Test\Unit
 {
 	use \Test\MemberRows;
+	use \Test\PostClasses;
 
 	const MAILER = 'core/e107/singleton/e107Email';
 
@@ -21,6 +22,9 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 
 	/** @var object|null */
 	private $mailer;
+
+	/** @var bool */
+	private $createdPrivateMsgTable = false;
 
 	protected function _before()
 	{
@@ -35,6 +39,7 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 	{
 		e107::setRegistry(self::MAILER, $this->mailer);
 		$this->dropMemberRows();
+		$this->dropPrivateMsgTable();
 	}
 
 	/**
@@ -69,6 +74,32 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 		self::assertStringContainsString(self::QUOTES_AS_TEXT, $this->htmlPartOf($this->noticeSentFrom('Ask "why" & \'how\'')));
 	}
 
+	public function testANotificationPrintsTheTagsOfItsStoredSubjectAsText()
+	{
+		self::assertStringContainsString('&lt;b&gt;bold&lt;/b&gt;', $this->htmlPartOf($this->noticeSentFrom('sender', '<b>bold</b>')));
+	}
+
+	public function testANotificationPrintsItsStoredSubjectEncodedOnce()
+	{
+		self::assertStringContainsString(self::QUOTES_AS_TEXT, $this->htmlPartOf($this->noticeSentFrom('sender', self::QUOTES_AS_TEXT)));
+	}
+
+	public function testANewMessagesNotificationCarriesTheSubjectAsAMembersMessageStoresIt()
+	{
+		$html = $this->htmlPartOf($this->withPostClasses(e_UC_NOBODY, e_UC_NOBODY, function ()
+		{
+			return $this->noticeOfAMessageWith('<b>bold</b> & more');
+		}));
+
+		self::assertStringContainsString('bold &amp; more', $html);
+		self::assertStringNotContainsString('b&gt;', $html);
+	}
+
+	public function testAQueuedMessagesNotificationCarriesTheSubjectTheQueueStores()
+	{
+		self::assertStringContainsString(self::QUOTES_AS_TEXT, $this->htmlPartOf($this->noticeOfAMessageWith(self::QUOTES_AS_TEXT, true)));
+	}
+
 	public function testAReadReceiptPrintsTheReadersStoredNameAsText()
 	{
 		$this->assertPrintsTheStoredNameAsText($this->htmlPartOf($this->receiptSentFor(self::storedName())));
@@ -90,17 +121,69 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $senderName the stored display name of the member who sent the message
+	 * @param string|null $subject the message's subject as stored, pmInfo()'s when null
 	 * @return string the notice as the mailer handed it to sendmail
 	 */
-	private function noticeSentFrom($senderName)
+	private function noticeSentFrom($senderName, $subject = null)
 	{
 		$pmInfo = $this->pmInfo();
 		$pmInfo['from_id'] = $this->haveMemberNamed($senderName, 'e107tests_pm_notify_sender');
+
+		if($subject !== null)
+		{
+			$pmInfo['pm_subject'] = $subject;
+		}
 
 		return $this->mailSentBy(function () use ($pmInfo)
 		{
 			return (new private_message())->pm_send_notify(null, $pmInfo, 1);
 		});
+	}
+
+	/**
+	 * @param string $subject the subject as the sender posts it, or as the queue stores it when $queued
+	 * @param bool $queued whether the cron task sends the message from the queue, rather than its sender
+	 * @return string the notice {@see private_message::add()} sends a member about the message
+	 */
+	private function noticeOfAMessageWith($subject, $queued = false)
+	{
+		$this->requirePrivateMsgTable();
+		$recipient = e107::user($this->haveMemberNamed('recipient', 'e107tests_pm_notify_recipient'));
+		$restore = $this->withConfigPrefs(e107::getPlugConfig('pm'), array('notify_class' => e_UC_MEMBER));
+
+		$vars = $queued ? array(
+			'pm_from'        => USERID,
+			'pm_sent'        => time(),
+			'pm_read'        => 0,
+			'pm_subject'     => $subject,
+			'pm_text'        => 'e107tests notify message',
+			'pm_sent_del'    => 0,
+			'pm_read_del'    => 0,
+			'pm_attachments' => '',
+			'pm_option'      => '',
+			'pm_size'        => 0,
+			'to_array'       => array($recipient),
+		) : array(
+			'from_id'    => USERID,
+			'pm_subject' => $subject,
+			'pm_message' => 'e107tests notify message',
+			'to_info'    => $recipient,
+		);
+
+		try
+		{
+			return $this->mailSentBy(function () use ($vars, $queued)
+			{
+				(new private_message())->add($vars, $queued);
+
+				return true;
+			});
+		}
+		finally
+		{
+			$restore();
+			e107::getDb()->delete('private_msg', 'pm_to = '.(int) $recipient['user_id']);
+		}
 	}
 
 	/**
@@ -192,5 +275,37 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 				'user_email' => 'notify-test@example.invalid',
 			),
 		);
+	}
+
+	/**
+	 * The unit install carries no plugin tables, so the table the pm plugin declares is built from its own schema file, for {@see private_messageNotifyTest::dropPrivateMsgTable()} to drop again.
+	 */
+	private function requirePrivateMsgTable()
+	{
+		if(e107::getDb()->isTable('private_msg'))
+		{
+			return;
+		}
+
+		require_once(e_HANDLER . 'db_table_admin_class.php');
+
+		$admin = new \db_table_admin();
+
+		self::assertNotEmpty($admin->createTable(e_PLUGIN . 'pm/pm_sql.php', 'private_msg'),
+			'Could not create the private_msg table pm_sql.php declares');
+
+		$this->createdPrivateMsgTable = true;
+	}
+
+	/**
+	 * @return void
+	 */
+	private function dropPrivateMsgTable()
+	{
+		if($this->createdPrivateMsgTable)
+		{
+			e107::getDb()->gen('DROP TABLE ' . MPREFIX . 'private_msg');
+			$this->createdPrivateMsgTable = false;
+		}
 	}
 }
