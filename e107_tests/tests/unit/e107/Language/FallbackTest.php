@@ -208,7 +208,7 @@ class FallbackTest extends \Codeception\Test\Unit
 		$this->writeFile('languages/English/English_admin.php',
 			"define('{$p}A', 'Apple');\ndefine('{$p}B', 'Banana');\ndefine('{$p}C', 'Cherry');\ndefine('{$p}D', 'Date');");
 		$pack = $this->writeFile('languages/Esperanto/Esperanto_admin.php',
-			"define('{$p}A', 'Pomo');\ndefine('{$p}B', 'Banano '.{$p}TYPO);\ndefine('{$p}C', 'Cxerizo');");
+			"if (!defined('e107_INIT')) { exit; }\ndefine('{$p}A', 'Pomo');\ndefine('{$p}B', 'Banano '.{$p}TYPO);\ndefine('{$p}C', 'Cxerizo');");
 		$fallback = $this->fallback();
 
 		try
@@ -227,15 +227,19 @@ class FallbackTest extends \Codeception\Test\Unit
 		self::assertSame('Cxerizo', constant($p.'C'), 'read after the error');
 		self::assertSame('Banana', constant($p.'B'), 'the phrase that stopped the file comes from English');
 		self::assertSame(array($p.'B', $p.'D'), $filled);
-		self::assertStringContainsString('stopped at line 3', $this->reports[0]);
+		self::assertStringContainsString('stopped at line 4', $this->reports[0]);
 	}
 
-	public function testTheFilesAboutToLoadKeepTheirPhrasesAndCanReadTheFilledOnes()
+	/**
+	 * @dataProvider languageFileHeaders
+	 * @param string $header what the pack and the custom file open with
+	 */
+	public function testTheFilesAboutToLoadKeepTheirPhrasesAndCanReadTheFilledOnes($header)
 	{
 		$p = $this->p;
 		$this->writeFile('languages/English/English.php', "define('{$p}YES', 'Yes');\ndefine('{$p}NO', 'No');\ndefine('{$p}MAYBE', 'Maybe');");
-		$pack = $this->writeFile('languages/Esperanto/Esperanto.php', "define('{$p}NO', 'Ne');");
-		$custom = $this->writeFile('languages/Esperanto/Esperanto_custom.php', "define('{$p}MORE', {$p}YES.' please');\ndefine('{$p}MAYBE', 'Eble');");
+		$pack = $this->writeFile('languages/Esperanto/Esperanto.php', $header."define('{$p}NO', 'Ne');");
+		$custom = $this->writeFile('languages/Esperanto/Esperanto_custom.php', $header."define('{$p}MORE', {$p}YES.' please');\ndefine('{$p}MAYBE', 'Eble');");
 		$fallback = $this->fallback();
 
 		$fallback->leaveTo(array($custom, $this->dir.'missing_custom.php'));
@@ -246,6 +250,17 @@ class FallbackTest extends \Codeception\Test\Unit
 
 		self::assertSame('Yes please', constant($p.'MORE'), 'the custom file reads a phrase the pack lacks after it was filled');
 		self::assertSame('Eble', constant($p.'MAYBE'), 'what the custom file defines was left to it');
+	}
+
+	/**
+	 * @return array
+	 */
+	public function languageFileHeaders()
+	{
+		return array(
+			'none'                          => array(''),
+			'the check that e107 is loaded' => array("if (!defined('e107_INIT')) { exit; }\n"),
+		);
 	}
 
 	public function testLeavingToNothingEndsIt()

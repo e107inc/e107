@@ -72,7 +72,7 @@ class StaleLanguagePackCest
 	public function theSitesOwnPhraseWinsOverTheFill(AcceptanceTester $I)
 	{
 		$I->haveSitePrefUntilAfter('noLanguageSubs', 0);
-		$this->writePack($I, 'Esperanto_custom.php', "<?php\ndefine('CORE_LAN5', 'Propra');\n");
+		$this->writePack($I, 'Esperanto_custom.php', "<?php\nif (!defined('e107_INIT')) { exit; }\ndefine('CORE_LAN5', 'Propra');\n");
 
 		$phrases = $I->grabProbeJson();
 
