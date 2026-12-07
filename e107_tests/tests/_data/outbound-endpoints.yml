@@ -33,7 +33,7 @@ e107.org:
     trigger: dashboard load, by its request to admin.php?mode=addons; no pref, cached 3 hours; constant ADDONFEED
     where: e107_admin/boot.php
     seen: [acceptance]
-  - url: https://e107.org/service?wsdl, then the SOAP endpoint the WSDL names; without ext/soap https://e107.org/xservice?action=getList&type=...
+  - url: https://e107.org/service?wsdl, then https://e107.org/service; without ext/soap https://e107.org/xservice?action=getList&type=...
     purpose: add-on catalogue and version lists
     side: server
     trigger: the add-on update check on the dashboard (main administrators, once a session, kept 12 hours); opening Find plugins or Find themes
