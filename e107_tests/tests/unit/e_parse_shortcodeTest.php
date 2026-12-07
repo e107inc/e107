@@ -11,6 +11,7 @@
 class e_parse_shortcodeTest extends \Codeception\Test\Unit
 {
 	use \Test\CorePrefs;
+	use \Test\TextareaContent;
 
 	/** @var e_parse_shortcode */
 	private $scParser;
@@ -1602,6 +1603,38 @@ class e_parse_shortcodeTest extends \Codeception\Test\Unit
 
     }
 
+
+	public function testPmQuoteCannotEndTheMessageBox()
+	{
+		require_once(e_PLUGIN."pm/pm_shortcodes.php");
+
+		/** @var plugin_pm_pm_shortcodes $sc */
+		$sc = $this->make('plugin_pm_pm_shortcodes');
+		$sc->__construct();
+		$sc->setVars(array('pm_text' => 'a</textarea><b>b</b>', 'from_name' => 'admin'));
+
+		$had = array_key_exists('quote', $_POST);
+		$was = $had ? $_POST['quote'] : null;
+		$_POST['quote'] = 1;
+
+		try
+		{
+			$result = $sc->sc_pm_form_message();
+		}
+		finally
+		{
+			if($had)
+			{
+				$_POST['quote'] = $was;
+			}
+			else
+			{
+				unset($_POST['quote']);
+			}
+		}
+
+		self::assertTheBoxEndsOnce($result, '<b>b</b>');
+	}
 
 	public function testRSSShortcodes()
     {

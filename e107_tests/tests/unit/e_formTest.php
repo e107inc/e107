@@ -15,6 +15,7 @@ class e_formTest extends \Codeception\Test\Unit
 	use \Test\UserClasses;
 	use \Test\MemberRows;
 	use \Test\PageRows;
+	use \Test\TextareaContent;
 
 	/** @var e_form */
 	protected $_frm;
@@ -521,6 +522,32 @@ class e_formTest extends \Codeception\Test\Unit
 
 		$result = $this->_frm->renderElement('n2q7c_ro', '&lt;img src=x onerror=alert(1)&gt;', array('type' => 'textarea', 'readonly' => 1));
 		self::assertStringNotContainsString('<img src=x', $result, 'read-only');
+	}
+
+	/**
+	 * Text a caller hands a text area as it is shows whole in the box and cannot end the box early.
+	 */
+	public function testTextareaContentCannotEndTheBox()
+	{
+		$value = "a</textarea><b>b</b></TEXTAREA\n>c &lt;/textarea&gt; d";
+		$result = $this->_frm->textarea('n2q7c_raw', $value);
+
+		self::assertTheBoxEndsOnce($result, '<b>b</b>');
+		self::assertSame(1, preg_match('#^<textarea[^>]*>(.*)</textarea>$#s', $result, $content));
+		self::assertSame(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'), html_entity_decode($content[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+		self::assertStringContainsString('c &lt;/textarea&gt; d</textarea>', $result);
+
+		self::assertTheBoxEndsOnce($this->_frm->bbarea('n2q7c_rich', $value));
+		self::assertTheBoxEndsOnce((new form())->form_textarea('n2q7c_old', 40, 5, $value));
+	}
+
+	/**
+	 * Text-area content that is not a string is written as PHP writes it in a string.
+	 */
+	public function testTextareaContentTakesScalars()
+	{
+		self::assertSame('5', $this->_frm->asTextareaContent(5));
+		self::assertSame('', $this->_frm->asTextareaContent(null));
 	}
 
 	/**

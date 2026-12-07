@@ -376,7 +376,7 @@ class newsletter
 		<tr>
 			<td>".NLLAN_33."</td>
 			<td>
-				<textarea class='tbox' id='data' name='newsletter_text' cols='80' rows='10' onselect='storeCaret(this);' onclick='storeCaret(this);' onkeyup='storeCaret(this);'>{$edit['newsletter_text']}</textarea></td>
+				<textarea class='tbox' id='data' name='newsletter_text' cols='80' rows='10' onselect='storeCaret(this);' onclick='storeCaret(this);' onkeyup='storeCaret(this);'>".$frm->asTextareaContent($edit['newsletter_text'])."</textarea></td>
 		</tr>
 		</table>
 		<div class='buttons-bar center'>
