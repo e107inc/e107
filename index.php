@@ -104,10 +104,6 @@
 		// last chance to set legacy env
 
 		$request->populateRequestParams();
-		if(!is_file($inc) || !is_readable($inc))
-		{
-			echo 'Bad request - destination unreachable - '.$inc;
-		}
 		include($inc);
 		exit;
 	}
