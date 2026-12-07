@@ -24,6 +24,12 @@ class FrontControllerStatusCest
 			404, self::NOT_FOUND);
 	}
 
+	public function aRouteParameterThatIsAListIsTheNotFoundPage(AcceptanceTester $I)
+	{
+		$this->seeErrorPageAtEach($I, array('/index.php?route[]=x', '/?route[a][b]=x', '/system/error/forbidden?route[]=x'),
+			404, self::NOT_FOUND, array('TypeError'));
+	}
+
 	public function theErrorControllerAnswersWithTheStatusOfItsAction(AcceptanceTester $I)
 	{
 		$this->seeErrorPageAtEach($I, array('/system/error/notfound', '/system/error/404', '/index.php?route=system/error/notfound'), 404, self::NOT_FOUND);
@@ -59,11 +65,14 @@ class FrontControllerStatusCest
 		$I->haveSitePrefUntilAfter('url_error_redirect', 1);
 		$I->stopFollowingRedirects();
 
-		$I->amOnPage('/e107-tests-no-such-address');
+		foreach(array('/e107-tests-no-such-address', '/index.php?route[]=x') as $address)
+		{
+			$I->amOnPage($address);
 
-		$I->seeResponseCodeIs(302);
-		$I->seeRedirectTo('system/error/404');
-		$I->seeRedirectTo('type=routeError');
+			$I->seeResponseCodeIs(302);
+			$I->seeRedirectTo('system/error/404');
+			$I->seeRedirectTo('type=routeError');
+		}
 
 		$this->seeErrorPageAtEach($I, array('/system/e107-tests-no-such-controller'), 404, self::NOT_FOUND);
 
