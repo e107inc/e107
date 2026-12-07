@@ -62,6 +62,27 @@ trait EditorAreas
 	}
 
 	/**
+	 * @param mixed    $listed what the request holds under e-untouched, or null for nothing
+	 * @param callable $run
+	 * @return mixed what $run returns, run as {@see EditorAreas::withEditorPreference()} runs it with only that in the request; the request is put back after, and what the form handler kept of it is dropped
+	 */
+	protected function withRequestListing($listed, $run)
+	{
+		$post = $_POST;
+		$_POST = ($listed === null) ? array() : array('e-untouched' => $listed);
+
+		try
+		{
+			return $this->withEditorPreference($run);
+		}
+		finally
+		{
+			$_POST = $post;
+			\e107::setRegistry('core/form/untouched', null);
+		}
+	}
+
+	/**
 	 * @return array the editor preference, as {@see Unit::withCorePrefs()} takes it
 	 */
 	private static function editorPrefs()
