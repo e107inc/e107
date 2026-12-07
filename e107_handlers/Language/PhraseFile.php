@@ -38,6 +38,9 @@ final class PhraseFile extends LiteralReader
 	/** @var array */
 	private $unsupported;
 
+	/** @var array */
+	private $locales;
+
 	/** @var bool whether a return or exit met so far may already have ended the file */
 	private $stopped = false;
 
@@ -45,13 +48,15 @@ final class PhraseFile extends LiteralReader
 	 * @param string $source
 	 * @return array 'phrases' maps each name to a scalar, or to a list of strings and one-element arrays naming a constant;
 	 *               'how' maps each name to one of the class constants; 'unsupported' lists the names whose value
-	 *               could not be read, each mapped to its own name
+	 *               could not be read, each mapped to its own name; 'locales' maps the category of each setlocale()
+	 *               call to the locale names it passes
 	 */
 	public function read($source)
 	{
 		$this->phrases = array();
 		$this->how = array();
 		$this->unsupported = array();
+		$this->locales = array();
 
 		if(is_string($source) && $source !== '' && function_exists('token_get_all'))
 		{
@@ -59,7 +64,7 @@ final class PhraseFile extends LiteralReader
 			$this->walk();
 		}
 
-		return array('phrases' => $this->phrases, 'how' => $this->how, 'unsupported' => $this->unsupported);
+		return array('phrases' => $this->phrases, 'how' => $this->how, 'unsupported' => $this->unsupported, 'locales' => $this->locales);
 	}
 
 	/**
@@ -71,6 +76,7 @@ final class PhraseFile extends LiteralReader
 	{
 		$frames = array();
 		$pending = null;
+		$namespaced = false;
 		$this->stopped = false;
 		$pos = 0;
 
@@ -160,7 +166,13 @@ final class PhraseFile extends LiteralReader
 				continue;
 			}
 
-			if($this->isDefineCall($pos))
+			if($this->isGlobalCall($pos, 'setlocale'))
+			{
+				$pos = $this->readLocale($pos);
+				continue;
+			}
+
+			if($this->isGlobalCall($pos, 'define'))
 			{
 				$start = $this->follows($pos, array(T_NS_SEPARATOR)) ? $this->previousSignificant($pos) : $pos;
 				$statement = $this->startsStatement($start);
@@ -171,6 +183,18 @@ final class PhraseFile extends LiteralReader
 					$pending = null;
 				}
 
+				continue;
+			}
+
+			if($id === T_NAMESPACE)
+			{
+				$namespaced = $this->namesNamespace($pos, $namespaced);
+			}
+
+			if($id === T_CONST && !$namespaced && $this->startsStatement($pos))
+			{
+				$pos = $this->readConst($pos, $context);
+				$pending = null;
 				continue;
 			}
 
@@ -359,20 +383,21 @@ final class PhraseFile extends LiteralReader
 	}
 
 	/**
-	 * Whether the token starts a call to the global define().
+	 * Whether the token starts a call to the global function of that name.
 	 *
-	 * @param int $pos
+	 * @param int    $pos
+	 * @param string $function in lower case
 	 * @return bool
 	 */
-	private function isDefineCall($pos)
+	private function isGlobalCall($pos, $function)
 	{
 		$text = strtolower($this->text($pos));
 
 		if(defined('T_NAME_FULLY_QUALIFIED') && $this->isId($pos, T_NAME_FULLY_QUALIFIED))
 		{
-			$global = ($text === '\\define');
+			$global = ($text === '\\'.$function);
 		}
-		elseif($this->isId($pos, T_STRING) && $text === 'define')
+		elseif($this->isId($pos, T_STRING) && $text === $function)
 		{
 			$global = !$this->follows($pos, array(T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW, T_CONST));
 
@@ -482,6 +507,155 @@ final class PhraseFile extends LiteralReader
 		$this->keep($name, $nameEnd + 1, $this->endOfExpression($nameEnd + 1, array(',', ')')), $how);
 
 		return $close + 1;
+	}
+
+	/**
+	 * Whether a const after this `namespace` token declares a namespaced constant rather than a global one.
+	 *
+	 * @param int  $pos
+	 * @param bool $before the answer before it, kept when the token declares no namespace
+	 * @return bool
+	 */
+	private function namesNamespace($pos, $before)
+	{
+		$next = $this->nextSignificant($pos + 1);
+
+		if($next !== null && $this->text($next) === '{')
+		{
+			return false;
+		}
+
+		return $before || $this->isId($next, T_STRING) || (defined('T_NAME_QUALIFIED') && $this->isId($next, T_NAME_QUALIFIED));
+	}
+
+	/**
+	 * Read each `NAME = value` of a const declaration, which PHP defines as define() would.
+	 *
+	 * @param int         $pos     offset of `const`
+	 * @param string|bool $context from {@see PhraseFile::context()}
+	 * @return int offset to resume from
+	 */
+	private function readConst($pos, $context)
+	{
+		$end = $this->endOfStatement($pos + 1);
+		$from = $pos + 1;
+
+		while($from < $end)
+		{
+			$entryEnd = $this->endOfExpression($from, array(',', ';', T_CLOSE_TAG));
+			$name = $this->nextSignificant($from, $entryEnd);
+			$equals = ($name === null) ? null : $this->nextSignificant($name + 1, $entryEnd);
+
+			if($equals !== null && $this->isId($name, T_STRING) && $this->text($equals) === '=' && !isset($this->how[$this->text($name)]))
+			{
+				$this->keep($this->text($name), $equals + 1, $entryEnd, ($context === true) ? self::DEFINED : self::CONDITIONAL);
+			}
+
+			$from = $entryEnd + 1;
+		}
+
+		return $end + 1;
+	}
+
+	/**
+	 * Record the locale names a setlocale() call passes, under its category.
+	 *
+	 * @param int $pos offset of `setlocale`
+	 * @return int offset to resume from
+	 */
+	private function readLocale($pos)
+	{
+		$open = $this->nextSignificant($pos + 1);
+		$close = $this->endOfExpression($open + 1, array(')'));
+		$category = null;
+		$names = array();
+
+		for($from = $open + 1; $from < $close; $from = $argEnd + 1)
+		{
+			$argEnd = $this->endOfExpression($from, array(',', ')'));
+
+			if($category === null)
+			{
+				$category = ltrim($this->significantSource($from, $argEnd), '\\');
+				continue;
+			}
+
+			$names = array_merge($names, $this->localeNames($from, $argEnd));
+		}
+
+		if($category !== null && preg_match('/^\w+\z/', $category))
+		{
+			$this->locales[$category] = $names;
+		}
+
+		return $close + 1;
+	}
+
+	/**
+	 * @param int $from
+	 * @param int $to exclusive
+	 * @return string the tokens between, without whitespace or comments
+	 */
+	private function significantSource($from, $to)
+	{
+		$text = '';
+
+		for($at = $this->nextSignificant($from, $to); $at !== null; $at = $this->nextSignificant($at + 1, $to))
+		{
+			$text .= $this->text($at);
+		}
+
+		return $text;
+	}
+
+	/**
+	 * @param int $from first token of a setlocale() argument after the category
+	 * @param int $to   exclusive
+	 * @return string[] the names it gives, as one string or as an array of strings
+	 */
+	private function localeNames($from, $to)
+	{
+		$first = $this->nextSignificant($from, $to);
+		$bracket = $this->isId($first, T_ARRAY) ? $this->nextSignificant($first + 1, $to) : $first;
+		$elements = array(array($from, $to));
+
+		if($bracket !== null && ($this->text($bracket) === '[' || $bracket !== $first))
+		{
+			$closer = ($this->text($bracket) === '[') ? ']' : ')';
+			$elements = array();
+
+			for($at = $bracket + 1; ; $at = $end + 1)
+			{
+				$end = $this->endOfExpression($at, array(',', $closer));
+				$elements[] = array($at, $end);
+
+				if($end >= $to || $this->text($end) === $closer)
+				{
+					break;
+				}
+			}
+		}
+
+		$names = array();
+
+		foreach($elements as $range)
+		{
+			try
+			{
+				$value = $this->reduce($range[0], $range[1]);
+			}
+			catch(\RuntimeException $e)
+			{
+				continue;
+			}
+
+			if(is_string($value))
+			{
+				$names[] = $value;
+			}
+		}
+
+		return $names;
 	}
 
 	/**
