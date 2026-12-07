@@ -331,14 +331,12 @@ class SealedToken
 			throw new SealedTokenException(Random::UNAVAILABLE, 0, $e);
 		}
 
-		// nologs, because the first request to reach here on a site that
+		// Without the log, because the first request to reach here on a site that
 		// arrived by neither the installer nor the upgrade routine is usually
 		// an anonymous page view, and e_pref::save() reports a failure through
 		// e107::getLog()->addError(), which registers the MySQL error number
 		// and text with the message handler for display. A visitor must not be
 		// shown that.
-		$logs = $config->getParam('nologs');
-		$config->setParam('nologs', true);
 
 		// e_pref::save() answers 0 for "nothing to write", true for written
 		// and false for both a database error and losing every one of its
@@ -347,9 +345,7 @@ class SealedToken
 		// key the site did not have is a change, so the save happens on its
 		// own, and forcing would write the whole preference blob on a request
 		// that had nothing to save.
-		$result = $config->set(self::PREF_SECRET, $minted)->save(false, false, false);
-
-		$config->setParam('nologs', $logs);
+		$result = $config->set(self::PREF_SECRET, $minted)->saveWithoutLog(false, false, false);
 
 		if($result !== false)
 		{

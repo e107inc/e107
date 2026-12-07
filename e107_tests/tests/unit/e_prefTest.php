@@ -3,6 +3,7 @@
 
 	class e_prefTest extends \Test\Unit
 	{
+		use \Test\AdminLogRows;
 
 		/** @var e_pref */
 		protected $pref;
@@ -587,18 +588,45 @@
 			$this->assertTrue($shown, 'nologs is about the admin log, not the screen');
 		}
 
+		public function testSaveWithoutLogWritesNoAdminLogRowAndTheNextSaveIsLogged()
+		{
+			$id = 'test_pref_save_without_log';
+			$pref = $this->openPref($id);
+
+			$saved = null;
+			$logged = $this->writesAnAdminLogRow(function () use ($pref, &$saved)
+			{
+				$saved = $pref->set('probe', 'unlogged')->saveWithoutLog(false, true, false);
+			});
+
+			$this->assertTrue($saved);
+			$this->assertFalse($logged, 'a save without the log should leave the admin log alone');
+			$this->assertSame('unlogged', $this->readStored($id)['probe']);
+			$this->assertSame(0, $pref->saveWithoutLog(false, false, false), 'nothing to write answers 0, as save() does');
+			$this->assertTrue($this->savingWritesAnAdminLogRow($pref->set('probe', 'logged')),
+				'the save after it should write a row, as before it');
+		}
+
+		public function testSaveWithoutLogLeavesANoLogsItsCallerSetInForce()
+		{
+			$pref = $this->openPref('test_pref_save_without_log_kept')->setParam('nologs', true);
+
+			$pref->set('probe', uniqid('', true))->saveWithoutLog(false, true, false);
+
+			$this->assertFalse($this->savingWritesAnAdminLogRow($pref->set('probe', uniqid('', true))),
+				'a nologs the caller set should still hold after a save without the log');
+		}
+
 		/**
 		 * @param e_pref $pref
 		 * @return bool whether saving $pref, with no messages asked for, wrote an admin log row
 		 */
 		private function savingWritesAnAdminLogRow($pref)
 		{
-			$log = e107::getLog();
-			$before = $log->getLastLog();
-
-			$pref->save(false, true, false);
-
-			return $before !== $log->getLastLog();
+			return $this->writesAnAdminLogRow(function () use ($pref)
+			{
+				$pref->save(false, true, false);
+			});
 		}
 
 		/**

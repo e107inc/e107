@@ -460,6 +460,33 @@ PHP;
 	}
 
 	/**
+	 * A save of the history set later in a request that ran the online count is logged as any other.
+	 */
+	public function testGoOnlineLeavesLaterSavesOfTheHistorySetLogged()
+	{
+		$php = <<<'PHP'
+error_reporting(E_ALL);
+$history = e107::getConfig('history');
+$log = e107::getLog();
+$before = $log->getLastLog();
+$history->set('e107_tests_online_probe', uniqid('', true))->save(false, true, false);
+echo "\n@@SAMPLED=", (int) !defined('e_TRACKING_DISABLED'), "@@";
+echo "\n@@LOGGED=", (int) ($before !== $log->getLastLog()), "@@\n";
+$history->remove('e107_tests_online_probe')->save(false, true, false);
+PHP;
+
+		list($output, $status) = $this->runInBootedCli($php);
+
+		$printed = implode("\n", $output);
+
+		self::assertSame(0, $status, "the child never finished:\n".$printed);
+		self::assertStringContainsString('@@SAMPLED=1@@', $printed,
+			"the child booted with tracking or flood control off, so the online count never ran and this case would pass whatever it did:\n".$printed);
+		self::assertStringContainsString('@@LOGGED=1@@', $printed,
+			"a save of the history set after the online count wrote no admin log row:\n".$printed);
+	}
+
+	/**
 	 * Whether a visitor is a crawler depends on the user agent alone, so a table of many visitors on a few agents asks about each agent once and still flags every row.
 	 */
 	public function testGoOnlineClassifiesEachDistinctUserAgentOnce()
