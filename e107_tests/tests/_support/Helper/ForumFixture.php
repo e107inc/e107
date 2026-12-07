@@ -730,6 +730,8 @@ class ForumFixture extends AppFixture
 <?php
 // Fixture for the forum Cests. Written per suite, removed in _after().
 $_E107['allow_guest'] = true;
+$_E107['no_maintenance'] = true;
+$_E107['no_forceuserupdate'] = true;
 define('e_SSL_DISABLE', true);
 require_once(__DIR__.'/class2.php');
 {{E107_TEST_PROBE_GUARD}}
