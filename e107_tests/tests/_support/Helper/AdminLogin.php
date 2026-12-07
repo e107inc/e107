@@ -26,6 +26,7 @@ class AdminLogin extends AppFixture
 	const ADMIN_PASS = 'x107';
 	const LOGIN_PATH = '/e107_admin/admin.php';
 	const CORE_UPDATE_PATH = '/e107_admin/e107_update.php';
+	const CACHE_PATH = '/e107_admin/cache.php';
 	/** An admin page whose form carries the session's token. */
 	const TOKEN_FORM_PATH = '/e107_admin/db.php?mode=importForm';
 	// The dashboard greets "<DisplayName>'s Control Panel"; match the suffix so
@@ -185,6 +186,26 @@ class AdminLogin extends AppFixture
 		$token = $this->grabFreshAdminToken(self::TOKEN_FORM_PATH);
 
 		$this->browser()->amOnPage(self::CORE_UPDATE_PATH.'?e-token='.$token);
+	}
+
+	/**
+	 * Post one of Admin > Tools > Cache's choices as the signed-in administrator; a choice that empties the system cache declares e107.org, because the page that did it then asks for the core release ({@see e107::coreUpdateAvailable()}).
+	 *
+	 * @param string $option a value of the page's option_clear_cache select
+	 * @return void
+	 */
+	public function emptyCache($option)
+	{
+		if (in_array($option, array('empty_all', 'empty_syscache'), true))
+		{
+			$this->getModule('\Helper\Outbound')->expectOutboundRequest('e107.org');
+		}
+
+		$this->getModule('\Helper\Acceptance')->sendPostRequest(self::CACHE_PATH, array(
+			'option_clear_cache'  => $option,
+			'trigger_empty_cache' => 1,
+			'e-token'             => $this->grabFreshAdminToken(self::CACHE_PATH),
+		));
 	}
 
 	/**

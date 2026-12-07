@@ -73,6 +73,11 @@ if (isset($_POST['trigger_empty_cache']))
 			e107::getCache()->clearAll('image');
 			e107::getLog()->flushMessages(CACLAN_25);
 		break;
+
+		case 'empty_sourcecache':
+			e107::getCache()->clearAll('source');
+			e107::getLog()->flushMessages(CACLAN_EMPTY_SOURCE);
+		break;
 		
 		// used in standard page output and internal JS includes
 		case 'empty_browsercache':
@@ -95,6 +100,7 @@ if (isset($_POST['trigger_empty_cache']))
 			e107::getCache()->clearAll('browser');
 			e107::getCache()->clearAll('js');
 			e107::getCache()->clearAll('css');
+			e107::getCache()->clearAll('source');
 			eRouter::clearCache();
 			e107::getLog()->flushMessages(CACLAN_26);
 			$triggerName = 'default';
@@ -205,6 +211,7 @@ $text = "
 					'empty_jscss' => CACLAN_30,
 					'empty_dbcache' => CACLAN_24,
 					'empty_imgcache' => CACLAN_25,
+					'empty_sourcecache' => CACLAN_EMPTY_SOURCE,
 					'empty_browsercache' => CACLAN_27,
 				))."
 				".$frm->admin_button('trigger_empty_cache', LAN_DELETE, 'delete')."
