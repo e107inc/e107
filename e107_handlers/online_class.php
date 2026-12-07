@@ -392,14 +392,13 @@ class e_online
 				}
 				//update most ever online
 				$olCountPrefs = e107::getConfig('history');			// Get historic counts of members on line
-				$olCountPrefs->setParam('nologs', true);
 
 				if ($total_online > ($olCountPrefs->get('most_members_online') + $olCountPrefs->get('most_guests_online')))
 				{
 					$olCountPrefs->set('most_members_online', $members_online);
 					$olCountPrefs->set('most_guests_online', $guests_online);
 					$olCountPrefs->set('most_online_datestamp', time());
-					$olCountPrefs->save(false, true, false);
+					$olCountPrefs->saveWithoutLog(false, true, false);
 				}
 			}
 
