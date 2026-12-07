@@ -31,8 +31,6 @@ class e_jsmanager
 	 */
 	protected $_cache_list = array();
 
-	protected $_js_defer = false;
-
 	protected $_core_prefs = array();
 
 	/**
@@ -197,7 +195,6 @@ class e_jsmanager
 	 */
 	protected function __construct()
 	{
-		$this->_js_defer = (bool) deftrue('e_JS_DEFER'); // Experimental 2.4
 	}
 
 	/**
@@ -1270,21 +1267,12 @@ class e_jsmanager
 		switch($mod)
 		{
 			case 'settings':
-
-
-				if($this->_js_defer && !$this->isInAdmin())
-				{
-					echo "<script src='".e_WEB_ABS."js/core/settings.jquery.php' defer></script>\n";
-				}
-				else
-				{
-					$tp = e107::getParser();
-					$json = $tp->toJSON($this->_e_js_settings);
-					echo "<script>\n";
-					echo "var e107 = e107 || {'settings': {}, 'behaviors': {}};\n";
-					echo "jQuery.extend(e107.settings, " . $json . ");\n";
-					echo "</script>\n";
-				}
+				$tp = e107::getParser();
+				$json = $tp->toJSON($this->_e_js_settings);
+				echo "<script>\n";
+				echo "var e107 = e107 || {'settings': {}, 'behaviors': {}};\n";
+				echo "jQuery.extend(e107.settings, " . $json . ");\n";
+				echo "</script>\n";
 			break;
 
 			case 'framework': // CDN frameworks - rendered before consolidation script (if enabled)
@@ -1521,8 +1509,7 @@ class e_jsmanager
 					
 					$path = $tp->replaceConstants($path, 'abs').'?external=1'; // &amp;'.$this->getCacheId();
 					$path = $this->url($path);
-					$defer = ($this->_js_defer && !$this->isInAdmin()) ? ' defer' : '';
-					echo $pre.'<script src="'.$this->urlAttribute($path).'"'.$defer.'></script>'.$post;
+					echo $pre.'<script src="'.$this->urlAttribute($path).'"></script>'.$post;
 					echo "\n";
 					continue;
 				}
@@ -1616,8 +1603,7 @@ class e_jsmanager
 						$path = $this->url($path);
 					}
 
-					$defer = ($this->_js_defer && !$this->isInAdmin() && strpos($inline,'defer')===false) ? ' defer' : '';
-					echo $pre.'<script src="'.$this->urlAttribute($path).'"'.$inline.$defer.'></script>'.$post;
+					echo $pre.'<script src="'.$this->urlAttribute($path).'"'.$inline.'></script>'.$post;
 					echo "\n";
 					continue;
 				}
@@ -1787,8 +1773,7 @@ class e_jsmanager
 
 			if($type == 'js')
 			{
-				$deferCache = ($this->_js_defer && !$this->isInAdmin()) ? 'defer' : '';
-				echo "<script src='".$this->urlAttribute($this->url(e_WEB_ABS."cache/".$fileName,'js',false))."' $deferCache></script>\n\n";
+				echo "<script src='".$this->urlAttribute($this->url(e_WEB_ABS."cache/".$fileName,'js',false))."'></script>\n\n";
 			}
 			else
 			{
@@ -2008,9 +1993,7 @@ class e_jsmanager
 				}
 				echo '<script>';
 				echo "\n//<![CDATA[\n";
-				echo ($this->_js_defer && !$this->isInAdmin()) ? "window.onload = function(){\n" : '';
 				echo implode("\n\n", $content_array);
-				echo ($this->_js_defer && !$this->isInAdmin()) ? "};\n" : '';
 				echo "\n//]]>\n";
 				echo '</script>';
 				echo "\n";

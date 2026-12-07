@@ -182,6 +182,39 @@ class e_jsmanagerTest extends \Test\Unit
 		);
 	}
 
+	public function testASiteThatStillDefinesJsDeferGetsOrdinaryScripts()
+	{
+		$php = "echo defined('e_JS_DEFER') ? 'e_JS_DEFER is defined' : '', \"\\n\"; "
+			."\$js = e107::getJs(); "
+			."\$cache = new ReflectionProperty('e_jsmanager', '_cache_enabled'); "
+			."\$cache->setAccessible(true); "
+			."\$cache->setValue(\$js, true); "
+			."\$js->footerFile('{e_PLUGIN}forum/js/forum.js', 5); "
+			."\$js->footerFile('https://cdn.example.test/plain.js', 5); "
+			."\$js->footerInline('var e107help = 1;', 5); "
+			."echo \$js->renderJs('settings', null, true, true); "
+			."echo \$js->renderJs('footer', 5, true, true); "
+			."\$js->renderFile(array('{e_PLUGIN}tinymce4/wysiwyg.php'), true); "
+			."\$js->renderCached('js'); "
+			."echo \$js->renderJs('footer_inline', 5, true, true); ";
+
+		$page = $this->outputOfBootedCli($php, '', array('e_JS_DEFER' => true));
+
+		if(preg_match("#/cache/([0-9a-f]{32}\.js)#", $page, $combined))
+		{
+			\Helper\AppFileRegistry::didWrite(e107::getFolder('web').'cache/'.$combined[1]);
+		}
+
+		self::assertStringContainsString('e_JS_DEFER is defined', $page, 'precondition: the site defines the constant');
+		self::assertStringContainsString('jQuery.extend(e107.settings, ', $page);
+		self::assertStringNotContainsString('settings.jquery.php', $page);
+		self::assertStringContainsString('<script src="https://cdn.example.test/plain.js"></script>', $page);
+		self::assertMatchesRegularExpression('#<script src="[^"]*/tinymce4/wysiwyg\.php[^"]*"></script>#', $page);
+		self::assertMatchesRegularExpression("#<script src='[^']*/cache/[0-9a-f]{32}\.js[^']*'></script>#", $page);
+		self::assertStringContainsString('var e107help = 1;', $page);
+		self::assertStringNotContainsString('window.onload', $page);
+	}
+
 	public function testAddLink()
 	{
 		$tests = array(
