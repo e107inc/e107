@@ -197,6 +197,20 @@ class SourceDerivedTest extends \Test\Unit
 		self::assertCount(0, glob($this->dir.'cache/*'));
 	}
 
+	public function testTheFolderIsMadeOnTheFirstWrite()
+	{
+		$this->writeSource('alpha', time() - 10);
+		self::assertSame('ALPHA', $this->store('cache/source/')->get($this->source, array($this, 'derive')));
+		self::assertCount(1, glob($this->dir.'cache/source/unit_*.php'), 'a site with no folder for these entries yet gets one');
+	}
+
+	public function testNoFolderIsMadeWhereItsParentIsMissing()
+	{
+		$this->writeSource('alpha', time() - 10);
+		self::assertSame('ALPHA', $this->store('missing/source/')->get($this->source, array($this, 'derive')));
+		self::assertFalse(is_dir($this->dir.'missing'), 'the store makes its own folder only inside one that is already there');
+	}
+
 	/**
 	 * @param string $source
 	 * @return string
@@ -209,11 +223,12 @@ class SourceDerivedTest extends \Test\Unit
 	}
 
 	/**
+	 * @param string $folder under the scratch folder, trailing slash included
 	 * @return SourceDerived
 	 */
-	private function store()
+	private function store($folder = 'cache/')
 	{
-		return new SourceDerived('unit', $this->dir.'cache/', array('e107', 'writeFileAtomic'));
+		return new SourceDerived('unit', $this->dir.$folder, array('e107', 'writeFileAtomic'));
 	}
 
 	/**

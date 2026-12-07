@@ -32,4 +32,5 @@ return [
     'CACLAN_28' => "JS/CSS Cache",
     'CACLAN_29' => "Consolidate and cache javascript files and cascading stylesheet files.",
     'CACLAN_30' => "Empty JS/CSS Cache",
+    'CACLAN_EMPTY_SOURCE' => "Empty Source Code Cache",
 ];
