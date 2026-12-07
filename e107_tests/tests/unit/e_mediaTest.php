@@ -254,6 +254,24 @@
 			$this->assertSame('news', $this->importedCategory('media-marker-test.jpg', $this->jpeg(), array('news^')));
 		}
 
+		public function testImportFileNamesADuplicateAfterTheCleanedName()
+		{
+			$name = "media-dupe' test.jpg";
+			$urls = array();
+
+			try
+			{
+				$urls[] = $this->importFileStaged($name, $this->jpeg(), array('news'));
+				$urls[] = $this->importFileStaged($name, $this->jpeg(), array('news'));
+
+				$this->assertSame(array('media-dupe--test.jpg', 'media-dupe--test_.jpg'), array_map('basename', $urls));
+			}
+			finally
+			{
+				self::removeImports($name, $urls);
+			}
+		}
+
 		/**
 		 * @return string what a staged JPEG holds
 		 */
@@ -270,28 +288,50 @@
 		 */
 		private function importedCategory($name, $content, array $arguments)
 		{
-			file_put_contents(e_IMPORT.$name, $content);
 			$url = false;
 
 			try
 			{
-				$url = call_user_func_array(array($this->md, 'importFile'), array_merge(array($name), $arguments));
-				$this->assertNotFalse($url, 'the import failed');
+				$url = $this->importFileStaged($name, $content, $arguments);
 
 				return e107::getDb()->createQueryBuilder()->select('media_category')->from('core_media')->where('media_url', $url)->fetchOne();
 			}
 			finally
 			{
-				$paths = array(e_IMPORT.$name);
-
-				if($url)
-				{
-					e107::getDb()->createQueryBuilder()->delete('core_media')->where('media_url', $url)->execute();
-					$paths[] = e107::getParser()->replaceConstants($url);
-				}
-
-				self::removeFiles($paths);
+				self::removeImports($name, array($url));
 			}
+		}
+
+		/**
+		 * @param string $name the name the file is staged under in e_IMPORT
+		 * @param string $content what the staged file holds
+		 * @param array $arguments what importFile() is given after the name, the category first
+		 * @return string the media_url the import was stored under
+		 */
+		private function importFileStaged($name, $content, array $arguments)
+		{
+			file_put_contents(e_IMPORT.$name, $content);
+			$url = call_user_func_array(array($this->md, 'importFile'), array_merge(array($name), $arguments));
+			$this->assertNotFalse($url, 'the import failed');
+
+			return $url;
+		}
+
+		/**
+		 * @param string $name the name imports were staged under in e_IMPORT
+		 * @param array $urls the media_url of each import made from it, or false for one that failed
+		 */
+		private static function removeImports($name, array $urls)
+		{
+			$paths = array(e_IMPORT.$name);
+
+			foreach(array_filter($urls) as $url)
+			{
+				e107::getDb()->createQueryBuilder()->delete('core_media')->where('media_url', $url)->execute();
+				$paths[] = e107::getParser()->replaceConstants($url);
+			}
+
+			self::removeFiles($paths);
 		}
 
 		public function testImportIconsLeavesOutAnImageWhoseNameEndsInASizeItIsNot()
