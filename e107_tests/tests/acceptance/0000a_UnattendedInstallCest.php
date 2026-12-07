@@ -92,6 +92,18 @@ class UnattendedInstallCest
 		$this->assertInstallSucceeded($I);
 	}
 
+	public function unattendedInstallUsesEnglishForALanguageItDoesNotOffer(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 unattended in English when asked for a language the installer does not offer");
+
+		$I->haveE107ArrayConfig();
+		$I->visitUnattendedInstall(['language' => '../e107_languages/English']);
+		$this->assertInstallSucceeded($I);
+
+		$prefs = $I->getDbModule()->grabFromDatabase(self::MYSQL_PREFIX.'core', 'e107_value', ['e107_name' => 'SitePrefs']);
+		$I->assertStringContainsString("'sitelanguage' => 'English'", $prefs);
+	}
+
 	public function unattendedInstallWithoutAPrivacyTierStoresFunctional(AcceptanceTester $I)
 	{
 		$I->wantTo("Install e107 unattended without naming a privacy tier and see Functional stored");
