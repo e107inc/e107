@@ -267,7 +267,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 				$placeholder = "placeholder='Max. ".$length." chars.'"; // TODO LAN
 			}
 
-			return "<textarea class='tbox form-control' ".$placeholder." name='pm_message' cols='60' rows='10' ".$maxlength." onselect='storeCaret(this);' onclick='storeCaret(this);' onkeyup='storeCaret(this);'>{$value}</textarea>";
+			return "<textarea class='tbox form-control' ".$placeholder." name='pm_message' cols='60' rows='10' ".$maxlength." onselect='storeCaret(this);' onclick='storeCaret(this);' onkeyup='storeCaret(this);'>".e107::getForm()->asTextareaContent($value)."</textarea>";
 		}
 
 

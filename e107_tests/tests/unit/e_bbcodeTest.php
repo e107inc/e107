@@ -13,6 +13,7 @@
 	{
 		use \Test\HideGlobals;
 		use \Test\HtmlAttributes;
+		use \Test\TextareaContent;
 
 		/** @var e_bbcode */
 		protected $bb;
@@ -33,6 +34,12 @@
 
 		}
 
+		public function testTextareaContentCannotEndTheBox()
+		{
+			$result = $this->bb->parseBBCodes('[textarea][textarea]a[/textarea]b[/textarea]', true);
+
+			self::assertTheBoxEndsOnce($result, 'a&lt;/textarea>b</textarea>');
+		}
 
 		public function testIsRegistered()
 		{

@@ -2522,8 +2522,19 @@ class e_form
 				'name' => $name,
 				'rows' => $rows,
 				'cols' => $cols,
-			]) . $this->get_attributes($options, $name) . ">{$value}</textarea>" .
+			]) . $this->get_attributes($options, $name) . ">{$this->asTextareaContent($value)}</textarea>" .
 			($counter !== false ? $this->hidden('__' . $name . 'autoheight_opt', $counter) : '');
+	}
+
+	/**
+	 * Content for a text area, written so that it cannot end the box.
+	 *
+	 * @param string|int|float|bool|null|\Stringable $value text-area content; the browser decodes any character references in it
+	 * @return string $value as text, with the "<" of each "</textarea", in any letter case, written "&lt;"
+	 */
+	public function asTextareaContent($value)
+	{
+		return preg_replace('#</(?=textarea)#i', '&lt;/', (string) $value);
 	}
 
 	/**
@@ -8910,7 +8921,7 @@ class form
 		$tooltip = ($form_tooltip ? " title='".$form_tooltip."'" : '');
 		$wrap = ($form_wrap ? " wrap='".$form_wrap."'" : '');
 		$style = ($form_style ? " style='".$form_style."'" : '');
-		return "\n<textarea class='tbox form-control' cols='".$form_columns."' rows='".$form_rows."' ".$name.$form_js.$style.$wrap.$readonly.$tooltip. '>' .$form_value. '</textarea>';
+		return "\n<textarea class='tbox form-control' cols='".$form_columns."' rows='".$form_rows."' ".$name.$form_js.$style.$wrap.$readonly.$tooltip. '>' .e107::getForm()->asTextareaContent($form_value). '</textarea>';
 	}
 
 	/**

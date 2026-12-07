@@ -29,4 +29,4 @@ foreach($tmp as $key => $p)
 
   $tastr .= e107::getParser()->toAttribute($key)." = '".e107::getParser()->toAttribute($p)."' ";
 }
-return "<textarea class='{$class}' $tastr>$code_text</textarea>";
+return "<textarea class='{$class}' $tastr>".e107::getForm()->asTextareaContent($code_text)."</textarea>";
