@@ -115,19 +115,20 @@ class LoginDestinationAuthzCest
 	 * the destination exists. A member who signs in there must not be sent back to
 	 * it either.
 	 */
-	public function doesNotSendAMemberBackToAnUngatedAdminEntryPoint(AcceptanceTester $I)
+	public function sendsAMemberWhoSignsInOnTheAdminFormToTheFrontPage(AcceptanceTester $I)
 	{
-		$I->wantTo('Not return a member to an admin page that renders the login form in place');
+		$I->wantTo('Send a member who signs in on the admin login form to the front page, signed in');
 
 		$I->amOnPage('/e107_admin/credits.php');
 		$I->seeElement('input', array('name' => 'authname'));
 		$I->seeElement('input', array('name' => '__logindest'));
 
-		$I->fillField('authname', self::MEMBER);
-		$I->fillField('authpass', self::MEMBER_PASS);
-		$I->click('authsubmit');
+		$I->stopFollowingRedirects();
+		$I->submitAdminLoginForm(self::MEMBER, self::MEMBER_PASS);
 
-		$I->dontSeeInCurrentUrl('/e107_admin/credits.php');
+		$I->seeRedirectToTheHomePage();
+		$I->startFollowingRedirects();
+		$I->seeSignedInAs(self::MEMBER);
 	}
 
 	/**
