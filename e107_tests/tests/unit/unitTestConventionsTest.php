@@ -30,6 +30,9 @@
 			'TestCase',
 		);
 
+		/** @var array the functions that start a process */
+		private static $launchers = array('exec', 'shell_exec', 'system', 'passthru', 'proc_open', 'popen');
+
 		public function testTheSharedBaseClassCarriesTheCompatibilityBridge()
 		{
 			$this->assertTrue(
@@ -166,6 +169,161 @@
 		}
 
 		/**
+		 * A child that boots e107 is started by {@see \Test\Unit::runInBootedCli()} or {@see \Test\Unit::runInCli()}, which bound it with a timeout; this catches a test file that starts a process and names class2.php itself.
+		 */
+		public function testNoUnitTestBootsE107InAChildByHand()
+		{
+			$offenders = array();
+
+			foreach (\Test\Tree::phpFiles('tests/unit') as $file)
+			{
+				if ($this->startsAChildOfItsOwn(file_get_contents($file)))
+				{
+					$offenders[] = \Test\Tree::relativePath($file);
+				}
+			}
+
+			$this->assertSame(
+				array(),
+				$offenders,
+				"These unit tests start a process and name class2.php.\n"
+				. "Boot the child with \\Test\\Unit::runInBootedCli() instead, or with runInCli()\n"
+				. "and a boot string of its own when it needs its own environment. Both run it\n"
+				. "under timeout, so a child that wedges fails its own test rather than stalling\n"
+				. "every test behind it. A test whose process is not that bootstrap says why in\n"
+				. "a docblock, on one line: @ownSubprocess and the reason."
+			);
+		}
+
+		/**
+		 * @dataProvider childSources
+		 * @param string $source
+		 * @param bool $flagged
+		 */
+		public function testTheBootCheckReadsCodeAndTheReasonGiven($source, $flagged)
+		{
+			$this->assertSame($flagged, $this->startsAChildOfItsOwn($source));
+		}
+
+		public function childSources()
+		{
+			$spliced = <<<'PHP'
+<?php
+$code = "\$_E107 = array('cli' => true); ";
+$code .= "require_once('" . addslashes(APP_PATH . '/class2.php') . "'); ";
+exec(sprintf('php -r %s 2>&1', escapeshellarg($code)), $output, $status);
+PHP;
+
+			$namedElsewhere = <<<'PHP'
+<?php
+$class2Path = $root . '/class2.php';
+$php = "require_once ('" . addslashes($class2Path) . "'); ";
+\shell_exec('php -r ' . escapeshellarg($php));
+PHP;
+
+			$interpolated = <<<'PHP'
+<?php
+$code = <<<CODE
+require_once('{$root}/class2.php');
+echo e_VERSION;
+CODE;
+$child = proc_open(array(PHP_BINARY, '-r', $code), $descriptors, $pipes);
+PHP;
+
+			$wholeInOneString = <<<'PHP'
+<?php
+exec('cd ' . escapeshellarg(APP_PATH) . ' && php -r ' . escapeshellarg("require_once 'class2.php'; echo e_VERSION;"));
+PHP;
+
+			$backticks = <<<'PHP'
+<?php
+$version = `php -r "require_once('{$root}/class2.php'); echo e_VERSION;"`;
+PHP;
+
+			$noReason = <<<'PHP'
+<?php
+/**
+ * @ownSubprocess
+ */
+class probeTest
+{
+	public function testBoot()
+	{
+		passthru('php -r ' . escapeshellarg("require_once('" . APP_PATH . "/class2.php');"));
+	}
+}
+PHP;
+
+			$noReasonOnOneLine = <<<'PHP'
+<?php
+/** @ownSubprocess */
+class probeTest
+{
+	public function testBoot()
+	{
+		passthru('php -r ' . escapeshellarg("require_once('" . APP_PATH . "/class2.php');"));
+	}
+}
+PHP;
+
+			$sharedBase = <<<'PHP'
+<?php
+$this->runInCli("require_once('" . APP_PATH . "/class2.php');", '', array('HTTP_HOST' => 'mta.example.com'));
+PHP;
+
+			$aMethodNamedExec = <<<'PHP'
+<?php
+$code = "require_once('" . APP_PATH . "/class2.php'); ";
+$pdo->exec($code);
+PHP;
+
+			$noClass2 = <<<'PHP'
+<?php
+exec('php -r ' . escapeshellarg('include ' . var_export($target, true) . ';'), $output, $status);
+PHP;
+
+			$noProcess = <<<'PHP'
+<?php
+$this->assertStringContainsString("require_once('../../class2.php');", $page);
+PHP;
+
+			$class2InAComment = <<<'PHP'
+<?php
+// The page it lints requires class2.php.
+exec('php -l ' . escapeshellarg($file), $output, $status);
+PHP;
+
+			$reasonGiven = <<<'PHP'
+<?php
+/** @ownSubprocess lints the generated page with php -l; class2.php is text the page is asserted to hold */
+class generatorTest
+{
+	public function testLint()
+	{
+		$this->assertStringContainsString("require_once('../../class2.php');", $page);
+		exec('php -l ' . escapeshellarg($file), $output, $status);
+	}
+}
+PHP;
+
+			return array(
+				'class2.php spliced into a require for php -r' => array($spliced, true),
+				'the path built in a statement of its own' => array($namedElsewhere, true),
+				'the path interpolated into a heredoc' => array($interpolated, true),
+				'a whole require in one string' => array($wholeInOneString, true),
+				'a child run through backticks' => array($backticks, true),
+				'the tag without a reason' => array($noReason, true),
+				'the one-line tag without a reason' => array($noReasonOnOneLine, true),
+				'a boot string handed to the shared base' => array($sharedBase, false),
+				'a method that shares a launcher name' => array($aMethodNamedExec, false),
+				'a child that names no class2.php' => array($noClass2, false),
+				'class2.php with no process' => array($noProcess, false),
+				'class2.php named only in a comment' => array($class2InAComment, false),
+				'the tag with its reason' => array($reasonGiven, false),
+			);
+		}
+
+		/**
 		 * A test that writes the process-wide parser gets every setting back as it was found, in the type it was found in.
 		 */
 		public function testTheParserStateHelperPutsBackWhatItFound()
@@ -246,5 +404,34 @@
 			}
 
 			return null;
+		}
+
+		/**
+		 * Whether $source starts a process and names class2.php in a string without a docblock that gives the reason, as `@ownSubprocess <reason>` on one line.
+		 *
+		 * @param string $source
+		 * @return bool
+		 */
+		private function startsAChildOfItsOwn($source)
+		{
+			$tokens = token_get_all($source);
+			$launches = false;
+			$namesClass2 = false;
+
+			foreach ($tokens as $i => $token)
+			{
+				$id = \Test\Tokens::id($token);
+
+				if ($id === T_DOC_COMMENT && preg_match('/(?:^|\*)[ \t]*@ownSubprocess[ \t]+(?!\*+\/)\S/m', $token[1]))
+				{
+					return false;
+				}
+
+				$launches = $launches || $id === '`' || in_array(\Test\Tokens::calledFunction($tokens, $i), self::$launchers, true);
+				$namesClass2 = $namesClass2 || (in_array($id, array(T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE), true)
+					&& strpos($token[1], 'class2.php') !== false);
+			}
+
+			return $launches && $namesClass2;
 		}
 	}

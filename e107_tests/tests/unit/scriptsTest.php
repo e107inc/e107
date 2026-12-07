@@ -25,6 +25,7 @@
 	 * Deprecations are excluded. They are a backlog of their own and would
 	 * bury the breakage this is looking for.
 	 *
+	 * @ownSubprocess runs each core script as an entry point in its own right, bounded by a timeout of its own, so there is no boot to share
 	 * @see \Test\Unit for why the base class is not \Codeception\Test\Unit
 	 */
 	class scriptsTest extends \Test\Unit

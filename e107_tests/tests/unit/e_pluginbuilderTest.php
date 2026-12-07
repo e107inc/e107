@@ -2,6 +2,9 @@
 
 use e107\Reflection\ReflectionMethod;
 
+/**
+ * @ownSubprocess lints generated plugin code with php -l; class2.php is text the generated admin page is asserted to hold
+ */
 class e_pluginbuilderTest extends \Test\Unit
 {
 
