@@ -32,6 +32,9 @@ class e_url
 
 	private $_legacyAliases = array();
 
+	/** @var array[]|null what {@see e_url::matches()} found, null until it has looked */
+	private $_matches = null;
+
 
 	/**
 	 * e_url constructor.
@@ -126,36 +129,102 @@ class e_url
 
 
 	/**
+	 * The e_url.php route this request takes, found without acting on it; {@see e_url::run()} acts on the same match.
+	 *
+	 * @return array|null the route's plugin ('plug'), key ('key'), config entry with its regex resolved for the alias ('config'), 'file' and the 'query' the page reads as e_QUERY, or null when no route sets the page
+	 */
+	public function matchRoute()
+	{
+		$matches = $this->matches();
+		$last = empty($matches) ? null : end($matches);
+
+		return ($last !== null && $last['exists']) ? array_intersect_key($last, array_flip(array('plug', 'key', 'config', 'file', 'query'))) : null;
+	}
+
+	/**
 	 * Matches the request against the e_url routes, and if no route matches, its path alone, with the query string still handed to the page.
 	 *
 	 * @return bool whether a route matched and set the page {@see e_url::getInclude()} returns
 	 */
 	public function run()
 	{
-		list($path, $query) = array_pad(explode('?', (string) $this->_request, 2), 2, null);
-
 		if(empty($this->_request)) // likely 'index.php' ie. the home page.
 		{
-			$this->_request = e107::getFrontPage();
 			e107::canonical('_SITEURL_');
 		}
 
-		$routed = $this->routeRequest($this->_request);
-
-		if($routed === false && $query !== null && $path !== '')
+		foreach($this->matches() as $match)
 		{
-			$routed = $this->routeRequest($path, $query);
+			foreach($match['get'] as $gk=>$gv)
+			{
+				$_GET[$gk] = $gv;
+			}
+
+			e107::getDebug()->log('e_URL in <b>'.$match['plug'].'</b> with key: <b>'.$match['key'].'</b> matched <b>'.$match['config']['regex'].'</b> and included: <b>'.$match['file'].'</b> with $_GET: '.print_a($_GET,true),1);
+
+			if($match['exists'])
+			{
+				define('e_CURRENT_PLUGIN', $match['plug']);
+				define('e_QUERY', $match['query']); // do not add to e107_class.php
+				define('e_URL_LEGACY', $match['redirect']);
+				if(!defined('e_PAGE'))
+				{
+					define('e_PAGE', basename($match['file']));
+				}
+
+				if(!e107::route()) // subject to removal at any time.
+				{
+					e107::route($match['plug'].'/'.$match['key']);
+				}
+
+				$this->_include = $match['file'];
+				return true;
+			}
+
+			if(getperms('0'))
+			{
+
+				echo "<div class='alert alert-warning'>";
+				echo "<h3>SEF Debug Info</h3>";
+				echo "File missing: ".$match['file'];
+				echo "<br />Matched key: <b>".$match['key']."</b>";
+				print_a($match['config']);
+				echo "</div>";
+
+			}
 		}
 
-		return $routed === true;
+		return false;
+	}
+
+	/**
+	 * @return array[] in order, each route the request matched, up to the first whose page exists, from the path alone when no route matched the whole request
+	 */
+	private function matches()
+	{
+		if($this->_matches !== null)
+		{
+			return $this->_matches;
+		}
+
+		list($path, $query) = array_pad(explode('?', (string) $this->_request, 2), 2, null);
+
+		$matches = $this->matchesFor(empty($this->_request) ? e107::getFrontPage() : $this->_request);
+
+		if($matches === false && $query !== null && $path !== '')
+		{
+			$matches = $this->matchesFor($path, $query);
+		}
+
+		return $this->_matches = ($matches === false) ? array() : $matches;
 	}
 
 	/**
 	 * @param string $request
 	 * @param string $asked the query string the request carried, when $request is its path alone
-	 * @return bool|null true once a route has set the page, null when a route matched but set none, false when none matched
+	 * @return array[]|false each route that matched $request and passed the token guard, in order, up to the first whose page exists; false when none matched
 	 */
-	private function routeRequest($request, $asked = '')
+	private function matchesFor($request, $asked = '')
 	{
 		$pref = e107::getPref();
 
@@ -165,6 +234,7 @@ class e_url
 		}
 
 		$matched = false;
+		$matches = array();
 		$replaceAlias = array('{alias}\/?','{alias}/?','{alias}\/','{alias}/',);
 
 		foreach($this->_config as $plug=>$cfg)
@@ -232,60 +302,19 @@ class e_url
 						continue;
 					}
 
-					foreach($get as $gk=>$gv)
+					$exists = file_exists($file);
+					$matches[] = array('plug' => $plug, 'key' => $k, 'config' => $v, 'file' => $file, 'query' => $pageQuery, 'get' => $get, 'redirect' => $redirect, 'exists' => $exists);
+
+					if($exists)
 					{
-						$_GET[$gk] = $gv;
+						return $matches;
 					}
-
-					e107::getDebug()->log('e_URL in <b>'.$plug.'</b> with key: <b>'.$k.'</b> matched <b>'.$v['regex'].'</b> and included: <b>'.$file.'</b> with $_GET: '.print_a($_GET,true),1);
-
-					if(file_exists($file))
-					{
-						define('e_CURRENT_PLUGIN', $plug);
-						define('e_QUERY', $pageQuery); // do not add to e107_class.php
-						define('e_URL_LEGACY', $redirect);
-						if(!defined('e_PAGE'))
-						{
-							define('e_PAGE', basename($file));
-						}
-
-						if(!e107::route()) // subject to removal at any time.
-						{
-							e107::route($plug.'/'.$k);
-						}
-
-						$fpUrl = str_replace(SITEURL, '', rtrim(e_REQUEST_URL, '?/'));
-						$fpPref = e107::getFrontpage();
-
-						if($fpUrl === $fpPref)
-						{
-
-						}
-						unset($fpUrl, $fpPref);
-
-
-						$this->_include= $file;
-						return true;
-					//	exit;
-					}
-					elseif(getperms('0'))
-					{
-
-						echo "<div class='alert alert-warning'>";
-						echo "<h3>SEF Debug Info</h3>";
-						echo "File missing: ".$file;
-						echo "<br />Matched key: <b>".$k."</b>";
-						print_a($v);
-						echo "</div>";
-
-					}
-
 				}
 			}
 
 		}
 
-		return $matched ? null : false;
+		return $matched ? $matches : false;
 	}
 
 
