@@ -209,6 +209,52 @@ class PhraseFileTest extends \Test\Unit
 		}
 	}
 
+	public function testAConstDeclarationDefinesAsDefineWould()
+	{
+		$read = $this->read(
+			"const LAN_ONE = 'One';\n".
+			"const LAN_TWO = 'Two', LAN_THREE = 'Th'.'ree', LAN_PATH = e_ADMIN.'x';\n".
+			"define('LAN_ONE', 'Again');\n".
+			"class C { const LAN_CLASS = 'c'; }\n".
+			"use const Foo\\LAN_IMPORTED;\n".
+			"if(\$x) { return; }\n".
+			"const LAN_LATE = 'late';"
+		);
+
+		self::assertSame(array(
+			'LAN_ONE'   => 'One',
+			'LAN_TWO'   => 'Two',
+			'LAN_THREE' => 'Three',
+			'LAN_PATH'  => array(array('e_ADMIN'), 'x'),
+			'LAN_LATE'  => 'late',
+		), $read['phrases']);
+		self::assertSame(array('LAN_ONE' => 'd', 'LAN_TWO' => 'd', 'LAN_THREE' => 'd', 'LAN_PATH' => 'd', 'LAN_LATE' => 'c'), $read['how']);
+	}
+
+	public function testAConstInANamedNamespaceDeclaresNoGlobalPhrase()
+	{
+		self::assertSame(array('LAN_DEFINED' => 'd'), $this->phrases("namespace Foo;\nconst LAN_INSIDE = 'i';\ndefine('LAN_DEFINED', 'd');"));
+		self::assertSame(array('LAN_DEFINED' => 'd'), $this->phrases("namespace Foo\\Bar { const LAN_INSIDE = 'i'; define('LAN_DEFINED', 'd'); }"));
+		self::assertSame(array('LAN_GLOBAL' => 'g'), $this->phrases("namespace Foo { const LAN_INSIDE = 'i'; }\nnamespace { const LAN_GLOBAL = 'g'; }"));
+	}
+
+	public function testAConstThatDeclaresNoPhraseLeavesTheRestAsTheyWere()
+	{
+		$read = $this->read(
+			"use Foo\\{Bar, const LAN_GROUPED};\n".
+			"define('LAN_D', 'd');\n".
+			"return ['LAN_R' => 'r'];"
+		);
+
+		self::assertSame(array('LAN_D' => 'd', 'LAN_R' => 'r'), $read['phrases']);
+		self::assertSame(array('LAN_D' => 'd', 'LAN_R' => 'a'), $read['how']);
+
+		if(defined('T_ENUM'))
+		{
+			self::assertSame(array('LAN_AFTER' => 'a'), $this->phrases("enum E { const LAN_ENUM = 'e'; case A; }\ndefine('LAN_AFTER', 'a');"));
+		}
+	}
+
 	public function testAConstantStaysAPartAndTheLiteralsStayThemselves()
 	{
 		$phrases = $this->phrases(

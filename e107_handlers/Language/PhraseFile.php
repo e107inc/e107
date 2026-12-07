@@ -71,6 +71,7 @@ final class PhraseFile extends LiteralReader
 	{
 		$frames = array();
 		$pending = null;
+		$namespaced = false;
 		$this->stopped = false;
 		$pos = 0;
 
@@ -171,6 +172,18 @@ final class PhraseFile extends LiteralReader
 					$pending = null;
 				}
 
+				continue;
+			}
+
+			if($id === T_NAMESPACE)
+			{
+				$namespaced = $this->namesNamespace($pos, $namespaced);
+			}
+
+			if($id === T_CONST && !$namespaced && $this->startsStatement($pos))
+			{
+				$pos = $this->readConst($pos, $context);
+				$pending = null;
 				continue;
 			}
 
@@ -482,6 +495,54 @@ final class PhraseFile extends LiteralReader
 		$this->keep($name, $nameEnd + 1, $this->endOfExpression($nameEnd + 1, array(',', ')')), $how);
 
 		return $close + 1;
+	}
+
+	/**
+	 * Whether a const after this `namespace` token declares a namespaced constant rather than a global one.
+	 *
+	 * @param int  $pos
+	 * @param bool $before the answer before it, kept when the token declares no namespace
+	 * @return bool
+	 */
+	private function namesNamespace($pos, $before)
+	{
+		$next = $this->nextSignificant($pos + 1);
+
+		if($next !== null && $this->text($next) === '{')
+		{
+			return false;
+		}
+
+		return $before || $this->isId($next, T_STRING) || (defined('T_NAME_QUALIFIED') && $this->isId($next, T_NAME_QUALIFIED));
+	}
+
+	/**
+	 * Read each `NAME = value` of a const declaration, which PHP defines as define() would.
+	 *
+	 * @param int         $pos     offset of `const`
+	 * @param string|bool $context from {@see PhraseFile::context()}
+	 * @return int offset to resume from
+	 */
+	private function readConst($pos, $context)
+	{
+		$end = $this->endOfStatement($pos + 1);
+		$from = $pos + 1;
+
+		while($from < $end)
+		{
+			$entryEnd = $this->endOfExpression($from, array(',', ';', T_CLOSE_TAG));
+			$name = $this->nextSignificant($from, $entryEnd);
+			$equals = ($name === null) ? null : $this->nextSignificant($name + 1, $entryEnd);
+
+			if($equals !== null && $this->isId($name, T_STRING) && $this->text($equals) === '=' && !isset($this->how[$this->text($name)]))
+			{
+				$this->keep($this->text($name), $equals + 1, $entryEnd, ($context === true) ? self::DEFINED : self::CONDITIONAL);
+			}
+
+			$from = $entryEnd + 1;
+		}
+
+		return $end + 1;
 	}
 
 	/**
