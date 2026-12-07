@@ -89,7 +89,7 @@ class ProviderLoginChainCest
 			'autologin' => '1',
 		));
 
-		$this->seeSignedInAs($I, 'xuplinked');
+		$I->seeSignedInAs('xuplinked');
 	}
 
 	public function userXupIsNotAcceptedFromAProfileUpdate(AcceptanceTester $I)
@@ -193,16 +193,5 @@ class ProviderLoginChainCest
 		$I->amOnPage($page);
 
 		return $I->grabToken();
-	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @param string $name
-	 */
-	private function seeSignedInAs(AcceptanceTester $I, $name)
-	{
-		$I->amOnPage('/usersettings.php');
-		$I->seeInCurrentUrl('/usersettings.php');
-		$I->seeInField('loginname', $name);
 	}
 }

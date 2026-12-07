@@ -47,9 +47,7 @@ class AdminLogin extends CodeceptionModule
 		$this->getModule('\Helper\Outbound')->expectOutboundRequest('e107.org');
 
 		$browser->amOnPage(self::LOGIN_PATH);
-		$browser->fillField('authname', $user);
-		$browser->fillField('authpass', $pass);
-		$browser->click('authsubmit');
+		$this->submitAdminLoginForm($user, $pass);
 
 		if (method_exists($browser, 'waitForText'))
 		{
@@ -59,6 +57,21 @@ class AdminLogin extends CodeceptionModule
 		{
 			$browser->see(self::CONTROL_PANEL_MARKER);
 		}
+	}
+
+	/**
+	 * Fill in and submit the admin login form the browser is on, asserting nothing about where it leads.
+	 *
+	 * @param string $user login name
+	 * @param string $pass
+	 * @return void
+	 */
+	public function submitAdminLoginForm($user, $pass)
+	{
+		$browser = $this->resolveBrowserModule();
+		$browser->fillField('authname', $user);
+		$browser->fillField('authpass', $pass);
+		$browser->click('authsubmit');
 	}
 
 	/**
