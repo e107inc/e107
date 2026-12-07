@@ -18,6 +18,9 @@ class forum_post_shortcodesTest extends \Test\Unit
 {
 	use \Test\HideGlobals;
 
+	/** A link whose title holds both kinds of quote, as e107 stores it in a post. */
+	const QUOTED_LINK = '<p><a href=&quot;#&quot; title=&quot;a &#039; &amp;quot; data-x=1 b=&amp;quot;&quot;>t</a></p>';
+
 	protected function _before()
 	{
 		e107::lan('forum', 'front', true);
@@ -52,6 +55,14 @@ class forum_post_shortcodesTest extends \Test\Unit
 		{
 			self::assertSame(str_replace('&quot;', '"', $entry), $this->richTextBox('edit', $entry), $entry);
 		}
+	}
+
+	/**
+	 * The rich-text editor's converter decodes the quotes of a quote's text itself, so the quote box hands it the post as stored.
+	 */
+	public function testTheRichTextEditorDecodesAQuotedPostOnce()
+	{
+		$this->assertTheEditorGetsTheQuotedLinkAsWritten('[html]'.self::QUOTED_LINK.'[/html]', 'admin');
 	}
 
 	public function testHiddenBlocksAreSealedAndTheRestIsQuotedAsWritten()
@@ -198,6 +209,25 @@ class forum_post_shortcodesTest extends \Test\Unit
 		));
 
 		return $sc->sc_forum_post_textarea();
+	}
+
+	/**
+	 * @param string $entry  the post as stored, holding {@see self::QUOTED_LINK}
+	 * @param string $author the post's author's name
+	 * @return void
+	 */
+	private function assertTheEditorGetsTheQuotedLinkAsWritten($entry, $author)
+	{
+		@define('TINYMCE_UNIT_TEST', true);
+		require_once(e_PLUGIN.'tinymce4/plugins/e107/parser.php');
+		$converter = $this->make('e107TinyMceParser');
+		$converter->setHtmlClass(e_UC_PUBLIC);
+		$editor = new DOMDocument();
+		$editor->loadHTML('<body>'.$converter->toHTML($this->richTextBox('quote', $entry, $author)).'</body>');
+		$quoted = $editor->getElementsByTagName('a')->item(0);
+
+		self::assertSame('a \' " data-x=1 b="', $quoted->getAttribute('title'), $entry);
+		self::assertFalse($quoted->hasAttribute('data-x'), $entry);
 	}
 
 	/**

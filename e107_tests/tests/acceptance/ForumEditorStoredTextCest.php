@@ -48,14 +48,14 @@ class ForumEditorStoredTextCest
 		$I->seeInSource('Look &amp;lt;details open ontoggle=x');
 	}
 
-	public function anAdministratorsQuoteOfAnHtmlPostKeepsItsAttributes(AcceptanceTester $I)
+	public function anAdministratorsQuoteOfAnHtmlPostReachesTheEditorAsStored(AcceptanceTester $I)
 	{
 		$post = $I->haveForumPost('[html]<p><a href=&quot;https://example.com/q&quot;>l</a></p>[/html]', $this->ids['threadA'], $this->ids['forumA'], 1);
 		$I->loginAsAdmin();
 
 		$I->amOnPage('/e107_plugins/forum/forum_post.php?f=quote&id='.$this->ids['threadA'].'&post='.$post);
 
-		$I->seeInSource('&lt;a href="https://example.com/q"&gt;l&lt;/a&gt;');
+		$I->seeInSource('&lt;a href=&amp;quot;https://example.com/q&amp;quot;&gt;l&lt;/a&gt;');
 	}
 
 	public function anAdministratorsPreviewHoldsWhatTheEditorSent(AcceptanceTester $I)
