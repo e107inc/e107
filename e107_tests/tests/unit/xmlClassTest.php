@@ -9,6 +9,8 @@
 
 	class xmlClassTest extends \Codeception\Test\Unit
 	{
+		use \Test\AdminLogRows;
+
 		const RAW_XML = '<?xml version="1.0" encoding="UTF-8"?>
 				<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
 				 <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UC7vv3cBq14FRXajteZt6FEg"/>
@@ -387,5 +389,39 @@
 				'$errors is null until something sets it, and null is what reached the log.');
 			$this->assertNotSame('', $message,
 				'An unreported reason still has to read as a sentence.');
+		}
+
+		/** An import that writes no admin log rows leaves the preference saves after it logged as before. */
+		public function testE107ImportWithoutLogsLeavesLaterPreferenceSavesLogged()
+		{
+			$pref = 'e107_tests_import_without_logs';
+			$file = tempnam(sys_get_temp_dir(), 'xml');
+			file_put_contents($file, '<?xml version="1.0" encoding="utf-8"?>
+<e107Export version="2.0" timestamp="0">
+	<prefs>
+		<core name="'.$pref.'">1</core>
+	</prefs>
+</e107Export>');
+
+			try
+			{
+				$importLogged = $this->writesAnAdminLogRow(function () use ($file)
+				{
+					(new xmlClass())->e107Import($file, 'replace', true);
+				});
+
+				$saveLogged = $this->writesAnAdminLogRow(function () use ($pref)
+				{
+					e107::getConfig()->set($pref, 2)->save(false, true, false);
+				});
+			}
+			finally
+			{
+				unlink($file);
+				e107::getConfig()->remove($pref)->save(false, true, false);
+			}
+
+			$this->assertFalse($importLogged, 'An import without logs wrote an admin log row.');
+			$this->assertTrue($saveLogged, 'A core preference save after an import without logs wrote no admin log row.');
 		}
 	}

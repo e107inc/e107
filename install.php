@@ -2163,6 +2163,8 @@ class e_install
 		include_lan($this->e107->e107_dirs['LANGUAGES_DIRECTORY'].$this->previous_steps['language']."/admin/lan_theme.php");
 
 
+		e107::getConfig()->setParam('nologs', true);
+
 		$coreConfig = $this->e107->e107_dirs['CORE_DIRECTORY']. "xml/default_install.xml";		
 		$ret = e107::getXml()->e107Import($coreConfig, 'replace', true, false); // Add core pref values
 		installLog::add('Attempting to Write Core Prefs.');
@@ -2212,9 +2214,6 @@ class e_install
 		$tm->noLog = true; // false to enable log
 		$tm->setTheme($this->previous_steps['prefs']['sitetheme'], false);
 
-		// Admin log fix - don't allow logs to be called inside pref handler
-		// FIX
-		e107::getConfig()->setParam('nologs', true); // change to false to enable log
 		$pref = e107::getConfig()->getPref();
 
 		// Set Preferences defined during install - overwriting those that may exist in the XML.
