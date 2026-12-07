@@ -8,13 +8,15 @@
  */
 
 /**
- * {ADMIN_SITEINFO=build} and the build it reads from ver.php's stamp.
+ * {ADMIN_SITEINFO=build} and the build it reads from ver.php's stamp or a checkout's HEAD.
  */
 class admin_shortcodesBuildTest extends \Test\Unit
 {
 	use \Test\ScratchFiles;
 
 	const HASH = '2e6ad87bd225cbcd1213d87466f33b256f1d1408';
+
+	const OTHER_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 	const TIME = 1764238740;
 
@@ -114,8 +116,53 @@ class admin_shortcodesBuildTest extends \Test\Unit
 			'malformed: trailing line'   => array(self::STAMP."\n"),
 			'malformed: markup appended' => array(self::STAMP.'<b>'),
 			'empty'                      => array(''),
-			'placeholder'                => array(self::PLACEHOLDER),
+			'placeholder, no checkout'   => array(self::PLACEHOLDER),
 		);
+	}
+
+	/**
+	 * @dataProvider checkouts
+	 * @param array<string, string> $files contents by path under the checkout
+	 * @param string $expected
+	 */
+	public function testAWorkingTreeNamesTheCommitItsHeadHolds(array $files, $expected)
+	{
+		self::assertSame($this->build(self::GIT_VERSION, $expected), $this->readBuild($this->stampedVerFile(self::PLACEHOLDER), $this->checkout($files)));
+	}
+
+	/**
+	 * @return array<string, array{array<string, string>, string}>
+	 */
+	public function checkouts()
+	{
+		$other = self::OTHER_HASH;
+
+		return array(
+			'loose ref'              => array(array('.git/HEAD' => "ref: refs/heads/master\n", '.git/refs/heads/master' => self::HASH."\n"), self::HASH),
+			'packed ref'             => array(array('.git/HEAD' => "ref: refs/heads/master\n", '.git/packed-refs' => "# pack-refs with: peeled fully-peeled sorted \n$other refs/heads/develop\n".self::HASH." refs/heads/master\n^$other\n"), self::HASH),
+			'loose ref over packed'  => array(array('.git/HEAD' => "ref: refs/heads/master\n", '.git/refs/heads/master' => self::HASH."\n", '.git/packed-refs' => "$other refs/heads/master\n"), self::HASH),
+			'branch name git allows' => array(array('.git/HEAD' => "ref: refs/heads/fix/#6066+@x\n", '.git/packed-refs' => self::HASH." refs/heads/fix/#6066+@x\n"), self::HASH),
+			'detached HEAD'          => array(array('.git/HEAD' => self::HASH."\n"), self::HASH),
+			'no .git'                => array(array(), ''),
+			'.git is a file'         => array(array('.git' => "gitdir: /elsewhere/.git/worktrees/e107\n"), ''),
+			'HEAD is a directory'    => array(array('.git/HEAD/refs' => self::HASH."\n"), ''),
+			'missing ref'            => array(array('.git/HEAD' => "ref: refs/heads/master\n"), ''),
+			'malformed loose ref'    => array(array('.git/HEAD' => "ref: refs/heads/master\n", '.git/refs/heads/master' => "ref: refs/heads/master\n", '.git/packed-refs' => self::HASH." refs/heads/master\n"), ''),
+			'ref outside refs/'      => array(array('.git/HEAD' => "ref: refs/../../outside\n", '.git/refs/heads/master' => "$other\n", 'outside' => self::HASH."\n"), ''),
+			'SHA-256 repository'     => array(array('.git/HEAD' => str_repeat('b', 64)."\n"), ''),
+		);
+	}
+
+	public function testAnExpandedStampIsTakenOverTheCheckoutHead()
+	{
+		$build = $this->readBuild($this->stampedVerFile(self::STAMP), $this->checkout(array('.git/HEAD' => self::OTHER_HASH."\n")));
+
+		self::assertSame($this->build(self::GIT_VERSION, self::HASH, self::TIME), $build);
+	}
+
+	public function testAReleaseVerPhpLeavesTheCheckoutHeadUnread()
+	{
+		self::assertSame($this->build(self::RELEASE_VERSION), $this->readBuild($this->releaseVerFile(), $this->checkout(array('.git/HEAD' => self::HASH."\n"))));
 	}
 
 	/**
@@ -145,7 +192,7 @@ class admin_shortcodesBuildTest extends \Test\Unit
 
 		self::assertFileDoesNotExist($export.'.gitattributes');
 		self::assertSame($head, $this->readBuild($export.'e107_admin/ver.php')['commit']);
-		self::assertSame('', $this->readBuild($repo.'e107_admin/ver.php')['commit'], 'The working tree did not keep the placeholder literal.');
+		self::assertSame($head, $this->readBuild($repo.'e107_admin/ver.php', $repo.'.git/')['commit'], 'The working tree did not name its HEAD.');
 	}
 
 	/**
@@ -172,11 +219,12 @@ class admin_shortcodesBuildTest extends \Test\Unit
 
 	/**
 	 * @param string $verFile
+	 * @param string|null $gitDir null for one that does not exist
 	 * @return array{version: string, commit: string, time: int}
 	 */
-	private function readBuild($verFile)
+	private function readBuild($verFile, $gitDir = null)
 	{
-		return $this->callPrivate('readBuild', array($verFile));
+		return $this->callPrivate('readBuild', array($verFile, $gitDir === null ? $this->checkout(array()) : $gitDir));
 	}
 
 	/**
@@ -199,6 +247,22 @@ class admin_shortcodesBuildTest extends \Test\Unit
 		$reflection->setAccessible(true);
 
 		return $reflection->invokeArgs($this->sc, $arguments);
+	}
+
+	/**
+	 * @param array<string, string> $files contents by path under the checkout
+	 * @return string the checkout's .git/ path, which need not exist
+	 */
+	private function checkout(array $files)
+	{
+		$checkout = $this->makeScratchDir('build_checkout');
+
+		foreach($files as $path => $contents)
+		{
+			$this->writeScratchFile($checkout.$path, $contents);
+		}
+
+		return $checkout.'.git/';
 	}
 
 	/**

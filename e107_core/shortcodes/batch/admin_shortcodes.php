@@ -1465,7 +1465,7 @@ class admin_shortcodes extends e_shortcode
 
 		if($build === null)
 		{
-			$build = $this->readBuild(e_ADMIN.'ver.php');
+			$build = $this->readBuild(e_ADMIN.'ver.php', e_BASE.'.git/');
 		}
 
 		return $build;
@@ -1473,22 +1473,66 @@ class admin_shortcodes extends e_shortcode
 
 	/**
 	 * @param string $verFile a ver.php, whose e107_commit git archive expands to '<hash> <unix time>' through .gitattributes
-	 * @return array{version: string, commit: string, time: int} commit is '' and time 0 unless the stamp is expanded
+	 * @param string $gitDir a .git directory with a trailing slash, whose HEAD names the commit while the stamp is still the literal placeholder
+	 * @return array{version: string, commit: string, time: int} commit is '' when neither names one; time is 0 unless the stamp is expanded
 	 */
-	private function readBuild($verFile)
+	private function readBuild($verFile, $gitDir)
 	{
 		$e107info = array();
 		include($verFile);
 
 		$build = array('version' => (string) varset($e107info['e107_version'], ''), 'commit' => '', 'time' => 0);
 
-		if(isset($e107info['e107_commit']) && preg_match('/^([0-9a-f]{40}) ([0-9]+)\z/', $e107info['e107_commit'], $stamp))
+		if(!isset($e107info['e107_commit']))
+		{
+			return $build;
+		}
+
+		if(preg_match('/^([0-9a-f]{40}) ([0-9]+)\z/', $e107info['e107_commit'], $stamp))
 		{
 			$build['commit'] = $stamp[1];
 			$build['time'] = (int) $stamp[2];
 		}
+		elseif($e107info['e107_commit'] === '$Format:%H %ct$')
+		{
+			$build['commit'] = $this->readHeadCommit($gitDir);
+		}
 
 		return $build;
+	}
+
+	/**
+	 * @param string $gitDir a .git directory with a trailing slash
+	 * @return string the 40-character hash HEAD holds, or that its ref holds as a loose or packed ref; '' for anything else
+	 */
+	private function readHeadCommit($gitDir)
+	{
+		$commit = $this->readGitFile($gitDir.'HEAD');
+
+		if(preg_match('#^ref: (refs/\S+)\z#', $commit, $ref) && strpos($ref[1], '..') === false)
+		{
+			$commit = '';
+
+			if(is_file($gitDir.$ref[1]))
+			{
+				$commit = $this->readGitFile($gitDir.$ref[1]);
+			}
+			elseif(preg_match('/^(\S+) '.preg_quote($ref[1], '/').'$/m', $this->readGitFile($gitDir.'packed-refs'), $packed))
+			{
+				$commit = $packed[1];
+			}
+		}
+
+		return preg_match('/^[0-9a-f]{40}\z/', $commit) ? $commit : '';
+	}
+
+	/**
+	 * @param string $path
+	 * @return string the file's contents trimmed, or '' when it is not a readable file
+	 */
+	private function readGitFile($path)
+	{
+		return is_file($path) && is_readable($path) ? trim((string) file_get_contents($path)) : '';
 	}
 
 	/**
