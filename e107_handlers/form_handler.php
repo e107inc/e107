@@ -6870,6 +6870,31 @@ var_dump($select_options);*/
 	}
 
 	/**
+	 * @param string $key the field name
+	 * @param array $parms writeParms whose 'counter' is the most characters the field takes
+	 * @return array the parms with the counter's class, data attribute, line-break-tolerant length pattern and remaining-characters display
+	 */
+	private function withCharCounter($key, array $parms)
+	{
+		$parms['class'] = 'tbox e-count';
+		$parms['data-char-count'] = $parms['counter'];
+
+		if(!isset($parms['pattern']))
+		{
+			$parms['pattern'] = '[\s\S]{0,' . $parms['counter'] . '}';
+		}
+
+		$charMsg = $this->tp->lanVars(defset('LAN_X_CHARS_REMAINING', '[x] chars remaining'), "<span>" . $parms['counter'] . "</span>");
+		$parms['post'] = "<small" . $this->attributes([
+				'id'    => $this->name2id($key) . "-char-count",
+				'class' => 'text-muted e-count-display',
+				'style' => 'display:none',
+			]) . ">" . $charMsg . "</small>";
+
+		return $parms;
+	}
+
+	/**
 	 * Auto-render Form Element
 	 * @param string $key
 	 * @param mixed $value
@@ -7078,19 +7103,7 @@ var_dump($select_options);*/
 				}
 				elseif(!empty($parms['counter']) && empty($parms['post']))
 				{
-					$parms['class'] = 'tbox e-count';
-					$parms['data-char-count'] = $parms['counter'];
-
-					if(!isset($parms['pattern']))
-					{
-						$parms['pattern'] = '.{0,'.$parms['counter'].'}';
-					}
-					$charMsg = $tp->lanVars(defset('LAN_X_CHARS_REMAINING', '[x] chars remaining'), "<span>" . $parms['counter'] . "</span>");
-					$parms['post'] = "<small" . $this->attributes([
-							'id'    => $this->name2id($key) . "-char-count",
-							'class' => 'text-muted e-count-display',
-							'style' => 'display:none',
-						]) . ">" . $charMsg . "</small>";
+					$parms = $this->withCharCounter($key, $parms);
 				}
 
 
@@ -7137,26 +7150,12 @@ var_dump($select_options);*/
 
 				if(!empty($parms['counter']) && empty($parms['post']))
 				{
-					$parms['class'] = 'tbox e-count';
+					$parms = $this->withCharCounter($key, $parms);
 
 					if(!empty($value) && (strlen($value) > (int) $parms['counter']))
 					{
 						$parms['class'] .= " has-error";
 					}
-
-					if(!isset($parms['pattern']))
-					{
-						$parms['pattern'] = '.{0,'.$parms['counter'].'}';
-					}
-
-
-					$parms['data-char-count'] = $parms['counter'];
-					$charMsg = $tp->lanVars(defset('LAN_X_CHARS_REMAINING', '[x] chars remaining'), "<span>" . $parms['counter'] . "</span>");
-					$parms['post'] = "<small" . $this->attributes([
-							'id'    => $this->name2id($key) . "-char-count",
-							'class' => 'text-muted e-count-display',
-							'style' => 'display:none',
-						]) . ">" . $charMsg . "</small>";
 				}
 
 				$text .= vartrue($parms['pre']).$this->textarea($key, $this->asElementContent($value), vartrue($parms['rows'], 5), vartrue($parms['cols'], 40), vartrue($parms['__options'],$parms), varset($parms['counter'], false)).vartrue($parms['post']);
