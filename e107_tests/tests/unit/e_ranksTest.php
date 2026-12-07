@@ -41,8 +41,7 @@ class e_ranksTest extends \Codeception\Test\Unit
 
 	public function testAModeratorRankMissingFromTheTableFallsBackToTheDefault()
 	{
-		$this->seedRank(1, 'Site Owner', 'English_main_admin.png');
-		$this->seedRank(2, 'Staff', 'English_admin.png');
+		$this->seedAdminRanks();
 		$this->seedLevels();
 
 		$rank = (new e_ranks(true))->getRanks($this->member(0, ''), true);
@@ -88,6 +87,26 @@ class e_ranksTest extends \Codeception\Test\Unit
 		$this::assertStringContainsString("lev1.png'", $rank['pic']);
 	}
 
+	public function testATableWithSpecialRanksButNoLevelRowsGivesNoLevelRank()
+	{
+		$this->seedAdminRanks();
+		$ranks = new e_ranks(true);
+
+		$this::assertSame(array(), $ranks->getRankData()['data']);
+
+		$member = $ranks->getRanks($this->member(0, ''));
+		$this::assertFalse($member['value']);
+		$this::assertSame('', $member['pic']);
+		$this::assertSame('', $member['name']);
+		$this::assertArrayNotHasKey('special', $member);
+
+		$owner = $ranks->getRanks($this->member(1, '0'));
+		$this::assertFalse($owner['value']);
+		$this::assertSame('', $owner['pic']);
+		$this::assertSame('Site Owner', $owner['name']);
+		$this::assertStringContainsString("English_main_admin.png'", $owner['special']);
+	}
+
 	/**
 	 * @param int $special 1 main admin, 2 admin, 3 moderator, 0 a level
 	 * @param string $name
@@ -105,6 +124,15 @@ class e_ranksTest extends \Codeception\Test\Unit
 			'gen_intdata'   => $thresh,
 			'gen_chardata'  => $image,
 		));
+	}
+
+	/**
+	 * @return void
+	 */
+	private function seedAdminRanks()
+	{
+		$this->seedRank(1, 'Site Owner', 'English_main_admin.png');
+		$this->seedRank(2, 'Staff', 'English_admin.png');
 	}
 
 	/**
