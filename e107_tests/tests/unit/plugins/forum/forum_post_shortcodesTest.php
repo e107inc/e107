@@ -17,6 +17,7 @@
 class forum_post_shortcodesTest extends \Codeception\Test\Unit
 {
 	use \Test\HideGlobals;
+	use \Test\CorePrefs;
 
 	protected function _before()
 	{
@@ -40,6 +41,17 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 	{
 		self::assertStringContainsString("[quote=admin]\n&lt;p&gt;An &lt;b&gt;HTML&lt;/b&gt; reply&lt;/p&gt;\n[/quote]",
 			$this->quoteBox('[html]<p>An <b>HTML</b> reply</p>[/html]'));
+	}
+
+	/**
+	 * The rich-text editor reads a post holding the [html] marker anywhere as HTML, so its edit box hands the editor that HTML as its author wrote it.
+	 */
+	public function testTheEditBoxGivesTheRichTextEditorAPostHoldingTheHtmlMarkerAnywhereAsWritten()
+	{
+		foreach(array('[html]<p><a href=&quot;#&quot; title=&quot;a data-x=1 b&quot;>t</a></p>[/html]', 'Intro [html]<p><a href=&quot;#&quot; title=&quot;a data-x=1 b&quot;>t</a></p>[/html]') as $entry)
+		{
+			self::assertSame(str_replace('&quot;', '"', $entry), $this->richTextBox('edit', $entry), $entry);
+		}
 	}
 
 	public function testHiddenBlocksAreLeftOutAndTheRestIsQuotedAsWritten()
@@ -138,14 +150,54 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 	 */
 	private function quoteBox($entry, $author = 'admin')
 	{
+		return $this->postBox('quote', $entry, $author);
+	}
+
+	/**
+	 * @param string $action the posting form's action
+	 * @param string $entry  the post as stored
+	 * @param string $author the post's author's name
+	 * @return string the posting form's text box
+	 */
+	private function postBox($action, $entry, $author = 'admin')
+	{
 		$sc = new plugin_forum_post_shortcodes();
 		$sc->setVars(array(
-			'action'         => 'quote',
+			'action'         => $action,
 			'post_entry'     => $entry,
+			'post_thread'    => 7,
+			'post_id'        => 11,
+			'post_user'      => 1,
 			'user_name'      => $author,
 			'post_user_anon' => '',
 		));
 
 		return $sc->sc_forum_post_textarea();
+	}
+
+	/**
+	 * @param string $action edit or quote
+	 * @param string $entry  the post as stored, written by the main admin
+	 * @param string $author the post's author's name
+	 * @return string the text the browser hands the rich-text editor from the box the action fills
+	 */
+	private function richTextBox($action, $entry, $author = 'admin')
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => true, 'wysiwyg_list' => array('tinymce4' => 'TinyMce4'), 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+
+		try
+		{
+			$box = $this->postBox($action, $entry, $author);
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+
+		self::assertSame(1, preg_match('#<textarea[^>]*>(.*?)</textarea>#s', $box, $match), $box);
+
+		return html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 }

@@ -267,12 +267,12 @@ class plugin_forum_post_shortcodes extends e_shortcode
 	 */
 	private function asTheEditorReadsIt($text)
 	{
-		if(strpos($this->var['post_entry'], '[html]') !== 0)
+		if(strpos($this->var['post_entry'], '[html]') === false)
 		{
 			return $text;
 		}
 
-		return str_replace(array('&quot;', '&#039;', '&#092;', '&amp;quot;', '&amp;#039;'), array('"', "'", '\\', '&quot;', '&#039;'), $text);
+		return e107::getParser()->htmlAsWritten($text);
 	}
 
 	function sc_forum_post_buttons()
