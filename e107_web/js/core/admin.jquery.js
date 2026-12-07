@@ -386,26 +386,33 @@ $(document).ready(function()
 			});
 		});
 	
-		/* Switch to Tab containing invalid form field. */
 		$('input[type=submit],button[type=submit]').on('click', function() {
 
-			var id 		= $(this).closest('form').attr('id');
-			var found 	= false;
-		    
-			 $('#'+id).find('input:invalid, input.has-error,select:invalid,select.has-error, textarea:invalid, textarea.has-error').each(function(index, node) {
-			
-				var tab = $(this).closest('.tab-pane').attr('id');;
-				
-				if(tab && (found === false))
+			$(this).closest('form').find('input, select, textarea').filter(function() {
+				return $(this).hasClass('has-error') || (this.validity !== undefined && (this.validity.valueMissing || this.validity.patternMismatch));
+			}).each(function(index, node) {
+
+				var tab = $(node).closest('.tab-pane').attr('id');
+
+				if(tab)
 				{
 					$('a[href="#'+tab+'"]').tab('show');
-					found = true;
-				//	alert(node.id+' : '+tab + ' '.index);
+					return false;
 				}
-			//   var label = $('label[for=' + node.id + ']');
-            });
-            
-            return true;
+
+				var panelLink = $(panelLinks).filter(function() {
+					var panel = panelOf(this);
+					return panel !== null && $.contains(panel, node);
+				}).first();
+
+				if(panelLink.length)
+				{
+					switchPanel(panelLink[0]);
+					return false;
+				}
+			});
+
+			return true;
 		});
 	
 	
@@ -817,12 +824,14 @@ $(document).ready(function()
 		
 		var panelLinks = ".plugin-navigation a.e-nav-pane";
 		
-		var showPanel = function (href) {
-			var panel = href ? document.getElementById(href.substring(1)) : null;
+		var panelOf = function (link) {
+			var hash = ($(link).attr("href") || '').split('#')[1];
+
+			return hash ? document.getElementById(hash) : null;
+		};
 		
-			if(panel) {
-				$(panel).removeClass('e-hideme').show();
-			}
+		var showPanel = function (link) {
+			$(panelOf(link)).removeClass('e-hideme').show();
 		};
 		
 		var highlightNavLink = function (links, link) {
@@ -832,24 +841,26 @@ $(document).ready(function()
 			$(link).closest("li").addClass("active");
 		};
 		
-		 $(panelLinks).click(function () {
+		var switchPanel = function (link, effect) {
 		 	$(panelLinks).each(function(index) {
-    			var ot = $(this).attr("href");
-    			if (ot.split('#')[1]) {
-                    $(ot).hide().removeClass('e-hideme');
-                }
+				$(panelOf(this)).hide().removeClass('e-hideme');
 			});
 
-	   		var id = $(this).attr("href"), hash = id.split('#')[1];
-	   		
-			highlightNavLink(panelLinks, this);
+			var panel = panelOf(link);
+
+			highlightNavLink(panelLinks, link);
 
 			// 'remember' the active navigation pane
-			if(hash) {
-                $(id).removeClass('e-hideme').show({
-                    effect: "slide"
-                });
-				window.location.hash = 'nav-' + hash;
+			if(panel) {
+                $(panel).removeClass('e-hideme').show(effect);
+				window.location.hash = 'nav-' + panel.id;
+			}
+
+			return panel !== null;
+		};
+
+		 $(panelLinks).click(function () {
+			if(switchPanel(this, { effect: "slide" })) {
 			    return false; 
 			}
 		}); 
@@ -866,7 +877,7 @@ $(document).ready(function()
 			// Nothing remembered, or a fragment naming a panel this page does not have.
 			var declaredPanel = $(panelLinks + ".link-active").first();
 		
-			showPanel((declaredPanel.length ? declaredPanel : $(panelLinks).first()).attr("href"));
+			showPanel(declaredPanel.length ? declaredPanel : $(panelLinks).first());
 		}
 		
 		// backend 
