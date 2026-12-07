@@ -296,7 +296,7 @@ class e_search
 
 			$limit = " LIMIT ".intval($result_flag).",".$search_res;
 			
-			$sql_query = "SELECT SQL_CALC_FOUND_ROWS ".$return_fields.", (".$match_query.") AS relevance FROM #".$table." WHERE ".$where." (".$field_query.") HAVING relevance > 0 ORDER BY relevance DESC ".$sql_order.$limit.";";
+			$sql_query = "SELECT SQL_CALC_FOUND_ROWS ".$return_fields.", (".$match_query.") AS relevance FROM #".$table." WHERE ".$where." (".$field_query.") ORDER BY relevance DESC ".$sql_order.$limit.";";
 
 
 

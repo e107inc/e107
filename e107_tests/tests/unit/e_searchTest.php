@@ -238,6 +238,17 @@
 		}
 
 		/**
+		 * On InnoDB this search scores the probe's second row below zero.
+		 *
+		 * @see https://github.com/e107inc/e107/issues/6678
+		 */
+		public function testMysqlSortSearchOnInnoDbKeepsARowATildeKeywordRatesLower()
+		{
+			self::assertSame(array('Release', 'Second'), $this->innoDbProbeRowsFound('wibbleXwobble ~entry'),
+				'A ~ keyword rates a row lower without excluding it.');
+		}
+
+		/**
 		 * The shipped default: MySQL sorting, and the word boundary the admin panel writes.
 		 *
 		 * @see https://github.com/e107inc/e107/issues/6311
