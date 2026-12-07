@@ -75,10 +75,25 @@ class alt_auth_base
 		}
 		return $parm;
 	}
+
+	/**
+	 * Loads an authentication method's file and names the login class it declares: auth_login_<method>, or auth_login where the file declares only that.
+	 *
+	 * @param string $method e.g. 'ldap', the start of its _auth.php file's name
+	 * @return string
+	 */
+	protected function authLoginClass($method)
+	{
+		require_once(e_PLUGIN.'alt_auth/'.$method.'_auth.php');
+
+		$class = 'auth_login_'.$method;
+
+		return class_exists($class, false) ? $class : 'auth_login';
+	}
 }
 
 
-class alt_login
+class alt_login extends alt_auth_base
 {
 	protected $e107;
 	public $loginResult = false;
@@ -94,8 +109,8 @@ class alt_login
 			return;
 		}
 
-		require_once(e_PLUGIN.'alt_auth/'.$method.'_auth.php');
-		$_login = new auth_login;
+		$class = $this->authLoginClass($method);
+		$_login = new $class;
 
 		if(isset($_login->Available) && ($_login->Available === FALSE))
 		{	// Relevant auth method not available (e.g. PHP extension not loaded)

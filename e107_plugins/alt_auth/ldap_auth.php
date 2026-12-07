@@ -20,7 +20,7 @@
  *	@version 	$Id$;
  */
 
-class auth_login extends alt_auth_base
+class auth_login_ldap extends alt_auth_base
 {
 	private	$server;		// The LDAP server (array of possible servers)
 	private $dn;			// LDAP domain
@@ -43,7 +43,7 @@ class auth_login extends alt_auth_base
 	/**
 	 *	Read configuration, initialise connection to LDAP database
 	 *
-	 *	{@see auth_login::$Available} says whether it worked.
+	 *	{@see auth_login_ldap::$Available} says whether it worked.
 	 */
 	public function __construct()
 	{

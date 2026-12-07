@@ -223,10 +223,6 @@
 				'alt_auth/otherdb_conf.php', // the same, and declares alt_auth_otherdb, as importdb_conf.php does.
 				'alt_auth/radius_conf.php', // defines ALT_AUTH_ACTION, as alt_auth_conf.php does: a request opens one page.
 				'alt_auth/e_help.php', // help for alt_auth's own pages; loads the language file named after e_PAGE.
-				'alt_auth/importdb_auth.php', // #6966: declares auth_login, as e107db_auth.php does.
-				'alt_auth/ldap_auth.php', // the same
-				'alt_auth/otherdb_auth.php', // the same
-				'alt_auth/radius_auth.php', // the same
 				'faqs/admin_config.php', // ends in exit, which stops this in-process sweep.
 				'faqs/faqs.php', // the same
 				'forum/forum_post.php',
