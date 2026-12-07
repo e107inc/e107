@@ -161,6 +161,25 @@ class AdminPanelNavigationCest
 	}
 
 	/**
+	 * Help's topics have their own handler too, so it must move the highlight to the topic it shows and keep that topic across a reload (#7014).
+	 */
+	public function aHelpTopicTakesTheHighlightAndOutlivesAReload(\WebDriverTester $I)
+	{
+		$I->wantTo('pick a Help topic, see only it highlighted, and still be on it after a reload');
+		$I->amOnPage(self::DOCS);
+		$I->seeElement('#doc-0');
+
+		$I->click("//a[@href='#doc-2']");
+		$I->waitForElementVisible('#doc-2', 10);
+		$this->seeOnlyHighlighted($I, "a[href^='#doc-']", "[href='#doc-2']");
+
+		$I->reloadPage();
+		$I->waitForElementVisible('#doc-2', 10);
+		$I->dontSeeElement('#doc-0');
+		$this->seeOnlyHighlighted($I, "a[href^='#doc-']", "[href='#doc-2']");
+	}
+
+	/**
 	 * Waits for the highlight to land on $target, then checks no other link in $links kept it.
 	 */
 	private function seeOnlyHighlighted(\WebDriverTester $I, $links, $target)
