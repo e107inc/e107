@@ -561,10 +561,9 @@ if(!isset($_E107['no_lan']))
 
 	if((e_ADMIN_AREA === true) && !empty($pref['adminlanguage']))
 	{
-		$lanFallback->leaveTo(array(
-			$lanFallback->translatePath($customLan, e_LANGUAGE, $pref['adminlanguage']),
-			$lanFallback->translatePath($customLan2, e_LANGUAGE, $pref['adminlanguage']),
-		), true);
+		$customLan = $lanFallback->translatePath($customLan, e_LANGUAGE, $pref['adminlanguage']);
+		$customLan2 = $lanFallback->translatePath($customLan2, e_LANGUAGE, $pref['adminlanguage']);
+		$lanFallback->leaveTo(array($customLan, $customLan2), true);
 		e107::includeLan(e_LANGUAGEDIR.$pref['adminlanguage'].'/'.$pref['adminlanguage'].'.php');
 	}
 	else

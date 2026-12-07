@@ -72,11 +72,25 @@ class StaleLanguagePackCest
 	public function theSitesOwnPhraseWinsOverTheFill(AcceptanceTester $I)
 	{
 		$I->haveSitePrefUntilAfter('noLanguageSubs', 0);
-		$this->writePack($I, 'Esperanto_custom.php', "<?php\ndefine('CORE_LAN5', 'Propra');\n");
+		$this->writePack($I, 'Esperanto_custom.php', "<?php\nif (!defined('e107_INIT')) { exit; }\ndefine('CORE_LAN5', 'Propra');\n");
 
 		$phrases = $I->grabProbeJson();
 
 		$I->assertSame('Propra', $phrases['CORE_LAN5'], 'the custom file loads after the main one, so the fill has to wait for it');
+		$I->assertSame('Please delete install.php from your server', $phrases['CORE_LAN4']);
+	}
+
+	public function theAdminLanguagesOwnPhraseWinsWhereTheSiteLanguageHasNone(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('noLanguageSubs', 0);
+		$I->haveSitePrefUntilAfter('sitelanguage', 'English');
+		$I->haveSitePrefUntilAfter('adminlanguage', 'Esperanto');
+		$this->writePack($I, 'Esperanto_custom.php', "<?php\ndefine('CORE_LAN5', 'Propra');\n");
+		$I->haveProbe(self::PROBE_FILE, $this->probeSource("define('e_ADMIN_AREA', true);\n"));
+
+		$phrases = $I->grabProbeJson();
+
+		$I->assertSame('Propra', $phrases['CORE_LAN5'], 'the admin area loads the custom file of the language it was left to');
 		$I->assertSame('Please delete install.php from your server', $phrases['CORE_LAN4']);
 	}
 
@@ -151,12 +165,12 @@ class StaleLanguagePackCest
 	}
 
 	/**
+	 * @param string $before statements to run before e107 boots
 	 * @return string
 	 */
-	private function probeSource()
+	private function probeSource($before = '')
 	{
-		return <<<'PHP'
-<?php
+		return "<?php\n".$before.<<<'PHP'
 require_once(__DIR__.'/class2.php');
 {{E107_TEST_PROBE_GUARD}}
 
