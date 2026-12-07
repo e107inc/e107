@@ -42,20 +42,19 @@ class auth_login_radius extends alt_auth_base
 
 
 	/**
-	 *	Read configuration, initialise connection to LDAP database
+	 *	Read configuration, initialise connection to the RADIUS server
 	 *
 	 *	{@see auth_login_radius::$Available} says whether it worked.
 	 */
 	function __construct()
 	{
-		$this->copyAttribs = array();
 		$radius = $this->altAuthGetParams('radius');
 
-		$this->server = explode(',',$radius['radius_server']);
+		$this->server = explode(',', varset($radius['radius_server']));
 		$this->port = 1812;								// Assume fixed port number for now - 1812 (UDP) is listed for servers, 1645 for authentification. (1646, 1813 for accounting)
 														// (A Microsoft app note says 1812 is the RFC2026-compliant port number. (http://support.microsoft.com/kb/230786)
 //		$this->port = 1645;
-		$this->secret = explode(',',$radius['radius_secret']);
+		$this->secret = explode(',', varset($radius['radius_secret']));
 		if ((count($this->server) > 1)  && (count($this->secret) == 1))
 		{
 			$this->secret = array();

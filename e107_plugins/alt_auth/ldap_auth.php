@@ -36,6 +36,7 @@ class auth_login_ldap extends alt_auth_base
 	public	$Available = FALSE;		// Flag indicates whether DB connection available
 	private	$filter;		// Filter for eDirectory search
 	private	$copyAttribs; 	// Any attributes which are to be copied on successful login
+	private	$result;
 	public	$copyMethods;	// Methods which are to be used to copy attributes
 
 
@@ -62,14 +63,14 @@ class auth_login_ldap extends alt_auth_base
 				$this->copyMethods[substr($name, strlen('ldap_pm_'))] = $value;
 			}
 		}
-		$this->server = explode(',', $ldap['ldap_server']);
-		$this->serverType = $ldap['ldap_servertype'];
-		$this->dn = $ldap['ldap_basedn'];
-		$this->ou = $ldap['ldap_ou'];
-		$this->usr = $ldap['ldap_user'];
-		$this->pwd = $ldap['ldap_passwd'];
-		$this->ldapVersion = $ldap['ldap_version'];
-		$this->filter = (isset($ldap['ldap_edirfilter']) ? $ldap['ldap_edirfilter'] : "");
+		$this->server = explode(',', varset($ldap['ldap_server']));
+		$this->serverType = varset($ldap['ldap_servertype']);
+		$this->dn = varset($ldap['ldap_basedn']);
+		$this->ou = varset($ldap['ldap_ou']);
+		$this->usr = varset($ldap['ldap_user']);
+		$this->pwd = varset($ldap['ldap_passwd']);
+		$this->ldapVersion = varset($ldap['ldap_version']);
+		$this->filter = varset($ldap['ldap_edirfilter']);
 
 		if (!function_exists('ldap_connect'))
 		{
