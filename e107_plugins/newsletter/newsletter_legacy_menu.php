@@ -53,13 +53,13 @@ $requery = false;
 
 foreach($_POST as $key => $value)
 {
-	$joining = strpos($key, 'nlSubscribe_') === 0;
-	if(!$joining && strpos($key, 'nlUnsubscribe_') !== 0)
+	if(!preg_match('/^nl(Subscribe|Unsubscribe)_([1-9][0-9]*)\z/', $key, $button))
 	{
 		continue;
 	}
 
-	$subid = (int) substr($key, strpos($key, '_') + 1);
+	$joining = $button[1] === 'Subscribe';
+	$subid = (int) $button[2];
 	if(!isset($newsletterArray[$subid]))
 	{
 		continue;
