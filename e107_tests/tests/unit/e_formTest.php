@@ -11,6 +11,7 @@
 
 class e_formTest extends \Codeception\Test\Unit
 {
+	use \Test\PostClasses;
 	use \Test\UserClasses;
 	use \Test\PageRows;
 
@@ -389,6 +390,96 @@ class e_formTest extends \Codeception\Test\Unit
 		$form = $this->_frm->renderCreateFieldset('link-address', array('fields' => $fields), $model);
 
 		self::assertSame(1, preg_match("/<input type='text' name='address' value='([^']*)'/", $form, $match), "the form has no address box:\n".$form);
+
+		return html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	}
+
+	/**
+	 * An editor box the rich-text editor reads as HTML is given stored text that is not HTML as the text the page shows.
+	 */
+	public function testAnEditorBoxGivesTheRichTextEditorTheTextAsStored()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => true, 'wysiwyg_list' => array('tinymce4' => 'TinyMce4'), 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+
+		try
+		{
+			$readsAs = array(
+				'&lt;details open ontoggle=alert(1)&gt;x&lt;/details&gt;' => '&lt;details open ontoggle=alert(1)&gt;x&lt;/details&gt;',
+				'<p><b>Legacy</b> &amp; more</p>'                       => '<p><b>Legacy</b> &amp; more</p>',
+				'[html]<p class=&quot;lead&quot;>Q&amp;A</p>[/html]'     => '[html]<p class="lead">Q&amp;A</p>[/html]',
+				'[html]<p><a href=&quot;/a?b=%22c%22&quot;>%3Cb%3E</a></p>[/html]' => '[html]<p><a href="/a?b=%22c%22">%3Cb%3E</a></p>[/html]',
+				'Intro [html]<p title=&quot;a data-x=1 b&quot;>&lt;b&gt;</p>[/html]' => 'Intro [html]<p title="a data-x=1 b">&lt;b&gt;</p>[/html]',
+			);
+
+			foreach($readsAs as $stored => $expected)
+			{
+				e107::wysiwyg(false);
+				self::assertSame($expected, $this->editorBoxText(array('body' => $stored)), $stored);
+				e107::wysiwyg(false);
+				self::assertSame($expected, html_entity_decode($this->_frm->richTextValue($stored), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'as a page outside the admin UI gives it: '.$stored);
+			}
+
+			$languages = e107::serialize(array(e_LANGUAGE => '&lt;b&gt;x&lt;/b&gt;'), 'json');
+			self::assertSame('&lt;b&gt;x&lt;/b&gt;', $this->editorBoxText(array('body' => $languages), array('multilan' => true, 'data' => 'json'), 'body['.e_LANGUAGE.']'), 'a box with a text per language');
+
+			foreach(array('&lt;b&gt;x&lt;/b&gt;', '<p><b>Legacy</b></p>') as $stored)
+			{
+				self::assertSame($stored, $this->editorBoxText(array('body' => array(e_LANGUAGE => $stored)), array('multilan' => true), 'body['.e_LANGUAGE.']'), 'a text per language, held as text: '.$stored);
+			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	public function testAnEditorBoxOutsideTheRichTextEditorKeepsItsValue()
+	{
+		$editor = e107::wysiwyg(null, true);
+
+		foreach(array(array('wysiwyg' => true, 'post_html' => e_UC_NOBODY), array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC)) as $prefs)
+		{
+			$restorePrefs = $this->withCorePrefs(array('wysiwyg' => $prefs['wysiwyg'], 'wysiwyg_list' => array('tinymce4' => 'TinyMce4')));
+			e107::wysiwyg('bbcode');
+
+			try
+			{
+				$this->withPostClasses($prefs['post_html'], e_UC_NOBODY, function () use ($prefs)
+				{
+					self::assertSame('a b <b>', $this->editorBoxText(array('body' => 'a%20b &lt;b&gt;')), var_export($prefs, true));
+					self::assertNull($this->_frm->richTextValue('a%20b &lt;b&gt;'), var_export($prefs, true));
+				});
+			}
+			finally
+			{
+				$restorePrefs();
+				e107::wysiwyg($editor);
+			}
+		}
+	}
+
+	/**
+	 * @param array  $data  the model's data
+	 * @param array  $field the editor box's declaration, beyond its type
+	 * @param string $name  the box's name in the form
+	 * @return string the box's content as the browser reads it
+	 */
+	private function editorBoxText(array $data, array $field = array(), $name = 'body')
+	{
+		$model = new e_admin_model();
+		$model->setData($data);
+
+		if(isset($field['data']) && $field['data'] !== 'str')
+		{
+			$model->setDataFields(array('body' => $field['data']));
+		}
+
+		$fields = array('body' => $field + array('title' => 'Body', 'type' => 'bbarea', 'data' => 'str'));
+		$form = $this->_frm->renderCreateFieldset('editor-box', array('fields' => $fields), $model);
+
+		self::assertSame(1, preg_match('/<textarea name=\''.preg_quote($name, '/').'\'[^>]*>([^<]*)<\/textarea>/', $form, $match), "the form has no editor box:\n".$form);
 
 		return html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}

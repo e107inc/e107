@@ -8361,11 +8361,78 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
 	 * @param array         $att  the field's declaration
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, any other value through {@see e_front_model::getIfPosted()}
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, an editor box as {@see e_form::bbareaValue()} gives it, any other value through {@see e_front_model::getIfPosted()}
 	 */
 	private function createFieldValue($model, $path, $att)
 	{
-		return empty($att['linkAddress']) ? $model->getIfPosted($path) : $model->getPostedData($path, $model->getData($path));
+		if (!empty($att['linkAddress']))
+		{
+			return $model->getPostedData($path, $model->getData($path));
+		}
+
+		return (varset($att['type']) === 'bbarea' && empty($att['readonly'])) ? $this->bbareaValue($model, $path) : $model->getIfPosted($path);
+	}
+
+	/**
+	 * @param e_front_model $model
+	 * @param string        $path an editor box's data path
+	 * @return mixed the box's value through {@see e_front_model::getIfPosted()}, each stored text in it replaced by what {@see e_form::richTextValue()} gives for it, where that is not null, until the form is posted
+	 */
+	private function bbareaValue($model, $path)
+	{
+		$value = $model->getIfPosted($path);
+
+		if ($model->getPostedData($path) !== null)
+		{
+			return $value;
+		}
+
+		if (!is_array($value))
+		{
+			$richText = $this->richTextValue($model->getData($path));
+
+			return ($richText === null) ? $value : $richText;
+		}
+
+		$stored = $model->getData($path);
+		$texts = is_array($stored) ? $stored : $value;
+
+		foreach ($value as $key => $text)
+		{
+			$richText = $this->richTextValue(isset($texts[$key]) ? $texts[$key] : null);
+			$value[$key] = ($richText === null) ? $text : $richText;
+		}
+
+		return $value;
+	}
+
+	/**
+	 * An editor box's stored text as the box's content, where the rich-text editor reads the box as HTML.
+	 *
+	 * The answer is for a box drawn by {@see e_form::bbarea()} with its default wysiwyg option.
+	 *
+	 * @param mixed $stored the text as saved
+	 * @return string|null the text with its markup characters encoded, ready for a textarea's content, or null where the box's value is not read as HTML or is not text
+	 */
+	public function richTextValue($stored)
+	{
+		if (!is_string($stored) || !check_class(e107::getPref('post_html')))
+		{
+			return null;
+		}
+
+		$editor = e107::wysiwyg(null, true);
+		$boxEditor = e107::wysiwyg(true, true);
+		e107::wysiwyg($editor);
+
+		if ($boxEditor !== 'tinymce4')
+		{
+			return null;
+		}
+
+		$text = (strpos($stored, '[html]') !== false) ? $this->tp->htmlAsWritten($stored) : $stored;
+
+		return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	}
 
 
