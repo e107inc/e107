@@ -1845,7 +1845,7 @@ return [
 	 * @param mixed $name
 	 * @return bool whether $name is, letter for letter, the name of a privacy tier the installer offers
 	 */
-	private static function offersPrivacyTier($name)
+	public static function offersPrivacyTier($name)
 	{
 		return in_array($name, self::privacyTiers(), true);
 	}
@@ -3067,6 +3067,14 @@ function create_tables_unattended()
 		return false;
 	}
 
+	$tier = isset($_GET[Tier::PREF]) ? $_GET[Tier::PREF] : Tier::FUNCTIONAL;
+
+	if(!e_install::offersPrivacyTier($tier))
+	{
+		installLog::add('Unattended install refused: '.Tier::PREF.' has to be one of '.Tier::OFFERED, 'error');
+		return false;
+	}
+
 	$einstall = new e_install();
 	$einstall->previous_steps['mysql']['server'] 	= $mySQLserver;
 	$einstall->previous_steps['mysql']['user']		= $mySQLuser;
@@ -3085,6 +3093,7 @@ function create_tables_unattended()
 	$einstall->previous_steps['install_plugins'] 	= isset($_GET['plugins']) ? (int) $_GET['plugins'] : 1;
 	$einstall->previous_steps['prefs']['sitename'] 	= isset($_GET['sitename']) ? urldecode($_GET['sitename']) : LANINS_113;
 	$einstall->previous_steps['prefs']['sitetheme'] = isset($_GET['theme']) ? urldecode($_GET['theme']) : DEFAULT_INSTALL_THEME;
+	$einstall->previous_steps['prefs'][Tier::PREF]  = $tier;
 
 	$result = $einstall->runUnattendedInstall();
 	if(!empty($result['errors']))

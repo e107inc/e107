@@ -11,6 +11,9 @@ class UnattendedInstallCest
 	const SITE_PATH      = \Helper\Acceptance::INSTALL_SITE_PATH;
 	const MYSQL_PREFIX   = \Helper\E107Base::E107_MYSQL_PREFIX;
 
+	/** What the unattended installer writes to the install log when it refuses a privacy tier. */
+	const PRIVACY_TIER_REFUSED = "\terror\tUnattended install refused: privacy_tier has to be one of functional,dark\n";
+
 	public function _before(AcceptanceTester $I)
 	{
 		$I->unlinkE107ConfigFromTestEnvironment();
@@ -38,6 +41,23 @@ class UnattendedInstallCest
 		$I->haveE107ArrayConfig();
 		$I->amOnPage('/install.php?create_tables=1&username=wrong&password=wrong');
 		$this->assertUnattendedAdminAbsent($I);
+	}
+
+	public function unattendedInstallRejectsAPrivacyTierItDoesNotOffer(AcceptanceTester $I)
+	{
+		$I->wantTo("Refuse create_tables_unattended, before it creates anything, when privacy_tier names no tier the installer offers, and say so in the install log");
+
+		$I->haveE107ArrayConfig();
+		$refusals = $this->privacyTierRefusalsLogged();
+
+		foreach(array('everything', 'survey', 'Dark', '') as $tier)
+		{
+			$I->visitUnattendedInstall(array('privacy_tier' => $tier));
+
+			$tables = $I->getDbModule()->_getDbh()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+			$I->assertSame(array(), $tables, "privacy_tier='".$tier."' has to stop the install before a table is created.");
+			$I->assertSame(++$refusals, $this->privacyTierRefusalsLogged(), "privacy_tier='".$tier."' has to be refused with one line in the install log.");
+		}
 	}
 
 	public function unattendedSecondAttemptIsRefused(AcceptanceTester $I)
@@ -70,6 +90,20 @@ class UnattendedInstallCest
 		$this->writeLegacyConfig($I);
 		$I->visitUnattendedInstall();
 		$this->assertInstallSucceeded($I);
+	}
+
+	public function unattendedInstallWithoutAPrivacyTierStoresFunctional(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 unattended without naming a privacy tier and see Functional stored");
+
+		$this->installAndSeePrivacyTier($I, array(), 'functional');
+	}
+
+	public function unattendedInstallStoresThePrivacyTierItIsGiven(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 unattended in the Dark privacy tier");
+
+		$this->installAndSeePrivacyTier($I, array('privacy_tier' => 'dark'), 'dark');
 	}
 
 	/**
@@ -121,6 +155,21 @@ PHP;
 		$I->writeE107ConfigToTestEnvironment($contents);
 	}
 
+	private function privacyTierRefusalsLogged()
+	{
+		$log = APP_PATH.'/e107_system/e107Install.log';
+
+		return is_readable($log) ? substr_count(file_get_contents($log), self::PRIVACY_TIER_REFUSED) : 0;
+	}
+
+	private function installAndSeePrivacyTier(AcceptanceTester $I, array $parameters, $stored)
+	{
+		$I->haveE107ArrayConfig();
+		$I->visitUnattendedInstall($parameters);
+		$this->assertInstallSucceeded($I);
+		$I->seeCorePrefInDatabase('privacy_tier', $stored);
+	}
+
 	private function assertInstallSucceeded(AcceptanceTester $I)
 	{
 		$db = $I->getDbModule();
@@ -137,18 +186,8 @@ PHP;
 			'e107_name' => 'SitePrefs',
 		]);
 
-		$prefs = $db->grabFromDatabase(self::MYSQL_PREFIX.'core', 'e107_value', ['e107_name' => 'SitePrefs']);
-		$I->assertNotEmpty($prefs, 'SitePrefs row should carry serialized prefs.');
-		$I->assertStringContainsString(
-			"'sitename' => '".self::SITENAME."'",
-			$prefs,
-			"SitePrefs should record the unattended-install sitename."
-		);
-		$I->assertStringContainsString(
-			"'sitetheme' => '".self::SITETHEME."'",
-			$prefs,
-			"SitePrefs should record the unattended-install theme."
-		);
+		$I->seeCorePrefInDatabase('sitename', self::SITENAME);
+		$I->seeCorePrefInDatabase('sitetheme', self::SITETHEME);
 
 		$installedPlugins = $db->grabNumRecords(self::MYSQL_PREFIX.'plugin', ['plugin_installflag' => 1]);
 		$I->assertGreaterThan(
