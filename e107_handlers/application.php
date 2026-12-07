@@ -3070,7 +3070,12 @@ class eUrlRule
 	 */
 	private function isSpareName($manager, $name)
 	{
-		return $this->declaredAllowVars !== false && (string) $name !== $manager->routeVar && preg_match('/^[A-Za-z][A-Za-z0-9_]*\z/', (string) $name) === 1;
+		$name = (string) $name;
+		if ($this->declaredAllowVars === false || in_array($name, array('e-token', $manager->routeVar), true)) return false;
+		if ($this->declaredAllowVars && !in_array($name, $this->declaredAllowVars, true)) return false;
+		if (isset($this->params[$name]) || isset($this->references[$name])) return false;
+
+		return preg_match('/^[A-Za-z][A-Za-z0-9_]*\z/', $name) === 1;
 	}
 
 	/**
@@ -3115,10 +3120,46 @@ class eUrlRule
 					$request->setRequestParam($key, $value);
 				}
 			}
+			if ($this->append) $this->readSpareParams($manager, $request, $matches[0], (string) substr($pathInfo, strlen($matches[0])));
 			
 			return (null !== $this->routePattern ? strtr($this->route, $tr) : $this->route);
 		}
 		else return false;
+	}
+
+	/**
+	 * Reads the name/value pairs after the match into $_GET, as a query string would have carried them; a pair is dropped when the rule, the request or $_GET already holds its name.
+	 *
+	 * @param eRouter $manager
+	 * @param eRequest $request
+	 * @param string $matched
+	 * @param string $rest decoded, without the URL suffix
+	 * @return void
+	 */
+	private function readSpareParams($manager, $request, $matched, $rest)
+	{
+		if ($matched !== '' && substr($matched, -1) !== '/') return;
+
+		$segments = explode('/', $rest);
+		$spare = array();
+		for ($i = 0, $n = count($segments); $i + 1 < $n; $i += 2)
+		{
+			$name = $segments[$i];
+			$value = $segments[$i + 1];
+			if ($value === '' || isset($spare[$name]) || !$this->isSpareName($manager, $name)) continue;
+			if (array_key_exists($name, $this->defaultParams) || $request->isRequestParam($name) || array_key_exists($name, $_GET)) continue;
+			$spare[$name] = $value;
+		}
+
+		$query = array();
+		foreach ($spare as $name => $value)
+		{
+			e107::filter_request($value, $name, '_GET');
+			$query[] = rawurlencode($name).'='.rawurlencode($value);
+		}
+		e107::filter_request(implode('&', $query), 'QUERY_STRING', '_SERVER');
+
+		$_GET += $spare;
 	}
 	
 }
