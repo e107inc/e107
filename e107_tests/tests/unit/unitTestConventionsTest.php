@@ -381,6 +381,21 @@ PHP;
 		}
 
 		/**
+		 * A form posts a text area's content as a browser reads it: as text up to the end tag, whatever markup it holds, and only where a browser sees a text area.
+		 */
+		public function testAnUntouchedFormPostsATextAreaAsABrowserReadsIt()
+		{
+			$page = "<html><body><script>var box = '<textarea name=\"k4w2_body\">';</script><!-- <textarea name='k4w2_body'> -->"
+				. "<form><input type='hidden' name='k4w2_id' value='7' />"
+				. "<textarea name='k4w2_body' rows='3'>[html]<p class=&quot;a&quot;>x &amp; y</p>\n<center>z</center> </text <b>[/html]</textarea>"
+				. "<input type='text' name='k4w2_after' value='after' /></form></body></html>";
+
+			self::assertSame(
+				array('k4w2_id' => '7', 'k4w2_body' => "[html]<p class=\"a\">x & y</p>\n<center>z</center> </text <b>[/html]", 'k4w2_after' => 'after'),
+				$this->untouchedSubmission($page, 'k4w2_body'));
+		}
+
+		/**
 		 * An override that a save stored while it was set is taken out of storage as well as memory when it is put back.
 		 */
 		public function testAPreferenceOverrideThatASaveStoredIsPutBackInStorage()
