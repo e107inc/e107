@@ -77,11 +77,11 @@ class DashboardFeed
 	}
 
 	/**
-	 * @return bool false when the site's privacy tier keeps e107 from asking e107.org for this feed
+	 * @return bool false when the site's privacy tier or the feed's own switch keeps e107 from asking e107.org for this feed
 	 */
 	public function isOn()
 	{
-		return $this->gate->permits($this->endpoint);
+		return $this->gate->permitsUnprompted($this->endpoint);
 	}
 
 	/**

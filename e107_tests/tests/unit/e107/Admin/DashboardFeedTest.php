@@ -286,18 +286,28 @@ class DashboardFeedTest extends \Test\Unit
 	}
 
 	/**
-	 * @return array
+	 * @return array[] a feed, then the pref that turns it off, the value that does and one that turns it on again
 	 */
-	public function feeds()
+	public function whatTurnsAFeedOff()
 	{
-		return array('core' => array('core'), 'plugin' => array('plugin'), 'theme' => array('theme'));
+		return array(
+			'the news feed in Dark'        => array('core', 'privacy_tier', 'dark', 'functional'),
+			'the plugin feed in Dark'      => array('plugin', 'privacy_tier', 'dark', 'functional'),
+			'the theme feed in Dark'       => array('theme', 'privacy_tier', 'dark', 'functional'),
+			'the news feed switched off'   => array('core', 'privacy_news_feed', 0, 1),
+			'the plugin feed switched off' => array('plugin', 'privacy_plugin_feed', 0, 1),
+			'the theme feed switched off'  => array('theme', 'privacy_theme_feed', 0, 1),
+		);
 	}
 
 	/**
-	 * @dataProvider feeds
+	 * @dataProvider whatTurnsAFeedOff
 	 * @param string $type
+	 * @param string $pref
+	 * @param mixed $off
+	 * @param mixed $on
 	 */
-	public function testAFeedThePrivacyTierRefusesShowsNoKeptCopyAndAsksForNone($type)
+	public function testAFeedThatIsOffShowsNoKeptCopyAndAsksForNone($type, $pref, $off, $on)
 	{
 		$now = time();
 		$this->cache->set('Infopanel_'.$type, json_encode(array('html' => '<p>kept</p>', 'fetched' => $now - self::EXPIRED, 'checked' => $now - self::EXPIRED)), true, false, true);
@@ -305,9 +315,9 @@ class DashboardFeedTest extends \Test\Unit
 
 		self::assertTrue($feed->isOn());
 		self::assertStringStartsWith('<p>kept</p>', $feed->copy());
-		self::assertTrue($feed->isDue(), 'the control: on the default tier this copy is shown and its renewal is due');
+		self::assertTrue($feed->isDue(), 'the control: on a site that stored nothing this copy is shown and its renewal is due');
 
-		$this->config->set('privacy_tier', 'dark');
+		$this->config->set($pref, $off);
 
 		self::assertFalse($feed->isOn());
 		self::assertSame('', $feed->copy());
@@ -315,9 +325,9 @@ class DashboardFeedTest extends \Test\Unit
 		self::assertSame('', $feed->renew());
 		self::assertSame(array(), $this->gateRecordFiles());
 
-		$this->config->set('privacy_tier', 'functional');
+		$this->config->set($pref, $on);
 
-		self::assertStringStartsWith('<p>kept</p>', $feed->copy(), 'the kept copy is left alone, and shown again once the tier is raised');
+		self::assertStringStartsWith('<p>kept</p>', $feed->copy(), 'the kept copy is left alone, and shown again once the feed is on');
 	}
 
 	public function testAFeedOfOneItemIsShown()

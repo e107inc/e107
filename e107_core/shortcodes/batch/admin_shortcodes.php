@@ -121,6 +121,11 @@ class admin_shortcodes extends e_shortcode
     // {ADMIN_COREUPDATE}
     public function sc_admin_coreupdate($parm='')
 	{
+		if(!e107::getOutboundGate()->permitsUnprompted(e107\Outbound\Endpoints::UPDATE_CHECK))
+		{
+			return '';
+		}
+
         $che = e107::getCache();
         $che->setMD5(e_LANGUAGE);
 
@@ -1653,7 +1658,7 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 			
 	public function sc_admin_addon_updates()
 	{
-		if(!getperms('0') || !deftrue('e_ADMIN_HOME') || !e107::getOutboundGate()->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE))
+		if(!getperms('0') || !deftrue('e_ADMIN_HOME') || !e107::getOutboundGate()->permitsUnprompted(e107\Outbound\Endpoints::ADDON_CATALOGUE))
 		{
 			return null;
 		}
@@ -1860,9 +1865,7 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 	{
 		if (!ADMIN) { return null; }
 
-		$pref = e107::getPref();
-
-		if(empty($pref['check_updates']) || !e107::getOutboundGate()->permits(e107\Outbound\Endpoints::UPDATE_CHECK))
+		if(!e107::getOutboundGate()->permitsUnprompted(e107\Outbound\Endpoints::UPDATE_CHECK))
 		{
 			eHelper::clearSystemNotification('sc_admin_update');
 			return null;
