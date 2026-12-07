@@ -954,6 +954,8 @@ class e_parse
 
 
 	/**
+	 * Text stored as HTML keeps its percent escapes; other text has them decoded unless the page has a rich-text editor.
+	 *
 	 * @param string $text
 	 * @return array|string|string[]
 	 */
@@ -965,20 +967,11 @@ class e_parse
 			return $text;
 		}
 
+		$storedAsHtml = is_string($text) && strpos($text, '[html]') === 0;
 
-		if (is_string($text) && strpos($text, '[html]') === 0)
+		if ($storedAsHtml)
 		{
-			// $text = $this->toHTML($text,true);
-			$search = array('&quot;', '&#039;', '&#092;', '&amp;quot;', '&amp;#039;', '&',); // '&' must be last.
-			$replace = array('"', "'", "\\", '&quot;', '&#039;', '&amp;');
-
-			//	return htmlspecialchars_decode($text);
-			$text = str_replace($search, $replace, $text);
-			//	return $text;
-			//$text  = htmlentities($text,ENT_NOQUOTES, "UTF-8");
-
-			//	return $text;
-
+			$text = str_replace('&', '&amp;', $this->htmlAsWritten($text));
 		}
 		//	return htmlentities($text);
 
@@ -986,7 +979,7 @@ class e_parse
 		$replace = array('$', '"', '&lt;', '&gt;');
 		$text = str_replace($search, $replace, $text);
 
-		if (is_string($text) && e107::wysiwyg() !== true)
+		if (!$storedAsHtml && is_string($text) && e107::wysiwyg() !== true)
 		{
 			// fix for utf-8 issue with html_entity_decode(); ???
 			$text = rawurldecode(str_ireplace(array('%3C', '%3E', '%27'), array('&lt;', '&gt;', '&#039;'), $text));
@@ -994,6 +987,17 @@ class e_parse
 		}
 
 		return $text;
+	}
+
+	/**
+	 * Undo the quote encoding {@see e_parse::toDB()} gives text it stores as HTML; the result is markup again, so encode it for wherever it goes.
+	 *
+	 * @param string $text text stored with the [html] marker
+	 * @return string
+	 */
+	public function htmlAsWritten($text)
+	{
+		return str_replace(array('&quot;', '&#039;', '&#092;', '&amp;quot;', '&amp;#039;'), array('"', "'", '\\', '&quot;', '&#039;'), $text);
 	}
 
 	/**

@@ -1742,6 +1742,36 @@ EXPECTED;
 	}
 
 	/**
+	 * With no WYSIWYG editor on the page, toForm() keeps the percent escapes of text stored as HTML, in its addresses and in its text.
+	 */
+	public function testToFormKeepsThePercentEscapesOfTextStoredAsHtml()
+	{
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			$result = $this->tp->toForm('[html]<p><a href=&quot;/a?b=%22c%22&amp;d=%26quot;&quot;>%3Cb%3E 100%25</a></p>[/html]');
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+		}
+
+		self::assertSame('[html]&lt;p&gt;&lt;a href="/a?b=%22c%22&amp;amp;d=%26quot;"&gt;%3Cb%3E 100%25&lt;/a&gt;&lt;/p&gt;[/html]', $result);
+	}
+
+	/**
+	 * What toDB() stored as HTML reads back as its author wrote it, quotes, backslashes and a quote entity inside an attribute included.
+	 */
+	public function testHtmlAsWrittenReadsBackWhatToDbStoredAsHtml()
+	{
+		$written = '[html]<p><a href="/a" title="it\'s &quot;quoted&quot;">a\\b</a></p>[/html]';
+
+		self::assertSame($written, $this->tp->htmlAsWritten($this->tp->toDBWithoutScript($written)));
+	}
+
+	/**
 	 * toDB() leaves no [html] marker in a member's text, however deeply nested.
 	 */
 	public function testToDBLeavesNoHtmlMarkerInAMembersText()
