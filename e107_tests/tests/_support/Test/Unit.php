@@ -858,6 +858,20 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * Asserts that no row of $table has $key in $values, as after a page deleted them; $output goes in the message so a failure shows what the page printed.
+	 *
+	 * @param string $table without the prefix
+	 * @param string $key
+	 * @param array $values
+	 * @param string $output
+	 * @return void
+	 */
+	protected static function assertNoRowLeft($table, $key, array $values, $output)
+	{
+		self::assertSame(0, (int) \e107::getDb()->createQueryBuilder()->from($table)->whereIn($key, $values)->count(), 'a row of '.$table." was left:\n".$output);
+	}
+
+	/**
 	 * Asserts that a child's output reports no read of a missing array key, in the wording of any PHP the suite runs on.
 	 *
 	 * @param string $keys the keys, as a regular expression alternation

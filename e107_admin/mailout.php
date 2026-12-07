@@ -1911,12 +1911,12 @@ class mailout_recipients_ui extends e_admin_ui
 		}
 						
 		$qb = e107::getDb()->createQueryBuilder()->update('mail_content');
-		$qb->decrement('mail_total_count', 1)
-			->decrement('mail_togo_count', 1)
+		$qb->decrementNotBelowZero('mail_total_count', 1)
+			->decrementNotBelowZero('mail_togo_count', 1)
 			->where('mail_source_id', (int) $deleted_data['mail_detail_id'])
 			->setMaxResults(1);
 
-		if(!$qb->execute())
+		if($qb->execute() === false)
 		{
 			e107::getMessage()->addDebug(print_a($qb->getSQL(), true));
 		}

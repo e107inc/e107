@@ -74,7 +74,7 @@ class news_event // plugin-folder + '_event'
 		{
 			$id = intval($data['comment_item_id']);
 			e107::getDb()->createQueryBuilder()->update('news')
-				->decrement('news_comment_total')
+				->decrementNotBelowZero('news_comment_total')
 				->where('news_id', (int) $id)->execute();
 			e107::getCache()->clear('news_php_extend_'.$id.'_');
 		}

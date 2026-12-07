@@ -186,10 +186,10 @@ class comments_admin_ui extends e_admin_ui
 			// Update 'user_comments' column in #user table
 			if($deleted_data['comment_author_id'] != '0')
 			{
-				if(!$sql->createQueryBuilder()->update('user')
-					->decrement('user_comments')
+				if($sql->createQueryBuilder()->update('user')
+					->decrementNotBelowZero('user_comments')
 					->where('user_id', (int) $deleted_data['comment_author_id'])
-					->execute())
+					->execute() === false)
 				{
 					$commentcount_update_error = $sql->getLastErrorText();
 					

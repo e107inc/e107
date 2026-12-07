@@ -95,7 +95,7 @@ if ( ! empty($_POST['moderate']) && CB_MOD) {
 		foreach ($rowlist as $row) {
 		    $userId = (int)$row['user_id'];
 			$sql->createQueryBuilder()->update('user')
-				->decrement('user_chats', 1)->where('user_id', $userId)->execute();
+				->decrementNotBelowZero('user_chats', 1)->where('user_id', $userId)->execute();
 		}
 
 		$sql->createQueryBuilder()->delete('chatbox')->whereIn('cb_id', $kk)->execute();
