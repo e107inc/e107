@@ -11,7 +11,7 @@
 namespace Test;
 
 /**
- * Throwaway folders under the system temp dir, for a test that needs real files outside the app.
+ * Throwaway folders under the system temp dir, and removal of the files a test stages anywhere.
  */
 trait ScratchFiles
 {
@@ -65,6 +65,18 @@ trait ScratchFiles
 		}
 
 		$this->scratchDirs = array();
+	}
+
+	/**
+	 * @param string[] $paths files a test staged or made, removed where they are still there
+	 * @return void
+	 */
+	protected static function removeFiles(array $paths)
+	{
+		foreach(array_filter($paths, 'is_file') as $path)
+		{
+			unlink($path);
+		}
 	}
 
 	/**

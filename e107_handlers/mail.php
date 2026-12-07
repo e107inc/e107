@@ -1355,6 +1355,7 @@ class e107Email extends PHPMailer
 
 	/**
 	 *    Evaluates the message and returns modifications for inline images and backgrounds
+	 *    Embeds only images in the site's images, media, icons, avatars and themes folders; any other src keeps its value, with {e_...} placeholders written as full addresses on the site
 	 *    Also creates an alternative plain text part (unless $this->AltBody already non-empty)
 	 *    Modification of standard PHPMailer function (which it overrides)
 	 *
@@ -1371,107 +1372,22 @@ class e107Email extends PHPMailer
 
 		$message = $tp->toEmail($message, false, 'rawtext');
 
-		preg_match_all("/(src|background)=([\"\'])(.*)\\2/Ui", $message, $images);			// Modified to accept single quotes as well
-		if(isset($images[3]) && ($this->previewMode === false)) 
-		{
-			
-			if($this->debug)
-			{
-				echo "<h4>Detected Image Paths</h4>";
-				print_a($images[3]);	
-			}
-			
-			foreach($images[3] as $i => $url) 
-			{
-				if(strpos($url,'data:') === 0) // already embedded, so skip processing
-				{
-					continue;
-				}
-				// do not change urls for absolute images (thanks to corvuscorax)
-				if (!preg_match('#^[A-z]+://#',$url)) 
-				{
-					$url = $tp->replaceConstants($url);
-
-					$size = 'w=800';
-
-					if(strpos($url, '?w=')!==false)
-					{
-						list($url,$size) = explode('?', $url);
-					}
-
-					// resize on the fly.
-					if($this->debug)
-					{
-						echo "<br />Attempting Resize...".$url;
-
-					}
-					// e107::getMessage()->addInfo("Resizing: ".$url." to ".$size);
-					if($resized = e107::getMedia()->resizeImage($url, e_TEMP.basename($url), $size))
-					{
-						$url = $resized;
-					}
-					elseif($this->debug)
-					{
-						echo "<br />Couldn't resize ".$url;
-					}
-
-					$delim = $images[2][$i];			// Will be single or double quote
-					$filename = basename($url);
-					$directory = dirname($url);
-					if ($directory == '.') $directory='';
-					if (strpos($directory, e_HTTP) === 0)
-					{
-						$directory = substr(SERVERBASE, 0, -1).$directory;		// Convert to absolute server reference
-						$basedir = '';
-					}
-					
-					if ($this->debug)
-					{ 
-						echo "<br />CID file {$filename} in {$directory}. Base = ".SERVERBASE."<br />BaseDir = {$basedir}<br />";
-					}
-					
-					$cid = 'cid:' . md5($filename);
-					$ext = pathinfo($filename, PATHINFO_EXTENSION);
-					$mimeType  = self::_mime_types($ext);
-					if ( (strlen($basedir) > 1) && (substr($basedir,-1) != '/') && (substr($basedir,-1) != '\\')) { $basedir .= '/'; }
-					if ( strlen($directory) > 1 && substr($directory,-1) != '/' && substr($directory,-1) != '\\') { $directory .= '/'; }
-					//echo "Add image: {$basedir}|{$directory}|{$filename}<br />";
-
-					if(empty($basedir.$directory.$filename))
-					{
-						continue;
-					}
-
-					try
-					{
-						$this->addEmbeddedImage($basedir.$directory.$filename, md5($filename), $filename, 'base64',$mimeType);
-						$message = preg_replace("/".$images[1][$i]."=".$delim.preg_quote($images[3][$i], '/').$delim."/Ui", $images[1][$i]."=".$delim.$cid.$delim, $message);
-					}
-					catch (Exception $e)
-					{
-						$this->logLine($e->getMessage());
-
-						if ($this->debug)
-						{
-							 echo "Add embedded image {$url} failed<br />";
-							 echo "<br />basedir=".$basedir;
-							 echo "<br />dir=".$directory;
-							 echo "<br />file=".$filename;
-							 echo "<br />";
-						}
-					}
-				}
-				elseif($this->debug)
-				{
-					echo "<br />Absolute Image: ".$url;	
-					
-				}
-			}
-		}
-
 		if($this->previewMode === true)
 		{
 			$message = $tp->replaceConstants($message, 'abs');
+		}
+		else
+		{
+			$message = preg_replace_callback('/<[a-z][^>]*>/i', function ($tag) use ($basedir)
+			{
+				return preg_replace_callback('/(\s(?:src|background)=)(["\'])(.*?)\2/i', function ($attribute) use ($basedir)
+				{
+					$cid = $this->embedImage($attribute[3], $basedir);
+					$src = ($cid === false) ? e107::getParser()->replaceConstants($attribute[3], 'full') : $cid;
+
+					return $attribute[1].$attribute[2].$src.$attribute[2];
+				}, $tag[0]);
+			}, $message);
 		}
 
 
@@ -1504,6 +1420,86 @@ class e107Email extends PHPMailer
 		}
 
 		return $this->Body;
+	}
+
+	/**
+	 * @param string $url a src or background value of a tag in the mail
+	 * @param string $basedir see {@see e107Email::MsgHTML()}
+	 * @return string|false the cid: address of the image it now embeds, or false when it embeds nothing
+	 */
+	private function embedImage($url, $basedir)
+	{
+		if(strpos($url, 'data:') === 0 || preg_match('#^[A-z]+://#', $url))
+		{
+			return false;
+		}
+
+		$url = e107::getParser()->replaceConstants($url);
+		$size = array('w' => 800);
+
+		if(strpos($url, '?w=') !== false)
+		{
+			list($url, $query) = explode('?', $url, 2);
+			parse_str($query, $parms);
+			$size = array('w' => max(0, (int) varset($parms['w'], 800)));
+		}
+
+		$directory = dirname($url);
+		if ($directory == '.') $directory = '';
+		if (strpos($directory, e_HTTP) === 0)
+		{
+			$directory = substr(SERVERBASE, 0, -1).$directory;
+			$basedir = '';
+		}
+		if ( (strlen($basedir) > 1) && (substr($basedir,-1) != '/') && (substr($basedir,-1) != '\\')) { $basedir .= '/'; }
+		if ( strlen($directory) > 1 && substr($directory,-1) != '/' && substr($directory,-1) != '\\') { $directory .= '/'; }
+
+		$candidate = $basedir.$directory.basename($url);
+		$file = $this->inlineImagePath($candidate);
+
+		if($file === false)
+		{
+			if($this->debug)
+			{
+				echo "<br />Not an image the mail may embed: ".$candidate;
+			}
+
+			return false;
+		}
+
+		if($resized = e107::getMedia()->resizeImage($file, e_TEMP.basename($file), $size))
+		{
+			$file = $resized;
+		}
+		elseif($this->debug)
+		{
+			echo "<br />Couldn't resize ".$file;
+		}
+
+		$filename = basename($file);
+
+		if(!$this->addEmbeddedImage($file, md5($filename), $filename, 'base64', self::_mime_types(pathinfo($filename, PATHINFO_EXTENSION))))
+		{
+			return false;
+		}
+
+		return 'cid:'.md5($filename);
+	}
+
+	/**
+	 * @param string $file
+	 * @return string|false the real path of $file when it is an image in a folder {@see e107Email::MsgHTML()} embeds from
+	 */
+	private function inlineImagePath($file)
+	{
+		$path = e107::getFile()->resolveSendPath($file, array(e_IMAGE, e_MEDIA_IMAGE, e_MEDIA_ICON, e_MEDIA.'temp/', e_AVATAR, e_THEME));
+
+		if($path === false || !is_file($path) || strpos(self::_mime_types(pathinfo($path, PATHINFO_EXTENSION)), 'image/') !== 0)
+		{
+			return false;
+		}
+
+		return $path;
 	}
 
 

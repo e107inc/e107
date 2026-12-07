@@ -11,6 +11,8 @@
 
 	class e_mediaTest extends \Codeception\Test\Unit
 	{
+		use \Test\ScratchFiles;
+
 		use \Test\Images;
 
 		/** @var string a name of a type that may not be uploaded, which the rename tests ask for */
@@ -167,17 +169,6 @@
 			finally
 			{
 				self::removeFiles($paths);
-			}
-		}
-
-		/**
-		 * @param string[] $paths files a test staged or made, removed where they are still there
-		 */
-		private static function removeFiles(array $paths)
-		{
-			foreach(array_filter($paths, 'is_file') as $path)
-			{
-				unlink($path);
 			}
 		}
 

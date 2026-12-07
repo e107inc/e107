@@ -11,6 +11,7 @@
 
 	class e107EmailTest extends \Codeception\Test\Unit
 	{
+		use \Test\ScratchFiles;
 
 		/** @var e107Email */
 		protected $eml;
@@ -30,6 +31,11 @@
 
 			$this->eml->__construct();
 			$this->eml->Mailer = "smtp";
+		}
+
+		protected function _after()
+		{
+			$this->removeScratch();
 		}
 
 
@@ -220,6 +226,88 @@ Admin<br />
 			$expected = '"Hi Joe\r\nCheck out https:\/\/e107.org\r\n\r\nThanks,\r\nAdmin\r\n\r\nWebsite:\thttps:\/\/e107.org\t\r\nGithub:\thttps:\/\/github.com\/e107inc\/"';
 			$this::assertSame($expected, $result);
 
+		}
+
+		public function testMsgHTMLEmbedsNoFileThatTextNames()
+		{
+			$this->eml->MsgHTML("<p>Hello</p><p>See src=&quot;{e_IMAGE}logo.png&quot; or background=&quot;{e_THEME}bootstrap5/theme.php&quot;</p>");
+
+			$this::assertSame(array(), $this->eml->getAttachments());
+			$this::assertStringContainsString('See src="{e_IMAGE}logo.png" or background="{e_THEME}bootstrap5/theme.php"', $this->eml->Body);
+		}
+
+		public function testMsgHTMLEmbedsOnlyImagesFromTheSitesImageFolders()
+		{
+			$png = file_get_contents(e_IMAGE.'logo.png');
+			$image = $this->writeScratchFile($this->makeScratchDir('mail').'outside.png', $png);
+			$mediaTemp = e_MEDIA.'temp/';
+			$madeMediaTemp = !is_dir($mediaTemp) && mkdir($mediaTemp, 0755, true);
+			$button = $mediaTemp.'e107tests_mail_button.png';
+			file_put_contents($button, $png);
+
+			try
+			{
+				$this->eml->MsgHTML("<p><img src='".$image."' alt='' /><img src='{e_THEME}bootstrap5/theme.php' alt='' /><img src='{e_IMAGE}logo.png' alt='' /><img src='{e_MEDIA}temp/e107tests_mail_button.png' alt='' /></p>");
+			}
+			finally
+			{
+				self::removeFiles(array($button, e_TEMP.'800x800_logo.png', e_TEMP.'800x800_e107tests_mail_button.png'));
+
+				if($madeMediaTemp)
+				{
+					rmdir($mediaTemp);
+				}
+			}
+
+			$attachments = $this->eml->getAttachments();
+
+			$this::assertCount(2, $attachments);
+			$this::assertStringEndsWith('_logo.png', $attachments[0][2]);
+			$this::assertStringEndsWith('_e107tests_mail_button.png', $attachments[1][2]);
+			$this::assertStringContainsString("<img src='".$image."' alt='' /><img src='".e107::getParser()->replaceConstants('{e_THEME}bootstrap5/theme.php', 'full')."' alt='' /><img src='cid:".$attachments[0][7]."' alt='' /><img src='cid:".$attachments[1][7]."' alt='' />", $this->eml->Body);
+		}
+
+		public function testMsgHTMLResizesAnImageOnlyToTheWidthItsAddressAsks()
+		{
+			try
+			{
+				$this->eml->MsgHTML("<p><img src='{e_IMAGE}logo.png?w=100&amp;prefix=e107tests_mail' alt='' /></p>");
+				$attachments = $this->eml->getAttachments();
+
+				$this::assertCount(1, $attachments);
+				$this::assertSame('100x800_logo.png', $attachments[0][2]);
+				$this::assertFalse(is_file(e_TEMP.'e107tests_mail_logo.png'));
+			}
+			finally
+			{
+				self::removeFiles(array(e_TEMP.'100x800_logo.png', e_TEMP.'e107tests_mail_logo.png'));
+			}
+		}
+
+		public function testMsgHTMLEmbedsNothingForAnAddressHoldingANulByte()
+		{
+			$this->eml->MsgHTML("<p><img src='{e_IMAGE}logo.png\0.png' alt='' /></p>");
+
+			$this::assertSame(array(), $this->eml->getAttachments());
+		}
+
+		public function testMsgHTMLKeepsTheAddressOfAnImageTheMailerCannotRead()
+		{
+			$resized = e_TEMP.'800x800_logo.png';
+			self::removeFiles(array($resized));
+			mkdir($resized);
+
+			try
+			{
+				$this->eml->MsgHTML("<p><img src='{e_IMAGE}logo.png' alt='' /></p>");
+
+				$this::assertSame(array(), $this->eml->getAttachments());
+				$this::assertStringContainsString("<img src='".e107::getParser()->replaceConstants('{e_IMAGE}logo.png', 'full')."' alt='' />", $this->eml->Body);
+			}
+			finally
+			{
+				rmdir($resized);
+			}
 		}
 
 		function testSentMimeMessage()
