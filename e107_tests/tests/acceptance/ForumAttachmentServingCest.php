@@ -114,12 +114,9 @@ class ForumAttachmentServingCest
 
 	/**
 	 * The attachment directory is read out of the running site, never derived
-	 * here. It hangs off a site path that is a hash of the database name on an
-	 * interactively installed site and the literal "000000test" on one installed
-	 * from a written e107_config.php, and the acceptance suite does both in one
-	 * run. A fixture written to a computed path lands where the application
-	 * never looks, and every refusal below then passes because there was
-	 * nothing there to disclose.
+	 * here. A fixture written to a directory the plugin does not use lands
+	 * where the application never looks, and every refusal below then passes
+	 * because there was nothing there to disclose.
 	 */
 	public function _before(AcceptanceTester $I)
 	{
@@ -127,6 +124,7 @@ class ForumAttachmentServingCest
 		$I->resetAllCookies();
 
 		$I->haveForumPluginInstalled();
+		$I->haveInstallerFileTypes();
 
 		$I->haveProbe(self::PROBE, $this->probeSource());
 
@@ -743,7 +741,7 @@ class ForumAttachmentServingCest
 	{
 		$I->wantTo('file an uploaded svg as a file rather than as an image');
 
-		$this->haveTheUploadList($I);
+		$I->haveInstallerFileTypes(array('svg'));
 
 		$stored = $this->postAnAttachment($I, 'a reply carrying an svg', 'vector.svg', 'image/svg+xml', self::svg());
 
@@ -797,7 +795,7 @@ class ForumAttachmentServingCest
 	{
 		$I->wantTo('keep the download number of an svg filed as an image across an edit');
 
-		$this->haveTheUploadList($I);
+		$I->haveInstallerFileTypes(array('svg'));
 
 		$I->loginToForum('admin', \Helper\AdminLogin::ADMIN_PASS);
 
@@ -1067,18 +1065,6 @@ class ForumAttachmentServingCest
 	// ------------------------------------------------------------------
 
 	/**
-	 * Replace the site's upload list with the installer's, taking an svg from the main administrator too; act=cleanup puts back the list it replaced.
-	 *
-	 * @param AcceptanceTester $I
-	 * @return void
-	 */
-	private function haveTheUploadList(AcceptanceTester $I)
-	{
-		$I->assertSame('1', self::env($this->probe($I, 'filetypes'), 'FILETYPES'),
-			'The site\'s upload list could not be written, so no upload below proves anything.');
-	}
-
-	/**
 	 * Edit a post as the signed-in author, adding ADDED_FILE either as an upload or by naming ADDED_TEXT_FILE in post_attachments_json.
 	 *
 	 * @param AcceptanceTester $I
@@ -1294,33 +1280,8 @@ if($act === 'reset' || $act === 'cleanup')
 	}
 }
 
-$installerTypes = '<?xml version="1.0" encoding="utf-8"?>
-<e107Filetypes>
-	<class name="member" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="2M" />
-	<class name="admin" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="10M" />
-	<class name="main" type="zip,gz,rar,jpg,jpeg,png,gif,webp,xml,pdf,ppt,pptx,mov,mp4,mp3,doc,docx,xls,xlsm,mp3,mp4,wav,ogg,webm,mid,midi,torrent,txt,dmg,msi" maxupload="50M" />
-</e107Filetypes>';
-
 if($act === 'reset')
 {
-	// What install.php::saveFileTypes() writes, verbatim. Without it
-	// get_filetypes() answers with an empty array, set_max_size() then reports
-	// a maximum upload size of zero, and every upload is refused as too large:
-	// a site that cannot accept an attachment at all would let the naming test
-	// pass for having nothing to name. The suite installs twice and the second
-	// install writes its own e107_config.php, so e_SYSTEM moves to a directory
-	// the first install never wrote this into.
-	//
-	// The marker records that this file is the probe's, so that act=cleanup
-	// takes it away again: it sets the allowed extensions and the maximum
-	// upload size for every request that follows, and a security test has no
-	// business configuring the site the next Cest runs against.
-	if(!is_readable(e_SYSTEM.'filetypes.xml'))
-	{
-		file_put_contents(e_SYSTEM.'filetypes.xml', $installerTypes);
-		file_put_contents(e_SYSTEM.'p18_filetypes.marker', '1');
-	}
-
 	// The forum takes an upload only where its own preference says it may, so
 	// a test that drives the real form has to turn the feature on the way an
 	// administrator would.
@@ -1349,40 +1310,11 @@ if($act === 'cleanup')
 	{
 		e107::getDb()->delete('forum_post', "post_entry = '".addslashes($entry)."'");
 	}
-
-	if(is_readable(e_SYSTEM.'p18_filetypes.marker'))
-	{
-		@unlink(e_SYSTEM.'filetypes.xml');
-		@unlink(e_SYSTEM.'p18_filetypes.marker');
-	}
-
-	if(is_readable(e_SYSTEM.'p18_filetypes.saved'))
-	{
-		file_put_contents(e_SYSTEM.'filetypes.xml', file_get_contents(e_SYSTEM.'p18_filetypes.saved'));
-		@unlink(e_SYSTEM.'p18_filetypes.saved');
-	}
 }
 
 if($act === 'whoami')
 {
 	echo "USERID=".USERID."\n";
-}
-
-if($act === 'filetypes')
-{
-	if(!is_readable(e_SYSTEM.'filetypes.xml'))
-	{
-		file_put_contents(e_SYSTEM.'p18_filetypes.marker', '1');
-	}
-	elseif(!is_readable(e_SYSTEM.'p18_filetypes.marker') && !is_readable(e_SYSTEM.'p18_filetypes.saved'))
-	{
-		copy(e_SYSTEM.'filetypes.xml', e_SYSTEM.'p18_filetypes.saved');
-	}
-
-	$types = str_replace('<class name="main" type="', '<class name="main" type="svg,', $installerTypes);
-	file_put_contents(e_SYSTEM.'filetypes.xml', $types);
-
-	echo "FILETYPES=".((string) file_get_contents(e_SYSTEM.'filetypes.xml') === $types ? '1' : '0')."\n";
 }
 
 if($act === 'noattach')

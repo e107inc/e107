@@ -37,11 +37,9 @@
  * subtree; it is not an ancestor of this branch, so the assertion belongs to
  * the integration merge rather than here.
  *
- * Every path here is asked of the application through the probe and never
- * derived from the database name and prefix: the acceptance suite installs
- * twice and the second install puts the site under the literal path
- * 000000test, so a computed site path addresses a directory the application
- * never reads.
+ * Every attachment path here is asked of the application through the probe
+ * rather than derived, so no assertion can look in a directory the
+ * application never reads.
  *
  * Members and front-end sign-in come from Helper\ForumFixture, as in 0033.
  */
@@ -88,6 +86,7 @@ class PmAttachmentStorageCest
 		// false, which would turn a refusal about storage into a refusal about
 		// the plugin being absent.
 		$I->havePluginInstalled(self::PLUGIN);
+		$I->haveInstallerFileTypes();
 
 		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
 		$I->probe('act=reset');
@@ -534,23 +533,6 @@ switch($act)
 		// Attachments are for admins on a stock install, and the member under
 		// test is deliberately not one.
 		e107::getPlugConfig('pm')->set('attach_class', e_UC_MEMBER)->save(false, true, false);
-
-		// The list of what may be uploaded, where the application looks for it.
-		// A site that has ever visited admin > File Types has one; a freshly
-		// installed one does not, because install.php strips the site path from
-		// SYSTEM_DIRECTORY (install.php:1891) before saveFileTypes() writes the
-		// file, and set_max_size() then makes the maximum upload size zero and
-		// every upload "exceeds allowable limits". The bytes are the installer's
-		// own, verbatim.
-		if(!is_readable(e_SYSTEM.'filetypes.xml'))
-		{
-			file_put_contents(e_SYSTEM.'filetypes.xml', '<?xml version="1.0" encoding="utf-8"?>
-<e107Filetypes>
-	<class name="member" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="2M" />
-	<class name="admin" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="10M" />
-	<class name="main" type="zip,gz,rar,jpg,jpeg,png,gif,webp,xml,pdf,ppt,pptx,mov,mp4,mp3,doc,docx,xls,xlsm,mp3,mp4,wav,ogg,webm,mid,midi,torrent,txt,dmg,msi" maxupload="50M" />
-</e107Filetypes>');
-		}
 
 		foreach(glob(e_CACHE_CONTENT.'S_Config_*.cache.php') ?: array() as $file)
 		{
