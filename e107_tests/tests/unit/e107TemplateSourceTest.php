@@ -24,6 +24,9 @@ class e107TemplateSourceTest extends \Codeception\Test\Unit
 	protected $tempFiles = array();
 
 	/** @var string[] */
+	protected $tempDirs = array();
+
+	/** @var string[] */
 	protected $capturedWarnings = array();
 
 	/** @var array|null */
@@ -62,6 +65,13 @@ class e107TemplateSourceTest extends \Codeception\Test\Unit
 		}
 
 		$this->tempFiles = array();
+
+		foreach($this->tempDirs as $dir)
+		{
+			rmdir($dir);
+		}
+
+		$this->tempDirs = array();
 		$this->capturedWarnings = array();
 	}
 
@@ -130,6 +140,45 @@ class e107TemplateSourceTest extends \Codeception\Test\Unit
 		$this->assertSame('v1 start', e107::getCoreTemplate($id, 'EXTENDED_CATEGORY_START'),
 			'the theme side has to be the v1 capture, or the assertion below is vacuous');
 		$this->assertSame(array('start' => '<div>'), e107::getCoreTemplate($id, 'extended'));
+	}
+
+	/**
+	 * @return array[] whether the front theme's lookup fills the registry before another theme folder's
+	 */
+	public function frontThemeLookupOrders()
+	{
+		return array(
+			'front theme first'  => array(true),
+			'other folder first' => array(false),
+		);
+	}
+
+	/**
+	 * @dataProvider frontThemeLookupOrders
+	 * @param bool $frontFirst
+	 */
+	public function testTheFrontThemeAndAnotherThemeFolderKeepRegistrySlotsApart($frontFirst)
+	{
+		$id = $this->uniqueTemplateId();
+		$this->writeTemplate($this->keyedTemplate($id, 'core'), e_CORE.'templates/'.$id.'_template.php');
+		$this->writeTemplate($this->keyedTemplate($id, 'front theme'), e107::getThemeInfo('front', 'rel').'templates/'.$id.'_template.php');
+		$expected = array('front' => 'front theme', $this->otherThemeFolder() => 'core');
+
+		foreach(($frontFirst ? $expected : array_reverse($expected, true)) as $override => $value)
+		{
+			$this->assertSame($value, e107::getCoreTemplate($id, 'k', $override), 'the '.$override.' lookup did not read its own folder\'s template');
+		}
+	}
+
+	public function testPluginTemplatesKeepARegistrySlotPerThemeFolder()
+	{
+		$id = $this->uniqueTemplateId();
+		$this->writeTemplate($this->keyedTemplate($id, 'plugin'), e_PLUGIN.'gallery/templates/'.$id.'_template.php');
+		$this->writeTemplate($this->keyedTemplate($id, 'front theme'), e107::getThemeInfo('front', 'rel').'templates/gallery/'.$id.'_template.php');
+
+		$this->assertSame('plugin', e107::getTemplate('gallery', $id, 'k', $this->otherThemeFolder()),
+			'the other theme folder has no file of its own and has to fill its slot first, or the assertion below is vacuous');
+		$this->assertSame('front theme', e107::getTemplate('gallery', $id, 'k', 'front'));
 	}
 
 	public function testV1ScStyleReachesScStyle()
@@ -239,6 +288,24 @@ class e107TemplateSourceTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @return string a bundled theme folder other than the front theme's
+	 */
+	protected function otherThemeFolder()
+	{
+		return (e107::getThemeInfo('front') === 'bootstrap5') ? 'bootstrap3' : 'bootstrap5';
+	}
+
+	/**
+	 * @param string $id
+	 * @param string $value what the template's 'k' key holds
+	 * @return string the source of a v2 template file
+	 */
+	protected function keyedTemplate($id, $value)
+	{
+		return "<?php\n\$".strtoupper($id)."_TEMPLATE = array('k' => '".$value."');\n";
+	}
+
+	/**
 	 * @param string $body
 	 * @param string|null $path where to write it, a temporary file when null
 	 * @return string
@@ -248,6 +315,12 @@ class e107TemplateSourceTest extends \Codeception\Test\Unit
 		if($path === null)
 		{
 			$path = sys_get_temp_dir().'/e107-tpsource-'.getmypid().'-'.mt_rand(100000, 999999).'.php';
+		}
+
+		if(!is_dir(dirname($path)))
+		{
+			mkdir(dirname($path));
+			$this->tempDirs[] = dirname($path);
 		}
 
 		file_put_contents($path, $body);
