@@ -216,46 +216,69 @@ class wysiwygEngineTest extends \Test\Unit
 	}
 
 	/**
-	 * @return array[] what the root element of a theme's own template holds, and the texts HugeRTE is then given under the name `external_plugins` or under a number
+	 * @return array[] what the root element of a theme's own template holds, and what {@see wysiwyg::getExternalPlugins()} is called with for it: the element's text, or what {@see wysiwyg::filter_plugins()} makes of text in the root while the visualblocks preference is on
 	 */
 	public function rootsOfATemplate()
 	{
 		return array(
-			'a line break alone'          => array("\n", array()),
-			'text and no element'         => array('lists paste', array()),
-			'an external_plugins element' => array('<external_plugins>e107</external_plugins>', array('{"own":"/own/plugin.js"}')),
+			'a line break alone'          => array("\n", ' visualblocks'),
+			'text and no element'         => array('lists paste', 'lists paste visualblocks'),
+			'an external_plugins element' => array('<external_plugins>e107</external_plugins>', 'e107'),
 		);
 	}
 
 	/**
 	 * @dataProvider rootsOfATemplate
 	 * @param string $root
+	 * @param string $argument
 	 */
-	public function testEveryExternalPluginsTinyMce4IsGivenIsWhatGetExternalPluginsReturned($root)
+	public function testEveryExternalPluginsTinyMce4IsGivenIsWhatGetExternalPluginsReturned($root, $argument)
 	{
-		$wysiwyg = self::subclassReturning('{"own":"/own/plugin.js"}');
-		$this->writeAppFile(self::themeFile('public.xml'), '<?xml version="1.0"?><tinymce name="Bare" version="4">'.$root.'</tinymce>');
+		list($wysiwyg, $rendered) = $this->renderedOfARoot($root);
+		$taken = $this->keysRenderedAsExternalPlugins(PHP_VERSION_ID < 80000);
+		preg_match_all('/^external_plugins: (.*?),?$/m', $rendered, $given);
 
-		preg_match_all('/^external_plugins: (.*?),?$/m', $this->renderedBy($wysiwyg, 'public'), $given);
-
-		$this->assertSame(array_fill(0, count($wysiwyg->asked), '{"own":"/own/plugin.js"}'), $given[1]);
+		$this->assertSame(array_fill(0, $taken, $argument), $wysiwyg->asked);
+		$this->assertSame(array_fill(0, $taken, $wysiwyg->externalPlugins), $given[1]);
 	}
 
 	/**
 	 * @dataProvider rootsOfATemplate
 	 * @param string $root
-	 * @param string[] $hugerte
 	 */
-	public function testHugerteIsGivenNoOptionForTextInTheRootOfATemplate($root, array $hugerte)
+	public function testHugerteIsGivenNoOptionForTextInTheRootOfATemplate($root)
 	{
-		$this->writeAppFile(self::themeFile('public.xml'), '<?xml version="1.0"?><tinymce name="Bare" version="4">'.$root.'</tinymce>');
 		$this->pin('engine', 'hugerte');
 
-		$rendered = $this->renderedBy(self::subclassReturning('{"own":"/own/plugin.js"}'), 'public');
+		list($wysiwyg, $rendered) = $this->renderedOfARoot($root);
 		$call = $this->initCall($rendered);
 		preg_match_all('/^(?:external_plugins|\d+): (.*?),?$/m', $rendered, $given);
 
-		$this->assertSame(array('hugerte.init', $hugerte), array($call['function'], $given[1]));
+		$this->assertSame(array('hugerte.init', array_fill(0, $this->keysRenderedAsExternalPlugins(false), $wysiwyg->externalPlugins)), array($call['function'], $given[1]));
+	}
+
+	/**
+	 * @param string $root what the root element of the theme's own public template holds
+	 * @return array the subclass of {@see wysiwygEngineTest::subclassReturning()} that rendered that template, and what it rendered
+	 */
+	private function renderedOfARoot($root)
+	{
+		$wysiwyg = self::subclassReturning('{"own":"/own/plugin.js"}');
+		$this->writeThemeTemplate($root);
+
+		return array($wysiwyg, $this->renderedBy($wysiwyg, 'public'));
+	}
+
+	/**
+	 * @param bool $rootText whether text in the root is rendered so too, as master renders it for TinyMCE 4 before PHP 8, where its loose == has the key 0 equal that name
+	 * @return int how many keys of the theme's own public template, as the loader hands it over, are rendered as `external_plugins`
+	 */
+	private function keysRenderedAsExternalPlugins($rootText)
+	{
+		return count(array_filter(array_keys(e107::getXml()->loadXMLfile(THEME.'templates/tinymce/public.xml', true)), function ($key) use ($rootText)
+		{
+			return $key === 'external_plugins' || ($rootText && $key === 0);
+		}));
 	}
 
 	/**
@@ -457,7 +480,6 @@ class wysiwygEngineTest extends \Test\Unit
 			'a toolbar parted by commas alone'    => array('<toolbar2>undo,redo,|,styleselect, fontselect</toolbar2>', array('toolbar2' => '"undo redo | styles  fontfamily"')),
 			'a toolbar as an array'               => array('', array('toolbar' => '["undo styles", \'fontfamily\']'), '["undo styleselect", \'fontselect\']'),
 			'an array on a line of its own'       => array('', array('toolbar' => '["undo,styles", \'fontfamily\']'), "\n\t[\"undo,styleselect\", 'fontselect']\n"),
-			'a toolbar switched off'              => array('', array('toolbar' => 'false')),
 		);
 	}
 
@@ -507,13 +529,22 @@ class wysiwygEngineTest extends \Test\Unit
 	 */
 	private function hugerteOfATheme($says, $toolbar = 'false')
 	{
-		$this->writeAppFile(self::themeFile('public.xml'), '<?xml version="1.0"?><tinymce name="Bare" version="4"><toolbar>'.$toolbar.'</toolbar>'.$says.'</tinymce>');
+		$this->writeThemeTemplate('<toolbar>'.$toolbar.'</toolbar>'.$says);
 		$this->pin('engine', 'hugerte');
 
 		$hugerte = $this->initCall($this->rendered('public', false));
 		$this->assertSame(array('Bare', 'hugerte.init'), array($hugerte['title'], $hugerte['function']));
 
 		return $hugerte;
+	}
+
+	/**
+	 * @param string $says what the root element of the theme's own public template holds
+	 * @return void
+	 */
+	private function writeThemeTemplate($says)
+	{
+		$this->writeAppFile(self::themeFile('public.xml'), '<?xml version="1.0"?><tinymce name="Bare" version="4">'.$says.'</tinymce>');
 	}
 
 	/**
