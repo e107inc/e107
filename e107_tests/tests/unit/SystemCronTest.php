@@ -150,4 +150,35 @@ class SystemCronTest extends \Test\Unit
 		self::assertStringContainsString('_system_cron::sendEmail() failed to send email', $logged,
 			'A Test Email that could not be sent must say so in the error log.');
 	}
+
+	/**
+	 * From PHP 8.5, error_get_last() after a fatal error also holds the stack trace, with every frame's arguments.
+	 */
+	public function testTheLastErrorIsMailedWithoutItsTrace()
+	{
+		$probe = "\$mailer = ".var_export(self::MAILER, true).";\n".<<<'PHP'
+class CapturedTestEmail
+{
+	public function sendEmail($to, $name, $eml)
+	{
+		echo "\nTEST-EMAIL:".json_encode($eml['body'])."\n";
+
+		return true;
+	}
+}
+
+e107::setRegistry($mailer, new CapturedTestEmail());
+require_once(e_HANDLER.'cron_class.php');
+register_shutdown_function(function () { $cron = new _system_cron(); $cron->sendEmail(); });
+set_error_handler(null);
+error_reporting(E_ALL & ~E_DEPRECATED);
+trigger_error('the job failed', E_USER_ERROR);
+PHP;
+
+		list($output) = $this->runInBootedCli($probe, '', array('cli' => true, 'debug' => false));
+		$body = self::reportedAfter($output, 'TEST-EMAIL:', 'the child whose job failed');
+
+		self::assertStringContainsString('the job failed', $body, 'the Test Email still names the last error');
+		self::assertStringNotContainsString('[trace]', $body, 'the last error is mailed without its stack trace');
+	}
 }
