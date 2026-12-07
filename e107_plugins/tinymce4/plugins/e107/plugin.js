@@ -11,6 +11,30 @@
 /*global tinymce:true */
 
 tinymce.PluginManager.add('e107', function (editor, url) {
+	var marked = false, pristine, listing, loaded = false, capturing = false;
+
+	function list(untouched) {
+		var field = editor.getElement();
+
+		if (listing && listing.parentNode) {
+			listing.parentNode.removeChild(listing);
+		}
+
+		listing = undefined;
+
+		if (untouched) {
+			listing = document.createElement('input');
+			listing.type = 'hidden';
+			listing.name = 'e-untouched[]';
+			listing.value = field.name;
+			field.parentNode.insertBefore(listing, field.nextSibling);
+		}
+	}
+
+	function unlist() {
+		list(false);
+	}
+
 	function convert(content, mode, isHtml) {
 		var data = { content: tinymce.trim(content), mode: mode };
 
@@ -62,16 +86,53 @@ tinymce.PluginManager.add('e107', function (editor, url) {
 	}
 
 	editor.on('BeforeSetContent', function (e) {
+		var field = e.load && !loaded && editor.getElement();
+
 		if (e.format === 'raw') {
 			return;
+		}
+
+		if (field && field.value === field.defaultValue && field.hasAttribute('data-keeps-untouched')) {
+			marked = true;
+			field.addEventListener('input', unlist);
+			editor.on('remove', unlist);
 		}
 
 		e.content = convert(e.content, 'tohtml', e.selection === true);
 	});
 
+	editor.on('LoadContent', function () {
+		if (loaded) {
+			return;
+		}
+
+		loaded = true;
+
+		if (!marked) {
+			return;
+		}
+
+		capturing = true;
+
+		try {
+			editor.getContent();
+		} finally {
+			capturing = false;
+		}
+	});
+
 	editor.on('PostProcess', function (e) {
+		if (capturing) {
+			pristine = e.content;
+			return;
+		}
+
 		if (e.set) {
 			e.content = convert(e.content, 'tohtml', false);
+		}
+
+		if (e.get && e.save && marked) {
+			list(e.content === pristine);
 		}
 
 		if (e.get) {

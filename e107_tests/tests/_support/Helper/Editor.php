@@ -14,6 +14,64 @@ class Editor extends Module
 
 	const INITIALISED = 'var editor = window.tinymce && window.tinymce.get(arguments[0]); return !!(editor && editor.initialized);';
 
+	const SAVE_ALL = 'window.tinymce.triggerSave();';
+
+	const CONTENT = 'return window.tinymce.get(arguments[0]).getContent();';
+
+	const FOCUS = 'window.tinymce.get(arguments[0]).focus();';
+
+	const FRAME_SUFFIX = '_ifr';
+
+	const RESTART = <<<'JS'
+var id = arguments[0];
+var draft = arguments[1];
+var field = document.getElementById(id);
+var editor = window.tinymce.get(id);
+var settings = window.tinymce.extend({}, editor.settings, {selector: '#' + id, autosave_restore_when_empty: draft !== null});
+var key = settings.autosave_prefix.replace(/\{path\}/g, document.location.pathname).replace(/\{query\}/g, document.location.search).replace(/\{id\}/g, id);
+var unloaded = null;
+
+if (arguments[2]) {
+	editor.save({format: 'raw', no_events: true, set_dirty: false});
+	unloaded = field.value;
+}
+
+editor.remove();
+
+if (draft !== null) {
+	window.localStorage.setItem(key + 'draft', draft);
+	window.localStorage.setItem(key + 'time', String(new Date().getTime()));
+}
+
+field.value = (unloaded === null) ? field.defaultValue : unloaded;
+
+if (arguments[3]) {
+	window.e107EditorEvents = [];
+	window.tinymce.once('AddEditor', function (added) {
+		added.editor.on('BeforeSetContent SetContent LoadContent BeforeGetContent GetContent PostProcess', function (e) {
+			window.e107EditorEvents.push(e.type);
+		});
+	});
+}
+
+window.tinymce.init(settings);
+JS;
+
+	const EVENTS = 'return window.e107EditorEvents;';
+
+	const REMOVE = 'window.tinymce.get(arguments[0]).remove();';
+
+	/** For executeJS with a text area's id: its value, the text the page rendered into it and whether it says its save keeps an untouched text, keyed value, shown and marked. */
+	const FIELD = 'var field = document.getElementById(arguments[0]); return {value: field.value, shown: field.defaultValue, marked: field.hasAttribute("data-keeps-untouched")};';
+
+	/** For executeJS: the names the page's forms list as untouched. */
+	const LISTED = 'return Array.prototype.map.call(document.querySelectorAll("input[type=hidden][name=\'e-untouched[]\']"), function (input) { return input.value; });';
+
+	/** @var string[] the script element that loads each engine, by the engine's folder name */
+	private static $engineScripts = array(
+		'tinymce4' => self::ENGINE_SCRIPT,
+	);
+
 	/**
 	 * Poll until the editor on the textarea with id $id reports initialised, and fail the test when it has not after $timeout seconds.
 	 *
@@ -31,5 +89,126 @@ class Editor extends Module
 		}, $timeout);
 
 		$this->assertTrue($initialised, 'the editor on #'.$id.' did not initialise within '.$timeout.' seconds');
+	}
+
+	/**
+	 * Assert the page loaded the named engine's script.
+	 *
+	 * @param string $engine the engine's folder name under the plugin's engines/
+	 * @return void
+	 */
+	public function seeEditorEngine($engine)
+	{
+		$this->getModule('WebDriver')->seeElementInDOM(self::$engineScripts[$engine]);
+	}
+
+	/**
+	 * Have every editor on the page write its content back to its field, as submitting the form does.
+	 *
+	 * @return void
+	 */
+	public function saveEditors()
+	{
+		$this->getModule('WebDriver')->executeJS(self::SAVE_ALL);
+	}
+
+	/**
+	 * @param string $id the textarea's id attribute
+	 * @return string what the editor on #$id hands a caller that asks for its content outside a save, converted for storage
+	 */
+	public function grabEditorContent($id)
+	{
+		return $this->getModule('WebDriver')->executeJS(self::CONTENT, array($id));
+	}
+
+	/**
+	 * Type $text with key events where the editing area of the editor on #$id begins.
+	 *
+	 * @param string $id the textarea's id attribute
+	 * @param string $text
+	 * @return void
+	 */
+	public function typeInEditor($id, $text)
+	{
+		$browser = $this->getModule('WebDriver');
+
+		$browser->executeJS(self::FOCUS, array($id));
+		$browser->switchToIFrame('#'.$id.self::FRAME_SUFFIX);
+		$browser->pressKey('body', $text);
+		$browser->switchToIFrame();
+	}
+
+	/**
+	 * Start the editor on #$id again over what the page rendered into its field and a stored draft of $html, with the engine told to restore a draft into an empty editor, and wait for it; what the page rendered has to leave the editor empty.
+	 *
+	 * @param string $id the textarea's id attribute
+	 * @param string $html the draft, as the editor holds content
+	 * @return void
+	 */
+	public function haveEditorRestartedOverDraft($id, $html)
+	{
+		$this->restartEditor($id, $html, false);
+	}
+
+	/**
+	 * Start the editor on #$id again over a field that holds what the engine writes into it when the page unloads, and wait for it.
+	 *
+	 * @param string $id the textarea's id attribute
+	 * @return void
+	 */
+	public function haveEditorRestartedOverItsUnloadedField($id)
+	{
+		$this->restartEditor($id, null, true);
+	}
+
+	/**
+	 * Take the editor on #$id away and leave its text area, as a script that switches the editor off does.
+	 *
+	 * @param string $id the textarea's id attribute
+	 * @return void
+	 */
+	public function removeEditor($id)
+	{
+		$this->getModule('WebDriver')->executeJS(self::REMOVE, array($id));
+	}
+
+	/**
+	 * Assert the text area #$id holds its editor's own output: what the editor hands a caller outside a save, or $output where the editor handed that before it was taken away.
+	 *
+	 * @param string $id the textarea's id attribute
+	 * @param string|null $output what the editor handed out before it was taken away; null while it is there to ask
+	 * @return void
+	 */
+	public function seeTextAreaHoldsItsEditorsOutput($id, $output = null)
+	{
+		$field = $this->getModule('WebDriver')->executeJS(self::FIELD, array($id));
+
+		$this->assertSame(($output === null) ? $this->grabEditorContent($id) : $output, $field['value'], 'the text area of #'.$id.' holds its editor\'s own output');
+	}
+
+	/**
+	 * Start the editor on #$id again over what the page rendered into its field, and wait for it.
+	 *
+	 * @param string $id the textarea's id attribute
+	 * @return string[] the content events the editor fired while it started, in order and in lower case
+	 */
+	public function grabEditorStartUpEvents($id)
+	{
+		$this->restartEditor($id, null, false, true);
+
+		return $this->getModule('WebDriver')->executeJS(self::EVENTS);
+	}
+
+	/**
+	 * @param string $id the textarea's id attribute
+	 * @param string|null $draft HTML to store as the engine's draft and have restored into an empty editor; null for none
+	 * @param bool $unloaded whether the editor starts again over the engine's unload-time serialisation in place of what the page rendered into the field
+	 * @param bool $logged whether the new editor's content events are logged from its creation on
+	 * @return void
+	 */
+	private function restartEditor($id, $draft, $unloaded, $logged = false)
+	{
+		$this->getModule('WebDriver')->executeJS(self::RESTART, array($id, $draft, $unloaded, $logged));
+		$this->waitForEditor($id);
 	}
 }
