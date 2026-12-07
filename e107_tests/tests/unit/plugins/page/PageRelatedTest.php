@@ -5,6 +5,7 @@
  */
 class PageRelatedTest extends \Test\Unit
 {
+	use \Test\CoreColumns;
 	use \Test\PageRows;
 
 	/** @var int a userclass the runtime user is not a member of */
@@ -21,6 +22,7 @@ class PageRelatedTest extends \Test\Unit
 		require_once(e_PLUGIN.'page/includes/pageHelper.php');
 		require_once(e_PLUGIN.'page/e_related.php');
 
+		$this->haveCoreColumns('page', array('page_metaimage'));
 		$this->assertNotContains((string) $this->absentClass, explode(',', USERCLASS_LIST), 'This test needs a userclass the runtime user is outside of.');
 
 		$this->marker = uniqid('PageRelatedTest', false);
@@ -30,6 +32,7 @@ class PageRelatedTest extends \Test\Unit
 	protected function _after()
 	{
 		$this->removePages();
+		$this->dropCoreColumns();
 		e107::setRegistry('core/form/related');
 	}
 
