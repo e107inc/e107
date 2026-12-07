@@ -56,6 +56,53 @@ final class Rows
 	}
 
 	/**
+	 * @param array $columns the columns this download is about
+	 * @return array an e107_download row, every other column empty or at its default
+	 */
+	public static function download(array $columns)
+	{
+		return array_merge(array(
+			'download_name'           => '',
+			'download_url'            => 'fixture.txt',
+			'download_sef'            => '',
+			'download_author'         => 'fixture',
+			'download_author_email'   => 'fixture@example.com',
+			'download_author_website' => '',
+			'download_description'    => 'fixture',
+			'download_keywords'       => '',
+			'download_filesize'       => 12,
+			'download_requested'      => 0,
+			'download_category'       => 0,
+			'download_active'         => 1,
+			'download_datestamp'      => time() - 3600,
+			'download_thumb'          => '',
+			'download_image'          => '',
+			'download_comment'        => 0,
+			'download_class'          => 0,
+			'download_mirror'         => '',
+			'download_mirror_type'    => 0,
+			'download_visible'        => 0,
+		), $columns);
+	}
+
+	/**
+	 * @param array $columns the columns this download category is about
+	 * @return array an e107_download_category row, every other column empty or at its default
+	 */
+	public static function downloadCategory(array $columns)
+	{
+		return array_merge(array(
+			'download_category_name'        => '',
+			'download_category_description' => 'fixture',
+			'download_category_icon'        => '',
+			'download_category_parent'      => 0,
+			'download_category_class'       => 0,
+			'download_category_order'       => 1,
+			'download_category_sef'         => '',
+		), $columns);
+	}
+
+	/**
 	 * @param array $columns the columns this news item is about
 	 * @return array an e107_news row, every other column empty or at its default
 	 */
