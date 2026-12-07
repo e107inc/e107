@@ -1128,6 +1128,11 @@ class news_admin_ui extends e_admin_ui
 
 		$this->initSEOFields();
 
+		$draw = function ()
+		{
+			$this->getUI()->renderCreateFieldset('', array('fields' => array('news_body' => $this->fields['news_body'])), $this->getModel(), false);
+		};
+		$this->getModel()->setEditorArea('news_body', $draw)->setEditorArea('news_extended', $draw);
 	}
 
 	function CreateObserver()
@@ -1789,11 +1794,11 @@ class news_form_ui extends e_admin_form_ui
 
 
 		$text .= "<div id='news-body-container' class='tab-pane active'>";
-		$text .= $frm->bbarea('news_body', $this->asElementContent($val), 'news', 'news');
+		$text .= $frm->bbarea('news_body', $this->asElementContent($val), 'news', 'news', 'large', array('keepsUntouched' => $model->keepsUntouched('news_body') ? $model->get('news_body') : null));
 		$text .= "</div>";
 		$text .= "<div id='news-extended-container' class='tab-pane'>";
 
-		$text .= $frm->bbarea('news_extended', $valExt, 'extended', 'news');
+		$text .= $frm->bbarea('news_extended', $valExt, 'extended', 'news', 'large', array('keepsUntouched' => $model->keepsUntouched('news_extended') ? $model->get('news_extended') : null));
 
 		$text .= "</div>
 			</div>";
