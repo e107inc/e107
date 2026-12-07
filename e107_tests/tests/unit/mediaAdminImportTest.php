@@ -13,6 +13,7 @@
 class mediaAdminImportTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\Images;
 
 	/** @var string what the name of the copy the list's resize batch writes beside a JPEG begins with */
 	const RESIZED = '2816x2112_';
@@ -429,20 +430,6 @@ class mediaAdminImportTest extends \Codeception\Test\Unit
 	private function listPage(array $post, $staged, $content, array $places = array())
 	{
 		return $this->runPage('list', $this->makingFolders(array('e_MEDIA_FILE', 'e_MEDIA_IMAGE', 'dirname('.$staged.')')).$this->posting($post, $staged, $content), array_merge(array($staged), $places));
-	}
-
-	/**
-	 * @param string $format png or jpeg
-	 * @return string an image in that format, two pixels wide and one high
-	 */
-	private function image($format)
-	{
-		$image = imagecreatetruecolor(2, 1);
-
-		ob_start();
-		call_user_func('image'.$format, $image);
-
-		return ob_get_clean();
 	}
 
 	/**
