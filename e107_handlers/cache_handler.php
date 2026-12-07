@@ -391,7 +391,8 @@ class ecache {
 	
 	/**
 	 * Clear Full Cache
-	 * @param string $type: content | system| browser | db | image | js | css | library
+	 * 'source' empties its folder again when the request ends, so nothing the request's own code works out after the clear is kept.
+	 * @param string $type: content | system| browser | db | image | js | css | library | source
 	 * @example clearAll('db');
 	 */
 	 
@@ -452,11 +453,41 @@ class ecache {
 			$mask = ($mask == null) ? 'S_Library_.*\.cache\.php' : $mask;
 		}
 
+		if($type === 'source')
+		{
+			$folder = e107::getInstance()->get_override_rel('CACHE_SOURCE');
+			$parent = realpath(dirname($folder));
+			$path = ($parent === false) ? null : $parent.'/'.basename($folder).'/';
+			$mask = ($mask == null) ? '.*\.php' : $mask;
+		}
+
 		if((null == $path) || (null == $mask))
 		{
 			return;
 		}
-		
+
+		$this->deleteMatching($path, $mask);
+
+		if($type === 'source')
+		{
+			register_shutdown_function(function () use ($path, $mask)
+			{
+				$this->deleteMatching($path, $mask);
+			});
+		}
+
+		$event->trigger('cache_clear_all', ['type'=>$type,'mask'=>$mask]);
+	}
+
+	/**
+	 * Deletes the files in $path whose names match $mask, dropping OPcache's copy of each first.
+	 *
+	 * @param string $path
+	 * @param string $mask
+	 * @return void
+	 */
+	private function deleteMatching($path, $mask)
+	{
 		$fl = e107::getFile(false);
 		$fl->mode = 'fname';
 		$files = $fl->get_files($path, $mask);
@@ -465,11 +496,10 @@ class ecache {
 		{
 			foreach ($files as $file)
 			{
+				e107::invalidateOpcache($path.$file);
 				@unlink($path.$file);
 			}
 		}
-
-		$event->trigger('cache_clear_all', ['type'=>$type,'mask'=>$mask]);
 	}
 	
 }

@@ -116,6 +116,140 @@ class ecacheTest extends \Codeception\Test\Unit
 
 	}
 
+	public function testClearAllSourceDeletesWhatTheSourceCacheWroteAndNothingElse()
+	{
+		$template = self::unseenTemplate();
+
+		$survivor = e_CACHE.'e107_tests_source_clear_survivor.php';
+		file_put_contents($survivor, "<?php\nreturn 1;\n");
+
+		try
+		{
+			$before = $this->cacheFiles();
+			e107::predefineLegacyLans($template);
+			$written = array_values(array_diff($this->cacheFiles(), $before));
+
+			$this->assertCount(1, $written, 'scanning a template the cache had not seen writes one entry');
+			$this->assertNotSame(realpath(e_CACHE), realpath(dirname($written[0])), 'the entry is kept in a folder of its own, not among the files in the cache root');
+
+			$this->cache->clearAll('source');
+			clearstatcache();
+
+			$this->assertFileNotExists($written[0]);
+			$this->assertFileExists($survivor, 'a file in the cache root is not the source cache\'s to delete');
+		}
+		finally
+		{
+			@unlink($survivor);
+			@unlink($template);
+		}
+	}
+
+	/**
+	 * With validate_timestamps off, as on many production sites, OPcache serves its compiled copy of an included file until it is told to forget it.
+	 */
+	public function testClearAllSourceLeavesOpcacheNoCopyOfAnEntry()
+	{
+		if(!function_exists('opcache_invalidate'))
+		{
+			$this->markTestSkipped('OPcache is not loaded, so no compiled copy can outlive the file');
+		}
+
+		$after = <<<'PHP'
+$entry = include $written[0];
+$cached = opcache_is_script_cached(realpath($written[0]));
+e107::getCache()->clearAll('source');
+$answer = array('written' => count($written), 'read' => is_array($entry), 'cached' => $cached, 'again' => @include $written[0]);
+PHP;
+
+		$answer = $this->scanInChild('', $after, '-d opcache.enable_cli=1 -d opcache.validate_timestamps=0 -d opcache.file_update_protection=0');
+
+		$this->assertSame(1, $answer['written'], 'the scan wrote one entry');
+		$this->assertTrue($answer['read'] && $answer['cached'], 'OPcache compiled the entry when it was read');
+		$this->assertFalse($answer['again'], 'once the clear has deleted the entry, reading it finds nothing');
+	}
+
+	public function testClearAllSourceKeepsNothingTheRequestWorksOutAfterIt()
+	{
+		$before = <<<'PHP'
+register_shutdown_function(function () { chdir('/'); });
+e107::getCache()->clearAll('source');
+PHP;
+		$written = array();
+
+		try
+		{
+			$written = $this->scanInChild($before, '$answer = array_map(\'realpath\', $written);');
+
+			$this->assertCount(1, $written, 'the request worked out one entry after the clear');
+			$this->assertFileNotExists($written[0], 'the entry is gone once the request has ended, under a server that changes the working directory first');
+		}
+		finally
+		{
+			foreach($written as $file)
+			{
+				@unlink($file);
+			}
+		}
+	}
+
+	/**
+	 * Runs $before, a scan of a template the source cache has not seen, then $after in a booted child, and returns the $answer that $after sets; the scan leaves the entries it wrote in $written.
+	 *
+	 * @param string $before
+	 * @param string $after
+	 * @param string $ini
+	 * @return mixed
+	 */
+	private function scanInChild($before, $after, $ini = '')
+	{
+		$template = self::unseenTemplate();
+
+		$scan = <<<'PHP'
+$folder = e107::getInstance()->get_override_rel('CACHE_SOURCE');
+$listed = (array) glob($folder.'*.php');
+e107::predefineLegacyLans($template);
+$written = array_values(array_diff((array) glob($folder.'*.php'), $listed));
+PHP;
+		$report = 'echo "\nSOURCE-CACHE:".json_encode($answer)."\n";';
+
+		try
+		{
+			list($output, $status) = $this->runInBootedCli($before."\n\$template = ".var_export($template, true).";\n".$scan."\n".$after."\n".$report, $ini);
+		}
+		finally
+		{
+			@unlink($template);
+		}
+
+		$this->assertSame(0, $status, "the child exited ".$status.":\n".implode("\n", $output));
+
+		return self::reportedAfter($output, 'SOURCE-CACHE:', 'the child that scanned a template');
+	}
+
+	/**
+	 * A template file the source cache has not seen yet; the caller deletes it.
+	 *
+	 * @return string
+	 */
+	private static function unseenTemplate()
+	{
+		$template = tempnam(sys_get_temp_dir(), 'e107src');
+		file_put_contents($template, "<?php\n\$SOURCE_CLEAR_TEMPLATE = '';\n");
+
+		return $template;
+	}
+
+	/**
+	 * @return string[] every PHP file in the cache root and the folders directly under it
+	 */
+	private function cacheFiles()
+	{
+		clearstatcache();
+
+		return array_merge(glob(e_CACHE.'*.php'), glob(e_CACHE.'*/*.php'));
+	}
+
 	public function testSetAndRetrieve()
 	{
 		$tests = array(
