@@ -127,6 +127,40 @@ trait GateDouble
 	}
 
 	/**
+	 * @param int $attempted when the endpoint was last asked
+	 * @param string|null $reason why that failed, null when it succeeded
+	 * @param int $succeeded when the endpoint last succeeded, where that was before a failure
+	 * @return array what {@see Attempts::last()} returns of such an endpoint
+	 */
+	protected static function gateRecord($attempted, $reason = null, $succeeded = 0)
+	{
+		return array(
+			'last_success'  => ($reason === null) ? $attempted : $succeeded,
+			'last_attempt'  => $attempted,
+			'succeeded'     => $reason === null,
+			'reason'        => (string) $reason,
+			'failing_since' => ($reason === null) ? 0 : $attempted,
+		);
+	}
+
+	/**
+	 * Puts records where {@see GateDouble::gateAttempts()}, and so {@see GateDouble::gate()}, reads them.
+	 *
+	 * @param array[] $records by endpoint id, each as {@see GateDouble::gateRecord()} returns one
+	 * @return void
+	 */
+	protected function gateHolds(array $records)
+	{
+		$this->gateAttempts();
+		$stamps = new Stamp($this->gateRecords);
+
+		foreach($records as $endpoint => $record)
+		{
+			$stamps->write(self::gateRecordName($endpoint), $record);
+		}
+	}
+
+	/**
 	 * @return string[] the names of the record files written so far
 	 */
 	protected function gateRecordFiles()
@@ -223,16 +257,64 @@ trait GateDouble
 	}
 
 	/**
-	 * @param string $answer what the transport returns for every request
-	 * @return string PHP for the seed of a booted child, where {@see \e107::getOutboundGate()} then hands out a gate over that transport, its records in a directory removed as the child ends
+	 * @param string|false $answer what the transport returns for every request, false as a request that failed returns
+	 * @param int $code the cURL error number it reports afterwards
+	 * @param string $message the error text it reports afterwards
+	 * @return string PHP for the seed of a booted child, where {@see \e107::getOutboundGate()} then hands out a gate over that transport, its records in a directory removed as the child ends; {@see GateDouble::gateSeedRequests()} reads what the transport was asked for
 	 */
-	protected static function gateSeedAnswering($answer)
+	protected static function gateSeedAnswering($answer, $code = 0, $message = '')
 	{
 		return 'e107::getFile(); '
-			.'class e107_tests_gate_transport extends e_file { public $answer; public function getRemoteContent($address, $options = array()) { return $this->answer; } } '
-			.'$e107TestsGateTransport = new e107_tests_gate_transport(); $e107TestsGateTransport->answer = '.var_export($answer, true).'; '
+			.'class e107_tests_gate_transport extends e_file { public $answers; '
+			.'public function getRemoteContent($address, $options = array()) { fwrite(STDERR, "\n'.self::gateSeedAsked().'".$address."\n"); return $this->answers[0]; } '
+			.'public function getErrorCode() { return $this->answers[1]; } public function getErrorMessage() { return $this->answers[2]; } } '
+			.'$e107TestsGateTransport = new e107_tests_gate_transport(); $e107TestsGateTransport->answers = '.var_export(array($answer, $code, $message), true).'; '
 			.'$e107TestsGateRecords = realpath(e_TEMP)."/".uniqid("e107_tests_gate_", true)."/"; mkdir($e107TestsGateRecords, 0755); '
 			.'register_shutdown_function(function() use ($e107TestsGateRecords) { array_map("unlink", glob($e107TestsGateRecords."*.php")); rmdir($e107TestsGateRecords); }); '
 			.'e107::setRegistry('.var_export(self::gateRegistryId(), true).', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), $e107TestsGateTransport, new e107\Outbound\Attempts(new e107\Cache\Stamp($e107TestsGateRecords)))); ';
+	}
+
+	/**
+	 * @param array[] $records by endpoint id, each as {@see GateDouble::gateRecord()} returns one
+	 * @return string PHP that follows {@see GateDouble::gateSeedAnswering()} in a seed: the child's gate then holds these records
+	 */
+	protected static function gateSeedHolding(array $records)
+	{
+		$php = '';
+
+		foreach($records as $endpoint => $record)
+		{
+			$php .= '(new e107\Cache\Stamp($e107TestsGateRecords))->write('.var_export(self::gateRecordName($endpoint), true).', '.var_export($record, true).'); ';
+		}
+
+		return $php;
+	}
+
+	/**
+	 * @param string $output everything a child seeded by {@see GateDouble::gateSeedAnswering()} wrote
+	 * @return string[] the addresses its gate's transport was asked for, in order
+	 */
+	protected static function gateSeedRequests($output)
+	{
+		preg_match_all('/^'.preg_quote(self::gateSeedAsked(), '/').'(.*)$/m', $output, $asked);
+
+		return $asked[1];
+	}
+
+	/**
+	 * @param string $endpoint
+	 * @return string the name {@see Attempts} keeps the endpoint's record under
+	 */
+	private static function gateRecordName($endpoint)
+	{
+		return 'outbound_'.str_replace('-', '_', $endpoint);
+	}
+
+	/**
+	 * @return string what the transport of a seeded child writes before each address it is asked for
+	 */
+	private static function gateSeedAsked()
+	{
+		return 'E107-TESTS-GATE-ASKED ';
 	}
 }

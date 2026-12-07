@@ -131,6 +131,7 @@ class Endpoints
 	 *
 	 * @return array[] by endpoint id, in the order of {@see Endpoints::ids()}, each row holding:
 	 *   'addresses' string[] the addresses an administrator is shown for it: the one kept for it, or for an endpoint whose transport keeps its own, that endpoint's _ADDRESS constants, each of which says how far a request follows it
+	 *   'e107_org' bool whether every one of those addresses is on the host e107.org
 	 *   'switch' array|null for an endpoint e107 contacts unprompted, 'pref' (the core pref that switches that off), 'default' (bool, how the pref reads when absent) and 'label' and 'purpose' (the names of the language keys for what the switch is called and what it switches off); null for one only an administrator's own action contacts
 	 *   'label', 'purpose', 'sends', 'trigger' string the names of the language keys for what it is called, why e107 contacts it, what a request sends and what sets one off: LAN_PRIVACY_ then the id in capitals with each hyphen an underscore, then _LABEL and so on
 	 */
@@ -142,8 +143,11 @@ class Endpoints
 		{
 			$key = 'LAN_PRIVACY_'.\eShims::strtoupper(str_replace('-', '_', $id));
 
+			$addresses = $this->keepsAddress($id) ? array($this->addresses[$id]) : $this->described[$id];
+
 			$rows[$id] = array(
-				'addresses' => $this->keepsAddress($id) ? array($this->addresses[$id]) : $this->described[$id],
+				'addresses' => $addresses,
+				'e107_org'  => $this->areOnE107Org($addresses),
 				'switch'    => isset($this->switches[$id]) ? $this->switches[$id] + array('label' => $key.'_SWITCH_LABEL', 'purpose' => $key.'_SWITCH_PURPOSE') : null,
 				'label'     => $key.'_LABEL',
 				'purpose'   => $key.'_PURPOSE',
@@ -153,5 +157,22 @@ class Endpoints
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * @param string[] $addresses
+	 * @return bool
+	 */
+	private function areOnE107Org(array $addresses)
+	{
+		foreach($addresses as $address)
+		{
+			if(strcasecmp((string) parse_url($address, PHP_URL_HOST), 'e107.org') !== 0)
+			{
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

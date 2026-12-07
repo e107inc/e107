@@ -74,10 +74,7 @@ class Gate
 	 */
 	public function permits($endpoint)
 	{
-		if(!in_array($endpoint, $this->endpoints->ids(), true))
-		{
-			throw new \InvalidArgumentException('No outbound endpoint is called '.var_export($endpoint, true));
-		}
+		$this->requireEndpoint($endpoint);
 
 		$tier = new Tier($this->config->get(Tier::PREF));
 
@@ -115,6 +112,31 @@ class Gate
 	public function catalogue()
 	{
 		return $this->endpoints->rows();
+	}
+
+	/**
+	 * @param string $endpoint an {@see Endpoints} id
+	 * @return array|null how the last request this gate, or another over the same records, let through to the endpoint went, as {@see Attempts::last()}
+	 * @throws \InvalidArgumentException when $endpoint is not an endpoint
+	 */
+	public function lastAttempt($endpoint)
+	{
+		$this->requireEndpoint($endpoint);
+
+		return $this->attempts->last($endpoint);
+	}
+
+	/**
+	 * @param mixed $endpoint
+	 * @return void
+	 * @throws \InvalidArgumentException when $endpoint is not an endpoint
+	 */
+	private function requireEndpoint($endpoint)
+	{
+		if(!in_array($endpoint, $this->endpoints->ids(), true))
+		{
+			throw new \InvalidArgumentException('No outbound endpoint is called '.var_export($endpoint, true));
+		}
 	}
 
 	/**

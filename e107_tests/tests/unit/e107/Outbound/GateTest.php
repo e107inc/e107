@@ -404,6 +404,10 @@ class GateTest extends \Test\Unit
 			{
 				$gate->permitsUnprompted('no-such-endpoint');
 			},
+			function () use ($gate)
+			{
+				$gate->lastAttempt('no-such-endpoint');
+			},
 		);
 		$thrown = 0;
 
@@ -561,6 +565,35 @@ class GateTest extends \Test\Unit
 		}
 
 		self::assertSame(array(), self::unprompted($gate));
+	}
+
+	public function testTheLastAttemptIsWhatWasRecordedOfTheEndpointsLastRequest()
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport(false, 6, 'Curl error: 6, Could not resolve host'));
+
+		self::assertNull($gate->lastAttempt('update-check'));
+
+		$before = time();
+		$gate->request('update-check');
+		$last = $gate->lastAttempt('update-check');
+
+		self::assertSame($this->gateAttempts()->last('update-check'), $last);
+		self::assertGreaterThanOrEqual($before, $last['last_attempt']);
+		self::assertFalse($last['succeeded']);
+		self::assertSame('dns', $last['reason']);
+		self::assertNull($gate->lastAttempt('news-feed'), 'a record is one endpoint\'s alone');
+	}
+
+	public function testARefusedRequestLeavesTheLastAttemptAsItWas()
+	{
+		$this->gateIn('functional', $this->gateTransport('answer'))->request('update-check');
+		$recorded = $this->gateAttempts()->last('update-check');
+
+		$dark = $this->gateIn('dark', $this->gateTransportNeverAsked());
+		$dark->request('update-check');
+
+		self::assertNotNull($recorded);
+		self::assertSame($recorded, $dark->lastAttempt('update-check'));
 	}
 
 	public function testTheCatalogueIsThatOfTheEndpointsTheGateRequestsFrom()

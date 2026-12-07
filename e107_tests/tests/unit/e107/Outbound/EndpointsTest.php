@@ -134,13 +134,13 @@ class EndpointsTest extends \Test\Unit
 	/**
 	 * @param Endpoints $endpoints
 	 * @param string $field
-	 * @return array what every row holds under $field, by endpoint id
+	 * @return array what every row holds under $field, by endpoint id; null where a row has no such field
 	 */
 	private static function column(Endpoints $endpoints, $field)
 	{
 		return array_map(function (array $row) use ($field)
 		{
-			return $row[$field];
+			return isset($row[$field]) ? $row[$field] : null;
 		}, $endpoints->rows());
 	}
 
@@ -166,6 +166,36 @@ class EndpointsTest extends \Test\Unit
 			'language-pack-download' => array('https://github.com/e107translations/'),
 			'github-sync'            => array('https://codeload.github.com/e107inc/e107/zip/master'),
 		), self::column($endpoints, 'addresses'));
+	}
+
+	public function testARowSaysWhetherEveryAddressShownForItIsOnE107Org()
+	{
+		$onE107Org = array(
+			'update-check'           => true,
+			'news-feed'              => true,
+			'plugin-feed'            => true,
+			'theme-feed'             => true,
+			'addon-catalogue'        => true,
+			'addon-download'         => true,
+			'language-pack-list'     => true,
+			'language-pack-download' => false,
+			'github-sync'            => false,
+		);
+
+		self::assertSame($onE107Org, self::column(new Endpoints(), 'e107_org'));
+
+		$moved = new Endpoints(array(
+			'news-feed'          => 'https://mirror.example/adminfeed',
+			'plugin-feed'        => 'http://E107.org:8080/feed/',
+			'theme-feed'         => 'https://e107.org.mirror.example/feed/',
+			'language-pack-list' => 'https://mirror.example/e107.org/languagepacks.xml',
+			'update-check'       => 'e107.org/releases.php',
+		));
+
+		self::assertSame(
+			array_merge($onE107Org, array('update-check' => false, 'news-feed' => false, 'theme-feed' => false, 'language-pack-list' => false)),
+			self::column($moved, 'e107_org')
+		);
 	}
 
 	public function testARowNamesTheSamePhrasesWhateverTheLocaleMakesOfCapitals()

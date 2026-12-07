@@ -151,7 +151,7 @@ class PrivacyPageCest extends \Test\PrivacyJourney
 
 		return array_combine(
 			$I->grabMultiple('table.adminlist tbody td:first-child strong'),
-			$I->grabMultiple('table.adminlist tbody td:last-child span')
+			$I->grabMultiple('table.adminlist tbody td:nth-child(5) span')
 		);
 	}
 }

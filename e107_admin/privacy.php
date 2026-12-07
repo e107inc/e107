@@ -12,6 +12,7 @@
 
 require_once(__DIR__.'/../class2.php');
 
+use e107\Outbound\Connectivity;
 use e107\Outbound\Endpoints;
 use e107\Outbound\Gate;
 use e107\Outbound\Tier;
@@ -76,9 +77,13 @@ class privacy_admin_ui extends e_admin_ui
 	/** @var Gate */
 	private $gate;
 
+	/** @var Connectivity */
+	private $connectivity;
+
 	public function init()
 	{
 		$this->gate = e107::getOutboundGate();
+		$this->connectivity = new Connectivity($this->gate, e107::getDate(), e107::getParser());
 
 		foreach($this->gate->catalogue() as $id => $row)
 		{
@@ -120,7 +125,7 @@ class privacy_admin_ui extends e_admin_ui
 			$this->prefs[$id] = $field + array('writeParms' => array('state' => $this->stateOf($id)));
 		}
 
-		return parent::PrefsPage();
+		return parent::PrefsPage().$this->getUI()->connectivity($this->connectivity->lastSuccess(), $this->connectivity->lastAttempt());
 	}
 
 	public function ContactsPage()
@@ -130,6 +135,7 @@ class privacy_admin_ui extends e_admin_ui
 		foreach(array_keys($rows) as $id)
 		{
 			$rows[$id]['state'] = $this->stateOf($id);
+			$rows[$id]['last_attempt'] = $this->connectivity->lastAttemptAt($id);
 		}
 
 		return $this->getUI()->contacts($rows);
@@ -193,13 +199,44 @@ class privacy_admin_form_ui extends e_admin_form_ui
 	}
 
 	/**
-	 * @param array[] $rows as {@see e107\Outbound\Gate::catalogue()} returns them, each with a 'state' added, one of this class's STATE_ constants
+	 * @param string|null $lastSuccess as {@see e107\Outbound\Connectivity::lastSuccess()} returns it
+	 * @param array|null $lastAttempt as {@see e107\Outbound\Connectivity::lastAttempt()} returns it
+	 * @return string
+	 */
+	public function connectivity($lastSuccess, $lastAttempt)
+	{
+		return '
+			<h4>'.LAN_PRIVACY_CONNECTIVITY."</h4>
+			<table class='table adminform' id='privacy-connectivity'>
+				<colgroup>
+					<col class='col-label' />
+					<col class='col-control' />
+				</colgroup>
+				<tbody>
+					<tr>
+						<td>".LAN_PRIVACY_CONNECTIVITY_LAST_SUCCESS.'</td>
+						<td>'.(($lastSuccess === null) ? LAN_PRIVACY_NONE_RECORDED : $lastSuccess).'</td>
+					</tr>
+					<tr>
+						<td>'.LAN_PRIVACY_LAST_ATTEMPT.'</td>
+						<td>'.(($lastAttempt === null) ? '' : $lastAttempt['request'].'<br />').$this->attempt($lastAttempt).'</td>
+					</tr>
+				</tbody>
+			</table>';
+	}
+
+	/**
+	 * @param array[] $rows as {@see e107\Outbound\Gate::catalogue()} returns them, each with a 'state' added, one of this class's STATE_ constants, and a 'last_attempt', as {@see e107\Outbound\Connectivity::lastAttemptAt()} returns it
 	 * @return string
 	 */
 	public function contacts(array $rows)
 	{
 		$text = '<p>'.LAN_PRIVACY_CONTACTS_INTRO."</p>
 			<table class='table adminlist table-striped'>
+				<colgroup>
+					<col span='5' />
+					<col style='width: 18%' />
+				</colgroup>
 				<thead>
 					<tr>
 						<th>".LAN_PRIVACY_CONTACTS_REQUEST.'</th>
@@ -207,6 +244,7 @@ class privacy_admin_form_ui extends e_admin_form_ui
 						<th>'.LAN_PRIVACY_CONTACTS_SENDS.'</th>
 						<th>'.LAN_PRIVACY_CONTACTS_TRIGGER.'</th>
 						<th>'.LAN_STATUS.'</th>
+						<th>'.LAN_PRIVACY_LAST_ATTEMPT.'</th>
 					</tr>
 				</thead>
 				<tbody>';
@@ -220,6 +258,7 @@ class privacy_admin_form_ui extends e_admin_form_ui
 						<td>'.defset($row['sends'], $row['sends']).'</td>
 						<td>'.defset($row['trigger'], $row['trigger']).'</td>
 						<td>'.$this->state($row['state']).'</td>
+						<td>'.$this->attempt($row['last_attempt']).'</td>
 					</tr>';
 		}
 
@@ -242,7 +281,35 @@ class privacy_admin_form_ui extends e_admin_form_ui
 			self::STATE_DARK         => LAN_PRIVACY_STATE_DARK,
 		);
 
-		return "<span class='label ".(($state === self::STATE_ALLOWED) ? 'label-success' : 'label-default')."'>".$phrases[$state].'</span>';
+		return $this->badge(($state === self::STATE_ALLOWED) ? 'label-success' : 'label-default', $phrases[$state]);
+	}
+
+	/**
+	 * @param array|null $attempt as {@see e107\Outbound\Connectivity::lastAttemptAt()} returns it
+	 * @return string
+	 */
+	private function attempt($attempt)
+	{
+		if($attempt === null)
+		{
+			return LAN_PRIVACY_NONE_RECORDED;
+		}
+
+		$outcome = $attempt['succeeded']
+			? $this->badge('label-success', LAN_PRIVACY_ATTEMPT_SUCCEEDED)
+			: $this->badge('label-warning', LAN_PRIVACY_ATTEMPT_FAILED).' '.$attempt['reason'];
+
+		return $attempt['when'].'<br />'.$outcome;
+	}
+
+	/**
+	 * @param string $class
+	 * @param string $phrase
+	 * @return string
+	 */
+	private function badge($class, $phrase)
+	{
+		return "<span class='label ".$class."'>".$phrase.'</span>';
 	}
 }
 
