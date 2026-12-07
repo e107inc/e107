@@ -482,7 +482,7 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 			{
 				$allData['data']['user_id'] = $nid;					// User ID
 				// FIXME build while rendering - user::renderEmail()
-				$allData['data']['activation_url'] = SITEURL."signup.php?activate.".$allData['data']['user_id'].".".$allData['data']['user_sess'];
+				$allData['data']['activation_url'] = e_user_model::activationUrl(SITEURL, $allData['data']['user_id'], $allData['data']['user_sess']);
 				// FIX missing user_name
 				if(!vartrue($allData['data']['user_name'])) $allData['data']['user_name'] = $allData['data']['user_login'];
 
