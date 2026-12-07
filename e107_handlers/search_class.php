@@ -249,13 +249,12 @@ class e_search
 			$this -> query = str_replace('&quot;', '"', $this -> query);
 
 			$qb = $sql->createQueryBuilder();
-			$relevance_keyword = $qb->createNamedParameter(str_replace(" ", "+", $this -> query));
-			$match_keyword = $qb->createNamedParameter($this -> query);
+			$keyword = $qb->createNamedParameter($this -> query);
 
 			foreach ($search_fields as $field_key => $field)
 			{
-				$search_query[] = "(". varset($weights[$field_key],0.6)." * (MATCH(".$field.") AGAINST (".$relevance_keyword." IN BOOLEAN MODE)))";
-				$field_query[] = "MATCH(".$field.") AGAINST (".$match_keyword." IN BOOLEAN MODE)";
+				$search_query[] = "(". varset($weights[$field_key],0.6)." * (MATCH(".$field.") AGAINST (".$keyword." IN BOOLEAN MODE)))";
+				$field_query[] = "MATCH(".$field.") AGAINST (".$keyword." IN BOOLEAN MODE)";
 			}
 
 			$match_query = implode(' + ', $search_query);
