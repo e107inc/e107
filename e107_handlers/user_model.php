@@ -1661,7 +1661,7 @@ class e_system_user extends e_user_model
 	 * 'mail_options' -> optional, available for all types, any additional valid mailer option as described in e107Email::sendEmail() phpDoc help (options above can override them)
 	 * All standard user fields from the DB (user_name, user_loginname, etc.)
 	 * 
-	 * @param string $type signup|notify|email|quickadd
+	 * @param string $type signup|notify|email|quickadd|activated
 	 * @param array $userInfo
 	 * @return array
 	 */
@@ -1731,6 +1731,12 @@ class e_system_user extends e_user_model
 				$ret['template'] = 'quickadduser'; // Don't allow additional headers (mailer)
 			break;
 				
+			case 'activated':
+				$activated = e107::getCoreTemplate('email', 'activated', 'front', true);
+				$template = varset($activated['body']);
+				$ret['template'] = 'activated';
+			break;
+
 			case 'notify': 
 				if(!empty($userInfo['mail_body'])) $template = $userInfo['mail_body']; //$NOTIFY_HEADER.$userInfo['mail_body'].$NOTIFY_FOOTER;
 				$ret['template'] = 'notify';

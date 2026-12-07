@@ -255,6 +255,13 @@ $EMAIL_TEMPLATE['quickadduser']['body']			= USRLAN_185.USRLAN_186;
 $EMAIL_TEMPLATE['quickadduser']['footer']		= $EMAIL_TEMPLATE['default']['footer']; // will use default footer above. 		
 
 
+// Sent to a member when an admin activates their account.
+$EMAIL_TEMPLATE['activated']['subject']			= $EMAIL_TEMPLATE['default']['subject'];
+$EMAIL_TEMPLATE['activated']['header']			= $EMAIL_TEMPLATE['default']['header'];
+$EMAIL_TEMPLATE['activated']['body']			= nl2br(USRLAN_114." {USERNAME},\n\n".USRLAN_122." {SITENAME}.\n\n".USRLAN_123."\n\n".str_replace('{SITEURL}', SITEURL, USRLAN_139))."<br />";
+$EMAIL_TEMPLATE['activated']['footer']			= $EMAIL_TEMPLATE['default']['footer'];
+
+
 // ------- Notify (@see admin-> notify)
 //$EMAIL_WRAPPER['notify']['SUBJECT'] = "*** {---} ***";
 
