@@ -89,6 +89,15 @@ final class PhraseFile extends LiteralReader
 			if($id === T_IF || $id === T_ELSEIF || $id === T_WHILE || $id === T_FOR || $id === T_FOREACH || $id === T_SWITCH || $id === T_CATCH)
 			{
 				$guard = $this->guardOf($pos, $after);
+				$end = ($guard === 'e107_INIT') ? $this->endOfInitCheck($after) : null;
+
+				if($end !== null)
+				{
+					$pending = null;
+					$pos = $end;
+					continue;
+				}
+
 				$pos = $this->openBlock($frames, $pending, $after, $id === T_ELSEIF, $guard);
 				continue;
 			}
@@ -324,6 +333,29 @@ final class PhraseFile extends LiteralReader
 		}
 
 		return is_string($name) ? $name : false;
+	}
+
+	/**
+	 * Where the body of an `if(!defined('e107_INIT'))` ends, which never runs once e107 loads a language file.
+	 *
+	 * @param int $after offset after the condition
+	 * @return int|null offset after a braced body, or after a braceless exit or return; null for any other body, which is read as any condition's is
+	 */
+	private function endOfInitCheck($after)
+	{
+		$next = $this->nextSignificant($after);
+
+		if($next !== null && $this->text($next) === '{')
+		{
+			return $this->matchBrace($next);
+		}
+
+		if($this->isId($next, T_EXIT) || $this->isId($next, T_RETURN))
+		{
+			return $this->endOfStatement($next) + 1;
+		}
+
+		return null;
 	}
 
 	/**
