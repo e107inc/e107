@@ -11,6 +11,7 @@
 
 	class class2Test extends \Test\Unit
 	{
+		use \Test\ScratchFiles;
 
 		public $usr;
 		/*protected function _before()
@@ -28,6 +29,11 @@
 			e107::getUser()->load(1); // load user_id  = 1.
 
 		}*/
+
+		protected function _after()
+		{
+			$this->removeScratch();
+		}
 
 		function testLoadClass2()
 		{
@@ -746,6 +752,56 @@
 				'the refusal says nothing, so a line here is the child interpreter failing for another reason');
 			self::assertSame(1, $status,
 				'an MTA reads a zero status as a delivered message, so a bounce refused here is one it loses');
+		}
+
+
+		public function testBootingRaisesNoDatabaseDeprecationNoticeAgainstCore()
+		{
+			list($output) = $this->runInBootedCli('');
+
+			self::assertSame(array(), array_values(preg_grep('/\$sql->\w+\(\) is deprecated/', $output)), implode("\n", $output));
+		}
+
+
+		public function testAnUnreachableDatabaseServerShowsTheConfigurationIssuePage()
+		{
+			$output = $this->bootWithDatabaseSettings(array('server' => '127.0.0.1:1'));
+
+			self::assertStringContainsString('e107: unable to connect to the database server 127.0.0.1:1 as ', $output);
+			self::assertStringContainsString('<h1>Site Configuration Issue Detected</h1>', $output);
+		}
+
+
+		public function testADatabaseThatCannotBeSelectedShowsTheConfigurationIssuePage()
+		{
+			$output = $this->bootWithDatabaseSettings(array('db' => 'class2Test_no_such_database'));
+
+			self::assertStringContainsString(' but the database class2Test_no_such_database could not be selected: ', $output);
+			self::assertStringContainsString('<h1>Site Configuration Issue Detected</h1>', $output);
+		}
+
+
+		/**
+		 * @param array $database settings that replace the suite's own in a copy of its configuration
+		 * @return string what a child booting class2.php from a root holding that copy wrote, error_log() lines included
+		 */
+		private function bootWithDatabaseSettings(array $database)
+		{
+			$root = $this->makeScratchDir('class2Test');
+			$app = APP_PATH.'/';
+
+			foreach(array_diff(scandir($app), array('.', '..', 'e107_config.php')) as $entry)
+			{
+				symlink($app.$entry, $root.$entry);
+			}
+
+			$this->writeScratchFile($root.'e107_config.php', "<?php\n\$config = include ".var_export($app.'e107_config.php', true).";\n"
+				."\$config['database'] = ".var_export($database, true)." + \$config['database'];\n"
+				."return \$config;\n");
+
+			list($output) = $this->runInBootedCliDefining(array('e_ROOT' => $root), '', '-d error_log=');
+
+			return implode("\n", $output);
 		}
 
 
