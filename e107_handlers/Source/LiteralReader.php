@@ -84,7 +84,7 @@ abstract class LiteralReader
 			return true;
 		}
 
-		return defined('T_TRAIT') && $id === T_TRAIT;
+		return (defined('T_TRAIT') && $id === T_TRAIT) || (defined('T_ENUM') && $id === T_ENUM);
 	}
 
 	/**

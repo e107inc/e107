@@ -288,36 +288,23 @@ class lancheck
 	 */
 	private function findLocale($language)
 	{
-		if(!is_readable(e_LANGUAGEDIR.$language."/".$language.".php"))
+		$file = e_LANGUAGEDIR.$language."/".$language.".php";
+
+		if(!is_readable($file))
 		{
 			return FALSE;
 		}
 
-		$code = file_get_contents(e_LANGUAGEDIR.$language."/".$language.".php");
-		$tmp = explode("\n",$code);
+		$read = $this->fill_phrases_array(file_get_contents($file), 'main');
+		$lc = trim(varset($read['main']['CORE_LC']));
+		$lc2 = trim(varset($read['main']['CORE_LC2']));
 
-		$srch = array("define","'",'"',"(",")",";","CORE_LC2","CORE_LC",",");
-
-		foreach($tmp as $line)
-		{
-			if(strpos($line,"CORE_LC") !== FALSE && (strpos($line,"CORE_LC2") === FALSE))
-			{
-				$lc = trim(str_replace($srch,"",$line));
-			}
-			elseif(strpos($line,"CORE_LC2") !== FALSE)
-			{
-				$lc2 = trim(str_replace($srch,"",$line));
-			}
-
-		}
-
-		if(!isset($lc) || !isset($lc2) || $lc=="" || $lc2=="")
+		if($lc == "" || $lc2 == "")
 		{
 			return FALSE;
 		}
 
 		return substr($lc,0,2)."_".strtoupper(substr($lc2,0,2));
-		//
 	}
 
 
@@ -865,7 +852,7 @@ class lancheck
 	}
 
 	/**
-	 * Re-quote every locale name in the LC_ALL field, which arrives as the argument list lifted out of the file, and drop the rest.
+	 * Re-quote every locale name in the LC_ALL field, whether it arrives bare or as an argument list, and drop the rest.
 	 *
 	 * @param string $raw contents of the LC_ALL textarea
 	 * @return array PHP literals, ready to join with commas
@@ -1854,46 +1841,68 @@ class lancheck
 	
 	
 	
+	/**
+	 * The text phrases a language file defines, each as the body of the double-quoted literal the writer makes of it, and the locales its setlocale() calls name, as {@see \e107\Language\PhraseFile} reads them.
+	 * A constant inside a phrase stays as its name; a phrase with no text of its own, or not readable without running the file, is left out.
+	 *
+	 * @param string $data the file's contents
+	 * @param string $type the key to return them under
+	 * @return array $type => name => literal body
+	 */
 	function fill_phrases_array($data,$type)
-	{	
-		$retloc = array();
+	{
+		$retloc = array($type => array());
 
-		if(preg_match_all('/(\/\*[\s\S]*?\*\/)/i',$data, $multiComment))
+		if(!is_string($data) || $data === '')
 		{
-			$data = str_replace($multiComment[1],'',$data);	// strip multi-line comments. 	
+			return $retloc;
 		}
 
-		if(preg_match('/^\s*?setlocale\s*?\(\s*?([\w]+)\s*?,\s*?(.+)\s*?\)\s*?;/im',$data,$locale)) // check for setlocale();
+		$read = (new \e107\Language\PhraseFile())->read((strpos($data, '<?php') === false) ? "<?php\n".$data : $data);
+
+		foreach($read['locales'] as $category => $names)
 		{
-			$retloc[$type][$locale[1]]= $locale[2];	
+			$retloc[$type][$category] = implode(', ', $names);
 		}
 
-		$call = '/^\s*?define\s*?\(\s*?([\'"])([\w]+)\1\s*?,\s*?([\'"])%s\s*?\)\s*?;/imu';
-		$anyValue = sprintf($call, '([\s\S]*?)\s*?[\'"]');
-		$singleLiteral = sprintf($call, '((?:\\\\[\s\S]|(?!\3)[^\\\\])*)\3');
-
-		foreach(array($anyValue, $singleLiteral) as $pattern)
+		foreach($read['phrases'] as $name => $value)
 		{
-			if(preg_match_all($pattern, $data, $matches))
+			$text = $this->textOf($value);
+
+			if($text !== null && $this->isConstantName($name) && !isset($read['unsupported'][$name]))
 			{
-				foreach($matches[2] as $k => $name)
-				{
-					$retloc[$type][$name] = $matches[4][$k];
-				}
+				$retloc[$type][$name] = (string) substr($this->encodeLanLiteral($text), 1, -1);
 			}
 		}
 
 		return $retloc;
-
-		/*
-		echo "<h2>Raw Data ".$type."</h2><pre>";
-		echo htmlentities($data);
-		echo "</pre>";	
-
-		*/
-			
 	}
-	
+
+	/**
+	 * A phrase's text, each constant in it standing as its name; null for a value with no text of its own, such as a flag or another phrase's name alone.
+	 *
+	 * @param mixed $value as {@see \e107\Language\PhraseFile::read()} gives it
+	 * @return string|null
+	 */
+	private function textOf($value)
+	{
+		if(!is_array($value))
+		{
+			return is_string($value) ? $value : null;
+		}
+
+		$text = '';
+		$own = false;
+
+		foreach($value as $part)
+		{
+			$own = $own || !is_array($part);
+			$text .= is_array($part) ? $part[0] : $part;
+		}
+
+		return $own ? $text : null;
+	}
+
 	
 	
 	//--------------------------------------------------------------------

@@ -148,6 +148,35 @@
 
 		}
 
+		public function testFill_phrases_arrayReadsWhatTheLanguageLoaderDefines()
+		{
+			$strings =
+				"setlocale(LC_ALL, 'nl_NL.UTF-8', 'nl_NL.utf8', 'dutch');\n".
+				"if (!defined(\"USER_ERR_01\")) { define(\"USER_ERR_01\", \"Missing value\"); }\n".
+				"define('LAN_PATH', 'Upload to '.e_PLUGIN.'menus.php');\n".
+				"define('LAN_QUOTES', 'Say \\'hi\\' to \"them\"');\n".
+				"define('SHOW_HELP', true);\n".
+				"define('LAN_ALIAS', USER_ERR_01);\n".
+				"define('LAN_VAR', \"Hello \$name\");\n";
+
+			$this->assertSame(array('orig' => array(
+				'LC_ALL'      => 'nl_NL.UTF-8, nl_NL.utf8, dutch',
+				'USER_ERR_01' => 'Missing value',
+				'LAN_PATH'    => 'Upload to e_PLUGINmenus.php',
+				'LAN_QUOTES'  => 'Say \'hi\' to \\"them\\"',
+			)), $this->lan->fill_phrases_array($strings, 'orig'));
+		}
+
+		public function testFindLocaleReadsCodesSharingALine()
+		{
+			$this->getModule('\Helper\Unit')->writeAppFile('e107_languages/Temptest7047/Temptest7047.php', "<?php\ndefine(\"CORE_LC\", \"xx\"); define(\"CORE_LC2\", \"yy\");\n");
+
+			$method = new ReflectionMethod('lancheck', 'findLocale');
+			$method->setAccessible(true);
+
+			$this->assertSame('xx_YY', $method->invoke($this->lan, 'Temptest7047'));
+		}
+
 		public function testIs_utf8()
 		{
 			$strings = array(
@@ -481,7 +510,26 @@
 				'A trailing space was dropped, so the next save writes the trimmed phrase.');
 		}
 
-		/** A NUL cannot be written into the literal, so it is dropped rather than left to truncate the phrase. */
+		public function testWrite_lanfileKeepsAnApostropheThatWasEscapedInSingleQuotes()
+		{
+			$read = $this->lan->fill_phrases_array("<?php\ndefine('LAN_X', 'it\\'s');\n", 'tran');
+
+			$this->writeLanFile(array('LAN_X'), array($read['tran']['LAN_X']));
+
+			$result = $this->includeGenerated('LAN_X');
+			$this->assertSame("[VALUE]it's", $result['stdout']);
+		}
+
+		public function testWrite_lanfileKeepsEveryLocaleTheEditScreenRead()
+		{
+			$read = $this->lan->fill_phrases_array("setlocale(LC_ALL, 'nl_NL.UTF-8', 'nl_NL.utf8', 'dutch');\n", 'tran');
+
+			$written = $this->writeLanFile(array('LC_ALL'), array($read['tran']['LC_ALL']));
+
+			$this->assertStringContainsString('setlocale(LC_ALL, "nl_NL.UTF-8", "nl_NL.utf8", "dutch");', $written);
+		}
+
+		/** A NUL never belongs in a phrase, so the writer drops it rather than write it into the literal. */
 		public function testWrite_lanfileDropsNullBytesFromTheTranslation()
 		{
 			$this->writeLanFile(array('LAN_X'), array('a'.chr(0).'b'));
@@ -590,15 +638,16 @@
 		}
 
 		/**
-		 * Verify the scratch plugin's Dutch file against an English one that defines LAN_TEST_FLAT.
+		 * Verify the scratch plugin's Dutch file against its English one, by default one that defines LAN_TEST_FLAT.
 		 *
-		 * @param string $dutch the Dutch file's body, without the opening tag
+		 * @param string $dutch   the Dutch file's body, without the opening tag
+		 * @param string $english the English file's body, without the opening tag
 		 * @return string the rows check_lanfiles() renders
 		 */
-		protected function verifyDutch($dutch)
+		protected function verifyDutch($dutch, $english = "define('LAN_TEST_FLAT', 'flat');\n")
 		{
 			$plugin = $this->writeScratchPlugin(array(
-				'English.php' => "define('LAN_TEST_FLAT', 'flat');\n",
+				'English.php' => $english,
 				'Dutch.php'   => $dutch,
 			));
 
@@ -623,7 +672,7 @@
 		}
 
 		/**
-		 * @return array the Dutch file's body, the error Verify should show for it, and whether this PHP can find that error
+		 * @return array the Dutch file's body, the error Verify should show for it, whether this PHP can find that error, and how many phrases the break leaves unreadable
 		 */
 		public function unparsableTranslationProvider()
 		{
@@ -632,16 +681,19 @@
 					"define(\"LAN_TEST_FLAT\", \"a \"b\" c\");\n",
 					'/syntax error.* on line 2/',
 					defined('TOKEN_PARSE'),
+					1,
 				),
 				'a modifier written twice' => array(
 					"class e107_tests_lancheck_doubled { public public \$x; }\ndefine('LAN_TEST_FLAT', 'plat');\n",
 					'/Multiple access type modifiers.* on line 2/',
 					class_exists('CompileError'),
+					0,
 				),
 				'a message PHP cuts short inside a character' => array(
 					"define(\"LAN_TEST_FLAT\", \"Нажмите\" \"OK чтобы удалить эту запись навсегда\");\n",
 					'/syntax error.* on line 2/',
 					defined('TOKEN_PARSE'),
+					1,
 				),
 			);
 		}
@@ -651,8 +703,9 @@
 		 * @param string $dutch
 		 * @param string $error
 		 * @param bool   $findable
+		 * @param int    $unreadable
 		 */
-		public function testVerifyListsATranslationFileThatDoesNotParse($dutch, $error, $findable)
+		public function testVerifyListsATranslationFileThatDoesNotParse($dutch, $error, $findable, $unreadable)
 		{
 			if(!$findable)
 			{
@@ -665,7 +718,28 @@
 
 			$this->assertStringContainsString(self::SCRATCH_PLUGIN, $text, 'errors-only mode lists the file');
 			$this->assertSame(1, preg_match($error, $text), 'PHP\'s message and line are shown');
-			$this->assertSame(1, $_SESSION['lancheck']['Dutch']['total'], 'the file counts as an error, so no pack is built from it');
+			$this->assertSame(1, $_SESSION['lancheck']['Dutch']['parse']);
+			$this->assertSame(1 + $unreadable, $_SESSION['lancheck']['Dutch']['total'], 'the file counts as an error, so no pack is built from it');
+		}
+
+		public function testVerifyListsAMissingPhraseDefinedUnderItsOwnGuard()
+		{
+			$this->lan->errorsOnly(true);
+
+			$text = $this->verifyDutch("define('LAN_TEST_FLAT', 'plat');\n",
+				"if (!defined(\"LAN_TEST_GUARDED\")) { define(\"LAN_TEST_GUARDED\", \"guarded\"); }\ndefine('LAN_TEST_FLAT', 'flat');\n");
+
+			$this->assertStringContainsString('LAN_TEST_GUARDED: '.LAN_CHECK_5, $text);
+			$this->assertSame(1, $_SESSION['lancheck']['Dutch']['total']);
+		}
+
+		public function testVerifyNamesTextThatIsNotUtf8InsteadOfCallingTheFileMissing()
+		{
+			$text = $this->verifyDutch("define('LAN_TEST_FLAT', 'pl\xe9t');\n");
+
+			$this->assertStringContainsString(LAN_CHECK_19, $text);
+			$this->assertStringNotContainsString(LAN_CHECK_4, $text);
+			$this->assertSame(1, $_SESSION['lancheck']['Dutch']['total']);
 		}
 
 		public function testVerifyRunsNothingInTheFilesItChecks()
