@@ -1266,7 +1266,7 @@ class e_library_manager
 
 		if(empty($library['library_path']) || (!empty($libraryPath) && !file_exists($libraryPath) && strpos($libraryPath, 'http') !== 0))
 		{
-			$library['error'] = LAN_NOT_FOUND;
+			$library['error'] = $this->notFoundStatus();
 
 			$replace_with = array($name);
 			$library['error_message'] = e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_03, $replace_with, true);
@@ -1469,7 +1469,7 @@ class e_library_manager
 
 					if(!$variant['installed'])
 					{
-						$variant['error'] = LAN_NOT_FOUND;
+						$variant['error'] = $this->notFoundStatus();
 
 						$replace_with = array($variant_name, $library['name']);
 						$variant['error_message'] = e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_06, $replace_with, true);
@@ -2408,6 +2408,16 @@ class e_library_manager
 				}
 			}
 		}
+	}
+
+	/**
+	 * The status {@see e_library_manager::detect()} gives a library or variant it cannot find, in English where the admin phrases are not loaded.
+	 *
+	 * @return string
+	 */
+	private function notFoundStatus()
+	{
+		return defset('LAN_NOT_FOUND', 'Not Found!');
 	}
 
 	/**
