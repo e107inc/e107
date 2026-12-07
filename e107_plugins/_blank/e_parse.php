@@ -23,7 +23,9 @@ class _blank_parse
 {
 
 
-	/* constructor */
+	/**
+	 * Core builds a new instance each time it runs the parse hooks, many times per page and first before the theme loads, so keep page work out of the constructor.
+	 */
 	function __construct()
 	{
 
