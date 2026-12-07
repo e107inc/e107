@@ -1178,10 +1178,10 @@ class e_bbcode
 
 
 	/**
-	 * Replace all instances of <img> tags with [img] bbcodes - allowing image tags and their 'src' values to remain dynamic.
+	 * Replace <img> tags whose src is a thumbnail URL, a Media Manager image or an http(s) address with [img] bbcodes, so their 'src' values remain dynamic; any other <img> is left as written.
 	 * @param string $html
 	 * @param bool $fromDB if html source is directly from the database, set to true to handle '&quot;' etc.
-	 * @return string html with <img> tags replaced by [img] bbcodes.
+	 * @return string html with those <img> tags replaced by [img] bbcodes.
 	 */
 	function imgToBBcode($html, $fromDB = false)
     {
@@ -1218,6 +1218,16 @@ class e_bbcode
 			$regexp = '#(<img[^>]*src="'.str_replace($srch, $repl, $img['src']).'"[^>]*>)#';
 
 			$qr = $tp->thumbUrlDecode($img['src']); // extract width/height and src from thumb URLs.
+
+			if(!isset($qr['src']))
+			{
+				$qr['src'] = $tp->createConstants($img['src'], 'abs');
+
+				if(strpos($qr['src'], '{e_MEDIA_IMAGE}') !== 0 && strpos($qr['src'], 'http') !== 0)
+				{
+					continue;
+				}
+			}
 
 			if(strpos($qr['src'],'http')!==0 && empty($qr['w']) && empty($qr['aw']))
 			{
