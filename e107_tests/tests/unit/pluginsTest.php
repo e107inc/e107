@@ -227,8 +227,8 @@
 				'alt_auth/ldap_auth.php', // the same
 				'alt_auth/otherdb_auth.php', // the same
 				'alt_auth/radius_auth.php', // the same
-				'faqs/admin_config.php', // left out of master's sweep too (#6424).
-				'faqs/faqs.php', // left out of master's sweep too (#6376, #6424).
+				'faqs/admin_config.php', // ends in exit, which stops this in-process sweep.
+				'faqs/faqs.php', // the same
 				'forum/forum_post.php',
 				'forum/forum_viewtopic.php',   // needs a major cleanup.
 				'forum/index.php',
