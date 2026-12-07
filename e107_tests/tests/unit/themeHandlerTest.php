@@ -383,6 +383,19 @@
 			$this->assertSame($expected, $this->th->renderThemeConfig(), 'a markup row leaving out caption, html or help renders as though it set them empty, the way _blank ships its second row, and a row that is not an array at all renders empty rather than bringing the page down');
 		}
 
+		public function testRenderThemeConfigFieldDeclarationOmittingATitle()
+		{
+			$this->th->id             = e107::getPref('sitetheme');
+			$this->th->themeConfigObj = $this->themeConfigStub(array(
+				'themeHandlerTest_untitled' => array('type' => 'text'),
+			));
+
+			$html = $this->th->renderThemeConfig();
+
+			$this->assertStringStartsWith("<tr><td><b></b>:</td><td class='' colspan='2'>", $html, 'a field declared without a title renders with an empty label rather than raising on the missing key');
+			$this->assertStringContainsString("name='themeHandlerTest_untitled'", $html);
+		}
+
 		/**
 		 * Field declarations whose rendered input name decides which empty {@see themeHandler::setThemeConfig()} stores when the field is absent from the POST; lanlist and layouts are left to the helper's own assertions because a first render of either in a unit context raises on the unrelated core faults #6085 and #6086.
 		 *
