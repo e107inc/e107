@@ -284,7 +284,7 @@ configured:
     side: server
     trigger: a login, with alt_auth installed and in use
     where: e107_plugins/alt_auth/*_auth.php
-  - pref: the import plugin's database, RSS, Blogger, LiveJournal, HTML and Drupal sources
+  - pref: the import plugin's database, RSS, Blogger, LiveJournal and Drupal sources
     purpose: content migration
     side: server
     trigger: an administrator's import
