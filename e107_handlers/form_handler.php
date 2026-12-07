@@ -2665,7 +2665,9 @@ class e_form
 		<div class='field-spacer'><!-- --></div>\n";
 
 
-		if(e107::wysiwyg() === true) // && $wysiwyg !== false)
+		$wysiwyg = e107::wysiwyg();
+
+		if($wysiwyg === true)
 		{
 			$eParseList = e107::getConfig()->get('e_parse_list');
 
@@ -2685,17 +2687,12 @@ class e_form
 					}
 				}
 			}
+		}
 
-            if (!check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN))) 
-            {
-                $ret .=	e107::getBB()->renderButtons($template,$help_tagid);
-            }
-
-        }
-        else 
-        {
-            $ret .=	e107::getBB()->renderButtons($template,$help_tagid);
-        }
+		if($wysiwyg !== true || !check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN)))
+		{
+			$ret .=	e107::getBB()->renderButtons($template,$help_tagid);
+		}
 
 		$ret .=	$this->textarea($name, $value, $rows, $cols, $options, $counter); // higher thank 70 will break some layouts.
 
