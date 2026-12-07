@@ -1118,6 +1118,7 @@ class plugin_online_ui extends e_admin_ui
 			$this->fields['plugin_category']['writeParms']['optArray'] = e107::getPlug()->getCategoryList(); // array('plugin_category_0','plugin_category_1', 'plugin_category_2'); // Example Drop-down array.
 			$this->fields["plugin_license"]['nolist'] = false;
 			$this->fields['plugin_category']['inline'] = false;
+			$this->fields['plugin_icon']['readParms'] = array('referrerpolicy' => e107\Outbound\Endpoints::PICTURE_REFERRER_POLICY);
 
 			parent:: __construct($request, $response, $params);
 

@@ -40,6 +40,9 @@ class Endpoints
 	/** Where the GitHub sync downloads from. */
 	const GITHUB_SYNC_ADDRESS = 'https://codeload.github.com/e107inc/e107/zip/master';
 
+	/** The referrerpolicy of an img whose address an endpoint's answer named. */
+	const PICTURE_REFERRER_POLICY = 'no-referrer';
+
 	/** @var string[] address by endpoint id */
 	private $addresses;
 

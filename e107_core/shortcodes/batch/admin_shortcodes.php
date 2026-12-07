@@ -1799,7 +1799,7 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 			  <li class="media">
 			    <div class="media-left">
 			      '.$ls.'
-			        <img class="media-object" src="'.$tp->toUrlAttribute($thumb).'" width="96" alt="'.LAN_DOWNLOAD.'" />
+			        <img class="media-object" src="'.$tp->toUrlAttribute($thumb).'" referrerpolicy="'.e107\Outbound\Endpoints::PICTURE_REFERRER_POLICY.'" width="96" alt="'.LAN_DOWNLOAD.'" />
 			      '.$le.'
 			    </div>
 			    <div class="media-body">

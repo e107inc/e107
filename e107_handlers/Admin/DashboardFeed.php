@@ -260,7 +260,7 @@ class DashboardFeed
 			$text .= '<div class="media">';
 			$text .= '<div class="media-left">
 		    <a href="'.$link.'">
-		      <img class="media-object img-rounded rounded" src="'.$tp->toUrlAttribute($img).'" style="width:100px" alt="" />
+		      <img class="media-object img-rounded rounded" src="'.$tp->toUrlAttribute($img).'" referrerpolicy="'.Endpoints::PICTURE_REFERRER_POLICY.'" style="width:100px" alt="" />
 		    </a>
 		  </div>
 		  <div class="media-body">

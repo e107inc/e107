@@ -743,6 +743,7 @@ class theme_admin_ui extends e_admin_ui
 
 		$total = $xdata['params']['count'];
 		$tree = $this->getTreeModel();
+		$this->fields['thumbnail']['readParms']['referrerpolicy'] = e107\Outbound\Endpoints::PICTURE_REFERRER_POLICY;
 
 		$c = 0;
 		if(!empty($xdata['data']) && is_array($xdata['data'] ))

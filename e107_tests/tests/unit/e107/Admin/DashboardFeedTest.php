@@ -16,6 +16,7 @@ namespace e107\Admin;
 class DashboardFeedTest extends \Test\Unit
 {
 	use \Test\GateDouble;
+	use \Test\PictureReferrerPolicy;
 
 	/** Three hours and a minute, in seconds: a copy past its lifetime. */
 	const EXPIRED = 10860;
@@ -115,6 +116,15 @@ class DashboardFeedTest extends \Test\Unit
 	private static function item($title)
 	{
 		return '<item><title>'.$title.'</title><link>https://example.com/</link><pubDate>Fri, 09 Oct 2026 00:00:00 +0000</pubDate><description>-</description></item>';
+	}
+
+	/**
+	 * @param string $addon
+	 * @return string an add-on feed of that add-on twice
+	 */
+	private static function twoOf($addon)
+	{
+		return '<?xml version="1.0" encoding="UTF-8"?><e107>'.$addon.$addon.'</e107>';
 	}
 
 	/**
@@ -403,9 +413,7 @@ class DashboardFeedTest extends \Test\Unit
 	{
 		$html = $this->feed('plugin', $this->asking(function ()
 		{
-			$plugin = '<plugin name="Stub" version="1.0" author="-" icon="https://example.com/i.png"><description/></plugin>';
-
-			return '<?xml version="1.0" encoding="UTF-8"?><e107>'.$plugin.$plugin.'</e107>';
+			return self::twoOf('<plugin name="Stub" version="1.0" author="-" icon="https://example.com/i.png"><description/></plugin>');
 		}))->renew();
 
 		$this->assertSame(2, substr_count($html, 'class="media"'));
@@ -512,9 +520,7 @@ class DashboardFeedTest extends \Test\Unit
 	{
 		$xml = $this->asking(function ()
 		{
-			$plugin = '<plugin name="Stub" version="1.0" author="-" icon="https://example.com/i.png" thumbnail="https://example.com/i.png"><description>-</description></plugin>';
-
-			return '<?xml version="1.0" encoding="UTF-8"?><e107>'.$plugin.$plugin.'</e107>';
+			return self::twoOf('<plugin name="Stub" version="1.0" author="-" icon="https://example.com/i.png" thumbnail="https://example.com/i.png"><description>-</description></plugin>');
 		});
 
 		$html = $this->feed('plugin', $xml)->renew();
@@ -523,5 +529,33 @@ class DashboardFeedTest extends \Test\Unit
 		$this->assertStringStartsWith($entry['html'], $html);
 		$this->assertStringNotContainsString(LAN_MORE, $entry['html']);
 		$this->assertStringEndsWith("<div class='right'><a href='".e_ADMIN_ABS."plugin.php?mode=online'>".LAN_MORE."</a></div>", $html);
+	}
+
+	/**
+	 * @return array[] a feed, then an add-on as it lists one
+	 */
+	public function addonsWithAPicture()
+	{
+		return array(
+			'a plugin and its icon'     => array('plugin', '<plugin name="Stub" version="1.0" author="-" icon="https://e107.org/e107tests/i.png"><description>-</description></plugin>'),
+			'a theme and its thumbnail' => array('theme', '<theme name="Stub" version="1.0" author="-" thumbnail="https://e107.org/e107tests/i.png"><description>-</description></theme>'),
+		);
+	}
+
+	/**
+	 * @dataProvider addonsWithAPicture
+	 * @param string $type
+	 * @param string $addon
+	 */
+	public function testAnAddonsPictureIsLoadedWithoutAReferrer($type, $addon)
+	{
+		$html = $this->feed($type, $this->asking(function () use ($addon)
+		{
+			return self::twoOf($addon);
+		}))->renew();
+
+		$picture = '<img class="media-object img-rounded rounded" src="https://e107.org/e107tests/i.png" style="width:100px" alt="" />';
+
+		self::assertOnlyTheReferrerPolicyWasAdded(2, $picture."\n".$picture, self::pictures($html));
 	}
 }

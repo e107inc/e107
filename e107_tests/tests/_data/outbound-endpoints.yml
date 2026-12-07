@@ -62,8 +62,8 @@ feed and catalogue images:
   - url: thumbnail, icon and screenshot URLs from the add-on feed and the catalogue
     purpose: pictures in the dashboard's add-on news, Find plugins, Find themes and the update notice
     side: browser
-    trigger: those pages; the hosts come from e107.org's data
-    where: e107_admin/boot.php, plugin_online_ui, theme_admin_ui, admin_shortcodes::renderAddonUpdate()
+    trigger: those pages; the hosts come from e107.org's data; each img carries referrerpolicy="no-referrer", which asks the browser to send the host no Referer header
+    where: e107\Admin\DashboardFeed::renderAddons(), plugin_online_ui, theme_admin_ui, themeHandler::renderThemeInfo(), admin_shortcodes::renderAddonUpdate()
 
 codeload.github.com:
   - url: https://codeload.github.com/e107inc/e107/zip/master
