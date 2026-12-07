@@ -1046,7 +1046,7 @@ class system_tools
 		$sql 	= e107::getDb();
 		$tp = e107::getParser();
 		
-		$sql->gen('SHOW TABLE STATUS WHERE Name LIKE "'.$config['mySQLprefix'].'%" ');
+		$rows = $this->ownTableStatus($sql);
 		
 		
 		$text = "<table class='table adminlist'>
@@ -1070,7 +1070,7 @@ class system_tools
 		
 		
 		$invalidCollations = false;	
-		while($row = $sql->fetch())
+		foreach($rows as $row)
 		{
 				if(in_array($row['Name'],$this->_utf8_exclude))
 				{
@@ -1147,6 +1147,8 @@ class system_tools
 
 		$ERROR = FALSE;
 
+		$tables = array_column($this->ownTableStatus($sql), 'Name');
+
 	//	if(!$sql->gen("USE information_schema;"))
 	//	{
 	//		$mes->add("Couldn't read information_schema", E_MESSAGE_ERROR);
@@ -1155,12 +1157,12 @@ class system_tools
 		
 	
 		$queries = array();
-		$queries[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', REPLACE(column_type, 'char', 'binary'), ';') FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND TABLE_NAME LIKE '".$config['mySQLprefix']."%' AND  COLLATION_NAME != 'utf8_general_ci'  and data_type LIKE '%char%';");
-		$queries[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', REPLACE(column_type, 'text', 'blob'), ';') FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND TABLE_NAME LIKE '".$config['mySQLprefix']."%' AND  COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%text%';");
+		$queries[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', REPLACE(column_type, 'char', 'binary'), ';'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND  COLLATION_NAME != 'utf8_general_ci'  and data_type LIKE '%char%';", $tables);
+		$queries[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', REPLACE(column_type, 'text', 'blob'), ';'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND  COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%text%';", $tables);
 
 		$queries2 = array();
-		$queries2[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', column_type, ' CHARACTER SET utf8;') FROM information_schema.columns WHERE TABLE_SCHEMA ='".$dbtable."' AND TABLE_NAME LIKE '".$config['mySQLprefix']."%'  AND COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%char%';");
-		$queries2[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', column_type, ' CHARACTER SET utf8;') FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND TABLE_NAME LIKE '".$config['mySQLprefix']."%' AND  COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%text%';");
+		$queries2[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', column_type, ' CHARACTER SET utf8;'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA ='".$dbtable."' AND COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%char%';", $tables);
+		$queries2[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', column_type, ' CHARACTER SET utf8;'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND  COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%text%';", $tables);
 
 
 	//	$sql->gen("USE ".$dbtable);
@@ -1194,12 +1196,11 @@ class system_tools
 		// Convert Table Fields to utf8
 		$sql2 = e107::getDb('sql2');
 		
-		$sql->gen('SHOW TABLE STATUS WHERE Collation != "utf8_general_ci" ');
-		while ($row = $sql->fetch())
+		foreach($this->ownTableStatus($sql) as $row)
 		{
    			$table = $row['Name'];
    			
-			if(in_array($row['Name'], $this->_utf8_exclude))
+			if($row['Collation'] === null || $row['Collation'] === 'utf8_general_ci' || in_array($row['Name'], $this->_utf8_exclude))
 			{
 				continue;
 			}
@@ -1260,7 +1261,25 @@ class system_tools
 		echo $mes->render();
 	}
 
-	function getQueries($query)
+	/**
+	 * SHOW TABLE STATUS rows for the tables under the connection's prefix, matched as {@see e_db::tables()} matches them; another install whose prefix begins with this one's is matched too.
+	 *
+	 * @param e_db $sql
+	 * @return array[]
+	 */
+	private function ownTableStatus($sql)
+	{
+		$sql->gen("SHOW TABLE STATUS LIKE '".$sql->escape(addcslashes($sql->mySQLPrefix, '\\%_').'%')."'");
+
+		return $sql->rows();
+	}
+
+	/**
+	 * @param string $query a SELECT whose first column is a statement to run
+	 * @param string[]|null $tables when given, keep only the rows whose second column names one of these tables
+	 * @return string[]
+	 */
+	function getQueries($query, $tables = null)
 	{
 
 		$mes = e107::getMessage();
@@ -1272,7 +1291,10 @@ class system_tools
 		{
 			while ($row = $sql->fetch('num'))
 			{
-	   			 $qry[] = $row[0];
+				if($tables === null || in_array($row[1], $tables, true))
+				{
+					$qry[] = $row[0];
+				}
 			}
 		}
 		else 
