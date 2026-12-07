@@ -43,6 +43,9 @@
 
 		const CUSTOM_PREFIX = 'From the archive:';
 
+		/** The server's error number for a FULLTEXT index its storage engine cannot carry. */
+		const ER_TABLE_CANT_HANDLE_FT = 1214;
+
 		protected function _before()
 		{
 			require_once(e_HANDLER . 'search_class.php');
@@ -102,16 +105,25 @@
 		/**
 		 * Three rows of known text, indexed per column because MATCH() needs an index over exactly its own column list.
 		 * The second carries only what an unescaped metacharacter would reach; the third holds NULL in a weighted column, as p.page_fields does on an upgraded site.
+		 * Skips the test where $engine cannot carry a FULLTEXT index, as InnoDB cannot on the mysql:5.5 that CI also runs.
 		 */
-		private function buildProbe()
+		private function buildProbe($engine = 'MyISAM')
 		{
 			$sql = e107::getDb();
 			$sql->gen('DROP TABLE IF EXISTS `#' . $this->probeTable . '`');
 			$this->probeBuilt = true;
-			$sql->gen('CREATE TABLE `#' . $this->probeTable . '` ('
+			$created = $sql->gen('CREATE TABLE `#' . $this->probeTable . '` ('
 				. 'probe_id INT NOT NULL, probe_title VARCHAR(255) NOT NULL, probe_summary TEXT NULL,'
 				. ' FULLTEXT KEY probe_title (probe_title), FULLTEXT KEY probe_summary (probe_summary)'
-				. ') ENGINE=MyISAM');
+				. ') ENGINE=' . $engine);
+
+			if($created === false && (int) $sql->getLastErrorNumber() === self::ER_TABLE_CANT_HANDLE_FT)
+			{
+				$this->markTestSkipped('This server cannot build a FULLTEXT index on ' . $engine . '.');
+			}
+
+			self::assertNotFalse($created, 'The probe table has to be created.');
+
 			$sql->gen('INSERT INTO `#' . $this->probeTable . '` (probe_id, probe_title, probe_summary) VALUES'
 				. " (1, 'Release wibble#wobble notes for wibble- builds',"
 				. " 'Upgrade notes for wibble.wobble and for wibbleXwobble. See #wobble on its own."
@@ -124,12 +136,12 @@
 		 * Searches the probe rows the way a search handler does, returning the rendered result list.
 		 * $where and $order stand in for what a handler's own where() and order declare, and $relevance renders each row's score.
 		 */
-		private function searchProbe($searchQuery, $mysqlSort, $boundary, $where = '', $order = array(), $relevance = 0)
+		private function searchProbe($searchQuery, $mysqlSort, $boundary, $where = '', $order = array(), $relevance = 0, $engine = 'MyISAM')
 		{
 			global $query, $search_prefs, $pre_title, $search_chars, $search_res, $result_flag;
 
 			e107::coreLan('search');
-			$this->buildProbe();
+			$this->buildProbe($engine);
 
 			$query = $searchQuery;
 			$search_prefs = array('mysql_sort' => $mysqlSort, 'boundary' => $boundary,
@@ -184,6 +196,45 @@
 			self::assertStringContainsString('<mark>See #wobble</mark>',
 				$this->searchProbe('"See #wobble"', 1, 1),
 				'A hash following a space has to reach the server as the visitor typed it, not as a table name.');
+		}
+
+		/**
+		 * The probe rows a MySQL-sorted search of an InnoDB probe returned, named by each title's first word.
+		 *
+		 * @return string[]
+		 */
+		private function innoDbProbeRowsFound($searchQuery)
+		{
+			$text = $this->searchProbe($searchQuery, 1, 0, '', array(), 0, 'InnoDB');
+
+			return array_values(array_filter(array('Release', 'Second', 'Third'), function ($firstWord) use ($text)
+			{
+				return strpos($text, $firstWord) !== false;
+			}));
+		}
+
+		/**
+		 * The first probe row holds wibbleXwobble only, the second both words, the third entry only.
+		 *
+		 * @see https://github.com/e107inc/e107/issues/6678
+		 */
+		public function testMysqlSortSearchOnInnoDbKeepsAnItemLackingTheSecondWord()
+		{
+			self::assertSame(array('Release', 'Second', 'Third'), $this->innoDbProbeRowsFound('wibbleXwobble entry'),
+				'Neither of two plain keywords is required, so a row holding either one is a match.');
+		}
+
+		/**
+		 * @see https://github.com/e107inc/e107/issues/6678
+		 */
+		public function testMysqlSortSearchOnInnoDbHonoursPlusAndMinus()
+		{
+			self::assertSame(array('Release'), $this->innoDbProbeRowsFound('+wibbleXwobble -entry'),
+				'A required keyword beside an excluded one finds the row with the first and without the second.');
+			self::assertSame(array('Release'), $this->innoDbProbeRowsFound('wibbleXwobble -entry'),
+				'An excluded keyword after a plain one finds the row without it.');
+			self::assertSame(array('Second'), $this->innoDbProbeRowsFound('+wibbleXwobble +entry'),
+				'Two required keywords find the row holding both.');
 		}
 
 		/**
