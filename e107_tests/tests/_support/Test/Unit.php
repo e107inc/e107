@@ -603,9 +603,10 @@ class Unit extends \Codeception\Test\Unit
 	 * @param array $constants name => value
 	 * @param string $php
 	 * @param string $ini extra php command-line arguments, e.g. {@see Unit::BUFFERED}
+	 * @param array $env name => value, added to the environment the child inherits, e.g. REQUEST_URI
 	 * @return array the output lines, stdout and stderr interleaved, then the exit status
 	 */
-	protected function runInBootedCliDefining(array $constants, $php, $ini = '')
+	protected function runInBootedCliDefining(array $constants, $php, $ini = '', array $env = array())
 	{
 		$defines = '';
 		foreach($constants as $name => $value)
@@ -613,7 +614,7 @@ class Unit extends \Codeception\Test\Unit
 			$defines .= 'define('.var_export($name, true).', '.var_export($value, true).'); ';
 		}
 
-		return $this->runInCli($defines.$this->cliBoot(array('cli' => true)).$php, $ini);
+		return $this->runInCli($defines.$this->cliBoot(array('cli' => true)).$php, $ini, $env);
 	}
 
 	/**

@@ -366,12 +366,8 @@ class e_admin_log
 		//---------------------------------------
 		// 			Rolling Log
 		//---------------------------------------
-		if(($target_logs & LOG_TO_ROLLING) && $this->_roll_log_active)
+		if(($target_logs & LOG_TO_ROLLING) && $this->_roll_log_active && !$this->isViewingTheLogPage())
 		{ //	Rolling log
-			if(getperms('0') && e_REQUEST_HTTP === '/e107_admin/admin_log.php') // Don't log while looking at the log.
-			{
-				return;
-			}
 			// 	Process source_call info
 			//---------------------------------------
 			if(is_numeric($source_call) && ($source_call >= 0))
@@ -476,6 +472,14 @@ class e_admin_log
 
 		return null;
 
+	}
+
+	/**
+	 * @return bool whether the main admin is on admin_log.php itself, whose visits the rolling log leaves out
+	 */
+	private function isViewingTheLogPage()
+	{
+		return getperms('0') && e_REQUEST_HTTP === parse_url(e107::getInstance()->get_override_http('ADMIN'), PHP_URL_PATH).'admin_log.php';
 	}
 
 	/**
