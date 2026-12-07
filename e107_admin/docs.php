@@ -27,39 +27,6 @@ e107::css('inline', 'div.qitem { margin-top:20px }
 
 ');
 
-// Sidebar (admin nativo) -> show/hide de los .docs-item con animación, sin tocar el JS global.
-// Los items se generan en init() con uri="#doc-N"; aquí enganchamos los clicks de esos enlaces
-// dentro del sidebar admin (#admin-ui-nav-menu) y replicamos el efecto que en otras páginas
-// hace el handler "#admin-prefs .plugin-navigation a" de admin.jquery.js.
-e107::js('footer-inline', "
-$(function() {
-	var \$items = $('.docs-item');
-	var \$navLinks = $('#admin-ui-nav-menu a[href^=\"#doc-\"]');
-
-	function showDoc(id) {
-		var \$target = $(id);
-		if (!\$target.length) { return; }
-		\$items.stop(true, true).hide();
-		\$target.show({ effect: 'slide', duration: 250 });
-		\$navLinks.closest('li').removeClass('active');
-		\$navLinks.filter('[href=\"' + id + '\"]').closest('li').addClass('active');
-	}
-
-	\$navLinks.on('click', function(e) {
-		var href = $(this).attr('href') || '';
-		if (href.indexOf('#doc-') === 0) {
-			e.preventDefault();
-			showDoc(href);
-		}
-	});
-
-	// Activar el doc desde el hash de la URL si existe.
-	if (window.location.hash && window.location.hash.indexOf('#doc-') === 0) {
-		showDoc(window.location.hash);
-	}
-});
-");
-
 
 class docs_admin extends e_admin_dispatcher
 {

@@ -1156,6 +1156,32 @@ $(document).ready(function()
 			return false;		
 		});
 
+		var docLinks = "#admin-ui-nav-menu a[href^='#doc-']";
+
+		var showDoc = function (link) {
+			var doc = document.getElementById(($(link).attr("href") || '').substring(1));
+
+			if(doc) {
+				$(".docs-item").stop(true, true).hide();
+				$(doc).show({ effect: 'slide', duration: 250 });
+				highlightNavLink(docLinks, link);
+			}
+		};
+
+		if($(".docs-item").length) {
+			$(docLinks).click(function (e) {
+				e.preventDefault();
+				showDoc(this);
+				history.replaceState(null, '', $(this).attr("href"));
+			});
+
+			if(/^#doc-/.test(window.location.hash)) {
+				showDoc($(docLinks).filter(function () {
+					return $(this).attr("href") === window.location.hash;
+				}).first());
+			}
+		}
+
 			
 
 		$("a.e-mm-selector").click(function(e){
