@@ -38,7 +38,7 @@ class notify
 
 
 	/**
-	 * Register core and plugin notification events.
+	 * Register core and plugin notification events; a plugin entry is skipped unless {@see notify::providesNotifications()} accepts its folder.
 	 */
 	public function registerEvents()
 	{
@@ -62,6 +62,11 @@ class notify
 				{
 					if(varset($status['include'])) // Plugin
 					{
+						if(!$this->providesNotifications($status['include']))
+						{
+							continue;
+						}
+
 						$include 	= e_PLUGIN.$status['include']."/e_notify.php";
 
 						if(varset($status['legacy']) != 1)
@@ -94,6 +99,26 @@ class notify
 
 		return null;
 	//	e107::getEvent()->debug();
+	}
+
+
+	/**
+	 * True for a plugin folder in e_notify_list, or for an installed plugin whose folder has an e_notify.php.
+	 *
+	 * @param mixed $folder
+	 * @return bool
+	 */
+	private function providesNotifications($folder)
+	{
+		if(!is_string($folder))
+		{
+			return false;
+		}
+
+		$listed = (array) e107::getPref('e_notify_list');
+		$installed = (array) e107::getPref('plug_installed');
+
+		return isset($listed[$folder]) || (array_key_exists($folder, $installed) && is_readable(e_PLUGIN.$folder.'/e_notify.php'));
 	}
 
 
