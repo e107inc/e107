@@ -83,6 +83,65 @@ trait EditorAreas
 	}
 
 	/**
+	 * @return string PHP for a booted child's seed that turns the editor preference on
+	 */
+	protected static function editorSeed()
+	{
+		$seed = 'e107::getConfig()';
+
+		foreach(self::editorPrefs() as $name => $value)
+		{
+			$seed .= '->set('.var_export($name, true).', '.var_export($value, true).')';
+		}
+
+		return $seed.'; ';
+	}
+
+	/**
+	 * @param string     $script path under the app root, e.g. 'e107_admin/ugflag.php'
+	 * @param array|null $post   what to post to it, or null to fetch it
+	 * @param string     $seed   PHP to run first
+	 * @return string the page, opened in a booted child as the CLI main admin with the editor preference on; fails where the page died
+	 */
+	protected function editorPage($script, $post = null, $seed = '')
+	{
+		$page = $this->renderInBootedCli($script, $seed.'e107::getUser()->setData(e107::user(USERID)); '.self::editorSeed().self::postSeed($post));
+		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
+
+		return $page;
+	}
+
+	/**
+	 * @param array $prefs core preferences to store, through the preference object in a booted child
+	 * @return void
+	 */
+	private function haveStoredCorePrefs(array $prefs)
+	{
+		$this->runInBootedCli('e107::getConfig()->setPref('.var_export($prefs, true).')->save(false, true, false);');
+	}
+
+	/**
+	 * @param string $page
+	 * @param string $names a regular expression, without delimiters, that the name of each text area to read matches
+	 * @return bool[] by the name of each such text area, in the order of the names, whether it says an untouched text is kept; fails where the page has none, or two of one name
+	 */
+	protected function areaMarks($page, $names)
+	{
+		self::assertGreaterThan(0, preg_match_all("#<textarea name='(".$names.")'[^>]*>#", $page, $areas, PREG_SET_ORDER), "the page has no such text area:\n".$page);
+		$marks = array();
+
+		foreach($areas as $area)
+		{
+			$marks[$area[1]] = strpos($area[0], " data-keeps-untouched='1'") !== false;
+		}
+
+		self::assertCount(count($areas), $marks, "the page has two text areas of one name:\n".$page);
+		ksort($marks);
+
+		return $marks;
+	}
+
+	/**
 	 * @return array the editor preference, as {@see Unit::withCorePrefs()} takes it
 	 */
 	private static function editorPrefs()

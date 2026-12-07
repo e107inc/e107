@@ -154,6 +154,7 @@ class e_form
 	private     $_inline_token;
 	private static $_copyable_assets = false;
 	private static $_drawn_editor_areas;
+	private $_keeps_untouched;
 	public      $_snippets = false; // use snippets or not. - experimental, and may be removed -  use at own risk.
 	private     $_fontawesome = false;
 	private     $_bootstrap;
@@ -7312,7 +7313,7 @@ var_dump($select_options);*/
 			break;
 
 			case 'bbarea':
-				$options = array('counter' => varset($parms['counter'], false)); 
+				$options = array('counter' => varset($parms['counter'], false), 'keepsUntouched' => $this->_keeps_untouched);
 				// Media = media-category owner used by media-manager. 
 				$ret =  vartrue($parms['pre']).$this->bbarea($key, $this->asElementContent($value), vartrue($parms['template']), vartrue($parms['media'],'_common_image'), vartrue($parms['size'], 'medium'),$options ).vartrue($parms['post']);
 			break;
@@ -8519,7 +8520,19 @@ var_dump($select_options);*/
 				$leftCell = "<span{$required_class}>".defset(vartrue($att['title']), vartrue($att['title'])). '</span>' .$required.$label;
 
 				$leftCell .= $this->help(varset($att['help']));
-				$rightCell = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $att, varset($model_required[$key], array()), $model->getId());
+
+				$textPath = empty($att['multilan']) ? $valPath : $valPath.'/'.e_LANGUAGE;
+				$keepsUntouched = $this->_keeps_untouched;
+				$this->_keeps_untouched = ($att['type'] === 'bbarea' && $model instanceof e_front_model && $model->keepsUntouched($textPath)) ? $model->getData($textPath) : null;
+
+				try
+				{
+					$rightCell = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $att, varset($model_required[$key], array()), $model->getId());
+				}
+				finally
+				{
+					$this->_keeps_untouched = $keepsUntouched;
+				}
 
 
 				$att['writeParms'] = $writeParms;

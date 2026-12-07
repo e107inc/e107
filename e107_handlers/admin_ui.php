@@ -5857,6 +5857,7 @@ class e_admin_controller_ui extends e_admin_controller
 		$old_data = $model->getData();
 
 		$_posted = $this->getPosted();
+		unset($_posted['e-untouched']);
 
 		if(!$this->holdSubmitToRoute($model, $_posted))
 		{
@@ -8481,7 +8482,7 @@ class e_admin_ui extends e_admin_controller_ui
 		$data = $this->getPosted();
 
 		$beforePref = $data;
-		unset($beforePref['e-token'],$beforePref['etrigger_save']);
+		unset($beforePref['e-token'],$beforePref['etrigger_save'],$beforePref['e-untouched']);
 
 		$tmp = $this->beforePrefsSave($beforePref, $this->getConfig()->getPref());
 
@@ -8517,7 +8518,11 @@ class e_admin_ui extends e_admin_controller_ui
 				{
 					$lang = key($val);
 					$value = $val[$lang];
-					$this->getConfig()->setData($key.'/'.$lang, $this->getConfig()->sanitize($key, $value));
+
+					if(!$this->isUntouchedPrefLanguage($key, $lang, $value))
+					{
+						$this->getConfig()->setData($key.'/'.$lang, $this->getConfig()->sanitize($key, $value));
+					}
 				}
 
 			}
@@ -8675,8 +8680,81 @@ class e_admin_ui extends e_admin_controller_ui
 			}*/
 		}
 		$this->_pref->setDataFields($dataFields)->setValidationRules($validateRules);
+		$this->setEditorAreas($this->_pref, true);
 
 		return $this;
+	}
+
+	/**
+	 * @param e_front_model $model the record model, or the preference object
+	 * @param bool          $prefs true for the preference form, false for the record form
+	 * @return Closure draws that form's editor fields for the model, through the form's own loop and in its order
+	 */
+	private function editorAreasDraw($model, $prefs)
+	{
+		return function () use ($model, $prefs)
+		{
+			$tabs = $prefs ? $this->getPrefTabs() : $this->getTabs();
+			$fieldset = array('fields' => $this->editorFields($prefs ? $this->getPrefs() : $this->getFields()));
+
+			foreach(empty($tabs) ? array(false) : array_keys($tabs) as $tab)
+			{
+				$this->getUI()->renderCreateFieldset('', $fieldset, $model, $tab);
+			}
+		};
+	}
+
+	/**
+	 * @param mixed $fields field declarations by key, as the page declares them
+	 * @return array the ones a form draws as an editor area; none where the page declares no array
+	 */
+	private function editorFields($fields)
+	{
+		return is_array($fields) ? array_filter($fields, function ($att)
+		{
+			return is_array($att) && isset($att['type']) && $att['type'] === 'bbarea';
+		}) : array();
+	}
+
+	/**
+	 * Names to the model each editor field its merge stores, so the form marks only those; a field it does not store is named, and marked, only where whoever stores it names it.
+	 *
+	 * @param e_front_model $model the record model, or the preference object, its data fields set
+	 * @param bool          $prefs true for the preference form, false for the record form
+	 * @return void
+	 */
+	private function setEditorAreas($model, $prefs)
+	{
+		$draw = $this->editorAreasDraw($model, $prefs);
+
+		foreach(array_keys(array_intersect_key($this->editorFields($prefs ? $this->getPrefs() : $this->getFields()), $model->getDataFields())) as $key)
+		{
+			$model->setEditorArea($key, $draw);
+		}
+	}
+
+	/**
+	 * @param string $key      a preference that holds one text per language
+	 * @param string $language
+	 * @param mixed  $posted   the text posted for that language
+	 * @return bool whether that text is an editor area's, posted back as the preference form showed it or listed by the editor as left untouched
+	 */
+	private function isUntouchedPrefLanguage($key, $language, $posted)
+	{
+		$config = $this->getConfig();
+		$name = $key.'['.$language.']';
+		$held = $config->getPostedData();
+		$config->removePostedData();
+
+		try
+		{
+			return $config->keepsUntouched($key.'/'.$language)
+				&& $this->getUI()->untouchedEditorAreas(array($name => $posted), array($name => $config->getPref($key.'/'.$language)), $this->editorAreasDraw($config, true)) !== array();
+		}
+		finally
+		{
+			$config->setPostedData($held);
+		}
 	}
 
 	/**
@@ -8772,6 +8850,7 @@ class e_admin_ui extends e_admin_controller_ui
 			->setDataFields($this->dataFields)
 			->setMessageStackName('admin_ui_model_'.$this->table)
 			->setParam('db_query', $this->editQry);
+		$this->setEditorAreas($this->_model, false);
 
 		return $this;
 	}

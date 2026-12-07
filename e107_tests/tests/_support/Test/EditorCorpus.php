@@ -43,4 +43,15 @@ final class EditorCorpus
 			return array($name);
 		}, $names));
 	}
+
+	/**
+	 * @param string $name
+	 * @return string the fixture's stored body
+	 */
+	public static function stored($name)
+	{
+		$fixtures = self::fixtures();
+
+		return $fixtures[$name]['stored'];
+	}
 }
