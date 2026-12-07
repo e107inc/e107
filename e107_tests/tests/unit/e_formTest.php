@@ -12,6 +12,7 @@
 class e_formTest extends \Codeception\Test\Unit
 {
 	use \Test\UserClasses;
+	use \Test\PageRows;
 
 	/** @var e_form */
 	protected $_frm;
@@ -213,6 +214,11 @@ class e_formTest extends \Codeception\Test\Unit
 
 		$this->getModule('\Helper\Unit')->writeAppFile('e107_files/downloadimages/butterfly.jpg',
 			file_get_contents(e_PLUGIN.'gallery/images/butterfly.jpg'));
+	}
+
+	protected function _after()
+	{
+		$this->removePages();
 	}
 
 
@@ -1421,6 +1427,21 @@ class e_formTest extends \Codeception\Test\Unit
 			'a numeric tabindex still renders unchanged');
 		self::assertStringNotContainsString('onfocus', $result,
 			'the value broke out of tabindex and added an event handler: ' . $result);
+	}
+
+	/**
+	 * Only the news addon gives its related items a date, so a page item must list without one.
+	 */
+	public function testRenderRelatedListsAPageThatCarriesNoDate()
+	{
+		$tag = 'related_date_probe';
+		$this->havePage('related_date_probe_page', array('page_metakeys' => $tag, 'menu_image' => '{e_MEDIA_IMAGE}2026-12/related.jpg'));
+
+		self::assertNotNull(e107::getAddon('page', 'e_related'), 'precondition: the page plugin offers related items');
+
+		$text = $this->_frm->renderRelated(array('types' => 'page', 'limit' => 5), $tag, array());
+
+		self::assertStringContainsString('related_date_probe_page', $text);
 	}
 
 	/**
