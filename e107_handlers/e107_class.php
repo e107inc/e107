@@ -5938,6 +5938,26 @@ class e107
 	}
 
 	/**
+	 * Percent-encode the characters that let a request-derived URL break out of the markup or shortcode parameter list it is pasted into.
+	 *
+	 * @param string $url
+	 * @param boolean $no_cbrace encode curly brackets as well as the rest
+	 * @return string
+	 */
+	public static function encodeRequestUrl($url, $no_cbrace = true)
+	{
+		$encode = array("'" => '%27', '"' => '%22', '<' => '%3C', '>' => '%3E');
+
+		if($no_cbrace)
+		{
+			$encode['{'] = '%7B';
+			$encode['}'] = '%7D';
+		}
+
+		return str_replace(array_keys($encode), array_values($encode), $url);
+	}
+
+	/**
 	 * Keep a request path from starting with another host's address once a browser has read it, whether it decodes a character reference in an attribute or drops a tab or a line break.
 	 *
 	 * @param string $uri

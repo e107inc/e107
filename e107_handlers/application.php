@@ -4120,7 +4120,7 @@ class eRequest
 	
 	/**
 	 * More BC
-	 * @param string $qstring
+	 * @param string|null $qstring the query string a route hands the page, null for the request's own; e_QUERY holds it as {@see e107::encodeRequestUrl()} leaves it, $_GET the pairs parse_str() reads from it as given
 	 * @return eRequest
 	 */
 	public function setLegacyQstring($qstring = null)
@@ -4139,7 +4139,7 @@ class eRequest
 
 		if(!defined('e_QUERY'))
 		{
-			define("e_QUERY", $qstring);
+			define("e_QUERY", e107::encodeRequestUrl($qstring));
 		}
 
 		$_SERVER['QUERY_STRING'] = e_QUERY;	
