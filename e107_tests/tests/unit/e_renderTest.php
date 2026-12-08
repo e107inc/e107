@@ -55,4 +55,29 @@ class e_renderTest extends \Test\Unit
 		$this->assertStringContainsString('<h2 class="caption">My Caption</h2><p>My Content</p>', $result);
 	}
 
+	public function testARenderOutsideAMenuAreaBeforeAnyStyleIsSetHandsTheThemeNoTotalsAndRaisesNoDeprecation()
+	{
+		$handed = null;
+		$theme = $this->makeEmpty('e_theme_render', array(
+			'tablestyle' => function ($caption, $text, $mode = '', $data = array()) use (&$handed)
+			{
+				$handed = $data;
+			},
+		));
+		(new e107\Reflection\ReflectionProperty('e_render', 'thm'))->setValue($this->ns, $theme);
+		$this->ns->eMenuArea = null;
+		$this->ns->eSetStyle = null;
+
+		$deprecations = self::deprecationsDuring(function ()
+		{
+			$this->ns->tablerender('My Caption', '<p>My Content</p>', 'default', true);
+		});
+
+		$this->assertSame(array(), $deprecations);
+		$this->assertSame(0, $handed['menuArea']);
+		$this->assertSame(0, $handed['menuTotal']);
+		$this->assertSame('', $handed['setStyle']);
+		$this->assertSame('', $handed['styleCount']);
+	}
+
 }

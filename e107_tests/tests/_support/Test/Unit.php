@@ -521,6 +521,33 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * The deprecations PHP raised while $run ran, which the suite's own handler never sees.
+	 *
+	 * @param callable $run
+	 * @return string[] each deprecation's message, in the order raised
+	 */
+	protected static function deprecationsDuring(callable $run)
+	{
+		$deprecations = array();
+		set_error_handler(function ($severity, $message) use (&$deprecations)
+		{
+			$deprecations[] = $message;
+			return true;
+		}, E_DEPRECATED);
+
+		try
+		{
+			$run();
+		}
+		finally
+		{
+			restore_error_handler();
+		}
+
+		return $deprecations;
+	}
+
+	/**
 	 * Adds user classes for one test and re-reads the shared class tree so they count; call what it returns in a finally block.
 	 *
 	 * @param array[] $classes userclass_classes rows, each with its userclass_id
