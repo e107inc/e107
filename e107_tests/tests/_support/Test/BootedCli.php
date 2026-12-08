@@ -124,6 +124,40 @@ trait BootedCli
 	}
 
 	/**
+	 * @param string $page a page a booted child printed
+	 * @return string[][] each message box on the page in order, as its type (error, info, success...) then the markup of its messages
+	 */
+	protected static function messageBoxes($page)
+	{
+		preg_match_all("#<div class='s-message alert alert-block alert-dismissible fade in show (\\w+) .*?<div class='s-message-body'>(.*?)</div>\\s*</div>#s", $page, $boxes, PREG_SET_ORDER);
+
+		return array_map(function ($box)
+		{
+			return array($box[1], $box[2]);
+		}, $boxes);
+	}
+
+	/**
+	 * @param string $page a page a booted child printed
+	 * @param string $text what a message says
+	 * @return string[] the type of each message box on the page that says it
+	 */
+	protected static function messageTypes($page, $text)
+	{
+		$types = array();
+
+		foreach(self::messageBoxes($page) as $box)
+		{
+			if(strpos($box[1], $text) !== false)
+			{
+				$types[] = $box[0];
+			}
+		}
+
+		return $types;
+	}
+
+	/**
 	 * Runs $php in a booted CLI child holding one query string and one installed plugin, which is what a plugin's own front-end files need before they will run.
 	 *
 	 * e_QUERY is defined ahead of the boot, and this is why the child cannot be

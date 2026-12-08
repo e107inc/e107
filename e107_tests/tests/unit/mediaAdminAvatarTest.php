@@ -240,28 +240,6 @@ class mediaAdminAvatarTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * @param string $page the page the child printed
-	 * @param string $text what a message says
-	 * @return string[] the type of each message box on the page that says it
-	 */
-	private function messageTypes($page, $text)
-	{
-		preg_match_all("#<div class='s-message alert alert-block alert-dismissible fade in show (\\w+) .*?<div class='s-message-body'>(.*?)</div>\\s*</div>#s", $page, $boxes, PREG_SET_ORDER);
-
-		$types = array();
-
-		foreach($boxes as $box)
-		{
-			if(strpos($box[2], $text) !== false)
-			{
-				$types[] = $box[1];
-			}
-		}
-
-		return $types;
-	}
-
-	/**
 	 * @return int a user whose photo is named for this test
 	 */
 	private function owner()
