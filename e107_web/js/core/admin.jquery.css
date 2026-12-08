@@ -44,6 +44,8 @@ input.has-error:focus,
 select.has-error:focus,
 textarea.has-error:focus            { border-color:red; box-shadow:0 1px 1px 0 rgba(255,0,0,.75) inset }
 
+.admin-build                        { padding:15px; text-align:right }
+
 @media (min-height: 500px){
 	a.media-select-image-none span  { font-size:80px }
 }

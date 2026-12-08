@@ -1334,14 +1334,18 @@ class admin_shortcodes extends e_shortcode
 		}
 	}
 
+	/**
+	 * @param string $parm 'version' for the version alone; 'build' for 'e107 v<version>', then the commit's linked short hash and date where the files carry one; 'creditsonly' for the panel on the credits pages alone; anything else for the Site Info panel
+	 * @return string|null null to anyone but an admin
+	 */
 	public function sc_admin_siteinfo($parm='')
 	{
 		if($parm === 'creditsonly' && e_PAGE !== 'credits.php' && e_PAGE !== 'phpinfo.php' && e_PAGE !== 'e107_update.php')
 		{
 			return null;
-		}	
-		
-		
+		}
+
+
 		if (!ADMIN)
 		{
 			return null;
@@ -1352,14 +1356,15 @@ class admin_shortcodes extends e_shortcode
 
 			$pref = e107::getPref();
 			$ns = e107::getRender();
-		//	if (file_exists(e_ADMIN.'ver.php'))
-			{
-			//	include(e_ADMIN.'ver.php');
-			}
-			
+
 			if($parm === 'version')
 			{
 				return e_VERSION;
+			}
+
+			if($parm === 'build')
+			{
+				return 'e107 v'.$this->renderBuild($this->getBuild());
 			}
 
 			$install_date = e107::getDate()->convert_date($pref['install_date'], '%A %d %B %Y - %H:%M');
@@ -1386,7 +1391,7 @@ class admin_shortcodes extends e_shortcode
 			<br />
 			<b>e107</b>
 			<br />
-			' .FOOTLAN_3. ' ' .e_VERSION. '
+			' .FOOTLAN_3. ' ' .$this->renderBuild($this->getBuild()). '
 			<br /><br />
 			<b>' .FOOTLAN_20. '</b>
 			<br />
@@ -1454,6 +1459,107 @@ class admin_shortcodes extends e_shortcode
 			return $text;
 		}
 
+	}
+
+	/**
+	 * @return array{version: string, commit: string, time: int} {@see admin_shortcodes::readBuild()} of this install, read once per request
+	 */
+	private function getBuild()
+	{
+		static $build;
+
+		if($build === null)
+		{
+			$build = $this->readBuild(e_ADMIN.'ver.php', e_BASE.'.git/');
+		}
+
+		return $build;
+	}
+
+	/**
+	 * @param string $verFile a ver.php, whose e107_commit git archive expands to '<hash> <unix time>' through .gitattributes
+	 * @param string $gitDir a .git directory with a trailing slash, whose HEAD names the commit while the stamp is still the literal placeholder
+	 * @return array{version: string, commit: string, time: int} commit is '' when neither names one; time is 0 unless the stamp is expanded
+	 */
+	private function readBuild($verFile, $gitDir)
+	{
+		$e107info = array();
+		include($verFile);
+
+		$build = array('version' => (string) varset($e107info['e107_version'], ''), 'commit' => '', 'time' => 0);
+
+		if(!isset($e107info['e107_commit']))
+		{
+			return $build;
+		}
+
+		if(preg_match('/^([0-9a-f]{40}) ([0-9]+)\z/', $e107info['e107_commit'], $stamp))
+		{
+			$build['commit'] = $stamp[1];
+			$build['time'] = (int) $stamp[2];
+		}
+		elseif($e107info['e107_commit'] === '$Format:%H %ct$')
+		{
+			$build['commit'] = $this->readHeadCommit($gitDir);
+		}
+
+		return $build;
+	}
+
+	/**
+	 * @param string $gitDir a .git directory with a trailing slash
+	 * @return string the 40-character hash HEAD holds, or that its ref holds as a loose or packed ref; '' for anything else
+	 */
+	private function readHeadCommit($gitDir)
+	{
+		$commit = $this->readGitFile($gitDir.'HEAD');
+
+		if(preg_match('#^ref: (refs/\S+)\z#', $commit, $ref) && strpos($ref[1], '..') === false)
+		{
+			$commit = '';
+
+			if(is_file($gitDir.$ref[1]))
+			{
+				$commit = $this->readGitFile($gitDir.$ref[1]);
+			}
+			elseif(preg_match('/^(\S+) '.preg_quote($ref[1], '/').'$/m', $this->readGitFile($gitDir.'packed-refs'), $packed))
+			{
+				$commit = $packed[1];
+			}
+		}
+
+		return preg_match('/^[0-9a-f]{40}\z/', $commit) ? $commit : '';
+	}
+
+	/**
+	 * @param string $path
+	 * @return string the file's contents trimmed, or '' when it is not a readable file
+	 */
+	private function readGitFile($path)
+	{
+		return is_file($path) && is_readable($path) ? trim((string) file_get_contents($path)) : '';
+	}
+
+	/**
+	 * @param array{version: string, commit: string, time: int} $build
+	 * @return string the version, then ' &middot; ' before the short hash linked to its commit and before the commit date, each where known
+	 */
+	private function renderBuild(array $build)
+	{
+		$text = htmlspecialchars($build['version'], ENT_QUOTES, 'UTF-8');
+
+		if($build['commit'] === '')
+		{
+			return $text;
+		}
+
+		$text .= ' &middot; <a'.e107::getParser()->toAttributes(array(
+			'href'   => 'https://github.com/e107inc/e107/commit/'.$build['commit'],
+			'target' => '_blank',
+			'rel'    => 'noopener noreferrer',
+		)).'>'.substr($build['commit'], 0, 10).'</a>';
+
+		return $build['time'] ? $text.' &middot; '.e107::getDate()->convert_date($build['time'], '%d %b %Y') : $text;
 	}
 
 	public function sc_admin_status($parm=null)

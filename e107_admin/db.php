@@ -527,6 +527,8 @@ class system_tools
 
 		e107::getRender()->tablerender(DBLAN_10.SEP.DBLAN_112, e107::getMessage()->render());
 
+		e107::getLog()->add(DBLAN_112, 'Updated: '.count($success).', skipped: '.count($skipped).', ignored: '.count($error), empty($error) ? E_LOG_INFORMATIVE : E_LOG_WARNING, 'DB_SYNC');
+
 		e107::getCache()->clearAll('system');
 		e107::getCache()->clearAll('source');
 		e107::getSession()->clear('core-update-status'); // true when the update alert should be displayed.

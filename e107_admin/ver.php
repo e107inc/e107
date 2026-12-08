@@ -11,4 +11,5 @@
 if (!defined('e107_INIT')) { exit; }
 
 $e107info['e107_version'] = "2.4.0 (git)";
+$e107info['e107_commit'] = '$Format:%H %ct$';
 
