@@ -1270,9 +1270,7 @@ class xmlClass
 
 				if($debug == FALSE)
 				{
-					 e107::getConfig($type)
-					 	->setParam('nologs', $noLogs)
-					 	->save(FALSE,TRUE);
+					$this->saveImportedPrefs(e107::getConfig($type), $noLogs);
 				}
 			}
 
@@ -1303,9 +1301,7 @@ class xmlClass
 
 				if($debug == false)
 				{
-					 e107::getPlugConfig($type)
-					 	->setParam('nologs', $noLogs)
-					 	->save(FALSE,TRUE);
+					$this->saveImportedPrefs(e107::getPlugConfig($type), $noLogs);
 				}
 			}
 		}
@@ -1333,9 +1329,7 @@ class xmlClass
 
 				if($debug == false)
 				{
-					 e107::getThemeConfig($type)
-					 	->setParam('nologs', $noLogs)
-					 	->save(FALSE,TRUE);
+					$this->saveImportedPrefs(e107::getThemeConfig($type), $noLogs);
 				}
 			}
 		}
@@ -1395,6 +1389,24 @@ class xmlClass
 		}
 
 		return $ret;
+	}
+
+	/**
+	 * Saves an imported preference set, without an admin log row when $noLogs.
+	 *
+	 * @param e_pref $prefs
+	 * @param bool $noLogs
+	 * @return void
+	 */
+	private function saveImportedPrefs(e_pref $prefs, $noLogs)
+	{
+		if($noLogs)
+		{
+			$prefs->saveWithoutLog(false, true);
+			return;
+		}
+
+		$prefs->save(false, true);
 	}
 
 

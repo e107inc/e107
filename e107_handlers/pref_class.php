@@ -684,6 +684,24 @@ class e_pref extends e_front_model
 	}
 
 	/**
+	 * Saves as {@see e_pref::save()} does, without an admin log row or a failure's error messages, and leaves the nologs param as it found it.
+	 *
+	 * @param boolean $from_post merge post data
+	 * @param boolean $force
+	 * @param mixed $session_messages as for {@see e_pref::save()}
+	 * @return boolean|int as {@see e_pref::save()} returns
+	 */
+	public function saveWithoutLog($from_post = true, $force = false, $session_messages = null)
+	{
+		$noLogs = $this->getParam('nologs');
+		$this->setParam('nologs', true);
+		$saved = $this->save($from_post, $force, $session_messages);
+		$this->setParam('nologs', $noLogs);
+
+		return $saved;
+	}
+
+	/**
 	 * Get cached data from server cache file
 	 *
 	 * @param boolean $toArray convert to array
