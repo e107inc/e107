@@ -996,7 +996,7 @@ class download_shortcodes extends e_shortcode
 		}
 
 		return "<a" . $tp->toAttributes([
-				"href"    => e_PLUGIN_ABS . "download/download.php?mirror.{$this->var['download_id']}.{$this->mirror['dlmirrorfile'][0]}",
+				"href"    => e_PLUGIN_ABS . "download/request.php?mirror.{$this->var['download_id']}.{$this->mirror['dlmirrorfile'][0]}",
 				"title"   => LAN_DOWNLOAD,
 				"onclick" => $this->getAgreeTextAsHtmlEventAttribute(),
 			]) . ">" . $img . "</a>";
