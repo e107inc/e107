@@ -289,11 +289,11 @@ class alt_auth_admin extends alt_auth_base
 
 				if ($cf['fieldname'] == 'password')
 				{
-					$ret .= $frm->form_password($prefix.'_'.$cf['fieldname'], $cf['size'], $parm[$prefix.'_'.$cf['fieldname']], $cf['max_size']);
+					$ret .= $frm->form_password($prefix.'_'.$cf['fieldname'], $cf['size'], varset($parm[$prefix.'_'.$cf['fieldname']], null), $cf['max_size']);
 				}
 				else
 				{
-					$ret .= $frm->form_text($prefix.'_'.$cf['fieldname'], $cf['size'], $parm[$prefix.'_'.$cf['fieldname']], $cf['max_size']);
+					$ret .= $frm->form_text($prefix.'_'.$cf['fieldname'], $cf['size'], varset($parm[$prefix.'_'.$cf['fieldname']], null), $cf['max_size']);
 				}
 				if ($cf['help']) $ret .= "<br /><span class='field-help'>".$cf['help']."</span>";
 				$ret .= "</td></tr>\n";

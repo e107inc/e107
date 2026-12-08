@@ -51,7 +51,7 @@ class alt_auth_ldap extends alt_auth_admin
 
 
 		$ldap = $this->altAuthGetParams('ldap');
-		if (!isset($ldap['ldap_edirfilter'])) $ldap['ldap_edirfilter'] == '';
+		if (!isset($ldap['ldap_edirfilter'])) $ldap['ldap_edirfilter'] = '';
 		//print_a($ldap);
 
 		$current_filter = "(&(cn=[USERNAME]){$ldap['ldap_edirfilter']})";
@@ -92,7 +92,7 @@ class alt_auth_ldap extends alt_auth_admin
 
 		foreach($ldap_ver as $v)
 		{
-			$sel = ($ldap['ldap_version'] == $v) ? " Selected='selected'" : "";
+			$sel = (varset($ldap['ldap_version']) == $v) ? " Selected='selected'" : "";
 			$text .= $frm -> form_option($v, $sel, $v);
 		}
 

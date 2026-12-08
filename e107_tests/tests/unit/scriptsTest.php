@@ -95,11 +95,6 @@
 				// Loads, and reports a defect of its own that belongs to its
 				// plugin rather than to the sweep: #6343.
 				'blogcalendar_menu/config.php',
-				// Warn on PHP 8 until their settings are saved: #6958.
-				'alt_auth/e107db_conf.php',
-				'alt_auth/importdb_conf.php',
-				'alt_auth/ldap_conf.php',
-				'alt_auth/otherdb_conf.php',
 			);
 
 			$paths = array();
