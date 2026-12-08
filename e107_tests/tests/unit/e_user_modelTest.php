@@ -63,6 +63,28 @@
 
 		}
 
+		public function testTheActivationAddressIsTheSignupPageCarryingTheAccountAndItsKey()
+		{
+			self::assertSame('https://example.test/signup.php?activate.42.0123abcd', e_user_model::activationUrl('https://example.test/', 42, '0123abcd'));
+		}
+
+		public function testTheSignupEmailBuildsTheActivationAddressItWasNotGiven()
+		{
+			$sysuser = new e_system_user();
+
+			$email = $sysuser->renderEmail('signup', array(
+				'user_id'        => 42,
+				'user_sess'      => '0123abcd',
+				'user_name'      => 'activationaddress',
+				'user_login'     => 'activationaddress',
+				'user_loginname' => 'activationaddress',
+				'user_email'     => 'activationaddress@example.test',
+				'user_password'  => 'xxxxxxx',
+			));
+
+			self::assertSame(SITEURL.'signup.php?activate.42.0123abcd', $email['shortcodes']['ACTIVATION_URL']);
+		}
+
 		public function testIsBot()
 		{
 			$result = $this->usr->isBot();

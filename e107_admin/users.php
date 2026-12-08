@@ -1689,8 +1689,7 @@ class users_admin_ui extends e_admin_ui
 		if(!$lan) $lan = e_LANGUAGE;
 		
 		// FIXME switch to e107::getUrl()->create(), use email content templates
-		//$return_address = (substr(SITEURL,- 1) == "/") ? SITEURL."signup.php?activate.".$sysuser->getId().".".$key : SITEURL."/signup.php?activate.".$sysuser->getId().".".$key;
-		$return_address = SITEURL."signup.php?activate.".$sysuser->getId().".".$key;
+		$return_address = e_user_model::activationUrl(SITEURL, $sysuser->getId(), $key);
 	//	$message = LAN_EMAIL_01." ".$sysuser->getName()."\n\n".LAN_SIGNUP_24." ".SITENAME.".\n".LAN_SIGNUP_21."\n\n";
 	//	$message .= "<a href='".$return_address."'>".$return_address."</a>";
 		
@@ -2089,7 +2088,7 @@ class users_admin_ui extends e_admin_ui
 						$check = $sysuser->email('quickadd', array(
 							'user_password' => $savePassword, 
 							'mail_subject' => USRLAN_187,
-							'activation_url' => SITEURL."signup.php?activate.".$sysuser->getId().".".$sysuser->getValue('sess'),
+							'activation_url' => e_user_model::activationUrl(SITEURL, $sysuser->getId(), $sysuser->getValue('sess')),
 						));
 					break;
 				}
@@ -2658,7 +2657,7 @@ class users_admin_ui extends e_admin_ui
 				$rawPassword = '(*** hidden ***)';
 			}
 
-			$activationUrl = SITEURL."signup.php?activate.".$row['user_id'].".".$row['user_sess'];
+			$activationUrl = e_user_model::activationUrl(SITEURL, $row['user_id'], $row['user_sess']);
 
 
 

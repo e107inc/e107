@@ -219,7 +219,7 @@ class e_signup
 		// Now send the email - got some valid info
 		$row['user_password'] = 'xxxxxxx';		// Don't know the real one
 
-		$row['activation_url'] = SITEURL."signup.php?activate.".$row['user_id'].".".$row['user_sess'];
+		$row['activation_url'] = e_user_model::activationUrl(SITEURL, $row['user_id'], $row['user_sess']);
 
 		$eml = $this->renderEmail($row);
 		$eml['e107_header'] = $row['user_id'];
