@@ -42,15 +42,9 @@ trait ScriptClassPages
 	 */
 	protected function openAsScriptClass($scriptClass, $script, $query, array $post = array(), $seed = '', $inline = false)
 	{
-		putenv('QUERY_STRING='.$query);
 		putenv($inline ? 'HTTP_X_REQUESTED_WITH=XMLHttpRequest' : 'HTTP_X_REQUESTED_WITH');
 
-		$php = 'e107::getUser()->setData(e107::user(USERID)); e107::getParser()->setScriptAccess('.(int) $scriptClass.'); '.$seed;
-
-		if(dirname($script) !== '.')
-		{
-			$php = "e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/admin/lan_admin.php'); ".$php;
-		}
+		$php = 'e107::getParser()->setScriptAccess('.(int) $scriptClass.'); '.$seed;
 
 		if($post)
 		{
@@ -67,11 +61,10 @@ trait ScriptClassPages
 
 		try
 		{
-			$page = $this->renderInBootedCli($script, $php);
+			return $this->openAdminPage($script, $query, '0', $php, array('e_ADMIN_AREA' => dirname($script) !== '.'));
 		}
 		finally
 		{
-			putenv('QUERY_STRING');
 			putenv('HTTP_X_REQUESTED_WITH');
 
 			if($archive)
@@ -79,10 +72,6 @@ trait ScriptClassPages
 				CoreTable::drop('admin_history');
 			}
 		}
-
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
 	}
 
 	/**
