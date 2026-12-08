@@ -76,11 +76,12 @@ class download_classTest extends \Test\Unit
 	 * printed by the legacy database path on every page either branch serves.
 	 *
 	 * @param array $get the query string the page is opened with
+	 * @param array $post the form the page is sent
 	 * @return array the page under 'page', the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
 	 */
-	private function renderDownloadPage(array $get)
+	private function renderDownloadPage(array $get, array $post = array())
 	{
-		$php = "echo '".self::BUILDING."'; ";
+		$php = "\$_POST = ".var_export($post, true)."; echo '".self::BUILDING."'; ";
 		$php .= "e107::plugLan('download', 'global', true); ";
 		$php .= "require_once(e_PLUGIN.'download/handlers/download_class.php'); ";
 		$php .= "require_once(e_PLUGIN.'download/handlers/category_class.php'); ";
@@ -121,6 +122,27 @@ class download_classTest extends \Test\Unit
 
 		self::assertSame(array($answer['plugin']), $answer['crumbs'],
 			'the index breadcrumb is the plugin name, whatever another render left in the batch');
+	}
+
+	/**
+	 * A listing opened with parts of its request missing, through the core list
+	 * template, which has no caption, prints no warning and still says there is
+	 * nothing to list.
+	 */
+	public function testAListingWithPartsOfItsRequestMissingOpensWithoutAWarning()
+	{
+		$requests = array(
+			'a link without a category'            => array(array('action' => 'list'), array()),
+			'a legacy query ending at its action'  => array(array('0.list' => ''), array()),
+			'a posted page size without its sort'  => array(array('action' => 'list', 'id' => '0'), array('view' => '5')),
+		);
+
+		foreach($requests as $name => $request)
+		{
+			$page = $this->renderDownloadPage($request[0], $request[1])['page'];
+
+			self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, $name.': the page has to say there is nothing to list');
+		}
 	}
 
 	/**
