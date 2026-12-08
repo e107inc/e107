@@ -17,6 +17,8 @@
 */
 if (!defined('e107_INIT')) { exit; }
 
+use e107\Http\Request;
+
 define ('CRON_MAIL_DEBUG', false);
 define ('CRON_RETRIGGER_DEBUG', false);
 
@@ -1448,9 +1450,11 @@ class cronScheduler
 	 */
 	public static function tokenFromRequest(array $get, array $server)
 	{
-		if(isset($get['token']) && is_string($get['token']) && $get['token'] !== '')
+		$token = Request::getStringParam($get, 'token');
+
+		if($token !== '')
 		{
-			return $get['token'];
+			return $token;
 		}
 
 		if(isset($server['argv'][1]) && is_string($server['argv'][1]))

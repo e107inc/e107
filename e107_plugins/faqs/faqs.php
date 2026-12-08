@@ -10,6 +10,8 @@
  *
  */
 
+use e107\Http\Request;
+
 if (!defined('e107_INIT'))
 {
 	require_once(__DIR__.'/../../class2.php');
@@ -327,17 +329,21 @@ class faq
 			$item = $srch;
 		}
 		
-		if(!empty($_GET['cat']) && is_string($_GET['cat']))
+		$requestedCategory = Request::getStringParam($_GET, 'cat');
+
+		if(!empty($requestedCategory))
 		{
-			$srchLabel = $_GET['cat'];
-			$srch = $tp->toDB($_GET['cat']);
+			$srchLabel = $requestedCategory;
+			$srch = $tp->toDB($requestedCategory);
 			$insert = " AND (cat.faq_info_sef = '".$srch."') ";
 		}
 
-		if(!empty($_GET['tag']) && is_string($_GET['tag']))
+		$requestedTag = Request::getStringParam($_GET, 'tag');
+
+		if(!empty($requestedTag))
 		{
-			$srchLabel = $_GET['tag'];
-			$srch = $tp->toDB($_GET['tag']);
+			$srchLabel = $requestedTag;
+			$srch = $tp->toDB($requestedTag);
 			$tagged = true;
 
 

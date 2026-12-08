@@ -1,5 +1,6 @@
 <?php
 
+use e107\Http\Request;
 
 	/**
 	 * e107 website system
@@ -1018,10 +1019,10 @@
 				unset($fields['key']);
 
 				$row = array(
-					'title'      => is_string(varset($fields['title'])) ? $fields['title'] : '',
+					'title'      => Request::getStringParam($fields, 'title'),
 					'type'       => $fields['type'],
-					'writeParms' => is_string(varset($fields['writeParms'])) ? $fields['writeParms'] : '',
-					'help'       => is_string(varset($fields['help'])) ? $fields['help'] : '',
+					'writeParms' => Request::getStringParam($fields, 'writeParms'),
+					'help'       => Request::getStringParam($fields, 'help'),
 				);
 				$rowLevels = array();
 
