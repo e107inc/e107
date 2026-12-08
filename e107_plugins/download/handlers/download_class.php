@@ -515,7 +515,6 @@ class download
 
 		// load data
 
-		$sql = e107::getDb();
 		$gen = new convert;
 
 		/** @var download_shortcodes $sc */
@@ -529,15 +528,9 @@ class download
 			$highlight_search = TRUE;
 		}
 
-	    $query = "
-			SELECT d.*, dc.* FROM #download AS d
-			LEFT JOIN #download_category AS dc ON d.download_category = dc.download_category_id
-			WHERE d.download_id = {$this->qry['id']} AND d.download_active > 0
-			AND d.download_visible IN (".USERCLASS_LIST.")
-			AND dc.download_category_class IN (".USERCLASS_LIST.")
-			LIMIT 1";
+		$dlrow = $this->fetchVisibleRow($this->qry['id']);
 
-		if(!$sql->gen($query))
+		if(!$dlrow)
 		{
 			return null;
 		}
@@ -546,8 +539,6 @@ class download
 		{
 			define("DL_IMAGESTYLE","border:0px");
 		}
-
-		$dlrow = $sql->fetch();
 
 		$sc->parent = $this->getParent($dlrow['download_category_id']);
 
@@ -595,7 +586,7 @@ class download
 
 		if(empty($count))
 		{
-			return $ns->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", 'download-view', true);
+			return $this->renderNoRecords('download-view');
 		}
 
 		$sc->breadcrumb();
@@ -1054,18 +1045,13 @@ class download
 		$sql->select("download_mirror");
 		$mirrorList = $sql->db_getList("ALL", 0, 200, "mirror_id");
 	
-	    $query = "
-			SELECT d.*, dc.* FROM #download AS d
-			LEFT JOIN #download_category AS dc ON d.download_category = dc.download_category_id
-			WHERE d.download_id = ".$this->qry['id']."
-			LIMIT 1";
+		$dlrow = $this->fetchVisibleRow($this->qry['id']);
 	
 	//	global $dlmirrorfile, $dlmirror;	
 	
 	
-		if($sql->gen($query))
+		if($dlrow)
 		{
-			$dlrow = $sql->fetch();
 		//	$dlrow['mirrorlist'] = $mirrorList;
 			$sc->setVars($dlrow);
 			$sc->breadcrumb();
@@ -1125,7 +1111,46 @@ class download
 		
 		}
 
+		return $this->renderNoRecords('download-mirror');
+	}
 
+
+	/**
+	 * The download with this id joined to its category, or an empty array when it is inactive or the visitor may not see it or its category.
+	 *
+	 * @param int $id
+	 * @return array
+	 */
+	private function fetchVisibleRow($id)
+	{
+		$sql = e107::getDb();
+
+		$query = "
+			SELECT d.*, dc.* FROM #download AS d
+			LEFT JOIN #download_category AS dc ON d.download_category = dc.download_category_id
+			WHERE d.download_id = ".(int) $id." AND d.download_active > 0
+			AND d.download_visible IN (".USERCLASS_LIST.")
+			AND dc.download_category_class IN (".USERCLASS_LIST.")
+			LIMIT 1";
+
+		if(!$sql->gen($query))
+		{
+			return array();
+		}
+
+		return $sql->fetch();
+	}
+
+
+	/**
+	 * The box a page renders in place of a download that does not exist or that the visitor may not see.
+	 *
+	 * @param string $id the tablerender id of the page
+	 * @return string
+	 */
+	private function renderNoRecords($id)
+	{
+		return e107::getRender()->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", $id, true);
 	}
 
 

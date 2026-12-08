@@ -21,15 +21,13 @@
  * plugin is installed, its templates and language files load once per process,
  * and the batch would otherwise carry a previous case's row.
  *
- * The mirror page is covered in halves, because rendering it needs the plugin's
- * tables and a row inside them, which a fresh install has neither of: the arm of
- * breadcrumb() that page asks for is driven directly here, and the order in
- * which the page fills the batch is held against the source on master, where the
- * unit base carries the helper that reads a method's own tokens.
+ * A case that needs a download to be there installs the plugin for its tables
+ * when the site lacks them, and seeds the rows it reads.
  */
 class download_classTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\InstalledPlugins;
 
 	/** Printed once e107 has booted, so the boot's own diagnostics are not read as the plugin's. */
 	const BUILDING = '@@e107help-building@@';
@@ -37,6 +35,9 @@ class download_classTest extends \Codeception\Test\Unit
 	const OPEN = '@@e107help-breadcrumb@@';
 
 	const CLOSE = '@@e107help-rendered@@';
+
+	/** The sef, or for a mirror the name, of every row a case seeds, so _after can take them back out. */
+	const MARKER = 'e107help-mirror-page';
 
 	/** The row a menu leaves in the shared batch before the page controller runs. */
 	private static $leftInTheBatch = array(
@@ -49,53 +50,45 @@ class download_classTest extends \Codeception\Test\Unit
 		'download_category_class' => 0,
 	);
 
-	/** A download joined to its category, which is the shape the mirror page's own query returns. */
-	private static $theMirrorPagesRow = array(
-		'download_id'             => 42,
-		'download_name'           => 'The file on this page',
-		'download_sef'            => 'the-file-on-this-page',
-		'download_category_id'    => 7,
-		'download_category_name'  => 'The category of this page',
-		'download_category_sef'   => 'the-category-of-this-page',
-		'download_category_class' => 0,
-	);
+	/** @var bool whether this case seeded rows */
+	private $seeded = false;
 
-	/**
-	 * Renders one Downloads page in a subprocess whose batch already holds a row, and returns what the page left in the breadcrumb.
-	 *
-	 * @param array $get the query string the page is opened with
-	 * @return array the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
-	 */
-	private function renderDownloadPage(array $get)
+	protected function _after()
 	{
-		$php = "e107::plugLan('download', 'global', true); ";
-		$php .= "require_once(e_PLUGIN.'download/handlers/download_class.php'); ";
-		$php .= "require_once(e_PLUGIN.'download/handlers/category_class.php'); ";
-		$php .= "e107::getScBatch('download', true)->setVars(".var_export(self::$leftInTheBatch, true)."); ";
-		$php .= "\$dl = new download(); \$dl->init(); \$dl->load(); \$dl->render(); ";
+		if($this->seeded)
+		{
+			e107::getDb()->delete('download', "download_sef = '".self::MARKER."'");
+			e107::getDb()->delete('download_category', "download_category_sef = '".self::MARKER."'");
+			e107::getDb()->delete('download_mirror', "mirror_name = '".self::MARKER."'");
+			$this->seeded = false;
+		}
 
-		return $this->breadcrumbReportedBy($get, $php);
+		$this->uninstallInstalledPlugins();
 	}
 
 	/**
-	 * Runs $php in a child that has the plugin installed, and reads back the breadcrumb it left.
+	 * Renders one Downloads page in a child that has the plugin installed and whose batch already holds a row, and returns what the page rendered and left in the breadcrumb.
 	 *
-	 * What the child printed while it was building that breadcrumb has to be the
-	 * breadcrumb and nothing else, which the boot's own diagnostics are kept out
-	 * of by the marker. The labels refused are the ones the interpreters that
+	 * What the child printed while it rendered the page has to be the page's
+	 * report and nothing else, which the boot's own diagnostics are kept out of
+	 * by the marker. The labels refused are the ones the interpreters that
 	 * phrase these conditions as warnings print: PHP 5.6 and 7.x call an
 	 * undefined key a notice and are not held to this, and a deprecation is
 	 * printed by the legacy database path on every page this branch serves.
 	 *
-	 * @param array $get the query string the child is opened with
-	 * @param string $php statements that build a breadcrumb
-	 * @return array as {@see download_classTest::renderDownloadPage()}
+	 * @param array $get the query string the page is opened with
+	 * @return array the page under 'page', the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
 	 */
-	private function breadcrumbReportedBy(array $get, $php)
+	private function renderDownloadPage(array $get)
 	{
-		$php = "echo '".self::BUILDING."'; ".$php;
+		$php = "echo '".self::BUILDING."'; ";
+		$php .= "e107::plugLan('download', 'global', true); ";
+		$php .= "require_once(e_PLUGIN.'download/handlers/download_class.php'); ";
+		$php .= "require_once(e_PLUGIN.'download/handlers/category_class.php'); ";
+		$php .= "e107::getScBatch('download', true)->setVars(".var_export(self::$leftInTheBatch, true)."); ";
+		$php .= "\$dl = new download(); \$dl->init(); \$dl->load(); \$page = \$dl->render(); ";
 		$php .= "\$texts = array(); foreach((array) e107::breadcrumb() as \$crumb) { \$texts[] = \$crumb['text']; } ";
-		$php .= "echo '".self::OPEN."'.json_encode(array("
+		$php .= "echo '".self::OPEN."'.json_encode(array('page' => \$page, "
 			."'crumbs' => \$texts, 'plugin' => LAN_PLUGIN_DOWNLOAD_NAME, 'mirror' => LAN_dl_67)).'".self::CLOSE."'; ";
 
 		list($output, $status) = $this->bootPluginInCli('download', '1.3', $get, $php);
@@ -107,9 +100,9 @@ class download_classTest extends \Codeception\Test\Unit
 
 		self::assertSame(0, $status, "the child did not return:\n".$printed);
 		self::assertSame(1, preg_match($pattern, $printed, $matches),
-			"the child never reported a breadcrumb:\n".$printed);
+			"the child never reported the page:\n".$printed);
 		self::assertSame(0, preg_match('/(^|\n)(PHP )?(Warning|Fatal error|Parse error|Uncaught)\b/', $matches[1]),
-			"building the breadcrumb printed a diagnostic:\n".$printed);
+			"rendering the page printed a diagnostic:\n".$printed);
 
 		$answer = json_decode($matches[2], true);
 
@@ -132,8 +125,8 @@ class download_classTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * A mirror page for a download nobody can see renders nothing, so it has no
-	 * file of its own to name and must not borrow one.
+	 * A mirror page for a download nobody can see says there are no records, so
+	 * it has no file of its own to name and must not borrow one.
 	 */
 	public function testTheMirrorPageBreadcrumbDoesNotNameAnotherPagesFile()
 	{
@@ -160,25 +153,113 @@ class download_classTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * The arm the mirror page asks for, driven with the row that page fetches. It
-	 * reads that row where the fallback arm guards the same reads, so a field the
-	 * row does not carry would print a diagnostic, which every case here refuses.
+	 * The mirror page reads its download as the item page does, so a download
+	 * the visitor could not open there is not listed with its mirrors here.
 	 */
-	public function testTheMirrorArmNamesTheCategoryTheFileAndTheMirrorChoice()
+	public function testTheMirrorPageOfADownloadTheVisitorMayNotSeeSaysNoRecords()
 	{
-		$php = "e107::plugLan('download', 'global', true); ";
-		$php .= "\$sc = e107::getScBatch('download', true); ";
-		$php .= "\$sc->qry = array('action' => 'mirror'); ";
-		$php .= "\$sc->setVars(".var_export(self::$theMirrorPagesRow, true)."); ";
-		$php .= "\$sc->breadcrumb(); ";
+		$unseen = array(
+			'An inactive file'            => array(array('download_active' => 0), e_UC_PUBLIC),
+			'A file visible to nobody'    => array(array('download_visible' => e_UC_NOBODY), e_UC_PUBLIC),
+			'A file in a nobody category' => array(array(), e_UC_NOBODY),
+		);
 
-		$answer = $this->breadcrumbReportedBy(array('action' => 'mirror', 'id' => '42'), $php);
+		foreach($unseen as $name => $hidden)
+		{
+			list($id) = $this->haveMirroredDownload($name, $hidden[0], $hidden[1]);
+
+			$page = $this->renderDownloadPage(array('action' => 'mirror', 'id' => (string) $id))['page'];
+
+			self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, $name.': the page has to say there is nothing to show');
+			self::assertStringNotContainsString($name, $page, $name.': the page listed a download the visitor may not see');
+		}
+	}
+
+	/**
+	 * The download button on each mirror row hands the choice to request.php,
+	 * which serves the file; download.php would only render this page again.
+	 */
+	public function testTheMirrorPageOffersEachMirrorThroughTheRequestScript()
+	{
+		list($id, $mirrorId) = $this->haveMirroredDownload('A file the visitor may see', array(), e_UC_PUBLIC);
+
+		$page = $this->renderDownloadPage(array('action' => 'mirror', 'id' => (string) $id))['page'];
+
+		self::assertStringContainsString('A file the visitor may see', $page, 'the page has to name the download it lists mirrors for');
+		self::assertStringContainsString('download/request.php?mirror.'.$id.'.'.$mirrorId, $page, 'the mirror has to be requested through request.php');
+		self::assertStringNotContainsString('download/download.php?mirror.'.$id.'.'.$mirrorId, $page, 'the mirror button points back at this page');
+	}
+
+	/**
+	 * The mirror page picks its breadcrumb arm by the query state and reads the
+	 * row, so it has to hand the batch both before it asks, or the crumbs name
+	 * whatever a menu left in the batch.
+	 */
+	public function testTheMirrorPageBreadcrumbWalksFromTheIndexDownToTheMirrorChoice()
+	{
+		list($id) = $this->haveMirroredDownload('A file with mirrors', array(), e_UC_PUBLIC);
+
+		$answer = $this->renderDownloadPage(array('action' => 'mirror', 'id' => (string) $id));
 
 		self::assertSame(array(
 			$answer['plugin'],
-			self::$theMirrorPagesRow['download_category_name'],
-			self::$theMirrorPagesRow['download_name'],
+			'A file with mirrors category',
+			'A file with mirrors',
 			$answer['mirror'],
 		), $answer['crumbs'], 'the mirror breadcrumb walks from the index down to the mirror choice');
+	}
+
+	/**
+	 * Seeds a mirror and a download offered through it, in a category of its own.
+	 *
+	 * @param string $name
+	 * @param array $download columns that set this download apart from a visible, active one
+	 * @param int $categoryClass
+	 * @return int[] the download's id, then the mirror's
+	 */
+	private function haveMirroredDownload($name, array $download, $categoryClass)
+	{
+		$this->installPluginFor('download', 'download_mirror');
+		$this->seeded = true;
+
+		$db = e107::getDb();
+
+		$categoryId = (int) $db->insert('download_category', array(
+			'download_category_name'        => $name.' category',
+			'download_category_description' => '',
+			'download_category_icon'        => '',
+			'download_category_parent'      => 0,
+			'download_category_class'       => $categoryClass,
+			'download_category_order'       => 0,
+			'download_category_sef'         => self::MARKER,
+		));
+
+		$mirrorId = (int) $db->insert('download_mirror', array(
+			'mirror_name'        => self::MARKER,
+			'mirror_url'         => 'https://example.test/',
+			'mirror_image'       => '',
+			'mirror_location'    => '',
+			'mirror_description' => '',
+		));
+
+		$id = (int) $db->insert('download', array_merge(array(
+			'download_name'        => $name,
+			'download_url'         => '',
+			'download_sef'         => self::MARKER,
+			'download_description' => '',
+			'download_keywords'    => '',
+			'download_category'    => $categoryId,
+			'download_active'      => 1,
+			'download_thumb'       => '',
+			'download_image'       => '',
+			'download_class'       => e_UC_PUBLIC,
+			'download_mirror'      => $mirrorId.',https://example.test/file.zip,0'.chr(1),
+			'download_mirror_type' => 1,
+			'download_visible'     => e_UC_PUBLIC,
+		), $download));
+
+		self::assertGreaterThan(0, $categoryId * $mirrorId * $id, 'the rows were not seeded');
+
+		return array($id, $mirrorId);
 	}
 }
