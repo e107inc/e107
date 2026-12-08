@@ -3690,6 +3690,7 @@ class e_file
 					'/.github/',
 					'/e107_tests/',
 				);
+				$intoSiteRoot = true;
 				break;
 
 			// language.
@@ -3706,6 +3707,7 @@ class e_file
 				$remotefile = $url;
 				$excludes = array();
 				$excludeMatch = array('alt_auth', 'tagwords', 'faqs');
+				$intoSiteRoot = false;
 
 		}
 
@@ -3754,8 +3756,12 @@ class e_file
 			$zipBase . '/e107_system/'    => $destination_path . e107::getFolder('SYSTEM'),
 			$zipBase . '/e107_themes/'    => $destination_path . e107::getFolder('THEMES'),
 			$zipBase . '/e107_web/'       => $destination_path . e107::getFolder('WEB'),
-			$zipBase . '/'                => $destination_path
 		);
+
+		if($intoSiteRoot)
+		{
+			$newFolders[$zipBase . '/'] = $destination_path;
+		}
 
 		$srch = array_keys($newFolders);
 		$repl = array_values($newFolders);
@@ -3769,7 +3775,8 @@ class e_file
 		{
 			if(
 				$this->matchFound($v['stored_filename'], $excludeMatch) ||
-				in_array($v['stored_filename'], $excludes)
+				in_array($v['stored_filename'], $excludes) ||
+				!$this->matchFound($v['stored_filename'], $srch)
 			)
 			{
 				$skipped[] = $v['stored_filename'];
@@ -3794,6 +3801,13 @@ class e_file
 				$success[] = $newPath;
 			}
 
+		}
+
+		if(empty($success) && empty($error))
+		{
+			$this->error = $localfile . " holds no files for e107's folders.";
+
+			return false;
 		}
 
 		return array('success' => $success, 'error' => $error, 'skipped' => $skipped);
