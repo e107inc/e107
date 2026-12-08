@@ -306,6 +306,35 @@ class InstallCest
 		\Helper\AppFileRegistry::didWrite(substr(md5($I->getDbModule()->_getDbName().'.'.\Helper\E107Base::E107_MYSQL_PREFIX), 0, 10));
 	}
 
+	public function installShowsTheDatabaseServersErrorAsText(AcceptanceTester $I)
+	{
+		$I->wantTo("Show the database server's error message as text when the connection fails");
+
+		$message = "<b data-error-markup='1'>refused</b>";
+		$server = proc_open(escapeshellarg(PHP_BINARY).' '.escapeshellarg(codecept_data_dir('mysql-error-greeting.php')).' '.escapeshellarg($message), [1 => ['pipe', 'w']], $pipes);
+
+		try
+		{
+			$port = trim(fgets($pipes[1]));
+			$I->amOnPage('/install.php');
+			$I->sendPostRequest('/install.php', [
+				'stage'    => 3,
+				'server'   => '127.0.0.1:'.$port,
+				'name'     => 'e107',
+				'password' => 'e107',
+				'db'       => 'e107',
+				'prefix'   => \Helper\E107Base::E107_MYSQL_PREFIX,
+			]);
+		}
+		finally
+		{
+			fclose($pipes[1]);
+			proc_close($server);
+		}
+
+		$I->see($message);
+	}
+
 	public function installErrorPageDoesNotLeakProvisioningToken(AcceptanceTester $I)
 	{
 		$I->wantTo("Keep the provisioning token and credentials out of the installer error/debug output");
