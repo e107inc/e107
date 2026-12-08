@@ -221,6 +221,52 @@
 			}
 		}
 
+		public function testAdminAreaLoadsCoreCopyOfALibraryAThemePointsAtItsOwnSubfolder()
+		{
+			$coreLibraries = $this->corelib->config();
+
+			$library = $this->loadWithLibraryPath('bootstrap5', '{THEME}vendor/bootstrap', true);
+
+			$this->assertTrue($library['installed'], 'The admin area reported core Bootstrap 5 missing: '.var_export($library, true));
+			$this->assertSame($coreLibraries['bootstrap5']['library_path'], $library['library_path']);
+			$this->assertGreaterThan(0, $library['loaded']);
+		}
+
+		public function testFrontEndReportsALibraryMissingFromTheThemesSubfolderAsNotFound()
+		{
+			$library = $this->loadWithLibraryPath('bootstrap5', '{THEME}vendor/bootstrap', false);
+
+			$this->assertFalse($library['installed']);
+			$this->assertSame('{THEME}vendor/bootstrap', $library['library_path']);
+			$this->assertSame('Not Found!', $library['error']);
+		}
+
+		/**
+		 * Loads $name in a booted child after pointing its library_path at $path, as a site theme's config_alter() would.
+		 *
+		 * @param string $name
+		 * @param string $path
+		 * @param bool $adminArea
+		 * @return array installed, library_path, error and loaded, as the child's load() returned them
+		 */
+		private function loadWithLibraryPath($name, $path, $adminArea)
+		{
+			$cacheId = var_export('Library_'.($adminArea ? 'AdminArea' : 'UserArea').'_'.$name, true);
+
+			$php = "\$manager = e107::getLibrary(); ".
+				"\$info = &\$manager->info(".var_export($name, true)."); ".
+				"\$info['library_path'] = ".var_export($path, true)."; ".
+				"e107::getCache()->clear(".$cacheId.", true); ".
+				"\$library = \$manager->load(".var_export($name, true)."); ".
+				"e107::getCache()->clear(".$cacheId.", true); ".
+				"echo PHP_EOL.'LIBRARY:'.json_encode(array('installed' => \$library['installed'], 'library_path' => \$library['library_path'], ".
+				"'error' => isset(\$library['error']) ? \$library['error'] : null, 'loaded' => \$library['loaded'])).PHP_EOL;";
+
+			list($output) = $this->runInBootedCliDefining($adminArea ? array('e_ADMIN_AREA' => true) : array(), $php);
+
+			return self::reportedAfter($output, 'LIBRARY:', 'the child loading '.$name);
+		}
+
 		/**
 		 * Regenerates the vendored CDN header fixtures from the live CDNs. This is
 		 * the one place allowed to touch the Internet, and it is skipped unless
