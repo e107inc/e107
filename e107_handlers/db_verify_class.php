@@ -1895,6 +1895,7 @@ class db_verify implements EngineCharsetResolverInterface
 			{
 				$errors = [];
 				$parser = e107::getParser();
+				$tableErrors = $this->errors[$tabs];
 				foreach([
 					self::STATUS_TABLE_MISSING,
 					self::STATUS_TABLE_MISMATCH_STORAGE_ENGINE,
@@ -1906,8 +1907,8 @@ class db_verify implements EngineCharsetResolverInterface
 						$errors[] = $parser->lanVars(
 							$info[$statusFlag],
 							[
-								'x' => $this->errors[$tabs]['_valid_' . $statusFlag],
-								'y' => $this->errors[$tabs]['_invalid_' . $statusFlag],
+								'x' => isset($tableErrors['_valid_' . $statusFlag]) ? $tableErrors['_valid_' . $statusFlag] : '',
+								'y' => isset($tableErrors['_invalid_' . $statusFlag]) ? $tableErrors['_invalid_' . $statusFlag] : '',
 							]
 						);
 					}

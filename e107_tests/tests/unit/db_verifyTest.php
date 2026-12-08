@@ -1892,25 +1892,27 @@ DATA;
 	public function testVerifyRepairCreatesATickedMissingTable()
 	{
 
-		$sql = e107::getDb();
-		\Test\CoreTable::drop('rate');
-
-		try
+		$this->withCoreTableDropped('rate', function ()
 		{
 			$this->verifiedExtendedFields(array(
 				'runfix' => 1,
 				'fix'    => array('core' => array('rate' => array('all' => array('create')))),
 			), new db_verify());
 
-			self::assertTrue($sql->isTable('rate'), 'the ticked create builds the table');
-		}
-		finally
+			self::assertTrue(e107::getDb()->isTable('rate'), 'the ticked create builds the table');
+		});
+	}
+
+	public function testVerifyReportsAMissingTableWithoutAWarning()
+	{
+
+		$this->withCoreTableDropped('rate', function ()
 		{
-			if(!$sql->isTable('rate'))
-			{
-				\Test\CoreTable::create('rate');
-			}
-		}
+			$this->verifiedExtendedFields(array('verify_table' => array('core')), $this->verifierOf('rate'));
+
+			self::assertStringContainsString(DBVLAN_13, $this->verifiedPage);
+			self::assertStringContainsString('fix[core][rate][all][]', $this->verifiedPage);
+		});
 	}
 
 	/**
@@ -1923,7 +1925,7 @@ DATA;
 
 		try
 		{
-			$dbv = $this->extendedFieldVerifier();
+			$dbv = $this->verifierOf('user_extended');
 			$dbv->compareAll();
 			$results = $dbv->getResults();
 
@@ -1982,21 +1984,44 @@ DATA;
 	}
 
 	/**
-	 * A db_verify that declares only core's user_extended, so the comparison and any repair stay on that table.
+	 * Runs the check with a core table dropped, and builds the table again afterwards.
 	 *
+	 * @param string $table without the table prefix
+	 * @param callable $check
+	 * @return void
+	 */
+	private function withCoreTableDropped($table, callable $check)
+	{
+
+		\Test\CoreTable::drop($table);
+
+		try
+		{
+			$check();
+		}
+		finally
+		{
+			\Test\CoreTable::create($table);
+		}
+	}
+
+	/**
+	 * A db_verify that declares only this one core table, so the comparison and any repair stay on that table.
+	 *
+	 * @param string $table without the table prefix
 	 * @return db_verify
 	 */
-	private function extendedFieldVerifier()
+	private function verifierOf($table)
 	{
 
 		$dbv = new db_verify();
 		$file = $dbv->sqlFileTables['core'];
-		$key = array_search('user_extended', $file['tables'], true);
+		$key = array_search($table, $file['tables'], true);
 
-		self::assertNotFalse($key, 'core_sql.php declares user_extended');
+		self::assertNotFalse($key, 'core_sql.php declares ' . $table);
 
 		$dbv->sqlFileTables = array('core' => array(
-			'tables'  => array($key => 'user_extended'),
+			'tables'  => array($key => $table),
 			'data'    => array($key => $file['data'][$key]),
 			'engine'  => array($key => $file['engine'][$key]),
 			'charset' => array($key => $file['charset'][$key]),
@@ -2020,7 +2045,7 @@ DATA;
 			define('SEP', ' &raquo; ');
 		}
 
-		$dbv = ($dbv === null) ? $this->extendedFieldVerifier() : $dbv;
+		$dbv = ($dbv === null) ? $this->verifierOf('user_extended') : $dbv;
 		$saved = $_POST;
 		$_POST = $post;
 
