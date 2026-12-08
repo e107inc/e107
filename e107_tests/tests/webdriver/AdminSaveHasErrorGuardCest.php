@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Which `has-error` marks core makes on a tab or panel out of sight reach the Save guard in e107_web/js/core/all.jquery.js (#6557).
+ * Which `has-error` marks reach the Save guard in e107_web/js/core/all.jquery.js, and whether a Save it holds back shows the field holding it (#6557).
  *
  * Master only: release/v2.3.x has no webdriver suite.
  */
@@ -16,6 +16,14 @@ class AdminSaveHasErrorGuardCest
 	const SITE_URL = 'input#siteurl';
 	const EMAIL_PANEL = "a.e-nav-pane[href='#core-prefs-email']";
 	const EMAIL_SAVE = '#updateprefs-email';
+	const FAILED_LOGIN_LIMIT = "input[name='failed_login_limit']";
+
+	const CATEGORY_LIST = '/e107_admin/newspost.php?mode=cat&action=list';
+	const CATEGORY_NAME = "a.e-editable[data-name='category_name']";
+	const INLINE_INPUT = '.editableform input';
+	const INLINE_SUBMIT = '.editableform button[type=submit]';
+	const INLINE_REFUSED = '.editableform .has-error';
+	const BATCH_GO = "button[name='e__execute_batch']";
 
 	/** With " | e107" added, past seo_title_limit's default of 100, so the meta title is marked on load. */
 	const LONG_TITLE = 'A news title written long enough that the search engine title built from it runs past the counter';
@@ -28,6 +36,11 @@ class AdminSaveHasErrorGuardCest
 	public function _before(\WebDriverTester $I)
 	{
 		$I->amSignedInAs();
+	}
+
+	public function _after(\WebDriverTester $I)
+	{
+		$I->restoreSitePrefs();
 	}
 
 	public function theMetaTitleCoreMarksOnTheHiddenSeoTabDoesNotHoldTheSaveBack(\WebDriverTester $I)
@@ -81,7 +94,7 @@ class AdminSaveHasErrorGuardCest
 		$this->seeTheSaveSent($I);
 	}
 
-	public function anInvalidSiteUrlLeftInAHiddenPreferencesPanelIsNotSaved(\WebDriverTester $I)
+	public function anInvalidSiteUrlLeftInAHiddenPreferencesPanelIsShownAndNotSaved(\WebDriverTester $I)
 	{
 		$I->wantTo('type a bad Site URL, move to the Email panel and press its Save');
 		$I->amOnPage(self::PREFS);
@@ -97,6 +110,59 @@ class AdminSaveHasErrorGuardCest
 		$I->click(self::EMAIL_SAVE);
 
 		$I->assertSame('cancelled', $this->whatTheSubmitDid($I), 'a Site URL that fails its pattern was sent');
+		$this->seeFocusOn($I, self::SITE_URL);
+	}
+
+	/**
+	 * The validator checks no range, so a stored number past its maximum is sent as it is; Save must not open its panel on the way, and goes to the front page so the suite's preferences stay as they were.
+	 */
+	public function aStoredNumberPastItsMaximumDoesNotPullTheSaveToItsPanel(\WebDriverTester $I)
+	{
+		$I->wantTo('save the Email panel while a number stored in another panel is past its maximum');
+		$I->haveSitePrefUntilAfter('failed_login_limit', 20);
+		$I->amOnPage(self::PREFS);
+		$I->click(self::EMAIL_PANEL);
+		$I->waitForElementVisible(self::EMAIL_SAVE, self::TIMEOUT);
+		$I->seeElementInDOM(self::FAILED_LOGIN_LIMIT.':invalid');
+		$I->executeJS('document.querySelector("'.self::EMAIL_SAVE.'").form.action = "/index.php";');
+		$this->recordWhatTheSubmitDoes($I);
+
+		$I->click(self::EMAIL_SAVE);
+
+		$this->seeTheSaveSent($I);
+		$I->assertSame('#nav-core-prefs-email', $this->whereTheSubmitWas($I), 'the Save opened another panel on its way out');
+	}
+
+	/**
+	 * A pin, not a regression test: a mark on a form field the validator cannot see is what the guard was kept for.
+	 */
+	public function aMarkedFieldTheValidatorCannotSeeStillHoldsTheSaveBack(\WebDriverTester $I)
+	{
+		$I->wantTo('press Save while a hidden field of the form carries has-error');
+		$this->openNewsItem($I, $this->haveNewsItem($I, 'A title short enough to leave the meta title unmarked', ''), \Helper\NewsForm::SAVE);
+		$I->executeJS('document.querySelector("'.\Helper\NewsForm::SAVE.'").form.querySelector("input[type=hidden]").classList.add("has-error");');
+		$this->recordWhatTheSubmitDoes($I);
+
+		$I->click(\Helper\NewsForm::SAVE);
+
+		$I->assertSame('cancelled', $this->whatTheSubmitDid($I), 'a form holding a marked field was sent');
+	}
+
+	public function aRefusedInlineEditDoesNotHoldBackTheNextGo(\WebDriverTester $I)
+	{
+		$I->wantTo('have an inline edit of a category name refused, then press Go on the list');
+		$I->amOnPage(self::CATEGORY_LIST);
+		$I->click(self::CATEGORY_NAME);
+		$I->waitForElementVisible(self::INLINE_INPUT, self::TIMEOUT);
+
+		$I->fillField(self::INLINE_INPUT, '');
+		$I->click(self::INLINE_SUBMIT);
+		$I->waitForElement(self::INLINE_REFUSED, self::TIMEOUT);
+		$this->recordWhatTheSubmitDoes($I);
+
+		$I->click(self::BATCH_GO);
+
+		$this->seeTheSaveSent($I);
 	}
 
 	/**
@@ -114,12 +180,12 @@ class AdminSaveHasErrorGuardCest
 	}
 
 	/**
-	 * Returns once {@see eHelper::syncSEOTitle()} has marked the meta title, which it does on the window's load event.
+	 * Returns once $readyWhen is in the page; by default that is the meta title as {@see eHelper::syncSEOTitle()} marks it on the window's load event.
 	 */
-	private function openNewsItem(\WebDriverTester $I, $id)
+	private function openNewsItem(\WebDriverTester $I, $id, $readyWhen = self::META_TITLE.'.has-error')
 	{
 		$I->amEditingNewsItem($id);
-		$I->waitForElement(self::META_TITLE.'.has-error', self::TIMEOUT);
+		$I->waitForElement($readyWhen, self::TIMEOUT);
 	}
 
 	/**
@@ -129,10 +195,12 @@ class AdminSaveHasErrorGuardCest
 	{
 		$I->executeJS('
 			sessionStorage.removeItem("e107SubmitOutcome");
+			sessionStorage.removeItem("e107SubmitHash");
 
 			if(!window.e107SubmitRecorder) {
 				window.e107SubmitRecorder = true;
 				window.addEventListener("submit", function (event) {
+					sessionStorage.setItem("e107SubmitHash", window.location.hash);
 					setTimeout(function () {
 						sessionStorage.setItem("e107SubmitOutcome", event.defaultPrevented ? "cancelled" : "sent");
 					}, 0);
@@ -157,6 +225,14 @@ class AdminSaveHasErrorGuardCest
 				return false;
 			}
 		}, self::TIMEOUT);
+	}
+
+	/**
+	 * @return string the address fragment when the submit began, which names the panel the Save left open
+	 */
+	private function whereTheSubmitWas(\WebDriverTester $I)
+	{
+		return (string) $I->executeJS('return sessionStorage.getItem("e107SubmitHash");');
 	}
 
 	private function seeTheSaveSent(\WebDriverTester $I)

@@ -373,7 +373,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 
 						$form.submit(function ()
 						{
-							if ($form.find('.has-error').length > 0) {
+							if ($form.find('input.has-error, select.has-error, textarea.has-error').length > 0) {
 								return false;
 							}
 
