@@ -5126,7 +5126,7 @@ var_dump($select_options);*/
 						'RELATED_TITLE'     => $val['title'],
 						'RELATED_IMAGE'     => $tp->toImage($val['image']),
 						'RELATED_SUMMARY'   => $tp->toHTML($val['summary'],true,'SUMMARY'),
-						'RELATED_DATE'		=> $val['date'],	
+						'RELATED_DATE'		=> varset($val['date']),	
 					);
 
 					$list[] = $tp->simpleParse($TEMPLATE['item'], $row);
