@@ -507,17 +507,16 @@ class poll
 				$optionArray = array_slice($optionArray, 0, -1);
 			}
 			$voteArray = explode(chr(1), $pollArray['poll_votes']);
-//			$voteArray = array_slice($voteArray, 0, -1);
 		}
 		else
 		{  // Get existing results
 			$optionArray = explode(chr(1), $pollArray['poll_options']);
 			$optionArray = array_slice($optionArray, 0, -1);
 			$voteArray = explode(chr(1), $pollArray['poll_votes']);
-//			$voteArray = array_slice($voteArray, 0, -1);
 		}
 
-		$voteTotal = intval(array_sum($voteArray));
+		$voteArray = array_map('intval', array_slice($voteArray, 0, count((array) $optionArray)));
+		$voteTotal = array_sum($voteArray);
 		$percentage = array();
 
 		if (count($voteArray))
@@ -576,7 +575,8 @@ class poll
 		{
 			$sc->pollCommentTotal = $sql->createQueryBuilder()->from("comments")
 				->where('comment_item_id', (int) $pollArray['poll_id'])
-				->where('comment_type', '4')->count();
+				->where('comment_type', '4')
+				->where('comment_blocked', 0)->count();
 		}
 
 		$sc->pollCount 	    = $sql->createQueryBuilder()->from("polls")

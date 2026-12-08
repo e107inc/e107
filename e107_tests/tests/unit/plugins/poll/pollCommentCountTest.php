@@ -14,6 +14,8 @@
  */
 class pollCommentCountTest extends \Test\Unit
 {
+	use \Test\PollRows;
+
 	const POLL_ID = 9407;
 
 	/** @var int[] */
@@ -36,42 +38,43 @@ class pollCommentCountTest extends \Test\Unit
 	{
 		foreach(array('4', '4', '4gallery') as $type)
 		{
-			$this->comments[] = e107::getDb()->createQueryBuilder()->insert('comments')->insertGetId(array(
-				'comment_pid'          => 0,
-				'comment_item_id'      => self::POLL_ID,
-				'comment_subject'      => 'Subject',
-				'comment_author_id'    => 1,
-				'comment_author_name'  => 'fixture',
-				'comment_author_email' => '',
-				'comment_datestamp'    => time(),
-				'comment_comment'      => 'Text',
-				'comment_blocked'      => 0,
-				'comment_ip'           => '127.0.0.1',
-				'comment_type'         => $type,
-				'comment_lock'         => 0,
-				'comment_share'        => 0,
-			));
+			$this->addComment($type, 0);
 		}
 
-		$poll = new poll();
-		$text = $poll->render_poll(array(
-			'poll_id'              => self::POLL_ID,
-			'poll_datestamp'       => time(),
-			'poll_start_datestamp' => 0,
-			'poll_end_datestamp'   => 0,
-			'poll_admin_id'        => 1,
-			'poll_title'           => 'Fixture poll',
-			'poll_options'         => "Yes\x01No\x01",
-			'poll_votes'           => "1\x011",
-			'poll_ip'              => '',
-			'poll_type'            => 1,
-			'poll_comment'         => 1,
-			'poll_allow_multiple'  => 0,
-			'poll_result_type'     => 0,
-			'poll_vote_userclass'  => 0,
-			'poll_storage_method'  => 0,
-		), 'menu', 'oldpolls', true);
+		$this->assertStringContainsString(LAN_COMMENTS.': 2</a>', $this->renderPoll());
+	}
 
-		$this->assertStringContainsString(LAN_COMMENTS.': 2</a>', $text);
+	/**
+	 * Deleting a comment from the comments page blocks it (1), and a comment held for approval is pending (2).
+	 *
+	 * @see https://github.com/e107inc/e107/issues/6768
+	 */
+	public function testAPollCountsOnlyApprovedComments()
+	{
+		foreach(array(0, 1, 2) as $blocked)
+		{
+			$this->addComment('4', $blocked);
+		}
+
+		$this->assertStringContainsString(LAN_COMMENTS.': 1</a>', $this->renderPoll());
+	}
+
+	private function addComment($type, $blocked)
+	{
+		$this->comments[] = e107::getDb()->createQueryBuilder()->insert('comments')->insertGetId(\Test\Rows::comment(array(
+			'comment_item_id' => self::POLL_ID,
+			'comment_type'    => $type,
+			'comment_blocked' => $blocked,
+		)));
+	}
+
+	/**
+	 * @return string the fixture poll's results, comment count included
+	 */
+	private function renderPoll()
+	{
+		$poll = new poll();
+
+		return $poll->render_poll($this->pollRow(array('poll_id' => self::POLL_ID)), 'menu', 'oldpolls', true);
 	}
 }
