@@ -28,16 +28,16 @@ class e_theme
 		'generic'    => 'generic',
 		'adult'      => 'adult',
 		'blog'       => 'blog',
-	//	'clan'       => 'clan',
-	//	'children'   => 'children',
+		'clan'       => 'clan',
+		'children'   => 'children',
 		'corporate'  => 'corporate',
-	//	'forum'      => 'forum',
+		'forum'      => 'forum',
 		'gaming'     => 'gaming',
-	//	'gallery'    => 'gallery',
+		'gallery'    => 'gallery',
 		'news'       => 'news',
-	//	'social'     => 'social',
-	//	'video'      => 'video',
-	//	'multimedia' => 'multimedia'
+		'social'     => 'social',
+		'video'      => 'video',
+		'multimedia' => 'multimedia'
 	);
 
 	private $_data = array();

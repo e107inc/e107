@@ -13,6 +13,14 @@ class e_themeTest extends \Test\Unit
 	/** @var e_theme */
 	private $tm;
 
+	/**
+	 * The categories the Theme Builder offers, each of which a theme.xml it writes must keep.
+	 */
+	private static $themeCategories = array(
+		'adult', 'blog', 'children', 'clan', 'corporate', 'forum', 'gallery',
+		'gaming', 'generic', 'multimedia', 'news', 'social', 'video',
+	);
+
 	protected function _before()
 	{
 
@@ -677,23 +685,11 @@ class e_themeTest extends \Test\Unit
 	public function testParse_theme_php_withoutThemeName()
 	{
 		$theme = 'testnothemename';
-		$dir = e_THEME.$theme;
 
-		mkdir($dir);
-		file_put_contents($dir.'/theme.php', "<?php\n// no themename declared\n\$HEADER = '';\n");
+		$result = $this->parseThrowawayTheme($theme, 'theme.php', "<?php\n// no themename declared\n\$HEADER = '';\n");
 
-		try
-		{
-			$result = e_theme::parse_theme_php($theme);
-
-			$this->assertSame('', $result['description']);
-			$this->assertSame($theme, $result['path']);
-		}
-		finally
-		{
-			@unlink($dir.'/theme.php');
-			@rmdir($dir);
-		}
+		$this->assertSame('', $result['description']);
+		$this->assertSame($theme, $result['path']);
 	}
 
 	/**
@@ -701,31 +697,64 @@ class e_themeTest extends \Test\Unit
 	 */
 	public function testParse_theme_xml_withoutLayouts()
 	{
-		$theme = 'testnolayouts';
+		$xml = $this->themeXml('No Layouts', "\t".'<description>A theme.xml with no layouts element.</description>'."\n");
+
+		$result = $this->parseThrowawayTheme('testnolayouts', 'theme.xml', $xml);
+
+		$this->assertSame(array(), $result['layouts']);
+		$this->assertSame(array(), $result['custompages']);
+		$this->assertSame('No Layouts', $result['name']);
+	}
+
+	public function testGetCategoryList()
+	{
+		$categories = array_values($this->tm->getCategoryList());
+		sort($categories);
+
+		$this->assertSame(self::$themeCategories, $categories);
+	}
+
+	public function testParse_theme_xml_keepsEveryCategoryTheThemeBuilderOffers()
+	{
+		$declared = implode(', ', self::$themeCategories);
+		$xml = $this->themeXml('Categories', "\t".'<category>'.$declared.'</category>'."\n");
+
+		$result = $this->parseThrowawayTheme('testcategories', 'theme.xml', $xml);
+
+		$this->assertSame($declared, $result['category']);
+	}
+
+	/**
+	 * Parses a theme folder holding only the given theme.php or theme.xml, removed again before this returns.
+	 */
+	private function parseThrowawayTheme($theme, $file, $source)
+	{
 		$dir = e_THEME.$theme;
 
-		$xml = '<?xml version="1.0" encoding="utf-8"?>'."\n"
-			.'<e107Theme name="No Layouts" version="1.0" date="2026-08-02" compatibility="2.0">'."\n"
-			."\t".'<author name="e107" />'."\n"
-			."\t".'<description>A theme.xml with no layouts element.</description>'."\n"
-			.'</e107Theme>'."\n";
-
 		mkdir($dir);
-		file_put_contents($dir.'/theme.xml', $xml);
+		file_put_contents($dir.'/'.$file, $source);
 
 		try
 		{
-			$result = e_theme::parse_theme_xml($theme);
-
-			$this->assertSame(array(), $result['layouts']);
-			$this->assertSame(array(), $result['custompages']);
-			$this->assertSame('No Layouts', $result['name']);
+			return ($file === 'theme.xml') ? e_theme::parse_theme_xml($theme) : e_theme::parse_theme_php($theme);
 		}
 		finally
 		{
-			@unlink($dir.'/theme.xml');
+			@unlink($dir.'/'.$file);
 			@rmdir($dir);
 		}
+	}
+
+	/**
+	 * A minimal theme.xml named $name, with $elements inside its root element.
+	 */
+	private function themeXml($name, $elements)
+	{
+		return '<?xml version="1.0" encoding="utf-8"?>'."\n"
+			.'<e107Theme name="'.$name.'" version="1.0" date="2026-08-02" compatibility="2.0">'."\n"
+			."\t".'<author name="e107" />'."\n"
+			.$elements
+			.'</e107Theme>'."\n";
 	}
 
 

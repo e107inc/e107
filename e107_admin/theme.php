@@ -1656,10 +1656,7 @@ TEMPLATE;
 
 				case 'category':
 
-				$allowedCategories = array(
-					'generic', 'adult', 'blog', 'clan', 'children',
-					'corporate', 'forum', 'gaming', 'gallery', 'news',
-		 			'social', 'video', 'multimedia');
+				$allowedCategories = e107::getTheme()->getCategoryList();
 
 				sort($allowedCategories);
 
