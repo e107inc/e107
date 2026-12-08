@@ -360,13 +360,12 @@ class redirection
 			return;
 		}
 		
-		if(USER && !e_AJAX_REQUEST)
+		if(USER)
 		{
-			$this->restoreMembersOnlyUrl();
-			return;
-		}
-		if(e_AJAX_REQUEST)
-		{
+			if(!e_AJAX_REQUEST)
+			{
+				$this->restoreMembersOnlyUrl();
+			}
 			return;
 		}
 		if(strpos(defset('e_PAGE'), 'admin') !== false)
@@ -426,6 +425,11 @@ class redirection
 	 */
 	private function saveMembersOnlyUrl($forceNoSef = false)
 	{
+		if(deftrue('e_AJAX_REQUEST'))
+		{
+			return;
+		}
+
 		if($this->queryIsExcepted(isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : ''))
 		{
 			return;
