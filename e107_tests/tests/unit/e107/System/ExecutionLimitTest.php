@@ -11,7 +11,7 @@
 namespace e107\System;
 
 /**
- * Asking for time leaves the request a limit at least as long as the one it had, and none where it had none.
+ * Asking for time leaves the request a limit at least as long as the one it had, and none where it had none; lifting the limit leaves none.
  */
 class ExecutionLimitTest extends \Codeception\Test\Unit
 {
@@ -45,11 +45,49 @@ class ExecutionLimitTest extends \Codeception\Test\Unit
 		}));
 	}
 
-	public function testAskingForTimeWhereTheHostDisabledTheLimitChangesNothing()
+	/**
+	 * @return array[] the limit in force
+	 */
+	public function limitsBeforeTheLimitIsLifted()
+	{
+		return array(
+			'none in force' => array(0),
+			'ten minutes'   => array(600),
+		);
+	}
+
+	/**
+	 * @dataProvider limitsBeforeTheLimitIsLifted
+	 * @param int $before
+	 */
+	public function testLiftingTheLimitLeavesNone($before)
+	{
+		self::assertSame('0', self::executionLimitAfter($before, function ()
+		{
+			ExecutionLimit::remove();
+		}));
+	}
+
+	/**
+	 * @return array[] a call on the class
+	 */
+	public function callsWhereTheHostDisabledTheLimit()
+	{
+		return array(
+			'asking for time'   => array('extend(60)'),
+			'lifting the limit' => array('remove()'),
+		);
+	}
+
+	/**
+	 * @dataProvider callsWhereTheHostDisabledTheLimit
+	 * @param string $call
+	 */
+	public function testACallWhereTheHostDisabledTheLimitChangesNothing($call)
 	{
 		$php = "require '".addslashes(e_HANDLER.'System/ExecutionLimit.php')."'; ";
 		$php .= "ini_set('max_execution_time', '10'); ";
-		$php .= "\\e107\\System\\ExecutionLimit::extend(60); ";
+		$php .= "\\e107\\System\\ExecutionLimit::$call; ";
 		$php .= "echo 'limit:'.ini_get('max_execution_time');";
 
 		list($output, $status) = $this->runInCli($php, '-d disable_functions=set_time_limit -d display_errors=1');

@@ -15,6 +15,7 @@
 class banlistCsvImportTest extends \Codeception\Test\Unit
 {
 	use \Test\BanlistRows;
+	use \Test\ExecutionTime;
 
 	/** @var banlistManager */
 	private $mgr;
@@ -333,6 +334,14 @@ class banlistCsvImportTest extends \Codeception\Test\Unit
 		$row = $this->rowFor(self::IP_B);
 		self::assertNotEmpty($row);
 		self::assertEquals(0, $row['banlist_banexpires'], "an expiry of '0' means the ban never expires");
+	}
+
+	public function testAnImportLiftsTheTimeLimitForItsRows()
+	{
+		self::assertSame('0', self::executionLimitAfter(600, function ()
+		{
+			$this->mgr->importBanlistCsv($this->haveCsv(self::IP_A . ",20990102_030405\n"));
+		}));
 	}
 
 	public function testDefaultExpiryComesFromTheBanDurationsPref()
