@@ -124,6 +124,51 @@ trait BootedCli
 	}
 
 	/**
+	 * The constants and seed that make a booted child's current user an administrator holding $perms instead of the main admin; pass both, or getperms() and the user model disagree.
+	 *
+	 * @param string $perms user_perms, e.g. '4.3.'
+	 * @return array the constants for {@see BootedCli::runInBootedCliDefining()} or {@see BootedCli::renderInBootedCli()}, then the PHP that goes in the seed
+	 */
+	protected function bootedAdminHolding($perms)
+	{
+		return array(
+			array('ADMINPERMS' => $perms),
+			"e107::getUser()->setData(array('user_perms' => ".var_export($perms, true).") + e107::user(USERID)); ",
+		);
+	}
+
+	/**
+	 * Opens an admin page in a booted child as an administrator holding $perms, with the query string in $_GET, and fails if the page died.
+	 *
+	 * @param string $script path under the app root, e.g. 'e107_admin/db.php'
+	 * @param string $query the query string
+	 * @param string $perms user_perms, e.g. '4.3.'
+	 * @param string $seed PHP setting up request data before the script is loaded
+	 * @param array $constants name => value, defined before the child boots
+	 * @return string the page
+	 */
+	protected function openAdminPage($script, $query, $perms = '0', $seed = '', array $constants = array())
+	{
+		list($holding, $administrator) = $this->bootedAdminHolding($perms);
+		parse_str($query, $get);
+
+		putenv('QUERY_STRING='.$query);
+
+		try
+		{
+			$page = $this->renderInBootedCli($script, '$_GET = '.var_export($get, true).'; '.$administrator.$seed, self::buffered(), $holding + $constants + array('e_ADMIN_AREA' => true));
+		}
+		finally
+		{
+			putenv('QUERY_STRING');
+		}
+
+		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
+
+		return $page;
+	}
+
+	/**
 	 * @param string $page a page a booted child printed
 	 * @return string[][] each message box on the page in order, as its type (error, info, success...) then the markup of its messages
 	 */
