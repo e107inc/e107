@@ -1867,6 +1867,15 @@ class e_parse_shortcodeTest extends \Test\Unit
 
     }
 
+	public function testLinkstyleShortcodeWithoutAParameterSetsAnEmptyStyleName()
+	{
+		$GLOBALS['linkstyle'] = 'bottom';
+
+		e107::getParser()->parseTemplate('{LINKSTYLE}', true);
+
+		$this->assertSame('', $GLOBALS['linkstyle']);
+	}
+
 
     public function testAddonShortcodes()
     {
