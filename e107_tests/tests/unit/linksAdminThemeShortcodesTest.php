@@ -36,7 +36,7 @@ class linksAdminThemeShortcodesTest extends \Codeception\Test\Unit
 	{
 		$page = $this->createFormWithThemeShortcodes("<?php\n");
 
-		self::assertSame(0, preg_match("/(Fatal error|Warning)[^\n]*e107_admin\/links\.php/", $page), "links.php failed:\n".$page);
+		self::assertSame(0, preg_match("/Warning[^\n]*e107_admin\/links\.php/", $page), "links.php failed:\n".$page);
 		self::assertSame(1, preg_match("/<select[^>]* name=['\"]link_function['\"]/", $page), "the form has no link function list:\n".$page);
 		self::assertSame(0, preg_match("/value=['\"]theme::/", $page), "a theme link function was listed:\n".$page);
 	}

@@ -109,7 +109,7 @@ trait BootedCli
 	}
 
 	/**
-	 * Runs $php in a booted CLI child and returns everything it wrote, failing unless the child got as far as booting; output still buffered is written on shutdown.
+	 * Runs $php in a booted CLI child and returns everything it wrote, failing unless the child booted and exited with status 0; output still buffered is written on shutdown.
 	 *
 	 * @param string $php
 	 * @param string $ini extra php command-line arguments, e.g. {@see BootedCli::buffered()}
@@ -122,11 +122,12 @@ trait BootedCli
 
 		$php = "fwrite(STDERR, '".$booted."'); register_shutdown_function(function() { while(ob_get_level() > 0) { @ob_end_flush(); } }); ".$php;
 
-		list($output) = $this->runInBootedCliDefining($constants, $php, $ini);
+		list($output, $status) = $this->runInBootedCliDefining($constants, $php, $ini);
 		$page = implode("\n", $output);
 
 		$this->assertStringContainsString($booted, $page,
 			"The subprocess did not get as far as booting e107, so nothing below can be trusted.\n".$page);
+		$this->assertSame(0, $status, "The subprocess died:\n".$page);
 
 		return $page;
 	}
@@ -164,16 +165,12 @@ trait BootedCli
 
 		try
 		{
-			$page = $this->renderInBootedCli($script, '$_GET = '.var_export($get, true).'; '.$administrator.$seed, self::buffered(), $holding + $constants + array('e_ADMIN_AREA' => true));
+			return $this->renderInBootedCli($script, '$_GET = '.var_export($get, true).'; '.$administrator.$seed, self::buffered(), $holding + $constants + array('e_ADMIN_AREA' => true));
 		}
 		finally
 		{
 			putenv('QUERY_STRING');
 		}
-
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
 	}
 
 	/**
