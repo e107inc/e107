@@ -146,6 +146,30 @@ class download_classTest extends \Test\Unit
 	}
 
 	/**
+	 * A listing sent a list where its request takes text prints no warning and
+	 * is not cut off; an action sent as a list renders nothing, as an action the
+	 * page does not know always has.
+	 */
+	public function testAListingSentAListWhereTextBelongsOpensWithoutAWarning()
+	{
+		$requests = array(
+			'an order sent as a list'       => array(array('action' => 'list', 'id' => '0', 'order' => array('name')), array()),
+			'a posted order sent as a list' => array(array('action' => 'list', 'id' => '0'), array('view' => '5', 'order' => array('name'))),
+			'a posted sort sent as a list'  => array(array('action' => 'list', 'id' => '0'), array('view' => '5', 'sort' => array('asc'))),
+		);
+
+		foreach($requests as $name => $request)
+		{
+			$page = $this->renderDownloadPage($request[0], $request[1])['page'];
+
+			self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, $name.': the page has to say there is nothing to list');
+		}
+
+		self::assertEmpty($this->renderDownloadPage(array('action' => array('list')))['page'],
+			'an action sent as a list is no action the page knows');
+	}
+
+	/**
 	 * A mirror page for a download nobody can see says there are no records, so
 	 * it has no file of its own to name and must not borrow one.
 	 */
