@@ -343,7 +343,6 @@ class forumStats
 		if ($this->subaction == 'forum' || $this->subaction == 'all')
 		{
 			require_once (e_PLUGIN.'forum/forum_class.php');
-			$forum = new e107forum();
 
 			$qb = $sql2->createQueryBuilder();
 			$rows = $qb
@@ -369,8 +368,7 @@ class forumStats
 
 			foreach($rows as $row)
 			{
-				//$ldata = get_level($row['user_id'], $row['user_plugin_forum_posts'], $row['user_comments'], $row['user_chats'], $row['user_visits'], $row['user_join'], $row['user_admin'], $row['user_perms'], $pref);
-				$ldata = $rank->getRanks($row, (USER && $forum->isModerator(USERID)));
+				$ldata = $rank->getRanks($row);
 
 				if(vartrue($ldata['special']))
 				{
