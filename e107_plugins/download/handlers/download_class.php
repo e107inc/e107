@@ -8,6 +8,8 @@
  *
  */
 
+use e107\Http\Request;
+
 if (!e107::isInstalled('download')) { exit(); }
 
 class download
@@ -111,10 +113,10 @@ class download
 		// v2.x 
 		if(!empty($_GET['action']))
 		{
-			$this->qry['action'] 	= (string) $_GET['action'];
+			$this->qry['action'] 	= Request::getStringParam($_GET, 'action');
 			$this->qry['view'] 		= varset($_GET['view']) ? intval($_GET['view']) : $this->qry['view'];
 			$this->qry['id']		= (int) varset($_GET['id'], 0);
-			$this->qry['order'] 	= vartrue($_GET['order']) && in_array("download_".$_GET['order'],$this->orderOptions) ? $_GET['order'] : $this->qry['order'];
+			$this->qry['order'] 	= in_array("download_".Request::getStringParam($_GET, 'order'),$this->orderOptions) ? $_GET['order'] : $this->qry['order'];
 			$this->qry['sort'] 		= (varset($_GET['sort']) == 'asc') ? "asc" : 'desc';
 			$this->qry['from']		= intval(varset($_GET['from'],0));
 
@@ -147,8 +149,8 @@ class download
 		if(varset($_POST['view'])) 
 		{
 			$this->qry['view'] 		= varset($_POST['view']) ? intval($_POST['view']) : 10;
-			$this->qry['order'] 	= varset($_POST['order']) && in_array("download_".$_POST['order'],$this->orderOptions) ? $_POST['order'] : 'datestamp';
-			$this->qry['sort'] 		= (strtolower(varset($_POST['sort'])) == 'asc') ? "asc" : 'desc';
+			$this->qry['order'] 	= in_array("download_".Request::getStringParam($_POST, 'order'),$this->orderOptions) ? $_POST['order'] : 'datestamp';
+			$this->qry['sort'] 		= (strtolower(Request::getStringParam($_POST, 'sort')) == 'asc') ? "asc" : 'desc';
 		}	
 		
 
