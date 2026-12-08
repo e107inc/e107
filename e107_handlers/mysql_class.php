@@ -351,6 +351,7 @@ class e_db_mysql implements e_db
 		$this->_getMySQLaccess();
 
 		$this->stringifyFetch = false;
+		$this->total_results = false;
 
 		// Refuse a statement there is nothing to run, the same way the PDO driver
 		// does, so the two answer a caller identically (#5904). @mysqli_query()
@@ -390,16 +391,12 @@ class e_db_mysql implements e_db
 		$this->mySQLresult = $sQryRes;
 
 
-		if (!E107_DEBUG_LEVEL)
-		{
-			$this->total_results = false;
-		}
 		// Need to get the total record count as well. Return code is a resource identifier
 		// Have to do this before any debug action, otherwise this bit gets messed up
 
 
 
-		if ($this->_countsFoundRows($query))
+		if ($this->_countsFoundRows($query, $sQryRes))
 		{
 
 			$fr = mysqli_query($this->mySQLaccess, 'SELECT FOUND_ROWS()');
@@ -420,15 +417,13 @@ class e_db_mysql implements e_db
 			}
 			if(is_object($db_debug))
 			{
-				$buglink = is_null($rli) ? $this->mySQLaccess : $rli;
-
 				if(is_array($query))
 				{
 					$query['BIND'] = isset($query['BIND']) ? $query['BIND'] : null;
 					$query = "PREPARE: " . $query['PREPARE'] . "<br />BIND:" . print_a($query['BIND'], true);
 				}
 
-				$db_debug->Mark_Query($query, $buglink, $sQryRes, $aTrace, $mytime, $pTable);
+				$db_debug->Mark_Query($query, 'PDO', $sQryRes, $aTrace, $mytime, $pTable);
 			}
 		}
 

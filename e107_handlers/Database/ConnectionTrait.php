@@ -560,16 +560,18 @@ trait ConnectionTrait
 	}
 
 	/**
-	 * Whether FOUND_ROWS() has a count to read after this statement, given either statement form db_Query() accepts.
+	 * Whether FOUND_ROWS() has a count to read after this statement, given either statement form {@see ConnectionInterface::db_Query()} accepts.
 	 *
 	 * @param string|array $query statement text, or the PREPARE/BIND pair {@see ConnectionInterface::execute()} builds
+	 * @param \PDOStatement|\mysqli_result|int|bool $result what the driver's statement call returned, false when the statement failed
 	 * @return bool
 	 */
-	private function _countsFoundRows($query)
+	private function _countsFoundRows($query, $result)
 	{
 		$sql = (string) $this->_statementText($query);
 
-		return strpos($sql, 'EXPLAIN') !== 0
+		return $result !== false
+			&& strpos($sql, 'EXPLAIN') !== 0
 			&& strpos($sql, 'SQL_CALC_FOUND_ROWS') !== false
 			&& strpos($sql, 'SELECT') !== false;
 	}
