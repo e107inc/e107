@@ -116,7 +116,7 @@ else
 				e107::getRedirect()->clearLoginDestination();
 				e107::getRedirect()->redirect($adminDest);
 			}
-			e107::getRedirect()->go('admin'); // successful login.
+			e107::getRedirect()->go(e107::getUser()->isAdmin() ? 'admin' : SITEURL); // successful login.
 		}
 		else
 		{

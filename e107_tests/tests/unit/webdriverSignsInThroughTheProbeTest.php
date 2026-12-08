@@ -10,7 +10,7 @@ class webdriverSignsInThroughTheProbeTest extends \Test\Unit
 	const GROUP = 'sign-in';
 
 	/** @var array the actor methods that sign in through a form, in lower case as PHP compares method names */
-	private static $formSignIns = array('loginasadmin', 'logintoforum');
+	private static $formSignIns = array('loginasadmin', 'logintoforum', 'submitadminloginform');
 
 	/** @var array what may stand between a declaration and its docblock */
 	private static $modifiers = array(T_ABSTRACT, T_FINAL, T_PRIVATE, T_PROTECTED, T_PUBLIC, T_STATIC, T_WHITESPACE, T_COMMENT);
@@ -50,6 +50,7 @@ class webdriverSignsInThroughTheProbeTest extends \Test\Unit
 		return array(
 			'an admin signing in through the form' => array(sprintf($test, '', '$I->loginAsAdmin();'), array('7 loginAsAdmin()')),
 			'a member signing in through the form' => array(sprintf($test, '', "\$I->loginToForum('m');"), array('7 loginToForum()')),
+			'the admin form submitted by hand' => array(sprintf($test, '', "\$I->submitAdminLoginForm('admin', 'x');"), array('7 submitAdminLoginForm()')),
 			'a test tagged sign-in' => array(sprintf($test, "\t/** @group sign-in */", '$I->loginAsAdmin();'), array()),
 			'a tag among others in a longer docblock' => array(sprintf($test, "\t/**\n\t * Signs in.\n\t *\n\t * @group tls\n\t * @group sign-in\n\t */", '$I->loginAsAdmin();'), array()),
 			'a Cest tagged sign-in' => array("/** @group sign-in */\n" . sprintf($test, '', '$I->loginAsAdmin();'), array()),
