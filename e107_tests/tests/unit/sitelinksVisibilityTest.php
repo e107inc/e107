@@ -12,7 +12,8 @@
  * link readers in sitelinks_class.php honoured it with a query of their own,
  * and the sublinks shortcode reading the same table did not, so a child link
  * hidden from one class was hidden from everybody. All three now read the
- * table through the same predicate. See issue #6282.
+ * table through the same predicate. See issue #6282. A blank class, as e107
+ * stored Everyone on PHP 5.6 to 7.4, reads as Everyone in all three.
  */
 class sitelinksVisibilityTest extends \Test\Unit
 {
@@ -40,6 +41,8 @@ class sitelinksVisibilityTest extends \Test\Unit
 		$this->addLink('uc_probe_inverted', -$this->absentClass);
 		$this->addLink('uc_probe_child_restricted', $this->absentClass, 'child1.php', $this->parentId);
 		$this->addLink('uc_probe_child_inverted', -$this->absentClass, 'child2.php', $this->parentId);
+		$this->addLink('uc_probe_blank', '');
+		$this->addLink('uc_probe_child_blank', '', 'child3.php', $this->parentId);
 	}
 
 	protected function _after()
@@ -59,6 +62,14 @@ class sitelinksVisibilityTest extends \Test\Unit
 		$this->assertNotContains('uc_probe_restricted', $names, 'A link limited to a class the user is outside of stays hidden.');
 	}
 
+	public function testGetlinksShowsALinkWithABlankClassToEverybody()
+	{
+		$sitelinks = new sitelinks();
+		$sitelinks->getlinks(self::CATEGORY);
+
+		$this->assertContains('uc_probe_blank', array_column($sitelinks->getLinkArray()['head_menu'], 'link_name'));
+	}
+
 	public function testNavigationDataKeepsALinkHiddenFromAnotherClass()
 	{
 		$navigation = new e_navigation();
@@ -66,6 +77,13 @@ class sitelinksVisibilityTest extends \Test\Unit
 
 		$this->assertContains('uc_probe_inverted', $names);
 		$this->assertNotContains('uc_probe_restricted', $names);
+	}
+
+	public function testNavigationDataShowsALinkWithABlankClassToEverybody()
+	{
+		$navigation = new e_navigation();
+
+		$this->assertContains('uc_probe_blank', array_column($navigation->initData(self::CATEGORY, array('flat' => true)), 'link_name'));
 	}
 
 	public function testTheSublinksShortcodeKeepsAChildHiddenFromAnotherClass()
@@ -76,9 +94,14 @@ class sitelinksVisibilityTest extends \Test\Unit
 		$this->assertStringNotContainsString('uc_probe_child_restricted', $html);
 	}
 
+	public function testTheSublinksShortcodeShowsAChildWithABlankClassToEverybody()
+	{
+		$this->assertStringContainsString('uc_probe_child_blank', sublinks_shortcode(self::PAGE.':'.self::CATEGORY));
+	}
+
 	/**
 	 * @param string $name
-	 * @param int $class
+	 * @param int|string $class
 	 * @param string $url
 	 * @param int $parent
 	 * @return int link_id

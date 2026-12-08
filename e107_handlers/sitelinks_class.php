@@ -47,7 +47,7 @@ class sitelinks
 	public static function buildLinksQuery($cat = 1)
 	{
 		$qb = e107::getDb('sqlSiteLinks')->createQueryBuilder();
-		$qb->select('*')->from('links')->where(Membership::current()->predicate('link_class'));
+		$qb->select('*')->from('links')->where(Membership::current()->predicateOrBlank('link_class'));
 
 		if((int) $cat > 0)
 		{
