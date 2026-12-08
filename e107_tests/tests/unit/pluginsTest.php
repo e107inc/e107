@@ -217,7 +217,7 @@
 			$core = e107::getPlug()->getCorePluginList();
 
 			$exclude = array(
-				'alt_auth/e107db_conf.php', // #6958; defines ALT_AUTH_ACTION, as alt_auth_conf.php does: a request opens one page.
+				'alt_auth/e107db_conf.php', // defines ALT_AUTH_ACTION, as alt_auth_conf.php does: a request opens one page.
 				'alt_auth/importdb_conf.php', // the same
 				'alt_auth/ldap_conf.php', // the same
 				'alt_auth/otherdb_conf.php', // the same, and declares alt_auth_otherdb, as importdb_conf.php does.
