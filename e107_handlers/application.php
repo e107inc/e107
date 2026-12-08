@@ -1944,7 +1944,10 @@ class eRouter
 			//$this->_urlFormat = self::FORMAT_PATH;
 		}
 
-
+		if(is_array($rawPathInfo))
+		{
+			return $this->routeToNotFound($request, $checkOnly);
+		}
 
 		// Ignore social trackers when determining route.
 		$get = eHelper::removeTrackers($_GET);
@@ -2120,26 +2123,52 @@ class eRouter
 			
 			if(!$route)
 			{
-				$route = $this->notFoundRoute;
-				eFront::isLegacy(''); // reset legacy - not found route isn't legacy call
-				$request->routed = true;
-				if($checkOnly) return false;
-				## Global redirect on error option
-				if(e107::getPref('url_error_redirect', false) && $this->notFoundUrl)
-				{
-					$redirect = $this->assemble($this->notFoundUrl, '', 'encode=0&full=1');
-					//echo $redirect; exit;
-					e107::getRedirect()->redirect($redirect, true, 404);
-				}
+				return $this->routeToNotFound($request, $checkOnly);
 			}
 		}
 
-		$this->_debug('route',$route,  __LINE__);
+		$this->routeTo($request, $route);
+
+		return true;
+	}
+
+	/**
+	 * @param eRequest $request
+	 * @param bool $checkOnly
+	 * @return bool false when only checking; with the "redirect on error" preference on, the visitor is redirected to {@see eRouter::$notFoundUrl} instead
+	 */
+	private function routeToNotFound(eRequest $request, $checkOnly)
+	{
+		eFront::isLegacy('');
+		$request->routed = true;
+
+		if($checkOnly)
+		{
+			return false;
+		}
+
+		if(e107::getPref('url_error_redirect', false) && $this->notFoundUrl)
+		{
+			e107::getRedirect()->redirect($this->assemble($this->notFoundUrl, '', 'encode=0&full=1'), true, 404);
+		}
+
+		$this->routeTo($request, $this->notFoundRoute);
+
+		return true;
+	}
+
+	/**
+	 * @param eRequest $request
+	 * @param string $route
+	 * @return void
+	 */
+	private function routeTo(eRequest $request, $route)
+	{
+		$this->_debug('route', $route, __LINE__);
 
 		$request->setRoute($route);
 		$request->addRouteHistory($route);
 		$request->routed = true;
-		return true;
 	}
 
 	/**
