@@ -938,6 +938,33 @@ class e_fileTest extends \Codeception\Test\Unit
 		$this->assertFileExists($destination.e107::getFolder('LANGUAGES').'Italian/Italian.php');
 	}
 
+	public function testUnzipGithubArchiveLeavesWhatALanguagePackHoldsOutsideE107sFoldersOutOfTheSite()
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive('Spanish-2.3.1', array('/README.md', '/docs/notes.txt', '/e107_languages/Spanish/Spanish.php')), $requests);
+		$destination = $this->makeScratchDir('language-pack', e_TEMP);
+
+		$results = $e_file->unzipGithubArchive('https://github.com/e107translations/Spanish/archive/v2.3.1.zip', $destination);
+
+		$this->assertEmpty($results['error']);
+		$this->assertFileExists($destination.e107::getFolder('LANGUAGES').'Spanish/Spanish.php');
+		$this->assertFileNotExists($destination.'README.md');
+		$this->assertFileNotExists($destination.'docs/notes.txt');
+		$this->assertContains('Spanish-2.3.1/README.md', $results['skipped']);
+		$this->assertContains('Spanish-2.3.1/docs/notes.txt', $results['skipped']);
+	}
+
+	public function testUnzipGithubArchiveGivesAReasonForALanguagePackWithNothingToInstall()
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive('Ukranian-2.x', array('/README.md')), $requests);
+		$destination = $this->makeScratchDir('language-pack', e_TEMP);
+
+		$this->assertFalse($e_file->unzipGithubArchive('https://github.com/e107translations/Ukranian/archive/v2.x.zip', $destination));
+		$this->assertNotEmpty($e_file->getErrorMessage());
+		$this->assertFileNotExists($destination.'README.md');
+	}
+
 	public function testUnzipGithubArchiveGivesAReasonForAnArchiveItCannotExtract()
 	{
 		$requests = array();
