@@ -234,7 +234,18 @@ if(!empty($_GET['iframe']))
 			}
 
 
-			$result = e107::getFile()->unzipGithubArchive($this->onlinePacks[$lan]['url']);
+			$fl = e107::getFile();
+			$result = $fl->unzipGithubArchive($this->onlinePacks[$lan]['url']);
+
+			if($result === false)
+			{
+				e107::getMessage()->addError(LAN_LANGUAGE_PACK_NOT_INSTALLED);
+
+				if($reason = $fl->getErrorMessage())
+				{
+					e107::getMessage()->addError(e107::getParser()->attributeValue($reason));
+				}
+			}
 
 			if(!empty($result['success']))
 			{

@@ -498,26 +498,6 @@ class mediaAdminImportTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $page the page the child printed
-	 * @param string $text what a message says
-	 * @return string[] the type of each message box on the page that says it
-	 */
-	private function messageTypes($page, $text)
-	{
-		$types = array();
-
-		foreach(array_slice(explode("<div class='s-message alert", $page), 1) as $box)
-		{
-			if(strpos($box, $text) !== false && preg_match('/s-message-icon s-message-(\w+)/', $box, $type))
-			{
-				$types[] = $type[1];
-			}
-		}
-
-		return $types;
-	}
-
-	/**
-	 * @param string $page the page the child printed
 	 * @param string $address an address, which a message names in bold
 	 * @return string[] the type of each message box on the page that names it
 	 */
