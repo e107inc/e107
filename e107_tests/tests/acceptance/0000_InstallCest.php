@@ -123,6 +123,67 @@ class InstallCest
 		$I->assertSame(["Joe's Site"], $this->attributesOf($I->grabPageSource(), "//input[@id='sitename']/@value"));
 	}
 
+	public function installShowsAnEmailAddressWithAnApostropheBackInFull(AcceptanceTester $I)
+	{
+		$I->wantTo("Show an email address holding an apostrophe back in full when the administrator step asks again");
+
+		$this->reachTheAdministratorStep($I);
+		$I->fillField('u_name', 'admin');
+		$I->fillField('pass1', 'install-pw-1');
+		$I->fillField('pass2', 'install-pw-2');
+		$I->fillField('email', "o'brien@example.com");
+		$I->click('submit');
+		$this->journalTheSiteFolderAtTheAppRoot($I);
+
+		$I->see('Administration', 'h3');
+		$I->assertSame(["o'brien@example.com"], $this->attributesOf($I->grabPageSource(), "//input[@id='email']/@value"));
+	}
+
+	public function installShowsAStoredEmailAddressInFullAfterGoingBack(AcceptanceTester $I)
+	{
+		$I->wantTo("Show the stored email address in full when going back from the preferences step");
+
+		$this->reachTheAdministratorStep($I);
+		$I->fillField('u_name', 'admin');
+		$I->fillField('d_name', 'admin');
+		$I->fillField('pass1', 'install-pw-1');
+		$I->fillField('pass2', 'install-pw-1');
+		$I->fillField('email', "o'brien@example.com");
+		$I->click('submit');
+		$I->see('Website Preferences', 'h3');
+		$I->click(['name' => 'back']);
+		$this->journalTheSiteFolderAtTheAppRoot($I);
+
+		$I->see('Administration', 'h3');
+		$I->assertSame(["o'brien@example.com"], $this->attributesOf($I->grabPageSource(), "//input[@id='email']/@value"));
+	}
+
+	private function reachTheAdministratorStep(AcceptanceTester $I)
+	{
+		$db = $I->getDbModule();
+
+		$I->amOnPage('/install.php');
+		$I->selectOption('language', 'English');
+		$I->click('start');
+		$I->fillField('server', $db->_getDbHostname());
+		$I->fillField('name', $db->_getDbUsername());
+		$I->fillField('password', $db->_getDbPassword());
+		$I->fillField('db', $db->_getDbName());
+		$I->uncheckOption('createdb');
+		$I->click('submit');
+		$I->click('submit');
+		$I->click('continue_install');
+		$I->see('Administration', 'h3');
+	}
+
+	/**
+	 * Asking for the administrator step again makes a folder named after the site at the app root; journaled, the harness takes it back.
+	 */
+	private function journalTheSiteFolderAtTheAppRoot(AcceptanceTester $I)
+	{
+		\Helper\AppFileRegistry::didWrite(substr(md5($I->getDbModule()->_getDbName().'.'.\Helper\E107Base::E107_MYSQL_PREFIX), 0, 10));
+	}
+
 	public function installErrorPageDoesNotLeakProvisioningToken(AcceptanceTester $I)
 	{
 		$I->wantTo("Keep the provisioning token and credentials out of the installer error/debug output");

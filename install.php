@@ -1547,7 +1547,7 @@ class e_install
 				<tr>
 					<td><label for='email'>".LANINS_080."</label>".HELPICON."<span class='field-help'>".LANINS_081."</span></td>
 					<td>
-						<input class='form-control' type='text' name='email' size='30' id='email' required='required' placeholder='admin@mysite.com' value='".(isset($this->previous_steps['admin']['email']) ? $this->previous_steps['admin']['email'] : '')."' maxlength='100' />
+						<input class='form-control' type='text' name='email' size='30' id='email' required='required' placeholder='admin@mysite.com' value='".(isset($this->previous_steps['admin']['email']) ? self::asText($this->previous_steps['admin']['email']) : '')."' maxlength='100' />
 					
 					</td>
 				</tr>
@@ -1609,6 +1609,15 @@ class e_install
 	 *
 	 * @return string HTML form of stage 6.
 	 */
+	/**
+	 * @param string $text
+	 * @return string $text encoded for HTML, leaving the entities it already holds alone
+	 */
+	private static function asText($text)
+	{
+		return htmlspecialchars($text, ENT_QUOTES, 'UTF-8', false);
+	}
+
 	private function stage_6()
 	{
 		global $e_forms;
