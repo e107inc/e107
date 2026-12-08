@@ -452,17 +452,16 @@ class poll
 				$optionArray = array_slice($optionArray, 0, -1);
 			}
 			$voteArray = explode(chr(1), $pollArray['poll_votes']);
-//			$voteArray = array_slice($voteArray, 0, -1);
 		}
 		else
 		{  // Get existing results
 			$optionArray = explode(chr(1), $pollArray['poll_options']);
 			$optionArray = array_slice($optionArray, 0, -1);
 			$voteArray = explode(chr(1), $pollArray['poll_votes']);
-//			$voteArray = array_slice($voteArray, 0, -1);
 		}
 
-		$voteTotal = intval(array_sum($voteArray));
+		$voteArray = array_map('intval', array_slice($voteArray, 0, count((array) $optionArray)));
+		$voteTotal = array_sum($voteArray);
 		$percentage = array();
 
 		if (count($voteArray))
@@ -519,7 +518,7 @@ class poll
 
 		if ($pollArray['poll_comment']) // Only get comments if they're allowed on poll. And we only need the count ATM
 		{
-			$sc->pollCommentTotal = $sql->count("comments", "(*)", "WHERE `comment_item_id`='".intval($pollArray['poll_id'])."' AND `comment_type`='4'");
+			$sc->pollCommentTotal = $sql->count("comments", "(*)", "WHERE `comment_item_id`='".intval($pollArray['poll_id'])."' AND `comment_type`='4' AND `comment_blocked`=0");
 		}
 
 		$sc->pollCount 	    = $sql->count("polls", "(*)", "WHERE poll_id <= '".intval($pollArray['poll_id'])."'");
