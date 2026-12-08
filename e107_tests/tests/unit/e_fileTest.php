@@ -890,34 +890,16 @@ class e_fileTest extends \Codeception\Test\Unit
 			'/e107_web/'         => '/'.e107::getFolder('WEB'),
 		);
 
-		/**
-		 * @var e_file
-		 */
-		$requestedTimeout = null;
-		$e_file = $this->make('e_file', [
-			'getRemoteFile' => function($remote_url, $local_file, $type='temp', $timeout=40) use ($fake_e107_files, $prefix, &$requestedTimeout)
-			{
-				$requestedTimeout = $timeout;
-				touch(e_TEMP.$local_file);
-				$archive = new ZipArchive();
-				$archive->open(e_TEMP.$local_file, ZipArchive::OVERWRITE);
-				array_walk_recursive($fake_e107_files, function($fake_filename) use ($archive, $prefix)
-				{
-					$archive->addFromString($prefix.$fake_filename, $fake_filename);
-				});
-				$archive->close();
-			}
-		]);
-		$destination = e_TEMP."fake-git-remote-destination/";
-		$e_file->removeDir($destination);
-		$e_file->mkDir($destination);
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive($prefix, array_merge($fake_e107_files['desired'], $fake_e107_files['undesired'])), $requests);
+		$destination = $this->makeScratchDir('github-archive', e_TEMP);
 		$results = $e_file->unzipGithubArchive('core', $destination);
 
 		// One budget covers the whole transfer, and these archives run to tens
 		// of megabytes, so the default asks for a sustained rate a home
 		// connection does not always have. The download failing is answered
 		// with a bare "Couldn't download .zip file".
-		$this->assertGreaterThan(40, $requestedTimeout,
+		$this->assertGreaterThan(40, $requests[0]['timeout'],
 			"unzipGithubArchive() must ask getRemoteFile() for more than its default budget");
 
 		$this->assertEmpty($results['error'], "Errors not expected from Git remote update");
@@ -942,6 +924,152 @@ class e_fileTest extends \Codeception\Test\Unit
 			$this->assertContains($prefix.$undesired_filename, $results['skipped'],
 				"{$undesired_filename} was not skipped but should have been");
 		}
+	}
+
+	public function testUnzipGithubArchiveInstallsALanguagePackFromTheFolderInTheArchive()
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive('Italian-v.2.3.2', array('/e107_languages/Italian/Italian.php')), $requests);
+		$destination = $this->makeScratchDir('language-pack', e_TEMP);
+
+		$results = $e_file->unzipGithubArchive('https://github.com/e107translations/Italian/archive/v.2.3.2.zip', $destination);
+
+		$this->assertEmpty($results['error']);
+		$this->assertFileExists($destination.e107::getFolder('LANGUAGES').'Italian/Italian.php');
+	}
+
+	public function testUnzipGithubArchiveGivesAReasonForAnArchiveItCannotExtract()
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload(function($path)
+		{
+			file_put_contents($path, 'This is not a zip archive.');
+		}, $requests);
+
+		$this->assertFalse($e_file->unzipGithubArchive('core', $this->makeScratchDir('github-archive', e_TEMP)));
+		$this->assertNotEmpty($e_file->getErrorMessage());
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function languagePackArchiveAddressProvider()
+	{
+		return array(
+			'a tag address' => array('https://github.com/e107translations/Spanish/archive/refs/tags/v2.3.14.zip', 'Spanish-2.3.14', 'Spanish'),
+			'a capital V'   => array('https://github.com/e107translations/Dutch/archive/V.2.3.13.zip', 'Dutch-V.2.3.13', 'Dutch'),
+			'no v'          => array('https://github.com/e107translations/Spanish/archive/2.3.1.zip', 'Spanish-2.3.1', 'Spanish'),
+		);
+	}
+
+	/**
+	 * @dataProvider languagePackArchiveAddressProvider
+	 * @param string $address
+	 * @param string $folder
+	 * @param string $language
+	 */
+	public function testUnzipGithubArchiveSavesALanguagePackDownloadUnderABareFileName($address, $folder, $language)
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive($folder, array('/e107_languages/'.$language.'/'.$language.'.php')), $requests);
+		$destination = $this->makeScratchDir('language-pack', e_TEMP);
+
+		$e_file->unzipGithubArchive($address, $destination);
+
+		$this->assertSame(basename($requests[0]['file']), $requests[0]['file']);
+		$this->assertFileExists($destination.e107::getFolder('LANGUAGES').$language.'/'.$language.'.php');
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function addressNotOfALanguagePackArchiveProvider()
+	{
+		return array(
+			'without TLS'         => array('http://github.com/e107translations/Spanish/archive/v2.3.1.zip'),
+			'another host'        => array('https://example.test/e107translations/Spanish/archive/v2.3.1.zip'),
+			'a release asset'     => array('https://github.com/e107translations/Spanish/releases/download/v2.3.1/Spanish.zip'),
+			'with a query string' => array('https://github.com/e107translations/Spanish/archive/v2.3.1.zip?raw=true'),
+		);
+	}
+
+	/**
+	 * @dataProvider addressNotOfALanguagePackArchiveProvider
+	 * @param string $address
+	 */
+	public function testUnzipGithubArchiveRefusesAnAddressNotOfALanguagePackArchive($address)
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive('Spanish-2.3.1', array('/e107_languages/Spanish/Spanish.php')), $requests);
+
+		$this->assertFalse($e_file->unzipGithubArchive($address, $this->makeScratchDir('language-pack', e_TEMP)));
+		$this->assertSame(array(), $requests);
+		$this->assertNotEmpty($e_file->getErrorMessage());
+	}
+
+	/**
+	 * @param callable $write    writes the archive to the path it is given
+	 * @param array[]  $requests gains the remote url, local file and timeout of each {@see e_file::getRemoteFile()} call
+	 * @return e_file whose download fails, as the real one does, when the folder of its local file is missing
+	 */
+	private function fakeDownload($write, array &$requests)
+	{
+		return $this->make('e_file', array(
+			'getRemoteFile' => function($remote_url, $local_file, $type = 'temp', $timeout = 40) use ($write, &$requests)
+			{
+				$requests[] = array('url' => $remote_url, 'file' => $local_file, 'timeout' => $timeout);
+
+				if(!is_dir(dirname(e_TEMP.$local_file)))
+				{
+					return false;
+				}
+
+				call_user_func($write, e_TEMP.$local_file);
+
+				return true;
+			}
+		));
+	}
+
+	/**
+	 * @param string   $folder the folder GitHub puts the archive's files in
+	 * @param string[] $files  paths under $folder, each starting with a slash
+	 * @return callable writing a zip laid out as GitHub's are, each folder listed before what it holds
+	 */
+	private function githubArchive($folder, array $files)
+	{
+		return function($path) use ($folder, $files)
+		{
+			$entries = array($folder.'/' => null);
+
+			foreach($files as $file)
+			{
+				for($dir = dirname($file); $dir !== '/'; $dir = dirname($dir))
+				{
+					$entries[$folder.$dir.'/'] = null;
+				}
+
+				$entries[$folder.$file] = $file;
+			}
+
+			ksort($entries, SORT_STRING);
+			$archive = new ZipArchive();
+			$archive->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+			foreach($entries as $name => $contents)
+			{
+				if($contents === null)
+				{
+					$archive->addEmptyDir(rtrim($name, '/'));
+				}
+				else
+				{
+					$archive->addFromString($name, $contents);
+				}
+			}
+
+			$archive->close();
+		};
 	}
 
 	/**

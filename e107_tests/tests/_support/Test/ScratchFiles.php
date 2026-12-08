@@ -11,7 +11,7 @@
 namespace Test;
 
 /**
- * Throwaway folders under the system temp dir, and removal of the files a test stages anywhere.
+ * Throwaway folders, under the system temp dir unless a test names another, and removal of the files a test stages anywhere.
  */
 trait ScratchFiles
 {
@@ -21,12 +21,13 @@ trait ScratchFiles
 	/**
 	 * A fresh, empty directory, removed by {@see ScratchFiles::removeScratch()}.
 	 *
-	 * @param string $label
+	 * @param string      $label
+	 * @param string|null $parent the folder to make it in, with a trailing slash; the system temp dir when null
 	 * @return string with a trailing slash
 	 */
-	protected function makeScratchDir($label)
+	protected function makeScratchDir($label, $parent = null)
 	{
-		$dir = sys_get_temp_dir().'/e107_'.$label.'_'.uniqid('', true).'/';
+		$dir = ($parent === null ? sys_get_temp_dir().'/' : $parent).'e107_'.$label.'_'.uniqid('', true).'/';
 		mkdir($dir, 0777, true);
 		$this->scratchDirs[] = $dir;
 
