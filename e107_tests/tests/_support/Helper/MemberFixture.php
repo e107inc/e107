@@ -57,7 +57,7 @@ class MemberFixture extends AppFixture
 	}
 
 	/**
-	 * Log in through the front-end form from a fresh cookie jar, and prove it by reading the member's own settings page.
+	 * Log in through the front-end form from a fresh cookie jar, and prove it with {@see MemberFixture::seeSignedInAs()}.
 	 *
 	 * @param string $name login name
 	 * @param string $password
@@ -73,8 +73,19 @@ class MemberFixture extends AppFixture
 		$browser->fillField('userpass', $password);
 		$browser->click('userlogin');
 
-		$browser->amOnPage('/usersettings.php');
-		$browser->seeInSource($name);
+		$this->seeSignedInAs($name);
+	}
+
+	/**
+	 * Prove the browser holds a session ({@see SitelinkFixture::seeStillSignedIn()}) and that its account is $name.
+	 *
+	 * @param string $name login name
+	 * @return void
+	 */
+	public function seeSignedInAs($name)
+	{
+		$this->getModule('\Helper\SitelinkFixture')->seeStillSignedIn();
+		$this->browser()->seeInSource($name);
 	}
 
 	/**

@@ -3,6 +3,9 @@
 
 class AdminLoginCest
 {
+	const MEMBER      = 'adminformmember';
+	const MEMBER_PASS = 'x107member';
+
 	public function _before(AcceptanceTester $I)
 	{
 	}
@@ -22,6 +25,23 @@ class AdminLoginCest
 		$I->fillField('authpass', 'wrong password');
 		$I->click('authsubmit');
 		$I->see("Your login details don't match any registered user");
+	}
+
+	/**
+	 * @see https://github.com/e107inc/e107/issues/5553
+	 */
+	public function sendsAMemberWhoSignsInOnTheAdminFormToTheFrontPage(AcceptanceTester $I)
+	{
+		$I->wantTo("Send a member who signs in on the admin login form to the front page, signed in");
+		$I->haveMember(self::MEMBER, self::MEMBER_PASS);
+
+		$I->amOnPage(\Helper\AdminLogin::LOGIN_PATH);
+		$I->stopFollowingRedirects();
+		$I->submitAdminLoginForm(self::MEMBER, self::MEMBER_PASS);
+
+		$I->seeRedirectToTheHomePage();
+		$I->startFollowingRedirects();
+		$I->seeSignedInAs(self::MEMBER);
 	}
 
 	public function testAdminLogin(AcceptanceTester $I)

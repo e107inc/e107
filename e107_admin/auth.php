@@ -135,7 +135,7 @@ else
 	{
 		if(e107::getUser()->login($_POST['authname'], $_POST['authpass']) !== false)
 		{
-			e107::getRedirect()->go('admin'); // successful login.
+			e107::getRedirect()->go(e107::getUser()->isAdmin() ? 'admin' : SITEURL); // successful login.
 		}
 		else
 		{
