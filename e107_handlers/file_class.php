@@ -3763,14 +3763,14 @@ class e_file
 				continue;
 			}
 
+			if($v['folder'] == 1)
+			{
+				continue;
+			}
+
 			$oldPath = $v['filename'];
 			$newPath = str_replace($srch, $repl, $v['stored_filename']);
 
-			if($v['folder'] == 1 && is_dir($newPath))
-			{
-				// $skipped[] =  $newPath. " (already exists)";
-				continue;
-			}
 			@mkdir(dirname($newPath), 0755, true);
 			if(!rename($oldPath, $newPath))
 			{
