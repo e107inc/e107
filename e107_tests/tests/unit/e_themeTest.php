@@ -729,20 +729,10 @@ class e_themeTest extends \Test\Unit
 	 */
 	private function parseThrowawayTheme($theme, $file, $source)
 	{
-		$dir = e_THEME.$theme;
-
-		mkdir($dir);
-		file_put_contents($dir.'/'.$file, $source);
-
-		try
+		return $this->withTemporaryTheme($theme, array($file => $source), function($theme) use ($file)
 		{
 			return ($file === 'theme.xml') ? e_theme::parse_theme_xml($theme) : e_theme::parse_theme_php($theme);
-		}
-		finally
-		{
-			@unlink($dir.'/'.$file);
-			@rmdir($dir);
-		}
+		});
 	}
 
 	/**
@@ -874,6 +864,132 @@ class e_themeTest extends \Test\Unit
 
 		// $result = e_theme::getLegacyBSFA('basic-light');
 		// var_dump($result);
+	}
+
+	public function testAnEditToTheCurrentThemesXmlIsReadOnTheNextLoad()
+	{
+		$this->assertSame('js', $this->fontAwesomeFilesAfterAnEdit(-60, -30));
+	}
+
+	public function testAnEditDatedTheSecondTheCachedCopyWasWrittenIsRead()
+	{
+		$this->assertSame('js', $this->fontAwesomeFilesAfterAnEdit(-30, -30));
+	}
+
+	public function testAThemeXmlOlderThanTheCachedCopyIsNotReadAgain()
+	{
+		$this->assertNull($this->fontAwesomeFilesAfterAnEdit(-30, -60));
+	}
+
+	public function testAThemeXmlDatedInTheFutureIsNotReadUntilItsTimeComes()
+	{
+		$this->assertNull($this->fontAwesomeFilesAfterAnEdit(-60, 3600));
+	}
+
+	/**
+	 * Caches a temporary theme's parsed theme.xml, adds files="js" to its Font Awesome library, dates the cache entry and the edited theme.xml the given seconds from now, and loads the theme again.
+	 *
+	 * @param int $entryOffset
+	 * @param int $xmlOffset
+	 * @return string|null the files attribute of the theme's Font Awesome library, as that load read it
+	 */
+	private function fontAwesomeFilesAfterAnEdit($entryOffset, $xmlOffset)
+	{
+		$files = array('theme.php' => "<?php\n", 'theme.xml' => $this->fontAwesomeThemeXml(''));
+
+		try
+		{
+			return $this->withTemporaryTheme('testthemexmlcache', $files, function($theme) use ($entryOffset, $xmlOffset)
+			{
+				new e_theme(array('themedir' => $theme, 'force' => true));
+				$this->assertNull($this->fontAwesomeFilesOf($theme));
+
+				$xml = e_THEME.$theme.'/theme.xml';
+				$now = time();
+
+				file_put_contents($xml, $this->fontAwesomeThemeXml(' files="js"'));
+				touch(e107::getCache()->cache_fname(e_theme::CACHETAG, true), $now + $entryOffset);
+				touch($xml, $now + $xmlOffset);
+
+				return $this->fontAwesomeFilesOf($theme);
+			});
+		}
+		finally
+		{
+			$this->tm->clearCache();
+		}
+	}
+
+	/**
+	 * @param string $theme
+	 * @return string|null the files attribute of the theme's Font Awesome library, as a fresh e_theme reads it
+	 */
+	private function fontAwesomeFilesOf($theme)
+	{
+		clearstatcache();
+
+		$themeObj = new e_theme(array('themedir' => $theme));
+		$libraries = $themeObj->get('library');
+
+		foreach(is_array($libraries) ? $libraries : array() as $library)
+		{
+			if($library['name'] === 'fontawesome')
+			{
+				return isset($library['files']) ? $library['files'] : null;
+			}
+		}
+
+		$this->fail('The theme has no fontawesome library: '.var_export($libraries, true));
+	}
+
+	/**
+	 * Runs $test with a theme folder holding $files, and removes the folder again whatever happens.
+	 *
+	 * @param string $theme the folder name
+	 * @param array $files file name => contents
+	 * @param callable $test given the folder name
+	 * @return mixed what $test returned
+	 */
+	private function withTemporaryTheme($theme, array $files, $test)
+	{
+		$dir = e_THEME.$theme;
+
+		mkdir($dir);
+
+		try
+		{
+			foreach($files as $name => $contents)
+			{
+				file_put_contents($dir.'/'.$name, $contents);
+			}
+
+			return $test($theme);
+		}
+		finally
+		{
+			foreach(array_keys($files) as $name)
+			{
+				@unlink($dir.'/'.$name);
+			}
+
+			@rmdir($dir);
+		}
+	}
+
+	/**
+	 * @param string $attributes extra attributes for the Font Awesome library element, each with a leading space
+	 * @return string
+	 */
+	private function fontAwesomeThemeXml($attributes)
+	{
+		return $this->themeXml('Theme XML Cache',
+			"\t".'<description>A theme.xml the cache test edits.</description>'."\n"
+			."\t".'<layouts>'."\n"
+			."\t\t".'<layout name="default" title="Default" default="true" />'."\n"
+			."\t".'</layouts>'."\n"
+			."\t".'<libraries>'."\n"
+			."\t\t".'<library name="fontawesome" version="6" scope="front"'.$attributes.'/>'."\n"
+			."\t".'</libraries>'."\n");
 	}
 
 }
