@@ -199,6 +199,16 @@ class e_theme_layout_parser extends \e107\Source\LiteralReader
 	 */
 	protected function constantTerm($name)
 	{
+		return $this->resolveConstant($name);
+	}
+
+	/**
+	 * @deprecated v2.3.14 Use {@see e_theme_layout_parser::constantTerm()} instead: avoid in new code and migrate existing calls and overrides when refactoring; this method remains supported and tested, with no removal planned, and an override of it still takes effect as long as it falls back to parent::resolveConstant(), never to constantTerm().
+	 * @param string $name
+	 * @return string
+	 */
+	protected function resolveConstant($name)
+	{
 		if(isset($this->constants[$name]))
 		{
 			return $this->constants[$name];
