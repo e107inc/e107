@@ -865,7 +865,7 @@ class AdminPreAuthCest
 			'The guest POST was not turned away, so there was no bounce for the destination logic to '
 			.'have captured and nothing below is being measured.');
 
-		$I->dontSeeCookie(self::LOGIN_DEST_COOKIE);
+		$I->dontSeeSiteCookie(self::LOGIN_DEST_COOKIE);
 
 		$I->startFollowingRedirects();
 		$I->loginAsAdmin();
@@ -895,7 +895,7 @@ class AdminPreAuthCest
 		$I->amOnPage(self::DIALOG_ROUTE);
 
 		$I->seeElement('input[name=authname]');
-		$I->dontSeeCookie(self::LOGIN_DEST_COOKIE);
+		$I->dontSeeSiteCookie(self::LOGIN_DEST_COOKIE);
 
 		// The header belongs to the sub-request, not to the login the visitor
 		// then performs in the top-level document.
@@ -934,7 +934,7 @@ class AdminPreAuthCest
 		$I->amOnPage('/'.self::DISPATCHER_FIXTURE);
 
 		$I->seeElement('input[name=authname]');
-		$I->dontSeeCookie(self::LOGIN_DEST_COOKIE);
+		$I->dontSeeSiteCookie(self::LOGIN_DEST_COOKIE);
 
 		$I->deleteHeader('Sec-Fetch-Dest');
 
