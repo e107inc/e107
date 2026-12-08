@@ -43,15 +43,12 @@ class plugin_featurebox_item extends e_model
 	 * - url: add url tag to the output (only if 'fb_imageurl' is available)
 	 * - rel: rel tag attribute
 	 *
-	 * @param string $parm
+	 * @param array|string|null $parm
 	 * @return string
 	 */
 	public function sc_featurebox_title($parm = null)
 	{
-		if(!empty($parm) && is_string($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 
 		$tp = e107::getParser();
 		if(isset($parm['alt']))
@@ -131,10 +128,7 @@ class plugin_featurebox_item extends e_model
 	 */
 	public function sc_featurebox_field($parm = null)
 	{
-		if(is_string($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 
 		if(empty($parm['name']) || !is_string($parm['name']))
 		{
@@ -177,7 +171,7 @@ class plugin_featurebox_item extends e_model
 	 * - src: return image src URL only
 	 * - nourl: force no url tag
 	 *
-	 * @param string $parm
+	 * @param array|string|null $parm
 	 * @return string
 	 */
 	public function sc_featurebox_image($parm = null)
@@ -192,10 +186,7 @@ class plugin_featurebox_item extends e_model
 			return $video;	
 		}
 
-		if(is_string($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 
 		$tp = e107::getParser();
 		
