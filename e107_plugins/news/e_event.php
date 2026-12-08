@@ -71,7 +71,7 @@ class news_event // plugin-folder + '_event'
 		if(!empty($data['comment_item_id']))
 		{
 			$id = intval($data['comment_item_id']);
-			e107::getDb()->update("news", "news_comment_total=news_comment_total-1 WHERE news_id=".$id);
+			e107::getDb()->update("news", "news_comment_total = CAST(GREATEST(CAST(news_comment_total AS SIGNED) - 1, 0) AS UNSIGNED) WHERE news_id=".$id);
 			e107::getCache()->clear('news_php_extend_'.$id.'_');
 		}
 

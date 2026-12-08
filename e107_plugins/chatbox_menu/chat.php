@@ -90,7 +90,7 @@ if ( ! empty($_POST['moderate']) && CB_MOD) {
 
 		foreach ($rowlist as $row) {
 		    $userId = (int)$row['user_id'];
-			$sql->gen("UPDATE #user SET user_chats=user_chats-1 WHERE user_id = {$userId} ");
+			$sql->gen("UPDATE #user SET user_chats = CAST(GREATEST(CAST(user_chats AS SIGNED) - 1, 0) AS UNSIGNED) WHERE user_id = {$userId} ");
 		}
 
 		$sql->gen("DELETE FROM #chatbox WHERE cb_id IN ({$deletelist})");
