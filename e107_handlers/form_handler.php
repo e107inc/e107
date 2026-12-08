@@ -6299,6 +6299,11 @@ var_dump($select_options);*/
 						$thparms['alt'] = $alt;
 						$thparms['class'] = 'thumbnail e-thumb';
 
+						if(isset($parms['referrerpolicy']))
+						{
+							$thparms['referrerpolicy'] = $parms['referrerpolicy'];
+						}
+
 						//	e107::getDebug()->log($value);
 
 						$ttl = $tp->toImage($value, $thparms);

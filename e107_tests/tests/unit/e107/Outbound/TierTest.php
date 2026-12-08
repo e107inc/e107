@@ -60,4 +60,16 @@ class TierTest extends \Test\Unit
 		self::assertSame('survey', Tier::SURVEY);
 		self::assertSame('privacy_tier', Tier::PREF);
 	}
+
+	public function testTheTiersOfferedAreFunctionalThenDarkEachUnderTheNameItIsStoredAs()
+	{
+		self::assertSame('functional,dark', Tier::OFFERED);
+
+		foreach(explode(',', Tier::OFFERED) as $name)
+		{
+			$tier = new Tier($name);
+
+			self::assertSame($name, $tier->name());
+		}
+	}
 }

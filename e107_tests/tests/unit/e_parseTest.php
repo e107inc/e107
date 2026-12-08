@@ -12,6 +12,7 @@ use e107\Reflection\ReflectionMethod;
 
 class e_parseTest extends \Test\Unit
 {
+	use \Test\PictureReferrerPolicy;
 
 	/** @var e_parse */
 	private $tp;
@@ -3785,6 +3786,7 @@ EXPECTED;
 			'style'   => 'width:1px;'.$breakout,
 			'title'   => 'x'.$breakout,
 			'loading' => 'lazy'.$breakout,
+			'referrerpolicy' => 'origin'.$breakout,
 			'width'   => '1'.$breakout,
 			'height'  => '1'.$breakout,
 		);
@@ -3798,6 +3800,7 @@ EXPECTED;
 			.' width="1&quot; onload=&quot;alert(1)" height="1&quot; onload=&quot;alert(1)"'
 			.' style="width:1px;&quot; onload=&quot;alert(1)"'
 			.' loading="lazy&quot; onload=&quot;alert(1)"'
+			.' referrerpolicy="origin&quot; onload=&quot;alert(1)"'
 			.' title="x&quot; onload=&quot;alert(1)"  />';
 
 		self::assertSame($expected, $result);
@@ -3879,6 +3882,40 @@ EXPECTED;
 		self::assertStringContainsString('/100x100/2020-12/a&quot; onwheel=&quot;alert(1).gif"', $result);
 		self::assertStringContainsString('/200x200/2020-12/a&quot; onwheel=&quot;alert(1).gif', $result);
 		self::assertStringNotContainsString($breakout, $result);
+	}
+
+	/**
+	 * @return array[] the name of {@see e_parse::toImage()} or {@see e_parse::toIcon()}, then a file and the parameters to call it with
+	 */
+	public function picturesGivenAReferrerPolicy()
+	{
+		return array(
+			'a remote image'        => array('toImage', 'https://e107.org/e107tests/preview.jpg', array('w' => 375, 'h' => 211, 'crop' => 1, 'class' => 'thumbnail e-thumb')),
+			'an image of this site' => array('toImage', '{e_IMAGE}admin_images/nopreview.png', array('w' => 375, 'h' => 211, 'crop' => 1, 'class' => 'thumbnail e-thumb fallback')),
+			'a remote icon'         => array('toIcon', 'https://e107.org/e107tests/icon_32.png', array()),
+			'an icon of this site'  => array('toIcon', '{e_IMAGE}e107_icon_32.png', array()),
+		);
+	}
+
+	/**
+	 * @dataProvider picturesGivenAReferrerPolicy
+	 * @param string $method
+	 * @param string $file
+	 * @param array $parm
+	 */
+	public function testAReferrerPolicyIsAddedToThePictureAndNothingElseChanges($method, $file, array $parm)
+	{
+		$base = $this->tp->$method($file, $parm);
+		$html = $this->tp->$method($file, $parm + array('referrerpolicy' => 'no-referrer'));
+
+		self::assertOnlyTheReferrerPolicyWasAdded(1, $base, $html);
+	}
+
+	public function testToIconEncodesTheReferrerPolicy()
+	{
+		$result = $this->tp->toIcon('https://e107.org/e107tests/icon_32.png', array('referrerpolicy' => "origin' onload='alert(1)"));
+
+		self::assertStringContainsString(" referrerpolicy='origin&#039; onload=&#039;alert(1)' ", $result);
 	}
 
 	public function testThumbSrcSet()

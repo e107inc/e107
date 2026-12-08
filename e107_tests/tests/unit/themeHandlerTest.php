@@ -8,6 +8,7 @@
 
 	class themeHandlerTest extends \Test\Unit
 	{
+		use \Test\PictureReferrerPolicy;
 
 		/** @var themeHandler */
 		protected $th;
@@ -815,6 +816,29 @@
 			$this->make('themeHandler', array('id' => $theme))->loadThemeConfig();
 
 			return $phrase;
+		}
+
+		public function testRenderThemeInfoLoadsARemoteScreenshotWithoutAReferrerAndAScreenshotInTheThemesFolderAsBefore()
+		{
+			e107::coreLan('theme', true);
+
+			$html = $this->th->renderThemeInfo(array(
+				'name'          => 'Stub',
+				'path'          => 'e107tests_stub',
+				'author'        => '-',
+				'compatibility' => '2.0',
+				'preview'       => array('https://e107.org/e107tests/1-full.jpg', 'preview_frontend.png'),
+			));
+
+			self::assertOnlyTheReferrerPolicyWasAdded(
+				1,
+				"<img class='img-responsive img-fluid' src='https://e107.org/e107tests/1-full.jpg' alt=\"Stub\" />",
+				self::pictures($html, 'https://e107.org/e107tests/')
+			);
+			self::assertSame(
+				"<img class='img-responsive img-fluid' src='".e_THEME."e107tests_stub/preview_frontend.png' alt=\"Stub\" />",
+				self::pictures($html, 'preview_frontend.png')
+			);
 		}
 
 		public function testFindDefault()

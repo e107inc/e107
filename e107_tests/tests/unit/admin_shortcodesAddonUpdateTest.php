@@ -25,6 +25,7 @@
  */
 class admin_shortcodesAddonUpdateTest extends \Test\Unit
 {
+	use \Test\PictureReferrerPolicy;
 
 	/** @var admin_shortcodes */
 	private $sc;
@@ -80,6 +81,28 @@ class admin_shortcodesAddonUpdateTest extends \Test\Unit
 		);
 	}
 
+	/**
+	 * @return array a marketplace row as e107.org sends one
+	 */
+	private static function ordinaryRow()
+	{
+		return array(
+			'modalDownload' => 'https://e107.org/download?id=7&t=plugin',
+			'icon'          => 'https://e107.org/icon.png',
+			'thumbnail'     => '',
+			'name'          => 'forum',
+			'version'       => '2.0',
+			'date'          => '2026-08-02',
+		);
+	}
+
+	public function testTheAddonsPictureIsLoadedWithoutAReferrer()
+	{
+		$actual = $this->sc->renderAddonUpdate(array(self::ordinaryRow()));
+
+		self::assertOnlyTheReferrerPolicyWasAdded(1, '<img class="media-object" src="https://e107.org/icon.png" width="96" alt="'.LAN_DOWNLOAD.'" />', self::pictures($actual));
+	}
+
 	public function testTheAddonUpdateAttributesAreEncoded()
 	{
 		$actual = $this->sc->renderAddonUpdate(array($this->hostileRow()));
@@ -106,14 +129,7 @@ class admin_shortcodesAddonUpdateTest extends \Test\Unit
 	 */
 	public function testAnOrdinaryAddonUpdateStillRenders()
 	{
-		$actual = $this->sc->renderAddonUpdate(array(array(
-			'modalDownload' => 'https://e107.org/download?id=7&t=plugin',
-			'icon'          => 'https://e107.org/icon.png',
-			'thumbnail'     => '',
-			'name'          => 'forum',
-			'version'       => '2.0',
-			'date'          => '2026-08-02',
-		)));
+		$actual = $this->sc->renderAddonUpdate(array(self::ordinaryRow()));
 
 		$this->assertStringContainsString('href="https://e107.org/download?id=7&amp;t=plugin"', $actual);
 		$this->assertStringContainsString('src="https://e107.org/icon.png"', $actual);

@@ -361,6 +361,16 @@
 			    5 => '<i class=\'S16 e-comments-16\'></i>',
 			    6 => '<i class=\'S32 e-comments-32\'></i> ',
 			  ),
+			  39 =>
+			  array (
+			    0 => '/e107_admin/privacy.php',
+			    1 => 'Privacy',
+			    2 => 'Set when e107 may contact the e107 project',
+			    3 => '1',
+			    4 => 1,
+			    5 => '<i class=\'S16 e-adminpass-16\'></i>',
+			    6 => '<i class=\'S32 e-adminpass-32\'></i>',
+			  ),
 			);
 
 

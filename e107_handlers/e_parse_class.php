@@ -6752,7 +6752,9 @@ class e_parse
 			}
 		}
 
-		return "<img class='" . $class . "' src='" . $path . "' alt='" . $alt . "' " . $dimensions . ' />';
+		$policy = !empty($parm['referrerpolicy']) ? "referrerpolicy='" . $this->attributeValue($parm['referrerpolicy']) . "' " : '';
+
+		return "<img class='" . $class . "' src='" . $path . "' alt='" . $alt . "' " . $policy . $dimensions . ' />';
 	}
 
 
@@ -6767,6 +6769,7 @@ class e_parse
 	 *  'class'     => (string)
 	 *  'id'        => (string)
 	 *  'loading'   => (string)
+	 *  'referrerpolicy' => (string)
 	 *  'legacy'    => (array)		 Usually a legacy path like {e_FILE}
 	 *  'type'		=> (array)		 Force the returned image to be a jpg, webp etc.
 	 * ]
@@ -6896,6 +6899,7 @@ class e_parse
 		$title = (!empty($parm['title'])) ? 'title="' . $this->attributeValue($parm['title']) . '" ' : '';
 		$height = !empty($parm['h']) ? 'height="' . (int) $parm['h'] . '" ' : '';
 		$loading = !empty($parm['loading']) ? 'loading="' . $this->attributeValue($parm['loading']) . '" ' : ''; // eg. lazy, eager, auto
+		$policy = !empty($parm['referrerpolicy']) ? 'referrerpolicy="' . $this->attributeValue($parm['referrerpolicy']) . '" ' : '';
 
 		if (isset($parm['width'])) // width attribute override (while retaining w)
 		{
@@ -6939,7 +6943,7 @@ class e_parse
 			return $tp->replaceConstants($path, 'full');
 		}
 
-		$html .= "<img {$id}class=\"{$class}\" src=\"" . $this->attributeValue($path) . '" alt="' . $alt . '" ' . $srcset . $width . $height . $style . $loading . $title . ' />';
+		$html .= "<img {$id}class=\"{$class}\" src=\"" . $this->attributeValue($path) . '" alt="' . $alt . '" ' . $srcset . $width . $height . $style . $loading . $policy . $title . ' />';
 
 		//	$html .= ($this->convertToWebP) ? "\n</picture>" : '';
 

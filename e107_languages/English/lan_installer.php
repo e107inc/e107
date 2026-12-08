@@ -137,4 +137,7 @@ You will need to change the file permissions to use these features",
     'LANINS_149' => "The table prefix may only contain letters, numbers and underscores (_).",
     'LANINS_150' => "The version of MySQL installed on your server does not meet the minimum requirement of [x]. Please upgrade MySQL or contact your host.",
     'LANINS_151' => "Secure Random Number Generator",
+    'LANINS_PRIVACY_DISCLOSURE' => "Once it is installed, e107 can contact e107.org and the e107 project's download sites for such things as update checks, news in the admin area and the plugin and theme catalogue; this installer contacts neither. Each request lets the server see the IP address this site connects from, as any request does, and none sends this site's name or web address. The tier chosen here can be changed later in Admin -> Settings -> Privacy.",
+    'LANINS_PRIVACY_TIER_FUNCTIONAL_HELP' => "e107 contacts e107.org and the e107 project's download sites when an administrator asks for something that needs them, and automatically for such things as update checks and news in the admin area. Each of those can be switched off on its own once the site is installed; Admin -> Settings -> Privacy shows where.",
+    'LANINS_PRIVACY_TIER_DARK_HELP' => "e107 never contacts e107.org or the e107 project's download sites, whatever an administrator asks for. Whatever needs them does not work, such as update checks and finding plugins, themes and language packs.",
 ];

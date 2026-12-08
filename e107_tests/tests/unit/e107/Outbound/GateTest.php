@@ -11,7 +11,7 @@
 namespace e107\Outbound;
 
 /**
- * The gate: nothing passes in Dark, the other tiers request the addresses e107 always requested, without cookies, and each request leaves a record of how it went.
+ * The gate: nothing passes in Dark, the other tiers request the addresses e107 always requested, without cookies, each request leaves a record of how it went, and a switch stops what e107 would ask unprompted and nothing else.
  */
 class GateTest extends \Test\Unit
 {
@@ -51,7 +51,18 @@ class GateTest extends \Test\Unit
 	}
 
 	/**
-	 * @param string $tier
+	 * @param Gate $gate
+	 * @return string[] the endpoints the gate lets e107 contact unprompted
+	 */
+	private static function unprompted(Gate $gate)
+	{
+		$endpoints = new Endpoints();
+
+		return array_values(array_filter($endpoints->ids(), array($gate, 'permitsUnprompted')));
+	}
+
+	/**
+	 * @param string|null $tier null for a site that stores none
 	 * @param \e_file $transport
 	 * @return Gate
 	 */
@@ -389,6 +400,14 @@ class GateTest extends \Test\Unit
 			{
 				$gate->attempt('no-such-endpoint', $carry);
 			},
+			function () use ($gate)
+			{
+				$gate->permitsUnprompted('no-such-endpoint');
+			},
+			function () use ($gate)
+			{
+				$gate->lastAttempt('no-such-endpoint');
+			},
 		);
 		$thrown = 0;
 
@@ -404,7 +423,7 @@ class GateTest extends \Test\Unit
 			}
 		}
 
-		self::assertSame(4, $thrown);
+		self::assertSame(count($calls), $thrown);
 		self::assertSame(array(), $this->gateRequests);
 		self::assertSame(array(), $this->gateRecordFiles());
 	}
@@ -445,5 +464,144 @@ class GateTest extends \Test\Unit
 		self::assertSame(array_merge(self::unaddressed(), self::addressed()), $thrown);
 		self::assertSame(array(), $this->gateRequests);
 		self::assertSame(array(), $this->gateRecordFiles());
+	}
+
+	/**
+	 * @return array[] each endpoint e107 contacts unprompted, then the core pref that switches that off
+	 */
+	public function switches()
+	{
+		return array(
+			'the update check'        => array('update-check', 'check_updates'),
+			'the news feed'           => array('news-feed', 'privacy_news_feed'),
+			'the plugin feed'         => array('plugin-feed', 'privacy_plugin_feed'),
+			'the theme feed'          => array('theme-feed', 'privacy_theme_feed'),
+			'the add-on update check' => array('addon-catalogue', 'privacy_addon_update_check'),
+		);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function tiersThatPermitContact()
+	{
+		return array('a site that never stored a tier' => array(null), 'Functional' => array('functional'));
+	}
+
+	/**
+	 * @dataProvider tiersThatPermitContact
+	 * @param string|null $tier
+	 */
+	public function testASiteThatStoredNoSwitchPermitsEverythingUnpromptedButTheUpdateCheck($tier)
+	{
+		$gate = $this->gateIn($tier, $this->gateTransportNeverAsked());
+		$endpoints = new Endpoints();
+
+		self::assertSame(array_values(array_diff($endpoints->ids(), array('update-check'))), self::unprompted($gate));
+	}
+
+	/**
+	 * @dataProvider switches
+	 * @param string $endpoint
+	 * @param string $pref
+	 */
+	public function testAStoredSwitchIsOnUnlessItIsEmpty($endpoint, $pref)
+	{
+		$gate = $this->gateIn('functional', $this->gateTransportNeverAsked());
+
+		foreach(array(1, '1', true) as $on)
+		{
+			$this->config->set($pref, $on);
+
+			self::assertTrue($gate->permitsUnprompted($endpoint), var_export($on, true));
+		}
+
+		foreach(array(0, '0', '', false) as $off)
+		{
+			$this->config->set($pref, $off);
+
+			self::assertFalse($gate->permitsUnprompted($endpoint), var_export($off, true));
+			self::assertTrue($gate->permits($endpoint), 'a switch stops what e107 asks unprompted, never what an administrator asks for');
+		}
+	}
+
+	/**
+	 * @dataProvider switches
+	 * @param string $endpoint
+	 * @param string $pref
+	 */
+	public function testASwitchReachesItsOwnEndpointAlone($endpoint, $pref)
+	{
+		$gate = $this->gateIn('functional', $this->gateTransportNeverAsked());
+		$endpoints = new Endpoints();
+		$this->config->set('check_updates', 1);
+
+		self::assertSame($endpoints->ids(), self::unprompted($gate));
+
+		$this->config->set($pref, 0);
+
+		self::assertSame(array_values(array_diff($endpoints->ids(), array($endpoint))), self::unprompted($gate));
+	}
+
+	public function testAnEndpointWithoutASwitchIsPermittedUnpromptedWhateverTheSwitchesSay()
+	{
+		$gate = $this->gateIn('functional', $this->gateTransportNeverAsked());
+
+		foreach($this->switches() as $switch)
+		{
+			$this->config->set($switch[1], 0);
+		}
+
+		self::assertSame(array('addon-download', 'language-pack-list', 'language-pack-download', 'github-sync'), self::unprompted($gate));
+	}
+
+	public function testNothingIsPermittedUnpromptedInDarkWhateverTheSwitchesSay()
+	{
+		$gate = $this->gateIn('dark', $this->gateTransportNeverAsked());
+
+		foreach($this->switches() as $switch)
+		{
+			$this->config->set($switch[1], 1);
+		}
+
+		self::assertSame(array(), self::unprompted($gate));
+	}
+
+	public function testTheLastAttemptIsWhatWasRecordedOfTheEndpointsLastRequest()
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport(false, 6, 'Curl error: 6, Could not resolve host'));
+
+		self::assertNull($gate->lastAttempt('update-check'));
+
+		$before = time();
+		$gate->request('update-check');
+		$last = $gate->lastAttempt('update-check');
+
+		self::assertSame($this->gateAttempts()->last('update-check'), $last);
+		self::assertGreaterThanOrEqual($before, $last['last_attempt']);
+		self::assertFalse($last['succeeded']);
+		self::assertSame('dns', $last['reason']);
+		self::assertNull($gate->lastAttempt('news-feed'), 'a record is one endpoint\'s alone');
+	}
+
+	public function testARefusedRequestLeavesTheLastAttemptAsItWas()
+	{
+		$this->gateIn('functional', $this->gateTransport('answer'))->request('update-check');
+		$recorded = $this->gateAttempts()->last('update-check');
+
+		$dark = $this->gateIn('dark', $this->gateTransportNeverAsked());
+		$dark->request('update-check');
+
+		self::assertNotNull($recorded);
+		self::assertSame($recorded, $dark->lastAttempt('update-check'));
+	}
+
+	public function testTheCatalogueIsThatOfTheEndpointsTheGateRequestsFrom()
+	{
+		$moved = array('news-feed' => 'https://mirror.example/adminfeed');
+		$gate = $this->gate($this->config, $this->gateTransportNeverAsked(), $moved);
+
+		self::assertSame((new Endpoints($moved))->rows(), $gate->catalogue());
+		self::assertNotSame((new Endpoints())->rows(), $gate->catalogue());
 	}
 }

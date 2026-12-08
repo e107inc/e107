@@ -18,8 +18,6 @@ class StrcollTest extends \Test\Unit
 
 	const CAPTIONS = array('Users', 'Re-send', 'Administrators', 'User Classes', 'Read more', 'Admin password');
 
-	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
-
 	public function testStrcollDefault()
 	{
 		$this->runStrcollImplementation(array(InternalShims::class, 'strcoll'));

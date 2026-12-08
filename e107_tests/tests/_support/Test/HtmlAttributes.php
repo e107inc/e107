@@ -9,11 +9,8 @@
 
 namespace Test;
 
-use DOMDocument;
-use DOMXPath;
-
 /**
- * Reads the attributes of a fragment of HTML the way a browser would build its elements.
+ * Reads the attributes of a fragment of HTML the way a browser would build its elements; for a test that extends {@see Unit}.
  */
 trait HtmlAttributes
 {
@@ -34,15 +31,9 @@ trait HtmlAttributes
 	 */
 	protected function attributesOf($html, $query, $names = false)
 	{
-		$dom = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$dom->loadHTML('<?xml encoding="utf-8"?><div>'.$html.'</div>');
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
 		$found = array();
 
-		foreach ((new DOMXPath($dom))->query($query) as $attribute)
+		foreach (self::pageXPath('<div>'.$html.'</div>')->query($query) as $attribute)
 		{
 			$found[] = $names ? $attribute->nodeName : $attribute->nodeValue;
 		}

@@ -7122,8 +7122,8 @@ class e107
 
 		$curVersion = str_replace(' (git)', '', $e107info['e107_version']);
 
-		$query = (self::updateChannel($curVersion) === 'preview') ? array('channel' => 'preview') : array();
-		$releases = self::getOutboundGate()->request(\e107\Outbound\Endpoints::UPDATE_CHECK, $query)->body();
+		$check = new \e107\Outbound\UpdateCheck(self::getOutboundGate(), self::updateChannel($curVersion));
+		$releases = $check->ask()->body();
 
 		if(!$releases || !$xdata = self::getXml(false)->parseXml($releases, true))
 		{

@@ -90,7 +90,7 @@ class adminstyle_infopanel
 
 		$gate = e107::getOutboundGate();
 
-		if($gate->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE) && (new e107\Admin\AddonUpdateStatus(e107::getCache(), e107::getSession()))->get() === null)
+		if($gate->permitsUnprompted(e107\Outbound\Endpoints::ADDON_CATALOGUE) && (new e107\Admin\AddonUpdateStatus(e107::getCache(), e107::getSession()))->get() === null)
 		{
 			$addonUpdateCheck = "
 			$('#e-admin-addons-update').load('".e_ADMIN."admin.php?mode=addons&type=update&e-token=".defset('e_TOKEN')."');

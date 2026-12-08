@@ -11,7 +11,7 @@
 namespace e107\Outbound;
 
 /**
- * The catalogue's ids, and the addresses it hands the gate: the ones e107 requested before there was a gate.
+ * The catalogue's ids, the addresses it hands the gate (the ones e107 requested before there was a gate), and the row it keeps on each endpoint for the administrator.
  */
 class EndpointsTest extends \Test\Unit
 {
@@ -129,5 +129,129 @@ class EndpointsTest extends \Test\Unit
 			array('update-check', 'news-feed', 'plugin-feed', 'theme-feed', 'language-pack-list'),
 			array_values(array_filter($endpoints->ids(), array($endpoints, 'keepsAddress')))
 		);
+	}
+
+	/**
+	 * @param Endpoints $endpoints
+	 * @param string $field
+	 * @return array what every row holds under $field, by endpoint id; null where a row has no such field
+	 */
+	private static function column(Endpoints $endpoints, $field)
+	{
+		return array_map(function (array $row) use ($field)
+		{
+			return isset($row[$field]) ? $row[$field] : null;
+		}, $endpoints->rows());
+	}
+
+	public function testThereIsARowForEveryEndpointInTheOrderOfTheIds()
+	{
+		$endpoints = new Endpoints();
+
+		self::assertSame($endpoints->ids(), array_keys($endpoints->rows()));
+	}
+
+	public function testARowHoldsTheAddressesShownForItsEndpointAndAnOverrideShowsInIt()
+	{
+		$endpoints = new Endpoints(array('news-feed' => 'https://mirror.example/adminfeed'));
+
+		self::assertSame(array(
+			'update-check'           => array('https://e107.org/releases.php'),
+			'news-feed'              => array('https://mirror.example/adminfeed'),
+			'plugin-feed'            => array('https://e107.org/feed/'),
+			'theme-feed'             => array('https://e107.org/feed/'),
+			'addon-catalogue'        => array('https://e107.org/service?wsdl', 'https://e107.org/xservice'),
+			'addon-download'         => array('https://e107.org/request/'),
+			'language-pack-list'     => array('https://e107.org/languagepacks.xml'),
+			'language-pack-download' => array('https://github.com/e107translations/'),
+			'github-sync'            => array('https://codeload.github.com/e107inc/e107/zip/master'),
+		), self::column($endpoints, 'addresses'));
+	}
+
+	public function testARowSaysWhetherEveryAddressShownForItIsOnE107Org()
+	{
+		$onE107Org = array(
+			'update-check'           => true,
+			'news-feed'              => true,
+			'plugin-feed'            => true,
+			'theme-feed'             => true,
+			'addon-catalogue'        => true,
+			'addon-download'         => true,
+			'language-pack-list'     => true,
+			'language-pack-download' => false,
+			'github-sync'            => false,
+		);
+
+		self::assertSame($onE107Org, self::column(new Endpoints(), 'e107_org'));
+
+		$moved = new Endpoints(array(
+			'news-feed'          => 'https://mirror.example/adminfeed',
+			'plugin-feed'        => 'http://E107.org:8080/feed/',
+			'theme-feed'         => 'https://e107.org.mirror.example/feed/',
+			'language-pack-list' => 'https://mirror.example/e107.org/languagepacks.xml',
+			'update-check'       => 'e107.org/releases.php',
+		));
+
+		self::assertSame(
+			array_merge($onE107Org, array('update-check' => false, 'news-feed' => false, 'theme-feed' => false, 'language-pack-list' => false)),
+			self::column($moved, 'e107_org')
+		);
+	}
+
+	public function testARowNamesTheSamePhrasesWhateverTheLocaleMakesOfCapitals()
+	{
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$labels = self::column(new Endpoints(), 'label');
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame(array(
+			'update-check'           => 'LAN_PRIVACY_UPDATE_CHECK_LABEL',
+			'news-feed'              => 'LAN_PRIVACY_NEWS_FEED_LABEL',
+			'plugin-feed'            => 'LAN_PRIVACY_PLUGIN_FEED_LABEL',
+			'theme-feed'             => 'LAN_PRIVACY_THEME_FEED_LABEL',
+			'addon-catalogue'        => 'LAN_PRIVACY_ADDON_CATALOGUE_LABEL',
+			'addon-download'         => 'LAN_PRIVACY_ADDON_DOWNLOAD_LABEL',
+			'language-pack-list'     => 'LAN_PRIVACY_LANGUAGE_PACK_LIST_LABEL',
+			'language-pack-download' => 'LAN_PRIVACY_LANGUAGE_PACK_DOWNLOAD_LABEL',
+			'github-sync'            => 'LAN_PRIVACY_GITHUB_SYNC_LABEL',
+		), $labels);
+	}
+
+	public function testOnlyAnEndpointE107ContactsUnpromptedHasASwitch()
+	{
+		self::assertSame(array(
+			'update-check'           => array('pref' => 'check_updates', 'default' => false, 'label' => 'LAN_PRIVACY_UPDATE_CHECK_SWITCH_LABEL', 'purpose' => 'LAN_PRIVACY_UPDATE_CHECK_SWITCH_PURPOSE'),
+			'news-feed'              => array('pref' => 'privacy_news_feed', 'default' => true, 'label' => 'LAN_PRIVACY_NEWS_FEED_SWITCH_LABEL', 'purpose' => 'LAN_PRIVACY_NEWS_FEED_SWITCH_PURPOSE'),
+			'plugin-feed'            => array('pref' => 'privacy_plugin_feed', 'default' => true, 'label' => 'LAN_PRIVACY_PLUGIN_FEED_SWITCH_LABEL', 'purpose' => 'LAN_PRIVACY_PLUGIN_FEED_SWITCH_PURPOSE'),
+			'theme-feed'             => array('pref' => 'privacy_theme_feed', 'default' => true, 'label' => 'LAN_PRIVACY_THEME_FEED_SWITCH_LABEL', 'purpose' => 'LAN_PRIVACY_THEME_FEED_SWITCH_PURPOSE'),
+			'addon-catalogue'        => array('pref' => 'privacy_addon_update_check', 'default' => true, 'label' => 'LAN_PRIVACY_ADDON_CATALOGUE_SWITCH_LABEL', 'purpose' => 'LAN_PRIVACY_ADDON_CATALOGUE_SWITCH_PURPOSE'),
+			'addon-download'         => null,
+			'language-pack-list'     => null,
+			'language-pack-download' => null,
+			'github-sync'            => null,
+		), self::column(new Endpoints(), 'switch'));
+	}
+
+	public function testEveryPhraseARowNamesIsInThePrivacyLanguageFile()
+	{
+		$named = array();
+
+		foreach((new Endpoints())->rows() as $row)
+		{
+			$named[] = array($row['label'], $row['purpose'], $row['sends'], $row['trigger']);
+			$named[] = $row['switch'] ? array($row['switch']['label'], $row['switch']['purpose']) : array();
+		}
+
+		$named = call_user_func_array('array_merge', $named);
+
+		self::assertNotEmpty($named);
+		self::assertSame(array(), array_values(array_diff($named, array_keys(array_filter(self::englishPhrases('admin/lan_privacy.php'))))));
 	}
 }

@@ -1062,6 +1062,7 @@ i.e-cat_users-32{ background-position: -555px 0; width: 32px; height: 32px; }
 	        36 => array(e_ADMIN_ABS.'credits.php', 'LAN_CREDITS', 'LAN_CREDITS', false, 20, 'E_16_E107', 'E_32_E107'),
 	        // 37 => array(e_ADMIN_ABS.'custom_field.php', 'ADLAN_161', 'ADLAN_162', 'U', 4, 'E_16_CUSTOMFIELD', 'E_32_CUSTOMFIELD),
 	        38 => array(e_ADMIN_ABS.'comment.php', 'LAN_COMMENTMAN', 'LAN_COMMENTMAN', 'B', 5, 'E_16_COMMENT', 'E_32_COMMENT'),
+	        39 => array(e_ADMIN_ABS.'privacy.php', 'ADLAN_PRIVACY_PAGE', 'ADLAN_PRIVACY_PAGE_DESCRIPTION', '1', 1, 'E_16_ADPASS', 'E_32_ADPASS'),
 	    );
 
 	    // Process the array, applying defset() to language and icon constants
@@ -1209,6 +1210,7 @@ i.e-cat_users-32{ background-position: -555px 0; width: 32px; height: 32px; }
 				'e-ugflag',
 				'e-notify',
 				'e-phpinfo',
+				'e-privacy',
 				'e-upload',
 				'e-cron',
 				'e-search',

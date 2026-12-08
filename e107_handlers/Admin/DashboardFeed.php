@@ -77,11 +77,11 @@ class DashboardFeed
 	}
 
 	/**
-	 * @return bool false when the site's privacy tier keeps e107 from asking e107.org for this feed
+	 * @return bool false when the site's privacy tier or the feed's own switch keeps e107 from asking e107.org for this feed
 	 */
 	public function isOn()
 	{
-		return $this->gate->permits($this->endpoint);
+		return $this->gate->permitsUnprompted($this->endpoint);
 	}
 
 	/**
@@ -260,7 +260,7 @@ class DashboardFeed
 			$text .= '<div class="media">';
 			$text .= '<div class="media-left">
 		    <a href="'.$link.'">
-		      <img class="media-object img-rounded rounded" src="'.$tp->toUrlAttribute($img).'" style="width:100px" alt="" />
+		      <img class="media-object img-rounded rounded" src="'.$tp->toUrlAttribute($img).'" referrerpolicy="'.Endpoints::PICTURE_REFERRER_POLICY.'" style="width:100px" alt="" />
 		    </a>
 		  </div>
 		  <div class="media-body">

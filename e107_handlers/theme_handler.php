@@ -1910,11 +1910,13 @@ class themeHandler
 				foreach($theme['preview'] as $pic)
 				{
 
-					$picFull = (strpos($pic, 'http') === 0) ? $pic : e_THEME.$theme['path']."/".$pic;
+					$remote = (strpos($pic, 'http') === 0);
+					$picFull = $remote ? $pic : e_THEME.$theme['path']."/".$pic;
+					$policy = $remote ? " referrerpolicy='".e107\Outbound\Endpoints::PICTURE_REFERRER_POLICY."'" : '';
 
 
 					$text .= "<div class='col-md-6'>
-						<img class='img-responsive img-fluid' src='".$picFull."' alt=\"".$theme['name']."\" />
+						<img class='img-responsive img-fluid' src='".$picFull."'".$policy." alt=\"".$theme['name']."\" />
 						</div>";	
 
 				}

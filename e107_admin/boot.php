@@ -90,7 +90,7 @@ if(e_AJAX_REQUEST && getperms('0') &&  varset($_GET['mode']) == 'addons' && ($_G
 		exit;
 	}
 
-	if(!e107::getOutboundGate()->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE))
+	if(!e107::getOutboundGate()->permitsUnprompted(e107\Outbound\Endpoints::ADDON_CATALOGUE))
 	{
 		exit;
 	}

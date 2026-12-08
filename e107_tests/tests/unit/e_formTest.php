@@ -12,6 +12,7 @@ use e107\Reflection\ReflectionMethod;
 
 class e_formTest extends \Test\Unit
 {
+	use \Test\PictureReferrerPolicy;
 
 	/** @var e_form */
 	protected $_frm;
@@ -1161,6 +1162,35 @@ class e_formTest extends \Test\Unit
 		libxml_use_internal_errors($errors);
 
 		return $doc;
+	}
+
+	/**
+	 * @return array[] a value, the field that lists it as a picture, and how many pictures the field's referrer policy goes on
+	 */
+	public function listedPictures()
+	{
+		$thumbnail = array('type' => 'image', 'readParms' => array('thumb' => 1, 'w' => 375, 'h' => 211, 'link' => false, 'fallback' => '{e_IMAGE}admin_images/nopreview.png'));
+
+		return array(
+			'a remote image'     => array('https://e107.org/e107tests/preview.jpg', $thumbnail, 1),
+			'the fallback image' => array('', $thumbnail, 0),
+			'a remote icon'      => array('https://e107.org/e107tests/icon_32.png', array('type' => 'icon', 'readParms' => array()), 1),
+		);
+	}
+
+	/**
+	 * @dataProvider listedPictures
+	 * @param string $value
+	 * @param array $field
+	 * @param int $pictures
+	 */
+	public function testRenderValueGivesTheValuesPictureTheReferrerPolicyOfItsReadParmsAndChangesNothingElse($value, array $field, $pictures)
+	{
+		$base = $this->_frm->renderValue('n2q7c_picture', $value, $field);
+		$field['readParms']['referrerpolicy'] = 'no-referrer';
+
+		self::assertStringContainsString('<img ', $base);
+		self::assertOnlyTheReferrerPolicyWasAdded($pictures, $base, $this->_frm->renderValue('n2q7c_picture', $value, $field));
 	}
 
 	public function testRenderValueInline()
