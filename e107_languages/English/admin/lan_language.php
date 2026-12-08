@@ -65,4 +65,5 @@ return [
     'LANG_LAN_153' => "Pre-release",
     'LANG_LAN_154' => "The Language Pack has been created. You can now submit it to the Github repository as instructed [here].",
     'LANG_LAN_155' => "Requires additional language packs be installed.",
+    'LAN_LANGUAGE_PACK_NOT_INSTALLED' => "The language pack could not be installed.",
 ];
