@@ -41,9 +41,9 @@ JS;
 	public function theEditorInitialisesOnAnAdminEditorPage(\WebDriverTester $I)
 	{
 		$I->amSignedInAs();
-		$I->amOnPage('/e107_admin/newspost.php?mode=main&action=create');
+		$I->amOnPage(\Helper\NewsForm::CREATE);
 
-		$this->seeTheEditorFoundItsFiles($I, 'news-body');
+		$this->seeTheEditorFoundItsFiles($I, \Helper\NewsForm::BODY);
 	}
 
 	public function theEditorInitialisesOnAFrontEndPageWithTheScriptCacheOn(\WebDriverTester $I)

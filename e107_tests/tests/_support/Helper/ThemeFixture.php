@@ -108,17 +108,7 @@ class ThemeFixture extends AppFixture
 			$this->probeWritten = true;
 		}
 
-		$browser = $this->browser();
-		$browser->amOnPage('/'.self::PROBE_FILE.'?'.ProbeGuard::query().'&act='.$act.'&name='.urlencode($name));
-
-		$body = $browser->grabPageSource();
-
-		if (strpos($body, 'PROBE_OK') === false)
-		{
-			throw new \RuntimeException('Theme fixture probe failed for "'.$act.' '.$name.'": '.trim(strip_tags($body)));
-		}
-
-		return $body;
+		return $this->getModule('\Helper\Probe')->_probe(self::PROBE_FILE, 'act='.$act.'&name='.urlencode($name));
 	}
 
 	/**

@@ -77,6 +77,7 @@ modules:
         - \Helper\Probe
         - \Helper\PageRequests
         - \Helper\Editor
+        - \Helper\NewsForm
         # After SiteDb: the dump load leaves e107's pref cache stale.
         - \Helper\PrefCacheReset
         # After PrefCacheReset: starts each test logged out, on a page that

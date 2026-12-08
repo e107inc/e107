@@ -7,8 +7,6 @@
  */
 class AdminSaveHasErrorGuardCest
 {
-	const NEWS_EDIT = '/e107_admin/newspost.php?mode=main&action=edit&id=';
-	const NEWS_SAVE = '#etrigger-submit';
 	const ADVANCED_TAB = "a[href='#tab-2']";
 	const TITLE = 'input#news-title';
 	const META_TITLE = 'input#news-meta-title';
@@ -39,7 +37,7 @@ class AdminSaveHasErrorGuardCest
 		$I->dontSeeElement(self::META_TITLE);
 		$this->recordWhatTheSubmitDoes($I);
 
-		$I->click(self::NEWS_SAVE);
+		$I->click(\Helper\NewsForm::SAVE);
 
 		$this->seeTheSaveSent($I);
 	}
@@ -52,7 +50,7 @@ class AdminSaveHasErrorGuardCest
 		$I->dontSeeElement(self::META_DESCRIPTION);
 		$this->recordWhatTheSubmitDoes($I);
 
-		$I->click(self::NEWS_SAVE);
+		$I->click(\Helper\NewsForm::SAVE);
 
 		$I->assertSame('cancelled', $this->whatTheSubmitDid($I), 'a description over its limit was sent');
 		$this->seeFocusOn($I, self::META_DESCRIPTION);
@@ -70,7 +68,7 @@ class AdminSaveHasErrorGuardCest
 		$I->dontSeeElement(self::META_TITLE);
 		$this->recordWhatTheSubmitDoes($I);
 
-		$I->click(self::NEWS_SAVE);
+		$I->click(\Helper\NewsForm::SAVE);
 
 		$I->assertSame('cancelled', $this->whatTheSubmitDid($I), 'a news item with no title was sent');
 		$this->seeFocusOn($I, self::TITLE);
@@ -78,7 +76,7 @@ class AdminSaveHasErrorGuardCest
 		$I->fillField(self::TITLE, self::LONG_TITLE);
 		$this->recordWhatTheSubmitDoes($I);
 
-		$I->click(self::NEWS_SAVE);
+		$I->click(\Helper\NewsForm::SAVE);
 
 		$this->seeTheSaveSent($I);
 	}
@@ -106,13 +104,13 @@ class AdminSaveHasErrorGuardCest
 	 */
 	private function haveNewsItem(\WebDriverTester $I, $title, $metaDescription)
 	{
-		return (int) $I->haveInDatabase('e107_news', \Test\Rows::news(array(
+		return $I->haveNewsItem(array(
 			'news_title'            => $title,
 			'news_body'             => 'fixture',
 			'news_meta_description' => $metaDescription,
 			'news_datestamp'        => time() - 3600,
 			'news_author'           => 1,
-		)));
+		));
 	}
 
 	/**
@@ -120,8 +118,7 @@ class AdminSaveHasErrorGuardCest
 	 */
 	private function openNewsItem(\WebDriverTester $I, $id)
 	{
-		$I->expectOutboundRequest('cdnjs.cloudflare.com');
-		$I->amOnPage(self::NEWS_EDIT.$id);
+		$I->amEditingNewsItem($id);
 		$I->waitForElement(self::META_TITLE.'.has-error', self::TIMEOUT);
 	}
 

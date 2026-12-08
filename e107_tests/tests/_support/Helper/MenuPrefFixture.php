@@ -110,17 +110,7 @@ class MenuPrefFixture extends AppFixture
 			$this->probeWritten = true;
 		}
 
-		$browser = $this->browser();
-		$browser->amOnPage('/'.self::PROBE_FILE.'?act='.$act.'&payload='.urlencode(json_encode($payload)));
-
-		$body = $browser->grabPageSource();
-
-		if (strpos($body, 'PROBE_OK') === false)
-		{
-			throw new \RuntimeException('Menu preference probe failed for "'.$act.'": '.trim(strip_tags($body)));
-		}
-
-		return $body;
+		return $this->getModule('\Helper\Probe')->_probe(self::PROBE_FILE, 'act='.$act.'&payload='.urlencode(json_encode($payload)));
 	}
 
 	/**

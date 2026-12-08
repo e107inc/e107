@@ -12,14 +12,14 @@ class CommentAjaxFlowCest
 	{
 		$I->haveSitePrefUntilAfter('allowCommentEdit', 1);
 
-		$this->news = $I->haveInDatabase('e107_news', \Test\Rows::news(array(
+		$this->news = $I->haveNewsItem(array(
 			'news_title'          => 'csgr news',
 			'news_sef'            => 'csgr-news',
 			'news_body'           => 'fixture',
 			'news_datestamp'      => time() - 3600,
 			'news_author'         => 1,
 			'news_allow_comments' => 0,
-		)));
+		));
 
 		$I->amSignedInAs();
 	}
