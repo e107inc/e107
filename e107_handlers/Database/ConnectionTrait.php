@@ -1945,7 +1945,7 @@ trait ConnectionTrait
 			break;
 
 			case 'todb': // using as default causes serious BC issues.
-				if($fieldValue == '') { return "''"; }
+				if(self::isBlankForTodb($fieldValue)) { return "''"; }
 				return "'".e107::getParser()->toDB($fieldValue)."'";
 			break;
 
@@ -2007,7 +2007,7 @@ trait ConnectionTrait
 			break;
 
 			case 'todb': // using as default causes serious BC issues.
-				if($fieldValue == '') { return ''; }
+				if(self::isBlankForTodb($fieldValue)) { return ''; }
 				return e107::getParser()->toDB($fieldValue);
 			break;
 
@@ -2024,6 +2024,17 @@ trait ConnectionTrait
 		}
 
 
+	}
+
+	/**
+	 * Whether a todb value is stored as '': null, false or '', and never a zero, which PHP before 8 compares loosely equal to ''.
+	 *
+	 * @param mixed $fieldValue
+	 * @return bool
+	 */
+	private static function isBlankForTodb($fieldValue)
+	{
+		return $fieldValue === null || $fieldValue === false || $fieldValue === '';
 	}
 
 	/**

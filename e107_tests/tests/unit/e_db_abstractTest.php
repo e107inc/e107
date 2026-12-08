@@ -1180,6 +1180,34 @@ abstract class e_db_abstractTest extends \Test\Unit
 
 	}
 
+	/**
+	 * A zero written to a todb column is stored as "0" and an empty string as "", on every PHP version.
+	 */
+	public function testInsertKeepsAZeroInATodbColumn()
+	{
+		$ids = array();
+
+		try
+		{
+			foreach(array('0' => 0, '' => '') as $stored => $written)
+			{
+				$id = $this->db->insert('links', array('link_name' => 'todb probe', 'link_url' => 'todb-probe.php', 'link_class' => $written));
+				$this->assertNotEmpty($id, 'Unable to add a probe link');
+				$ids[] = (int) $id;
+
+				$this->assertSame((string) $stored, $this->db->retrieve('links', 'link_class', 'link_id = '.(int) $id),
+					'link_class was written as '.var_export($written, true));
+			}
+		}
+		finally
+		{
+			foreach($ids as $id)
+			{
+				$this->db->delete('links', 'link_id = '.$id);
+			}
+		}
+	}
+
 
 	public function testIndex()
 	{
