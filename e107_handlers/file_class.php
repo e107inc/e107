@@ -3658,8 +3658,8 @@ class e_file
 	/**
 	 * Download and extract a zipped copy of e107
 	 *
-	 * @param string $url              "core" to download the e107 core from Git master or
-	 *                                 a custom download URL
+	 * @param string $url              "core" to download the e107 core from Git master, or the address of a
+	 *                                 language pack's archive {@see e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD_ADDRESS}
 	 * @param string $destination_path The e107 root where the downloaded archive should be extracted,
 	 *                                 with a directory separator at the end
 	 * @return array|bool FALSE on failure;
@@ -3695,8 +3695,14 @@ class e_file
 			// language.
 			// eg. https://github.com/e107translations/Spanish/archive/v2.1.5.zip
 			default:
-				// 'e107-master.zip';
-				$localfile = str_replace(array(e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD_ADDRESS, '/archive/v'), array('', '-'), $url); //remove dirs.
+				if(!preg_match('#^' . preg_quote(e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD_ADDRESS, '#') . '([A-Za-z0-9_-]+)/archive/(?:refs/tags/)?([A-Za-z0-9._-]+)\.zip\z#', $url, $pack))
+				{
+					$this->error = 'Not the address of a language pack archive: ' . $url;
+
+					return false;
+				}
+
+				$localfile = $pack[1] . '-' . $pack[2] . '.zip';
 				$remotefile = $url;
 				$excludes = array();
 				$excludeMatch = array('alt_auth', 'tagwords', 'faqs');

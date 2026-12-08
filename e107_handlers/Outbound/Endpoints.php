@@ -34,7 +34,7 @@ class Endpoints
 	/** Where an add-on download is requested. */
 	const ADDON_DOWNLOAD_ADDRESS = 'https://e107.org/request/';
 
-	/** What a language pack's address in the list is expected to start with: the download goes to the list's address, and this is cut from it to name the saved file. */
+	/** What a language pack's address in the list starts with, followed by <repository>/archive/<tag>.zip or <repository>/archive/refs/tags/<tag>.zip; the download goes to the list's address. */
 	const LANGUAGE_PACK_DOWNLOAD_ADDRESS = 'https://github.com/e107translations/';
 
 	/** Where the GitHub sync downloads from. */
