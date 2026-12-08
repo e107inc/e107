@@ -310,11 +310,22 @@ e107::getSingleton('e107_traffic'); // We start traffic counting ASAP
 //DEPRECATED, BC, $e107->sql caught by __get()
 /** @var e_db $sql */
 $sql = e107::getDb();
-$sql->db_SetErrorReporting(false);
+$sql->setErrorReporting(false);
 
 $dbg->logTime('SQL Connect');
 
-$merror=$sql->db_Connect($sql_info['server'], $sql_info['user'], $sql_info['password'], varset($sql_info['db'], $sql_info['db']));
+if(!$sql->connect($sql_info['server'], $sql_info['user'], $sql_info['password']))
+{
+	error_log('e107: unable to connect to the database server '.$sql_info['server'].' as '.$sql_info['user'].': '.$sql->getLastErrorText().'. Check the database settings in e107_config.php.');
+	$e107->renderConfigurationIssue();
+}
+
+if(!$sql->database(varset($sql_info['db'], $sql_info['db'])))
+{
+	error_log('e107: connected to the database server '.$sql_info['server'].' but the database '.$sql_info['db'].' could not be selected: '.$sql->getLastErrorText().'. Check the database name in e107_config.php.');
+	$e107->renderConfigurationIssue();
+}
+
 // create after the initial connection.
 //DEPRECATED, BC, call the method only when needed
 $sql2 = e107::getDb('sql2'); //TODO find & replace all $sql2 calls
@@ -326,17 +337,6 @@ if(!isset($_E107['no_log']))
 {
 	$admin_log = e107::getLog(); //TODO - find & replace $admin_log, $e107->admin_log
 }
-	if($merror === 'e1')
-	{
-		error_log('e107: unable to connect to the database server '.$sql_info['server'].' as '.$sql_info['user'].': '.$sql->getLastErrorText().'. Check the database settings in e107_config.php.');
-		$e107->renderConfigurationIssue();
-	}
-
-	if ($merror === 'e2')
-	{
-		error_log('e107: connected to the database server '.$sql_info['server'].' but the database '.$sql_info['db'].' could not be selected: '.$sql->getLastErrorText().'. Check the database name in e107_config.php.');
-		$e107->renderConfigurationIssue();
-	}
 unset($sql_info);
 
 //
