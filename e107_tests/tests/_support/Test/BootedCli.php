@@ -85,6 +85,14 @@ trait BootedCli
 	}
 
 	/**
+	 * @return array the constants an admin page takes from the admin theme, which a CLI child never loads; pass as $constants to {@see BootedCli::renderInBootedCli()}
+	 */
+	protected static function adminTheme()
+	{
+		return array('SEP' => ' &raquo; ');
+	}
+
+	/**
 	 * Runs $php in a booted CLI child and returns everything it wrote, failing unless the child got as far as booting; output still buffered is written on shutdown.
 	 *
 	 * @param string $php
