@@ -890,34 +890,16 @@ class e_fileTest extends \Codeception\Test\Unit
 			'/e107_web/'         => '/'.e107::getFolder('WEB'),
 		);
 
-		/**
-		 * @var e_file
-		 */
-		$requestedTimeout = null;
-		$e_file = $this->make('e_file', [
-			'getRemoteFile' => function($remote_url, $local_file, $type='temp', $timeout=40) use ($fake_e107_files, $prefix, &$requestedTimeout)
-			{
-				$requestedTimeout = $timeout;
-				touch(e_TEMP.$local_file);
-				$archive = new ZipArchive();
-				$archive->open(e_TEMP.$local_file, ZipArchive::OVERWRITE);
-				array_walk_recursive($fake_e107_files, function($fake_filename) use ($archive, $prefix)
-				{
-					$archive->addFromString($prefix.$fake_filename, $fake_filename);
-				});
-				$archive->close();
-			}
-		]);
-		$destination = e_TEMP."fake-git-remote-destination/";
-		$e_file->removeDir($destination);
-		$e_file->mkDir($destination);
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive($prefix, array_merge($fake_e107_files['desired'], $fake_e107_files['undesired'])), $requests);
+		$destination = $this->makeScratchDir('github-archive', e_TEMP);
 		$results = $e_file->unzipGithubArchive('core', $destination);
 
 		// One budget covers the whole transfer, and these archives run to tens
 		// of megabytes, so the default asks for a sustained rate a home
 		// connection does not always have. The download failing is answered
 		// with a bare "Couldn't download .zip file".
-		$this->assertGreaterThan(40, $requestedTimeout,
+		$this->assertGreaterThan(40, $requests[0]['timeout'],
 			"unzipGithubArchive() must ask getRemoteFile() for more than its default budget");
 
 		$this->assertEmpty($results['error'], "Errors not expected from Git remote update");
@@ -942,6 +924,71 @@ class e_fileTest extends \Codeception\Test\Unit
 			$this->assertContains($prefix.$undesired_filename, $results['skipped'],
 				"{$undesired_filename} was not skipped but should have been");
 		}
+	}
+
+	/**
+	 * @param callable $write    writes the archive to the path it is given
+	 * @param array[]  $requests gains the remote url, local file and timeout of each {@see e_file::getRemoteFile()} call
+	 * @return e_file whose download fails, as the real one does, when the folder of its local file is missing
+	 */
+	private function fakeDownload($write, array &$requests)
+	{
+		return $this->make('e_file', array(
+			'getRemoteFile' => function($remote_url, $local_file, $type = 'temp', $timeout = 40) use ($write, &$requests)
+			{
+				$requests[] = array('url' => $remote_url, 'file' => $local_file, 'timeout' => $timeout);
+
+				if(!is_dir(dirname(e_TEMP.$local_file)))
+				{
+					return false;
+				}
+
+				call_user_func($write, e_TEMP.$local_file);
+
+				return true;
+			}
+		));
+	}
+
+	/**
+	 * @param string   $folder the folder GitHub puts the archive's files in
+	 * @param string[] $files  paths under $folder, each starting with a slash
+	 * @return callable writing a zip laid out as GitHub's are, each folder listed before what it holds
+	 */
+	private function githubArchive($folder, array $files)
+	{
+		return function($path) use ($folder, $files)
+		{
+			$entries = array($folder.'/' => null);
+
+			foreach($files as $file)
+			{
+				for($dir = dirname($file); $dir !== '/'; $dir = dirname($dir))
+				{
+					$entries[$folder.$dir.'/'] = null;
+				}
+
+				$entries[$folder.$file] = $file;
+			}
+
+			ksort($entries, SORT_STRING);
+			$archive = new ZipArchive();
+			$archive->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+			foreach($entries as $name => $contents)
+			{
+				if($contents === null)
+				{
+					$archive->addEmptyDir(rtrim($name, '/'));
+				}
+				else
+				{
+					$archive->addFromString($name, $contents);
+				}
+			}
+
+			$archive->close();
+		};
 	}
 
 	/**
