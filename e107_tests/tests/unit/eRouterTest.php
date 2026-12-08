@@ -9,8 +9,23 @@
 
 class eRouterTest extends \Test\Unit
 {
+	const RULES_ENDING_IN_AN_ASTERISK = "array('config' => array('format' => 'path'), 'rules' => array("
+		. "'item/<id:[\\d]+>/*' => array('view/item'), "
+		. "'only/<id:[\\d]+>/*' => array('view/only', 'allowVars' => array('colour')), "
+		. "'none/<id:[\\d]+>/*' => array('view/none', 'allowVars' => false), "
+		. "'fixed/<id:[\\d]+>/*' => array('view/fixed', 'defaultParams' => array('colour' => 'green')), "
+		. "'page/<id:[\\d]+>/*' => array('view/page', 'urlSuffix' => '.html'), "
+		. "'nulled/<id:[\\d]+>/*' => array('view/nulled', 'defaultParams' => array('colour' => null)), "
+		. "'opt(/<page:[\\d]+>)?/*' => array('view/opt'), "
+		. "'kind/<kind:[a-z]+>/*' => array('show/<kind>'), "
+		. "'plain/<id:[\\d]+>' => array('view/plain')))";
 
-	/** @var string[] override config files this test wrote, newest last */
+	const REPORTED = 'eRouterTest reports ';
+
+	const RULE_THAT_IS_THE_ASTERISK_ALONE = "array('config' => array('format' => 'path'), 'rules' => array('*' => array('view/any')))";
+
+
+	/** @var string[] files this test wrote under the override folder, newest last */
 	private $written = array();
 
 	protected function _after()
@@ -118,9 +133,10 @@ class eRouterTest extends \Test\Unit
 	 * @param string $module
 	 * @param string $profile
 	 * @param string $config the PHP expression config() returns
+	 * @param string $methods further methods of the config class, as PHP source
 	 * @return void
 	 */
-	private function writeOverrideConfig($module, $profile, $config = 'array()')
+	private function writeOverrideConfig($module, $profile, $config = 'array()', $methods = '')
 	{
 		$dir = e_CORE . 'override/url/' . $module;
 		if(!is_dir($dir))
@@ -130,7 +146,7 @@ class eRouterTest extends \Test\Unit
 
 		$file = $dir . '/' . $profile . '_url.php';
 		$class = eDispatcher::getConfigClassName($module, 'override/' . $profile);
-		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn {$config};\n\t}\n}\n");
+		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn {$config};\n\t}\n{$methods}}\n");
 		$this->written[] = $file;
 	}
 
@@ -156,23 +172,9 @@ class eRouterTest extends \Test\Unit
 	 */
 	public function testARuleEndingInAnAsteriskRoutesAnAddressThatStopsAtItsMatchOrGoesOnPastIt($address)
 	{
-		$this->writeOverrideConfig('news', 'append', "array('config' => array('format' => 'path'), 'rules' => array('item/<id:[\\d]+>/*' => array('view/item')))");
-		$restoreUrlConfig = $this->withUrlConfig(array('news' => 'override/append'));
-		$query = $_GET;
-		$legacy = eFront::isLegacy();
-		$_GET = array('route' => $address);
+		$this->writeOverrideConfig('news', 'append', self::RULES_ENDING_IN_AN_ASTERISK);
 
-		try
-		{
-			$request = new eRequest();
-			$routed = e107::getUrl()->front()->getRouter()->route($request);
-		}
-		finally
-		{
-			$_GET = $query;
-			eFront::isLegacy($legacy);
-			$restoreUrlConfig();
-		}
+		list($routed, $request) = $this->routeWith(array('news' => 'override/append'), array('route' => $address), function() {});
 
 		self::assertTrue($routed);
 		self::assertSame('news/view/item', $request->getRoute());
@@ -190,6 +192,369 @@ class eRouterTest extends \Test\Unit
 			'goes on with a name alone' => array('news/item/5/colour'),
 			'goes on with two names and two values' => array('news/item/5/colour/red/size/big'),
 		);
+	}
+
+	/**
+	 * @dataProvider addressesThatGoOnPastARuleEndingInAnAsterisk
+	 * @param string $address
+	 * @param array $spare what the rest of the address adds to $_GET
+	 * @param array $query what the query string had already put there
+	 * @param array $params what the rule itself gives the request
+	 * @param array $already what the request held before it was routed
+	 */
+	public function testTheRestOfAnAddressIsReadIntoGetAsAQueryStringWouldCarryItAndReplacesNothing($address, array $spare, array $query = array(), array $params = array('id' => '5'), array $already = array())
+	{
+		$this->writeOverrideConfig('news', 'append', self::RULES_ENDING_IN_AN_ASTERISK);
+		$get = null;
+
+		list($routed, $request) = $this->routeWith(array('news' => 'override/append'), $query, function(eRequest $request) use ($address, $already)
+		{
+			$request->setPathInfo($address);
+			$request->setRequestParams($already);
+		}, function() use (&$get)
+		{
+			$get = $_GET;
+		});
+
+		self::assertTrue($routed);
+		self::assertSame($already + $params, $request->getRequestParams());
+		self::assertSame($query + $spare, $get);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function addressesThatGoOnPastARuleEndingInAnAsterisk()
+	{
+		$token = array('e-token' => 'the-visitors-own');
+
+		return array(
+			'one pair' => array('news/item/5/colour/red', array('colour' => 'red')),
+			'two pairs' => array('news/item/5/colour/red/size/big', array('colour' => 'red', 'size' => 'big')),
+			'a value decoded once' => array('news/item/5/colour/a%20b%26c%3Dd%2Be/code/%2525', array('colour' => 'a b&c=d+e', 'code' => '%25')),
+			'a value outside Latin' => array('news/item/5/colour/%D1%81%D0%B8%D0%BD%D0%B8%D0%B9', array('colour' => "\xD1\x81\xD0\xB8\xD0\xBD\xD0\xB8\xD0\xB9")),
+			'the pairs come before the suffix' => array('news/page/5/colour/red.html', array('colour' => 'red')),
+			'a name with no value is dropped' => array('news/item/5/colour/red/size', array('colour' => 'red')),
+			'an empty value is dropped' => array('news/item/5/colour//size/big', array('size' => 'big')),
+			'the first of a repeated name is kept' => array('news/item/5/colour/red/colour/blue', array('colour' => 'red')),
+			'the rule\'s own parameter is kept' => array('news/item/5/id/abc', array()),
+			'a parameter the pattern left unmatched is still the rule\'s' => array('news/opt/page/abc', array(), array(), array()),
+			'a name the rule\'s route is built from' => array('news/kind/big/kind/small', array(), array(), array()),
+			'a default of null is kept' => array('news/nulled/5/colour/red', array(), array(), array('colour' => null, 'id' => '5')),
+			'a parameter the request already holds is kept' => array('news/item/5/colour/red', array(), array(), array('id' => '5'), array('colour' => 'blue')),
+			'a default parameter is kept' => array('news/fixed/5/colour/red/size/big', array('size' => 'big'), array(), array('colour' => 'green', 'id' => '5')),
+			'the query string wins' => array('news/item/5/colour/red/size/big', array('size' => 'big'), array('colour' => 'blue')),
+			'the form token is never read from the address' => array('news/item/5/e-token/x', array()),
+			'nor is it replaced' => array('news/item/5/e-token/x', array(), $token),
+			'the router\'s own name is never read from the address' => array('news/item/5/route/news', array()),
+			'array syntax with a key' => array('news/item/5/x%5Ba%5D/b', array()),
+			'array syntax without a key' => array('news/item/5/x%5B%5D/b', array()),
+			'a name repeated with array syntax' => array('news/item/5/x/1/x%5Ba%5D/b', array('x' => '1')),
+			'a name that starts with an underscore' => array('news/item/5/_x/b', array()),
+			'a name that starts with a digit' => array('news/item/5/1x/b', array()),
+			'a name with a dot' => array('news/item/5/a.b/c', array()),
+			'a name with a hyphen' => array('news/item/5/sort-by/date', array()),
+			'a name with a NUL byte' => array('news/item/5/a%00b/c', array()),
+			'an empty name is skipped with its value' => array('news/item/5//b/colour/red', array('colour' => 'red')),
+			'a rest that does not start at a segment' => array('news/item/5abc/x', array()),
+			'a list allows only its names' => array('news/only/5/colour/red/size/big', array('colour' => 'red')),
+			'false allows none' => array('news/none/5/colour/red', array()),
+			'nothing after the match' => array('news/item/5', array()),
+		);
+	}
+
+	public function testAnAddressThatGoesOnPastARuleWithoutAnAsteriskStillDoesNotMatchIt()
+	{
+		$this->writeOverrideConfig('news', 'append', self::RULES_ENDING_IN_AN_ASTERISK);
+
+		list(, $request, $get) = $this->routeWith(array('news' => 'override/append'), array(), function(eRequest $request)
+		{
+			$request->setPathInfo('news/plain/5/colour/red');
+		});
+
+		self::assertNotSame('news/view/plain', $request->getRoute());
+		self::assertSame(array(), $get);
+	}
+
+	public function testARuleThatIsTheAsteriskAloneReadsTheWholeAddressBack()
+	{
+		$this->writeOverrideConfig('news', 'bare', self::RULE_THAT_IS_THE_ASTERISK_ALONE);
+
+		list($routed, $request, $get) = $this->routeWith(array('news' => 'override/bare'), array(), function(eRequest $request)
+		{
+			$request->setPathInfo('news/colour/red/size/big');
+		});
+
+		self::assertTrue($routed);
+		self::assertSame('news/view/any', $request->getRoute());
+		self::assertSame(array(), $request->getRequestParams());
+		self::assertSame(array('colour' => 'red', 'size' => 'big'), $get);
+	}
+
+	/**
+	 * @dataProvider linksBuiltFromARuleEndingInAnAsterisk
+	 * @param string $profile
+	 * @param string $config
+	 * @param string $route
+	 * @param array $sent
+	 * @param string $address what the link ends in
+	 */
+	public function testALinkBuiltFromARuleEndingInAnAsteriskIsReadBackWholeOnTheSameRouter($profile, $config, $route, array $sent, $address)
+	{
+		$this->writeOverrideConfig('news', $profile, $config);
+
+		list($routed, $request, $get, $link) = $this->routeWith(array('news' => 'override/' . $profile), array(), function(eRequest $request, eRouter $router) use ($route, $sent)
+		{
+			$link = $router->assemble($route, $sent, array('amp' => '&'));
+			list($path, $query) = explode('?', $link);
+			parse_str($query, $_GET);
+			$request->setPathInfo((string) substr($path, strlen($request->getBasePath())));
+
+			return $link;
+		});
+
+		self::assertStringEndsWith($address, $link);
+		self::assertTrue($routed);
+		self::assertSame($route, $request->getRoute());
+		ksort($sent);
+		ksort($get);
+		self::assertSame($sent, $get);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function linksBuiltFromARuleEndingInAnAsterisk()
+	{
+		$spare = array('colour' => 'a b&c=d%e+f', 'size' => "\xD1\x81\xD0\xB8\xD0\xBD\xD0\xB8\xD0\xB9", 'path' => 'a/b', 'sort-by' => 'date');
+		$pairs = 'colour/a%20b%26c%3Dd%25e%2Bf/size/%D1%81%D0%B8%D0%BD%D0%B8%D0%B9';
+
+		return array(
+			'a parameter of its own and a suffix' => array('append', self::RULES_ENDING_IN_AN_ASTERISK, 'news/view/page', array('id' => '5') + $spare, 'news/page/5/' . $pairs . '.html?path=a%2Fb&sort-by=date'),
+			'the asterisk alone' => array('bare', self::RULE_THAT_IS_THE_ASTERISK_ALONE, 'news/view/any', $spare, 'news/' . $pairs . '?path=a%2Fb&sort-by=date'),
+		);
+	}
+
+	/**
+	 * @dataProvider rulesThatAllowNoSpareParameter
+	 * @param string $profile
+	 * @param string $config
+	 * @param string $route
+	 * @param array $sent
+	 * @param string $link what the link built from $sent ends in
+	 * @param string $address
+	 * @param array $get
+	 */
+	public function testARuleThatAllowsNoSpareParameterPutsNoneInItsAddressAndReadsNoneBack($profile, $config, $route, array $sent, $link, $address, array $get)
+	{
+		$this->writeOverrideConfig('news', $profile, $config);
+
+		list(, , $read, $built) = $this->routeWith(array('news' => 'override/' . $profile), array(), function(eRequest $request, eRouter $router) use ($route, $sent, $address)
+		{
+			$request->setPathInfo($address);
+
+			return $router->assemble($route, $sent, array('amp' => '&'));
+		});
+
+		self::assertStringEndsWith($link, $built);
+		self::assertSame($get, $read);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function rulesThatAllowNoSpareParameter()
+	{
+		$module = "array('config' => array('format' => 'path', 'allowVars' => false), 'rules' => array('list/*' => array('view/list')))";
+
+		return array(
+			'the rule says so' => array('append', self::RULES_ENDING_IN_AN_ASTERISK, 'news/view/none', array('id' => 5, 'colour' => 'red'), '/news/none/5', 'news/none/5/colour/red', array('id' => '5')),
+			'the module says so for a rule with no parameter of its own' => array('closed', $module, 'news/view/list', array('colour' => 'red'), '/news/list?colour=red', 'news/list/colour/red', array()),
+		);
+	}
+
+	public function testAControllerTakesAValueFromTheRestOfAnAddressOnlyThroughItsFilter()
+	{
+		$this->writeOverrideConfig('news', 'append', self::RULES_ENDING_IN_AN_ASTERISK);
+
+		list(, $request) = $this->routeWith(array('news' => 'override/append'), array(), function(eRequest $request)
+		{
+			$request->setPathInfo('news/item/5/colour/red/size/big/shape/round');
+		}, function(eRequest $request)
+		{
+			require_once(__DIR__ . '/fixtures/SpareParameterControllerFixture.php');
+			new SpareParameterControllerFixture($request, new eResponse());
+		});
+
+		self::assertSame(array('id' => '5', 'colour' => 'red'), $request->getRequestParams());
+	}
+
+	/**
+	 * @dataProvider addressesUnderALegacyRuleEndingInAnAsterisk
+	 * @param string $address
+	 * @param array $params
+	 * @param array $get
+	 * @param string $legacyQuery what the legacy script reads as e_QUERY
+	 * @param string $query the query string of the request
+	 */
+	public function testTheRestOfAnAddressReachesALegacyScriptOnlyAsAQueryStringValueWould($address, array $params, array $get, $legacyQuery, $query = '')
+	{
+		self::assertSame(array($params, $get, $legacyQuery, false), $this->routeInAChild($address, $query));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function addressesUnderALegacyRuleEndingInAnAsterisk()
+	{
+		$tag = array('tag' => 'php');
+
+		return array(
+			'the rule\'s own parameter fills the template' => array('news/extend/5/id/abc', array('id' => '5'), array('id' => '5'), 'extend.5'),
+			'an allowed name fills the template stripped' => array('news/tag/php/page/1%26e-token%3Dx', $tag, array('page' => '1e-tokenx') + $tag, 'tag=php&page=1e-tokenx'),
+			'a name the rule does not list fills nothing' => array('news/tag/php/size/1%26e-token%3Dx', $tag, $tag + array('page' => '0'), 'tag=php&page=0'),
+			'a rule that lists no name fills nothing' => array('news/any/php/page/1%26e-token%3Dx', $tag, array('page' => '0') + $tag, 'tag=php&page=0'),
+			'a marker is taken out of the address before it is read' => array('news/extend/5/col[en]our/red', array('id' => '5'), array('colour' => 'red', 'id' => '5'), 'extend.5', '[en]'),
+			'a marker taken out of the address leaves a name that is still refused' => array('news/extend/5/e-to[en]ken/abc', array('id' => '5'), array('id' => '5'), 'extend.5', '[en]'),
+			'a pair under a name the query string holds is dropped before its value is judged' => array('news/extend/5/colour/%3Cscript%3E', array('id' => '5'), array('colour' => 'blue', 'id' => '5'), 'extend.5', 'colour=blue'),
+			'a callback copying one parameter into another is given none' => array('news/title/intro/id/5%26e-token%3Dx', array('name' => 'intro'), array('id' => '5&e-token=x', 'name' => 'intro'), 'extend.intro'),
+		);
+	}
+
+	/**
+	 * @dataProvider valuesTheRequestFilterRefuses
+	 * @param string $value
+	 */
+	public function testAValueTheRequestFilterRefusesInAQueryStringIsRefusedInTheRestOfAnAddress($value)
+	{
+		self::assertSame(array(400), $this->routeInAChild('news/extend/5/colour/' . rawurlencode($value)));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function valuesTheRequestFilterRefuses()
+	{
+		return array(
+			'as a value of $_GET and in the query string' => array('<script>'),
+			'as a value of $_GET alone' => array(base64_encode('<script>')),
+		);
+	}
+
+	public function testOrdinaryTextTheRequestFilterAdmitsIsReadBack()
+	{
+		list($params, $get, $query) = $this->routeInAChild('news/extend/5/city/' . rawurlencode('Kansas City') . '/name/' . rawurlencode("O'Brien"));
+
+		self::assertSame(array('id' => '5'), $params);
+		self::assertSame(array('city' => 'Kansas City', 'name' => "O'Brien", 'id' => '5'), $get);
+		self::assertSame('extend.5', $query);
+	}
+
+	/**
+	 * @dataProvider restsOfAnAddressTheRulesPageReads
+	 * @param string $rest
+	 * @param array $get
+	 */
+	public function testThePageBehindARuleEndingInAnAsteriskIsGivenTheRestOfItsAddressInGet($rest, array $get)
+	{
+		$php = $this->legacyRulesInAChild() . "eRouter::clearCache(); register_shutdown_function(array('eRouter', 'clearCache')); "
+			. 'require_once(' . var_export(APP_PATH . '/index.php', true) . ');';
+		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true), $php, self::BUFFERED, array('REQUEST_URI' => '/news/act/' . $rest, 'QUERY_STRING' => ''));
+
+		self::assertSame(array(true, $get), self::reportedAfter($output, self::REPORTED, 'the child for /news/act/' . $rest));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function restsOfAnAddressTheRulesPageReads()
+	{
+		return array(
+			'a spare parameter' => array('colour/red', array('colour' => 'red')),
+			'the name of the form token' => array('e-token/x', array()),
+		);
+	}
+
+	/**
+	 * Routes $address through legacy rules in a child that boots as index.php does on a request for it, so that the router is what defines e_QUERY.
+	 *
+	 * @param string $address
+	 * @param string $query the query string of the request
+	 * @return array the request's parameters, $_GET, e_QUERY and the status answered when routing ran to its end, the status alone when it did not
+	 */
+	private function routeInAChild($address, $query = '')
+	{
+		$php = '$routed = array(); '
+			. 'register_shutdown_function(function() use (&$routed) { echo "\n' . self::REPORTED . '", json_encode(array_merge($routed, array(http_response_code()))), "\n"; }); '
+			. 'parse_str($_SERVER["QUERY_STRING"], $_GET); '
+			. $this->legacyRulesInAChild()
+			. '$router = new eRouter(); $router->loadConfig(true); eRouter::clearCache(); '
+			. '$request = new eRequest(); $router->route($request); $request->populateRequestParams(); '
+			. '$routed = array($request->getRequestParams(), $_GET, e_QUERY);';
+		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true), $php, self::BUFFERED, array('REQUEST_URI' => '/' . $address . '?' . $query, 'QUERY_STRING' => $query));
+
+		return self::reportedAfter($output, self::REPORTED, 'the child for /' . $address);
+	}
+
+	/**
+	 * Writes the legacy rules the children route by, and the page one of them includes, which reports whether its visitor is signed in and what $_GET holds.
+	 *
+	 * @return string the PHP that makes a child route news addresses by them
+	 */
+	private function legacyRulesInAChild()
+	{
+		$rules = "'extend/<id:[\\d]+>/*' => array('view/item', 'legacyQuery' => 'extend.{id}'), "
+			. "'tag/<tag:[\\w]+>/*' => array('list/tag', 'allowVars' => array('page'), 'legacyQuery' => 'tag={tag}&page={page}'), "
+			. "'any/<tag:[\\w]+>/*' => array('list/any', 'legacyQuery' => 'tag={tag}&page={page}'), "
+			. "'title/<name:[\\w]+>/*' => array('view/title', 'legacyQuery' => 'extend.{name}', 'parseCallback' => 'nameFromId'), "
+			. "'act/*' => array('view/act', 'legacy' => '{e_CORE}override/url/news/legacy_page.php')";
+		$callback = "\tpublic function nameFromId(eRequest \$request)\n\t{\n\t\tif(\$request->isRequestParam('id')) \$request->setRequestParam('name', \$request->getRequestParam('id'));\n\t}\n";
+		$this->writeOverrideConfig('news', 'legacy', "array('config' => array('format' => 'path', 'legacy' => '{e_BASE}news.php'), 'rules' => array({$rules}))", $callback);
+
+		$page = e_CORE . 'override/url/news/legacy_page.php';
+		file_put_contents($page, "<?php\necho \"\\n" . self::REPORTED . "\", json_encode(array(USER, \$_GET)), \"\\n\";\n");
+		$this->written[] = $page;
+
+		return "e107::getConfig()->set('url_config', array('news' => 'override/legacy') + (array) e107::getPref('url_config')); ";
+	}
+
+	/**
+	 * Routes a request under $urlConfig and hands back what reached $_GET, with the request's own parameters copied in as index.php copies them.
+	 *
+	 * @param array $urlConfig module => config location
+	 * @param array $query what $_GET holds when routing starts
+	 * @param callable $prepare given the request and the router before routing
+	 * @param callable|null $dispatch given the request once it is routed, before its parameters are copied into $_GET
+	 * @return array whether it routed, the request, $_GET afterwards, and what $prepare returned
+	 */
+	private function routeWith(array $urlConfig, array $query, $prepare, $dispatch = null)
+	{
+		$restoreUrlConfig = $this->withUrlConfig($urlConfig);
+		$before = $_GET;
+		$legacy = eFront::isLegacy();
+		$_GET = $query;
+
+		try
+		{
+			$request = new eRequest();
+			$router = e107::getUrl()->front()->getRouter();
+			$prepared = $prepare($request, $router);
+			$routed = $router->route($request);
+			if($dispatch !== null)
+			{
+				$dispatch($request);
+			}
+			$request->populateRequestParams();
+			$get = $_GET;
+		}
+		finally
+		{
+			$_GET = $before;
+			eFront::isLegacy($legacy);
+			$restoreUrlConfig();
+		}
+
+		return array($routed, $request, $get, $prepared);
 	}
 
 	/**

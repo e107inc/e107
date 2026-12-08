@@ -16,14 +16,16 @@ class eUrlRuleTest extends \Test\Unit
 	 * @param array $params
 	 * @param string $expected
 	 * @param array $options
+	 * @param string|null $route the route to build when the rule's own names a part of the pattern
 	 */
-	public function testASpareParameterGoesAfterTheAddressOnlyOnARuleEndingInAnAsteriskWithAPlainNameAndAValueOfOneSegment(array $rule, $pattern, array $params, $expected, array $options = array('amp' => '&amp;', 'encode' => true))
+	public function testASpareParameterGoesAfterTheAddressOnlyOnARuleEndingInAnAsteriskWithAPlainNameAndAValueOfOneSegment(array $rule, $pattern, array $params, $expected, array $options = array('amp' => '&amp;', 'encode' => true), $route = null)
 	{
 		$urlRule = new eUrlRule($rule, $pattern);
 		$router = new eRouter();
+		$route = $route === null ? $rule[0] : $route;
 
-		$first = $urlRule->createUrl($router, $rule[0], $params, $options);
-		$second = $urlRule->createUrl($router, $rule[0], $params, $options);
+		$first = $urlRule->createUrl($router, $route, $params, $options);
+		$second = $urlRule->createUrl($router, $route, $params, $options);
 
 		self::assertSame(array($expected, $expected), array($first, $second));
 	}
@@ -58,6 +60,8 @@ class eUrlRuleTest extends \Test\Unit
 			'a name that starts with a digit stays in the query string' => array($item, $pattern, array('id' => 5, '2nd' => 'red', 'size' => 'big'), 'item/5/size/big?2nd=red'),
 			'a name that is a number stays in the query string' => array($item, $pattern, array('id' => 5, 7 => 'red', 'size' => 'big'), 'item/5/size/big?7=red'),
 			'a name that ends in a line feed stays in the query string' => array($item, $pattern, array('id' => 5, "colour\n" => 'red', 'size' => 'big'), 'item/5/size/big?colour%0A=red'),
+			'a name the rule\'s route is built from stays in the query string' => array(array('show/<kind>'), 'kind/<kind:[a-z]+>/*', array('kind' => 'small', 'colour' => 'red'), 'kind/big/colour/red?kind=small', array('amp' => '&amp;', 'encode' => true), 'show/big'),
+			'the name of the form token stays in the query string' => array($item, $pattern, array('id' => 5, 'e-token' => 'abc', 'size' => 'big'), 'item/5/size/big?e-token=abc'),
 			'the name the router reads an address from stays in the query string' => array($item, $pattern, array('id' => 5, 'route' => 'news', 'size' => 'big'), 'item/5/size/big?route=news'),
 			'nothing that fits the address' => array($item, $pattern, array('id' => 5, 'colour' => '', 'shape' => array('round')), 'item/5?colour=&amp;shape[0]=round'),
 			'the suffix follows the parameters' => array(array('view/item', 'urlSuffix' => '.html'), $pattern, array('id' => 5, 'colour' => 'red'), 'item/5/colour/red.html'),
