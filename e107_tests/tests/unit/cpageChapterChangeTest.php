@@ -96,6 +96,19 @@ class cpageChapterChangeTest extends \Test\Unit
 		self::fail('no rule hides the '.self::LABEL." tab; the rules hiding something are:\n".implode("\n", $hidden));
 	}
 
+	public function testAChapterPostedAsAListIsAnsweredAsNoChapter()
+	{
+		$chapter = $this->haveChapterWithField(self::TITLE, self::FIELD, 'text');
+		$methods = array();
+
+		foreach($this->chapterChange(array($chapter)) as $command)
+		{
+			$methods[] = $command['method'];
+		}
+
+		self::assertContains('fadeOut', $methods, 'the response has to hide the '.self::LABEL.' tab');
+	}
+
 	/**
 	 * @return Crawler the create form with no chapter chosen
 	 */
@@ -121,7 +134,7 @@ class cpageChapterChangeTest extends \Test\Unit
 	}
 
 	/**
-	 * @param int $chapter
+	 * @param int|array $chapter
 	 * @return array[] the commands the request the dropdown sends answers with, each with its target, method and arguments
 	 */
 	private function chapterChange($chapter)
