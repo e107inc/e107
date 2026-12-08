@@ -1921,6 +1921,10 @@ $columnInfo = array(
 	   			$mes->add($hooks, E_MESSAGE_SUCCESS);
 		
 				$updateArray = array_merge($dlInfo,$dlMirrors);
+				if(!isset($_POST['download_thumb']))
+				{
+					unset($updateArray['download_thumb']);
+				}
 				$updateArray['WHERE'] = 'download_id='.intval($id);
 				
 				$mes->addAuto($sql->update('download',$updateArray), 'update', DOWLAN_2." (<a href='".e_PLUGIN."download/download.php?view.".$id."'>".$_POST['download_name']."</a>)");
