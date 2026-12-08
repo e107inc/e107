@@ -686,4 +686,62 @@
 
 			$mes->reset();
 		}
+
+		/**
+		 * A plugin with only a plugin.php is uninstalled by its own branch of {@see e107plugin::uninstall()}, which listeners such as the sitemap plugin's must hear once the plugin is gone, as they do for a plugin.xml plugin.
+		 *
+		 * @see https://github.com/e107inc/e107/issues/5128
+		 */
+		public function testUninstallingALegacyPluginFiresTheUninstallEvent()
+		{
+			$plugin = 'e107help_legacy_plugin';
+			$config = e107::getConfig();
+
+			$this->seedUrlPrefs(array(
+				'url_config'    => $config->get('url_config'),
+				'url_modules'   => $config->get('url_modules'),
+				'url_locations' => $config->get('url_locations'),
+				'url_aliases'   => $config->get('url_aliases'),
+			));
+
+			$this->writeAppFile('e107_plugins/' . $plugin . '/plugin.php', "<?php\n"
+				. "\$eplug_name = 'Legacy uninstall fixture';\n"
+				. "\$eplug_folder = '" . $plugin . "';\n"
+				. "\$eplug_version = '1.0';\n"
+				. "\$eplug_conffile = 'admin_config.php';\n"
+			);
+
+			$original = e107::getRegistry('core/e107/singleton/e107_event');
+			$uninstalled = array();
+
+			try
+			{
+				e107::getPlugin()->install($plugin);
+				$this->assertTrue($this->pluginIsInstalled($plugin), 'The legacy fixture did not install.');
+
+				$events = $this->createMock(e107_event::class);
+				$events->method('trigger')->willReturnCallback(function ($name, $data = null) use (&$uninstalled)
+				{
+					if($name === 'admin_plugin_uninstall')
+					{
+						$uninstalled[] = array(
+							'plugin'    => $data['plugin_path'],
+							'installed' => e107::getPlug()->load($data['plugin_path'])->isInstalled(),
+						);
+					}
+				});
+				e107::setRegistry('core/e107/singleton/e107_event', $events);
+
+				e107::getPlugin()->uninstall($plugin);
+			}
+			finally
+			{
+				e107::setRegistry('core/e107/singleton/e107_event', $original);
+				$this->getModule('\Helper\Unit')->removeAppPath('e107_plugins/' . $plugin);
+				e107::getDb()->createQueryBuilder()->delete('plugin')->where('plugin_path', $plugin)->execute();
+				e107::getPlug()->clearCache();
+			}
+
+			$this->assertSame(array(array('plugin' => $plugin, 'installed' => false)), $uninstalled);
+		}
 	}

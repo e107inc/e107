@@ -5048,6 +5048,9 @@ class e107plugin
 				e107::getConfig('core')->setPref($pref);
 				$this->rebuildUrlConfig();
 				e107::getConfig('core')->save(false, true, false);
+
+				e107::getPlug()->clearCache()->buildAddonPrefLists();
+				e107::getEvent()->trigger('admin_plugin_uninstall', $plug);
 			}
 
 			$logInfo = deftrue($plug['plugin_name'], $plug['plugin_name']) . " v" . $plug['plugin_version'] . " ({e_PLUGIN}" . $plug['plugin_path'] . ")";
