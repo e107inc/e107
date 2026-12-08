@@ -836,7 +836,7 @@ class e107Email extends PHPMailer
 		}
 		*/
 
-		$siteTheme = e107::getConfig()->get('site_theme');
+		$siteTheme = e107::getConfig()->get('sitetheme');
 
 		$eml['shortcodes']['BODY'] 		= !empty($eml['body']) ? $eml['body'] : ''; // $tp->toEmail($eml['body']) : '';
 		$eml['shortcodes']['SUBJECT'] 	= !empty($eml['subject']) ? $eml['subject'] : '';
