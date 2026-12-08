@@ -919,6 +919,7 @@ class comment
 		// operator asked for it to be allowed or merely logged.
 		if(!e107::getSession()->check(false)) return false;			// This will return false on error
 
+		$editpid = null;
 		if (isset($_GET['comment']) && $_GET['comment'] == 'edit')
 		{
 			$eaction = 'edit';
