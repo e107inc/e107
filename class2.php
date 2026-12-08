@@ -2133,12 +2133,55 @@ class error_handler
 		}
 		else
 		{
-			$backtrace = array_slice(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT, 4), 2);
+			$backtrace = array();
+
+			foreach(array_slice(debug_backtrace(0, 4), 2) as $frame)
+			{
+				$backtrace[] = $this->withShortArguments($frame);
+			}
 		}
 
 		$error['trace'] = $backtrace;
 		$this->errors[] = $error;
 
+	}
+
+	/**
+	 * @param array $frame a {@see debug_backtrace()} frame, whose arguments below PHP 8 are references to the caller's own variables
+	 * @return array the frame with each argument copied short: text to its first 200 characters, an array, an object or text that is not UTF-8 to a description
+	 */
+	private function withShortArguments(array $frame)
+	{
+		if(!isset($frame['args']))
+		{
+			return $frame;
+		}
+
+		$short = array();
+
+		foreach($frame['args'] as $key => $argument)
+		{
+			if(is_object($argument))
+			{
+				$short[$key] = get_class($argument).' object';
+			}
+			elseif(is_array($argument))
+			{
+				$short[$key] = 'array('.count($argument).')';
+			}
+			elseif(is_string($argument))
+			{
+				$short[$key] = preg_match('/^.{0,200}/su', $argument, $text) ? $text[0] : 'string('.strlen($argument).')';
+			}
+			else
+			{
+				$short[$key] = $argument;
+			}
+		}
+
+		$frame['args'] = $short;
+
+		return $frame;
 	}
 
 
