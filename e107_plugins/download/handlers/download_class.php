@@ -97,7 +97,7 @@ class download
 		$tp = e107::getParser();
 		$pref = e107::getPref();
 	
-		$tmp = explode('.', e_QUERY);
+		$tmp = array_pad(explode('.', e_QUERY), 6, '');
 		
 		$order = str_replace("download_","", varset($pref['download_order'], 'id'));
 						
@@ -113,7 +113,7 @@ class download
 		{
 			$this->qry['action'] 	= (string) $_GET['action'];
 			$this->qry['view'] 		= varset($_GET['view']) ? intval($_GET['view']) : $this->qry['view'];
-			$this->qry['id']		= intval($_GET['id']);
+			$this->qry['id']		= (int) varset($_GET['id'], 0);
 			$this->qry['order'] 	= vartrue($_GET['order']) && in_array("download_".$_GET['order'],$this->orderOptions) ? $_GET['order'] : $this->qry['order'];
 			$this->qry['sort'] 		= (varset($_GET['sort']) == 'asc') ? "asc" : 'desc';
 			$this->qry['from']		= intval(varset($_GET['from'],0));
@@ -148,7 +148,7 @@ class download
 		{
 			$this->qry['view'] 		= varset($_POST['view']) ? intval($_POST['view']) : 10;
 			$this->qry['order'] 	= varset($_POST['order']) && in_array("download_".$_POST['order'],$this->orderOptions) ? $_POST['order'] : 'datestamp';
-			$this->qry['sort'] 		= (strtolower($_POST['sort']) == 'asc') ? "asc" : 'desc';	
+			$this->qry['sort'] 		= (strtolower(varset($_POST['sort'])) == 'asc') ? "asc" : 'desc';
 		}	
 		
 
@@ -644,7 +644,7 @@ class download
 		{
 			$template = e107::getTemplate('download','download');
 			
-			$DOWNLOAD_LIST_CAPTION 		= $template['list']['caption'];	
+			$DOWNLOAD_LIST_CAPTION 		= varset($template['list']['caption']);
 			$DOWNLOAD_LIST_TABLE_START 	= $template['list']['start'];	
 			$DOWNLOAD_LIST_TABLE 		= $template['list']['item'];
 			$DOWNLOAD_LIST_TABLE_END 	= $template['list']['end'];		
