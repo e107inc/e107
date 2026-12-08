@@ -3768,9 +3768,10 @@ class e_tree_model extends e_front_model
 	 */
 	protected function countResults($sql)
 	{
-		$qry = $this->getParam('db_query');
+		$total = $sql->foundRows();
+		$this->_total = is_int($total) ? $total : false;
 
-		// @todo Move to $sql->foundRows();
+		$qry = $this->getParam('db_query');
 
 		$qry = str_replace('SQL_CALC_FOUND_ROWS', '', $qry); // Deprecated as of MySQL 8.0
 
