@@ -27,6 +27,8 @@ $ns = e107::getRender();
 
 require_once(HEADERF);
 
+$pagerSelf = strtr(e_REQUEST_SELF, array(',' => '%2C', '=' => '%3D', '{' => '%7B', '}' => '%7D'));
+
 
 $action = 'exit';
 if (e_QUERY)
@@ -101,7 +103,7 @@ if ($action == "comments")
 			$userposts_comments_table_string .= parse_userposts_comments_table($row, $USERPOSTS_TEMPLATE['comments_table']);
 		}
 
-		$parms = $ctotal.",10,".$from.",".e_REQUEST_SELF."?[FROM].comments.".$id;
+		$parms = $ctotal.",10,".$from.",".$pagerSelf."?[FROM].comments.".$id;
 		$nextprev = $ctotal ? $tp->parseTemplate("{NEXTPREV={$parms}}") : '';
 		if($nextprev) $nextprev = str_replace('{USERPOSTS_NEXTPREV}', $nextprev, $USERPOSTS_TEMPLATE['np_table']);
 		$vars = new e_vars(array(
@@ -250,7 +252,7 @@ elseif ($action == 'forums')
 
 		$ftotal = $sqlp->foundRows();
 
-		$parms = $ftotal.",10,".$from.",".e_REQUEST_SELF."?[FROM].forums.".$id;
+		$parms = $ftotal.",10,".$from.",".$pagerSelf."?[FROM].forums.".$id;
 		$vars->NEXTPREV = $ftotal ? $tp->parseTemplate("{NEXTPREV={$parms}}") : '';
 		if($vars->NEXTPREV) $vars->NEXTPREV =  str_replace('{USERPOSTS_NEXTPREV}', $vars->NEXTPREV, $USERPOSTS_TEMPLATE['np_table']);
 		$vars->USERPOSTS_FORUM_SEARCH_VALUE = htmlspecialchars($_POST['f_query'], ENT_QUOTES, CHARSET);

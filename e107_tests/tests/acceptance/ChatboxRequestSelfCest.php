@@ -181,6 +181,67 @@ class ChatboxRequestSelfCest
 			'the posts this visitor may see fill one page, and a post held back from them is not a post to offer them a page of');
 	}
 
+	public function aPathAfterTheScriptCannotKeyThePaginator(AcceptanceTester $I)
+	{
+		$I->wantTo('see the chat page offer the pages it has, whatever path follows its name');
+
+		$this->seeOnePage($I, '/' . \Test\PagerAddress::KEYED_PARAMETERS);
+	}
+
+	public function aRewrittenAddressCannotKeyThePaginator(AcceptanceTester $I)
+	{
+		$I->wantTo('see the chat page offer the pages it has, whatever address a rewrite reports');
+
+		$this->seeOnePageBehindARewrite($I, self::REWRITTEN . \Test\PagerAddress::KEYED_PARAMETERS);
+	}
+
+	public function aCurlyBracketInARewrittenAddressCannotEndThePaginator(AcceptanceTester $I)
+	{
+		$I->wantTo('see the chat page offer the pages it has, whatever brackets a rewrite reports');
+
+		$this->seeOnePageBehindARewrite($I, self::REWRITTEN . '}');
+	}
+
+	public function aCommaInTheAddressCannotRelabelThePages(AcceptanceTester $I)
+	{
+		$I->wantTo('follow a numbered page link from a chat page whose address has commas in it');
+
+		$this->seedPosts($I);
+
+		$I->amOnPage(self::CHAT_PAGE . \Test\PagerAddress::COMMA_PATH);
+
+		$source = $I->grabPageSource();
+
+		$I->assertStringContainsString('/?' . self::SECOND_PAGE_QUERY . "'", $source,
+			'the page links have to keep their own query after an address with commas in it');
+		\Test\PagerAddress::seePagesLabelledByNumber($I, $source);
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string $path what follows the script's name
+	 * @return void
+	 */
+	private function seeOnePage(AcceptanceTester $I, $path)
+	{
+		$I->amOnPage(self::CHAT_PAGE . $path);
+
+		$I->assertStringContainsString(self::EMPTY_PAGINATOR, $I->grabPageSource(),
+			'an empty chatbox has one page, and nothing in the requested address is the paginator\'s');
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string $rewritten the address a rewrite reports
+	 * @return void
+	 */
+	private function seeOnePageBehindARewrite(AcceptanceTester $I, $rewritten)
+	{
+		$I->haveHttpHeader('X-Rewrite-Url', $rewritten);
+
+		$this->seeOnePage($I, '');
+	}
+
 	private function grabFormAction(AcceptanceTester $I, $pattern)
 	{
 		$source = $I->grabPageSource();
