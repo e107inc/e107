@@ -23,7 +23,6 @@ class cronScheduleSaveTest extends \Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
 		\Test\CoreTable::drop('admin_history');
 	}
 
@@ -71,8 +70,6 @@ class cronScheduleSaveTest extends \Test\Unit
 
 		try
 		{
-			putenv('QUERY_STRING=mode=main&action=edit&id='.$id);
-
 			$post = array(
 				'cron_active'           => '0',
 				'tab'                   => $tab,
@@ -80,12 +77,7 @@ class cronScheduleSaveTest extends \Test\Unit
 				'__after_submit_action' => 'edit',
 			);
 
-			$seed = "\$_GET = array('mode' => 'main', 'action' => 'edit', 'id' => ".$id."); ";
-			$seed .= "e107::getUser()->setData(e107::user(1)); ";
-			$seed .= "\$_POST = ".var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ";
-
-			$page = $this->renderInBootedCli('e107_admin/cron.php', $seed, self::BUFFERED);
-			self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
+			$this->openAdminPage('e107_admin/cron.php', 'mode=main&action=edit&id='.$id, '0', "\$_POST = ".var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ");
 
 			$row = $db->createQueryBuilder()->select('cron_tab')->from('cron')->where('cron_id', $id)->fetchRow();
 		}

@@ -37,8 +37,6 @@ class adminUiFailedSaveTest extends \Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
-
 		e107::getDb()->execute('DROP TABLE IF EXISTS `'.MPREFIX.self::TABLE.'`');
 		\Test\CoreTable::drop('admin_history');
 	}
@@ -151,18 +149,10 @@ class adminUiFailedSaveTest extends \Test\Unit
 	 */
 	private function save($id, array $post)
 	{
-		putenv('QUERY_STRING=mode=main&action=edit&id='.$id);
-
 		$post['etrigger_submit'] = 'update';
 		$post['__after_submit_action'] = 'edit';
 
-		$seed = 'e107::getUser()->setData(e107::user(USERID)); ';
-		$seed .= '$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ";
-
-		$page = $this->renderInBootedCli('e107_tests/tests/unit/fixtures/AdminUiFailedSavePage.php', $seed);
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage('e107_tests/tests/unit/fixtures/AdminUiFailedSavePage.php', 'mode=main&action=edit&id='.$id, '0', '$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ");
 	}
 
 	/**

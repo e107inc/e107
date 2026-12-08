@@ -45,14 +45,8 @@ class Unit extends \Codeception\Test\Unit
 	/** The constants of a visitor who is not signed in, for $constants of {@see Unit::runInBootedCliDefining()}, defined before the child's boot could define the CLI's administrator. */
 	const VISITOR = array('USER' => false, 'USERID' => 0, 'ADMIN' => false, 'ADMINPERMS' => '', 'GUEST' => true, 'USERCLASS_LIST' => '252,251,0');
 
-	/** PHP for a child's seed that makes the main administrator, user 1, the current user. */
-	const AS_MAIN_ADMIN = "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
-
 	/** The names a Turkish locale goes by, for {@see Unit::withLocale()}. */
 	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
-
-	/** The constants an admin page takes from the admin theme, which a CLI child never loads; pass as $constants to {@see Unit::renderInBootedCli()}. */
-	const ADMIN_THEME = array('SEP' => ' &raquo; ');
 
 	/** @var int addresses handed out so far, across every test in the run */
 	private static $visitorsSeated = 0;
@@ -688,7 +682,7 @@ class Unit extends \Codeception\Test\Unit
 	 * @param string $query the query string
 	 * @param string $perms user_perms, e.g. '4.3.'
 	 * @param string $seed PHP setting up request data before the script is loaded
-	 * @param array $constants name => value, defined before the child boots
+	 * @param array $constants name => value, defined before the child boots; 'e_ADMIN_AREA' => false opens a page outside the admin area
 	 * @return string the page
 	 */
 	protected function openAdminPage($script, $query, $perms = '0', $seed = '', array $constants = array())

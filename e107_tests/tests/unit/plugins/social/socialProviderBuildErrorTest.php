@@ -17,18 +17,10 @@ class socialProviderBuildErrorTest extends \Test\Unit
 	/** A key file name holding a markup tag, as a hand-made post to the login forms' save stores it. */
 	const KEY_FILE = '/nonexistent/<b>e107tests-key-file</b>';
 
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
-
 	public function testTheConfigurePageShowsAProviderBuildErrorAsText()
 	{
-		putenv('QUERY_STRING=mode=main&action=configure');
+		$page = $this->openAdminPage('e107_plugins/social/admin_config.php', 'mode=main&action=configure', '0', $this->brokenApple());
 
-		$page = $this->renderInBootedCli('e107_plugins/social/admin_config.php', $this->brokenApple(), self::BUFFERED);
-
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
 		$this->assertTheErrorReadsAsText($page);
 	}
 

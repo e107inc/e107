@@ -46,19 +46,13 @@ class pm_adminMessageListTest extends pm_fixture
 	{
 		e107::getDb()->createQueryBuilder()->delete('private_msg')->where('pm_id', $this->messageId)->execute();
 		$this->dropMemberRows();
-		putenv('QUERY_STRING');
 		parent::_after();
 	}
 
 	public function testTheSenderColumnPrintsAStoredNameAsText()
 	{
-		putenv('QUERY_STRING=mode=main&action=list');
+		$page = $this->openAdminPage('e107_plugins/pm/admin_config.php', 'mode=main&action=list', '0', "e107::includeLan(e_PLUGIN.'pm/languages/'.e_LANGUAGE.'_global.php'); ");
 
-		$seed = self::AS_MAIN_ADMIN;
-		$seed .= "e107::includeLan(e_PLUGIN.'pm/languages/'.e_LANGUAGE.'_global.php'); ";
-		$page = $this->renderInBootedCli('e107_plugins/pm/admin_config.php', $seed, self::BUFFERED, array('e_ADMIN_AREA' => true));
-
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
 		self::assertStringNotContainsString('<name-x>', $page);
 		self::assertSame(1, preg_match('#<td[^>]*>\s*'.preg_quote(self::storedNameAsText(), '#').'\s*</td>#', $page), "The name does not print as text in its column:\n".$page);
 	}

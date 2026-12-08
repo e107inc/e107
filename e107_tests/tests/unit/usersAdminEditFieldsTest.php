@@ -27,8 +27,6 @@ class usersAdminEditFieldsTest extends \Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
-
 		$db = e107::getDb();
 
 		foreach($this->members as $id)
@@ -122,7 +120,7 @@ class usersAdminEditFieldsTest extends \Test\Unit
 		$form = $this->editForm($id);
 		$form['perms'] = array('0', 'I');
 
-		$this->save($id, $form, $this->bootedAdminHolding('4.3.'));
+		$this->save($id, $form, '4.3.');
 
 		self::assertSame('I.', $this->stored($id, 'user_perms'), 'an administrator who may grant permissions but is not a main admin cannot grant main admin');
 	}
@@ -350,35 +348,27 @@ class usersAdminEditFieldsTest extends \Test\Unit
 	 *
 	 * @param int $id
 	 * @param array $post
-	 * @param array $saver who saves, as {@see \Test\Unit::bootedAdminHolding()} gives it; the main admin when empty
+	 * @param string $perms the saver's user_perms
 	 * @return string the page
 	 */
-	private function save($id, array $post, array $saver = array(array(), ''))
+	private function save($id, array $post, $perms = '0')
 	{
 		$post['etrigger_submit'] = 'update';
 		$post['__after_submit_action'] = 'edit';
 
-		return $this->usersPage($id, $saver[1].'$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ", array(), $saver[0]);
+		return $this->usersPage($id, '$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ", array(), $perms);
 	}
 
 	/**
 	 * @param int $id
 	 * @param string $seed
 	 * @param array $query further query parameters
-	 * @param array $constants name => value, defined in the child before class2.php could
+	 * @param string $perms the user_perms of the administrator who opens it
 	 * @return string
 	 */
-	private function usersPage($id, $seed, array $query = array(), array $constants = array())
+	private function usersPage($id, $seed, array $query = array(), $perms = '0')
 	{
-		$get = array('mode' => 'main', 'action' => 'edit', 'id' => $id) + $query;
-		putenv('QUERY_STRING='.http_build_query($get));
-
-		$seed = "define('SEP', ' &raquo; '); \$_GET = ".var_export($get, true).'; e107::getUser()->setData(e107::user(USERID)); '.$seed;
-		$page = $this->renderInBootedCli('e107_admin/users.php', $seed, '', $constants);
-
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage('e107_admin/users.php', http_build_query(array('mode' => 'main', 'action' => 'edit', 'id' => $id) + $query), $perms, $seed);
 	}
 
 	/**

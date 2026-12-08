@@ -19,7 +19,7 @@ class footerRenderTimeTest extends \Test\Unit
 
 	public function testAnAdminPageRenderedInUnderFiveMillisecondsIsFinished()
 	{
-		$this->assertFinished($this->renderInBootedCli('e107_admin/db.php', $this->oneMillisecondClock()));
+		$this->assertFinished($this->openAdminPage('e107_admin/db.php', '', '0', $this->oneMillisecondClock()));
 	}
 
 	public function testTheTimeProfileOfAPageWithUnderFiveMillisecondsOfDatabaseTimeIsShown()

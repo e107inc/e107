@@ -37,8 +37,6 @@ class cpageFailedSaveTest extends \Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
-
 		$db = e107::getDb();
 		$db->createQueryBuilder()->delete('page')->whereLike('page_title', self::TITLE.'%')->execute();
 		$this->dropChapters();
@@ -109,19 +107,12 @@ class cpageFailedSaveTest extends \Test\Unit
 	 */
 	private function open($query, array $post = array(), $seed = '')
 	{
-		putenv('QUERY_STRING='.$query);
-
-		$seed = "e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/admin/lan_admin.php'); e107::getUser()->setData(e107::user(USERID)); ".$seed;
-
 		if($post)
 		{
 			$seed .= '$_POST = '.var_export($post + array('etrigger_submit' => 'update'), true)." + array('e-token' => defset('e_TOKEN')); ";
 		}
 
-		$page = $this->renderInBootedCli('e107_admin/cpage.php', $seed);
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage('e107_admin/cpage.php', $query, '0', $seed);
 	}
 
 	/**

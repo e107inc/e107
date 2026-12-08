@@ -16,8 +16,8 @@ class dbHttpContentTest extends \Test\Unit
 {
 	const MARKER = 'e107help-6860';
 
-	/** Opens the check under a Site URL and a trusted host that no stored row holds, with the SEP the admin theme would define. */
-	const SEED = "define('SEP', ' &raquo; '); \$_GET['mode'] = 'http_content'; e107::getConfig()->set('siteurl', 'https://e107help.test/')->set('trusted_hosts', 'mirror.e107help.test'); ";
+	/** Opens the check under a Site URL and a trusted host that no stored row holds. */
+	const SEED = "e107::getConfig()->set('siteurl', 'https://e107help.test/')->set('trusted_hosts', 'mirror.e107help.test'); ";
 
 	/** A core row named as a backup of the preferences. */
 	const BACKUP = 'e107help6860_Backup';
@@ -93,7 +93,7 @@ class dbHttpContentTest extends \Test\Unit
 	 */
 	private function rowsListed($table)
 	{
-		$page = $this->renderInBootedCli('e107_admin/db.php', self::SEED);
+		$page = $this->openAdminPage('e107_admin/db.php', 'mode=http_content', '0', self::SEED);
 
 		return preg_match('/\b'.preg_quote($table, '/').' \((\d+)\)/', $page, $match) ? (int) $match[1] : 0;
 	}

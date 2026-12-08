@@ -18,11 +18,6 @@ class notifyEmailValueTest extends \Test\Unit
 
 	const PLAIN = 'notify@example.test';
 
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
-
 	public function testTheStoredAddressStaysInsideTheValueAttribute()
 	{
 		$page = $this->configPage(array(
@@ -44,16 +39,7 @@ class notifyEmailValueTest extends \Test\Unit
 	 */
 	private function configPage(array $events)
 	{
-		putenv('QUERY_STRING=mode=main&action=config');
-
-		$seed = "\$_GET = array('mode' => 'main', 'action' => 'config'); ";
-		$seed .= "e107::getUser()->setData(e107::user(1)); ";
-		$seed .= "e107::getConfig('notify')->set('event', ".var_export($events, true)."); ";
-
-		$page = $this->renderInBootedCli('e107_admin/notify.php', $seed, self::BUFFERED);
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage('e107_admin/notify.php', 'mode=main&action=config', '0', "e107::getConfig('notify')->set('event', ".var_export($events, true)."); ");
 	}
 
 	/**
