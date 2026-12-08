@@ -8,6 +8,8 @@
  *
  */
 
+use e107\Http\Request;
+
 require_once("class2.php");
 e107::coreLan('page');
 
@@ -1257,9 +1259,7 @@ class pageClass
 
 		if(isset($_POST['submit_page_pw']))
 		{
-			$submitted = varset($_POST['page_pw']);
-
-			if(is_string($submitted) && hash_equals((string) $page_password, $submitted))
+			if(hash_equals((string) $page_password, Request::getStringParam($_POST, 'page_pw')))
 			{
 				$this->setPageCookie();
 				$this->authorized = true;
@@ -1275,8 +1275,7 @@ class pageClass
 			// TODO - e_COOKIE
 			$cookiename = $this->getCookieName();
 
-			if(isset($_COOKIE[$cookiename]) && is_string($_COOKIE[$cookiename])
-				&& hash_equals(md5($page_password.USERID), $_COOKIE[$cookiename]))
+			if(hash_equals(md5($page_password.USERID), Request::getStringParam($_COOKIE, $cookiename)))
 			{
 				$this->authorized = true;
 				return TRUE;

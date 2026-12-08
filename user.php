@@ -14,6 +14,8 @@
  */
 //HCL define('PAGE_NAME', 'Members');
 
+use e107\Http\Request;
+
 require_once("class2.php");
 e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/lan_'.e_PAGE);
 
@@ -48,7 +50,7 @@ $user_list_max = 50;
 
 if(e_AJAX_REQUEST)
 {
-	$q = $full_perms && is_string(varset($_POST['q'])) ? e107::getParser()->filter($_POST['q']) : '';
+	$q = $full_perms ? e107::getParser()->filter(Request::getStringParam($_POST, 'q')) : '';
 
 	if($q !== '')
 	{
