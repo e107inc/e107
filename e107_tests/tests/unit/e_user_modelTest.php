@@ -180,4 +180,35 @@
 				'checkAdminPwchangeToken() raised '.implode('; ', $raised).' for a value posted as an '
 				.'array, so the cast ran before the type was checked.');
 		}
+
+		public function testRenderEmailFillsWhatTheFrontThemesSignupEntryLeavesOutFromCore()
+		{
+			$path = e107::getThemeInfo('front', 'rel').'templates/email_template.php';
+			$this->assertFileDoesNotExist($path, 'the front theme has an email template of its own, which this test would replace');
+			file_put_contents($path, "<?php\n\$EMAIL_TEMPLATE['signup']['header'] = '<html><body>';\n");
+			e107::setRegistry('core/e107/templates/email/ext', null);
+
+			try
+			{
+				$mail = e107::getSystemUser(0, false)->renderEmail('signup', array(
+					'user_id'        => 0,
+					'user_name'      => 'signup',
+					'user_login'     => '',
+					'user_loginname' => 'signup',
+					'user_email'     => 'signup@example.invalid',
+					'user_password'  => 'signup',
+					'user_sess'      => '',
+					'user_website'   => '',
+					'activation_url' => '',
+				));
+			}
+			finally
+			{
+				unlink($path);
+				e107::setRegistry('core/e107/templates/email/ext', null);
+			}
+
+			$core = e107::getCoreTemplate('email', 'signup', false);
+			$this->assertStringContainsString($core['body'], $mail['email_body']);
+		}
 	}

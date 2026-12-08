@@ -1680,7 +1680,7 @@ class e_system_user extends e_user_model
 	 */
 	public function renderEmail($type, $userInfo)
 	{
-		global $SIGNUPEMAIL_USETHEME, $QUICKADDUSER_TEMPLATE, $NOTIFY_TEMPLATE;
+		global $SIGNUPEMAIL_USETHEME;
 		$pref = e107::getPref();
 		$ret = array();
 		$tp = e107::getParser();
@@ -1696,40 +1696,10 @@ class e_system_user extends e_user_model
 		// required for signup and quickadd email type
 		e107::coreLan('signup');
 
-		$EMAIL_TEMPLATE = e107::getCoreTemplate('email');
-		
-		if(!is_array($EMAIL_TEMPLATE)) //BC Fixes. pre v2 alpha3. 
-		{
-			// load from old location. (root of theme folder if it exists)
-
-			$SIGNUPEMAIL_SUBJECT = '';
-			$SIGNUPEMAIL_CC = '';
-			$SIGNUPEMAIL_BCC = '';
-			$SIGNUPEMAIL_ATTACHMENTS = '';
-			$SIGNUPEMAIL_TEMPLATE = '';
-
-
-			if (file_exists(THEME.'email_template.php'))
-			{
-				include(THEME.'email_template.php');
-			}
-			else
-			{
-				// include core default. 
-				include(e107::coreTemplatePath('email'));
-			}
-			
-			// BC Fixes. 
-			$EMAIL_TEMPLATE['signup']['subject'] 		= $SIGNUPEMAIL_SUBJECT;
-			$EMAIL_TEMPLATE['signup']['cc']				= $SIGNUPEMAIL_CC;
-			$EMAIL_TEMPLATE['signup']['bcc']			= $SIGNUPEMAIL_BCC;
-			$EMAIL_TEMPLATE['signup']['attachments']	= $SIGNUPEMAIL_ATTACHMENTS;		
-			$EMAIL_TEMPLATE['signup']['body']			= $SIGNUPEMAIL_TEMPLATE;
-
-			$EMAIL_TEMPLATE['quickadduser']['body']	= vartrue($QUICKADDUSER_TEMPLATE['email_body'], '');
-			$EMAIL_TEMPLATE['notify']['body']			= vartrue($NOTIFY_TEMPLATE['email_body'], '');
-
-		}
+		$EMAIL_TEMPLATE = array(
+			'signup'       => e107::getCoreTemplate('email', 'signup', 'front', true),
+			'quickadduser' => e107::getCoreTemplate('email', 'quickadduser', 'front', true),
+		);
 		
 		$template = '';
 		switch ($type) 
