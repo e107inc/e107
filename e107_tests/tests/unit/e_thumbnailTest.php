@@ -431,11 +431,24 @@
 			self::assertSame(0, $warm['connects'], 'a public thumbnail opened a database connection with the index warm');
 		}
 
+		public function testThumbPhpDiscardsWhatTheConfigPrintsWithoutANoticeWhenPhpOpenedNoBuffer()
+		{
+			$bom = "require_once(".var_export(__DIR__.'/thumb_config_bom_double.php', true)."); thumb_config_bom_double::wrap(); ";
+
+			$sent = $this->thumbPhp('e_THEME/bootstrap5/images/lumen.png', 0, $bom);
+
+			self::assertStringStartsNotWith("\xEF\xBB\xBF", $sent['output'], "the BOM the config printed went out first:\n".$sent['output']);
+			self::assertStringNotContainsString('ob_end_clean()', $sent['output'], 'thumb.php logged a notice clearing a buffer it never opened');
+			self::assertStringContainsString("\x89PNG", $sent['output'], 'thumb.php served no PNG');
+		}
+
 		/**
 		 * @param string $src a PNG
-		 * @return array 'width', of the PNG thumb.php served for $src at w=16 in a child of its own, and 'connects', how many database connections it opened
+		 * @param int $buffers output buffers the child opens before thumb.php runs, as PHP does for a request when output_buffering is on
+		 * @param string $before PHP the child runs just before thumb.php
+		 * @return array 'width', of the PNG thumb.php served for $src at w=16 in a child of its own and left in those buffers, 'connects', how many database connections it opened, and 'output', what the child printed outside those buffers, stderr included
 		 */
-		private function thumbPhp($src)
+		private function thumbPhp($src, $buffers = 1, $before = '')
 		{
 			$script = APP_PATH.'/thumb.php';
 
@@ -446,7 +459,7 @@
 			$php .= "\$_SERVER['PHP_SELF'] = \$_SERVER['SCRIPT_NAME'] = '/thumb.php'; ";
 			$php .= "\$_SERVER['HTTP_HOST'] = 'localhost'; ";
 			$php .= "define('E107_DBG_TRAFFIC', true); ";
-			$php .= "ob_start(); ob_start(); ";
+			$php .= str_repeat('ob_start(); ', $buffers);
 			$php .= "register_shutdown_function(function () { ";
 			$php .= "\$body = ''; while(ob_get_level() > 0) { \$body = ob_get_clean().\$body; } ";
 			$php .= "\$png = strpos(\$body, \"\\x89PNG\"); ";
@@ -454,11 +467,14 @@
 			$php .= "\$who = e107::getSingleton('e107_traffic')->aTrafficWho; ";
 			$php .= "\$connects = isset(\$who['db Connect']) ? count(\$who['db Connect']) : 0; ";
 			$php .= "echo PHP_EOL.'THUMB-SENT:'.json_encode(array('width' => \$size ? \$size[0] : 0, 'connects' => \$connects)).PHP_EOL; }); ";
-			$php .= "require(".var_export($script, true)."); ";
+			$php .= $before."require(".var_export($script, true)."); ";
 
 			list($output) = $this->runInCli($php);
 
-			return self::reportedAfter($output, 'THUMB-SENT:', 'the thumb.php child for '.$src);
+			$sent = self::reportedAfter($output, 'THUMB-SENT:', 'the thumb.php child for '.$src);
+			$sent['output'] = implode("\n", $output);
+
+			return $sent;
 		}
 
 		/**
