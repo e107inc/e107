@@ -727,12 +727,10 @@ class news_front
 			// include news-thumbnail/image in meta. - always put this one first.
 			if(!empty($news['news_thumbnail']))
 			{
-				$iurl = (substr($news['news_thumbnail'],0,3)=="{e_") ? $news['news_thumbnail'] : SITEURL.e_IMAGE."newspost_images/".$news['news_thumbnail'];
-				$tmp = explode(",", $iurl);
+				$mimg = $this->firstThumbnail($news['news_thumbnail']);
 
-				if(!empty($tmp[0]) && substr($tmp[0],-8) !== '.youtube')
+				if($mimg !== '' && !$tp->isVideo($mimg))
 				{
-					$mimg = $tmp[0];
 					$metaImg = $tp->thumbUrl($mimg,'w=1200',false,true) ;
 					e107::meta('og:image',$metaImg);
 					e107::meta('og:image:width', 1200);
@@ -814,6 +812,23 @@ class news_front
 	}
 
 
+
+	/**
+	 * @param string $thumbnail a news_thumbnail value: comma-separated slots, each a {e_...} path or a file name in e_IMAGE/newspost_images/
+	 * @return string the first filled slot as a path {@see e_parse::thumbUrl()} accepts, or '' when no slot is filled
+	 */
+	private function firstThumbnail($thumbnail)
+	{
+		foreach(explode(',', $thumbnail) as $slot)
+		{
+			if($slot !== '')
+			{
+				return ($slot[0] === '{') ? $slot : '{e_IMAGE}newspost_images/' . $slot;
+			}
+		}
+
+		return '';
+	}
 
 	private function setNewsCache($cache_tag, $cache_data, $rowData=array())
 	{
@@ -1058,17 +1073,16 @@ class news_front
 			{
 				if(!empty($row['news_thumbnail']))
 				{
-					$iurl = (substr($row['news_thumbnail'],0,3)=="{e_") ? $row['news_thumbnail'] : SITEURL.e_IMAGE."newspost_images/".$row['news_thumbnail'];
-					$tmp = explode(",", $iurl);
+					$thumbnail = $this->firstThumbnail($row['news_thumbnail']);
 
-					if($tp->isImage($tmp[0]))
+					if($tp->isImage($thumbnail))
 					{
 						if($ogImageCount > 6)
 						{
 							break;
 						}
 
-						e107::meta('og:image',$tp->thumbUrl($tmp[0],'w=500',false,true) );
+						e107::meta('og:image',$tp->thumbUrl($thumbnail,'w=500',false,true) );
 						$ogImageCount++;
 
 					}
