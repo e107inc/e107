@@ -48,7 +48,7 @@ class Runner
 	/** @var array<string,int> */
 	private $totals = array('tests' => 0, 'assertions' => 0, 'failures' => 0, 'errors' => 0, 'skipped' => 0);
 
-	/** @var array[] [label, failed tests, leaks, crashed, where its output is kept] of every batch that did not pass */
+	/** @var array[] [label, failed tests, leaks, why it crashed or null, where its output is kept] of every batch that did not pass */
 	private $problems = array();
 
 	/** @var string[] RunFailed's list from the run before, less the tests whose files are gone; each batch of a `-g failed` run starts with its share */
@@ -540,7 +540,7 @@ class Runner
 		{
 			$this->failed[] = $leak['name'];
 		}
-		if ($outcome->crashed)
+		if ($outcome->crashed !== null)
 		{
 			$this->failed = array_merge($this->failed, $batch->files);
 		}
@@ -647,7 +647,7 @@ class Runner
 		foreach ($this->problems as $problem)
 		{
 			list($label, $failed, $leaks, $crashed, $keep) = $problem;
-			echo "  $label".($crashed ? ': the process died before writing its report' : '').", output in $keep/\n";
+			echo "  $label".($crashed !== null ? ": $crashed" : '').", output in $keep/\n";
 			foreach ($failed as $test)
 			{
 				echo "    failed: $test\n";
