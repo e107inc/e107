@@ -177,7 +177,7 @@ class comments_admin_ui extends e_admin_ui
 			// Update 'user_comments' column in #user table 
 			if($deleted_data['comment_author_id'] != '0')
 			{
-				if(!$sql->update('user', 'user_comments = user_comments - 1 WHERE user_id='.$deleted_data['comment_author_id']))
+				if($sql->update('user', 'user_comments = CAST(GREATEST(CAST(user_comments AS SIGNED) - 1, 0) AS UNSIGNED) WHERE user_id='.$deleted_data['comment_author_id']) === false)
 				{
 					$commentcount_update_error = $sql->getLastErrorText();
 					

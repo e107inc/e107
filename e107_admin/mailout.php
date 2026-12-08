@@ -1876,11 +1876,11 @@ class mailout_recipients_ui extends e_admin_ui
 			return;	
 		}
 						
-		$query = "mail_total_count = mail_total_count - 1, mail_togo_count = mail_togo_count - 1 WHERE mail_source_id = ".intval($deleted_data['mail_detail_id'])." LIMIT 1";
+		$query = "mail_total_count = CAST(GREATEST(CAST(mail_total_count AS SIGNED) - 1, 0) AS UNSIGNED), mail_togo_count = CAST(GREATEST(CAST(mail_togo_count AS SIGNED) - 1, 0) AS UNSIGNED) WHERE mail_source_id = ".intval($deleted_data['mail_detail_id'])." LIMIT 1";
 
-		if(!e107::getDb()->update('mail_content',$query))
+		if(e107::getDb()->update('mail_content',$query) === false)
 		{
-			e107::getMessage()->addDebug(print_a($update,true));	
+			e107::getMessage()->addDebug(print_a($query,true));	
 		}
 		
 		
