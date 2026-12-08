@@ -6859,13 +6859,13 @@ class e_admin_ui extends e_admin_controller_ui
 			{
 				$data = $model->getData();
 
-				if(!$this->archiveBeforeDelete($id))
-				{
-					continue;
-				}
-
 				if($this->beforeDelete($data, $id))
 				{
+					if(!$this->archiveBeforeDelete($id))
+					{
+						continue;
+					}
+
 					$check = $this->getTreeModel()->delete($id);
 					if($check)
 					{
@@ -7554,13 +7554,6 @@ class e_admin_ui extends e_admin_controller_ui
 		{
 			$data = $model->getData();
 
-			if(!$this->archiveBeforeDelete($id))
-			{
-				$this->getTreeModel()->setMessages();
-
-				return null;
-			}
-
 			if($this->beforeDelete($data, $id))
 			{
 
@@ -7572,6 +7565,13 @@ class e_admin_ui extends e_admin_controller_ui
 						$this->getTreeModel()->setMessages();
 						return null;
 					} 	
+				}
+
+				if(!$this->archiveBeforeDelete($id))
+				{
+					$this->getTreeModel()->setMessages();
+
+					return null;
 				}
 
 				$check = $this->getTreeModel()->delete($id);

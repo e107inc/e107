@@ -199,12 +199,39 @@ class AdminUiHistoryDeleteProbeFixture extends e_admin_ui
 	/** @var array the table of each {@see e_admin_controller_ui::historySnapshot()} read */
 	public $snapshotReads = array();
 
+	/** @var bool what {@see e_admin_ui::beforeDelete()} answers */
+	public $beforeDeleteAgrees = true;
+
+	/** @var string|false what a listener on the before-delete event answers; anything but false halts the delete */
+	private $beforeDeleteHalt = false;
+
 	public function __construct($table, $pid, $node = null)
 	{
 		$this->table = $table;
 		$this->pid = $pid;
 		$this->treeStub = new AdminUiHistoryTreeStub($node);
 		$this->_tree_model = $this->treeStub;
+	}
+
+	/**
+	 * Gives the page an event name, so the before-delete event fires, and has its listener answer $halt.
+	 *
+	 * @param string|false $halt
+	 */
+	public function haltBeforeDeleteWith($halt)
+	{
+		$this->eventName = 'history_probe';
+		$this->beforeDeleteHalt = $halt;
+	}
+
+	public function beforeDelete($data, $id)
+	{
+		return $this->beforeDeleteAgrees;
+	}
+
+	protected function triggerEvent($triggerName, $_posted, $old_data, $id)
+	{
+		return $triggerName === 'admin_history_probe_delete' ? $this->beforeDeleteHalt : false;
 	}
 
 	public function getPosted($key = null, $default = null)

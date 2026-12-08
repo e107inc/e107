@@ -285,6 +285,59 @@ class adminUiHistorySnapshotTest extends \Test\Unit
 	}
 
 	/**
+	 * A delete the page refuses leaves its record in the table, so Admin History must not offer to
+	 * restore it.
+	 */
+	public function testADeleteBeforeDeleteRefusesIsNotArchived()
+	{
+		$node = new AdminUiHistoryNodeStub(array('probe_id' => 1, 'probe_fields' => null));
+		$probe = new AdminUiHistoryDeleteProbeFixture('admin_ui_history_probe', 'probe_id', $node);
+		$probe->beforeDeleteAgrees = false;
+
+		$probe->ListDeleteTrigger(array(1 => 'delete'));
+
+		$this->assertSame(array(), $probe->treeStub->deleted);
+		$this->assertSame(array(), $probe->backups);
+	}
+
+	public function testABatchDeleteBeforeDeleteRefusesIsNotArchived()
+	{
+		$node = new AdminUiHistoryNodeStub(array('probe_id' => 1, 'probe_fields' => null));
+		$probe = new AdminUiHistoryDeleteProbeFixture('admin_ui_history_probe', 'probe_id', $node);
+		$probe->beforeDeleteAgrees = false;
+
+		$probe->probeBatchDelete(array('1'));
+
+		$this->assertSame(array(), $probe->treeStub->deleted);
+		$this->assertSame(array(), $probe->backups);
+	}
+
+	public function testADeleteTheBeforeDeleteEventHaltsIsNotArchived()
+	{
+		$node = new AdminUiHistoryNodeStub(array('probe_id' => 1, 'probe_fields' => null));
+		$probe = new AdminUiHistoryDeleteProbeFixture('admin_ui_history_probe', 'probe_id', $node);
+		$probe->haltBeforeDeleteWith('halted by a listener');
+
+		$probe->ListDeleteTrigger(array(1 => 'delete'));
+
+		$this->assertSame(array(), $probe->treeStub->deleted);
+		$this->assertSame(array(), $probe->backups);
+	}
+
+	public function testADeleteThePageAndItsListenersAgreeToIsArchivedAndCarriedOut()
+	{
+		$node = new AdminUiHistoryNodeStub(array('probe_id' => 1, 'probe_fields' => null));
+		$probe = new AdminUiHistoryDeleteProbeFixture('admin_ui_history_probe', 'probe_id', $node);
+		$probe->haltBeforeDeleteWith(false);
+
+		$probe->ListDeleteTrigger(array(1 => 'delete'));
+
+		$this->assertSame(array(1), $probe->treeStub->deleted);
+		$this->assertCount(1, $probe->backups);
+		$this->assertSame('delete', $probe->backups[0]['action']);
+	}
+
+	/**
 	 * The archive insert fails on a site whose in-place upgrade has not created admin_history yet,
 	 * and what it was archiving is the whole stored row. The report names the record, never its
 	 * contents, which on a user delete carry the password hash.
