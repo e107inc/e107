@@ -386,10 +386,10 @@ class alt_auth_admin extends alt_auth_base
 		if(!empty($_POST['testauth']))
 		{
 			// Try and connect to DB/server, and maybe validate user name
-			require_once(e_PLUGIN.'alt_auth/'.$prefix.'_auth.php');
+			$class = $this->authLoginClass($prefix);
 			e107::getDebug()->log('Loading: alt_auth/'.$prefix.'_auth.php');
 
-			$_login = new auth_login;
+			$_login = new $class;
 			$log_result = defset('AUTH_UNKNOWN');
 			$pass_vars = array();
 			$val_name = trim(varset($_POST['nametovalidate']));

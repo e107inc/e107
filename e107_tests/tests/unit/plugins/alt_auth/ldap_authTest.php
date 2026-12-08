@@ -9,13 +9,9 @@
 
 /**
  * @group plugins
- *
- * Every alt_auth method file declares a class named auth_login, so the LDAP one is built in a child process of its own.
  */
 class ldap_authTest extends \Codeception\Test\Unit
 {
-	use \Test\BootedCli;
-
 	protected function _before()
 	{
 		e107::getPlugin()->install('alt_auth');
@@ -51,27 +47,13 @@ class ldap_authTest extends \Codeception\Test\Unit
 			self::assertNotFalse(e107::getDb()->insert('alt_auth', array('auth_type' => 'ldap', 'auth_parmname' => $name, 'auth_parmval' => base64_encode(base64_encode($value)))));
 		}
 
-		$php = <<<'PHP'
-require_once(e_PLUGIN.'alt_auth/alt_auth_login_class.php');
-require_once(e_PLUGIN.'alt_auth/ldap_auth.php');
-echo "\n@@BUILDING@@\n";
-$login = new auth_login();
-$copied = Closure::bind(function () {
-	return array('attributes' => $this->copyAttribs, 'methods' => $this->copyMethods);
-}, $login, 'auth_login');
-echo "\n@@COPIED=", json_encode($copied()), "@@\n";
-PHP;
+		require_once(e_PLUGIN.'alt_auth/alt_auth_login_class.php');
+		require_once(e_PLUGIN.'alt_auth/ldap_auth.php');
 
-		list($output, $status) = $this->runInBootedCli($php);
+		$login = new auth_login_ldap();
 
-		$printed = implode("\n", $output);
-
-		self::assertSame(0, $status, "the constructor never returned:\n".$printed);
-		self::assertSame(1, preg_match('/@@BUILDING@@(.*)@@COPIED=(.*)@@/s', $printed, $match), "the child reported nothing copied:\n".$printed);
-		self::assertSame(0, preg_match('/(^|\n)(PHP )?(Warning|Fatal error|Uncaught)\b/', $match[1]),
-			"the constructor printed a diagnostic:\n".$printed);
-
-		$copied = json_decode($match[2], true);
+		$attributes = new \e107\Reflection\ReflectionProperty($login, 'copyAttribs');
+		$copied = array('attributes' => $attributes->getValue($login), 'methods' => $login->copyMethods);
 		ksort($copied['attributes']);
 		ksort($copied['methods']);
 
