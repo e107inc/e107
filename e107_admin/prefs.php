@@ -2077,15 +2077,15 @@ foreach($libraries as $machineName => $library)
 	$status = libraryGetStatus($details);
 	$links = libraryGetLinks($details);
 	$path = libraryGetPath($details);
-	$frontEndPath = empty($frontEnd[$machineName]['library_path']) ? $path : libraryGetPath($frontEnd[$machineName]);
+	$frontEndPath = empty($frontEnd[$machineName]['library_path']) ? null : libraryGetPath($frontEnd[$machineName]);
+	$version = (string) varset($details['version']);
+	$frontEndVersion = isset($frontEnd[$machineName]['version']) ? (string) $frontEnd[$machineName]['version'] : null;
 
 	$text .= '<tr>';
 	$text .= '<td>' . $name . '</td>';
 	$text .= '<td class="text-center">' . $provider . '</td>';
-	$text .= '<td class="smalltext">' . $path;
-	$text .= ($frontEndPath !== $path) ? '<br />' . e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_FRONT_END_PATH, $frontEndPath) : '';
-	$text .= '</td>';
-	$text .= '<td class="text-center">' . varset($details['version']) . '</td>';
+	$text .= '<td class="smalltext">' . $path . libraryGetFrontEnd($path, $frontEndPath) . '</td>';
+	$text .= '<td class="text-center">' . $version . libraryGetFrontEnd($version, $frontEndVersion) . '</td>';
 	$text .= '<td class="text-center">' . $status . '</td>';
 	$text .= '<td>' . varset($details['error_message']) . '</td>';
 	$text .= '<td>' . $links . '</td>';
@@ -2294,6 +2294,23 @@ function libraryGetPath($details)
 	$path = varset($details['library_path']);
 
 	return empty($details['path']) ? $path : $path . '/' . $details['path'];
+}
+
+/**
+ * Helper function to get the second line of a cell, naming what the front end uses where it differs from what the cell shows.
+ *
+ * @param string $shown what the cell shows
+ * @param string|null $frontEnd null when the front end declares nothing of its own
+ * @return string
+ */
+function libraryGetFrontEnd($shown, $frontEnd)
+{
+	if($frontEnd === null || $frontEnd === $shown)
+	{
+		return '';
+	}
+
+	return '<br />' . e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_FRONT_END, $frontEnd);
 }
 
 /**
