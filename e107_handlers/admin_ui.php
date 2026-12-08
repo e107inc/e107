@@ -9341,22 +9341,6 @@ class e_admin_form_ui extends e_form
 		e107::js('footer-inline',"
 			var filterRunning = false, request;
 			var applyAfterAjax = function(context) {
-		      	\$('.e-expandit', context).click(function () {
-		       		var href = (\$(this).is('a')) ? \$(this).attr('href') : '';
-		       		if(href == '' && \$(this).attr('data-target'))
-		       		{
-		       			href = '#' + \$(this).attr('data-target');	
-		       		}
-					if(href === '#' || href == '') 
-					{
-						idt = \$(this).nextAll('div');	
-						\$(idt).toggle('slow');
-						 return true;			
-					}
-		       		//var id = $(this).attr('href');   		
-					\$(href).toggle('slow');
-					return false;
-				}); 
 				\$('input.toggle-all', context).click(function(evt) {
 					var selector = 'input[type=\"checkbox\"].checkbox';
 					if(\$(this).val().startsWith('jstarget:')) {
