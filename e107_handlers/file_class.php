@@ -3658,8 +3658,8 @@ class e_file
 	/**
 	 * Download and extract a zipped copy of e107
 	 *
-	 * @param string $url              "core" to download the e107 core from Git master or
-	 *                                 a custom download URL
+	 * @param string $url              "core" to download the e107 core from Git master, or the address of a
+	 *                                 language pack's archive {@see e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD_ADDRESS}
 	 * @param string $destination_path The e107 root where the downloaded archive should be extracted,
 	 *                                 with a directory separator at the end
 	 * @return array|bool FALSE on failure;
@@ -3695,8 +3695,14 @@ class e_file
 			// language.
 			// eg. https://github.com/e107translations/Spanish/archive/v2.1.5.zip
 			default:
-				// 'e107-master.zip';
-				$localfile = str_replace(array(e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD_ADDRESS, '/archive/v'), array('', '-'), $url); //remove dirs.
+				if(!preg_match('#^' . preg_quote(e107\Outbound\Endpoints::LANGUAGE_PACK_DOWNLOAD_ADDRESS, '#') . '([A-Za-z0-9_-]+)/archive/(?:refs/tags/)?([A-Za-z0-9._-]+)\.zip\z#', $url, $pack))
+				{
+					$this->error = 'Not the address of a language pack archive: ' . $url;
+
+					return false;
+				}
+
+				$localfile = $pack[1] . '-' . $pack[2] . '.zip';
 				$remotefile = $url;
 				$excludes = array();
 				$excludeMatch = array('alt_auth', 'tagwords', 'faqs');
@@ -3723,7 +3729,17 @@ class e_file
 		chmod(e_TEMP . $localfile, 0755);
 		require_once(e_HANDLER . "pclzip.lib.php");
 
-		$zipBase = str_replace('.zip', '', $localfile); // eg. e107-master
+		$archive = new PclZip(e_TEMP . $localfile);
+		$unarc = ($fileList = $archive->extract(PCLZIP_OPT_PATH, e_TEMP, PCLZIP_OPT_SET_CHMOD, 0755)); // Store in TEMP first.
+		$zipBase = is_array($unarc) ? $this->getRootFolder($unarc) : false;
+
+		if($zipBase === false)
+		{
+			$this->error = 'Could not extract a folder from ' . $localfile . ': ' . $archive->errorInfo(true);
+
+			return false;
+		}
+
 		$excludes[] = $zipBase;
 
 		$newFolders = array(
@@ -3744,9 +3760,6 @@ class e_file
 		$srch = array_keys($newFolders);
 		$repl = array_values($newFolders);
 
-		$archive = new PclZip(e_TEMP . $localfile);
-		$unarc = ($fileList = $archive->extract(PCLZIP_OPT_PATH, e_TEMP, PCLZIP_OPT_SET_CHMOD, 0755)); // Store in TEMP first.
-
 		$error = array();
 		$success = array();
 		$skipped = array();
@@ -3763,14 +3776,14 @@ class e_file
 				continue;
 			}
 
+			if($v['folder'] == 1)
+			{
+				continue;
+			}
+
 			$oldPath = $v['filename'];
 			$newPath = str_replace($srch, $repl, $v['stored_filename']);
 
-			if($v['folder'] == 1 && is_dir($newPath))
-			{
-				// $skipped[] =  $newPath. " (already exists)";
-				continue;
-			}
 			@mkdir(dirname($newPath), 0755, true);
 			if(!rename($oldPath, $newPath))
 			{
