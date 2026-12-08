@@ -43,15 +43,12 @@ class plugin_featurebox_item extends e_model
 	 * - url: add url tag to the output (only if 'fb_imageurl' is available)
 	 * - rel: rel tag attribute
 	 *
-	 * @param string $parm
+	 * @param array|string|null $parm
 	 * @return string
 	 */
 	public function sc_featurebox_title($parm = null)
 	{
-		if(!empty($parm) && is_string($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 
 		$tp = e107::getParser();
 		if(isset($parm['alt']))
@@ -74,7 +71,7 @@ class plugin_featurebox_item extends e_model
 	 * - href (1/0): return only URL if false, else return tag
 	 * - rel: rel tag attribute
 	 *
-	 * @param string $parm
+	 * @param array|string|null $parm
 	 * @return string
 	 */
 	public function sc_featurebox_url($parm = null)
@@ -84,7 +81,7 @@ class plugin_featurebox_item extends e_model
 		
 		if(empty($url)) return '';
 
-		parse_str($parm, $parm);
+		$parm = eHelper::scParams($parm);
 				
 		if(vartrue($parm['href']))
 		{
@@ -123,7 +120,7 @@ class plugin_featurebox_item extends e_model
 	 * - src: return image src URL only
 	 * - nourl: force no url tag
 	 *
-	 * @param string $parm
+	 * @param array|string|null $parm
 	 * @return string
 	 */
 	public function sc_featurebox_image($parm = null)
@@ -138,10 +135,7 @@ class plugin_featurebox_item extends e_model
 			return $video;	
 		}
 
-		if(is_string($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 
 		$tp = e107::getParser();
 		
@@ -175,8 +169,8 @@ class plugin_featurebox_item extends e_model
 		{
 			return '';
 		}
-		parse_str($parm, $parm);
-		$att = ($parm['aw']) ? "aw=".$parm['aw'] : 'aw=100&ah=60';
+		$parm = eHelper::scParams($parm);
+		$att = vartrue($parm['aw']) ? "aw=".$parm['aw'] : 'aw=100&ah=60';
 		$src = e107::getParser()->thumbUrl($this->get('fb_image'),$att);
 			
 		if(isset($parm['src']))

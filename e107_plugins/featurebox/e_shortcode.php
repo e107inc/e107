@@ -23,7 +23,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 	 * - force (boolean): force category model load , default false
 	 * - ids (string): comma separated id list - load specific featurebox items, default empty 
 	 * 
-	 * @param string $parm parameters
+	 * @param array|string|null $parm parameters
 	 * @param string $mod category template
 	 * @example {FEATUREBOX|tabs=cols=2}
 	 */
@@ -53,10 +53,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 			$ctemplate = $mod;
 		}
 
-		if(is_string($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 		
 		$category = $this->getCategoryModel($ctemplate, (vartrue($parm['force']) ? true : false));
 		$defopt = array(
@@ -128,7 +125,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 	 * - nolimit (boolean): ignore 'limit' field , use 'total' items number for navigation looping
 	 * - uselimit (boolean): ignore 'limit' field , use 'total' items number for navigation looping
 	 * 
-	 * @param string $parm parameters
+	 * @param array|string|null $parm parameters
 	 * @param string $mod category template
 	 */
 	function sc_featurebox_navigation($parm=null, $mod = '')
@@ -149,7 +146,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 		{
 			$ctemplate = $mod;
 		}
-		parse_str((string) $parm, $parm);
+		$parm = eHelper::scParams($parm);
 		
 		$category = $this->getCategoryModel($ctemplate); 
 		
@@ -283,7 +280,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 	 * - from (integer): start load at
 	 * - limit (integer): load to
 	 * 
-	 * @param string $parm parameters
+	 * @param array|string|null $parm parameters
 	 * @param string $mod category template
 	 */
 	function sc_featurebox_items($parm=null, $mod = '')
@@ -303,10 +300,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 			$ctemplate = $mod;
 		}
 
-		if(!empty($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 		
 		$category = clone $this->getCategoryModel($ctemplate);
 		if(!$category->hasData())
