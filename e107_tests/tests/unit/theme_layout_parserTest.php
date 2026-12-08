@@ -113,6 +113,29 @@
 			$this->assertSame(e_THEME.'somelegacytheme/', $result['HEADER']);
 		}
 
+		private function useLegacySubclass()
+		{
+			require_once(__DIR__.'/fixtures/ThemeLayoutParserLegacySubclass.php');
+			$this->parser = new ThemeLayoutParserLegacySubclass();
+		}
+
+		public function testASubclassStillCallsResolveConstant()
+		{
+			$this->useLegacySubclass();
+			$this->parse("\$HEADER = 'x';", 'somelegacytheme');
+
+			$this->assertSame(e_THEME.'somelegacytheme/', $this->parser->legacyResolve('THEME'));
+			$this->assertSame('', $this->parser->legacyResolve('LAN_NO_SUCH_CONSTANT_HERE'));
+		}
+
+		public function testAnOverrideOfResolveConstantStillFoldsTheLayout()
+		{
+			$this->useLegacySubclass();
+			$result = $this->parse("\$HEADER = 'a'.LEGACY_LAYOUT_CONSTANT.'b';");
+
+			$this->assertSame('a[LEGACY_LAYOUT_CONSTANT]b', $result['HEADER']);
+		}
+
 		public function testConcatenatingAssignment()
 		{
 			$result = $this->parse("\$FOOTER = 'one';\n\$FOOTER .= 'two';");
