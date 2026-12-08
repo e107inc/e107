@@ -9,6 +9,8 @@
 	 * Contributing: http://www.plupload.com/contributing
 	 */
 
+	use e107\System\ExecutionLimit;
+
 // HTTP headers for no cache etc
 
 	$_E107['no_online'] = true;
@@ -38,7 +40,7 @@
 	header("Cache-Control: no-store, no-cache, must-revalidate");
 	header("Cache-Control: post-check=0, pre-check=0", false);
 	header("Pragma: no-cache");
-	@set_time_limit(5 * 60); // 5 minutes execution time
+	ExecutionLimit::extend(5 * 60);
 
 	echo e107::getMedia()->processAjaxUpload();
 
