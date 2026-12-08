@@ -69,6 +69,19 @@ final class Request
 	}
 
 	/**
+	 * Reads a $_GET or $_POST parameter that the caller will use as a string, so a request that leaves it out or sends it as a list (name[]=...) gives '' rather than a warning or a TypeError.
+	 * The value comes back as sent, neither trimmed, filtered nor escaped; a missing parameter reads the same as an empty one, so check isset() first where the two must differ.
+	 *
+	 * @param array $params normally $_GET or $_POST
+	 * @param string $key
+	 * @return string $params[$key] when it is a string; otherwise '', whether it is missing, a list, null or another type set by code
+	 */
+	public static function getStringParam(array $params, $key)
+	{
+		return isset($params[$key]) && is_string($params[$key]) ? $params[$key] : '';
+	}
+
+	/**
 	 * @return string upper case
 	 */
 	public function getMethod()

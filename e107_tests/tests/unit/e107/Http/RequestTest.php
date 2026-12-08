@@ -104,6 +104,25 @@ class RequestTest extends \Codeception\Test\Unit
 		self::assertSame('', $request->getHeaderLine('Referer'));
 	}
 
+	public function testAParameterSentAsTextIsReadAsItWasSent()
+	{
+		$params = array('order' => 'name', 'zero' => '0', 'blank' => '');
+
+		self::assertSame('name', Request::getStringParam($params, 'order'));
+		self::assertSame('0', Request::getStringParam($params, 'zero'));
+		self::assertSame('', Request::getStringParam($params, 'blank'));
+	}
+
+	public function testAParameterThatIsNotTextIsReadAsEmptyText()
+	{
+		$params = array('order' => array('name'), 'nothing' => null, 'userid' => 5);
+
+		self::assertSame('', Request::getStringParam($params, 'absent'));
+		self::assertSame('', Request::getStringParam($params, 'order'));
+		self::assertSame('', Request::getStringParam($params, 'nothing'));
+		self::assertSame('', Request::getStringParam($params, 'userid'));
+	}
+
 	public function testAHandlerReadsWhatTheRouteCapturedFromTheRequestAlone()
 	{
 		$request = new Request('GET', '');
