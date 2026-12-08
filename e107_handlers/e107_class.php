@@ -190,6 +190,9 @@ class e107
 			'LANCONTACT_23' => 'LAN_CONTACT_23',
 			'LANCONTACT_24' => 'LAN_CONTACT_24',
 		),
+		'lan_fpw.php' => array(
+			'LAN_112' => 'LAN_FPW22',
+		),
 	);
 
 
