@@ -458,6 +458,11 @@ class wysiwyg
 		// Loop thru XML parms.
 		foreach($config as $k=>$xml)
 		{
+			if($this->holdsNothing($xml))
+			{
+				continue;
+			}
+
 			if($k == 'plugins')
 			{
 				$ret[$k] = $this->filter_plugins($xml);
@@ -1177,6 +1182,17 @@ class wysiwyg
 
 		return json_encode($ret);
 
+	}
+
+	/**
+	 * @param array|string $element what the XML loader hands over for an element of a template: its text, or an array of its `@attributes`, its child elements by name and, on older PHP, its blank text at `0`
+	 * @return bool whether it has no child element and no text but blanks
+	 */
+	private function holdsNothing($element)
+	{
+		$content = is_array($element) ? array_diff_key($element, array('@attributes' => true)) : array($element);
+
+		return $content === array() || (array_keys($content) === array(0) && is_string($content[0]) && trim($content[0]) === '');
 	}
 
 

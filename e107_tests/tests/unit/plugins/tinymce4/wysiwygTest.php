@@ -7,6 +7,9 @@ class wysiwygTest extends \Test\Unit
 	/** @var wysiwyg */
 	protected $tm;
 
+	/** @var array|false the filter an earlier test left on the XML parser {@see wysiwyg::getConfig()} reads a template through */
+	private $filterLeftOnTheSharedXmlParser;
+
 	protected function _before()
 	{
 
@@ -21,6 +24,15 @@ class wysiwygTest extends \Test\Unit
 			$this->assertTrue(false, $e->getMessage());
 		}
 
+		$xml = e107::getXml();
+		$this->filterLeftOnTheSharedXmlParser = $xml->filter;
+		$xml->filter = false;
+
+	}
+
+	protected function _after()
+	{
+		e107::getXml()->filter = $this->filterLeftOnTheSharedXmlParser;
 	}
 
 
@@ -77,6 +89,125 @@ class wysiwygTest extends \Test\Unit
 			'The pagebreak button must insert e107\'s [newpage] marker as a quoted JS string.');
 		$this->assertStringNotContainsString('pagebreak_separator: [newpage]', $config,
 			'The separator must be a quoted string, not a bare JS array literal.');
+	}
+
+	/**
+	 * @return array[] an option, and an element of a theme's own template that names it and holds nothing; the XML loader hands the blank ones over as text only on PHP below 7.4, and as it does the empty ones from 7.4
+	 */
+	public function elementsThatHoldNothing()
+	{
+		$cases = array();
+
+		foreach(array('height', 'plugins', 'external_plugins') as $option)
+		{
+			$cases[$option.', empty'] = array($option, '<'.$option.'></'.$option.'>');
+			$cases[$option.', closed at once'] = array($option, '<'.$option.'/>');
+			$cases[$option.', blank'] = array($option, '<'.$option."> \n\t</".$option.'>');
+			$cases[$option.', attributes alone'] = array($option, '<'.$option.' unit="px" note="off"/>');
+			$cases[$option.', attributes and a blank'] = array($option, '<'.$option.' unit="px" note="off"> </'.$option.'>');
+		}
+
+		$cases['height, attributes and a line break'] = array('height', "<height unit=\"px\">\n\t</height>");
+		$cases['height, attributes and a blank CDATA'] = array('height', '<height unit="px"><![CDATA[ ]]></height>');
+
+		return $cases;
+	}
+
+	/**
+	 * @dataProvider elementsThatHoldNothing
+	 * @param string $option
+	 * @param string $element
+	 */
+	public function testRenderConfigLeavesOutAnElementThatHoldsNothing($option, $element)
+	{
+		$rendered = $this->optionsRenderedForThemeTemplate($element);
+
+		$this->assertSame(
+			array('menubar' => 'false', 'statusbar' => 'false'),
+			array_intersect_key($rendered, array('menubar' => true, $option => true, 'statusbar' => true)),
+			'The option must be left out, and the options the template names around it rendered.'
+		);
+		$this->assertSame($this->optionsRenderedForThemeTemplate(''), $rendered,
+			'The template must be rendered as one that does not name the option.');
+	}
+
+	/**
+	 * @return array[] what an element holds that must not be taken for nothing
+	 */
+	public function valuesThatSwitchAnOptionOff()
+	{
+		return array(
+			'0'     => array('0'),
+			'false' => array('false'),
+		);
+	}
+
+	/**
+	 * @dataProvider valuesThatSwitchAnOptionOff
+	 * @param string $value
+	 */
+	public function testRenderConfigKeepsAnElementThatHoldsZeroOrFalse($value)
+	{
+		$rendered = $this->optionsRenderedForThemeTemplate('<height>'.$value.'</height>');
+
+		$this->assertSame(
+			array('menubar' => 'false', 'height' => $value, 'statusbar' => 'false'),
+			array_intersect_key($rendered, array('menubar' => true, 'height' => true, 'statusbar' => true))
+		);
+	}
+
+	/**
+	 * Can fail only on PHP below 7.4: from 7.4 the XML loader hands no such text over, and this passes without the rule.
+	 */
+	public function testRenderConfigLeavesOutBlankTextThatIsAllTheTemplateHolds()
+	{
+		$this->assertSame($this->optionsRenderedForRoot(''), $this->optionsRenderedForRoot("\n"));
+	}
+
+	/**
+	 * @param string $elements what the site theme's own template says between two options that have a value
+	 * @return array the options of the one call {@see wysiwyg::renderConfig()} returns for it, as rendered, by name
+	 */
+	private function optionsRenderedForThemeTemplate($elements)
+	{
+		return $this->optionsRenderedForRoot('<menubar>false</menubar>'.$elements.'<statusbar>false</statusbar>');
+	}
+
+	/**
+	 * @param string $root all that the root of the site theme's own template holds
+	 * @return array the options of the one call {@see wysiwyg::renderConfig()} returns for it, as rendered, by name
+	 */
+	private function optionsRenderedForRoot($root)
+	{
+		$this->writeAppFile(preg_replace('#^\./#', '', THEME).'templates/tinymce/public.xml',
+			'<?xml version="1.0"?><tinymce name="Bare" version="4">'.$root.'</tinymce>');
+
+		$raised = null;
+
+		try
+		{
+			$rendered = $this->tm->renderConfig('public');
+		}
+		catch(\Exception $raised)
+		{
+		}
+		catch(\Throwable $raised)
+		{
+		}
+
+		$this->assertSame('', $raised ? get_class($raised).': '.$raised->getMessage() : '', 'Rendering the theme\'s template must raise nothing.');
+		$this->assertSame(1, preg_match('#^\n /\* TinyMce Config: Bare \*/\n\n[\w.]+\(\{\n(.*)\n\}\);$#Ds', $rendered, $call),
+			'What is rendered for the theme\'s template must be one call under its title.');
+
+		$options = array();
+
+		foreach(preg_split('/,\n(?=\w+: )/', $call[1]) as $option)
+		{
+			$this->assertSame(1, preg_match('/^(\w+): (.+)$/Ds', $option, $named), 'Every option must be rendered with a value: '.$option);
+			$options[$named[1]] = $named[2];
+		}
+
+		return $options;
 	}
 
 }
