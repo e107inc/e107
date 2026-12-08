@@ -3,8 +3,6 @@
 
 class InstallCest
 {
-	use \Test\HtmlAttributes;
-
 	/** The first line of LANINS_061, which the last step answers with when a core table cannot be created. */
 	const TABLES_NOT_CREATED = 'e107 was unable to create all of the required database tables.';
 
@@ -242,7 +240,7 @@ class InstallCest
 			'pass2'    => 'install-pw-1',
 			'sitename' => "Joe's Site",
 		]);
-		$I->assertSame(["Joe's Site"], $this->attributesOf($I->grabPageSource(), "//input[@id='sitename']/@value"));
+		$I->assertSame(["Joe's Site"], self::boxValues($I, 'sitename'));
 	}
 
 	public function installShowsAnEmailAddressWithAnApostropheBackInFull(AcceptanceTester $I)
@@ -258,7 +256,7 @@ class InstallCest
 		$this->journalTheSiteFolderAtTheAppRoot($I);
 
 		$I->see('Administration', 'h3');
-		$I->assertSame(["o'brien@example.com"], $this->attributesOf($I->grabPageSource(), "//input[@id='email']/@value"));
+		$I->assertSame(["o'brien@example.com"], self::boxValues($I, 'email'));
 	}
 
 	public function installShowsAStoredEmailAddressInFullAfterGoingBack(AcceptanceTester $I)
@@ -277,7 +275,15 @@ class InstallCest
 		$this->journalTheSiteFolderAtTheAppRoot($I);
 
 		$I->see('Administration', 'h3');
-		$I->assertSame(["o'brien@example.com"], $this->attributesOf($I->grabPageSource(), "//input[@id='email']/@value"));
+		$I->assertSame(["o'brien@example.com"], self::boxValues($I, 'email'));
+	}
+
+	/**
+	 * @return string[] the value of each box whose id is $id on the page $I last received, read as a browser builds the page
+	 */
+	private static function boxValues(AcceptanceTester $I, $id)
+	{
+		return (new \Symfony\Component\DomCrawler\Crawler($I->grabPageSource()))->filterXPath("//input[@id='".$id."']")->extract(array('value'));
 	}
 
 	private function reachTheAdministratorStep(AcceptanceTester $I)
