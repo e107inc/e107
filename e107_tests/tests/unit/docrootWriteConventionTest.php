@@ -74,6 +74,11 @@ class Sample
 		/* touch(APP_PATH.'/f') */
 		file_put_contents("{$this->dir}/g.php", APP_PATH);
 		file_put_contents(e_CACHE.'h.php', e_VERSION);
+		COPY(__FILE__, APP_PATH.'/k.php');
+		new copy(APP_PATH.'/l.php');
+		Fs\copy(__FILE__, APP_PATH.'/m.php');
+		\Fs\copy(__FILE__, APP_PATH.'/n.php');
+		new \copy(APP_PATH.'/o.php');
 		return <<<PROBE
 <?php
 rename(APP_PATH.'/i', APP_PATH.'/j');
@@ -82,7 +87,7 @@ PROBE;
 }
 PHP;
 
-		self::assertSame(array(6 => 'file_put_contents', 7 => 'copy', 8 => 'rename', 14 => 'file_put_contents'), self::docrootWrites($source));
+		self::assertSame(array(6 => 'file_put_contents', 7 => 'copy', 8 => 'rename', 14 => 'file_put_contents', 16 => 'copy'), self::docrootWrites($source));
 	}
 
 	/**
@@ -123,9 +128,10 @@ PHP;
 				{
 					$namesRoot = true;
 				}
-				elseif($writer === null && self::isWriterCall($tokens, $i))
+				elseif($writer === null)
 				{
-					$writer = ltrim($token[1], '\\');
+					$called = \Test\Tokens::calledFunction($tokens, $i);
+					$writer = in_array($called, self::$writers, true) ? $called : null;
 				}
 
 				continue;
@@ -153,35 +159,5 @@ PHP;
 		}
 
 		return $found;
-	}
-
-	/**
-	 * Whether $tokens[$i] calls a writer as a plain function, rather than naming a method, a static, a declaration or a string.
-	 *
-	 * @return bool
-	 */
-	private static function isWriterCall(array $tokens, $i)
-	{
-		$token = $tokens[$i];
-		$callable = $token[0] === T_STRING
-			|| (defined('T_NAME_FULLY_QUALIFIED') && $token[0] === T_NAME_FULLY_QUALIFIED);
-
-		if(!$callable || !in_array(ltrim($token[1], '\\'), self::$writers, true))
-		{
-			return false;
-		}
-
-		return self::significant($tokens, $i, 1) === '('
-			&& !in_array(self::significant($tokens, $i, -1), array('->', '?->', '::', 'function'), true);
-	}
-
-	/**
-	 * @return string the nearest token in $direction that is not whitespace or a comment, '' at either end
-	 */
-	private static function significant(array $tokens, $i, $direction)
-	{
-		$token = \Test\Tokens::neighbour($tokens, $i, $direction);
-
-		return is_array($token) ? $token[1] : (string) $token;
 	}
 }

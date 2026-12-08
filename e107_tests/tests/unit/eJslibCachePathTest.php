@@ -22,6 +22,9 @@
  * in the project root.
  */
 
+/**
+ * @ownSubprocess runs e_jslib.php from a scratch tree with its bootstrap stripped out; class2.php is named only to say so
+ */
 class eJslibCachePathTest extends \Test\Unit
 {
 

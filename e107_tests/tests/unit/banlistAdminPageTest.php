@@ -129,11 +129,10 @@ class banlistAdminPageTest extends \Test\Unit
 				}
 				continue;
 			}
-			if($token[0] === T_STRING && \Test\Tokens::neighbour($tokens, $i, 1) === '('
-				&& !in_array(\Test\Tokens::id(\Test\Tokens::neighbour($tokens, $i, -1)),
-					array(T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_NEW, T_FUNCTION), true))
+			$called = \Test\Tokens::calledFunction($tokens, $i);
+			if($called !== null)
 			{
-				call_user_func($visit, 'call', $token[1], $class);
+				call_user_func($visit, 'call', $called, $class);
 			}
 		}
 	}
@@ -163,7 +162,7 @@ class banlistAdminPageTest extends \Test\Unit
 		{
 			if($kind === 'function' && $class === null)
 			{
-				$found[] = $name;
+				$found[] = strtolower($name);
 			}
 		});
 
