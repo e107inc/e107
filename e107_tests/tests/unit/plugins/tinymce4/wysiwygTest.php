@@ -3,12 +3,13 @@
 
 class wysiwygTest extends \Test\Unit
 {
+	use \Test\TinyMceConfig;
 
 	/** @var wysiwyg */
 	protected $tm;
 
-	/** @var array|false the filter an earlier test left on the XML parser {@see wysiwyg::getConfig()} reads a template through */
-	private $filterLeftOnTheSharedXmlParser;
+	/** @var callable */
+	private $restoreXmlFilter;
 
 	protected function _before()
 	{
@@ -24,15 +25,13 @@ class wysiwygTest extends \Test\Unit
 			$this->assertTrue(false, $e->getMessage());
 		}
 
-		$xml = e107::getXml();
-		$this->filterLeftOnTheSharedXmlParser = $xml->filter;
-		$xml->filter = false;
+		$this->restoreXmlFilter = $this->withXmlFilter(false);
 
 	}
 
 	protected function _after()
 	{
-		e107::getXml()->filter = $this->filterLeftOnTheSharedXmlParser;
+		call_user_func($this->restoreXmlFilter);
 	}
 
 
@@ -161,7 +160,7 @@ class wysiwygTest extends \Test\Unit
 	 */
 	public function testRenderConfigLeavesOutBlankTextThatIsAllTheTemplateHolds()
 	{
-		$this->assertSame($this->optionsRenderedForRoot(''), $this->optionsRenderedForRoot("\n"));
+		$this->assertSame($this->themeCall($this->tm, ''), $this->themeCall($this->tm, "\n"));
 	}
 
 	/**
@@ -170,44 +169,9 @@ class wysiwygTest extends \Test\Unit
 	 */
 	private function optionsRenderedForThemeTemplate($elements)
 	{
-		return $this->optionsRenderedForRoot('<menubar>false</menubar>'.$elements.'<statusbar>false</statusbar>');
-	}
+		$call = $this->themeCall($this->tm, '<menubar>false</menubar>'.$elements.'<statusbar>false</statusbar>');
 
-	/**
-	 * @param string $root all that the root of the site theme's own template holds
-	 * @return array the options of the one call {@see wysiwyg::renderConfig()} returns for it, as rendered, by name
-	 */
-	private function optionsRenderedForRoot($root)
-	{
-		$this->writeAppFile(preg_replace('#^\./#', '', THEME).'templates/tinymce/public.xml',
-			'<?xml version="1.0"?><tinymce name="Bare" version="4">'.$root.'</tinymce>');
-
-		$raised = null;
-
-		try
-		{
-			$rendered = $this->tm->renderConfig('public');
-		}
-		catch(\Exception $raised)
-		{
-		}
-		catch(\Throwable $raised)
-		{
-		}
-
-		$this->assertSame('', $raised ? get_class($raised).': '.$raised->getMessage() : '', 'Rendering the theme\'s template must raise nothing.');
-		$this->assertSame(1, preg_match('#^\n /\* TinyMce Config: Bare \*/\n\n[\w.]+\(\{\n(.*)\n\}\);$#Ds', $rendered, $call),
-			'What is rendered for the theme\'s template must be one call under its title.');
-
-		$options = array();
-
-		foreach(preg_split('/,\n(?=\w+: )/', $call[1]) as $option)
-		{
-			$this->assertSame(1, preg_match('/^(\w+): (.+)$/Ds', $option, $named), 'Every option must be rendered with a value: '.$option);
-			$options[$named[1]] = $named[2];
-		}
-
-		return $options;
+		return $call['options'];
 	}
 
 }

@@ -28,7 +28,7 @@ trait GateDouble
 	/** @var string */
 	private $gateRecords = '';
 
-	/** @var array the xmlClass the registry held before {@see GateDouble::forbidFetchingThroughXml()}, in a list of one; empty when it was not called */
+	/** @var array the {@see \xmlClass} the registry held before {@see GateDouble::forbidFetchingThroughXml()}, in a list of one; empty when it was not called */
 	private $gateSavedXml = array();
 
 	/**
@@ -68,7 +68,7 @@ trait GateDouble
 	}
 
 	/**
-	 * Puts an xmlClass that fails the test when it is asked to fetch where {@see \e107::getXml()} finds it; {@see GateDouble::removeGate()} puts back what was there.
+	 * Puts an {@see \xmlClass} that fails the test when it is asked to fetch where {@see \e107::getXml()} finds it; {@see GateDouble::removeGate()} puts back what was there.
 	 *
 	 * @return void
 	 */
@@ -80,16 +80,14 @@ trait GateDouble
 	}
 
 	/**
-	 * Runs $run while the xmlClass {@see \e107::getXml()} shares holds a filter, as two admin shortcodes leave it, and puts back the one it held.
+	 * Runs $run while the {@see \xmlClass} that {@see \e107::getXml()} shares holds a filter, as two admin shortcodes leave it, and puts back the one it held.
 	 *
 	 * @param callable $run
 	 * @return void
 	 */
 	protected function withAFilterOnTheSharedXml($run)
 	{
-		$shared = \e107::getXml();
-		$filter = $shared->filter;
-		$shared->filter = array('folder' => false, 'administration' => false);
+		$restore = $this->withXmlFilter(array('folder' => false, 'administration' => false));
 
 		try
 		{
@@ -97,7 +95,7 @@ trait GateDouble
 		}
 		finally
 		{
-			$shared->filter = $filter;
+			$restore();
 		}
 	}
 
