@@ -281,6 +281,9 @@
 					{
 						ob_start();
 					}
+					$sql = e107::getDb();
+					$ns = e107::getRender();
+					$tp = e107::getParser();
 					require_once( $filePath);
 					if(empty($focus))
 					{
