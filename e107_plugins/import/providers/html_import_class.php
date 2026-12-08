@@ -361,7 +361,6 @@ class html_import extends base_import_class
 		$target['news_datestamp']				= strtotime($source['pubDate'][0]);
 		//	$target['news_author']				= $source['post_author'];
 		//	$target['news_category']			= '';
-		//	$target['news_allow_comments']		= ($source['comment_status']=='open') ? 1 : 0;
 		//	$target['news_start']				= '';
 		//	$target['news_end']					= '';
 		///	$target['news_class']				= '';
