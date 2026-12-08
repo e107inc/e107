@@ -951,6 +951,63 @@ class e_fileTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @return array[]
+	 */
+	public function languagePackArchiveAddressProvider()
+	{
+		return array(
+			'a tag address' => array('https://github.com/e107translations/Spanish/archive/refs/tags/v2.3.14.zip', 'Spanish-2.3.14', 'Spanish'),
+			'a capital V'   => array('https://github.com/e107translations/Dutch/archive/V.2.3.13.zip', 'Dutch-V.2.3.13', 'Dutch'),
+			'no v'          => array('https://github.com/e107translations/Spanish/archive/2.3.1.zip', 'Spanish-2.3.1', 'Spanish'),
+		);
+	}
+
+	/**
+	 * @dataProvider languagePackArchiveAddressProvider
+	 * @param string $address
+	 * @param string $folder
+	 * @param string $language
+	 */
+	public function testUnzipGithubArchiveSavesALanguagePackDownloadUnderABareFileName($address, $folder, $language)
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive($folder, array('/e107_languages/'.$language.'/'.$language.'.php')), $requests);
+		$destination = $this->makeScratchDir('language-pack', e_TEMP);
+
+		$e_file->unzipGithubArchive($address, $destination);
+
+		$this->assertSame(basename($requests[0]['file']), $requests[0]['file']);
+		$this->assertFileExists($destination.e107::getFolder('LANGUAGES').$language.'/'.$language.'.php');
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function addressNotOfALanguagePackArchiveProvider()
+	{
+		return array(
+			'without TLS'         => array('http://github.com/e107translations/Spanish/archive/v2.3.1.zip'),
+			'another host'        => array('https://example.test/e107translations/Spanish/archive/v2.3.1.zip'),
+			'a release asset'     => array('https://github.com/e107translations/Spanish/releases/download/v2.3.1/Spanish.zip'),
+			'with a query string' => array('https://github.com/e107translations/Spanish/archive/v2.3.1.zip?raw=true'),
+		);
+	}
+
+	/**
+	 * @dataProvider addressNotOfALanguagePackArchiveProvider
+	 * @param string $address
+	 */
+	public function testUnzipGithubArchiveRefusesAnAddressNotOfALanguagePackArchive($address)
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive('Spanish-2.3.1', array('/e107_languages/Spanish/Spanish.php')), $requests);
+
+		$this->assertFalse($e_file->unzipGithubArchive($address, $this->makeScratchDir('language-pack', e_TEMP)));
+		$this->assertSame(array(), $requests);
+		$this->assertNotEmpty($e_file->getErrorMessage());
+	}
+
+	/**
 	 * @param callable $write    writes the archive to the path it is given
 	 * @param array[]  $requests gains the remote url, local file and timeout of each {@see e_file::getRemoteFile()} call
 	 * @return e_file whose download fails, as the real one does, when the folder of its local file is missing
