@@ -91,6 +91,38 @@ class e_db_mysqlTest extends e_db_abstractTest
 		return $db_property->getValue($this->db);
 	}
 
+	/**
+	 * With the panel on and this driver serving the site's default instance, the panel's EXPLAIN of a counting SELECT runs on an instance of its own, so the caller keeps its count.
+	 *
+	 * @see https://github.com/e107inc/e107/issues/6651
+	 */
+	public function testFoundRowsSurvivesTheDebugPanelsExplain()
+	{
+		global $db_debug;
+		$panel = $db_debug;
+		$debug = e107::getDebug();
+		$wasActive = (new \e107\Reflection\ReflectionProperty($debug, 'active'))->getValue($debug);
+		$default = e107::getRegistry('core/e107/singleton/db');
+
+		e107::setRegistry('core/e107/singleton/db', $this->db);
+		$db_debug = $debug;
+		$debug->active(true);
+		$this->db->debugMode(true);
+
+		try
+		{
+			$this->db->gen('SELECT SQL_CALC_FOUND_ROWS plugin_id FROM `#plugin` LIMIT 1');
+			$this->assertGreaterThan(1, $this->db->foundRows());
+		}
+		finally
+		{
+			$this->db->debugMode(false);
+			$debug->active($wasActive);
+			$db_debug = $panel;
+			e107::setRegistry('core/e107/singleton/db', $default);
+		}
+	}
+
 	public function testTheInsertIdIsTheInstancesOwnWhenAnotherInstanceQueriesInBetween()
 	{
 		global $db_ConnectionID;
