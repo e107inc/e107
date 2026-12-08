@@ -489,7 +489,7 @@ class forumStats
 
 			$text .= "</table>\n</div>";
 
-			$ftotal = $sql->createQueryBuilder()->from('forum_thread')->where('thread_parent', 0)->count();
+			$ftotal = $sql->createQueryBuilder()->from('forum_thread')->whereIn('thread_forum_id', $forumList)->count();
 			$parms = "{$ftotal},{$this->view},{$this->from},".e_SELF.'?[FROM].active.forum.'.$this->view;
 			$text .= "<div class='nextprev'>".$tp->parseTemplate("{NEXTPREV={$parms}}").'</div>';
 
