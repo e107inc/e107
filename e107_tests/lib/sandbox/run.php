@@ -10,14 +10,7 @@
 
 namespace Sandbox;
 
-spl_autoload_register(function ($class)
-{
-	$file = __DIR__.'/'.substr($class, strlen(__NAMESPACE__) + 1).'.php';
-	if (strpos($class, __NAMESPACE__.'\\') === 0 && is_file($file))
-	{
-		require $file;
-	}
-});
+require __DIR__.'/autoload.php';
 
 $root = dirname(dirname(__DIR__));
 require "$root/vendor/autoload.php";
