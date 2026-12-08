@@ -1201,9 +1201,9 @@ class e_file
 			return false;
 		}
 
-		if(!file_exists(e_SYSTEM . 'cookies.txt'))
+		if(isset($curlOptions[CURLOPT_COOKIEJAR]) && !file_exists($curlOptions[CURLOPT_COOKIEJAR]))
 		{
-			file_put_contents(e_SYSTEM . 'cookies.txt', '');
+			file_put_contents($curlOptions[CURLOPT_COOKIEJAR], '');
 		}
 
 		$cu = curl_init();
@@ -1270,9 +1270,14 @@ class e_file
 			CURLOPT_FOLLOWLOCATION => false,
 			CURLOPT_MAXREDIRS      => self::CURL_MAX_REDIRECTS,
 			CURLOPT_USERAGENT      => "Mozilla/5.0 (X11; Linux x86_64; rv:60.0) Gecko/20100101 Firefox/81.0",
-			CURLOPT_COOKIEFILE     => e_SYSTEM . 'cookies.txt',
-			CURLOPT_COOKIEJAR      => e_SYSTEM . 'cookies.txt',
 		);
+
+		if(!isset($options['cookies']) || $options['cookies'] !== false)
+		{
+			$cookies = e_SYSTEM . 'cookies.txt';
+			$curlOptions[CURLOPT_COOKIEFILE] = $cookies;
+			$curlOptions[CURLOPT_COOKIEJAR] = $cookies;
+		}
 
 		$curlOptions += self::webOnlyCurlOptions();
 
@@ -2118,6 +2123,7 @@ class e_file
 	 * - 'timeout' (int): timeout in seconds
 	 * - 'post' (array|urlencoded string): POST data
 	 * - 'header' (array) headers, example: array('Content-Type: text/xml', 'X-Custom-Header: SomeValue');
+	 * - 'cookies' (bool): false to neither send nor keep cookies; they are shared across every other request
 	 *
 	 * @param string $address
 	 * @param array  $options [optional]

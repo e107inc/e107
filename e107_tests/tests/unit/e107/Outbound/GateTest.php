@@ -1,0 +1,449 @@
+<?php
+/**
+ * e107 website system
+ *
+ * Copyright (C) 2008-2026 e107 Inc (e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ *
+ */
+
+namespace e107\Outbound;
+
+/**
+ * The gate: nothing passes in Dark, the other tiers request the addresses e107 always requested, without cookies, and each request leaves a record of how it went.
+ */
+class GateTest extends \Test\Unit
+{
+	use \Test\GateDouble;
+
+	/** @var \e_pref */
+	private $config;
+
+	protected function _before()
+	{
+		$this->config = new \e_pref('e107_tests_gate');
+	}
+
+	protected function _after()
+	{
+		$this->removeGate();
+	}
+
+	/**
+	 * @return string[] the endpoints the catalogue keeps an address for
+	 */
+	private static function addressed()
+	{
+		$endpoints = new Endpoints();
+
+		return array_values(array_filter($endpoints->ids(), array($endpoints, 'keepsAddress')));
+	}
+
+	/**
+	 * @return string[] the endpoints whose transport keeps its own address
+	 */
+	private static function unaddressed()
+	{
+		$endpoints = new Endpoints();
+
+		return array_values(array_diff($endpoints->ids(), self::addressed()));
+	}
+
+	/**
+	 * @param string $tier
+	 * @param \e_file $transport
+	 * @return Gate
+	 */
+	private function gateIn($tier, \e_file $transport)
+	{
+		$this->config->set('privacy_tier', $tier);
+
+		return $this->gate($this->config, $transport);
+	}
+
+	public function testAGateBuiltUnderFunctionalRefusesOnceThePrefSaysDarkAndPermitsAgainOnceItDoesNot()
+	{
+		$gate = $this->gate($this->config, $this->gateTransport('<e107/>'));
+
+		self::assertTrue($gate->permits('update-check'), 'a site that never stored a tier is Functional');
+		self::assertTrue($gate->request('update-check')->succeeded());
+		self::assertCount(1, $this->gateRequests);
+
+		$this->config->set('privacy_tier', 'dark');
+
+		self::assertFalse($gate->permits('update-check'));
+		self::assertTrue($gate->request('update-check')->refused());
+		self::assertCount(1, $this->gateRequests, 'the same gate has to stop asking once the tier is saved as Dark');
+
+		$this->config->set('privacy_tier', 'survey');
+
+		self::assertTrue($gate->permits('update-check'));
+		self::assertTrue($gate->request('update-check')->succeeded());
+		self::assertCount(2, $this->gateRequests);
+	}
+
+	public function testDarkCallsNoTransportAndRecordsNothingForAnyEndpoint()
+	{
+		$gate = $this->gateIn('Dark', $this->gateTransport('<e107/>'));
+		$carried = 0;
+
+		foreach(array_merge(self::addressed(), self::unaddressed()) as $endpoint)
+		{
+			self::assertFalse($gate->permits($endpoint), $endpoint);
+
+			$answer = in_array($endpoint, self::addressed(), true) ? $gate->request($endpoint) : $gate->requestAt($endpoint, 'https://e107.org/'.$endpoint);
+
+			self::assertTrue($answer->refused(), $endpoint);
+			self::assertFalse($answer->succeeded(), $endpoint);
+			self::assertSame('', $answer->body(), $endpoint);
+			self::assertSame('tier', $answer->reason(), $endpoint);
+			self::assertSame('', $answer->detail(), $endpoint);
+
+			self::assertFalse($gate->attempt($endpoint, function () use (&$carried)
+			{
+				$carried++;
+
+				return true;
+			}), $endpoint);
+		}
+
+		self::assertSame(array(), $this->gateRequests);
+		self::assertSame(0, $carried);
+		self::assertSame(array(), $this->gateRecordFiles());
+	}
+
+	/**
+	 * @return array
+	 */
+	public function carriedRequests()
+	{
+		return array(
+			'the stable update check'  => array('update-check', array(), 10, 'https://e107.org/releases.php'),
+			'the preview update check' => array('update-check', array('channel' => 'preview'), 10, 'https://e107.org/releases.php?channel=preview'),
+			'the news feed'            => array('news-feed', array(), 3, 'https://e107.org/adminfeed'),
+			'the plugin feed'          => array('plugin-feed', array('limit' => 3, 'type' => 'plugin'), 3, 'https://e107.org/feed/?limit=3&type=plugin'),
+			'the theme feed'           => array('theme-feed', array('limit' => 3, 'type' => 'theme'), 3, 'https://e107.org/feed/?limit=3&type=theme'),
+			'the language pack list'   => array('language-pack-list', array('ver' => '2.4.0'), 10, 'https://e107.org/languagepacks.xml?ver=2.4.0'),
+		);
+	}
+
+	/**
+	 * @dataProvider carriedRequests
+	 * @param string $endpoint
+	 * @param array $query
+	 * @param int $timeout
+	 * @param string $address
+	 */
+	public function testFunctionalRequestsTheAddressE107AlwaysRequestedWithoutCookies($endpoint, array $query, $timeout, $address)
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport('<e107/>'));
+
+		$answer = $gate->request($endpoint, $query, $timeout);
+
+		self::assertTrue($answer->succeeded());
+		self::assertSame('<e107/>', $answer->body());
+		self::assertSame(array(array($address, array('timeout' => $timeout, 'cookies' => false))), $this->gateRequests);
+		self::assertTrue($this->gateAttempts()->last($endpoint)['succeeded']);
+	}
+
+	public function testTheTimeoutIsTenSecondsUnlessTheCallerNamesOne()
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport('<e107/>'));
+
+		$gate->request('update-check');
+		$gate->requestAt('addon-catalogue', 'https://e107.org/xservice?action=getList');
+
+		self::assertSame(10, $this->gateRequests[0][1]['timeout']);
+		self::assertSame(10, $this->gateRequests[1][1]['timeout']);
+	}
+
+	public function testAnAddressTheCallerBuiltIsRequestedAsItStandsWithoutCookiesAndRecordedUnderItsEndpoint()
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport('<e107/>'));
+
+		$answer = $gate->requestAt('addon-catalogue', 'https://e107.org/xservice?type=plugin&action=getList&limit=200&from=0', 7);
+
+		self::assertTrue($answer->succeeded());
+		self::assertSame('<e107/>', $answer->body());
+		self::assertSame(array(array('https://e107.org/xservice?type=plugin&action=getList&limit=200&from=0', array('timeout' => 7, 'cookies' => false))), $this->gateRequests);
+		self::assertSame(array('outbound_addon_catalogue.php'), $this->gateRecordFiles());
+		self::assertTrue($this->gateAttempts()->last('addon-catalogue')['succeeded']);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function transportStates()
+	{
+		return array(
+			'an answer with a body'               => array('<e107/>', null, '', ''),
+			'the proxy name did not resolve'      => array(false, 5, 'Curl error: 5, Could not resolve proxy', 'dns'),
+			'cURL could not resolve the name'     => array(false, 6, 'Curl error: 6, Could not resolve host', 'dns'),
+			'nothing accepted the connection'     => array(false, 7, 'Curl error: 7, Failed to connect', 'connect'),
+			'the answer took too long'            => array(false, 28, 'Curl error: 28, Operation timed out', 'timeout'),
+			'the handshake failed'                => array(false, 35, 'Curl error: 35, SSL connect error', 'tls'),
+			'the certificate was not trusted'     => array(false, 60, 'Curl error: 60, SSL certificate problem', 'tls'),
+			'the connection dropped'              => array(false, 56, 'Curl error: 56, Recv failure', 'failed'),
+			'a failure nobody explained'          => array(false, null, '', 'failed'),
+			'an empty answer nobody explained'    => array('', null, '', 'failed'),
+			'a failure explained in other words'  => array(false, null, 'Unable to fetch remote file: https://e107.org/releases.php', 'failed'),
+		);
+	}
+
+	/**
+	 * @dataProvider transportStates
+	 * @param mixed $body
+	 * @param int|null $code
+	 * @param string $message
+	 * @param string $reason
+	 */
+	public function testTheReasonIsReadFromWhatTheTransportReports($body, $code, $message, $reason)
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport($body, $code, $message));
+
+		$answer = $gate->request('update-check');
+		$last = $this->gateAttempts()->last('update-check');
+
+		self::assertSame($reason, $answer->reason());
+		self::assertSame(($reason === '') ? '' : $message, $answer->detail());
+		self::assertSame($reason === '', $answer->succeeded());
+		self::assertFalse($answer->refused());
+		self::assertSame(is_string($body) ? $body : '', $answer->body());
+		self::assertSame($reason === '', $last['succeeded']);
+		self::assertSame($reason, $last['reason']);
+	}
+
+	/**
+	 * @param int $status
+	 * @param string $body
+	 * @return \e_file one whose request ends as the real transport ends a final hop with that status and body
+	 */
+	private function transportAnswering($status, $body)
+	{
+		$transport = null;
+		$report = \Closure::bind(static function ($transport, $address) use ($status, $body)
+		{
+			$transport->recordOutboundAnswer($address, $status, $body);
+		}, null, 'e_file');
+
+		$transport = $this->construct('e_file', array(), array(
+			'getRemoteContent' => function ($address) use (&$transport, $report, $body)
+			{
+				$report($transport, $address);
+
+				return $body;
+			},
+		));
+
+		return $transport;
+	}
+
+	/**
+	 * @return array
+	 */
+	public function finalHops()
+	{
+		return array(
+			'not found'         => array(404, '<html>Not Found</html>', 'http-404'),
+			'a server error'    => array(503, 'Service Unavailable', 'http-503'),
+			'a status below 200' => array(101, 'Switching', 'http-101'),
+			'nothing in a 200'  => array(200, '', 'empty'),
+			'a body in a 200'   => array(200, '<e107/>', ''),
+			'a body in a 204'   => array(204, '<e107/>', ''),
+		);
+	}
+
+	/**
+	 * @dataProvider finalHops
+	 * @param int $status
+	 * @param string $body
+	 * @param string $reason
+	 */
+	public function testAStatusOrAnEmptyBodyIsNamedInTheTransportsOwnWords($status, $body, $reason)
+	{
+		$gate = $this->gateIn('functional', $this->transportAnswering($status, $body));
+
+		$answer = $gate->request('update-check');
+
+		self::assertSame($reason, $answer->reason());
+		self::assertSame($body, $answer->body(), 'a caller is handed whatever came, as it was before there was a gate');
+		self::assertSame($reason, $this->gateAttempts()->last('update-check')['reason']);
+
+		if($reason !== '')
+		{
+			self::assertStringEndsWith(' answer from: https://e107.org/releases.php', $answer->detail());
+		}
+	}
+
+	public function testAHostThatGivesNoAddressE107MayConnectToIsUnresolvedInTheTransportsOwnWords()
+	{
+		$this->config->set('privacy_tier', 'functional');
+		$gate = $this->gate($this->config, new \e_file(), array('news-feed' => 'http://127.0.0.1/adminfeed'));
+
+		$answer = $gate->request('news-feed');
+
+		self::assertSame('unresolved', $answer->reason());
+		self::assertStringEndsWith(': http://127.0.0.1/adminfeed', $answer->detail());
+		self::assertSame('unresolved', $this->gateAttempts()->last('news-feed')['reason']);
+	}
+
+	public function testAnAttemptRecordsWhatItsTransportReturnedAndHandsItBack()
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport());
+		$catalogue = array('data' => array());
+
+		self::assertSame($catalogue, $gate->attempt('addon-catalogue', function () use ($catalogue)
+		{
+			return $catalogue;
+		}));
+		self::assertTrue($this->gateAttempts()->last('addon-catalogue')['succeeded']);
+
+		self::assertFalse($gate->attempt('addon-download', function ()
+		{
+			return false;
+		}));
+		self::assertFalse($this->gateAttempts()->last('addon-download')['succeeded']);
+		self::assertSame('failed', $this->gateAttempts()->last('addon-download')['reason']);
+
+		self::assertSame(array(), $this->gateRequests, 'an attempt is carried by its caller, never by the gate');
+	}
+
+	/**
+	 * @return array
+	 */
+	public function emptyAnswers()
+	{
+		return array('an empty list' => array(array()), 'nothing' => array(null), 'an empty string' => array(''), 'zero' => array(0));
+	}
+
+	/**
+	 * @dataProvider emptyAnswers
+	 * @param mixed $nothing
+	 */
+	public function testAnAttemptThatComesBackEmptyButNotFalseSucceeded($nothing)
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport());
+
+		self::assertSame($nothing, $gate->attempt('addon-catalogue', function () use ($nothing)
+		{
+			return $nothing;
+		}));
+		self::assertTrue($this->gateAttempts()->last('addon-catalogue')['succeeded']);
+	}
+
+	public function testAnAttemptThatThrowsIsRecordedAsFailedAndStillThrows()
+	{
+		$gate = $this->gateIn('functional', $this->gateTransport());
+
+		try
+		{
+			$gate->attempt('github-sync', function ()
+			{
+				throw new \RuntimeException('the archive would not open');
+			});
+
+			self::fail('The exception has to reach the caller.');
+		}
+		catch(\RuntimeException $e)
+		{
+			self::assertSame('the archive would not open', $e->getMessage());
+		}
+
+		self::assertSame('failed', $this->gateAttempts()->last('github-sync')['reason']);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function tiers()
+	{
+		return array('Dark' => array('dark'), 'Functional' => array('functional'));
+	}
+
+	/**
+	 * @dataProvider tiers
+	 * @param string $tier
+	 */
+	public function testAnEndpointNobodyListedIsRefusedWhateverTheTier($tier)
+	{
+		$gate = $this->gateIn($tier, $this->gateTransport('<e107/>'));
+		$carry = function ()
+		{
+			return true;
+		};
+		$calls = array(
+			function () use ($gate)
+			{
+				$gate->permits('no-such-endpoint');
+			},
+			function () use ($gate)
+			{
+				$gate->request('no-such-endpoint');
+			},
+			function () use ($gate)
+			{
+				$gate->requestAt('no-such-endpoint', 'https://e107.org/');
+			},
+			function () use ($gate, $carry)
+			{
+				$gate->attempt('no-such-endpoint', $carry);
+			},
+		);
+		$thrown = 0;
+
+		foreach($calls as $call)
+		{
+			try
+			{
+				$call();
+			}
+			catch(\InvalidArgumentException $e)
+			{
+				$thrown++;
+			}
+		}
+
+		self::assertSame(4, $thrown);
+		self::assertSame(array(), $this->gateRequests);
+		self::assertSame(array(), $this->gateRecordFiles());
+	}
+
+	/**
+	 * @dataProvider tiers
+	 * @param string $tier
+	 */
+	public function testAnEndpointIsRequestedOnlyTheWayItsAddressIsKeptWhateverTheTier($tier)
+	{
+		$gate = $this->gateIn($tier, $this->gateTransport('<e107/>'));
+		$thrown = array();
+
+		foreach(self::unaddressed() as $endpoint)
+		{
+			try
+			{
+				$gate->request($endpoint);
+			}
+			catch(\InvalidArgumentException $e)
+			{
+				$thrown[] = $endpoint;
+			}
+		}
+
+		foreach(self::addressed() as $endpoint)
+		{
+			try
+			{
+				$gate->requestAt($endpoint, 'https://elsewhere.example/'.$endpoint);
+			}
+			catch(\InvalidArgumentException $e)
+			{
+				$thrown[] = $endpoint;
+			}
+		}
+
+		self::assertSame(array_merge(self::unaddressed(), self::addressed()), $thrown);
+		self::assertSame(array(), $this->gateRequests);
+		self::assertSame(array(), $this->gateRecordFiles());
+	}
+}

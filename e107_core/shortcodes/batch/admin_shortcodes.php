@@ -1653,7 +1653,7 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 			
 	public function sc_admin_addon_updates()
 	{
-		if(!getperms('0') || !deftrue('e_ADMIN_HOME'))
+		if(!getperms('0') || !deftrue('e_ADMIN_HOME') || !e107::getOutboundGate()->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE))
 		{
 			return null;
 		}
@@ -1862,7 +1862,7 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 
 		$pref = e107::getPref();
 
-		if(empty($pref['check_updates']))
+		if(empty($pref['check_updates']) || !e107::getOutboundGate()->permits(e107\Outbound\Endpoints::UPDATE_CHECK))
 		{
 			eHelper::clearSystemNotification('sc_admin_update');
 			return null;

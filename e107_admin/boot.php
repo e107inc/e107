@@ -22,14 +22,16 @@ if(!e107::isCli())
 	header('Content-type: text/html; charset=utf-8', TRUE);
 }
 
+$bootEndpoints = new e107\Outbound\Endpoints();
+
 if(!defined('ADMINFEED')) // Allow e107_config.php to override.
 {
-	define('ADMINFEED', 'https://e107.org/adminfeed');
+	define('ADMINFEED', $bootEndpoints->address(e107\Outbound\Endpoints::NEWS_FEED));
 }
 
 if(!defined('ADDONFEED')) // Allow e107_config.php to override.
 {
-	define('ADDONFEED', 'https://e107.org/feed/');
+	define('ADDONFEED', $bootEndpoints->address(e107\Outbound\Endpoints::PLUGIN_FEED));
 }
 
 if(!empty($_GET['iframe']) && !defined('e_IFRAME')) // global iframe support.
@@ -88,6 +90,11 @@ if(e_AJAX_REQUEST && getperms('0') &&  varset($_GET['mode']) == 'addons' && ($_G
 		exit;
 	}
 
+	if(!e107::getOutboundGate()->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE))
+	{
+		exit;
+	}
+
 	if(!E107_DEBUG_LEVEL)
 	{
 		e107::getSession()->set(e107\Admin\AddonUpdateStatus::CHECKED, true);
@@ -126,7 +133,7 @@ if(e_AJAX_REQUEST &&  ADMIN && varset($_GET['mode']) == 'core' && ($_GET['type']
 
 	e107::getSession()->end();
 
-	echo (new e107\Admin\DashboardFeed('core', e107::getCache(), e107::getXml(), e107::getParser()))->renew();
+	echo (new e107\Admin\DashboardFeed('core', e107::getCache(), e107::getOutboundGate(), e107::getXml(), e107::getParser()))->renew();
 
 	exit;
 }
@@ -146,7 +153,7 @@ if(ADMIN && (e_AJAX_REQUEST || deftrue('e_DEBUG_FEEDS')) && varset($_GET['mode']
 
 	$type = ($_GET['type'] == 'plugin') ? 'plugin' : 'theme';
 
-	echo (new e107\Admin\DashboardFeed($type, e107::getCache(), e107::getXml(), e107::getParser()))->renew();
+	echo (new e107\Admin\DashboardFeed($type, e107::getCache(), e107::getOutboundGate(), e107::getXml(), e107::getParser()))->renew();
 
 	exit;
 

@@ -10,6 +10,9 @@
 
 namespace e107\Admin;
 
+use e107\Outbound\Endpoints;
+use e107\Outbound\Gate;
+
 /**
  * One of the e107.org news feeds on the admin dashboard, kept for the whole site and shown while a background request renews it.
  */
@@ -27,8 +30,14 @@ class DashboardFeed
 	/** @var string core, plugin or theme */
 	private $type;
 
+	/** @var string the outbound endpoint the feed is asked for at */
+	private $endpoint;
+
 	/** @var \ecache */
 	private $cache;
+
+	/** @var Gate */
+	private $gate;
 
 	/** @var \xmlClass */
 	private $xml;
@@ -45,28 +54,46 @@ class DashboardFeed
 	/**
 	 * @param string $type core, plugin or theme
 	 * @param \ecache $cache
+	 * @param Gate $gate
 	 * @param \xmlClass $xml
 	 * @param \e_parse $tp
 	 */
-	public function __construct($type, \ecache $cache, \xmlClass $xml, \e_parse $tp)
+	public function __construct($type, \ecache $cache, Gate $gate, \xmlClass $xml, \e_parse $tp)
 	{
-		if(!in_array($type, array('core', 'plugin', 'theme'), true))
+		$endpoints = array('core' => Endpoints::NEWS_FEED, 'plugin' => Endpoints::PLUGIN_FEED, 'theme' => Endpoints::THEME_FEED);
+
+		if(!in_array($type, array_keys($endpoints), true))
 		{
 			throw new \InvalidArgumentException('No dashboard feed is called '.var_export($type, true));
 		}
 
 		$this->type = $type;
+		$this->endpoint = $endpoints[$type];
 		$this->cache = $cache;
+		$this->gate = $gate;
 		$this->xml = $xml;
 		$this->tp = $tp;
 		$this->tag = 'Infopanel_'.$type;
 	}
 
 	/**
-	 * @return string the kept copy, with an add-on feed's link to more, or '' when there is none or its fetch is older than the maximum age
+	 * @return bool false when the site's privacy tier keeps e107 from asking e107.org for this feed
+	 */
+	public function isOn()
+	{
+		return $this->gate->permits($this->endpoint);
+	}
+
+	/**
+	 * @return string the kept copy, with an add-on feed's link to more, or '' when there is none, its fetch is older than the maximum age, or the feed is not on
 	 */
 	public function copy()
 	{
+		if(!$this->isOn())
+		{
+			return '';
+		}
+
 		$entry = $this->entry();
 
 		if($entry === null || $entry['html'] === '' || (time() - $entry['fetched']) > ($this->maximumAge * 60))
@@ -83,10 +110,15 @@ class DashboardFeed
 	}
 
 	/**
-	 * @return bool true when nothing is kept, the last fetch is dated after now, or it has outlived the lifetime when it brought a copy and the retry interval when it did not
+	 * @return bool true when nothing is kept, the last fetch is dated after now, or it has outlived the lifetime when it brought a copy and the retry interval when it did not; never when the feed is not on
 	 */
 	public function isDue()
 	{
+		if(!$this->isOn())
+		{
+			return false;
+		}
+
 		$entry = $this->entry();
 
 		if($entry === null)
@@ -159,7 +191,8 @@ class DashboardFeed
 	 */
 	private function fetch()
 	{
-		$data = $this->xml->getRemoteFile($this->source(), 3);
+		$query = ($this->type === 'core') ? array() : array('limit' => 3, 'type' => $this->type);
+		$data = $this->gate->request($this->endpoint, $query, 3)->body();
 
 		if(empty($data))
 		{
@@ -169,14 +202,6 @@ class DashboardFeed
 		$rows = $this->xml->parseXml($data, 'advanced');
 
 		return ($this->type === 'core') ? $this->renderNews($rows) : $this->renderAddons($rows);
-	}
-
-	/**
-	 * @return string the feed's address, which e107_config.php may override
-	 */
-	private function source()
-	{
-		return ($this->type === 'core') ? ADMINFEED : ADDONFEED.'?limit=3&type='.$this->type;
 	}
 
 	/**

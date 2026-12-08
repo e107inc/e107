@@ -311,6 +311,30 @@ class e_fileOutboundRequestTest extends \Test\Unit
 	}
 
 	/**
+	 * libcurl opens the cookie file from the directory the process started in, which chdir() does not move on a thread-safe PHP.
+	 *
+	 * @param string $file as e_file names it, and absent
+	 * @return void
+	 */
+	private function requireACookieFileLibcurlFinds($file)
+	{
+		$probe = curl_init();
+		curl_setopt_array($probe, array(CURLOPT_COOKIEJAR => $file, CURLOPT_COOKIELIST => 'Set-Cookie: probe=1; domain=probe.invalid'));
+		unset($probe);
+		clearstatcache();
+
+		$found = is_file($file);
+		@unlink($file);
+
+		if(!$found)
+		{
+			self::markTestSkipped(
+				'libcurl does not find ' . $file . ' from the directory this process started in, so no request keeps a'
+				. ' cookie here and there is nothing for the option to switch off.');
+		}
+	}
+
+	/**
 	 * @return void
 	 */
 	private function requireTlsFixture()
@@ -332,7 +356,8 @@ class e_fileOutboundRequestTest extends \Test\Unit
 	 *
 	 * Query parameters: hop, stop, code (default 302), host (send the next hop
 	 * somewhere else), sleep (seconds each redirecting hop takes), echo (report
-	 * the method, the body and the headers of the final request).
+	 * the method, the body and the headers of the final request), setcookie
+	 * (answer with a cookie, which echo then reports when it comes back).
 	 *
 	 * @return string
 	 */
@@ -346,6 +371,7 @@ class e_fileOutboundRequestTest extends \Test\Unit
 		$php .= "\$echo = isset(\$_GET['echo']);\n";
 		$php .= "if(isset(\$_GET['log']))\n{\n";
 		$php .= "\tfile_put_contents('" . $this->hitPath . "', 'x', FILE_APPEND | LOCK_EX);\n}\n";
+		$php .= "if(isset(\$_GET['setcookie']))\n{\n\tsetcookie('p3', 'kept');\n}\n";
 		$php .= "if(isset(\$_GET['loghost']))\n{\n";
 		$php .= "\tfile_put_contents('" . $this->hitPath . "', isset(\$_SERVER['HTTP_HOST']) ? \$_SERVER['HTTP_HOST'] : '', FILE_APPEND | LOCK_EX);\n}\n";
 		$php .= "if(\$hop < \$stop)\n{\n";
@@ -378,6 +404,7 @@ class e_fileOutboundRequestTest extends \Test\Unit
 		$php .= "echo '|body=' . file_get_contents('php://input');\n";
 		$php .= "echo '|authorization=' . (isset(\$headers['authorization']) ? \$headers['authorization'] : '');\n";
 		$php .= "echo '|mark=' . (isset(\$headers['x-p3-mark']) ? \$headers['x-p3-mark'] : '');\n";
+		$php .= "echo '|cookie=' . (isset(\$_COOKIE['p3']) ? \$_COOKIE['p3'] : '') . '|';\n";
 
 		return $php;
 	}
@@ -467,6 +494,98 @@ class e_fileOutboundRequestTest extends \Test\Unit
 			'The certificate chain must be verified.');
 		self::assertSame(2, $options[CURLOPT_SSL_VERIFYHOST],
 			'The certificate must be verified to match the host.');
+	}
+
+	public function testCurlOptionArrayLeavesTheCookieFileOutWhenTheCallerRefusesCookies()
+	{
+		$url = 'http://' . self::PUBLIC_IP . '/x.zip';
+		$kept = array();
+
+		foreach(array(null, array(), array('timeout' => 3), array('cookies' => true)) as $options)
+		{
+			$kept = $this->fl->curlOptions($url, $options);
+
+			self::assertSame(e_SYSTEM . 'cookies.txt', $kept[CURLOPT_COOKIEFILE],
+				'A caller that says nothing about cookies must go on sending them.');
+			self::assertSame(e_SYSTEM . 'cookies.txt', $kept[CURLOPT_COOKIEJAR],
+				'A caller that says nothing about cookies must go on keeping them.');
+		}
+
+		$refused = $this->fl->curlOptions($url, array('cookies' => false));
+
+		self::assertIsArray($refused);
+		self::assertArrayNotHasKey(CURLOPT_COOKIEFILE, $refused, 'No cookie may be sent.');
+		self::assertArrayNotHasKey(CURLOPT_COOKIEJAR, $refused, 'No cookie may be kept.');
+		self::assertSame(array_diff_key($kept, array(CURLOPT_COOKIEFILE => true, CURLOPT_COOKIEJAR => true)), $refused,
+			'Nothing else about the request may change.');
+	}
+
+	public function testAHandleThatRefusesCookiesDoesNotCreateTheCookieFile()
+	{
+		$file = e_SYSTEM . 'cookies.txt';
+		$saved = is_file($file) ? file_get_contents($file) : null;
+		@unlink($file);
+
+		try
+		{
+			self::assertNotFalse($this->fl->initCurl('http://' . self::PUBLIC_IP . '/', array('cookies' => false)));
+			clearstatcache();
+			self::assertFalse(file_exists($file), 'A request without cookies must leave no cookie file behind.');
+
+			self::assertNotFalse($this->fl->initCurl('http://' . self::PUBLIC_IP . '/'));
+			clearstatcache();
+			self::assertTrue(file_exists($file), 'Positive control: every other request still creates the file it shares.');
+		}
+		finally
+		{
+			@unlink($file);
+
+			if($saved !== null)
+			{
+				file_put_contents($file, $saved);
+			}
+		}
+	}
+
+	public function testARequestThatRefusesCookiesNeitherKeepsNorSendsOne()
+	{
+		$this->requireFixtureServer();
+
+		$file = e_SYSTEM . 'cookies.txt';
+		$saved = is_file($file) ? file_get_contents($file) : null;
+		@unlink($file);
+
+		$fetch = function($parameters, $options = array())
+		{
+			$fl = new E107P3RecordingFile();
+
+			return $fl->getRemoteContent($this->hopUrl(0, 0, 'http', $parameters), $options);
+		};
+
+		try
+		{
+			$this->requireACookieFileLibcurlFinds($file);
+
+			$fetch('&setcookie=1', array('cookies' => false));
+			self::assertStringContainsString('|cookie=|', $fetch('&echo=1'),
+				'A request that refuses cookies must not keep the one the server set.');
+
+			$fetch('&setcookie=1');
+			self::assertStringContainsString('|cookie=kept|', $fetch('&echo=1'),
+				'Positive control: every other request still keeps a cookie and sends it back.');
+
+			self::assertStringContainsString('|cookie=|', $fetch('&echo=1', array('cookies' => false)),
+				'A request that refuses cookies must not send one an earlier request kept.');
+		}
+		finally
+		{
+			@unlink($file);
+
+			if($saved !== null)
+			{
+				file_put_contents($file, $saved);
+			}
+		}
 	}
 
 	/**

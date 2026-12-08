@@ -451,4 +451,5 @@ Below is the list of files that could potentially be malicious:",
     'ADLAN_SITEURL_NO_HOST' => "Your Site URL does not include a web address. Please set it to the full address visitors use, including http:// or https://, in Admin -> Preferences -> Site Information. Until it is set, links built where there is no incoming request to copy the address from, such as those in email sent by a scheduled task, are written as relative paths and will not work away from the site.",
     'ADLAN_SITE_FOLDER_NOTICE' => "Files were saved under the wrong site folder, [x], while this site ran an affected e107 version. Merge them into this site's folder on the [y] page.",
     'ADLAN_SITE_FOLDER_NOTICE_LINK' => "Multi-Site",
+    'ADLAN_PRIVACY_TIER_DARK_NO_CONTACT' => "This site's privacy tier is Dark, so e107 does not contact e107.org or the e107 project's downloads.",
 ];

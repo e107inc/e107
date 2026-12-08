@@ -27,7 +27,7 @@ class adminstyle_infopanel
 
 	private $iconlist = array();
 
-	/** @var array the e107.org feeds by panel id, each with the request that renews it */
+	/** @var array the e107.org feeds by panel id, each with the request that renews it and what its tab is made of */
 	private $feeds = array();
 
 	function __construct()
@@ -88,7 +88,9 @@ class adminstyle_infopanel
 			$coreUpdateCheck = (e107::getSession()->get('core-update-status') === true) ? $coreUpdateFound : $coreUpdateNone;
 		}
 
-		if((new e107\Admin\AddonUpdateStatus(e107::getCache(), e107::getSession()))->get() === null)
+		$gate = e107::getOutboundGate();
+
+		if($gate->permits(e107\Outbound\Endpoints::ADDON_CATALOGUE) && (new e107\Admin\AddonUpdateStatus(e107::getCache(), e107::getSession()))->get() === null)
 		{
 			$addonUpdateCheck = "
 			$('#e-admin-addons-update').load('".e_ADMIN."admin.php?mode=addons&type=update&e-token=".defset('e_TOKEN')."');
@@ -102,10 +104,12 @@ class adminstyle_infopanel
 		$xml = e107::getXml();
 		$tp = e107::getParser();
 
+		$more = "<div class='right'><a rel='external' href='".ADMINFEEDMORE."'>".LAN_MORE."</a></div>";
+
 		$this->feeds = array(
-			'e-adminfeed'        => array('query' => 'mode=core&type=feed', 'feed' => new e107\Admin\DashboardFeed('core', $cache, $xml, $tp)),
-			'e-adminfeed-plugin' => array('query' => 'mode=addons&type=plugin', 'feed' => new e107\Admin\DashboardFeed('plugin', $cache, $xml, $tp)),
-			'e-adminfeed-theme'  => array('query' => 'mode=addons&type=theme', 'feed' => new e107\Admin\DashboardFeed('theme', $cache, $xml, $tp)),
+			'e-adminfeed'        => array('query' => 'mode=core&type=feed', 'tab' => 'coreFeed', 'caption' => LAN_GENERAL, 'style' => " style='min-height:300px'", 'more' => $more, 'feed' => new e107\Admin\DashboardFeed('core', $cache, $gate, $xml, $tp)),
+			'e-adminfeed-plugin' => array('query' => 'mode=addons&type=plugin', 'tab' => 'pluginFeed', 'caption' => LAN_PLUGIN, 'style' => '', 'more' => '', 'feed' => new e107\Admin\DashboardFeed('plugin', $cache, $gate, $xml, $tp)),
+			'e-adminfeed-theme'  => array('query' => 'mode=addons&type=theme', 'tab' => 'themeFeed', 'caption' => LAN_THEMES, 'style' => '', 'more' => '', 'feed' => new e107\Admin\DashboardFeed('theme', $cache, $gate, $xml, $tp)),
 		);
 
 		$feedRenewals = '';
@@ -200,17 +204,31 @@ class adminstyle_infopanel
 	}
 
 	/**
-	 * @return string the e107.org news tabs, each holding its feed's kept copy
+	 * @return string the e107.org news tabs, each holding its feed's kept copy; '' when no feed is on
 	 */
 	protected function renderFeedTabs()
 	{
-		$tabs = array(
-			'coreFeed'   => array('caption' => LAN_GENERAL, 'text' => "<div id='e-adminfeed' style='min-height:300px'>".$this->feeds['e-adminfeed']['feed']->copy()."</div><div class='right'><a rel='external' href='".ADMINFEEDMORE."'>".LAN_MORE."</a></div>"),
-			'pluginFeed' => array('caption' => LAN_PLUGIN, 'text' => "<div id='e-adminfeed-plugin'>".$this->feeds['e-adminfeed-plugin']['feed']->copy()."</div>"),
-			'themeFeed'  => array('caption' => LAN_THEMES, 'text' => "<div id='e-adminfeed-theme'>".$this->feeds['e-adminfeed-theme']['feed']->copy()."</div>"),
-		);
+		$tabs = array();
 
-		return e107::getForm()->tabs($tabs, array('active' => 'coreFeed'));
+		foreach($this->feeds as $id => $panel)
+		{
+			if($panel['feed']->isOn())
+			{
+				$tabs[$panel['tab']] = array('caption' => $panel['caption'], 'text' => "<div id='".$id."'".$panel['style'].">".$panel['feed']->copy()."</div>".$panel['more']);
+			}
+		}
+
+		return empty($tabs) ? '' : e107::getForm()->tabs($tabs);
+	}
+
+	/**
+	 * @return string the e107.org news panel, '' when no feed is on
+	 */
+	protected function renderNewsPanel()
+	{
+		$tabs = $this->renderFeedTabs();
+
+		return ($tabs === '') ? '' : e107::getRender()->tablerender(LAN_LATEST_e107_NEWS, $tabs, "core-infopanel_news", true);
 	}
 
 	/**
@@ -329,7 +347,7 @@ class adminstyle_infopanel
 
 	//  ------------------------------- e107 News --------------------------------
 
-		$text2 = $ns->tablerender(LAN_LATEST_e107_NEWS, $this->renderFeedTabs(), "core-infopanel_news", true);
+		$text2 = $this->renderNewsPanel();
 
 
 

@@ -10,6 +10,7 @@
 #   trigger  what sets it off, and the pref or constant that governs it
 #   where    the code that makes it
 #   seen     the suites in which the boundary recorded the host, as of this list
+#   gate     the endpoint id under which the outbound gate permits and records it (e107\Outbound\Endpoints)
 #
 # Hosts that an administrator configures (a mail server, a feed, a login provider)
 # are listed by the pref that names them, under "configured".
@@ -21,35 +22,41 @@ e107.org:
     trigger: the admin navigation's {ADMIN_UPDATE} on any admin page, cached a day; pref check_updates (on by default), pref update_channel; also a scheduled task, off by default
     where: e107::coreUpdateAvailable(), admin_shortcodes::sc_admin_update(), _system_cron::checkCoreUpdate()
     seen: [unit, acceptance, webdriver]
+    gate: update-check
   - url: https://e107.org/adminfeed
     purpose: news on the admin dashboard
     side: server
     trigger: every dashboard load, by the dashboard's request to admin.php?mode=core&type=feed; no pref, not cached; constant ADMINFEED
     where: e107_admin/boot.php
     seen: [acceptance, webdriver]
+    gate: news-feed
   - url: https://e107.org/feed/?limit=3&type=plugin, &type=theme
     purpose: plugin and theme news on the admin dashboard
     side: server
     trigger: dashboard load, by its request to admin.php?mode=addons; no pref, cached 3 hours; constant ADDONFEED
     where: e107_admin/boot.php
     seen: [acceptance, webdriver]
+    gate: [plugin-feed, theme-feed]
   - url: https://e107.org/service?wsdl, then the SOAP endpoint the WSDL names; without ext/soap https://e107.org/xservice?action=getList&type=...
     purpose: add-on catalogue and version lists
     side: server
     trigger: the add-on update check on the dashboard (main administrators, once a session, kept 12 hours); opening Find plugins or Find themes
     where: e_marketplace::getVersionList(), e_marketplace_adapter_wsdl, e_marketplace_adapter_xmlrpc, admin_shortcodes::getUpdateable(), plugin_online_ui (e107_admin/plugin.php), theme_admin_ui (e107_admin/theme.php)
     seen: [acceptance, webdriver]
+    gate: addon-catalogue
   - url: https://e107.org/request/?auth=...&id=...&type=plugin|theme&mode=...
     purpose: add-on download
     side: server
     trigger: an administrator's Download or Install
     where: e_marketplace_adapter_abstract::download()
+    gate: addon-download
   - url: https://e107.org/languagepacks.xml?ver=x.y.z
     purpose: list of language packs
     side: server
     trigger: opening Language > Tools, and a download; no pref, not cached
     where: lancheck::getOnlineLanguagePacks(), language_ui (e107_admin/language.php)
     seen: [acceptance]
+    gate: language-pack-list
 
 feed and catalogue images:
   - url: thumbnail, icon and screenshot URLs from the add-on feed and the catalogue
@@ -64,6 +71,7 @@ codeload.github.com:
     side: server
     trigger: Tools > Database > GitHub sync; pref developer
     where: system_tools::githubSyncProcess() (e107_admin/db.php), e_file::unzipGithubArchive()
+    gate: github-sync
 
 github.com:
   - url: https://github.com/e107translations/<language>/archive/v<version>.zip, named by languagepacks.xml
@@ -71,6 +79,7 @@ github.com:
     side: server
     trigger: an administrator's Download in Language > Tools
     where: language_ui::DownloadPage(), e_file::unzipGithubArchive()
+    gate: language-pack-download
   - url: the git remote of a checkout
     purpose: git pull of a plugin, theme or core checkout
     side: server

@@ -222,7 +222,7 @@ class system_tools
 			'icon' => 'fas-clone.glyph',
 		);
 
-		if(deftrue('e_DEVELOPER'))
+		if(deftrue('e_DEVELOPER') && $this->githubSyncPermitted())
 		{
 			$this->_options['github'] = array('diz'=>"<span class='label label-warning'>".DBLAN_114."</span> ".DBLAN_115."", 'label'=> DBLAN_112, 'icon'=>'fab-github.glyph' );
 		}
@@ -406,19 +406,36 @@ class system_tools
 
 
 	/**
+	 * @return bool false when the site's privacy tier keeps e107 from the project's GitHub downloads
+	 */
+	private function githubSyncPermitted()
+	{
+		return e107::getOutboundGate()->permits(e107\Outbound\Endpoints::GITHUB_SYNC);
+	}
+
+	/**
 	 * @return bool
-	 *   False when developer mode is off, after answering the administrator with the reason.
+	 *   False when developer mode is off or the privacy tier does not permit the download, after answering the administrator with the reason.
 	 */
 	private function githubSyncAllowed()
 	{
 		$pref = e107::pref();
+		$permitted = $this->githubSyncPermitted();
 
-		if(!empty($pref['developer']))
+		if(!empty($pref['developer']) && $permitted)
 		{
 			return true;
 		}
 
-		e107::getMessage()->addError("Developer mode has to be enabled in order to use this functionality!");
+		if($permitted)
+		{
+			e107::getMessage()->addError("Developer mode has to be enabled in order to use this functionality!");
+		}
+		else
+		{
+			e107::getMessage()->addWarning(ADLAN_PRIVACY_TIER_DARK_NO_CONTACT);
+		}
+
 		e107::getRender()->tablerender(DBLAN_10.SEP.DBLAN_112, e107::getMessage()->render());
 
 		return false;
@@ -469,7 +486,10 @@ class system_tools
 		}
 
 		$fl = e107::getFile();
-		$result = $fl->unzipGithubArchive('core');
+		$result = e107::getOutboundGate()->attempt(e107\Outbound\Endpoints::GITHUB_SYNC, function() use ($fl)
+		{
+			return $fl->unzipGithubArchive('core');
+		});
 
 		if($result === false)
 		{

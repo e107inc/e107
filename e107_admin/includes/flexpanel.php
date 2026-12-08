@@ -221,7 +221,7 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 		// --------------------- e107 News --------------------------------
 		$ns->setStyle('flexpanel');
 		$ns->setUniqueId('core-infopanel_news');
-		$coreInfoPanelNews = $ns->tablerender(LAN_LATEST_e107_NEWS, $this->renderFeedTabs(), "core-infopanel_news", true);
+		$coreInfoPanelNews = $this->renderNewsPanel();
 		$info = $this->getMenuPosition('core-infopanel_news');
 		if (!isset($panels[$info['area']][$info['weight']]))
 		{
