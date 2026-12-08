@@ -44,8 +44,6 @@ class mediaAdminImportTest extends \Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
-
 		foreach($this->reported as $path)
 		{
 			if(is_file($path))
@@ -563,27 +561,19 @@ class mediaAdminImportTest extends \Test\Unit
 	 * @param string $action the Media Manager action the page is opened with
 	 * @param string $seed statements run after the boot and before the page
 	 * @param string[] $places PHP expressions of paths whose files the child reports on shutdown, in this order
-	 * @param string $after statements run once the page has returned
+	 * @param string $after statements run on shutdown, before the child reports on $places
 	 * @return array the page, whether a file is at each place, and the path the child reported for each
 	 */
 	private function runPage($action, $seed, array $places, $after = '')
 	{
-		$get = array('mode' => 'main', 'action' => $action);
-		putenv('QUERY_STRING='.http_build_query($get));
-
-		$php = "define('SEP', ' &raquo; '); \$_GET = ".var_export($get, true)."; ";
-		$php .= "date_default_timezone_set(".var_export(date_default_timezone_get(), true)."); ";
-		$php .= self::AS_MAIN_ADMIN;
+		$php = "date_default_timezone_set(".var_export(date_default_timezone_get(), true)."); ";
 		$php .= $this->makingFolders(array('e_IMPORT'));
-		$php .= "register_shutdown_function(function() { clearstatcache(); \$found = array(); ";
+		$php .= "register_shutdown_function(function() { ".$after."clearstatcache(); \$found = array(); ";
 		$php .= "foreach(array(".implode(', ', $places).") as \$p) { \$found[] = array(realpath(dirname(\$p)).'/'.basename(\$p), is_file(\$p)); } ";
 		$php .= $this->report('PLACES', '$found')."}); ";
 		$php .= $seed;
-		$php .= "require_once('".addslashes(APP_PATH)."/e107_admin/image.php'); ";
-		$php .= $after;
 
-		list($output) = $this->runInBootedCli($php);
-		$page = implode("\n", $output);
+		$page = $this->openAdminPage('e107_admin/image.php', http_build_query(array('mode' => 'main', 'action' => $action)), '0', $php);
 
 		$found = array();
 		$paths = array();

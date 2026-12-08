@@ -677,7 +677,7 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Opens an admin page in a booted child as an administrator holding $perms, and fails if the page died.
+	 * Opens an admin page in a booted child as an administrator holding $perms, with the query string in $_GET, and fails if the page died.
 	 *
 	 * @param string $script path under the app root, e.g. 'e107_admin/db.php'
 	 * @param string $query the query string
@@ -689,12 +689,13 @@ class Unit extends \Codeception\Test\Unit
 	protected function openAdminPage($script, $query, $perms = '0', $seed = '', array $constants = array())
 	{
 		list($holding, $administrator) = $this->bootedAdminHolding($perms);
+		parse_str($query, $get);
 
 		putenv('QUERY_STRING='.$query);
 
 		try
 		{
-			$page = $this->renderInBootedCli($script, $administrator.$seed, self::BUFFERED, $holding + $constants + array('e_ADMIN_AREA' => true));
+			$page = $this->renderInBootedCli($script, '$_GET = '.var_export($get, true).'; '.$administrator.$seed, self::BUFFERED, $holding + $constants + array('e_ADMIN_AREA' => true));
 		}
 		finally
 		{
