@@ -276,6 +276,36 @@ class e_urlTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider routesThatHandTheRequestsQueryOn
+	 * @param string $beforeQuery the address less the site's web path, up to and including the "?" of its query string
+	 * @param string $regex the route's pattern
+	 * @param string $redirectQuery what the route's redirect appends to the page's path
+	 */
+	public function testTheRequestsQueryReachesThePageWithItsBracketsEncoded($beforeQuery, $regex, $redirectQuery)
+	{
+		$routes = array('probe' => array('regex' => $regex, 'redirect' => APP_PATH.'/page.php'.$redirectQuery));
+		$get = array('q' => '{e_SYSTEM}<b>');
+		$encoded = 'q=%7Be_SYSTEM%7D%3Cb%3E';
+		$request = $beforeQuery.'q='.$get['q'];
+		$matched = $this->route($request, $get, $routes, array(), array('matchRoute'));
+		$routed = $this->route($request, $get, $routes);
+
+		self::assertSame($encoded, $matched['routed']['query']);
+		self::assertSame(array('routed' => true, 'include' => APP_PATH.'/page.php', 'query' => $encoded, 'get' => $get, 'raised' => array()), $routed);
+	}
+
+	/**
+	 * @return array[] what {@see e_urlTest::testTheRequestsQueryReachesThePageWithItsBracketsEncoded()} takes
+	 */
+	public function routesThatHandTheRequestsQueryOn()
+	{
+		return array(
+			'a route for the path alone'          => array('probe?', '^probe\/?$', ''),
+			'a route that captures the query too' => array('probe/?', '^probe\/?(.*)$', '$1'),
+		);
+	}
+
+	/**
 	 * @dataProvider callsThatRoute
 	 * @param string[] $calls
 	 */
