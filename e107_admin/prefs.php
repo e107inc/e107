@@ -2112,6 +2112,7 @@ $text .= '<tbody>';
 
 $lib = e107::getLibrary();
 $libraries = $lib->info();
+$frontEnd = $lib->info(null, true);
 
 foreach($libraries as $machineName => $library)
 {
@@ -2126,14 +2127,16 @@ foreach($libraries as $machineName => $library)
 	$provider = libraryGetProvider($details);
 	$status = libraryGetStatus($details);
 	$links = libraryGetLinks($details);
+	$path = libraryGetPath($details);
+	$frontEndPath = empty($frontEnd[$machineName]['library_path']) ? null : libraryGetPath($frontEnd[$machineName]);
+	$version = (string) varset($details['version']);
+	$frontEndVersion = isset($frontEnd[$machineName]['version']) ? (string) $frontEnd[$machineName]['version'] : null;
 
 	$text .= '<tr>';
 	$text .= '<td>' . $name . '</td>';
 	$text .= '<td class="text-center">' . $provider . '</td>';
-	$text .= '<td class="smalltext">' . varset($details['library_path']);
-	$text .= !empty($details['path']) ? '/'. $details['path'] : '';
-	$text .= '</td>';
-	$text .= '<td class="text-center">' . varset($details['version']) . '</td>';
+	$text .= '<td class="smalltext">' . $path . libraryGetFrontEnd($path, $frontEndPath) . '</td>';
+	$text .= '<td class="text-center">' . $version . libraryGetFrontEnd($version, $frontEndVersion) . '</td>';
 	$text .= '<td class="text-center">' . $status . '</td>';
 	$text .= '<td>' . varset($details['error_message']) . '</td>';
 	$text .= '<td>' . $links . '</td>';
@@ -2398,6 +2401,33 @@ function libraryGetName($machineName, $details)
 {
 	$text = e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_27, array($machineName));
 	return '<span data-toggle="tooltip" data-bs-toggle="tooltip" data-placement="top" title="' . $text . '">' . $details['name'] . '</span>';
+}
+
+/**
+ * Helper function to get a library's path as its definition writes it, path constants unresolved.
+ */
+function libraryGetPath($details)
+{
+	$path = varset($details['library_path']);
+
+	return empty($details['path']) ? $path : $path . '/' . $details['path'];
+}
+
+/**
+ * Helper function to get the second line of a cell, naming what the front end uses where it differs from what the cell shows.
+ *
+ * @param string $shown what the cell shows
+ * @param string|null $frontEnd null when the front end declares nothing of its own
+ * @return string
+ */
+function libraryGetFrontEnd($shown, $frontEnd)
+{
+	if($frontEnd === null || $frontEnd === $shown)
+	{
+		return '';
+	}
+
+	return '<br />' . e107::getParser()->lanVars(LAN_LIBRARY_MANAGER_FRONT_END, $frontEnd);
 }
 
 /**
