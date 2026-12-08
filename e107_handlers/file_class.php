@@ -3723,7 +3723,17 @@ class e_file
 		chmod(e_TEMP . $localfile, 0755);
 		require_once(e_HANDLER . "pclzip.lib.php");
 
-		$zipBase = str_replace('.zip', '', $localfile); // eg. e107-master
+		$archive = new PclZip(e_TEMP . $localfile);
+		$unarc = ($fileList = $archive->extract(PCLZIP_OPT_PATH, e_TEMP, PCLZIP_OPT_SET_CHMOD, 0755)); // Store in TEMP first.
+		$zipBase = is_array($unarc) ? $this->getRootFolder($unarc) : false;
+
+		if($zipBase === false)
+		{
+			$this->error = 'Could not extract a folder from ' . $localfile . ': ' . $archive->errorInfo(true);
+
+			return false;
+		}
+
 		$excludes[] = $zipBase;
 
 		$newFolders = array(
@@ -3743,9 +3753,6 @@ class e_file
 
 		$srch = array_keys($newFolders);
 		$repl = array_values($newFolders);
-
-		$archive = new PclZip(e_TEMP . $localfile);
-		$unarc = ($fileList = $archive->extract(PCLZIP_OPT_PATH, e_TEMP, PCLZIP_OPT_SET_CHMOD, 0755)); // Store in TEMP first.
 
 		$error = array();
 		$success = array();
