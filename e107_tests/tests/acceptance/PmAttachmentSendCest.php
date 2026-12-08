@@ -51,6 +51,7 @@ class PmAttachmentSendCest
 		// pm.php opens with e107::isInstalled('pm') and redirects while that is
 		// false, which would turn a dropped attachment into a missing plugin.
 		$I->havePluginInstalled(self::PLUGIN);
+		$I->haveInstallerFileTypes();
 
 		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
 		$I->probe('act=reset&class='.self::CLASS_MEMBER.'&size='.self::LIMIT_KB);
@@ -301,21 +302,6 @@ switch($act)
 			->set('attach_class', (int) $_GET['class'])
 			->set('attach_size', (int) $_GET['size'])
 			->save(false, true, false);
-
-		// The list of what may be uploaded, where the application looks for it.
-		// A site that has ever visited admin > File Types has one; a freshly
-		// installed one does not, because install.php strips the site path from
-		// SYSTEM_DIRECTORY before saveFileTypes() writes the file, and
-		// set_max_size() then makes every upload "exceed allowable limits".
-		if(!is_readable(e_SYSTEM.'filetypes.xml'))
-		{
-			file_put_contents(e_SYSTEM.'filetypes.xml', '<?xml version="1.0" encoding="utf-8"?>
-<e107Filetypes>
-	<class name="member" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="2M" />
-	<class name="admin" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="10M" />
-	<class name="main" type="zip,gz,rar,jpg,jpeg,png,gif,webp,xml,pdf,ppt,pptx,mov,mp4,mp3,doc,docx,xls,xlsm,mp3,mp4,wav,ogg,webm,mid,midi,torrent,txt,dmg,msi" maxupload="50M" />
-</e107Filetypes>');
-		}
 
 		foreach(glob(e_CACHE_CONTENT.'S_Config_*.cache.php') ?: array() as $file)
 		{
