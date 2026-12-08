@@ -23,13 +23,8 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	/** What the add form posts for Facebook. */
 	const FACEBOOK_POST = array('enabled' => '1', 'keys' => array('id' => '1234567890123456', 'secret' => 'a-secret'));
 
-	/** The main administrator's row, read as an administrator who is not a main administrator. */
-	const SOCIAL_ADMIN = array('user_perms' => 'P');
-
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
+	/** The permissions of an administrator who is not a main administrator. */
+	const SOCIAL_ADMIN = 'P';
 
 	public function testTheUnsupportedPagePrintsAStoredNameInsideTheAttributesOfItsRow()
 	{
@@ -284,45 +279,38 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Renders a page of the social plugin's admin area as the main admin, with the social login configuration held in memory.
+	 * Renders a page of the social plugin's admin area as an administrator holding $perms, with the social login configuration held in memory.
 	 *
 	 * @param string $query the page's query string less its mode
 	 * @param array  $login what the social_login preference holds, by stored provider name
 	 * @param string $php   more for the child to run before the page
-	 * @param array  $as    columns of the main admin's row to read differently, so that e107::getUser() is an administrator who is not a main administrator
+	 * @param string $perms user_perms, '0' for the main admin
 	 * @return string everything the page wrote
 	 */
-	private function page($query, array $login, $php = '', array $as = array())
+	private function page($query, array $login, $php = '', $perms = '0')
 	{
-		putenv('QUERY_STRING=mode=main&'.$query);
-
-		$seed = "e107::getUser()->setData(array_merge(e107::getDb()->retrieve('user', '*', 'user_id = 1'), ".var_export($as, true).")); ";
-		$seed .= "e107::getConfig()->set('social_login', ".var_export($login, true)."); ";
+		$seed = "e107::getConfig()->set('social_login', ".var_export($login, true)."); ";
 		$seed .= "register_shutdown_function(function() { \$docs = (new ReflectionClass('Hybridauth\\\\Provider\\\\Facebook'))->getDefaultProperties(); ";
 		$seed .= "echo \"\\nFACTS:\".json_encode(array('title' => LAN_SOCIAL_ADMIN_10, 'href' => \$docs['apiDocumentation'])).\"\\n\"; }); ";
 
-		$page = $this->renderInBootedCli('e107_plugins/social/admin_config.php', $seed.$php);
-
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage('e107_plugins/social/admin_config.php', 'mode=main&'.$query, $perms, $seed.$php);
 	}
 
 	/**
-	 * Posts to the save the login forms share, as the add form does and as the main admin unless $as says otherwise, with the social login configuration held in memory and the save itself refused, so nothing is written.
+	 * Posts to the save the login forms share, as the add form does and as the main admin unless $perms says otherwise, with the social login configuration held in memory and the save itself refused, so nothing is written.
 	 *
-	 * @param array $posted what the form posts as social_login, by provider name
-	 * @param array $login  what the social_login preference holds before the save, by stored provider name
-	 * @param array $as     as for {@see socialProviderNameAdminTest::page()}
+	 * @param array  $posted what the form posts as social_login, by provider name
+	 * @param array  $login  what the social_login preference holds before the save, by stored provider name
+	 * @param string $perms  as for {@see socialProviderNameAdminTest::page()}
 	 * @return array what the social_login preference holds once the save has run
 	 */
-	private function save(array $posted, array $login, array $as = array())
+	private function save(array $posted, array $login, $perms = '0')
 	{
 		$php = "\$_POST = ".var_export(array('save_social_logins' => '1', 'social_login' => $posted), true)."; ";
 		$php .= "e107::getConfig()->addValidationError('forced by socialProviderNameAdminTest'); ";
 		$php .= "register_shutdown_function(function() { echo \"\\nSTORED:\".json_encode(e107::getConfig()->get('social_login')).\"\\n\"; }); ";
 
-		$page = $this->page('action=add', $login, $php, $as);
+		$page = $this->page('action=add', $login, $php, $perms);
 
 		self::assertSame(1, preg_match('/^STORED:(.*)$/m', $page, $match), "The save did not report what it kept:\n".$page);
 

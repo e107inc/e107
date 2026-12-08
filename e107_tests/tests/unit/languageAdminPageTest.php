@@ -25,11 +25,6 @@ class languageAdminPageTest extends \Codeception\Test\Unit
 	/** What the page says first when the pack could not be installed. */
 	const LEAD = 'The language pack could not be installed.';
 
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
-
 	public function testAPackThatCannotBeInstalledIsReportedInOneErrorWithTheReasonAsTheFileHandlerWroteIt()
 	{
 		$fl = e107::getFile();
@@ -37,13 +32,7 @@ class languageAdminPageTest extends \Codeception\Test\Unit
 		$reason = $fl->getErrorMessage();
 		self::assertNotEmpty($reason, 'the control: the file handler says why');
 
-		$get = array('mode' => 'main', 'action' => 'download', 'id' => self::PACK);
-		putenv('QUERY_STRING='.http_build_query($get));
-
-		$seed = '$_GET = '.var_export($get + array('e-token' => 'token'), true).'; ';
-		$seed .= "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
-
-		$page = $this->renderInBootedCli(self::PAGE, $seed.self::packOnOffer(), self::buffered(), self::adminTheme() + array('e_ADMIN_AREA' => true));
+		$page = $this->openAdminPage(self::PAGE, 'mode=main&action=download&id='.self::PACK, '0', self::packOnOffer()."\$_GET['e-token'] = 'token'; ");
 
 		$errors = array();
 

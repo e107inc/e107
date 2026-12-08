@@ -38,7 +38,6 @@ class mediaAdminAvatarTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
 		clearstatcache();
 
 		foreach($this->files as $file)
@@ -226,14 +225,9 @@ class mediaAdminAvatarTest extends \Codeception\Test\Unit
 	 */
 	private function deleteChecked($entry, $owner = 0, $seed = '')
 	{
-		$get = array('mode' => 'main', 'action' => 'avatar');
-		putenv('QUERY_STRING='.http_build_query($get));
-
-		$seed .= "define('SEP', ' &raquo; '); \$_GET = ".var_export($get, true)."; ";
-		$seed .= self::asMainAdmin();
 		$seed .= "\$_POST = array('multiaction' => array(rawurldecode(".var_export(rawurlencode((int) $owner.'#'.$entry), true).")), 'submit_show_delete_multi' => 1, 'e-token' => defset('e_TOKEN')); ";
 
-		$page = $this->renderInBootedCli('e107_admin/image.php', $seed);
+		$page = $this->openAdminPage('e107_admin/image.php', 'mode=main&action=avatar', '0', $seed);
 		clearstatcache();
 
 		return $page;
