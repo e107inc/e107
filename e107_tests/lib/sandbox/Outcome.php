@@ -25,7 +25,7 @@ class Outcome
 	/** @var \DOMElement[] the report's testsuite elements */
 	public $suites = array();
 
-	/** @var bool whether the process ended without a report */
+	/** @var string|null why the batch left no report to read, or null when it left one */
 	public $crashed;
 
 	/** @var int */
@@ -38,12 +38,7 @@ class Outcome
 	public function __construct(Batch $batch, $root)
 	{
 		$this->exitCode = $batch->exitCode;
-		$report = $batch->dir.'/report.xml';
-		$this->crashed = !is_file($report);
-		if (!$this->crashed)
-		{
-			$this->read($report, rtrim($root, '/').'/');
-		}
+		$this->crashed = $this->read($batch->dir.'/report.xml', rtrim($root, '/').'/');
 		$violations = $batch->dir.'/'.UpperLayer::VIOLATIONS;
 		foreach (is_file($violations) ? file($violations, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : array() as $line)
 		{
@@ -54,13 +49,30 @@ class Outcome
 	/** @return bool */
 	public function passed()
 	{
-		return !$this->crashed && $this->exitCode === 0 && empty($this->failed) && empty($this->leaks);
+		return $this->crashed === null && $this->exitCode === 0 && empty($this->failed) && empty($this->leaks);
 	}
 
+	/**
+	 * @param string $report the path of the batch's report.xml
+	 * @param string $root the project directory, with its trailing slash
+	 * @return string|null why the report could not be read, or null once it was
+	 */
 	private function read($report, $root)
 	{
+		if (!is_file($report) || filesize($report) === 0)
+		{
+			return 'the process died before writing its report';
+		}
 		$dom = new \DOMDocument();
-		$dom->load($report);
+		$internal = libxml_use_internal_errors(true);
+		$loaded = $dom->load($report);
+		$error = libxml_get_last_error();
+		libxml_clear_errors();
+		libxml_use_internal_errors($internal);
+		if (!$loaded)
+		{
+			return $error ? sprintf('its report would not load (line %d): %s', $error->line, preg_replace('/\s+/', ' ', trim($error->message))) : 'its report would not load';
+		}
 		foreach ($dom->documentElement->childNodes as $node)
 		{
 			if ($node instanceof \DOMElement && $node->tagName === 'testsuite')
@@ -89,6 +101,8 @@ class Outcome
 				}
 			}
 		}
+
+		return null;
 	}
 
 	/** @return array{0: string|null, 1: \DOMElement|null} failures, errors or skipped, or null for a test that passed; and the error Codeception 4 recorded for it if it did not fail */
