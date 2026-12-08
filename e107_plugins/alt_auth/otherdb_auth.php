@@ -30,7 +30,7 @@
 	AUTH_SUCCESS 		= valid login
 */
 
-class auth_login extends alt_auth_base
+class auth_login_otherdb extends alt_auth_base
 {
 
 	public	$Available = FALSE;		// Flag indicates whether DB connection available
