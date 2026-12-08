@@ -117,9 +117,10 @@ class eRouterTest extends \Test\Unit
 	/**
 	 * @param string $module
 	 * @param string $profile
+	 * @param string $config the PHP expression config() returns
 	 * @return void
 	 */
-	private function writeOverrideConfig($module, $profile)
+	private function writeOverrideConfig($module, $profile, $config = 'array()')
 	{
 		$dir = e_CORE . 'override/url/' . $module;
 		if(!is_dir($dir))
@@ -129,7 +130,7 @@ class eRouterTest extends \Test\Unit
 
 		$file = $dir . '/' . $profile . '_url.php';
 		$class = eDispatcher::getConfigClassName($module, 'override/' . $profile);
-		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn array();\n\t}\n}\n");
+		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn {$config};\n\t}\n}\n");
 		$this->written[] = $file;
 	}
 
@@ -147,6 +148,48 @@ class eRouterTest extends \Test\Unit
 		}
 
 		self::markTestSkipped('every bundled plugin is installed');
+	}
+
+	/**
+	 * @dataProvider addressesUnderARuleEndingInAnAsterisk
+	 * @param string $address
+	 */
+	public function testARuleEndingInAnAsteriskRoutesAnAddressThatStopsAtItsMatchOrGoesOnPastIt($address)
+	{
+		$this->writeOverrideConfig('news', 'append', "array('config' => array('format' => 'path'), 'rules' => array('item/<id:[\\d]+>/*' => array('view/item')))");
+		$restoreUrlConfig = $this->withUrlConfig(array('news' => 'override/append'));
+		$query = $_GET;
+		$legacy = eFront::isLegacy();
+		$_GET = array('route' => $address);
+
+		try
+		{
+			$request = new eRequest();
+			$routed = e107::getUrl()->front()->getRouter()->route($request);
+		}
+		finally
+		{
+			$_GET = $query;
+			eFront::isLegacy($legacy);
+			$restoreUrlConfig();
+		}
+
+		self::assertTrue($routed);
+		self::assertSame('news/view/item', $request->getRoute());
+		self::assertSame(array('id' => '5'), $request->getRequestParams());
+	}
+
+	/**
+	 * @return array
+	 */
+	public function addressesUnderARuleEndingInAnAsterisk()
+	{
+		return array(
+			'stops at the match' => array('news/item/5'),
+			'goes on with a name and a value' => array('news/item/5/colour/red'),
+			'goes on with a name alone' => array('news/item/5/colour'),
+			'goes on with two names and two values' => array('news/item/5/colour/red/size/big'),
+		);
 	}
 
 	/**
