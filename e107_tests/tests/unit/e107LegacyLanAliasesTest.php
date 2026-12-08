@@ -12,26 +12,41 @@ class e107LegacyLanAliasesTest extends \Codeception\Test\Unit
 	use \Test\BootedCli;
 
 	/**
-	 * Prints, after $load has run in a booted child, whether LANCONTACT_03 was defined before it and which of LANCONTACT_00 to LANCONTACT_24 are missing or differ from LAN_CONTACT_00 to LAN_CONTACT_24.
+	 * @return array<string, string> LANCONTACT_00 to LANCONTACT_24, each with the LAN_CONTACT_nn it should read as
+	 */
+	private static function contactAliases()
+	{
+		$aliases = array();
+		foreach(range(0, 24) as $number)
+		{
+			$suffix = sprintf('%02d', $number);
+			$aliases['LANCONTACT_'.$suffix] = 'LAN_CONTACT_'.$suffix;
+		}
+
+		return $aliases;
+	}
+
+	/**
+	 * Prints, after $load has run in a booted child, how many of the old names in $aliases were defined before it and which of them are then missing or differ from their phrases.
 	 *
+	 * @param array<string, string> $aliases old name => the phrase it should read as
 	 * @param string $load
 	 * @param string $seed PHP run before anything is checked
 	 * @return array the child's printed output, then its exit status
 	 */
-	private function legacyContactNamesAfter($load, $seed = '')
+	private function legacyNamesAfter(array $aliases, $load, $seed = '')
 	{
-		$php = $seed.'$before = defined("LANCONTACT_03"); '.$load.<<<'PHP'
+		$php = $seed.'$expectedAliases = '.var_export($aliases, true).'; $before = count(array_filter(array_keys($expectedAliases), "defined")); '.$load.<<<'PHP'
 
 $wrong = array();
-for($number = 0; $number <= 24; $number++)
+foreach($expectedAliases as $legacy => $phrase)
 {
-	$suffix = sprintf('%02d', $number);
-	if(!defined('LANCONTACT_'.$suffix) || constant('LANCONTACT_'.$suffix) !== constant('LAN_CONTACT_'.$suffix))
+	if(!defined($legacy) || constant($legacy) !== constant($phrase))
 	{
-		$wrong[] = 'LANCONTACT_'.$suffix;
+		$wrong[] = $legacy;
 	}
 }
-echo "\n@@BEFORE=", (int) $before, "@@";
+echo "\n@@BEFORE=", $before, "@@";
 echo "\n@@WRONG=", json_encode($wrong), "@@\n";
 PHP;
 
@@ -45,11 +60,11 @@ PHP;
 	 */
 	public function testLoadingTheContactLanguageFileDefinesTheOldContactNames()
 	{
-		list($printed, $status) = $this->legacyContactNamesAfter("e107::lan('core', 'contact');");
+		list($printed, $status) = $this->legacyNamesAfter(self::contactAliases(), "e107::lan('core', 'contact');");
 
 		self::assertSame(0, $status, "the child died loading the contact language file:\n".$printed);
 		self::assertStringContainsString('@@BEFORE=0@@', $printed,
-			"LANCONTACT_03 was defined before the contact language file loaded, so this case could not tell what loading it does:\n".$printed);
+			"an old contact name was defined before the contact language file loaded, so this case could not tell what loading it does:\n".$printed);
 		self::assertStringContainsString('@@WRONG=[]@@', $printed,
 			"each LANCONTACT_nn should be defined as its LAN_CONTACT_nn once the contact language file has loaded:\n".$printed);
 	}
@@ -59,11 +74,11 @@ PHP;
 	 */
 	public function testIncludingTheContactLanguageFileByPathDefinesTheOldContactNames()
 	{
-		list($printed, $status) = $this->legacyContactNamesAfter("e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/lan_contact.php');");
+		list($printed, $status) = $this->legacyNamesAfter(self::contactAliases(), "e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/lan_contact.php');");
 
 		self::assertSame(0, $status, "the child died including the contact language file:\n".$printed);
 		self::assertStringContainsString('@@BEFORE=0@@', $printed,
-			"LANCONTACT_03 was defined before the contact language file loaded, so this case could not tell what loading it does:\n".$printed);
+			"an old contact name was defined before the contact language file loaded, so this case could not tell what loading it does:\n".$printed);
 		self::assertStringContainsString('@@WRONG=[]@@', $printed,
 			"each LANCONTACT_nn should be defined as its LAN_CONTACT_nn once the contact language file has been included by path:\n".$printed);
 	}
@@ -73,7 +88,8 @@ PHP;
 	 */
 	public function testAnOldContactNameDefinedFirstKeepsItsValue()
 	{
-		list($printed, $status) = $this->legacyContactNamesAfter(
+		list($printed, $status) = $this->legacyNamesAfter(
+			self::contactAliases(),
 			"e107::lan('core', 'contact'); echo \"\\n@@KEPT=\", LANCONTACT_03, \"@@\";",
 			"error_reporting(E_ALL); define('LANCONTACT_03', 'Your name, please'); "
 		);
@@ -92,7 +108,8 @@ PHP;
 	 */
 	public function testAMissingContactLanguageFileWithNoLanguageSubsDefinesTheOldContactNames()
 	{
-		list($printed, $status) = $this->legacyContactNamesAfter(
+		list($printed, $status) = $this->legacyNamesAfter(
+			self::contactAliases(),
 			"e107::getConfig()->set('noLanguageSubs', 1); e107::includeLan(e_LANGUAGEDIR.'Esperanto/lan_contact.php'); echo \"\\n@@VALUE=\", defined('LANCONTACT_03') ? LANCONTACT_03 : 'undefined', \"@@\";"
 		);
 
@@ -101,6 +118,20 @@ PHP;
 			"with noLanguageSubs on, the missing file's phrases read as their names, and so should the old names:\n".$printed);
 		self::assertStringContainsString('@@WRONG=[]@@', $printed,
 			"each LANCONTACT_nn should be defined as its LAN_CONTACT_nn when the file is missing too:\n".$printed);
+	}
+
+	/**
+	 * Loading the password reset language file defines LAN_112, which old password reset templates read, as LAN_FPW22.
+	 */
+	public function testLoadingThePasswordResetLanguageFileDefinesTheOldEmailName()
+	{
+		list($printed, $status) = $this->legacyNamesAfter(array('LAN_112' => 'LAN_FPW22'), "e107::coreLan('fpw');");
+
+		self::assertSame(0, $status, "the child died loading the password reset language file:\n".$printed);
+		self::assertStringContainsString('@@BEFORE=0@@', $printed,
+			"LAN_112 was defined before the password reset language file loaded, so this case could not tell what loading it does:\n".$printed);
+		self::assertStringContainsString('@@WRONG=[]@@', $printed,
+			"LAN_112 should be defined as LAN_FPW22 once the password reset language file has loaded:\n".$printed);
 	}
 
 	/**

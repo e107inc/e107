@@ -752,8 +752,8 @@ class language{
 	 *
 	 * Called once at boot from class2.php with no arguments to apply a
 	 * default "graveyard" of legacy v1.x → v2.x constant aliases. Called
-	 * again from per-entrypoint sites (e.g. fpw.php, signup.php,
-	 * usersettings.php) with a scoped array for context-specific mappings.
+	 * again from per-entrypoint sites (e.g. signup.php, usersettings.php)
+	 * with a scoped array for context-specific mappings.
 	 *
 	 * The default below is bounded by class2.php's boot order: only the
 	 * Replacement-LAN constants already loaded from English/English.php
@@ -761,7 +761,7 @@ class language{
 	 * whose replacement comes from a lazily-loaded LAN file (e.g.
 	 * LAN_FPW22 from lan_fpw.php) silently no-op here; they have to run
 	 * once that file has loaded, as {@see e107::includeLan()} does for
-	 * every loader of lan_contact.php.
+	 * every language file in its alias table.
 	 *
 	 * @param array $bcList legacyLAN => Replacement-LAN
 	 */
