@@ -39,6 +39,9 @@ class download_classTest extends \Codeception\Test\Unit
 	/** The sef, or for a mirror the name, of every row a case seeds, so _after can take them back out. */
 	const MARKER = 'e107help-mirror-page';
 
+	/** Child setup that puts back user 1's comment count and last post time, which every comment a CLI child enters moves. */
+	const KEEP_COMMENTER = "\$kept = e107::getDb()->retrieve('user', 'user_comments, user_lastpost', 'user_id = 1'); register_shutdown_function(function () use (\$kept) { e107::getDb()->update('user', array('data' => array('user_comments' => (int) \$kept['user_comments'], 'user_lastpost' => (int) \$kept['user_lastpost']), 'WHERE' => 'user_id = 1')); }); ";
+
 	/** The row a menu leaves in the shared batch before the page controller runs. */
 	private static $leftInTheBatch = array(
 		'download_id'             => 1,
@@ -60,6 +63,7 @@ class download_classTest extends \Codeception\Test\Unit
 			e107::getDb()->delete('download', "download_sef = '".self::MARKER."'");
 			e107::getDb()->delete('download_category', "download_category_sef = '".self::MARKER."'");
 			e107::getDb()->delete('download_mirror', "mirror_name = '".self::MARKER."'");
+			e107::getDb()->delete('comments', "comment_subject = '".self::MARKER."'");
 			$this->seeded = false;
 		}
 
@@ -78,11 +82,12 @@ class download_classTest extends \Codeception\Test\Unit
 	 *
 	 * @param array $get the query string the page is opened with
 	 * @param array $post the form the page is sent
+	 * @param string $setup PHP the child runs once booted, before the page is built
 	 * @return array the page under 'page', the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
 	 */
-	private function renderDownloadPage(array $get, array $post = array())
+	private function renderDownloadPage(array $get, array $post = array(), $setup = '')
 	{
-		$php = "\$_POST = ".var_export($post, true)."; echo '".self::BUILDING."'; ";
+		$php = "\$_POST = ".var_export($post, true)."; ".$setup."echo '".self::BUILDING."'; ";
 		$php .= "e107::plugLan('download', 'global', true); ";
 		$php .= "require_once(e_PLUGIN.'download/handlers/download_class.php'); ";
 		$php .= "require_once(e_PLUGIN.'download/handlers/category_class.php'); ";
@@ -253,6 +258,69 @@ class download_classTest extends \Codeception\Test\Unit
 			'A file with mirrors',
 			$answer['mirror'],
 		), $answer['crumbs'], 'the mirror breadcrumb walks from the index down to the mirror choice');
+	}
+
+	/**
+	 * Without JavaScript the comment form posts to the download's own page,
+	 * which enters a member's comment on the download it shows, and enters none
+	 * on a download that takes no comments.
+	 */
+	public function testACommentPostedToADownloadPageIsEnteredOnThatDownload()
+	{
+		list($open) = $this->haveMirroredDownload('A file open to comments', array('download_comment' => 1), e_UC_PUBLIC);
+		list($closed) = $this->haveMirroredDownload('A file closed to comments', array('download_comment' => 0), e_UC_PUBLIC);
+		$signedIn = self::KEEP_COMMENTER."e107::getUser()->setData(e107::user(1)); ";
+
+		$this->renderDownloadPage(array('action' => 'view', 'id' => (string) $open), self::commentForm('A comment without JavaScript'), $signedIn);
+		$this->renderDownloadPage(array('action' => 'view', 'id' => (string) $closed), self::commentForm('A comment on a closed file'), $signedIn);
+
+		self::assertSame(1, $this->commentsOn($open, 'A comment without JavaScript'), 'the page did not enter the comment on the download it shows');
+		self::assertSame(0, $this->commentsOn($closed, 'A comment on a closed file'), 'the page entered a comment on a download that takes none');
+	}
+
+	/**
+	 * A visitor who is not signed in comments there only while the site lets
+	 * guests post, as comment.php allows.
+	 */
+	public function testAVisitorWhoIsNotSignedInCommentsOnADownloadPageOnlyWhileGuestsMayPost()
+	{
+		list($id) = $this->haveMirroredDownload('A file open to comments', array('download_comment' => 1), e_UC_PUBLIC);
+		$item = array('action' => 'view', 'id' => (string) $id);
+
+		$this->renderDownloadPage($item, self::commentForm('A guest comment while guests may not post'), self::KEEP_COMMENTER."e107::getConfig()->setPref('anon_post', 0); ");
+		$this->renderDownloadPage($item, self::commentForm('A guest comment while guests may post'), self::KEEP_COMMENTER."e107::getConfig()->setPref('anon_post', 1); ");
+
+		self::assertSame(0, $this->commentsOn($id, 'A guest comment while guests may not post'), 'a visitor who is not signed in commented while guests may not post');
+		self::assertSame(1, $this->commentsOn($id, 'A guest comment while guests may post'), 'a visitor who is not signed in could not comment while guests may post');
+	}
+
+	/**
+	 * The fields the comment form posts.
+	 *
+	 * @param string $text
+	 * @return array
+	 */
+	private static function commentForm($text)
+	{
+		return array(
+			'commentsubmit' => 'Submit',
+			'comment'       => $text,
+			'subject'       => self::MARKER,
+		);
+	}
+
+	/**
+	 * @param int $id
+	 * @param string $text
+	 * @return int how many comments with this text the download with this id holds
+	 */
+	private function commentsOn($id, $text)
+	{
+		$db = e107::getDb();
+
+		return (int) $db->count('comments', '(*)', "WHERE comment_type = '".$db->escape(e107::getComment()->getCommentType('download'))."'"
+			." AND comment_item_id = ".(int) $id
+			." AND comment_comment = '".$db->escape($text)."'");
 	}
 
 	/**

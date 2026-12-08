@@ -537,6 +537,8 @@ class download
 			return null;
 		}
 
+		$this->enterPostedComment($dlrow);
+
 		if(!defined("DL_IMAGESTYLE"))
 		{
 			define("DL_IMAGESTYLE","border:0px");
@@ -1148,6 +1150,35 @@ class download
 		}
 
 		return $sql->fetch();
+	}
+
+
+	/**
+	 * Enters the comment a browser without JavaScript posted to this download's page.
+	 *
+	 * @param array $dlrow the download the page shows, from {@see download::fetchVisibleRow()}
+	 * @return void
+	 */
+	private function enterPostedComment(array $dlrow)
+	{
+		if(!isset($_POST['commentsubmit']))
+		{
+			return;
+		}
+
+		if(!e107::getPref('anon_post') && !e107::getUser()->isUser())
+		{
+			return;
+		}
+
+		e107::getComment()->enter_comment(
+			Request::getStringParam($_POST, 'author_name'),
+			Request::getStringParam($_POST, 'comment'),
+			'download',
+			(int) $dlrow['download_id'],
+			0,
+			Request::getStringParam($_POST, 'subject')
+		);
 	}
 
 
