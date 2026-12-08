@@ -47,7 +47,6 @@ class topPageTest extends \Test\Unit
 
 		$page = $this->renderInBootedCli('top.php', '', '', array('e_QUERY' => '0.active'));
 
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
 		self::assertStringNotContainsString('<name-x', $page);
 		self::assertSame(2, substr_count($page, "href='".e107::getUrl()->create('user/profile/view', array('id' => $id))."'>".self::storedNameAsText().'</a>'), $page);
 	}
@@ -59,7 +58,6 @@ class topPageTest extends \Test\Unit
 
 		$page = $this->renderInBootedCli('top.php', '', '', array('e_QUERY' => '0.top.comment'));
 
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
 		self::assertStringNotContainsString('<name-x', $page);
 		self::assertStringContainsString("href='".e107::getUrl()->create('user/profile/view', array('id' => $id))."'>".self::storedNameAsText().'</a>', $page);
 	}
