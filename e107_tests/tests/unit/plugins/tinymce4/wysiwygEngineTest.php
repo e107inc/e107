@@ -15,14 +15,16 @@
  */
 class wysiwygEngineTest extends \Test\Unit
 {
+	use \Test\TinyMceConfig;
+
 	/** @var callable */
 	private $restoreCorePrefs;
 
+	/** @var callable */
+	private $restoreXmlFilter;
+
 	/** @var array tinymce4 preference => the value {@see wysiwygEngineTest::pin()} found */
 	private $found = array();
-
-	/** @var array|false the filter {@see wysiwygEngineTest::_before()} found on the shared XML parser, which {@see wysiwyg::getConfig()} reads its template through */
-	private $foundFilter = false;
 
 	/** @var string[] options HugeRTE is not given */
 	private static $leftOut = array('language', 'language_url', 'theme', 'theme_url', 'skin', 'skin_url');
@@ -69,8 +71,7 @@ class wysiwygEngineTest extends \Test\Unit
 
 	protected function _before()
 	{
-		$this->foundFilter = e107::getXml()->filter;
-		e107::getXml()->filter = false;
+		$this->restoreXmlFilter = $this->withXmlFilter(false);
 
 		require_once(e_PLUGIN.'tinymce4/wysiwyg_class.php');
 
@@ -95,7 +96,7 @@ class wysiwygEngineTest extends \Test\Unit
 
 		call_user_func($this->restoreCorePrefs);
 
-		e107::getXml()->filter = $this->foundFilter;
+		call_user_func($this->restoreXmlFilter);
 	}
 
 	/**
@@ -264,9 +265,8 @@ class wysiwygEngineTest extends \Test\Unit
 	private function renderedOfARoot($root)
 	{
 		$wysiwyg = self::subclassReturning('{"own":"/own/plugin.js"}');
-		$this->writeThemeTemplate($root);
 
-		return array($wysiwyg, $this->renderedBy($wysiwyg, 'public'));
+		return array($wysiwyg, $this->renderedForTheme($wysiwyg, $root));
 	}
 
 	/**
@@ -275,7 +275,7 @@ class wysiwygEngineTest extends \Test\Unit
 	 */
 	private function keysRenderedAsExternalPlugins($rootText)
 	{
-		return count(array_filter(e107::getXml()->loadXMLfile(THEME.'templates/tinymce/public.xml', true), function ($value, $key) use ($rootText)
+		return count(array_filter(e107::getXml()->loadXMLfile(self::themeFile('public.xml'), true), function ($value, $key) use ($rootText)
 		{
 			return $key === 'external_plugins' || ($rootText && $key === 0 && trim($value) !== '');
 		}, ARRAY_FILTER_USE_BOTH));
@@ -525,26 +525,16 @@ class wysiwygEngineTest extends \Test\Unit
 	/**
 	 * @param string $says what the theme's own public template says besides its toolbar
 	 * @param string $toolbar
-	 * @return array {@see wysiwygEngineTest::initCall()} of what HugeRTE is then given
+	 * @return array {@see \Test\TinyMceConfig::themeCall()} of what HugeRTE is then given
 	 */
 	private function hugerteOfATheme($says, $toolbar = 'false')
 	{
-		$this->writeThemeTemplate('<toolbar>'.$toolbar.'</toolbar>'.$says);
 		$this->pin('engine', 'hugerte');
 
-		$hugerte = $this->initCall($this->rendered('public', false));
-		$this->assertSame(array('Bare', 'hugerte.init'), array($hugerte['title'], $hugerte['function']));
+		$hugerte = $this->themeCall(new wysiwyg(), '<toolbar>'.$toolbar.'</toolbar>'.$says);
+		$this->assertSame('hugerte.init', $hugerte['function']);
 
 		return $hugerte;
-	}
-
-	/**
-	 * @param string $says what the root element of the theme's own public template holds
-	 * @return void
-	 */
-	private function writeThemeTemplate($says)
-	{
-		$this->writeAppFile(self::themeFile('public.xml'), '<?xml version="1.0"?><tinymce name="Bare" version="4">'.$says.'</tinymce>');
 	}
 
 	/**
@@ -560,51 +550,6 @@ class wysiwygEngineTest extends \Test\Unit
 		}
 
 		return $this->renderedBy(new wysiwyg(), $template);
-	}
-
-	/**
-	 * @param wysiwyg $wysiwyg
-	 * @param string $template
-	 * @return string what {@see wysiwyg::renderConfig()} returned, the test having failed where it raised anything
-	 */
-	private function renderedBy(wysiwyg $wysiwyg, $template)
-	{
-		$raised = null;
-		$rendered = '';
-
-		try
-		{
-			$rendered = $wysiwyg->renderConfig($template);
-		}
-		catch(\Exception $raised)
-		{
-		}
-		catch(\Throwable $raised)
-		{
-		}
-
-		$this->assertSame('', $raised ? get_class($raised).': '.$raised->getMessage() : '', 'renderConfig() raised');
-
-		return $rendered;
-	}
-
-	/**
-	 * @param string $rendered what {@see wysiwyg::renderConfig()} returned
-	 * @return array 'title' of the template, 'function' called, and its 'options' as rendered, by name
-	 */
-	private function initCall($rendered)
-	{
-		$this->assertSame(1, preg_match('#^\n /\* TinyMce Config: ([^\n]+) \*/\n\n([\w.]+)\(\{\n(.*)\n\}\);$#Ds', $rendered, $call), 'not one init call under a title');
-
-		$options = array();
-
-		foreach(preg_split('/,\n(?=\w+: )/', $call[3]) as $option)
-		{
-			list($name, $value) = explode(': ', $option, 2);
-			$options[$name] = $value;
-		}
-
-		return array('title' => $call[1], 'function' => $call[2], 'options' => $options);
 	}
 
 	/**
@@ -680,14 +625,5 @@ class wysiwygEngineTest extends \Test\Unit
 	private static function fixture($template, $overridden)
 	{
 		return 'editor/tinymce4-config/'.($overridden ? 'theme-override' : $template).'.js';
-	}
-
-	/**
-	 * @param string $name
-	 * @return string the path, from the app root, of a file among the site theme's editor templates
-	 */
-	private static function themeFile($name)
-	{
-		return preg_replace('#^\./#', '', THEME).'templates/tinymce/'.$name;
 	}
 }

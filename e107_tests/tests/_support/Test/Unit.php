@@ -386,6 +386,24 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * Sets the filter on the {@see \xmlClass} that {@see \e107::getXml()} shares, false for none, until what it returns is called.
+	 *
+	 * @param array|false $filter
+	 * @return callable puts back the filter that {@see \xmlClass} held
+	 */
+	protected function withXmlFilter($filter)
+	{
+		$shared = \e107::getXml();
+		$held = $shared->filter;
+		$shared->filter = $filter;
+
+		return static function () use ($shared, $held)
+		{
+			$shared->filter = $held;
+		};
+	}
+
+	/**
 	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns in _after().
 	 *
 	 * @return callable puts the stored row back as it was found and clears the preference cache
