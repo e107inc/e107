@@ -11,6 +11,7 @@
 */
 
 use e107\Database\SqlFragment;
+use e107\System\ExecutionLimit;
 
 // TODO LAN
 
@@ -2049,7 +2050,7 @@ class e107forum
 					}
 					foreach($parentList as $id)
 					{
-						set_time_limit(60);
+						ExecutionLimit::extend(60);
 						$this->forumUpdateLastpost('forum', $id, $updateThreads);
 					}
 				}
@@ -2069,7 +2070,7 @@ class e107forum
 						->fetchEach();
 					foreach ($threadRows as $row)
 					{
-						set_time_limit(60);
+						ExecutionLimit::extend(60);
 						$this->forumUpdateLastpost('thread', $row['thread_id']);
 					}
 				}
@@ -3120,7 +3121,7 @@ class e107forum
 				->fetchAll();
 			foreach($flist as $f)
 			{
-				set_time_limit(60);
+				ExecutionLimit::extend(60);
 				$this->forumUpdateCounts($f['forum_id'], $recalcThreads);
 			}
 			return;
@@ -3135,7 +3136,7 @@ class e107forum
 			->where('forum_id', $forumId)->execute();
 		if($recalcThreads == true)
 		{
-			set_time_limit(60);
+			ExecutionLimit::extend(60);
 			$tlist = $sql->createQueryBuilder()
 				->select('post_thread')->selectAggregate('COUNT', 'post_thread', 'replies')->from('forum_post')
 				->where('post_forum', $forumId)->groupBy('post_thread')

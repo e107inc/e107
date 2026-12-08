@@ -61,6 +61,22 @@ class forum_classCountersTest extends \Test\Unit
 		self::assertSame(array(1, 2), $this->forumCounts($toId));
 	}
 
+	public function testRecountingEveryForumKeepsTheRequestsLongerTimeLimit()
+	{
+		$forumId = $this->haveForum('e107help probe forum', $this->categoryId);
+		$this->haveThreadWithReplies($forumId, 1);
+
+		self::assertSame('600', self::executionLimitAfter(600, function ()
+		{
+			$this->forum->forumUpdateCounts('all', true);
+		}), 'recounting the threads and replies of every forum');
+
+		self::assertSame('600', self::executionLimitAfter(600, function ()
+		{
+			$this->forum->forumUpdateLastpost('forum', 'all', true);
+		}), 'finding the last post of every forum and thread');
+	}
+
 	/**
 	 * @param int $forumId
 	 * @param int $replies
