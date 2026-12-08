@@ -482,6 +482,8 @@ class page_chapters_form_ui extends e_admin_form_ui
 
 class page_admin_ui extends e_admin_ui
 {
+		use \e107\Admin\CustomFieldsForm;
+
 		protected $pluginTitle  	= ADLAN_42;
 		protected $pluginName   	= 'core';
 		protected $eventName   		= 'page';
@@ -595,6 +597,13 @@ class page_admin_ui extends e_admin_ui
 			'page_' => array('page_title', 'page_text'),
 			'menu_' => array('menu_title', 'menu_name', 'menu_image', 'menu_icon'),
 		);
+
+		public function __construct($request, $response, $params = array())
+		{
+			parent::__construct($request, $response, $params);
+
+			$this->useCustomFields(e107::getCustomFields(), e107::getJs(), e107::getAjax());
+		}
 
 		function init()
 		{
@@ -781,9 +790,11 @@ class page_admin_ui extends e_admin_ui
 			$this->fields['page_chapter']['writeParms']['optArray'] = $this->cats;
 			$this->fields['page_chapter']['writeParms']['size'] = 'xxlarge';
 
+			$reload = 'chapter-change';
+
 			if($this->getAction() === 'create' && $this->savedHalves()['page_'])
 			{
-				$this->fields['page_chapter']['writeParms']['ajax'] = array('src'=>e_SELF."?mode=page&action=chapter-change",'target'=>$this->customFieldsTabPane());
+				$this->fields['page_chapter']['writeParms']['ajax'] = $this->customFieldsReload('page', $reload);
 			}
 
 			$this->holdFieldsToSavedHalves();
@@ -797,113 +808,14 @@ class page_admin_ui extends e_admin_ui
 
 
 
-			if(e_AJAX_REQUEST && isset($_POST['page_chapter']) && $this->getRequest()->canonicalizeAction($this->getAction()) === $this->getRequest()->canonicalizeAction('chapter-change'))
-			{
-
-				$this->initCustomFields($_POST['page_chapter']);
-
-				$elid = 'core-page-create';
-				$model = $this->getModel();
-				$tabId = e107::getCustomFields()->getTabId();
-				$tabLabel = e107::getCustomFields()->getTabLabel();
-				$tabLink = $this->customFieldsTabLink();
-
-				$data = array(
-					'tabs'   => $this->getTabs(),
-					'legend' => '',
-					'fields' => $this->getFields(),
-				);
-
-				$text = $this->getUI()->renderCreateFieldset($elid, $data, $model, $tabId);
-
-				$ajax = e107::getAjax();
-				$commands = array();
-
-				if(empty($text))
-				{
-					$text = ""; // There are no additional fields for the selected chapter.
-					$commands[] = $ajax->commandInvoke($tabLink, 'fadeOut');
-				}
-				else
-				{
-					$commands[] = $ajax->commandInvoke($tabLink, 'fadeInAdminTab');
-				}
-
-				$commands[] = $ajax->commandInvoke($tabLink, 'html', array($tabLabel));
-				$commands[] = $ajax->commandInvoke($this->customFieldsTabPane(), 'html', array($text));
-
-				$ajax->response($commands);
-				exit;
-			}
+			$this->answerCustomFieldsReload($reload, 'page_chapter', 'page_fields', $this->chapterFields);
 		}
 
-		/*
-		 * @todo Move to admin-ui ?
-		 */
 		private function initCustomFields($chap=null)
 		{
 			$chap = empty($chap) ? (int) $this->getPosted('page_chapter') : $chap;
 
-			if(!empty($this->chapterFields[$chap]))
-			{
-				e107::getCustomFields()->loadConfig($this->chapterFields[$chap]);
-			}
-			else
-			{
-				e107::css('inline', '.nav-tabs li ' . $this->customFieldsTabLink() . ' { display: none; }');
-			}
-
-			e107::getCustomFields()->setAdminUIConfig('page_fields',$this);
-		}
-
-		/**
-		 * @return string the selector of the custom fields tab's pane
-		 */
-		private function customFieldsTabPane()
-		{
-			return '#' . e107::getCustomFields()->getTabId();
-		}
-
-		/**
-		 * @return string the selector of the link that opens the custom fields tab
-		 */
-		private function customFieldsTabLink()
-		{
-			return 'a[href="' . $this->customFieldsTabPane() . '"]';
-		}
-
-		/**
-		 * @return string[] the url custom fields of the chapter loaded, under the names the form posts them in
-		 */
-		private function urlCustomFields()
-		{
-			$fields = array();
-
-			foreach($this->fields as $name => $field)
-			{
-				if(strpos($name, 'page_fields__') === 0 && varset($field['type']) === 'url')
-				{
-					$fields[] = $name;
-				}
-			}
-
-			return $fields;
-		}
-
-		/**
-		 * @param array $page a page as posted once processDataPost() has gathered its custom fields, or as stored with them decoded
-		 * @return array its custom fields' values, under the names the form posts them in
-		 */
-		private function customFieldValues($page)
-		{
-			$addresses = array();
-
-			foreach((array) varset($page['page_fields'], array()) as $key => $value)
-			{
-				$addresses['page_fields__'.$key] = $value;
-			}
-
-			return $addresses;
+			$this->showCustomFields('page_fields', varset($this->chapterFields[$chap]));
 		}
 
 		/**
@@ -930,13 +842,16 @@ class page_admin_ui extends e_admin_ui
 		/**
 		 * @param array $posted the page as {@see page_admin_ui::asSaved()} gives it
 		 * @param array $stored the page as stored with its custom fields decoded, empty for a new one
-		 * @return bool whether the addresses in its url custom fields may be saved, judged under the url fields of the chapter the save stores
+		 * @return bool whether the addresses in its url custom fields may be saved, judged under the url fields of the chapter the save stores and of the one it leaves, with every stored value passing where it is unchanged
 		 */
 		private function maySaveCustomFieldLinks($posted, $stored)
 		{
-			$this->initCustomFields(isset($posted['page_chapter']) && array_key_exists('page_chapter', $this->getModel()->getDataFields()) ? $posted['page_chapter'] : (int) varset($stored['page_chapter']));
+			$from = (int) varset($stored['page_chapter']);
+			$to = isset($posted['page_chapter']) && array_key_exists('page_chapter', $this->getModel()->getDataFields()) ? $posted['page_chapter'] : $from;
 
-			return $this->maySaveLinkAddresses($this->urlCustomFields(), $this->customFieldValues($posted), $this->customFieldValues($stored));
+			$this->initCustomFields($to);
+
+			return $this->mayHoldCustomFieldLinks('page_fields', (array) varset($posted['page_fields'], array()), varset($this->chapterFields[$to]), varset($this->chapterFields[$from]), (array) varset($stored['page_fields'], array()));
 		}
 
 		/**
