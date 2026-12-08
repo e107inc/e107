@@ -41,23 +41,6 @@ class forumStats
 
 
 	/**
-	 * The clause restricting threads to the forums this visitor may read, or 1=0 when there are none; the permission list asks the parent category as well.
-	 *
-	 * @param e107forum $forum
-	 * @param string $alias the forum_thread alias the query gives the column
-	 * @return string
-	 */
-	private function visibleThreadsSql($forum, $alias)
-	{
-		$visibleForums = $forum->getForumPermList('view');
-
-		return empty($visibleForums)
-			? '1=0'
-			: $alias.'.thread_forum_id IN ('.implode(',', array_map('intval', $visibleForums)).')';
-	}
-
-
-	/**
 	 * Turn the top posters into the top repliers: take off the posts that
 	 * opened a thread, work out each one's share of all replies, and sort on
 	 * what is left.
@@ -157,7 +140,7 @@ class forumStats
 			}
 		}
 
-		$visibleSql = $this->visibleThreadsSql($forum, 'ft');
+		$visibleSql = e107forum::threadVisibleSql('ft');
 
 		$query = "
 		SELECT ft.thread_id, ft.thread_user, ft.thread_name, ft.thread_total_replies, ft.thread_datestamp, f.forum_sef, f.forum_class, u.user_name, u.user_id FROM #forum_thread as ft
@@ -655,7 +638,7 @@ class forumStats
 		require_once (e_PLUGIN.'forum/forum_class.php');
 		$forum = new e107forum();
 
-		$visibleSql = $this->visibleThreadsSql($forum, 't');
+		$visibleSql = e107forum::threadVisibleSql('t');
 
 		$qry = "
 		SELECT
@@ -723,7 +706,7 @@ class forumStats
 
 			$text .= "</table>\n</div>";
 
-			$ftotal = $sql->count('forum_thread', '(*)', 'WHERE `thread_parent` = 0');
+			$ftotal = $sql->count('forum_thread', '(*)', e107forum::threadVisibleSql(''));
 			$parms = "{$ftotal},{$this->view},{$this->from},".e_SELF.'?[FROM].active.forum.'.$this->view;
 			$text .= "<div class='nextprev'>".$tp->parseTemplate("{NEXTPREV={$parms}}").'</div>';
 

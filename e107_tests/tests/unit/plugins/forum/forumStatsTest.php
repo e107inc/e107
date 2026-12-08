@@ -229,4 +229,19 @@ class forumStatsTest extends \Codeception\Test\Unit
 
 		$this->assertGuestNamePrintedAsText($rendered, 2);
 	}
+
+	public function testTheMostActiveThreadsPageLinksCountOnlyTheThreadsTheVisitorMayRead()
+	{
+		$this->haveForumTables();
+		$this->haveTwoReadableThreadsAndTwoHidden();
+
+		$view = new \e107\Reflection\ReflectionProperty('forumStats', 'view');
+		$view->setValue($this->stats, 1);
+
+		ob_start();
+		$this->stats->mostActiveTopics();
+		$rendered = ob_get_clean();
+
+		$this->assertActiveTopicsPagedOverTwoThreads($rendered);
+	}
 }
