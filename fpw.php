@@ -15,7 +15,6 @@ $_E107['allow_guest'] = true;
 require_once('class2.php');
 
 e107::coreLan('fpw');
-e107::getLanguage()->bcDefs(array('LAN_112' => 'LAN_FPW22')); // BC for legacy/fpw_template.php (issue #5653)
 
 $tp = e107::getParser();
 

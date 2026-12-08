@@ -34,6 +34,7 @@ class StaleLanguagePackCest
 
 		$I->assertSame('Eo Contact Details', $phrases['LAN_CONTACT_01'], 'a phrase the pack has stays its own');
 		$I->assertSame('Send', $phrases['LAN_CONTACT_08']);
+		$I->assertSame('Send', $phrases['LANCONTACT_08'], 'the old name follows the phrase the pack lacks');
 		$I->assertSame('Please delete install.php from your server', $phrases['CORE_LAN4']);
 		$I->assertSame('Navigation', $phrases['LAN_NAVIGATION']);
 		$I->assertSame('Sign up', $phrases['signin']);
@@ -61,6 +62,7 @@ class StaleLanguagePackCest
 
 		$I->assertSame('Eo Contact Details', $phrases['LAN_CONTACT_01']);
 		$I->assertSame('LAN_CONTACT_08', $phrases['LAN_CONTACT_08']);
+		$I->assertSame('LAN_CONTACT_08', $phrases['LANCONTACT_08']);
 		$I->assertSame('CORE_LAN4', $phrases['CORE_LAN4']);
 		$I->assertSame('LAN_SIGNIN_SIGNUP', $phrases['signin'], 'the labels #6846 found blank read their names');
 
@@ -168,7 +170,7 @@ e107::plugLan('signin', '', true);
 
 $phrases = array();
 
-foreach(array('LAN_CONTACT_01', 'LAN_CONTACT_08', 'CORE_LAN4', 'CORE_LAN5', 'LAN_NAVIGATION') as $name)
+foreach(array('LAN_CONTACT_01', 'LAN_CONTACT_08', 'LANCONTACT_08', 'CORE_LAN4', 'CORE_LAN5', 'LAN_NAVIGATION') as $name)
 {
 	$phrases[$name] = defined($name) ? constant($name) : null;
 }
