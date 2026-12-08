@@ -1,2 +1,2 @@
 global $linkstyle;
-$linkstyle = $parm;
+$linkstyle = empty($parm) ? '' : $parm;
