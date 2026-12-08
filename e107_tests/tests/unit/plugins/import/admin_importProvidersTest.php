@@ -10,7 +10,7 @@
 /**
  * @group plugins
  *
- * The providers the Import tool offers on its first page.
+ * The providers the Import tool offers on its first page, and the upgrade that takes a retired one off an upgraded site.
  */
 class admin_importProvidersTest extends \Test\Unit
 {
@@ -31,5 +31,26 @@ class admin_importProvidersTest extends \Test\Unit
 
 		self::assertStringContainsString('<!-- RSS -->', $page, "The provider list did not render, so its entries cannot be read:\n".$page);
 		self::assertStringNotContainsString('<!-- HTML -->', $page, "The Import tool still offers the HTML provider:\n".$page);
+	}
+
+	public function testTheUpdateOffersAndRunsTheImportUpgradeOnASiteThatKeptTheHtmlProvider()
+	{
+		$this->writeAppFile('e107_plugins/import/providers/html_import_class.php', "<?php\n");
+
+		$php = <<<'PHP'
+$provider = e_PLUGIN.'import/providers/html_import_class.php';
+e107::getConfig()->setPref('plug_installed/import', e107::getPlug()->load('import')->getVersion());
+$plugin = e107::getPlugin();
+echo "\n@@", (int) array_key_exists('import', (array) $plugin->updateRequired()), "@@\n";
+$plugin->execute_function('import', 'upgrade', 'post');
+echo "\n@@", (int) file_exists($provider), "@@\n";
+echo "\n@@", (int) array_key_exists('import', (array) $plugin->updateRequired()), "@@\n";
+PHP;
+
+		list($offered, $kept, $offeredAfter) = $this->marksFromBootedCli($php, 3);
+
+		self::assertSame('1', $offered, 'The update page does not offer the Import upgrade to a site at the current version that kept the HTML provider');
+		self::assertSame('0', $kept, 'The Import upgrade left the HTML provider in place');
+		self::assertSame('0', $offeredAfter, 'The update page still offers the Import upgrade once the provider is gone');
 	}
 }
