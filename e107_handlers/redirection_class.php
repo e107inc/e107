@@ -349,13 +349,12 @@ class redirection
 			return;
 		}
 		
-		if(USER && !e_AJAX_REQUEST)
+		if(USER)
 		{
-			$this->restoreMembersOnlyUrl();
-			return;
-		}
-		if(e_AJAX_REQUEST)
-		{
+			if(!e_AJAX_REQUEST)
+			{
+				$this->restoreMembersOnlyUrl();
+			}
 			return;
 		}
 		if(strpos(defset('e_PAGE'), 'admin') !== false)
