@@ -2575,9 +2575,8 @@ class e_file
 				}
 			}
 
-			@set_time_limit(10 * 60);
+			ExecutionLimit::extend(10 * 60);
 			@session_write_close();
-			@ini_set("max_execution_time", 10 * 60);
 			while(ob_get_length() !== false)  // destroy all ouput buffering
 			{
 				ob_end_clean();
