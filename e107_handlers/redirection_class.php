@@ -301,7 +301,7 @@ class redirection
 	public function checkMaintenance()
 	{
 		// prevent looping.
-		if(strpos(defset('e_SELF'), 'admin.php') !== FALSE || strpos(defset('e_SELF'), 'sitedown.php') !== FALSE)
+		if(strpos(defset('e_PAGE'), 'admin.php') !== FALSE || strpos(defset('e_PAGE'), 'sitedown.php') !== FALSE)
 		{
 			return;
 		}
