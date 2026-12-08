@@ -2208,13 +2208,19 @@ class e_file
 	}
 
 	/**
-	 * Delete a complete directory tree
+	 * Delete a complete directory tree; a link, given or inside the tree, is removed without following it.
 	 *
 	 * @param string $dir
 	 * @return boolean success
 	 */
 	function rmtree($dir)
 	{
+		$removed = $this->removeIfLink($dir);
+
+		if($removed !== null)
+		{
+			return $removed;
+		}
 
 		if(substr($dir, -1) != '/')
 		{
@@ -2222,11 +2228,11 @@ class e_file
 		}
 		if($handle = opendir($dir))
 		{
-			while($obj = readdir($handle))
+			while(false !== ($obj = readdir($handle)))
 			{
 				if($obj != '.' && $obj != '..')
 				{
-					if(is_dir($dir . $obj))
+					if(is_dir($dir . $obj) || is_link($dir . $obj))
 					{
 						if(!$this->rmtree($dir . $obj))
 						{
@@ -2235,6 +2241,8 @@ class e_file
 					}
 					elseif(is_file($dir . $obj))
 					{
+						e107::invalidateOpcache($dir . $obj);
+
 						if(!unlink($dir . $obj))
 						{
 							return false;
@@ -2254,6 +2262,22 @@ class e_file
 		}
 
 		return false;
+	}
+
+	/**
+	 * @param string $dir
+	 * @return bool|null null when $dir is not a link, else whether the link is gone
+	 */
+	private function removeIfLink($dir)
+	{
+		$path = rtrim($dir, '/');
+
+		if(!is_link($path))
+		{
+			return null;
+		}
+
+		return @unlink($path) || @rmdir($path);
 	}
 
 	/**
@@ -2960,12 +2984,16 @@ class e_file
 
 
 	/**
-	 * Recursive Directory removal .
+	 * Recursive Directory removal; a link, given or inside the tree, is removed without following it.
 	 *
 	 * @param $dir
 	 */
 	public function removeDir($dir)
 	{
+		if($this->removeIfLink($dir) !== null)
+		{
+			return;
+		}
 
 		if(is_dir($dir))
 		{
@@ -2974,7 +3002,7 @@ class e_file
 			{
 				if($object != "." && $object != "..")
 				{
-					if(filetype($dir . "/" . $object) == "dir")
+					if(in_array(filetype($dir . "/" . $object), array('dir', 'link'), true))
 					{
 						$this->removeDir($dir . "/" . $object);
 					}

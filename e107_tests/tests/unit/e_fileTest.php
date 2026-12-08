@@ -11,6 +11,7 @@
 
 class e_fileTest extends \Test\Unit
 {
+	use \Test\ScratchFiles;
 
 	/** @var e_file  */
 	protected $fl;
@@ -51,6 +52,7 @@ class e_fileTest extends \Test\Unit
 	{
 		unlink($this->exploitFile);
 		unlink($this->filetypesFile);
+		$this->removeScratch();
 	}
 
 
@@ -1113,4 +1115,109 @@ class e_fileTest extends \Test\Unit
 		self::assertFalse($this->fl->protectDirectory(''));
 	}
 
+	/**
+	 * @return array where the link sits, what it points at, and the path the delete is given
+	 */
+	public function linkRemovalProvider()
+	{
+		return array(
+			'a link inside the tree'            => array('tree/link', 'outside', 'tree'),
+			'the link itself'                   => array('link', 'outside', 'link/'),
+			'a link to nothing inside the tree' => array('tree/dangling', 'nowhere', 'tree'),
+		);
+	}
+
+	/**
+	 * @dataProvider linkRemovalProvider
+	 * @param string $link
+	 * @param string $target
+	 * @param string $given
+	 */
+	public function testRmtreeRemovesALinkAndLeavesWhatItPointsAt($link, $target, $given)
+	{
+		$root = $this->scratchTreeWithALink($link, $target);
+
+		self::assertTrue($this->fl->rmtree($root.$given));
+		$this->assertLinkGoneAndTargetKept($root, $link, $given);
+	}
+
+	/**
+	 * @dataProvider linkRemovalProvider
+	 * @param string $link
+	 * @param string $target
+	 * @param string $given
+	 */
+	public function testRemoveDirRemovesALinkAndLeavesWhatItPointsAt($link, $target, $given)
+	{
+		$root = $this->scratchTreeWithALink($link, $target);
+
+		$this->fl->removeDir($root.$given);
+		$this->assertLinkGoneAndTargetKept($root, $link, $given);
+	}
+
+	/**
+	 * @param string $link
+	 * @param string $target
+	 * @return string a scratch folder holding tree/sub/file.txt, outside/keep.txt and $link pointing at $target
+	 */
+	private function scratchTreeWithALink($link, $target)
+	{
+		$root = $this->makeScratchDir('rmtree');
+		$this->writeScratchFile($root.'tree/sub/file.txt', 'inside');
+		$this->writeScratchFile($root.'outside/keep.txt', 'outside');
+		symlink($root.$target, $root.$link);
+
+		return $root;
+	}
+
+	/**
+	 * @param string $root
+	 * @param string $link
+	 * @param string $given
+	 * @return void
+	 */
+	private function assertLinkGoneAndTargetKept($root, $link, $given)
+	{
+		self::assertFalse(is_link($root.$link));
+		self::assertFalse(file_exists(rtrim($root.$given, '/')));
+		self::assertSame('outside', file_get_contents($root.'outside/keep.txt'));
+	}
+
+	/**
+	 * With opcache.validate_timestamps=0, a script OPcache still holds would go on running after its file is deleted; the tree is given by a relative path, as e_PLUGIN is.
+	 */
+	public function testRmtreeLeavesOpcacheNoCopyOfARemovedScript()
+	{
+		if(!function_exists('opcache_invalidate'))
+		{
+			self::markTestSkipped('OPcache is not loaded, so no compiled copy can outlive the file');
+		}
+
+		$root = $this->makeScratchDir('rmtree');
+		$script = $this->writeScratchFile($root.'tree/script.php', '<?php return 1;');
+		mkdir($root.'admin');
+
+		$php = "define('e107_INIT', true); ";
+		$php .= "require '".addslashes(e_HANDLER.'core_functions.php')."'; ";
+		$php .= "require '".addslashes(e_HANDLER.'e107_class.php')."'; ";
+		$php .= "require '".addslashes(e_HANDLER.'file_class.php')."'; ";
+		$php .= "include '".addslashes($script)."'; ";
+		$php .= "if(!opcache_is_script_cached('".addslashes($script)."')) { echo 'OPcache did not compile the script'; exit(1); } ";
+		$php .= "chdir('".addslashes($root.'admin')."'); \$file = new e_file(); var_export(\$file->rmtree('../tree')); echo ' '; var_export(opcache_is_script_cached('".addslashes($script)."'));";
+
+		list($output, $status) = $this->runInCli($php, '-d opcache.enable_cli=1 -d opcache.validate_timestamps=0 -d opcache.file_update_protection=0');
+
+		self::assertSame(0, $status, implode("\n", $output));
+		self::assertSame(array('true false'), $output, 'rmtree() removed the tree and OPcache no longer holds the script it deleted');
+	}
+
+	public function testRmtreeRemovesAnEntryNamedZero()
+	{
+		$root = $this->makeScratchDir('rmtree');
+		$this->writeScratchFile($root.'tree/0', 'zero');
+		$this->writeScratchFile($root.'tree/a.txt', 'a');
+
+		self::assertTrue($this->fl->rmtree($root.'tree'));
+		self::assertFalse(file_exists($root.'tree'));
+	}
 }
