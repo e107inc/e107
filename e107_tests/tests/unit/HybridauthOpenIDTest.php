@@ -393,7 +393,7 @@ class HybridauthOpenIDTest extends \Codeception\Test\Unit
 			return false;
 		}
 
-		$pem = e_TEMP . 'e107_tests_openid_tls.pem';
+		$pem = realpath(e_TEMP) . '/e107_tests_openid_tls.pem';
 		file_put_contents($pem, $certificatePem . $keyPem);
 
 		$php = (defined('PHP_BINARY') && is_executable(PHP_BINARY)) ? PHP_BINARY : 'php';

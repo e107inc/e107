@@ -58,7 +58,7 @@ class cronScheduleSaveTest extends \Codeception\Test\Unit
 			'cron_name'        => 'cronScheduleSaveTest',
 			'cron_category'    => 'log',
 			'cron_description' => 'cronScheduleSaveTest',
-			'cron_function'    => '_system::procBanRetrigger',
+			'cron_function'    => '_system::myfunction',
 			'cron_tab'         => self::STORED,
 			'cron_lastrun'     => 0,
 			'cron_active'      => 0,

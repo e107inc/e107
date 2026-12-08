@@ -395,6 +395,24 @@
 	}
 
 	/**
+	 * Field-type conversion shared by both database backends
+	 * Trait e_db_field_type
+	 */
+	trait e_db_field_type
+	{
+		/**
+		 * Whether a todb value is stored as '': null, false or '', and never a zero, which PHP before 8 compares loosely equal to ''.
+		 *
+		 * @param mixed $fieldValue
+		 * @return bool
+		 */
+		private static function isBlankForTodb($fieldValue)
+		{
+			return $fieldValue === null || $fieldValue === false || $fieldValue === '';
+		}
+	}
+
+	/**
 	 * Table listing shared by both database backends
 	 * Trait e_db_table_list
 	 */

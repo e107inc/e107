@@ -27,6 +27,7 @@ class e_db_pdo implements e_db
 
 	use e_db_legacy;
 	use e_db_identifier;
+	use e_db_field_type;
 	use e_db_table_list;
 	use e_db_tree;
 
@@ -1254,7 +1255,7 @@ class e_db_pdo implements e_db
 			break;
 
 			case 'todb': // using as default causes serious BC issues.
-				if($fieldValue == '') { return "''"; }
+				if(self::isBlankForTodb($fieldValue)) { return "''"; }
 				return "'".e107::getParser()->toDB($fieldValue)."'";
 			break;
 
@@ -1317,7 +1318,7 @@ class e_db_pdo implements e_db
 			break;
 
 			case 'todb': // using as default causes serious BC issues.
-				if($fieldValue == '') { return ''; }
+				if(self::isBlankForTodb($fieldValue)) { return ''; }
 				return e107::getParser()->toDB($fieldValue);
 			break;
 

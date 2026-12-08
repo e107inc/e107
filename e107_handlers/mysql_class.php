@@ -64,6 +64,7 @@ $db_ConnectionID = NULL;	// Stores ID for the first DB connection used - which s
 class e_db_mysql implements e_db
 {
 	use e_db_identifier;
+	use e_db_field_type;
 	use e_db_table_list;
 	use e_db_tree;
 
@@ -1165,7 +1166,7 @@ class e_db_mysql implements e_db
 			break;
 
 			case 'todb': // using as default causes serious BC issues. 
-				if($fieldValue == '') { return "''"; }
+				if(self::isBlankForTodb($fieldValue)) { return "''"; }
 				return "'".e107::getParser()->toDB($fieldValue)."'";
 			break;
 

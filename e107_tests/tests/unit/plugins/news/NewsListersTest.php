@@ -176,8 +176,19 @@ class NewsListersTest extends \Codeception\Test\Unit
 	 */
 	private function loginMenuNewNews()
 	{
+		global $sc_style;
+		$found = $sc_style;
 		e107::setRegistry('login_menu_data', null);
-		e107::getMenu()->renderMenu('login_menu', 'login_menu', '', true);
+
+		try
+		{
+			e107::getMenu()->renderMenu('login_menu', 'login_menu', '', true);
+		}
+		finally
+		{
+			$sc_style = $found;
+		}
+
 		$data = e107::getRegistry('login_menu_data');
 
 		$this->assertArrayHasKey('new_news', (array) $data, 'the login menu did not count new news');
