@@ -1130,7 +1130,14 @@ class e_parse_shortcode
 			$dbg = "<strong>";
 			$dbg .= '{';
 			$dbg .= $code;
-			$dbg .=($parm) ? '='.htmlentities($parm) : "";
+			if(isset($debugParm))
+			{
+				$dbg .= ': '.htmlentities($debugParm);
+			}
+			elseif($parm)
+			{
+				$dbg .= '='.htmlentities($parm);
+			}
 			$dbg .= '}';
 			$dbg .= "</strong>";
 		//	echo $dbg;
