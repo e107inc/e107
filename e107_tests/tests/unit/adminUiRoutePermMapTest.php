@@ -19,12 +19,16 @@ class adminUiRoutePermMapTest extends \Codeception\Test\Unit
 	/** @var mixed the phpunit flag that stops check_class() granting every class on the command line, before the test */
 	private $savedPhpunitFlag;
 
+	/** @var array $_GET before the test, which the request writes its action into */
+	private $savedGet;
+
 	protected function _before()
 	{
 		require_once(e_HANDLER . 'admin_ui.php');
 		require_once(__DIR__ . '/fixtures/AdminUiDefaultActionProbeFixture.php');
 		require_once(__DIR__ . '/fixtures/AdminUiRoutePermMapFixture.php');
 
+		$this->savedGet = $_GET;
 		$this->savedUser = e107::getUser()->getData();
 		$this->savedPhpunitFlag = isset($GLOBALS['_E107']['phpunit']) ? $GLOBALS['_E107']['phpunit'] : null;
 		$GLOBALS['_E107']['phpunit'] = true;
@@ -34,6 +38,7 @@ class adminUiRoutePermMapTest extends \Codeception\Test\Unit
 	{
 		e107::getUser()->setData($this->savedUser);
 		$this->restoreClassChecks();
+		$_GET = $this->savedGet;
 	}
 
 	public function testARouteTheMapNamesAnswersToItsEntry()
