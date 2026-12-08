@@ -1934,6 +1934,10 @@ $columnInfo = array(
 	   			$mes->add($hooks, E_MESSAGE_SUCCESS);
 		
 				$updateArray = array_merge($dlInfo,$dlMirrors);
+				if(!isset($_POST['download_thumb']))
+				{
+					unset($updateArray['download_thumb']);
+				}
 
 				$updateQry = $sql->createQueryBuilder()->update('download');
 				foreach($updateArray as $updateField => $updateValue)
