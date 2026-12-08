@@ -347,7 +347,7 @@ class banlist_ui extends e_admin_ui
 			{
 				require_once(e_HANDLER . 'upload_handler.php');
 
-				if(($files = process_uploaded_files(e_UPLOAD, false, array('overwrite' => true, 'max_file_count' => 1, 'file_mask' => 'csv', 'max_upload_size' => banlistManager::CSV_IMPORT_MAX_BYTES))) === false)
+				if(($files = process_uploaded_files(e_UPLOAD, 'prefix+' . e_random::hex(16) . '_', array('max_file_count' => 1, 'file_mask' => 'csv', 'max_upload_size' => banlistManager::CSV_IMPORT_MAX_BYTES))) === false)
 				{ // Invalid file
 					$error = true;
 					$mes->addError(BANLAN_47);
@@ -382,7 +382,7 @@ class banlist_ui extends e_admin_ui
 					}
 					elseif($result['imported'] > 0)
 					{
-						$mes->addSuccess(str_replace('[y]', $result['imported'], BANLAN_51) . ' ' . $files[0]['name']);
+						$mes->addSuccess(str_replace('[y]', $result['imported'], BANLAN_51) . ' ' . $files[0]['rawname']);
 					}
 					else
 					{
@@ -467,7 +467,7 @@ class banlist_ui extends e_admin_ui
 
 			// Now do the import options
 			$text .= "
-				<form enctype='multipart/form-data' method='post' action='" . e_SELF . "?transfer' id='ban_import_form' >
+				<form enctype='multipart/form-data' method='post' action='" . e_SELF . "?mode=main&amp;action=transfer' id='ban_import_form' >
 					<fieldset id='core-banlist-transfer-import'>
 						<legend>" . BANLAN_41 . "</legend>
 						<table class='table adminlist'>

@@ -490,6 +490,24 @@ class Acceptance extends E107Base
 	}
 
 	/**
+	 * Give the site the upload list install.php writes; the end of the test takes it back.
+	 *
+	 * @param string[] $extra extensions the main administrator may upload besides the installer's
+	 * @return void
+	 */
+	public function haveInstallerFileTypes(array $extra = [])
+	{
+		$main = array_merge(['zip,gz,rar,jpg,jpeg,png,gif,webp,xml,pdf,ppt,pptx,mov,mp4,mp3,doc,docx,xls,xlsm,mp3,mp4,wav,ogg,webm,mid,midi,torrent,txt,dmg,msi'], $extra);
+
+		$this->writeAppFile('e107_system/'.self::INSTALL_SITE_PATH.'/filetypes.xml', '<?xml version="1.0" encoding="utf-8"?>
+<e107Filetypes>
+	<class name="member" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="2M" />
+	<class name="admin" type="zip,gz,jpg,jpeg,png,gif,webp,xml,pdf" maxupload="10M" />
+	<class name="main" type="'.implode(',', $main).'" maxupload="50M" />
+</e107Filetypes>');
+	}
+
+	/**
 	 * Create a bundled plugin's tables from its own <plugin>_sql.php.
 	 *
 	 * A fresh install only creates the core schema, so a test needing a plugin
