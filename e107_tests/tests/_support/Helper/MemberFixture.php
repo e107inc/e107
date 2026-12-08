@@ -78,11 +78,13 @@ class MemberFixture extends AppFixture
 	}
 
 	/**
-	 * Sign in as the administrator, whose signature is empty, while the signature is required and force_userupdate is on; sign the browser out before {@see ForumFixture::restoreSitePrefs()}, or the demand to complete the profile bounces the restore.
+	 * Sign in a visitor whose signature is empty while the signature is required and force_userupdate is on: a member seeded under the name given, or the administrator when none is.
 	 *
+	 * @param string|null $name
+	 * @param string|null $password
 	 * @return void
 	 */
-	public function amSignedInWithAnIncompleteProfile()
+	public function amSignedInWithAnIncompleteProfile($name = null, $password = null)
 	{
 		$this->app()->resetAllCookies();
 
@@ -90,6 +92,14 @@ class MemberFixture extends AppFixture
 		$prefs->haveSitePrefUntilAfter('signup_option_signature', 2);
 		$prefs->haveSitePrefUntilAfter('force_userupdate', 1);
 
-		$this->getModule('\Helper\AdminLogin')->loginAsAdmin();
+		if($name === null)
+		{
+			$this->getModule('\Helper\AdminLogin')->loginAsAdmin();
+		}
+		else
+		{
+			$this->haveMember($name, $password);
+			$this->loginAsMember($name, $password);
+		}
 	}
 }
