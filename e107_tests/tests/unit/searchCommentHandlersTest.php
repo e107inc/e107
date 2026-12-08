@@ -16,6 +16,7 @@
 class searchCommentHandlersTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\ScratchFiles;
 
 	/**
 	 * The news handler ships with e107 and stands in for a handler that is
@@ -32,6 +33,9 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 
 	/** @var bool whether the subprocess is known to have written that file */
 	private $prefSaved = false;
+
+	/** @var string[] the plugin folders {@see searchCommentHandlersTest::fixturePlugin()} wrote */
+	private $fixturePlugins = array();
 
 	/**
 	 * The admin search page saves search_prefs whenever it finds a handler or
@@ -75,7 +79,27 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 		finally
 		{
 			@unlink($this->prefBackup);
+
+			foreach($this->fixturePlugins as $dir)
+			{
+				self::removeTree($dir);
+			}
 		}
+	}
+
+	/**
+	 * Write a plugin folder holding only the e_search.php given, with {DIR} standing for the folder's name.
+	 *
+	 * @param string $source
+	 * @return string the folder's name
+	 */
+	private function fixturePlugin($source)
+	{
+		$dir = 'searchprobe'.uniqid();
+		$this->fixturePlugins[] = APP_PATH.'/e107_plugins/'.$dir.'/';
+		$this->writeScratchFile(APP_PATH.'/e107_plugins/'.$dir.'/e_search.php', str_replace('{DIR}', $dir, $source));
+
+		return $dir;
 	}
 
 	/**
@@ -261,6 +285,104 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 		$this->assertStringNotContainsString('Fatal error', $result['out'],
 			"The admin search page must render before any search pref has been saved (#5267).\n" . $result['out']);
 		$this->assertSame(0, $result['exit'], $result['out']);
+	}
+
+	/**
+	 * An installed plugin's search area that {@see e107::getAddonConfig()} leaves out is not listed, and its e_search.php class is not read as a 0.7 file.
+	 */
+	public function testAdminSearchPageOmitsAnAreaTheAddonListLeavesOut()
+	{
+		$result = $this->renderAdminSearchPage(
+			"e107::getConfig()->setPref('plug_installed/download', '2.0'); " .
+			"\$list = (array) e107::getPref('e_search_list'); unset(\$list['download']); e107::getConfig()->setPref('e_search_list', \$list); " .
+			"e107::getConfig('search')->setPref('plug_handlers', array('download' => array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10))); "
+		);
+
+		$this->assertBooted($result);
+		$this->assertStringContainsString('plug_handlers[news]', $result['out'],
+			"The table should still list the areas it can name.\n" . $result['out']);
+		$this->assertStringNotContainsString('plug_handlers[download]', $result['out'],
+			"An area the addon list leaves out must not be listed untitled.\n" . $result['out']);
+		$this->assertStringNotContainsString('search_info', $result['out'],
+			"The area must not reach the 0.7 file's \$search_info.\n" . $result['out']);
+	}
+
+	/**
+	 * An area kept for a plugin that is no longer installed adds no position to the Order dropdowns, which offer one per row the page lists.
+	 */
+	public function testAdminSearchPageOrdersOnlyTheAreasItLists()
+	{
+		$result = $this->renderAdminSearchPage(
+			"e107::getConfig()->removePref('plug_installed/chatbox_menu'); " .
+			"e107::getConfig('search')->setPref('plug_handlers/chatbox_menu', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10)); "
+		);
+
+		$this->assertBooted($result);
+		$this->assertStringNotContainsString('plug_handlers[chatbox_menu]', $result['out'],
+			"An area whose plugin is not installed should not be listed.\n" . $result['out']);
+
+		$rows = substr_count($result['out'], "[order]'");
+		$this->assertGreaterThan(1, $rows, "The table should list comments and the installed plugins' areas.\n" . $result['out']);
+		$this->assertSame(1, preg_match("#<select name='plug_handlers\[news\]\[order\]'[^>]*>(.*?)</select>#s", $result['out'], $news),
+			"The news area should be listed.\n" . $result['out']);
+		$this->assertSame($rows, substr_count($news[1], '<option'),
+			"Each Order dropdown should offer one position per listed row.\n" . $result['out']);
+	}
+
+	/**
+	 * An area whose stored position is above the number of rows keeps it selected, so saving the page does not move the area.
+	 */
+	public function testAdminSearchPageKeepsAStoredPositionAboveTheRowCount()
+	{
+		$result = $this->renderAdminSearchPage(
+			"e107::getConfig('search')->setPref('plug_handlers/news', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10, 'order' => 9)); "
+		);
+
+		$this->assertBooted($result);
+		$this->assertSame(1, preg_match("#<select name='plug_handlers\[news\]\[order\]'[^>]*>(.*?)</select>#s", $result['out'], $news),
+			"The news area should be listed.\n" . $result['out']);
+		$this->assertStringContainsString("<option value='9' selected='selected'>9</option>", $news[1],
+			"The stored position must still be offered and selected.\n" . $result['out']);
+	}
+
+	/**
+	 * A 0.7-style e_search.php, which names its area through $search_info as it loads, keeps its row.
+	 */
+	public function testAdminSearchPageListsALegacyArea()
+	{
+		$dir = $this->fixturePlugin("<?php\n\$search_info[] = array('sfile' => '', 'qtype' => 'Legacy probe area', 'refpage' => '');\n");
+
+		$result = $this->renderAdminSearchPage(
+			"e107::getConfig()->setPref('plug_installed/" . $dir . "', '1.0'); " .
+			"e107::getConfig('search')->setPref('plug_handlers/" . $dir . "', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10)); "
+		);
+
+		$this->assertBooted($result);
+		$this->assertStringContainsString('<td>Legacy probe area</td>', $result['out'],
+			"A 0.7 area must keep the title its file gives it.\n" . $result['out']);
+		$this->assertStringContainsString('plug_handlers[' . $dir . '][order]', $result['out'],
+			"A 0.7 area must keep its row.\n" . $result['out']);
+	}
+
+	/**
+	 * A plugin whose search config() answers nothing is left out without its class being declared a second time.
+	 */
+	public function testAdminSearchPageSurvivesAnAreaWhoseConfigIsEmpty()
+	{
+		$dir = $this->fixturePlugin("<?php\nclass {DIR}_search\n{\n\tpublic function config()\n\t{\n\t\treturn array();\n\t}\n}\n");
+
+		$result = $this->renderAdminSearchPage(
+			"e107::getConfig()->setPref('plug_installed/" . $dir . "', '1.0'); " .
+			"e107::getConfig()->setPref('e_search_list/" . $dir . "', '" . $dir . "'); " .
+			"e107::getConfig('search')->setPref('plug_handlers/" . $dir . "', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10)); "
+		);
+
+		$this->assertBooted($result);
+		$this->assertSame(0, $result['exit'], $result['out']);
+		$this->assertStringContainsString('plug_handlers[news]', $result['out'],
+			"The page must render to the end.\n" . $result['out']);
+		$this->assertStringNotContainsString('plug_handlers[' . $dir . ']', $result['out'],
+			"An area whose config() answers nothing must not be listed.\n" . $result['out']);
 	}
 
 	/**
