@@ -34,7 +34,7 @@ class DebugActivationOriginCest
 
 		$this->open($I, '[debug=basic!]');
 		$I->seeInSource('LEVEL=0;PANELS=0;');
-		$I->dontSeeCookie(self::COOKIE);
+		$I->dontSeeSiteCookie(self::COOKIE);
 
 		$this->open($I, 'x=1&debug=1');
 		$I->seeInSource('PANELS=0;');
@@ -58,7 +58,7 @@ class DebugActivationOriginCest
 		$I->haveFetchMetadata('none');
 		$this->open($I, '[debug=basic!]');
 		$I->seeInSource('LEVEL=255;PANELS=1;');
-		$I->seeCookie(self::COOKIE);
+		$I->seeSiteCookie(self::COOKIE);
 
 		$I->haveFetchMetadata('same-origin');
 		$this->open($I, '[debug=sql]');
@@ -68,7 +68,7 @@ class DebugActivationOriginCest
 		$I->seeInSource('PANELS=1;');
 
 		$this->open($I, '[debug=-]');
-		$I->dontSeeCookie(self::COOKIE);
+		$I->dontSeeSiteCookie(self::COOKIE);
 	}
 
 	public function anImageOnThisSiteCannotSwitchItOn(AcceptanceTester $I)
@@ -77,18 +77,18 @@ class DebugActivationOriginCest
 
 		$this->open($I, '[debug=basic!]');
 		$I->seeInSource('LEVEL=0;PANELS=0;');
-		$I->dontSeeCookie(self::COOKIE);
+		$I->dontSeeSiteCookie(self::COOKIE);
 	}
 
 	public function aBrowserThatSaysNothingNeedsTheSitesToken(AcceptanceTester $I)
 	{
 		$this->open($I, '[debug=basic!]');
 		$I->seeInSource('LEVEL=0;PANELS=0;');
-		$I->dontSeeCookie(self::COOKIE);
+		$I->dontSeeSiteCookie(self::COOKIE);
 
 		$this->open($I, '[debug=basic!]e-token=' . rawurlencode($this->grabTokenFromProbe($I)));
 		$I->seeInSource('LEVEL=255;PANELS=1;');
-		$I->seeCookie(self::COOKIE);
+		$I->seeSiteCookie(self::COOKIE);
 
 		$this->open($I);
 		$I->seeInSource('LEVEL=255;PANELS=1;');
@@ -98,7 +98,7 @@ class DebugActivationOriginCest
 	{
 		$this->open($I, '[debug=basic!]e-token=forged');
 		$I->seeInSource('Unauthorized access!');
-		$I->dontSeeCookie(self::COOKIE);
+		$I->dontSeeSiteCookie(self::COOKIE);
 	}
 
 	public function aTokenNothingJudgesCannotSwitchItOn(AcceptanceTester $I)
@@ -108,18 +108,18 @@ class DebugActivationOriginCest
 		$this->open($I, '[debug=basic!]e-token=');
 		$I->seeInSource('Unauthorized access!');
 		$I->dontSeeInSource('LEVEL=');
-		$I->dontSeeCookie(self::COOKIE);
+		$I->dontSeeSiteCookie(self::COOKIE);
 	}
 
 	public function aStuckLevelCanBeTurnedOffFromAnywhere(AcceptanceTester $I)
 	{
 		$I->haveFetchMetadata('same-origin');
 		$this->open($I, '[debug=basic!]');
-		$I->seeCookie(self::COOKIE);
+		$I->seeSiteCookie(self::COOKIE);
 
 		$I->haveFetchMetadata();
 		$this->open($I, '[debug=-]');
-		$I->dontSeeCookie(self::COOKIE);
+		$I->dontSeeSiteCookie(self::COOKIE);
 	}
 
 	public function theAdminDebugMenuCarriesTheTokenWhereTheBrowserSaysNothing(AcceptanceTester $I)
