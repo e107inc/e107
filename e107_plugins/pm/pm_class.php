@@ -179,7 +179,7 @@ class private_message
 	 *	@param	string $name - one entry of a pm_attachments list
 	 *	@param	int $sender - pm_from of the message the list belongs to
 	 *
-	 *	@return	array|bool 'path' on disk and 'name' as uploaded, FALSE when the name resolves to no file
+	 *	@return	array|bool 'path' on disk, the 'dir' holding it and 'name' as uploaded, FALSE when the name resolves to no file
 	 */
 	protected function attachmentFile($name, $sender)
 	{
@@ -201,7 +201,7 @@ class private_message
 		{
 			if(is_file($dir . $name))
 			{
-				return array('path' => $dir . $name, 'name' => $nameParts[3]);
+				return array('path' => $dir . $name, 'dir' => $dir, 'name' => $nameParts[3]);
 			}
 		}
 
@@ -1179,7 +1179,7 @@ class private_message
 	 *	@param	int $pmid - PM ID
 	 *	@param	string $filenum - attachment number within the list associated with the PM
 	 *
-	 *	@return	boolean false when there is no file to send, or the caller may not have it
+	 *	@return	bool|null false when there is no file to send, or the caller may not have it; null once it is sent
 	 *
 	 */
 	function send_file($pmid, $filenum)
@@ -1205,59 +1205,12 @@ class private_message
 			return false;
 		}
 
-		$filename = $attachment['path'];
-		$file = $attachment['name'];
+		e107::getFile()->send($attachment['path'], array(
+			'roots'    => array($attachment['dir']),
+			'filename' => $attachment['name'],
+		));
 
-	//	e107::getFile()->send($filename); // limited to Media and system folders. Won't work for legacy plugin path.
-	//	exit;
-
-
-
-		ExecutionLimit::extend(10 * 60);
-		while (ob_get_length() !== false)  // destroy all ouput buffering
-		{
-	        ob_end_clean();
-		}
-
-		if (connection_status() == 0)
-		{
-			if (strpos($_SERVER['HTTP_USER_AGENT'], "MSIE") !== false) {
-				$file = preg_replace('/\./', '%2e', $file, substr_count($file, '.') - 1);
-			}
-			if (isset($_SERVER['HTTP_RANGE']))
-			{
-				$seek = intval(substr($_SERVER['HTTP_RANGE'] , strlen('bytes=')));
-			}
-			$bufsize = 2048;
-			ignore_user_abort(true);
-			$data_len = filesize($filename);
-			if ($seek > ($data_len - 1)) $seek = 0;
-			$res = fopen($filename, 'rb');
-			if ($seek)
-			{
-				fseek($res , $seek);
-			}
-			$data_len -= $seek;
-			header("Expires: 0");
-			header("Cache-Control: max-age=30" );
-			header("Content-Type: application/force-download");
-			header("Content-Disposition: attachment; filename={$file}");
-			header("Content-Length: {$data_len}");
-			header("Pragma: public");
-			if ($seek)
-			{
-				header("Accept-Ranges: bytes");
-				header("HTTP/1.0 206 Partial Content");
-				header("status: 206 Partial Content");
-				header("Content-Range: bytes {$seek}-".($data_len - 1)."/{$data_len}");
-			}
-			while (!connection_aborted() && $data_len > 0)
-			{
-				echo fread($res , $bufsize);
-				$data_len -= $bufsize;
-			}
-			fclose($res);
-		}
+		return null;
 	}
 
 
