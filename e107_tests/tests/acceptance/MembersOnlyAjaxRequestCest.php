@@ -53,7 +53,7 @@ class MembersOnlyAjaxRequestCest
 		$I->startFollowingRedirects();
 		$I->loginToForum(\Helper\AdminLogin::ADMIN_USER, \Helper\AdminLogin::ADMIN_PASS);
 
-		$I->seeCurrentUrlEquals('/page.php');
+		$I->seeCurrentSiteUrlEquals('/page.php');
 	}
 
 	public function aGuestsOrdinaryRequestIsSentToSignIn(AcceptanceTester $I)

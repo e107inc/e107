@@ -70,7 +70,7 @@ class Acceptance extends E107Base
 	{
 		$site = parse_url((string) $this->getModule('PhpBrowser')->_getConfig('url'));
 		$host = $site['host'].(isset($site['port']) ? ':'.$site['port'] : '');
-		$base = ($this->siteDirectory() === '') ? '' : '/'.$this->siteDirectory();
+		$base = $this->siteBasePath();
 		$socket = fsockopen($site['host'], isset($site['port']) ? $site['port'] : 80, $errno, $errstr, 10);
 		\PHPUnit\Framework\Assert::assertNotFalse($socket, $errstr);
 
@@ -761,13 +761,14 @@ PHP;
 	}
 
 	/**
-	 * @return string the folder the suite's site is served from, without slashes, or '' at the docroot
+	 * @return string the path the suite's site is served from, such as "/e107", or '' at the docroot
 	 */
-	private function siteDirectory()
+	private function siteBasePath()
 	{
 		$base = parse_url((string) $this->getModule('PhpBrowser')->_getConfig('url'), PHP_URL_PATH);
+		$dir = is_string($base) ? trim($base, '/') : '';
 
-		return is_string($base) ? trim($base, '/') : '';
+		return $dir === '' ? '' : '/'.$dir;
 	}
 
 	/**
@@ -785,16 +786,16 @@ PHP;
 	 */
 	private function siteCookiePaths()
 	{
-		$dir = $this->siteDirectory();
+		$path = $this->siteBasePath();
 
 		$paths = array();
 
-		if ($dir !== '')
+		if ($path !== '')
 		{
 			// With and without the trailing slash, because e_HTTP and the suite
 			// URL need not normalise it the same way.
-			$paths[] = '/'.$dir.'/';
-			$paths[] = '/'.$dir;
+			$paths[] = $path.'/';
+			$paths[] = $path;
 		}
 
 		$paths[] = '/';
@@ -815,6 +816,17 @@ PHP;
 	{
 		$paths = $this->siteCookiePaths();
 		$this->getModule('PhpBrowser')->seeCookie($name, array('path' => $paths[0]));
+	}
+
+	/**
+	 * Assert the browser is on $uri under the app's base path, the address {@see \Codeception\Lib\InnerBrowser::amOnPage()} opens for $uri on either install shape.
+	 *
+	 * @param string $uri a path from the site root, such as "/page.php"
+	 * @return void
+	 */
+	public function seeCurrentSiteUrlEquals($uri)
+	{
+		$this->getModule('PhpBrowser')->seeCurrentUrlEquals($this->siteBasePath().$uri);
 	}
 
 	/**
