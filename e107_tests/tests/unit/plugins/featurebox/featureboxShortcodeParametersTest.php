@@ -69,6 +69,24 @@ class featureboxShortcodeParametersTest extends \Codeception\Test\Unit
 		self::assertStringNotContainsString('carousel-inner', $this->navigation(array()));
 	}
 
+	public function testTheTitleReadsAnEncodedAmpersand()
+	{
+		self::assertStringContainsString('rel="nofollow"', $this->printed('{FEATUREBOX_TITLE=url=1&amp;rel=nofollow}'));
+	}
+
+	public function testTheImageReadsAnEncodedAmpersand()
+	{
+		self::assertStringStartsWith('<img id="featurebox-image-42"', $this->printed('{FEATUREBOX_IMAGE=rel=x&amp;nourl=1}'));
+	}
+
+	public function testTheFeatureboxReadsAnEncodedAmpersand()
+	{
+		$bare = $this->shortcodes()->sc_featurebox('cols=1&notablestyle=1', 'bootstrap3_carousel');
+
+		self::assertNotSame($this->shortcodes()->sc_featurebox('cols=1', 'bootstrap3_carousel'), $bare, 'notablestyle has to show');
+		self::assertSame($bare, $this->shortcodes()->sc_featurebox('cols=1&amp;notablestyle=1', 'bootstrap3_carousel'));
+	}
+
 	protected function _after()
 	{
 		e107::getDb()->delete('featurebox', "fb_title LIKE '".self::PREFIX."%'");

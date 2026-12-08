@@ -23,7 +23,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 	 * - force (boolean): force category model load , default false
 	 * - ids (string): comma separated id list - load specific featurebox items, default empty 
 	 * 
-	 * @param string $parm parameters
+	 * @param array|string|null $parm parameters
 	 * @param string $mod category template
 	 * @example {FEATUREBOX|tabs=cols=2}
 	 */
@@ -53,10 +53,7 @@ class featurebox_shortcodes// must match the plugin's folder name. ie. [PLUGIN_F
 			$ctemplate = $mod;
 		}
 
-		if(is_string($parm))
-		{
-			parse_str($parm, $parm);
-		}
+		$parm = eHelper::scParams($parm);
 		
 		$category = $this->getCategoryModel($ctemplate, (vartrue($parm['force']) ? true : false));
 		$defopt = array(
