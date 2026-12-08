@@ -58,8 +58,8 @@ class pm_admin_configTest extends pm_limit_fixture
 	 */
 	private function update(array $post)
 	{
-		return $this->renderPage('e107_plugins/pm/admin_config.php', 'mode=main&action=limits',
-			self::posting(array('updatelimits' => 'no-value') + $post), array('e_ADMIN_AREA' => true));
+		return $this->openAdminPage('e107_plugins/pm/admin_config.php', 'mode=main&action=limits', '0',
+			$this->installed().self::posting(array('updatelimits' => 'no-value') + $post));
 	}
 
 	/**

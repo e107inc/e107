@@ -18,11 +18,6 @@ class cronScheduleSaveTest extends \Codeception\Test\Unit
 
 	const STORED = '* * * * *';
 
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
-
 	public function testAScheduleChosenFromTheListsIsSaved()
 	{
 		self::assertSame('0,30 0,6,12,18 1,15 * 1,5', $this->scheduleAfterSaving(array(
@@ -67,8 +62,6 @@ class cronScheduleSaveTest extends \Codeception\Test\Unit
 
 		try
 		{
-			putenv('QUERY_STRING=mode=main&action=edit&id='.$id);
-
 			$post = array(
 				'cron_active'           => '0',
 				'tab'                   => $tab,
@@ -76,12 +69,7 @@ class cronScheduleSaveTest extends \Codeception\Test\Unit
 				'__after_submit_action' => 'edit',
 			);
 
-			$seed = "\$_GET = array('mode' => 'main', 'action' => 'edit', 'id' => ".$id."); ";
-			$seed .= "e107::getUser()->setData(e107::user(1)); ";
-			$seed .= "\$_POST = ".var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ";
-
-			$page = $this->renderInBootedCli('e107_admin/cron.php', $seed, self::buffered());
-			self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
+			$this->openAdminPage('e107_admin/cron.php', 'mode=main&action=edit&id='.$id, '0', "\$_POST = ".var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ");
 
 			$stored = $db->retrieve('cron', 'cron_tab', 'cron_id = '.$id);
 		}

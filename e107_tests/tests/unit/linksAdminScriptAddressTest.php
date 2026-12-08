@@ -39,7 +39,6 @@ class linksAdminScriptAddressTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
 		putenv('HTTP_X_REQUESTED_WITH');
 
 		e107::getDb()->delete('links', "link_name LIKE '".self::NAME."%'");
@@ -341,21 +340,14 @@ class linksAdminScriptAddressTest extends \Codeception\Test\Unit
 	 */
 	private function runPage($query, $role, $post, $token = false)
 	{
-		putenv('QUERY_STRING='.$query);
-
-		$php = "register_shutdown_function(function() { while(ob_get_level() > 0) { @ob_end_flush(); } echo \"\\nHTTP-STATUS:\".(http_response_code() ?: 200); }); ";
+		$php = "register_shutdown_function(function() { echo \"\\nHTTP-STATUS:\".(http_response_code() ?: 200); }); ";
 		$php .= "\$GLOBALS['_E107']['phpunit'] = true; ";
 		$php .= 'foreach('.var_export($this->prefs($role), true).' as $key => $value) { e107::getConfig()->set($key, $value); } ';
 		$php .= "e107::setRegistry('core/e107/singleton/e_parse', new e_parse()); ";
 		$php .= '$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ";
 		$php .= $token ? "\$_POST['token'] = password_hash(session_id(), PASSWORD_DEFAULT); " : '';
-		$php .= "require '".addslashes(APP_PATH)."/e107_admin/links.php'; ";
 
-		list($output, $status) = $this->runInBootedCli($php, '-d output_buffering=1');
-		$page = implode("\n", $output);
-
-		self::assertSame(0, $status, "the page died:\n".$page);
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
+		$page = $this->openAdminPage('e107_admin/links.php', $query, '0', $php);
 		self::assertSame(1, preg_match('/\nHTTP-STATUS:(\d+)$/', $page, $match), "the page did not finish:\n".$page);
 
 		return array((string) substr($page, 0, -strlen($match[0])), (int) $match[1]);

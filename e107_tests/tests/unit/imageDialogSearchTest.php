@@ -129,15 +129,14 @@ class imageDialogSearchTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $perms the administrator's permissions
-	 * @param array $get the query string the child is opened with, as e_QUERY and as $_GET
+	 * @param array $get the query string the child is opened with
 	 * @return array the page, and whether a dispatcher was built and the response status
 	 */
 	private function search($perms, array $get)
 	{
-		$seed = "\$_GET = ".var_export($get, true)."; ";
-		$seed .= "register_shutdown_function(function() { echo PHP_EOL, '".self::TAG."', json_encode(array('dispatched' => is_object(e107::getRegistry('admin/ui/dispatcher')), 'status' => http_response_code())); }); ";
+		$seed = "register_shutdown_function(function() { echo PHP_EOL, '".self::TAG."', json_encode(array('dispatched' => is_object(e107::getRegistry('admin/ui/dispatcher')), 'status' => http_response_code())); }); ";
 
-		$page = $this->renderInBootedCli('e107_admin/image.php', $seed, self::buffered(), array('ADMINPERMS' => $perms, 'e_QUERY' => http_build_query($get)));
+		$page = $this->openAdminPage('e107_admin/image.php', http_build_query($get), $perms, $seed);
 
 		self::assertSame(1, preg_match('/'.preg_quote(self::TAG, '/').'(.*)$/', $page, $match), "the child did not finish:\n".$page);
 

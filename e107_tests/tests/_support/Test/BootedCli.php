@@ -30,14 +30,6 @@ trait BootedCli
 	}
 
 	/**
-	 * @return string PHP for a child's seed that makes the main administrator, user 1, the current user
-	 */
-	protected static function asMainAdmin()
-	{
-		return "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
-	}
-
-	/**
 	 * Runs $php in a subprocess that has booted class2.php in CLI mode; the child serves {@see Addresses::SERVER} and visits as {@see Addresses::nextVisitor()}, keeping an address its caller put in the environment.
 	 *
 	 * @param string $php
@@ -101,14 +93,6 @@ trait BootedCli
 	}
 
 	/**
-	 * @return array the constants an admin page takes from the admin theme, which a CLI child never loads; pass as $constants to {@see BootedCli::renderInBootedCli()}
-	 */
-	protected static function adminTheme()
-	{
-		return array('SEP' => ' &raquo; ');
-	}
-
-	/**
 	 * Runs $php in a booted CLI child and returns everything it wrote, failing unless the child booted and exited with status 0; output still buffered is written on shutdown.
 	 *
 	 * @param string $php
@@ -153,7 +137,7 @@ trait BootedCli
 	 * @param string $query the query string
 	 * @param string $perms user_perms, e.g. '4.3.'
 	 * @param string $seed PHP setting up request data before the script is loaded
-	 * @param array $constants name => value, defined before the child boots
+	 * @param array $constants name => value, defined before the child boots; 'e_ADMIN_AREA' => false opens a page outside the admin area
 	 * @return string the page
 	 */
 	protected function openAdminPage($script, $query, $perms = '0', $seed = '', array $constants = array())

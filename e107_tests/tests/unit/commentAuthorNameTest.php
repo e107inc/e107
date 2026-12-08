@@ -19,11 +19,6 @@ class commentAuthorNameTest extends \Codeception\Test\Unit
 
 	const PLAIN = 'Tom&#039;s &amp; co';
 
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
-
 	public function testTheAuthorNameIsPrintedAsText()
 	{
 		require_once(e_CORE.'shortcodes/batch/comment_shortcodes.php');
@@ -54,9 +49,7 @@ class commentAuthorNameTest extends \Codeception\Test\Unit
 			self::assertNotSame('', $menu, 'the comments menu data does not hold the comment');
 			self::assertSame(array(), $this->handlerAttributes($menu), 'the comments menu data holds the name as markup: '.$menu);
 
-			putenv('QUERY_STRING=mode=main&action=list');
-			$seed = "\$_GET = array('mode' => 'main', 'action' => 'list'); e107::getUser()->setData(e107::user(1)); ";
-			$page = $this->renderInBootedCli('e107_admin/comment.php', $seed, self::buffered());
+			$page = $this->openAdminPage('e107_admin/comment.php', 'mode=main&action=list');
 			self::assertSame(1, preg_match('#<table[^>]*adminlist.*?</table>#s', $page, $list), "the page drew no list:\n".$page);
 			self::assertStringContainsString('cmtauthor', $list[0], "the list does not show the comment:\n".$list[0]);
 			self::assertSame(array(), $this->handlerAttributes($list[0]), 'the comments list printed the name as markup: '.$list[0]);

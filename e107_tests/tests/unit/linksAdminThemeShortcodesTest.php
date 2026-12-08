@@ -106,6 +106,6 @@ class linksAdminThemeShortcodesTest extends \Codeception\Test\Unit
 	{
 		$seed = 'e107::getConfig()->set('."'sitetheme', ".var_export($this->theme, true).'); ';
 
-		return $this->renderInBootedCli('e107_admin/links.php', $seed, self::buffered(), array('e_ADMIN_AREA' => true, 'e_QUERY' => $query));
+		return $this->openAdminPage('e107_admin/links.php', $query, '0', $seed);
 	}
 }

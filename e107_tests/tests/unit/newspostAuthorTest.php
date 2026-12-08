@@ -40,8 +40,6 @@ class newspostAuthorTest extends \Codeception\Test\Unit
 		{
 			e107::getDb()->delete('submitnews', 'submitnews_id = '.$this->submittedId);
 		}
-
-		putenv('QUERY_STRING');
 	}
 
 	public function testTheListsAuthorColumnPrintsAStoredNameAsText()
@@ -73,10 +71,8 @@ class newspostAuthorTest extends \Codeception\Test\Unit
 		));
 		self::assertNotEmpty($this->submittedId, 'Could not plant a submitted news item.');
 
-		putenv('QUERY_STRING=mode=sub&action=list');
-		$page = $this->renderInBootedCli('e107_admin/newspost.php', self::asMainAdmin(), self::buffered());
+		$page = $this->openAdminPage('e107_admin/newspost.php', 'mode=sub&action=list');
 
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
 		self::assertStringNotContainsString('<name-x>', $page);
 		self::assertSame(1, preg_match('#<td[^>]*>\s*'.preg_quote(self::storedNameAsText(), '#').'\s*</td>#', $page), "The name does not print as text in its column:\n".$page);
 	}
@@ -101,7 +97,7 @@ class newspostAuthorTest extends \Codeception\Test\Unit
 	public function testTheFormOfAnAdministratorWhoMayNotChangeTheAuthorPrintsAStoredNameAsText()
 	{
 		$php = "e107::getConfig()->set('news_editauthor', ".e_UC_MAINADMIN."); \$GLOBALS['_E107']['phpunit'] = true; ";
-		$page = $this->page('action=edit&id='.$this->newsId, $php, array('ADMINPERMS' => 'H', 'USERCLASS_LIST' => '253,254,0'));
+		$page = $this->page('action=edit&id='.$this->newsId, $php, 'H', array('USERCLASS_LIST' => '253,254,0'));
 
 		self::assertStringNotContainsString('<name-x>', $page);
 		self::assertStringContainsString("value='".$this->authorId.'#'.self::storedNameAsText()."'", $page);
@@ -109,21 +105,16 @@ class newspostAuthorTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Renders a page of the news admin as the main admin, or as another administrator when $as says so.
+	 * Renders a page of the news admin as the main admin, or as another administrator when $perms says so.
 	 *
 	 * @param string $query the page's query string less its mode
 	 * @param string $php   more for the child to run before the page
-	 * @param array  $as    the administrator's permissions and classes, as ADMINPERMS and USERCLASS_LIST, where they are not the main admin's
+	 * @param string $perms the administrator's user_perms
+	 * @param array  $constants name => value, e.g. the administrator's USERCLASS_LIST where it is not the main admin's
 	 * @return string everything the page wrote
 	 */
-	private function page($query, $php, array $as = array())
+	private function page($query, $php, $perms = '0', array $constants = array())
 	{
-		putenv('QUERY_STRING=mode=main&'.$query);
-
-		$page = $this->renderInBootedCli('e107_admin/newspost.php', self::asMainAdmin().$php, self::buffered(), $as);
-
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage('e107_admin/newspost.php', 'mode=main&'.$query, $perms, $php, $constants);
 	}
 }

@@ -19,11 +19,6 @@ class cronRunMessageTest extends \Codeception\Test\Unit
 
 	const PLAIN = 'Tom&#039;s task &amp; more';
 
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
-
 	public function testTheRunMessageShowsTheStoredNameAsText()
 	{
 		$message = $this->runMessage(self::STORED);
@@ -53,13 +48,7 @@ class cronRunMessageTest extends \Codeception\Test\Unit
 
 		try
 		{
-			putenv('QUERY_STRING=mode=main&action=list');
-
-			$seed = "\$_GET = array('mode' => 'main', 'action' => 'list'); ";
-			$seed .= "e107::getUser()->setData(e107::user(1)); ";
-			$seed .= "\$_POST = array('cron_execute' => array(".$id." => 1), 'e-token' => defset('e_TOKEN')); ";
-
-			$page = $this->renderInBootedCli('e107_admin/cron.php', $seed, self::buffered());
+			$page = $this->openAdminPage('e107_admin/cron.php', 'mode=main&action=list', '0', "\$_POST = array('cron_execute' => array(".$id." => 1), 'e-token' => defset('e_TOKEN')); ");
 		}
 		finally
 		{

@@ -15,9 +15,6 @@ class comment_menuTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 
-	/** Marker proving the subprocess got past booting e107. */
-	const BOOTED = 'E107-BOOTED';
-
 	/** Precedes the JSON the subprocess reports once the configuration screen has finished. */
 	const RESULT = 'E107-RESULT:';
 
@@ -127,23 +124,17 @@ class comment_menuTest extends \Codeception\Test\Unit
 	 */
 	private function saveCaption($stored, $posted)
 	{
-		$php = "fwrite(STDERR, '".self::BOOTED."'); ";
-		$php .= "\$screen = realpath('".addslashes(APP_PATH.'/e107_plugins/comment_menu/config.php')."'); ";
+		$php = "\$screen = realpath('".addslashes(APP_PATH.'/e107_plugins/comment_menu/config.php')."'); ";
 		$php .= "\$errors = array(); ";
 		$php .= "set_error_handler(function(\$type, \$message, \$file, \$line) use (\$screen, &\$errors) { if(\$file === \$screen) { \$errors[] = \$message.' on line '.\$line; } return true; }); ";
 		$php .= "register_shutdown_function(function() use (&\$errors) { \$menu = e107::getConfig('menu'); fwrite(STDERR, '".self::RESULT."'.json_encode(array('language' => e_LANGUAGE, 'caption' => \$menu->get('comment_caption'), 'title' => \$menu->get('comment_title'), 'errors' => \$errors)).PHP_EOL); }); ";
 		$php .= "e107::getConfig('menu')->set('comment_caption', ".var_export($stored, true)."); ";
 		$php .= "e107::getConfig('menu')->addValidationError('forced by comment_menuTest'); ";
 		$php .= "\$_POST = array('comment_caption' => array(e_LANGUAGE => ".var_export($posted, true)."), 'comment_display' => '10', 'comment_characters' => '50', 'comment_postfix' => '...', 'update_menu' => 1); ";
-		$php .= "require_once(\$screen); ";
 
-		list($output) = $this->runInBootedCli($php);
-		$lines = implode("\n", $output);
+		$lines = $this->openAdminPage('e107_plugins/comment_menu/config.php', '', '0', $php);
 
-		$this->assertStringContainsString(self::BOOTED, $lines,
-			"The subprocess did not get as far as booting e107, so nothing below can be trusted.\n".$lines);
-
-		foreach($output as $line)
+		foreach(explode("\n", $lines) as $line)
 		{
 			$parts = explode(self::RESULT, $line, 2);
 			if(count($parts) === 2)

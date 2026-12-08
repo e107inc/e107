@@ -70,7 +70,6 @@ class uploadAdminTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
 		putenv('HTTP_X_REQUESTED_WITH');
 
 		$db = e107::getDb();
@@ -419,19 +418,7 @@ class uploadAdminTest extends \Codeception\Test\Unit
 	 */
 	private function runPage($query, $seed)
 	{
-		putenv('QUERY_STRING='.$query);
-
-		$php = "register_shutdown_function(function() { while(ob_get_level() > 0) { @ob_end_flush(); } }); ";
-		$php .= $seed;
-		$php .= "require '".addslashes(APP_PATH)."/e107_admin/upload.php'; ";
-
-		list($output, $status) = $this->runInBootedCli($php);
-		$page = implode("\n", $output);
-
-		self::assertSame(0, $status, "the page died:\n".$page);
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage('e107_admin/upload.php', $query, '0', $seed);
 	}
 
 	/**

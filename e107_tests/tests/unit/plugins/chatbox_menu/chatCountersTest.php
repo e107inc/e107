@@ -61,9 +61,9 @@ class chatCountersTest extends \Codeception\Test\Unit
 
 	public function testAModeratorDeletingPostsTakesOneOffEachPosterAndStopsAtZeroWithoutAnError()
 	{
-		$seed = "e107::getUser()->setData(e107::user(USERID)); \$_POST = ".var_export(array('moderate' => 1, 'delete' => array_fill_keys($this->posts, 1)), true)."; ";
+		$seed = "\$_POST = ".var_export(array('moderate' => 1, 'delete' => array_fill_keys($this->posts, 1)), true)."; ";
 
-		$page = $this->renderInBootedCli('e107_plugins/chatbox_menu/chat.php', $seed.$this->recordStatements());
+		$page = $this->openAdminPage('e107_plugins/chatbox_menu/chat.php', '', '0', $seed.$this->recordStatements(), array('e_ADMIN_AREA' => false));
 
 		self::assertNoRowLeft('chatbox', 'cb_id', $this->posts, $page);
 		$this->assertNoRefusalNaming($page, 'user_chats');
