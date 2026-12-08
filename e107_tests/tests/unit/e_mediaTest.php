@@ -11,6 +11,7 @@
 
 	class e_mediaTest extends \Codeception\Test\Unit
 	{
+		use \Test\Images;
 
 		/** @var string a name of a type that may not be uploaded, which the rename tests ask for */
 		const REFUSED = 'media-rename-test.svg';
@@ -271,6 +272,70 @@
 				}
 
 				self::removeFiles($paths);
+			}
+		}
+
+		public function testImportIconsLeavesOutAnImageWhoseNameEndsInASizeItIsNot()
+		{
+			$listed = $this->iconsListedAfterImport(array(
+				'demo016.png' => $this->image('png', 200, 100),
+				'real_16.png' => $this->image('png', 16, 16),
+				'tall_32.png' => $this->image('png', 32, 33),
+			));
+
+			$this->assertSame(array('real_16.png', 'tall_32.png'), $listed);
+		}
+
+		public function testRemovePathRemovesTheSvgIconsUnderItsPath()
+		{
+			$listed = $this->iconsListedAfterImport(array(
+				'mark.svg'    => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>',
+				'real_16.png' => $this->image('png', 16, 16),
+			), 'icon');
+
+			$this->assertSame(array(), $listed);
+		}
+
+		/**
+		 * @param string[] $files contents by name, staged in a folder under e_IMPORT that this removes again with every row imported from it
+		 * @param string|null $removed what {@see e_media::removePath()} is asked to remove from the folder after the import, if anything
+		 * @return string[] the names {@see e_media::listIcons()} then lists in the folder, sorted
+		 */
+		private function iconsListedAfterImport(array $files, $removed = null)
+		{
+			$folder = e_IMPORT.'media-icon-test';
+
+			if(!is_dir($folder))
+			{
+				mkdir($folder);
+			}
+
+			foreach($files as $name => $content)
+			{
+				file_put_contents($folder.'/'.$name, $content);
+			}
+
+			try
+			{
+				$this->md->importIcons($folder);
+
+				if($removed !== null)
+				{
+					$this->md->removePath($folder, $removed);
+				}
+
+				$names = array_map('basename', $this->md->listIcons($folder));
+				sort($names);
+
+				return $names;
+			}
+			finally
+			{
+				$sql = e107::getDb();
+				$sql->delete('core_media', "media_url LIKE '".$sql->escape(e107::getParser()->createConstants($folder, 'rel'))."%'");
+
+				self::removeFiles(glob($folder.'/*'));
+				rmdir($folder);
 			}
 		}
 
