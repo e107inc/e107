@@ -271,7 +271,7 @@ class e_db_pdoTest extends e_db_abstractTest
 
 		$this->assertStringNotContainsString("DROP TABLE IF EXISTS `e107_user`;", $tmp);
 		$this->assertStringContainsString("CREATE TABLE `e107_user` (", $tmp);
-		$this->assertStringContainsString("INSERT INTO `e107_user` VALUES (1", $tmp);
+		$this->assertMatchesRegularExpression('/INSERT INTO `e107_user` VALUES (?:.*?\),)?\(1,/', $tmp, 'the dump holds no row for user 1');
 		$this->assertStringContainsString("CREATE TABLE `e107_core_media_cat`", $tmp);
 
 		$result = $this->db->backup('*', null, $opts);
