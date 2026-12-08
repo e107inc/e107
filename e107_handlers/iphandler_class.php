@@ -66,6 +66,7 @@ use e107\Ip\Range;
 use e107\Ip\RangeFile;
 use e107\Ip\RangeLookup;
 use e107\Ip\RangeSet;
+use e107\System\ExecutionLimit;
 
 class eIPHandler
 {
@@ -1695,7 +1696,7 @@ class banlistManager
 			$enclosure = ($quote === '') ? "\0" : $quote;
 			$line = 0;
 
-			@set_time_limit(0);
+			ExecutionLimit::remove();
 
 			while(($fields = fgetcsv($fh, 0, $separator, $enclosure, '\\')) !== false)
 			{

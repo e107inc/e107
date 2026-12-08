@@ -25,9 +25,31 @@ final class ExecutionLimit
 	{
 		$limit = (int) ini_get('max_execution_time');
 
-		if($limit > 0 && function_exists('set_time_limit'))
+		if($limit > 0)
 		{
-			@set_time_limit(max($limit, (int) $seconds));
+			self::restartAt(max($limit, (int) $seconds));
+		}
+	}
+
+	/**
+	 * Lifts the limit for the rest of the request; does nothing where the host disabled set_time_limit().
+	 *
+	 * @return void
+	 */
+	public static function remove()
+	{
+		self::restartAt(0);
+	}
+
+	/**
+	 * @param int $seconds 0 for none
+	 * @return void
+	 */
+	private static function restartAt($seconds)
+	{
+		if(function_exists('set_time_limit'))
+		{
+			@set_time_limit($seconds);
 		}
 	}
 }
