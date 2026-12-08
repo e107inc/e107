@@ -1107,17 +1107,7 @@ class users_admin_ui extends e_admin_ui
 
 			if ((int) e107::pref('core', 'user_reg_veri') == 2)
 			{
-				$message = USRLAN_114." ".$row['user_name'].",\n\n".USRLAN_122." ".SITENAME.".\n\n".USRLAN_123."\n\n";
-				$message .= str_replace("{SITEURL}", SITEURL, USRLAN_139);
-				
-				$options = array(
-					'mail_subject' => USRLAN_113.' '.SITENAME,
-					'mail_body' => nl2br($message),
-				);
-
-			//	$options['debug'] = 1;
-
-				if($sysuser->email('email', $options) === true)
+				if($sysuser->email('activated', array('mail_subject' => USRLAN_113.' '.SITENAME)) === true)
 				{
 					$mes->addSuccess(USRLAN_224." ".$sysuser->getName().' ('.$sysuser->getValue('email').')');
 				}
