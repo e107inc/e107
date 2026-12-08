@@ -429,7 +429,7 @@ class users_admin_ui extends e_admin_ui
 		{
 			$type = isset($types[$field]) ? $types[$field] : $default;
 
-			$bound = self::pdoBoundValue($type, $value);
+			$bound = array('value' => e107::getDb()->applyFieldType($type, $value));
 			$bound['type'] = self::pdoBoundType($type, $bound['value']);
 
 			$out[$field] = $bound;
@@ -439,54 +439,12 @@ class users_admin_ui extends e_admin_ui
 	}
 
 	/**
-	 * Coerce one value exactly as the legacy bound CRUD path did (mirrors
-	 * ConnectionTrait::_getPDOValue): the value transform depends on the
-	 * field type, and a '_NULL_' value collapses to a real NULL regardless of
-	 * type. Returns array('value' => mixed) so callers can pair it with
-	 * {@see users_admin_ui::pdoBoundType()}.
-	 *
-	 * @param string $type field type (int, todb, escape, null, array, float...).
-	 * @param mixed $value raw value.
-	 * @return array array('value' => mixed)
-	 */
-	private static function pdoBoundValue($type, $value)
-	{
-		if(is_string($value) && $value === '_NULL_')
-		{
-			$type = 'null';
-		}
-
-		switch($type)
-		{
-			case 'int':
-			case 'integer':
-				return array('value' => (int) $value);
-
-			case 'float':
-				return array('value' => e107::getParser()->toNumber($value));
-
-			case 'null':
-				$nv = (is_string($value) && ($value !== '_NULL_') && ($value !== '')) ? $value : null;
-				return array('value' => $nv);
-
-			case 'array':
-				return array('value' => is_array($value) ? e107::serialize($value) : $value);
-
-			case 'todb':
-				return array('value' => ($value == '') ? '' : e107::getParser()->toDB($value));
-
-			default:
-				return array('value' => $value);
-		}
-	}
-
-	/**
 	 * Bind-parameter type for a field, mirroring
 	 * ConnectionTrait::_getPDOType (the original field type drives the bind
 	 * type; a 'null' type emits PARAM_NULL only when the coerced value is null).
 	 *
 	 * @param string $type original field type.
-	 * @param mixed $value coerced value from {@see users_admin_ui::pdoBoundValue()}.
+	 * @param mixed $value coerced value from {@see \e107\Database\ConnectionInterface::applyFieldType()}.
 	 * @return int e_db::PARAM_*
 	 */
 	private static function pdoBoundType($type, $value)

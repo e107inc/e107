@@ -57,7 +57,7 @@ class AdminLoginDestinationCest
 		// The guest is bounced to the login form, but the embedded request is not
 		// remembered: the signed destination cookie is never written.
 		$I->seeElement('input', array('name' => 'authname'));
-		$I->dontSeeCookie('e107_logindest');
+		$I->dontSeeSiteCookie('e107_logindest');
 
 		// After logging in we land on the dashboard, never back inside the iframe URL.
 		$I->fillField('authname', \Helper\AdminLogin::ADMIN_USER);
@@ -83,6 +83,6 @@ class AdminLoginDestinationCest
 		// redirect-to-login gate, but the ?configure= marker must block capture.
 		$I->amOnPage('/e107_admin/menus.php?configure=3_column');
 		$I->seeElement('input', array('name' => 'authname'));
-		$I->dontSeeCookie('e107_logindest');
+		$I->dontSeeSiteCookie('e107_logindest');
 	}
 }

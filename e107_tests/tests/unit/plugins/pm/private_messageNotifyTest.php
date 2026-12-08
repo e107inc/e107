@@ -9,7 +9,7 @@
  */
 
 /**
- * What the emails of {@see private_message} say, and what {@see private_message::pm_send_notify()} reports about the one it sends, which the plugin's Test button shows the administrator.
+ * What the emails of {@see private_message} say, what {@see private_message::pm_send_notify()} reports about the one it sends (which the plugin's Test button shows the administrator), and what sending one leaves of the request's time limit.
  */
 class private_messageNotifyTest extends \Test\Unit
 {
@@ -97,6 +97,44 @@ class private_messageNotifyTest extends \Test\Unit
 	public function testAQueuedMessagesNotificationCarriesTheSubjectTheQueueStores()
 	{
 		self::assertStringContainsString(self::QUOTES_AS_TEXT, $this->htmlPartOf($this->noticeOfAMessageWith(self::QUOTES_AS_TEXT, true)));
+	}
+
+	/**
+	 * @return array[] the execution time limit in force before a send, whether the send comes from the queue, and the limit in force after it
+	 */
+	public function timeLimitsAroundASend()
+	{
+		return array(
+			'none, to one member'         => array(0, false, 0),
+			'none, from the queue'        => array(0, true, 0),
+			'ten seconds, to one member'  => array(10, false, 20),
+			'ten seconds, from the queue' => array(10, true, 30),
+			'ten minutes, to one member'  => array(600, false, 600),
+			'ten minutes, from the queue' => array(600, true, 600),
+		);
+	}
+
+	/**
+	 * @dataProvider timeLimitsAroundASend
+	 * @param int $before
+	 * @param bool $queued
+	 * @param int $after
+	 */
+	public function testANewMessageOnlyEverLengthensATimeLimitInForce($before, $queued, $after)
+	{
+		$found = (int) ini_get('max_execution_time');
+		set_time_limit($before);
+
+		try
+		{
+			$this->noticeOfAMessageWith('e107tests time limit', $queued);
+
+			self::assertSame((string) $after, ini_get('max_execution_time'));
+		}
+		finally
+		{
+			set_time_limit($found);
+		}
 	}
 
 	public function testAReadReceiptPrintsTheReadersStoredNameAsText()

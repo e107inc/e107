@@ -43,7 +43,7 @@ class cronRunMessageTest extends \Test\Unit
 			'cron_name'        => $name,
 			'cron_category'    => 'log',
 			'cron_description' => 'cronRunMessageTest',
-			'cron_function'    => '_system::procBanRetrigger',
+			'cron_function'    => '_system::myfunction',
 			'cron_tab'         => '* * * * *',
 			'cron_lastrun'     => 0,
 			'cron_active'      => 0,
