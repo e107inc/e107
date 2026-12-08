@@ -12,6 +12,8 @@
  */
 class nextprev_shortcodeTest extends \Codeception\Test\Unit
 {
+	use \Test\CorePrefs;
+
 	public function testAPageTitleDoesNotPrintAConstantThatIsNotALanguageTerm()
 	{
 		self::assertNotSame('', e_ROOT);
@@ -126,9 +128,7 @@ class nextprev_shortcodeTest extends \Codeception\Test\Unit
 
 	public function testAnOldStyleLegacyLinkAddressCannotAddMarkup()
 	{
-		$config = e107::getConfig();
-		$before = $config->get('old_np');
-		$config->set('old_np', 1);
+		$restore = $this->withCorePrefs(array('old_np' => 1));
 
 		try
 		{
@@ -136,10 +136,27 @@ class nextprev_shortcodeTest extends \Codeception\Test\Unit
 		}
 		finally
 		{
-			$config->set('old_np', $before);
+			$restore();
 		}
 
 		self::assertStringNotContainsString("' autofocus", $html, 'An old-style link address escaped its attribute: '.$html);
+	}
+
+	public function testTheLegacyPagerClosesItsWrapper()
+	{
+		$restore = $this->withCorePrefs(array('old_np' => 0));
+
+		try
+		{
+			$html = e107::getParser()->parseTemplate('{NEXTPREV=30,10,0,page.php?from=[FROM]}', true);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertStringContainsString("<span class='form-group form-inline'>", $html, 'The legacy pager did not render its wrapper: '.$html);
+		self::assertSame(substr_count($html, '<span'), substr_count($html, '</span>'), 'The legacy pager left a span open: '.$html);
 	}
 
 	/**
