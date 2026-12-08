@@ -9,6 +9,7 @@
 
 	class xmlClassTest extends \Test\Unit
 	{
+		use \Test\AdminLogRows;
 
 		const RAW_XML = '<?xml version="1.0" encoding="UTF-8"?>
 				<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
@@ -394,20 +395,14 @@
 		public function testE107ImportClearsTheRouterCacheBeforeATableRowCanThrow()
 		{
 			$pref = 'e107_tests_import_router_cache';
-			$file = tempnam(sys_get_temp_dir(), 'xml');
-			file_put_contents($file, '<?xml version="1.0" encoding="utf-8"?>
-<e107Export version="2.0" timestamp="0">
-	<prefs>
-		<core name="'.$pref.'">1</core>
-	</prefs>
+			$file = $this->exportSettingCorePref($pref, '
 	<database>
 		<dbTable name="not-a-table">
 			<item>
 				<field name="id">1</field>
 			</item>
 		</dbTable>
-	</database>
-</e107Export>');
+	</database>');
 
 			e107::getUrl()->router()->buildGlobalConfig();
 			$this->assertTrue(is_readable(e_CACHE_URL.'config.php'));
@@ -424,11 +419,65 @@
 			}
 			finally
 			{
-				unlink($file);
-				e107::getConfig()->remove($pref)->save(false, true, false);
+				$this->removeExportAndCorePref($file, $pref);
 			}
 
 			$this->assertNotNull($thrown);
 			$this->assertFalse(is_readable(e_CACHE_URL.'config.php'));
+		}
+
+		/** An import that writes no admin log rows leaves the preference saves after it logged as before. */
+		public function testE107ImportWithoutLogsLeavesLaterPreferenceSavesLogged()
+		{
+			$pref = 'e107_tests_import_without_logs';
+			$file = $this->exportSettingCorePref($pref);
+
+			try
+			{
+				$importLogged = $this->writesAnAdminLogRow(function () use ($file)
+				{
+					(new xmlClass())->e107Import($file, 'replace', true);
+				});
+
+				$saveLogged = $this->writesAnAdminLogRow(function () use ($pref)
+				{
+					e107::getConfig()->set($pref, 2)->save(false, true, false);
+				});
+			}
+			finally
+			{
+				$this->removeExportAndCorePref($file, $pref);
+			}
+
+			$this->assertFalse($importLogged, 'An import without logs wrote an admin log row.');
+			$this->assertTrue($saveLogged, 'A core preference save after an import without logs wrote no admin log row.');
+		}
+
+		/**
+		 * @param string $pref
+		 * @param string $afterPrefs XML placed inside the export after its preferences
+		 * @return string the path of an export file that sets core preference $pref to 1
+		 */
+		private function exportSettingCorePref($pref, $afterPrefs = '')
+		{
+			$file = tempnam(sys_get_temp_dir(), 'xml');
+			file_put_contents($file, '<?xml version="1.0" encoding="utf-8"?>
+<e107Export version="2.0" timestamp="0">
+	<prefs>
+		<core name="'.$pref.'">1</core>
+	</prefs>'.$afterPrefs.'
+</e107Export>');
+
+			return $file;
+		}
+
+		/**
+		 * @param string $file from {@see xmlClassTest::exportSettingCorePref()}
+		 * @param string $pref
+		 */
+		private function removeExportAndCorePref($file, $pref)
+		{
+			unlink($file);
+			e107::getConfig()->remove($pref)->save(false, true, false);
 		}
 	}
