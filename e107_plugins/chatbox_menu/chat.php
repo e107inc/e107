@@ -213,7 +213,8 @@ if (CB_MOD) {
 
 }
 
-$parms = "{$chat_total},30,{$from}," . e_REQUEST_SELF . '?cbfrom=[FROM]';
+$pagerSelf = strtr(e_REQUEST_SELF, array(',' => '%2C', '=' => '%3D', '{' => '%7B', '}' => '%7D'));
+$parms = "{$chat_total},30,{$from}," . $pagerSelf . '?cbfrom=[FROM]';
 
 $text .= "<div class='nextprev'>" . $tp->parseTemplate("{NEXTPREV={$parms}}") . '</div>';
 
