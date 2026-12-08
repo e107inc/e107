@@ -436,20 +436,6 @@ class mediaAdminImportTest extends \Test\Unit
 	}
 
 	/**
-	 * @param string $format png or jpeg
-	 * @return string an image in that format, two pixels wide and one high
-	 */
-	private function image($format)
-	{
-		$image = imagecreatetruecolor(2, 1);
-
-		ob_start();
-		call_user_func('image'.$format, $image);
-
-		return ob_get_clean();
-	}
-
-	/**
 	 * @param string $name the name of a file
 	 * @return string its path in a folder this test makes outside the site, both removed again after the test
 	 */

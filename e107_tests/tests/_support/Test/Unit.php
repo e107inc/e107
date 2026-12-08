@@ -26,6 +26,7 @@ namespace Test;
 class Unit extends \Codeception\Test\Unit
 {
 	use \Helper\PhpUnitCompat;
+	use \Test\Images;
 	use \Test\ProcessorTime;
 
 	/** TEST-NET-2 (RFC 5737): the range the suite's subprocesses present themselves from. */
