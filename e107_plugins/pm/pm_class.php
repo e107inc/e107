@@ -10,7 +10,7 @@
  *
  */
 
-
+use e107\System\ExecutionLimit;
 
 if (!defined('e107_INIT')) { exit; }
 
@@ -566,7 +566,7 @@ class private_message
 			}
 			foreach($tolist as $u)
 			{
-				$this->extendTimeLimit(30);
+				ExecutionLimit::extend(30);
 				$info['pm_to'] = intval($u['user_id']);		// Sending to a single user now
 
 				if($pmid = $sql->insert('private_msg', $info))
@@ -621,7 +621,7 @@ class private_message
 
 				if(check_class($this->pmPrefs['notify_class'], null, $vars['to_info']['user_id']))
 				{
-					$this->extendTimeLimit(20);
+					ExecutionLimit::extend(20);
 					$vars['pm_sent'] = $timestamp;
 					$this->pm_send_notify($vars['to_info']['user_id'], $vars, $pmid, count($a_list));
 				}
@@ -629,22 +629,6 @@ class private_message
 			}
 		}
 		return $ret;
-	}
-
-	/**
-	 * Restarts the execution time limit at $seconds or the limit in force, whichever is longer, and creates none where none is in force.
-	 *
-	 * @param int $seconds
-	 * @return void
-	 */
-	private function extendTimeLimit($seconds)
-	{
-		$limit = (int) ini_get('max_execution_time');
-
-		if($limit > 0)
-		{
-			@set_time_limit(max($limit, $seconds));
-		}
 	}
 
 

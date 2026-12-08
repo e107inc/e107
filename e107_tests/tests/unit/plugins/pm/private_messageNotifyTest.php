@@ -13,6 +13,7 @@
  */
 class private_messageNotifyTest extends \Codeception\Test\Unit
 {
+	use \Test\ExecutionTime;
 	use \Test\MemberRows;
 	use \Test\PostClasses;
 
@@ -123,19 +124,10 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 	 */
 	public function testANewMessageOnlyEverLengthensATimeLimitInForce($before, $queued, $after)
 	{
-		$found = (int) ini_get('max_execution_time');
-		set_time_limit($before);
-
-		try
+		self::assertSame((string) $after, self::executionLimitAfter($before, function () use ($queued)
 		{
 			$this->noticeOfAMessageWith('e107tests time limit', $queued);
-
-			self::assertSame((string) $after, ini_get('max_execution_time'));
-		}
-		finally
-		{
-			set_time_limit($found);
-		}
+		}));
 	}
 
 	public function testAReadReceiptPrintsTheReadersStoredNameAsText()
