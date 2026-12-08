@@ -8,13 +8,8 @@
  *
  */
 
-use e107\Reflection\ReflectionMethod;
-
 /**
- * Covers e107::encodeRequestUrl(), the private helper that e107::set_urls()
- * runs over the request URI and URL before they become e_REQUEST_URL,
- * e_REQUEST_SELF, e_REQUEST_URI, e_REQUEST_HTTP and (on single-entry sites)
- * e_SELF.
+ * Covers {@see e107::encodeRequestUrl()}, which {@see e107::set_urls()} runs over the request address before it becomes the e_REQUEST_* constants and e_SELF, and {@see eRequest::setLegacyQstring()} over a route's query string before it becomes e_QUERY.
  *
  * Those constants are pasted into shortcode parameter lists such as
  * {NEXTPREV=...}, so an unencoded brace or angle bracket in the request path
@@ -22,32 +17,12 @@ use e107\Reflection\ReflectionMethod;
  */
 class e107RequestUrlEncodingTest extends \Test\Unit
 {
-	/** @var e107 */
-	private $e107;
-
-	/** @var ReflectionMethod */
-	private $encodeRequestUrl;
-
-	protected function _before()
-	{
-		try
-		{
-			$this->e107 = e107::getInstance();
-		}
-		catch(Exception $e)
-		{
-			self::fail("Couldn't load e107 object");
-		}
-
-		$this->encodeRequestUrl = new ReflectionMethod($this->e107, 'encodeRequestUrl');
-	}
-
 	/**
 	 * @dataProvider encodeProvider
 	 */
 	public function testEncodeRequestUrl($url, $no_cbrace, $expected, $scenario)
 	{
-		$result = $this->encodeRequestUrl->invoke(null, $url, $no_cbrace);
+		$result = e107::encodeRequestUrl($url, $no_cbrace);
 		$this->assertSame($expected, $result, "Failed scenario: $scenario");
 	}
 

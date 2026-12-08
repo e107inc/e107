@@ -6041,7 +6041,7 @@ class e107
 	 * @param boolean $no_cbrace encode curly brackets as well as the rest
 	 * @return string
 	 */
-	private static function encodeRequestUrl($url, $no_cbrace = true)
+	public static function encodeRequestUrl($url, $no_cbrace = true)
 	{
 		$encode = array("'" => '%27', '"' => '%22', '<' => '%3C', '>' => '%3E');
 

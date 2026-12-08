@@ -379,6 +379,16 @@ class eRequestTest extends \Test\Unit
 		self::assertSame(array('kept' => 'yes'), $report['GET']);
 	}
 
+	public function testALegacyQueryStringFromARouteCannotEndTheMarkupItIsPrintedIn()
+	{
+		$given = "tag=x\"><b id='t'>{e_TOKEN}&page=0";
+		$report = $this->legacyReport(self::$singleEntry, "\$_GET = array(); ", "\$request->setLegacyQstring(".var_export($given, true).")->setLegacyPage();");
+
+		self::assertSame('tag=x%22%3E%3Cb id=%27t%27%3E%7Be_TOKEN%7D&page=0', $report['e_QUERY']);
+		self::assertSame($report['e_QUERY'], $report['QUERY_STRING']);
+		self::assertSame(array('tag' => "x\"><b id='t'>{e_TOKEN}", 'page' => '0'), $report['GET']);
+	}
+
 	public function testTheLegacyPageIsTheScriptTheRouteIncludes()
 	{
 		$report = $this->legacyReport(self::$singleEntry, "eFront::isLegacy('{e_BASE}news.php'); ", "\$request->setLegacyQstring('')->setLegacyPage();");
