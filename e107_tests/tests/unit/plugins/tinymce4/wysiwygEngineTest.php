@@ -216,12 +216,12 @@ class wysiwygEngineTest extends \Test\Unit
 	}
 
 	/**
-	 * @return array[] what the root element of a theme's own template holds, and what {@see wysiwyg::getExternalPlugins()} is called with for it: the element's text, or what {@see wysiwyg::filter_plugins()} makes of text in the root while the visualblocks preference is on
+	 * @return array[] what the root element of a theme's own template holds, and what {@see wysiwyg::getExternalPlugins()} is called with for it: the element's text, what {@see wysiwyg::filter_plugins()} makes of text in the root while the visualblocks preference is on, or null where no PHP version calls it
 	 */
 	public function rootsOfATemplate()
 	{
 		return array(
-			'a line break alone'          => array("\n", ' visualblocks'),
+			'a line break alone'          => array("\n", null),
 			'text and no element'         => array('lists paste', 'lists paste visualblocks'),
 			'an external_plugins element' => array('<external_plugins>e107</external_plugins>', 'e107'),
 		);
@@ -230,7 +230,7 @@ class wysiwygEngineTest extends \Test\Unit
 	/**
 	 * @dataProvider rootsOfATemplate
 	 * @param string $root
-	 * @param string $argument
+	 * @param string|null $argument
 	 */
 	public function testEveryExternalPluginsTinyMce4IsGivenIsWhatGetExternalPluginsReturned($root, $argument)
 	{
@@ -271,14 +271,14 @@ class wysiwygEngineTest extends \Test\Unit
 
 	/**
 	 * @param bool $rootText whether text in the root is rendered so too, as master renders it for TinyMCE 4 before PHP 8, where its loose == has the key 0 equal that name
-	 * @return int how many keys of the theme's own public template, as the loader hands it over, are rendered as `external_plugins`
+	 * @return int how many keys of the theme's own public template, as the loader hands it over, are rendered as `external_plugins`; blank text in the root is left out
 	 */
 	private function keysRenderedAsExternalPlugins($rootText)
 	{
-		return count(array_filter(array_keys(e107::getXml()->loadXMLfile(THEME.'templates/tinymce/public.xml', true)), function ($key) use ($rootText)
+		return count(array_filter(e107::getXml()->loadXMLfile(THEME.'templates/tinymce/public.xml', true), function ($value, $key) use ($rootText)
 		{
-			return $key === 'external_plugins' || ($rootText && $key === 0);
-		}));
+			return $key === 'external_plugins' || ($rootText && $key === 0 && trim($value) !== '');
+		}, ARRAY_FILTER_USE_BOTH));
 	}
 
 	/**
