@@ -108,10 +108,21 @@ class NewsCachedReadersTest extends \Codeception\Test\Unit
 		$this->haveNewsItem($this->marker.'-dated', array($column => $date));
 
 		$cache = e107::getCache();
-		$cache->set('nq_NewsCachedReadersTest', 'entry');
-		touch($cache->cache_fname('nq_NewsCachedReadersTest'), $date + $writtenAfter);
+		for($tries = 0; $tries < 3; $tries++)
+		{
+			$second = time();
+			$cache->set('nq_NewsCachedReadersTest', 'entry');
+			touch($cache->cache_fname('nq_NewsCachedReadersTest'), $date + $writtenAfter);
+			$entry = $cache->retrieve('nq_NewsCachedReadersTest', e_news_item::cacheAge($cache, e107::getDb()));
 
-		$this->assertSame($served ? 'entry' : false, $cache->retrieve('nq_NewsCachedReadersTest', e_news_item::cacheAge($cache, e107::getDb())));
+			if(time() === $second)
+			{
+				break;
+			}
+		}
+
+		$this->assertLessThan(3, $tries, 'the clock ticked between cacheAge() and retrieve() on every try');
+		$this->assertSame($served ? 'entry' : false, $entry);
 	}
 
 	public function testWithTheCacheOffTheCallersOwnLimitStands()
