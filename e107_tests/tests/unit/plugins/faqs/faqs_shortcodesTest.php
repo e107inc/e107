@@ -13,7 +13,8 @@
  * Covers the optional per-section 'caption' key of $FAQS_TEMPLATE, resolved by
  * {@see faqs_shortcodes::caption()} for issue #5983, and the parameter shapes
  * {@see faqs_shortcodes::sc_faq_question()} is handed by the shipped templates,
- * for issue #6376.
+ * for issue #6376, and the ask-a-question form with its pref never saved, for
+ * issue #6424.
  */
 class faqs_shortcodesTest extends \Test\Unit
 {
@@ -177,5 +178,24 @@ class faqs_shortcodesTest extends \Test\Unit
 
 		$this->assertStringContainsString('social-share', $html, 'The share buttons did not render, so the row proves nothing');
 		$this->assertStringNotContainsString('<svg', $html, 'A question added a parameter to the share buttons: '.$html);
+	}
+
+	public function testWithTheAskingClassNeverSavedNoQuestionFormIsShown()
+	{
+		$config = e107::getPlugConfig('faqs');
+		$saved = $config->get('submit_question');
+		$config->remove('submit_question');
+
+		try
+		{
+			$this->assertEmpty($this->sc->sc_faq_submit_question(array('expand' => 1)));
+		}
+		finally
+		{
+			if($saved !== null)
+			{
+				$config->set('submit_question', $saved);
+			}
+		}
 	}
 }
