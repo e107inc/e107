@@ -33,6 +33,11 @@ class gsitemap_event // plugin-folder + '_event'
 			'function'	=> "update", // ..run this function (see below).
 		);
 
+		$event[] = array(
+			'name'	=> "admin_plugin_uninstall",
+			'function'	=> "deletePluginLinks",
+		);
+
 		return $event;
 
 	}
@@ -86,6 +91,28 @@ class gsitemap_event // plugin-folder + '_event'
 			e107::getMessage()->addError($message);
 		}
 
+	}
+
+	/**
+	 * Deletes every sitemap link of a plugin that is being uninstalled, hand-edited ones included.
+	 *
+	 * @param array $plugin the plugin table row of the plugin being uninstalled
+	 * @return null
+	 */
+	public function deletePluginLinks($plugin)
+	{
+		$folder = varset($plugin['plugin_path']);
+
+		if(empty($folder) || $folder === 'gsitemap')
+		{
+			return null;
+		}
+
+		e107::getDb()->createQueryBuilder()->delete('gsitemap')
+			->where('gsitemap_plugin', (string) $folder)
+			->execute();
+
+		return null;
 	}
 
 
