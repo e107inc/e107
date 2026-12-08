@@ -10,7 +10,7 @@
 /**
  * @group plugins
  *
- * {@see wysiwyg::renderConfig()} gives TinyMCE 4 the text tests/_data/editor/tinymce4-config/ holds, which is what it returned before the plugin had an engine preference.
+ * {@see wysiwyg::renderConfig()} gives TinyMCE 4 the text tests/_data/editor/tinymce4-config/ holds, which is what it returned before the plugin had an engine preference, its plugins' scripts now addressed with the site's script cache token.
  * It gives HugeRTE the same options, less what only TinyMCE 4 can take, with the toolbar's select boxes under HugeRTE's names, what holds pasted images to TinyMCE 4's default and keeps off a plugin the template did not load, and the settings e107 fixes for it.
  */
 class wysiwygEngineTest extends \Test\Unit
@@ -152,7 +152,7 @@ class wysiwygEngineTest extends \Test\Unit
 		$fixture = self::fixture($template, $overridden);
 
 		$this->assertSame(
-			file_get_contents(codecept_data_dir($fixture)),
+			strtr(file_get_contents(codecept_data_dir($fixture)), self::cacheTokened()),
 			$this->rendered($template, $overridden),
 			'TinyMCE 4 is no longer given what tests/_data/'.$fixture.' holds. If its configuration was changed on purpose, rewrite the file with testRefreshTinyMce4Fixtures() of this class, run with E107_REFRESH_TINYMCE4_FIXTURES=1 as its docblock shows.'
 		);
@@ -175,7 +175,7 @@ class wysiwygEngineTest extends \Test\Unit
 		{
 			list($template, $overridden) = $case;
 
-			$this->assertNotFalse(file_put_contents(codecept_data_dir(self::fixture($template, $overridden)), $this->rendered($template, $overridden)));
+			$this->assertNotFalse(file_put_contents(codecept_data_dir(self::fixture($template, $overridden)), strtr($this->rendered($template, $overridden), array_flip(self::cacheTokened()))));
 		}
 	}
 
@@ -625,5 +625,13 @@ class wysiwygEngineTest extends \Test\Unit
 	private static function fixture($template, $overridden)
 	{
 		return 'editor/tinymce4-config/'.($overridden ? 'theme-override' : $template).'.js';
+	}
+
+	/**
+	 * @return array<string, string> the end of a plugin's script address as tests/_data/editor/tinymce4-config/ holds it => as {@see wysiwyg::getExternalPlugins()} gives it, with the site's script cache token
+	 */
+	private static function cacheTokened()
+	{
+		return array('/plugin.js"' => '/plugin.js?'.e107::getJs()->cacheToken().'"');
 	}
 }
