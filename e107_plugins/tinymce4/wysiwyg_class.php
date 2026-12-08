@@ -8,6 +8,60 @@ class wysiwyg
 	private $configName;
 	private $bootstrapVersion;
 
+	/** @var array<string, string> engine => the function that starts it */
+	private static $init = array(
+		'tinymce4' => 'tinymce.init',
+		'hugerte'  => 'hugerte.init',
+	);
+
+	/**
+	 * @var array<string, array{options: string[], plugins: string[], external_plugins: string[], toolbar: array<string, string>, defaults: array<string, mixed>, without: array<string, array<string, mixed>>, set: array<string, bool>}> engine => how a TinyMCE 4 option list is put for it
+	 *
+	 * `options`: the options it is not given.
+	 * `plugins`: the plugins it is not asked to load.
+	 * `external_plugins`: the plugins of e107's own it is not asked to load.
+	 * `toolbar`: toolbar item => what it calls that item.
+	 * `defaults`: option => TinyMCE 4's default, given unless the template names a value.
+	 * `without`: TinyMCE 4 plugin it has made part of itself => the options that keep that part off, given while the template neither loads the plugin nor names a value.
+	 * For `defaults` and `without`, not for `set`, a template names no value by white space alone, by a number equal to zero or by an element that holds no text.
+	 * `set`: option => value, given whatever the template says.
+	 */
+	private static $dialects = array(
+		'hugerte' => array(
+			'options'          => array('language', 'language_url', 'theme', 'theme_url', 'skin', 'skin_url'),
+			'plugins'          => array('bbcode', 'colorpicker', 'contextmenu', 'emoticons', 'fullpage', 'hr', 'imagetools', 'legacyoutput', 'noneditable', 'paste', 'print', 'spellchecker', 'tabfocus', 'textcolor', 'textpattern', 'toc'),
+			'external_plugins' => array('compat3x', 'example', 'smileys'),
+			'toolbar'          => array(
+				'styleselect'    => 'styles',
+				'formatselect'   => 'blocks',
+				'fontselect'     => 'fontfamily',
+				'fontsizeselect' => 'fontsize',
+			),
+			'defaults'         => array(
+				'paste_data_images' => false,
+			),
+			'without'          => array(
+				'noneditable' => array(
+					'noneditable_class' => 'tinymce4-noneditable-plugin-not-loaded',
+					'editable_class'    => 'tinymce4-noneditable-plugin-not-loaded',
+				),
+				'paste'       => array(
+					'smart_paste'                   => false,
+					'paste_merge_formats'           => false,
+					'paste_remove_styles_if_webkit' => false,
+				),
+				'textpattern' => array(
+					'text_patterns' => false,
+				),
+			),
+			'set'              => array(
+				'sandbox_iframes'       => false,
+				'convert_unsafe_embeds' => false,
+				'xss_sanitization'      => true,
+			),
+		),
+	);
+
 	/**
 	 * Whether this request may use the editor and the endpoints that serve it.
 	 *
@@ -28,7 +82,7 @@ class wysiwyg
 	{
 		$this->getConfig($config);
 		$text = "\n /* TinyMce Config: ".$this->configName." */\n\n";
-		$text .= "tinymce.init({\n";
+		$text .= self::$init[$this->engine()]."({\n";
 /*
 		$text .= "save_onsavecallback: function() {console.log('Save'); },\n";
 
@@ -190,6 +244,94 @@ class wysiwyg
 
 
 		return json_encode($ext);
+	}
+
+	/**
+	 * @return string the engine the plugin's `engine` preference names, 'tinymce4' while it names none the plugin has
+	 */
+	private function engine()
+	{
+		$engine = e107::pref('tinymce4', 'engine');
+
+		return is_string($engine) && isset(self::$init[$engine]) ? $engine : 'tinymce4';
+	}
+
+	/**
+	 * @param array<int|string, mixed> $options the option list {@see wysiwyg::getConfig()} builds, in the TinyMCE 4 dialect the templates are written in, its `external_plugins` as {@see wysiwyg::getExternalPlugins()} returned them
+	 * @return array<int|string, mixed> the list in the dialect of the engine in use, which keeps an entry whose key is not a string, the text in a template's root, for TinyMCE 4 alone
+	 */
+	private function forEngine(array $options)
+	{
+		$engine = $this->engine();
+
+		if(!isset(self::$dialects[$engine]))
+		{
+			return $options;
+		}
+
+		$dialect = self::$dialects[$engine];
+		$options = array_diff_key(array_filter($options, 'is_string', ARRAY_FILTER_USE_KEY), array_flip($dialect['options']));
+		$plugins = array();
+
+		if(isset($options['plugins']))
+		{
+			$plugins = array_filter(array_map(function($name)
+			{
+				return trim($name, " \t\n\r\0\x0B[]\"'");
+			}, preg_split('/[ ,]/', $options['plugins'])), 'strlen');
+			$options['plugins'] = implode(' ', array_diff($plugins, $dialect['plugins']));
+		}
+
+		$given = $dialect['defaults'];
+
+		foreach(array_diff_key($dialect['without'], array_flip($plugins)) as $off)
+		{
+			$given += $off;
+		}
+
+		$named = array_filter(array_intersect_key($options, $given), function($value)
+		{
+			$said = is_array($value) ? '' : trim($value);
+
+			return $said !== '' && !(is_numeric($said) && $said == 0) && !preg_match('/^0x0+$/i', $said);
+		});
+		$options = array_merge($options, array_diff_key($given, $named));
+
+		$external = isset($options['external_plugins']) && is_string($options['external_plugins']) ? $options['external_plugins'] : '';
+		$names = json_decode($external, true);
+
+		if(json_last_error() === JSON_ERROR_NONE)
+		{
+			$names = substr(ltrim($external), 0, 1) === '{' ? array_diff_key($names, array_flip($dialect['external_plugins'])) : array();
+			$external = $names ? str_replace('\\', '\\\\', (string) json_encode($names, JSON_FORCE_OBJECT | JSON_UNESCAPED_SLASHES)) : '';
+		}
+
+		$options['external_plugins'] = $external;
+
+		foreach(array('plugins', 'external_plugins') as $list)
+		{
+			if(isset($options[$list]) && $options[$list] === '')
+			{
+				unset($options[$list]);
+			}
+		}
+
+		foreach(preg_grep('/^toolbar[1-9]?$/', array_keys($options)) as $toolbar)
+		{
+			$items = $options[$toolbar];
+
+			if(is_string($items) && substr(ltrim($items), 0, 1) !== '[')
+			{
+				$items = str_replace(',', ' ', $items);
+			}
+
+			$options[$toolbar] = preg_replace_callback('/[^\s,|\[\]"\']+/', function($item) use ($dialect)
+			{
+				return isset($dialect['toolbar'][$item[0]]) ? $dialect['toolbar'][$item[0]] : $item[0];
+			}, $items);
+		}
+
+		return array_merge($options, $dialect['set']);
 	}
 
 
@@ -736,12 +878,23 @@ class wysiwyg
 
 		//	$this->config['verify_css_classes']	= 'false';
 
-		$text = array();
+		$converted = array();
+
 		foreach($ret as $k=>$v)
 		{
 			if($k == 'external_plugins')
 			{
-				$text[] = 'external_plugins: '. $this->getExternalPlugins($v);
+				$ret[$k] = $this->getExternalPlugins($v);
+				$converted[$k] = true;
+			}
+		}
+
+		$text = array();
+		foreach($this->forEngine($ret) as $k=>$v)
+		{
+			if(isset($converted[$k]))
+			{
+				$text[] = 'external_plugins: '. $v;
 				continue;
 			}
 
