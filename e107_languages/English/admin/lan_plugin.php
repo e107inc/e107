@@ -268,4 +268,7 @@ return [
     'EPL_ADLAN_257' => "Readonly",
     'EPL_ADLAN_REFUSED_PULL_TOKEN_MISSING' => "The plugin was not updated from its Git repository, because the link carried no security token. Start it from the Plugin Manager rather than from a bookmark or a link on another site.",
     'EPL_ADLAN_REFUSED_BUILD_TOKEN_MISSING' => "No table definition file was written, because the link carried no security token. Start the plugin builder from the Plugins menu rather than from a bookmark or a link on another site.",
+    'EPL_ADLAN_DELETE_FILES_REFUSED_NO_FOLDER' => "Nothing was deleted, because the plugin's folder was not found.",
+    'EPL_ADLAN_DELETE_FILES_REFUSED_INSTALLED' => "Nothing was deleted, because the plugin is installed. Uninstall it first; the uninstall screen can delete its files as well.",
+    'EPL_ADLAN_DELETE_FILES_PARTLY_LEFT' => "Some files in [x] could not be deleted. Check the permissions of that folder and of what is left in it.",
 ];

@@ -10,7 +10,7 @@
 namespace Test;
 
 /**
- * What an e_admin_ui list posts for a batch and for a confirmed delete, less the e-token each Cest adds itself.
+ * What an e_admin_ui list posts for a batch and for a row delete, confirmed or not, less the e-token, which a test adds where its request is checked for one.
  */
 class AdminListPost
 {
@@ -56,10 +56,20 @@ class AdminListPost
 	 */
 	public static function confirmedRowDelete($id)
 	{
-		return array(
-			'etrigger_delete'         => array($id => $id),
+		return self::rowDelete($id) + array(
 			'etrigger_delete_confirm' => 'Confirm',
 			'delete_confirm_value'    => $id,
 		);
+	}
+
+	/**
+	 * A row's own delete button, as pressed on a list with no confirm screen.
+	 *
+	 * @param int $id row to delete
+	 * @return array
+	 */
+	public static function rowDelete($id)
+	{
+		return array('etrigger_delete' => array($id => $id));
 	}
 }

@@ -235,6 +235,7 @@ return [
     'LAN_AL_PLUGMAN_02' => "Plugin updated",
     'LAN_AL_PLUGMAN_03' => "Plugin uninstalled",
     'LAN_AL_PLUGMAN_04' => "Plugin refreshed",
+    'LAN_AL_PLUGMAN_05' => "Plugin files deleted",
     'LAN_AL_EURL_01' => "Site URL configuration changed",
     'LAN_AL_MISC_01' => "Tree menu settings updated",
     'LAN_AL_MISC_02' => "Online menu settings updated",

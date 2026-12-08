@@ -70,10 +70,7 @@ class PluginUninstallCommentIdsCest
 			$tags .= '<commentID>'.$type.'</commentID>';
 		}
 
-		$I->writeAppFile('e107_plugins/'.$folder.'/plugin.xml', '<?xml version="1.0" encoding="utf-8"?>'."\n"
-			.'<e107Plugin name="'.$folder.'" version="1.0" date="2026-10-12" compatibility="2.0" installRequired="true">'
-			.'<author name="e107 Inc." url="https://e107.org" /><description>Fixture</description><category>misc</category>'
-			.$tags.'</e107Plugin>'."\n");
+		$I->writeAppFile('e107_plugins/'.$folder.'/plugin.xml', \Test\PluginDeclaration::xml($folder, true, $tags));
 
 		foreach(array_merge($types, self::$keptTypes) as $type)
 		{
