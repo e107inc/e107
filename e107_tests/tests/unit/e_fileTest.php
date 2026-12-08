@@ -926,6 +926,30 @@ class e_fileTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testUnzipGithubArchiveInstallsALanguagePackFromTheFolderInTheArchive()
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload($this->githubArchive('Italian-v.2.3.2', array('/e107_languages/Italian/Italian.php')), $requests);
+		$destination = $this->makeScratchDir('language-pack', e_TEMP);
+
+		$results = $e_file->unzipGithubArchive('https://github.com/e107translations/Italian/archive/v.2.3.2.zip', $destination);
+
+		$this->assertEmpty($results['error']);
+		$this->assertFileExists($destination.e107::getFolder('LANGUAGES').'Italian/Italian.php');
+	}
+
+	public function testUnzipGithubArchiveGivesAReasonForAnArchiveItCannotExtract()
+	{
+		$requests = array();
+		$e_file = $this->fakeDownload(function($path)
+		{
+			file_put_contents($path, 'This is not a zip archive.');
+		}, $requests);
+
+		$this->assertFalse($e_file->unzipGithubArchive('core', $this->makeScratchDir('github-archive', e_TEMP)));
+		$this->assertNotEmpty($e_file->getErrorMessage());
+	}
+
 	/**
 	 * @param callable $write    writes the archive to the path it is given
 	 * @param array[]  $requests gains the remote url, local file and timeout of each {@see e_file::getRemoteFile()} call
