@@ -664,14 +664,7 @@
 
 		public function testARejectedLanguageNameIsPrintedAsTextInTheErrorPanel()
 		{
-			$level = error_reporting();
-			$handler = new error_handler();
-			set_error_handler(array($handler, 'handle_error'));
-
-			e107::getLanguage()->isValid('<img src=x onerror=alert(1)>');
-
-			restore_error_handler();
-			error_reporting($level);
+			$handler = $this->handlerThatRecordedARejectedLanguageName('<img src=x onerror=alert(1)>');
 
 			$panel = $handler->return_errors();
 			self::assertStringNotContainsString('<img', $panel);
@@ -696,25 +689,63 @@
 
 		public function testABackTraceStartsAtTheFunctionThatRaisedTheError()
 		{
-			$level = error_reporting();
-			$handler = new error_handler();
-			(new \e107\Reflection\ReflectionProperty('error_handler', 'xdebug'))->setValue($handler, false);
-			set_error_handler(array($handler, 'handle_error'));
-
-			e107::getLanguage()->isValid('qqzz');
-
-			restore_error_handler();
-			error_reporting($level);
+			$handler = $this->handlerThatRecordedARejectedLanguageName('qqzz');
 
 			self::assertCount(1, $handler->errors);
 			self::assertSame(array('trigger_error', 'isValid'), array_column($handler->errors[0]['trace'], 'function'));
 		}
 
 
+		public function testABackTraceKeepsWhatItsFramesWereHandedButNotTheirObjects()
+		{
+			$handler = $this->handlerThatRecordedARejectedLanguageName('qqzz');
+
+			$trace = $handler->render_trace($handler->errors[0]['trace']);
+
+			self::assertStringContainsString('qqzz', $trace);
+			self::assertStringNotContainsString('[object]', $trace);
+		}
+
+
+		public function testABackTraceShortensWhatItsFramesWereHanded()
+		{
+			$handler = $this->handlerReadingXdebug(false);
+			$raise = function ($parser, $text, $list) use ($handler)
+			{
+				$handler->handle_error(E_WARNING, 'qqzz', __FILE__, __LINE__);
+			};
+
+			$raise(e107::getParser(), str_repeat('é', 300), range(1, 1000));
+
+			$trace = $handler->render_trace($handler->errors[0]['trace']);
+
+			self::assertStringContainsString('e_parse object', $trace);
+			self::assertStringContainsString('array(1000)', $trace);
+			self::assertStringContainsString(str_repeat('é', 200), $trace);
+			self::assertStringNotContainsString(str_repeat('é', 201), $trace);
+		}
+
+
+		public function testRecordingADiagnosticLeavesWhatTheCallerHandedByReferenceAlone()
+		{
+			$handler = $this->handlerReadingXdebug(false);
+			$raise = function (array &$rows, &$text) use ($handler)
+			{
+				$handler->handle_error(E_WARNING, 'qqzz', __FILE__, __LINE__);
+			};
+			$rows = range(1, 5);
+			$text = str_repeat('x', 300);
+
+			$raise($rows, $text);
+
+			self::assertSame(range(1, 5), $rows);
+			self::assertSame(str_repeat('x', 300), $text);
+		}
+
+
 		public function testAnXdebugBackTraceIsPrintedAsText()
 		{
-			$handler = new error_handler();
-			(new \e107\Reflection\ReflectionProperty('error_handler', 'xdebug'))->setValue($handler, true);
+			$handler = $this->handlerReadingXdebug(true);
 
 			$trace = $handler->render_trace(array(
 				array('class' => '<b id=class>', 'function' => '<b id=function>', 'params' => array('<b id=param>'), 'file' => '<b id=file>', 'line' => 1),
@@ -751,6 +782,38 @@
 				'the refusal says nothing, so a line here is the child interpreter failing for another reason');
 			self::assertSame(1, $status,
 				'an MTA reads a zero status as a delivered message, so a bounce refused here is one it loses');
+		}
+
+
+		/**
+		 * @param string $name
+		 * @return error_handler a handler without Xdebug that recorded {@see language::isValid()} turning $name down
+		 */
+		private function handlerThatRecordedARejectedLanguageName($name)
+		{
+			$level = error_reporting();
+			$handler = $this->handlerReadingXdebug(false);
+			set_error_handler(array($handler, 'handle_error'));
+
+			e107::getLanguage()->isValid($name);
+
+			restore_error_handler();
+			error_reporting($level);
+
+			return $handler;
+		}
+
+
+		/**
+		 * @param bool $xdebug whether the handler traces by Xdebug's stack rather than by {@see debug_backtrace()}
+		 * @return error_handler
+		 */
+		private function handlerReadingXdebug($xdebug)
+		{
+			$handler = new error_handler();
+			(new \e107\Reflection\ReflectionProperty('error_handler', 'xdebug'))->setValue($handler, $xdebug);
+
+			return $handler;
 		}
 
 
