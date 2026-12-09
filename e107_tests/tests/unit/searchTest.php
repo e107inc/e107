@@ -11,28 +11,10 @@
  */
 class searchTest extends \Test\Unit
 {
+	use \Helper\SearchPage;
+
 	/** Long enough to clear the minimum search length, and matched by nothing. */
 	const NO_MATCH_QUERY = 'zzqqxxnomatchzz';
-
-	/**
-	 * Renders search.php for one query in a subprocess, with the news handler seeded in memory.
-	 *
-	 * @param string $query
-	 * @return array {out: string, exit: int}
-	 */
-	private function renderSearchPage($query)
-	{
-		$php = "chdir('".addslashes(APP_PATH)."'); ";
-		$php .= "register_shutdown_function(function() { while(ob_get_level() > 0) { @ob_end_flush(); } }); ";
-		$php .= "e107::getConfig()->setPref('e_search_list', array('news' => 'news')); ";
-		$php .= "e107::getConfig('search')->setPref('plug_handlers/news', array('class' => '0', 'chars' => 150, 'results' => 10, 'pre_title' => 1, 'pre_title_alt' => '', 'order' => 1)); ";
-		$php .= "\$_GET = array('q' => '".addslashes($query)."', 't' => 'news', 'r' => 0); ";
-		$php .= "require_once('".addslashes(APP_PATH.'/search.php')."'); ";
-
-		list($output, $status) = $this->runInBootedCli($php);
-
-		return array('out' => implode("\n", $output), 'exit' => $status);
-	}
 
 	/**
 	 * The range clause is empty whenever nothing matched, and its two fixed spaces used to survive it.
@@ -43,12 +25,11 @@ class searchTest extends \Test\Unit
 	{
 		e107::coreLan('search');
 
-		$result = $this->renderSearchPage(self::NO_MATCH_QUERY);
+		$page = $this->renderSearchPage('news', '', array('q' => self::NO_MATCH_QUERY, 'r' => 0));
 
-		self::assertStringContainsString(LAN_SEARCH_11.' '.LAN_SEARCH_13.' '.LAN_SEARCH_98, $result['out'],
-			"A search that matched nothing must still caption its own section, with one space between each word.\n".$result['out']);
-		self::assertStringNotContainsString(LAN_SEARCH_11.'  '.LAN_SEARCH_13, $result['out'],
-			"The caption must not keep the spaces that belonged to the range clause.\n".$result['out']);
-		self::assertSame(0, $result['exit'], $result['out']);
+		self::assertStringContainsString(LAN_SEARCH_11.' '.LAN_SEARCH_13.' '.LAN_SEARCH_98, $page,
+			"A search that matched nothing must still caption its own section, with one space between each word.\n".$page);
+		self::assertStringNotContainsString(LAN_SEARCH_11.'  '.LAN_SEARCH_13, $page,
+			"The caption must not keep the spaces that belonged to the range clause.\n".$page);
 	}
 }
