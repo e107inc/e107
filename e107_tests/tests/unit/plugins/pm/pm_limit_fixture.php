@@ -27,8 +27,6 @@ abstract class pm_limit_fixture extends pm_fixture
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
-
 		foreach($this->restore as $restore)
 		{
 			$restore();
@@ -66,23 +64,16 @@ abstract class pm_limit_fixture extends pm_fixture
 	}
 
 	/**
-	 * Loads one of the plugin's pages once $seed has run.
+	 * Loads one of the plugin's front pages as the main admin once $seed has run.
 	 *
 	 * @param string $script path under the app root, e.g. 'e107_plugins/pm/pm.php'
 	 * @param string $query the page's query string
 	 * @param string $seed PHP to run before the page, e.g. setting $_POST
-	 * @param array $constants name => value, defined before class2.php could
 	 * @return string everything the page wrote
 	 */
-	protected function renderPage($script, $query, $seed, array $constants = array())
+	protected function renderPage($script, $query, $seed)
 	{
-		putenv('QUERY_STRING='.$query);
-
-		$page = $this->renderInBootedCli($script, $this->installed().$seed, self::BUFFERED, $constants);
-
-		self::assertStringNotContainsString('Fatal error', $page, "The page died:\n".$page);
-
-		return $page;
+		return $this->openAdminPage($script, $query, '0', $this->installed().$seed, array('e_ADMIN_AREA' => false));
 	}
 
 	/**
@@ -95,12 +86,11 @@ abstract class pm_limit_fixture extends pm_fixture
 	}
 
 	/**
-	 * @return string PHP that makes a child the main admin of a site with the plugin installed
+	 * @return string PHP that installs the plugin in a child
 	 */
 	protected function installed()
 	{
-		$php = "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
-		$php .= "e107::getConfig()->setPref('plug_installed/pm', '1.0'); ";
+		$php = "e107::getConfig()->setPref('plug_installed/pm', '1.0'); ";
 		$php .= "e107::plugLan('pm', 'global'); ";
 
 		return $php;

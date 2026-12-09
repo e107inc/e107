@@ -54,7 +54,7 @@ class menuConfigSaveMessagesTest extends \Test\Unit
 	 */
 	private function submitScreen($screen, $seed)
 	{
-		$page = $this->renderInBootedCli('e107_plugins/'.$screen, "\$_POST['update_menu'] = 1; ".$seed);
+		$page = $this->openAdminPage('e107_plugins/'.$screen, '', '0', "\$_POST['update_menu'] = 1; ".$seed);
 
 		$this->assertStringContainsString('update_menu', $page,
 			"The screen did not render its form, so what it did or did not say proves nothing.\n".$page);

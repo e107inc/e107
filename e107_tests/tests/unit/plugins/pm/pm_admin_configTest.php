@@ -84,7 +84,7 @@ class pm_admin_configTest extends pm_limit_fixture
 	 */
 	private function renderAdmin($query, $seed = '')
 	{
-		return $this->renderPage('e107_plugins/pm/admin_config.php', $query, $seed, array('e_ADMIN_AREA' => true));
+		return $this->openAdminPage('e107_plugins/pm/admin_config.php', $query, '0', $this->installed().$seed);
 	}
 
 	/**

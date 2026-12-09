@@ -24,7 +24,6 @@
 
 		protected function _after()
 		{
-			putenv('QUERY_STRING');
 			$this->releaseMediaRows();
 		}
 
@@ -321,16 +320,10 @@
 			self::assertSame('253', (new RestrictedMedia(e107::getCache(), e107::getDb()))->classOf($url));
 
 			$media = e107::getDb()->createQueryBuilder()->select('media_id')->from('core_media')->where('media_url', $url);
-			$get = array('mode' => 'main', 'action' => 'list');
-			putenv('QUERY_STRING='.http_build_query($get));
+			$seed = "\$_POST = array('etrigger_batch' => 'media_userclass__0', 'multiselect' => array(".(int) $media->fetchOne()."), 'e-token' => defset('e_TOKEN')); ";
+			$seed .= "register_shutdown_function(function () { chdir('/'); }); ";
 
-			$php = "define('SEP', ' &raquo; '); \$_GET = ".var_export($get, true)."; ";
-			$php .= "e107::getUser()->setData(e107::user(1)); ";
-			$php .= "\$_POST = array('etrigger_batch' => 'media_userclass__0', 'multiselect' => array(".(int) $media->fetchOne()."), 'e-token' => defset('e_TOKEN')); ";
-			$php .= "register_shutdown_function(function () { chdir('/'); }); ";
-			$php .= "require_once(".var_export(APP_PATH.'/e107_admin/image.php', true)."); ";
-
-			$this->runInBootedCli($php);
+			$this->openAdminPage('e107_admin/image.php', 'mode=main&action=list', '0', $seed);
 
 			$saved = e107::getDb()->createQueryBuilder()->select('media_userclass')->from('core_media')->where('media_url', $url)->fetchOne();
 

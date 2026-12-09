@@ -58,8 +58,6 @@ class forumAttachmentNameTest extends \Test\Unit
 
 	protected function _after()
 	{
-		putenv('QUERY_STRING');
-
 		@unlink($this->dir . 'photo.jpg');
 		@rmdir($this->dir);
 
@@ -152,10 +150,7 @@ class forumAttachmentNameTest extends \Test\Unit
 			'file' => array(array('file' => 'a.txt', 'name' => self::MARKUP, 'size' => 1)),
 		));
 
-		putenv('QUERY_STRING=mode=post&action=list');
-
-		$page = $this->renderInBootedCli('e107_plugins/forum/forum_admin.php',
-			"e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/admin/lan_admin.php'); ");
+		$page = $this->openAdminPage('e107_plugins/forum/forum_admin.php', 'mode=post&action=list');
 
 		self::assertStringContainsString('forumAttachmentName', $page, "the list never reached the seeded post:\n" . $page);
 		$this->assertMarkupIsText($page);

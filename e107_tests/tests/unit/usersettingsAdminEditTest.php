@@ -14,7 +14,7 @@ class usersettingsAdminEditTest extends \Test\Unit
 {
 	public function testAnAdministratorsNumericLinkOpensTheAdminUserEditor()
 	{
-		$page = $this->numericLinkAs('e107::getUser()->setData(e107::user(USERID)); ');
+		$page = $this->numericLinkAs('');
 
 		self::assertStringContainsString('REDIRECTED TO '.e_ADMIN_ABS.'users.php?mode=main&action=edit&id=5', $page);
 		self::assertStringNotContainsString("name='updatesettings'", $page, 'no settings form is rendered for anyone');
@@ -29,7 +29,7 @@ class usersettingsAdminEditTest extends \Test\Unit
 	}
 
 	/**
-	 * Opens usersettings.php?5 as the user $signIn sets up, with every redirect printed instead of sent.
+	 * Opens usersettings.php?5 as the main admin, or as the user $signIn makes of them, with every redirect printed instead of sent.
 	 *
 	 * @param string $signIn PHP run in the booted child before the page
 	 * @return string
@@ -40,6 +40,6 @@ class usersettingsAdminEditTest extends \Test\Unit
 		$seed .= 'class usersettingsPrintedRedirect extends redirection { public function go($url = "", $replace = true, $http_response_code = null, $preventCache = true, $allowOffsite = false) { echo "REDIRECTED TO ".$url."\n"; } } ';
 		$seed .= "e107::setRegistry('core/e107/singleton/redirection', new usersettingsPrintedRedirect()); ";
 
-		return $this->renderInBootedCli('usersettings.php', $seed, '', array('e_QUERY' => '5'));
+		return $this->openAdminPage('usersettings.php', '5', '0', $seed, array('e_ADMIN_AREA' => false));
 	}
 }

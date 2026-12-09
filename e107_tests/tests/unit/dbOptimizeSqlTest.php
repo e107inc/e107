@@ -16,9 +16,6 @@
  */
 class dbOptimizeSqlTest extends \Test\Unit
 {
-	/** SEP belongs to the admin theme, which a CLI child never loads. */
-	const SEED = "define('SEP', ' &raquo; '); \$_POST['optimize_sql'] = 1; ";
-
 	/** @var string physical name of the probe table */
 	private $probe;
 
@@ -54,7 +51,7 @@ class dbOptimizeSqlTest extends \Test\Unit
 
 	public function testOptimisingReclaimsTheSpaceDeletedRowsLeftInTheSitesTables()
 	{
-		$this->renderInBootedCli('e107_admin/db.php', self::SEED);
+		$this->optimise();
 
 		$this->assertSame(0, $this->freeSpace(),
 			'Optimize SQL database left the space of deleted rows in '.$this->probe.', so it never optimised the table.');
@@ -62,14 +59,14 @@ class dbOptimizeSqlTest extends \Test\Unit
 
 	public function testTheOptimisedMessageNamesTheDatabase()
 	{
-		$this->assertStringContainsString($this->optimizedMessage(), $this->renderInBootedCli('e107_admin/db.php', self::SEED));
+		$this->assertStringContainsString($this->optimizedMessage(), $this->optimise());
 	}
 
 	public function testATableTheServerCannotOptimiseIsReportedInsteadOfSuccess()
 	{
 		e107::getDb()->execute('CREATE VIEW `'.$this->view.'` AS SELECT 1 AS one');
 
-		$page = $this->renderInBootedCli('e107_admin/db.php', self::SEED);
+		$page = $this->optimise();
 
 		$this->assertStringContainsString('Table '.$this->view.' was not optimized', $page);
 		$this->assertStringNotContainsString($this->optimizedMessage(), $page,
@@ -82,11 +79,19 @@ class dbOptimizeSqlTest extends \Test\Unit
 	{
 		e107::getDb()->execute('CREATE TABLE `'.$this->oddlyNamed.'` (probe_id INT NOT NULL) ENGINE=MyISAM');
 
-		$page = $this->renderInBootedCli('e107_admin/db.php', self::SEED);
+		$page = $this->optimise();
 
 		$this->assertStringContainsString('Table '.$this->oddlyNamed.' was not optimized', $page);
 		$this->assertSame(0, $this->freeSpace(),
 			'One table name the schema builder refused stopped the run before '.$this->probe.' was optimised.');
+	}
+
+	/**
+	 * @return string the page Optimize SQL database answers with
+	 */
+	private function optimise()
+	{
+		return $this->openAdminPage('e107_admin/db.php', '', '0', "\$_POST['optimize_sql'] = 1; ");
 	}
 
 	/**

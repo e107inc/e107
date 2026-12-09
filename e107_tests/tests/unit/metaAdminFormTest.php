@@ -41,12 +41,10 @@ class metaAdminFormTest extends \Test\Unit
 	 */
 	private function page($copyright, $author)
 	{
-		$seed = "define('SEP', ' &raquo; '); ";
-		$seed .= "e107::getUser()->setData(e107::getDb()->createQueryBuilder()->select('*')->from('user')->where('user_id', 1)->fetchRow()); ";
-		$seed .= "e107::getConfig()->setPref('meta_copyright/'.e_LANGUAGE, ".var_export($copyright, true)."); ";
+		$seed = "e107::getConfig()->setPref('meta_copyright/'.e_LANGUAGE, ".var_export($copyright, true)."); ";
 		$seed .= "e107::getConfig()->setPref('meta_author/'.e_LANGUAGE, ".var_export($author, true)."); ";
 
-		$page = $this->renderInBootedCli('e107_admin/meta.php', $seed, self::BUFFERED, array('e_ADMIN_AREA' => true));
+		$page = $this->openAdminPage('e107_admin/meta.php', '', '0', $seed);
 
 		$this->assertStringContainsString("id='core-meta-settings'", $page, "the page printed no Meta Tags form:\n".$page);
 
