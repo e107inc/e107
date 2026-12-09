@@ -11,7 +11,7 @@ trait CorePrefs
 	 * Sets core preferences for one test, a null value removing one; call what it returns in a finally block.
 	 *
 	 * @param array $prefs preference name => value
-	 * @return callable puts every preference named, and the legacy $pref global, back as they were found
+	 * @return callable puts every preference named, and the legacy $pref global, back as they were found, in storage too when a save while they were set stored them
 	 */
 	protected function withCorePrefs(array $prefs)
 	{
@@ -61,7 +61,7 @@ trait CorePrefs
 	/**
 	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns in _after().
 	 *
-	 * @return callable puts the stored row back as it was found and clears the preference cache
+	 * @return callable puts the stored row back as it was found, clears the preference cache and reads the row back into the core preferences
 	 */
 	protected function keepStoredCorePrefs()
 	{
@@ -95,7 +95,7 @@ trait CorePrefs
 
 			\e107::getDb()->db_Query($query, null, 'db_Update');
 			$config->clearPrefCache();
-			$config->load(null, true);
+			$config->reset()->load(null, true);
 		};
 	}
 
@@ -128,23 +128,34 @@ trait CorePrefs
 	 *
 	 * @param \e_pref $config
 	 * @param array $prefs preference name => value
-	 * @return callable puts every preference named back as it was found
+	 * @return callable puts every preference named back as it was found, and in storage too when a save while they were set stored them
 	 */
 	protected function withConfigPrefs($config, array $prefs)
 	{
+		$row = (new \e107\Reflection\ReflectionProperty('e_pref', 'prefid'))->getValue($config);
 		$saved = array();
+		$stored = array();
 
 		foreach($prefs as $key => $value)
 		{
 			$saved[$key] = $config->get($key);
+			$stored[$key] = self::storedPref($row, $key);
 			self::putCorePref($config, $key, $value);
 		}
 
-		return static function () use ($config, $saved)
+		return static function () use ($config, $row, $saved, $stored)
 		{
+			$aSaveStoredThem = false;
+
 			foreach($saved as $key => $value)
 			{
+				$aSaveStoredThem = $aSaveStoredThem || self::storedPref($row, $key) !== $stored[$key];
 				self::putCorePref($config, $key, $value);
+			}
+
+			if($aSaveStoredThem)
+			{
+				$config->saveWithoutLog(false, true, false);
 			}
 		};
 	}
