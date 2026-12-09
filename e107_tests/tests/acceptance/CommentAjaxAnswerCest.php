@@ -45,7 +45,7 @@ class CommentAjaxAnswerCest
 
 	public function aSubmittedCommentIsAnsweredWithItsRenderedHtml(AcceptanceTester $I)
 	{
-		$I->sendAjaxPostRequest('/comment.php?ajax_used=1&mode=submit', array(
+		$I->sendCommentByScript(array(
 			'comment'       => 'csgr submitted',
 			'subject'       => 'csgr subject',
 			'author_name'   => '',

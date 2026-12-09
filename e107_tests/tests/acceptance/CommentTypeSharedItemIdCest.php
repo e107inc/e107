@@ -88,7 +88,7 @@ class CommentTypeSharedItemIdCest
 	{
 		$token = $this->loginAsReader($I);
 
-		$I->sendAjaxPostRequest('/comment.php?ajax_used=1&mode=submit', array(
+		$I->sendCommentByScript(array(
 			'comment'       => 'Text of CMTTYPEPAGE',
 			'subject'       => 'Fixture subject',
 			'author_name'   => '',

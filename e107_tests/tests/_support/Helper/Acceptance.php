@@ -152,6 +152,17 @@ class Acceptance extends E107Base
 	}
 
 	/**
+	 * Post a comment form's fields to comment.php the way the page's script does, over AJAX.
+	 *
+	 * @param array $fields what the form sends: comment, subject, table, itemid, e-token, and any other field it holds
+	 * @return void
+	 */
+	public function sendCommentByScript(array $fields)
+	{
+		$this->getModule('PhpBrowser')->sendAjaxPostRequest('/comment.php?ajax_used=1&mode=submit', $fields);
+	}
+
+	/**
 	 * Send a multipart POST carrying uploaded files.
 	 *
 	 * attachFile() needs a rendered file input to hang off, and e107 renders
