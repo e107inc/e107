@@ -158,6 +158,17 @@ class NewsletterUnsubscribeCest
 		$this->seeClassIntact($I, 'join date did not match the user row');
 	}
 
+	public function anEmailThatIsNotAStringDoesNotStripTheUserclass(AcceptanceTester $I)
+	{
+		$I->wantTo('refuse an unsubscribe whose email arrives as an array');
+
+		$this->postRemoval($I, array(
+			'email' => array('value' => 'somebody-else@example.com', 'type' => 1),
+		));
+
+		$this->seeClassIntact($I, 'the email was not a string');
+	}
+
 	/**
 	 * The whole tuple invented. This is the request an attacker actually sends:
 	 * they know a user id exists and they know which class they want gone.

@@ -81,6 +81,11 @@ class user_mailout
 
 		if($mode == 'check') // check that a matching email,id,creation-date exists.
 		{
+			if(empty($data['email']) || !is_string($data['email']))
+			{
+				return false;
+			}
+
 			$ucl = intval($data['userclass']);
 
 			$qb = e107::getDb()->createQueryBuilder();
