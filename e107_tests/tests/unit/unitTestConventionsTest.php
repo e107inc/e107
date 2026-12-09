@@ -381,6 +381,129 @@ PHP;
 		}
 
 		/**
+		 * An override that a save stored while it was set is taken out of storage as well as memory when it is put back.
+		 */
+		public function testAPreferenceOverrideThatASaveStoredIsPutBackInStorage()
+		{
+			$config = e107::getConfig();
+			$restore = $this->withCorePrefs(array(__CLASS__ => 1));
+
+			try
+			{
+				$config->saveWithoutLog(false, true, false);
+
+				self::assertSame(1, self::storedPrefsArray('SitePrefs')[__CLASS__], 'the save has to have stored the override for the test to say anything');
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertNull($config->get(__CLASS__));
+			self::assertArrayNotHasKey(__CLASS__, self::storedPrefsArray('SitePrefs'), 'the override a save stored was left in storage');
+		}
+
+		/**
+		 * An override on a configuration holding a whole array its caller supplied, which journals no change, is taken out of storage too when a save stored it.
+		 */
+		public function testAnOverrideOnAWholeArrayThatASaveStoredIsPutBackInStorage()
+		{
+			$this->withScratchRow(function (e_pref $config)
+			{
+				$config->loadData(array('found' => 1), false);
+				$restore = $this->withConfigPrefs($config, array('found' => 2));
+				$config->saveWithoutLog(false, true, false);
+				$restore();
+
+				self::assertSame(1, self::storedPrefsArray(__CLASS__)['found']);
+			});
+		}
+
+		/**
+		 * A stored row put back is put back in the memory of the configuration that caches it too, which a save had taken the row's newer values into.
+		 */
+		public function testAStoredRowPutBackIsPutBackInMemoryToo()
+		{
+			$this->withScratchRow(function (e_pref $config)
+			{
+				$config->set('kept', 1)->saveWithoutLog(false, true, false);
+				$restoreKept = $this->keepStoredPrefs(__CLASS__, $config);
+
+				$elsewhere = new e_pref(__CLASS__, __CLASS__);
+				$elsewhere->load(null, true)->set('kept', 2)->saveWithoutLog(false, true, false);
+				$config->set('saved', 1)->saveWithoutLog(false, true, false);
+
+				self::assertSame(2, $config->get('kept'), 'the save has to have taken the stored value on for the test to say anything');
+
+				$restoreKept();
+
+				self::assertSame(1, $config->get('kept'));
+			});
+		}
+
+		/**
+		 * A row there was none of is taken out of the memory of the configuration that caches it too when it is removed again.
+		 */
+		public function testARowRemovedAgainIsTakenOutOfMemoryToo()
+		{
+			$this->withScratchRow(function (e_pref $config)
+			{
+				$restoreAbsent = $this->keepStoredPrefs(__CLASS__, $config);
+				$config->set('kept', 1)->saveWithoutLog(false, true, false);
+
+				self::assertNotNull(self::storedPrefsValue(__CLASS__), 'the save has to have stored the row for the test to say anything');
+
+				$restoreAbsent();
+
+				self::assertNull(self::storedPrefsValue(__CLASS__));
+				self::assertNull($config->get('kept'));
+			});
+		}
+
+		/**
+		 * A preference override nothing saved is put back in memory alone, so its restore stores nothing else the process has set.
+		 */
+		public function testAPreferenceOverrideNothingSavedLeavesStorageAlone()
+		{
+			$config = e107::getConfig();
+			$before = self::storedPrefsValue('SitePrefs');
+			$config->set(__CLASS__, 1);
+
+			try
+			{
+				$restore = $this->withCorePrefs(array('post_html' => e_UC_NOBODY));
+				$restore();
+
+				self::assertSame($before, self::storedPrefsValue('SitePrefs'));
+			}
+			finally
+			{
+				$config->remove(__CLASS__);
+			}
+		}
+
+		/**
+		 * Runs $run with a configuration of a row of its own, which is gone again afterwards.
+		 *
+		 * @param callable $run given the {@see \e_pref}
+		 * @return void
+		 */
+		private function withScratchRow($run)
+		{
+			$config = new e_pref(__CLASS__, __CLASS__);
+			$restoreRow = $this->keepStoredPrefs(__CLASS__, $config);
+
+			try
+			{
+				$run($config);
+			}
+			finally
+			{
+				$restoreRow();
+			}
+		}
+
+		/**
 		 * The parent class a file declares, if it is one a test must not
 		 * extend directly.
 		 *
