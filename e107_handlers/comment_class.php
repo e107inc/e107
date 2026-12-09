@@ -51,6 +51,8 @@ class comment
 
 	private $nestedComments = array();
 
+	private $withheldShown = false;
+
 	function __construct()
 	{
 
@@ -246,7 +248,7 @@ class comment
 					$prid = $ecom['comment_author_id'];
 					$pname = $ecom['comment_author_name'];
 				}
-				if ($prid != USERID || !USER)
+				if ($prid != USERID || !USER || $this->isPending($ecom))
 				{ // Editing not allowed
 					echo "<div style='text-align: center;'>".COMLAN_329."</div>";
 					require_once(FOOTERF);
@@ -383,19 +385,36 @@ class comment
 	}
 
 	/**
-	 * Check if comment is pending approval. 
+	 * Check if comment is pending approval, and kept from this visitor; one let through is noted for {@see comment::canCachePage()}.
 	 * @param array - a row from the comments table. 
 	 * @return boolean True/False
 	 */
 	private function isPending($row)
 	{
-		if($row['comment_blocked'] > 0 && ($row['comment_author_id'] != USERID || ($row['comment_author_id']==0 && !in_array((int) $row['comment_id'], $this->enteredAsGuest(), true))) && $this->moderator == false)
+		if($row['comment_blocked'] <= 0)
+		{
+			return false;
+		}
+
+		if(($row['comment_author_id'] != USERID || ($row['comment_author_id']==0 && !in_array((int) $row['comment_id'], $this->enteredAsGuest(), true))) && $this->moderator == false)
 		{
 			$this->totalComments = $this->totalComments - 1;
 			return true;
 		}
 
+		$this->withheldShown = true;
+
 		return false;		
+	}
+
+	/**
+	 * Call once the comments are drawn and before the page goes into the content cache.
+	 *
+	 * @return bool false when this instance showed the visitor a comment kept from others in their classes, true otherwise
+	 */
+	public function canCachePage()
+	{
+		return !$this->withheldShown;
 	}
 
 
