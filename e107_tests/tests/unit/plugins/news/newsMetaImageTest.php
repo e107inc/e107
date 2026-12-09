@@ -32,7 +32,7 @@ class newsMetaImageTest extends \Test\Unit
 			$this->savedResponse[$name] = (new ReflectionProperty('eResponse', $name))->getValue(e107::getSingleton('eResponse'));
 		}
 
-		include_once e_PLUGIN . 'news/news.php';
+		$this->loadPageScript(e_PLUGIN.'news/news.php');
 
 		$this->news = new news_front();
 	}

@@ -398,6 +398,45 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * Runs $render, which renders a layout or includes a page script, and returns what it printed, with the style of the renderer {@see \e107::getRender()} shares put back as it was.
+	 *
+	 * @param callable $render
+	 * @return string
+	 */
+	protected function renderKeepingStyle(callable $render)
+	{
+		$renderer = \e107::getRender();
+		$held = $renderer->eSetStyle;
+		ob_start();
+
+		try
+		{
+			$render();
+		}
+		finally
+		{
+			$printed = ob_get_clean();
+			$renderer->eSetStyle = $held;
+		}
+
+		return $printed;
+	}
+
+	/**
+	 * Includes a page script for the classes it declares, once per process as require_once does, discarding both the page it prints and the render style its layout sets.
+	 *
+	 * @param string $file
+	 * @return void
+	 */
+	protected function loadPageScript($file)
+	{
+		$this->renderKeepingStyle(function () use ($file)
+		{
+			require_once($file);
+		});
+	}
+
+	/**
 	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns in _after().
 	 *
 	 * @return callable puts the stored row back as it was found and clears the preference cache

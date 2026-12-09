@@ -261,11 +261,10 @@ class e107Test extends \Test\Unit
 			</body> <!-- This tag is not necessary and is ignored and replaced. Left here only as a reference -->';
 
 
-		ob_start();
-
-		e107::renderLayout($LAYOUT, $opts);
-
-		$result = ob_get_clean();
+		$result = $this->renderKeepingStyle(function () use ($LAYOUT, $opts)
+		{
+			e107::renderLayout($LAYOUT, $opts);
+		});
 
 
 		$this::assertStringContainsString('<h3>MY HEADER</h3>', $result);
