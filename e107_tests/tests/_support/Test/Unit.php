@@ -26,6 +26,7 @@ namespace Test;
 class Unit extends \Codeception\Test\Unit
 {
 	use \Helper\PhpUnitCompat;
+	use \Test\ExecutionTime;
 	use \Test\Images;
 	use \Test\ProcessorTime;
 

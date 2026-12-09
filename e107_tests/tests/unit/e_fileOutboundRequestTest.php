@@ -928,6 +928,32 @@ class e_fileOutboundRequestTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] the limit in force before a download with the default timeout of 40 seconds, and the limit in force after it
+	 */
+	public function timeLimitsAroundADownload()
+	{
+		return array(
+			'a shorter one' => array(10, 40),
+			'a longer one'  => array(600, 600),
+		);
+	}
+
+	/**
+	 * @dataProvider timeLimitsAroundADownload
+	 * @param int $before
+	 * @param int $after
+	 */
+	public function testADownloadOnlyEverLengthensTheTimeLimitInForce($before, $after)
+	{
+		$this->requireFixtureServer();
+
+		self::assertSame((string) $after, self::executionLimitAfter($before, function ()
+		{
+			$this->assertDownloadLands(0, 'The download must land.');
+		}));
+	}
+
+	/**
 	 * Downloads through a chain of $stop redirects and asserts the final body landed whole.
 	 *
 	 * @param int    $stop

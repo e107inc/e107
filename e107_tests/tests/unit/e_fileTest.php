@@ -1448,4 +1448,35 @@ class e_fileTest extends \Test\Unit
 		self::assertTrue($this->fl->rmtree($root.'tree'));
 		self::assertFalse(file_exists($root.'tree'));
 	}
+
+	/**
+	 * @return array[] the limit in force before a file is sent, and the limit in force after it
+	 */
+	public function timeLimitsAroundASentFile()
+	{
+		return array(
+			'a shorter one' => array(10, 600),
+			'a longer one'  => array(1200, 1200),
+		);
+	}
+
+	/**
+	 * @dataProvider timeLimitsAroundASentFile
+	 * @param int $before
+	 * @param int $after
+	 */
+	public function testSendingAFileOnlyEverLengthensTheTimeLimitInForce($before, $after)
+	{
+		$root = $this->makeScratchDir('send');
+		$this->writeScratchFile($root.'sent.txt', 'sent');
+
+		$php = "set_time_limit($before); ";
+		$php .= "e107::getFile()->send(".var_export($root.'sent.txt', true).", array('roots' => array(".var_export($root, true)."))); ";
+		$php .= "echo PHP_EOL.'limit:'.ini_get('max_execution_time').PHP_EOL; ";
+
+		list($output) = $this->runInBootedCli($php);
+
+		self::assertContains('sent', $output, 'The file must be sent: '.implode("\n", $output));
+		self::assertContains('limit:'.$after, $output, implode("\n", $output));
+	}
 }
