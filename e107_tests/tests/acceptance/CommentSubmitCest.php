@@ -58,6 +58,26 @@ class CommentSubmitCest
 	}
 
 	/**
+	 * The form shows the name the guest's earlier comment gave and lets them change it no more.
+	 */
+	public function aGuestsNextCommentByFormKeepsTheirName(AcceptanceTester $I)
+	{
+		$this->postByScript($I, 'First, by script', self::NAME);
+
+		$I->amOnPage($this->formPage());
+		$I->seeInField('author_name', self::NAME);
+
+		$I->submitForm('#e-comment-form', array('comment' => 'Then by form'), 'commentsubmit');
+
+		$I->seeInDatabase('e107_comments', $this->onTheNews(array(
+			'comment_comment'     => 'Then by form',
+			'comment_author_id'   => 0,
+			'comment_author_name' => self::NAME,
+		)));
+		$I->seeElement('input[type=text][name=author_name][disabled]');
+	}
+
+	/**
 	 * Only a name a comment was stored under is kept for the guest's next one.
 	 */
 	public function aGuestRefusedAMembersNameMayStillGiveAnother(AcceptanceTester $I)
