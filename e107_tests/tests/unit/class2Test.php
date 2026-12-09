@@ -11,6 +11,8 @@
 
 	class class2Test extends \Codeception\Test\Unit
 	{
+		use \Test\BootedCli;
+
 		public $usr;
 		/*protected function _before()
 		{
@@ -782,6 +784,29 @@
 				'the refusal says nothing, so a line here is the child interpreter failing for another reason');
 			self::assertSame(1, $status,
 				'an MTA reads a zero status as a delivered message, so a bounce refused here is one it loses');
+		}
+
+
+		public function testACommandLineBootKeepsTheIdentityItsCallerDefined()
+		{
+			$visitor = self::visitor();
+			$visitor += array(
+				'USERNAME'        => '',
+				'ADMINNAME'       => '',
+				'USERTHEME'       => false,
+				'USERCLASS'       => '',
+				'USEREMAIL'       => '',
+				'USERJOINED'      => '',
+				'e_CLASS_REGEXP'  => '(^|,)('.str_replace(',', '|', $visitor['USERCLASS_LIST']).')(,|$)',
+				'e_NOBODY_REGEXP' => '(^|,)255(,|$)',
+			);
+
+			$names = var_export(array_keys($visitor), true);
+
+			list($output) = $this->runInBootedCliDefining($visitor, 'echo json_encode(array_combine('.$names.', array_map("constant", '.$names.')));');
+
+			self::assertSame(array(), array_values(preg_grep('/already defined/', $output)), implode("\n", $output));
+			self::assertContains(json_encode($visitor), $output);
 		}
 
 
