@@ -1837,6 +1837,37 @@ use e107\Reflection\ReflectionMethod;
 			$this->assertSame(array('qb1' => array('value' => '5', 'type' => ConnectionInterface::PARAM_INT)), $qb->getParameters());
 		}
 
+		/**
+		 * @return array<string, array{callable}> ways the builder binds a value without a type, given the query and the value
+		 */
+		public function arrayValueBinds()
+		{
+			return array(
+				'createNamedParameter'       => array(function($qb, $value) { return $qb->createNamedParameter($value); }),
+				'where pair'                 => array(function($qb, $value) { return $qb->select()->from('user')->where('user_email', $value); }),
+				'where with operator'        => array(function($qb, $value) { return $qb->select()->from('user')->where('user_email', '=', $value); }),
+				'where column map'           => array(function($qb, $value) { return $qb->select()->from('user')->where(array('user_email' => $value)); }),
+				'where group'                => array(function($qb, $value) { return $qb->select()->from('user')->where(function($q) use ($value) { $q->where('user_email', $value); }); }),
+				'expr eq'                    => array(function($qb, $value) { return $qb->expr()->eq('user_email', $value); }),
+				'set'                        => array(function($qb, $value) { return $qb->update('user')->set('user_email', $value); }),
+				'values'                     => array(function($qb, $value) { return $qb->insert('user')->values(array('user_email' => $value)); }),
+				'whereIn element'            => array(function($qb, $value) { return $qb->select()->from('user')->whereIn('user_email', array($value)); }),
+			);
+		}
+
+		/**
+		 * @dataProvider arrayValueBinds
+		 * @param callable $bind
+		 */
+		public function testAnArrayIsRefusedWhereverAValueIsBound($bind)
+		{
+			$qb = $this->makeQb();
+			$posted = array('value' => 'anything', 'type' => ConnectionInterface::PARAM_INT);
+
+			$this->assertThrowsInvalidArgument(function() use ($bind, $qb, $posted) { $bind($qb, $posted); });
+			$this->assertSame(array(), $qb->getParameters());
+		}
+
 		public function testExpressionFragments()
 		{
 			$qb = $this->makeQb();
