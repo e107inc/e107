@@ -1288,10 +1288,41 @@ class e107Email extends PHPMailer
 	}
 
 	/**
+	 * The signature an unsubscribe link carries over every one of its fields, so that a link this site did not send, or one with any field changed, can be refused.
+	 *
+	 * @param array $link field name => value, every field of the link but the signature itself
+	 * @return string|false 32 hexadecimal characters, or false when a field is not a single value or the site has no secret to key them with
+	 */
+	public function unsubscribeSignature(array $link)
+	{
+		foreach($link as $value)
+		{
+			if(!is_scalar($value))
+			{
+				return false;
+			}
+		}
+
+		ksort($link, SORT_STRING);
+
+		return $this->signature('e107 unsubscribe link v1', http_build_query($link, '', '&'));
+	}
+
+	/**
 	 * @param string $id
 	 * @return string|false 32 hexadecimal characters, or false when the site has no secret to key them with
 	 */
 	private function bounceMac($id)
+	{
+		return $this->signature('e107 bounce identifier v1', $id);
+	}
+
+	/**
+	 * @param string $purpose the HKDF info label, one for each kind of thing the site signs
+	 * @param string $data
+	 * @return string|false 32 hexadecimal characters, or false when the site has no secret to key them with
+	 */
+	private function signature($purpose, $data)
 	{
 		try
 		{
@@ -1302,9 +1333,9 @@ class e107Email extends PHPMailer
 			return false;
 		}
 
-		$key = \e107\Security\Hkdf::derive('sha256', pack('H*', $secret), 32, 'e107 bounce identifier v1');
+		$key = \e107\Security\Hkdf::derive('sha256', pack('H*', $secret), 32, $purpose);
 
-		return is_string($key) ? substr(hash_hmac('sha256', $id, $key), 0, 32) : false;
+		return is_string($key) ? substr(hash_hmac('sha256', $data, $key), 0, 32) : false;
 	}
 
 

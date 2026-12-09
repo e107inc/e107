@@ -20,10 +20,17 @@
  * none is deliberately exempt from the CSRF check, so a cookieless POST is what
  * an attacker sends and it is also the only shape in which the endpoint's own
  * verification is the thing being measured.
+ *
+ * A link for the user plugin also carries the signature the site gives it over
+ * every field, and one without it never reaches the check. Each link here is
+ * signed as a notification signs it unless a test says otherwise, so a refusal
+ * of a wrong email or join date still measures the check.
  */
 class NewsletterUnsubscribeCest
 {
 	const RESET_FILE = 'e107_tests_p6_unsubscribe_reset.php';
+
+	const SIGN_IN = 'Sign in to manage your subscriptions';
 
 	/**
 	 * NEWSLETTER, one of the classes the installer ships. Using a class the
@@ -70,13 +77,15 @@ class NewsletterUnsubscribeCest
 	}
 
 	/**
-	 * The payload an attacker can build without knowing anything about the
-	 * victim beyond a user id and a userclass id.
+	 * The victim's link, with $overrides in place when the site signs it and
+	 * $tampered applied afterwards; a null in $tampered drops that field.
 	 *
+	 * @param AcceptanceTester $I
 	 * @param array $overrides
+	 * @param array $tampered
 	 * @return string value for the id query parameter
 	 */
-	private function payload(array $overrides = array())
+	private function payload(AcceptanceTester $I, array $overrides = array(), array $tampered = array())
 	{
 		$data = array_merge(array(
 			'plugin'    => 'user',
@@ -86,18 +95,35 @@ class NewsletterUnsubscribeCest
 			'date'      => $this->victimJoin,
 		), $overrides);
 
-		return base64_encode(http_build_query($data, '', '&'));
+		$data['sig'] = $this->signature($I, $data);
+
+		return base64_encode(http_build_query(array_merge($data, $tampered), '', '&'));
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param array $link
+	 * @return string what the site signs $link with, or '' when it signs it with nothing
+	 */
+	private function signature(AcceptanceTester $I, array $link)
+	{
+		$I->amOnPage('/'.self::RESET_FILE.'?sign='.urlencode(base64_encode(http_build_query($link, '', '&'))));
+
+		return preg_match('/SIGNATURE=([0-9a-f]*);/', $I->grabPageSource(), $match) ? $match[1] : '';
 	}
 
 	/**
 	 * @param AcceptanceTester $I
 	 * @param array $overrides
+	 * @param array $tampered
 	 * @return void
 	 */
-	private function postRemoval(AcceptanceTester $I, array $overrides = array())
+	private function postRemoval(AcceptanceTester $I, array $overrides = array(), array $tampered = array())
 	{
+		$payload = $this->payload($I, $overrides, $tampered);
+
 		$I->resetAllCookies();
-		$I->sendPostRequest('/unsubscribe.php?id='.urlencode($this->payload($overrides)),
+		$I->sendPostRequest('/unsubscribe.php?id='.urlencode($payload),
 			array('remove' => 'Remove'));
 	}
 
@@ -147,6 +173,7 @@ class NewsletterUnsubscribeCest
 		$this->postRemoval($I, array('email' => 'somebody-else@example.com'));
 
 		$this->seeClassIntact($I, 'email did not match the user row');
+		$I->dontSee(self::SIGN_IN);
 	}
 
 	public function aForgedJoinDateDoesNotStripTheUserclass(AcceptanceTester $I)
@@ -156,6 +183,7 @@ class NewsletterUnsubscribeCest
 		$this->postRemoval($I, array('date' => 1));
 
 		$this->seeClassIntact($I, 'join date did not match the user row');
+		$I->dontSee(self::SIGN_IN);
 	}
 
 	public function anEmailThatIsNotAStringDoesNotStripTheUserclass(AcceptanceTester $I)
@@ -167,11 +195,12 @@ class NewsletterUnsubscribeCest
 		));
 
 		$this->seeClassIntact($I, 'the email was not a string');
+		$I->see(self::SIGN_IN);
 	}
 
 	/**
-	 * The whole tuple invented. This is the request an attacker actually sends:
-	 * they know a user id exists and they know which class they want gone.
+	 * The whole tuple invented: a user id that exists and the class to be
+	 * removed from, and nothing else right.
 	 */
 	public function aWhollyFabricatedTupleDoesNotStripTheUserclass(AcceptanceTester $I)
 	{
@@ -183,6 +212,7 @@ class NewsletterUnsubscribeCest
 		));
 
 		$this->seeClassIntact($I, 'nothing in the tuple identified the user');
+		$I->dontSee(self::SIGN_IN);
 	}
 
 	/**
@@ -194,9 +224,10 @@ class NewsletterUnsubscribeCest
 	{
 		$I->wantTo('keep the confirmation page refusing a forged tuple');
 
+		$payload = $this->payload($I, array('email' => 'somebody-else@example.com'));
+
 		$I->resetAllCookies();
-		$I->amOnPage('/unsubscribe.php?id='
-			.urlencode($this->payload(array('email' => 'somebody-else@example.com'))));
+		$I->amOnPage('/unsubscribe.php?id='.urlencode($payload));
 
 		$this->seeTheEndpointRan($I);
 		$I->see('Invalid URL');
@@ -207,12 +238,69 @@ class NewsletterUnsubscribeCest
 	{
 		$I->wantTo('keep offering the confirmation form for a genuine unsubscribe link');
 
+		$payload = $this->payload($I);
+
 		$I->resetAllCookies();
-		$I->amOnPage('/unsubscribe.php?id='.urlencode($this->payload()));
+		$I->amOnPage('/unsubscribe.php?id='.urlencode($payload));
 
 		$this->seeTheEndpointRan($I);
 		$I->see('Please click the button below to remove');
 		$I->seeInSource($this->victimEmail);
+	}
+
+	public function anUnsignedLinkDoesNotStripTheUserclass(AcceptanceTester $I)
+	{
+		$I->wantTo('refuse an unsubscribe link that carries no signature');
+
+		$this->postRemoval($I, array(), array('sig' => null));
+
+		$this->seeClassIntact($I, 'the link was not signed');
+		$I->see(self::SIGN_IN);
+	}
+
+	public function aLinkSignedWithAnotherSignatureDoesNotStripTheUserclass(AcceptanceTester $I)
+	{
+		$I->wantTo('refuse an unsubscribe link whose signature is not the one the site gave it');
+
+		$this->postRemoval($I, array(), array('sig' => str_repeat('0', 32)));
+
+		$this->seeClassIntact($I, 'the signature was not the site\'s');
+		$I->see(self::SIGN_IN);
+	}
+
+	/**
+	 * A link names the class it was sent for, and changing that number must not
+	 * take the member out of another class they hold.
+	 */
+	public function aLinkMovedToAnotherClassDoesNotStripThatClass(AcceptanceTester $I)
+	{
+		$I->wantTo('refuse a signed unsubscribe link whose class has been changed');
+
+		$I->updateInDatabase('e107_user', array('user_class' => '2,'.self::CLASS_ID), array('user_id' => $this->victimId));
+
+		$this->postRemoval($I, array(), array('userclass' => 2));
+
+		$this->seeTheEndpointRan($I);
+		$I->seeInDatabase('e107_user', array(
+			'user_id'    => $this->victimId,
+			'user_class' => '2,'.self::CLASS_ID,
+		));
+		$I->dontSee('has been removed from');
+		$I->see(self::SIGN_IN);
+	}
+
+	public function anUnsignedLinkAsksTheMemberToSignIn(AcceptanceTester $I)
+	{
+		$I->wantTo('send an unsigned unsubscribe link to the sign-in page instead of the confirmation form');
+
+		$payload = $this->payload($I, array(), array('sig' => null));
+
+		$I->resetAllCookies();
+		$I->amOnPage('/unsubscribe.php?id='.urlencode($payload));
+
+		$this->seeTheEndpointRan($I);
+		$I->see(self::SIGN_IN);
+		$I->dontSee('Please click the button below to remove');
 	}
 
 	/**
@@ -234,7 +322,7 @@ class NewsletterUnsubscribeCest
 	}
 
 	/**
-	 * @return string
+	 * @return string a page that resets the request throttles, or, given a link in its sign parameter, prints the signature the site gives that link
 	 */
 	private function resetSource()
 	{
@@ -245,6 +333,12 @@ $_E107['allow_guest'] = true;
 require_once(__DIR__.'/class2.php');
 {{E107_TEST_PROBE_GUARD}}
 header('Content-Type: text/plain');
+if(isset($_GET['sign']))
+{
+	parse_str(base64_decode($_GET['sign']), $link);
+	echo 'SIGNATURE=', e107::getEmail()->unsubscribeSignature($link), ';';
+	exit;
+}
 // Every request in the container arrives from the bridge address, so a Cest
 // that makes more than a handful of them bans itself part way through.
 e107::getDb()->delete('online');
