@@ -12,6 +12,9 @@ final class Tree
 	/** A theme answers to the one framework its own theme.xml loads, so a rule written for core's markup stops at this tree. */
 	private static $themeTree = 'e107_themes';
 
+	/** The rest of the PHP core ships, which no markup rule reaches: e107_images' entry points, the language files and e107_web's scripts. */
+	private static $otherTrees = array('e107_images', 'e107_languages', 'e107_web');
+
 	/**
 	 * @param string $directory relative to the Codeception root, '' for all of it
 	 * @param array $skippedDirectories names of directories to leave out, at any depth
@@ -40,6 +43,16 @@ final class Tree
 	public static function corePhpFiles()
 	{
 		return self::phpFilesInTrees(self::$coreTrees);
+	}
+
+	/**
+	 * Every PHP file the installation ships, wherever core keeps it, minus anything vendored, for a rule about code rather than markup.
+	 *
+	 * @return array absolute paths
+	 */
+	public static function allShippedPhpFiles()
+	{
+		return self::phpFilesInTrees(array_merge(self::$coreTrees, array(self::$themeTree), self::$otherTrees));
 	}
 
 	/**
