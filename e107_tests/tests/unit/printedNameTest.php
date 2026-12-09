@@ -13,6 +13,7 @@
 class printedNameTest extends \Codeception\Test\Unit
 {
 	use \Test\HtmlAttributes;
+	use \Test\PageXPath;
 	use \Test\Locales;
 
 	const PICTURE = 'k7n <img src=&quot;/tea.png&quot; title=&quot;x onload=go() y&quot;>';

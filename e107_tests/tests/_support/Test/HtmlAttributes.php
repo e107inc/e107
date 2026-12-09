@@ -9,9 +9,6 @@
 
 namespace Test;
 
-use DOMDocument;
-use DOMXPath;
-
 /**
  * Reads the attributes of a fragment of HTML the way a browser would build its elements.
  */
@@ -36,26 +33,11 @@ trait HtmlAttributes
 	{
 		$found = array();
 
-		foreach (self::pageXPath('<div>'.$html.'</div>')->query($query) as $attribute)
+		foreach (PageParser::pageXPath('<div>'.$html.'</div>')->query($query) as $attribute)
 		{
 			$found[] = $names ? $attribute->nodeName : $attribute->nodeValue;
 		}
 
 		return $found;
-	}
-
-	/**
-	 * @param string $page
-	 * @return DOMXPath over the page as a browser builds it
-	 */
-	protected static function pageXPath($page)
-	{
-		$document = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$document->loadHTML('<?xml encoding="utf-8"?>'.$page);
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
-		return new DOMXPath($document);
 	}
 }
