@@ -2545,6 +2545,9 @@ class e_file
 	 *                     REPLACES the getSendRoots() default rather than adding
 	 *                     to it, so a caller handling untrusted input can narrow
 	 *                     itself to a single directory.
+	 *                     'filename' => the name the browser saves it as, by
+	 *                     default the name of the file on disk; control
+	 *                     characters are dropped and quotes escaped.
 	 *
 	 */
 	function send($file, $opts = array())
@@ -2598,6 +2601,7 @@ class e_file
 		// that passed the containment check.
 		if(is_file($path) && is_readable($path) && connection_status() == 0)
 		{
+			$file = addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', vartrue($opts['filename'], $file)), '"\\');
 			$seek = 0;
 			if(strpos(varset($_SERVER['HTTP_USER_AGENT'], ''), "MSIE") !== false)
 			{

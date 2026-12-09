@@ -43,6 +43,12 @@ class PmAttachmentCest
 	/** Its subject, which show_pm() also hands to the pm shortcode batch. */
 	const SUBJECT = 'PM-SUBJECT-SECRET-WORDS';
 
+	/** An attachment an upgraded site still holds beside the plugin. */
+	const LEGACY_SECRET = 'PM-LEGACY-ATTACHMENT-BYTES';
+
+	/** A file outside every attachment directory, which a stored name links to. */
+	const OUTSIDE_SECRET = 'PM-OUTSIDE-FILE-BYTES';
+
 	/** @var int */
 	private $alice;
 
@@ -84,6 +90,8 @@ class PmAttachmentCest
 	public function _after(AcceptanceTester $I)
 	{
 		$I->startFollowingRedirects();
+		$I->probe('act=tidy');
+		$I->removeAppPath('e107_plugins/pm/attachments');
 		$I->dropPluginInstall(self::PLUGIN);
 		$I->dropPluginProbe();
 	}
@@ -105,7 +113,7 @@ class PmAttachmentCest
 
 		$I->seeResponseCodeIs(200);
 		$I->seeInSource(self::SECRET);
-		$I->seeHttpHeader('Content-Disposition', 'attachment; filename=secret.txt');
+		$I->seeHttpHeader('Content-Disposition', 'attachment; filename="secret.txt"');
 	}
 
 	/**
@@ -120,7 +128,7 @@ class PmAttachmentCest
 
 		$I->seeResponseCodeIs(200);
 		$I->seeInSource(self::SECRET);
-		$I->seeHttpHeader('Content-Disposition', 'attachment; filename=secret.txt');
+		$I->seeHttpHeader('Content-Disposition', 'attachment; filename="secret.txt"');
 	}
 
 	/**
@@ -291,6 +299,41 @@ class PmAttachmentCest
 	}
 
 	/**
+	 * An attachment stored beside the plugin, where releases before the media tree put it, is still served.
+	 */
+	public function anAttachmentLeftBesideThePluginIsServed(AcceptanceTester $I)
+	{
+		$id = (int) $this->grab('/PM_ID=(\d+)/', $I->probe('act=pm&where=legacy&from='.$this->alice
+			.'&to='.$this->bob.'&body='.urlencode(self::LEGACY_SECRET)));
+
+		$I->loginToForum('pmbob');
+		$I->stopFollowingRedirects();
+
+		$I->amOnPage($this->attachmentUrl($id));
+
+		$I->seeResponseCodeIs(200);
+		$I->seeInSource(self::LEGACY_SECRET);
+		$I->seeHttpHeader('Content-Disposition', 'attachment; filename="secret.txt"');
+	}
+
+	/**
+	 * A stored name that links to a file outside the attachment directories is refused.
+	 */
+	public function anAttachmentThatLinksOutOfItsDirectoryIsRefused(AcceptanceTester $I)
+	{
+		$id = (int) $this->grab('/PM_ID=(\d+)/', $I->probe('act=pm&where=link&from='.$this->alice
+			.'&to='.$this->bob.'&body='.urlencode(self::OUTSIDE_SECRET)));
+
+		$I->loginToForum('pmbob');
+		$I->stopFollowingRedirects();
+
+		$I->amOnPage($this->attachmentUrl($id));
+
+		$I->dontSeeInSource(self::OUTSIDE_SECRET);
+		$I->seeResponseCodeIs(302);
+	}
+
+	/**
 	 * @param int $pmId
 	 * @param int $index attachment number within the message
 	 * @return string
@@ -362,6 +405,8 @@ if(!defined('e_CURRENT_PLUGIN'))
 
 $act = isset($_GET['act']) ? $_GET['act'] : '';
 $db = e107::getDb();
+$legacyDir = e_PLUGIN.'pm/attachments/';
+$outside = e_MEDIA.'e107_tests_pm_outside.txt';
 
 switch($act)
 {
@@ -382,17 +427,31 @@ switch($act)
 		// outbox copy of a class or multi-recipient send.
 		$to = isset($_GET['to_name']) ? $_GET['to_name'] : (string) (int) $_GET['to'];
 		$fname = isset($_GET['fname']) ? basename($_GET['fname']) : '';
+		$where = isset($_GET['where']) ? $_GET['where'] : '';
 
 		if($fname === '')
 		{
 			// The shape upload_handler.php gives an attachment:
 			// time()_USERID_<random>_<original name>
 			$fname = time().'_'.$from.'_'.e_random::hex(16).'_secret.txt';
-			$dir = e107::getFile()->getUserDir($from, true, 'attachments');
+			$dir = ($where === 'legacy') ? $legacyDir : e107::getFile()->getUserDir($from, true, 'attachments');
+			$file = ($where === 'link') ? $outside : $dir.$fname;
 
-			if(file_put_contents($dir.$fname, $_GET['body']) === false)
+			if(!is_dir($dir) && !mkdir($dir, 0755, true))
 			{
-				echo 'could not write '.$dir.$fname."\n";
+				echo 'could not create '.$dir."\n";
+				exit;
+			}
+
+			if(file_put_contents($file, $_GET['body']) === false)
+			{
+				echo 'could not write '.$file."\n";
+				exit;
+			}
+
+			if($where === 'link' && (!symlink(realpath($file), $dir.$fname) || file_get_contents($dir.$fname) !== $_GET['body']))
+			{
+				echo 'could not link '.$dir.$fname.' to '.$file."\n";
 				exit;
 			}
 		}
@@ -420,6 +479,11 @@ switch($act)
 		}
 
 		echo "PROBE_OK PM_ID=".$id." FNAME=".$fname."\n";
+		break;
+
+	case 'tidy':
+		@unlink($outside);
+		echo "PROBE_OK tidy\n";
 		break;
 
 	case 'lastpm':
