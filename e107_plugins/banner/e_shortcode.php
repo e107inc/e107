@@ -27,7 +27,7 @@ class banner_shortcodes extends e_shortcode
 		$sql = e107::getDb();
 		$tp = e107::getParser();
 		$time = time();
-		$campaign = (isset($parm['campaign']) ? $parm['campaign'] : $parm);
+		$campaign = is_array($parm) ? varset($parm['campaign']) : $parm;
 
 		$query = " (banner_startdate=0 OR banner_startdate <= {$time}) AND (banner_enddate=0 OR banner_enddate > {$time}) AND (banner_impurchased=0 OR banner_impressions<=banner_impurchased)" . ($campaign ? " AND banner_campaign='" . $tp->toDB($campaign) . "'" : '') . "
 		AND banner_active IN (" . USERCLASS_LIST . ") ";
