@@ -22,7 +22,7 @@ class searchCoreHandlersTest extends \Test\Unit
 			"e107::getConfig('search')->setPref('core_handlers/comments/class', e_UC_PUBLIC); "
 		);
 
-		$this->assertSame(1, $this->searchPageXPath($html)->query("//input[@name='t[comments]']")->length,
+		$this->assertSame(1, self::pageXPath($html)->query("//input[@name='t[comments]']")->length,
 			"A site with comments enabled and no plugin search handler must still offer the comments search.\n" . $html);
 	}
 
@@ -33,7 +33,7 @@ class searchCoreHandlersTest extends \Test\Unit
 			"e107::getConfig('search')->removePref('plug_handlers'); "
 		);
 
-		$this->assertSame(1, $this->searchPageXPath($html)->query("//input[@name='q']")->length,
+		$this->assertSame(1, self::pageXPath($html)->query("//input[@name='q']")->length,
 			"The search page must still render its form when its only search handler's plugin is gone and comments are disabled.\n" . $html);
 	}
 

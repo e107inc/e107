@@ -184,7 +184,7 @@ class searchCommentHandlersTest extends \Test\Unit
 		$this->assertStringNotContainsString('core_handlers[users]', $page,
 			"Core registers no users search handler, so there is nothing for that row to configure.\n" . $page);
 
-		$xpath = $this->searchPageXPath($page);
+		$xpath = self::pageXPath($page);
 		$rows = $xpath->query("//select[substring(@name, string-length(@name) - 6) = '[order]']")->length;
 
 		$this->assertGreaterThan(0, $rows, "The handler table should render.\n" . $page);
