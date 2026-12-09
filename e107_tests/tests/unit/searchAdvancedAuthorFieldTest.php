@@ -14,6 +14,7 @@
 class searchAdvancedAuthorFieldTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Helper\SearchPage;
 
 	/**
@@ -41,7 +42,7 @@ class searchAdvancedAuthorFieldTest extends \Codeception\Test\Unit
 	public function testAuthorQueryValueReachesNeitherTheAdvancedBlockNorItsScript($author)
 	{
 		$html = $this->renderSearchPage('_blank', "\$_GET['author'] = \$_REQUEST['author'] = ".var_export($author, true)."; ");
-		$xpath = $this->searchPageXPath($html);
+		$xpath = self::pageXPath($html);
 
 		$this->assertGreaterThan(0, $xpath->query("//*[@id='search-advanced']//input[@type='text']")->length,
 			"The author field did not render, so there is nothing to test.\n".$html);
