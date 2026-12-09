@@ -2600,22 +2600,18 @@ class eRouter
 		foreach ($params as $k => $v)
 		{
 			if (null !== $key) $k = $key.'['.rawurlencode($k).']';
+			elseif ($encode) $k = rawurlencode($k);
 
 			if (is_array($v)) $pairs[] = $this->createPathInfo($v, $options, $k);
 			else 
 			{
 				if(null === $v)
 				{
-					if($encode)
-					{
-						$k = null !== $key ? $k : rawurlencode($k);
-					}
 					$pairs[] = $k;
 					continue;
 				}
 				if($encode)
 				{
-					$k =  null !== $key ? $k : rawurlencode($k);
 					$v = rawurlencode($v);
 				}
 				$pairs[] = $k.$equal.$v;
