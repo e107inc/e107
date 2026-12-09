@@ -12,6 +12,8 @@
  *
  * Issue #7216: a featurebox shortcode reads its parameters whether the tag hands them over as a string
  * ({SC=a=1}) or as an array ({SC: a=1}, and array() for a bare {SC}).
+ *
+ * A column holds from one to a hundred items.
  */
 class featureboxShortcodeParametersTest extends \Codeception\Test\Unit
 {
@@ -60,6 +62,29 @@ class featureboxShortcodeParametersTest extends \Codeception\Test\Unit
 		self::assertSame($twoColumns, $this->shortcodes()->sc_featurebox_items(array('cols' => '2')));
 	}
 
+	public function testAColumnHoldsAtMostAHundredItems()
+	{
+		$this->haveDefaultCategory();
+
+		$hundred = $this->shortcodes()->sc_featurebox_items('cols=100');
+
+		self::assertNotSame($this->shortcodes()->sc_featurebox_items('cols=99'), $hundred, 'a column still takes a hundred items');
+		self::assertSame($hundred, $this->shortcodes()->sc_featurebox_items('cols=1000'));
+	}
+
+	public function testAColumnHoldsAtLeastOneItem()
+	{
+		$this->haveDefaultCategory(2);
+		$shortcodes = $this->shortcodes();
+		$category = $shortcodes->getCategoryModel('default');
+
+		self::assertSame(
+			$shortcodes->render(clone $category, 'bootstrap_tabs', array('cols' => 1)),
+			$shortcodes->render(clone $category, 'bootstrap_tabs', array('cols' => -2)),
+			'each column the tabs open, they close'
+		);
+	}
+
 	public function testTheNavigationReadsAnArray()
 	{
 		$list = $this->navigation('base=list');
@@ -93,7 +118,10 @@ class featureboxShortcodeParametersTest extends \Codeception\Test\Unit
 		e107::getDb()->delete('featurebox_category', "fb_category_title LIKE '".self::PREFIX."%'");
 	}
 
-	private function haveDefaultCategory()
+	/**
+	 * @param int $items how many items to put in it
+	 */
+	private function haveDefaultCategory($items = 1)
 	{
 		$category = (int) e107::getDb()->insert('featurebox_category', array(
 			'fb_category_title'    => self::PREFIX.'category',
@@ -105,18 +133,21 @@ class featureboxShortcodeParametersTest extends \Codeception\Test\Unit
 			'fb_category_parms'    => '',
 		));
 
-		self::assertGreaterThan(0, (int) e107::getDb()->insert('featurebox', array(
-			'fb_title'      => self::PREFIX.'item',
-			'fb_text'       => 'Text',
-			'fb_mode'       => 0,
-			'fb_class'      => 0,
-			'fb_rendertype' => 0,
-			'fb_template'   => 'default',
-			'fb_order'      => 1,
-			'fb_image'      => '',
-			'fb_imageurl'   => '',
-			'fb_category'   => $category,
-		)), 'the item was not seeded');
+		for($order = 1; $order <= $items; $order++)
+		{
+			self::assertGreaterThan(0, (int) e107::getDb()->insert('featurebox', array(
+				'fb_title'      => self::PREFIX.'item',
+				'fb_text'       => 'Text',
+				'fb_mode'       => 0,
+				'fb_class'      => 0,
+				'fb_rendertype' => 0,
+				'fb_template'   => 'default',
+				'fb_order'      => $order,
+				'fb_image'      => '',
+				'fb_imageurl'   => '',
+				'fb_category'   => $category,
+			)), 'the item was not seeded');
+		}
 	}
 
 	/**
