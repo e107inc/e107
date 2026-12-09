@@ -10,7 +10,7 @@
 namespace Test;
 
 /**
- * PHP that a booted child runs to seed a news item, for the tests that search for one.
+ * PHP that a booted child runs to seed a news item and to remove it again, for the tests that search for one.
  */
 final class NewsSeed
 {
@@ -29,5 +29,24 @@ final class NewsSeed
 			. "'news_datestamp' => time() - 60, 'news_start' => 0, 'news_end' => 0, 'news_class' => 0, "
 			. "'news_render_type' => 0))->execute(); "
 			. "\$news = e107::getDb()->createQueryBuilder()->select('news_id')->from('news')->where('news_title', ".$title.")->fetchOne(); ";
+	}
+
+	/**
+	 * @param string $title the title the item was seeded under
+	 * @param string[] $deletes PHP expressions deleting the case's other rows, each false when its delete fails
+	 * @return string PHP that deletes the item and those rows, then exits non-zero with the database's reasons if any delete failed
+	 */
+	public static function removal($title, array $deletes = array())
+	{
+		array_unshift($deletes, "e107::getDb()->createQueryBuilder()->delete('news')->where('news_title', ".var_export((string) $title, true).")->execute()");
+
+		$php = "\$failed = array(); ";
+
+		foreach($deletes as $delete)
+		{
+			$php .= "if((".$delete.") === false) { \$failed[] = e107::getDb()->getLastErrorText(); } ";
+		}
+
+		return $php."if(\$failed) { echo 'The case left rows behind: '.implode('; ', \$failed); exit(1); } ";
 	}
 }
