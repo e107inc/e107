@@ -216,7 +216,7 @@ if(false === $cached)
 				
 	$cached = $ns->tablerender($caption, $menu, 'blog_calendar', true);
 //	echo "day= ".$req_day. " month=".$req_month." year=".$req_year." links=".print_a($day_links)." ws=".$pref['blogcal_ws'];
-	e107::getCache()->set($cString, $menu);
+	e107::getCache()->set($cString, $cached);
 	
 }
 

@@ -165,6 +165,21 @@ class NewsCachedReadersTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider readers
+	 * @param string $reader
+	 * @param array $columns
+	 * @param bool $cachesOnlyAList
+	 */
+	public function testACachedReaderAnswersAsTheRenderThatWroteTheEntry($reader, array $columns, $cachesOnlyAList)
+	{
+		$this->haveItemIn($columns, array(), $cachesOnlyAList);
+		$written = $this->render($reader);
+
+		$this->assertNotEmpty(glob(e_CACHE_CONTENT.'C_*.cache.php'), 'the reader wrote no entry to answer from');
+		$this->assertSame($written, $this->render($reader));
+	}
+
+	/**
 	 * @param array $columns the news columns that put an item in the reader
 	 * @param array $dates the item's start or end date
 	 * @param bool $cachesOnlyAList whether to plant first an item that stays listed, so that the reader has something to cache
