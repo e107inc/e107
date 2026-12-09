@@ -21,6 +21,8 @@
  *	Display comments
  */
 
+use e107\Http\Request;
+
 require_once('class2.php');
 e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/lan_'.e_PAGE);
 
@@ -117,27 +119,26 @@ if(e_AJAX_REQUEST) // TODO improve security
 	{
 		$pid 				= intval(varset($_POST['pid'], 0)); // ID of the specific comment being edited (nested comments - replies)
 		$row 				= array();
-		$authName           = e107::getParser()->filter($_POST['author_name'], 'str');
-		$clean_authorname 	= vartrue($authName,USERNAME);
+		$userName           = defset('USERNAME', '');
+		$authName           = e107::getParser()->filter(Request::getStringParam($_POST, 'author_name'), 'str');
+		$clean_authorname 	= vartrue($authName, $userName);
 		$clean_comment 		= e107::getParser()->toText($_POST['comment']);
 		$clean_subject 		= e107::getParser()->filter($_POST['subject'],'str');
 		$clean_table        = e107::getParser()->filter($_POST['table'],'str');
-		
-		$_SESSION['comment_author_name'] = $clean_authorname;
 		
 		$row['comment_pid'] 		= $pid;
 		$row['comment_item_id']		= intval($_POST['itemid']);
 		$row['comment_type']		= e107::getComment()->getCommentType($tp->toDB($clean_table,true));
 		$row['comment_subject'] 	= $tp->toDB($clean_subject);
 		$row['comment_comment'] 	= $tp->toDB($clean_comment);
-		$row['user_image'] 			= USERIMAGE;
+		$row['user_image'] 			= defset('USERIMAGE', '');
 		$row['user_id']				= (USERID) ? USERID : 0;
-		$row['user_name'] 			= USERNAME;
-		$row['comment_author_name'] = $tp->toDB($clean_authorname);
+		$row['user_name'] 			= $userName;
+		$row['comment_author_name'] = $tp->toDB(vartrue($clean_authorname, 'Anonymous'));
 		$row['comment_author_id'] 	= (USERID) ? USERID : 0;
 		$row['comment_datestamp'] 	= time();
 		$row['comment_blocked']		= (check_class($pref['comments_moderate']) ? 2 : 0);
-		$row['comment_share']		= ($_POST['comment_share']);
+		$row['comment_share']		= Request::getStringParam($_POST, 'comment_share');
 		
 		$newid = e107::getComment()->enter_comment($row);
 	
@@ -146,7 +147,7 @@ if(e_AJAX_REQUEST) // TODO improve security
 	
 		if(is_numeric($newid) && ($_GET['mode'] == 'submit'))
 		{
-			
+			$_SESSION['comment_author_name'] = $clean_authorname;
 			$row['comment_id']			= $newid; 		
 			$width = ($pid) ? 1 : 0;
 			

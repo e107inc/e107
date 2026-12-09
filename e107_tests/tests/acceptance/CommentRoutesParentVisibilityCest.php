@@ -493,7 +493,7 @@ class CommentRoutesParentVisibilityCest
 		}
 
 		$this->unlockPage($I, 'CMTPAGEPASSWORD');
-		$I->sendAjaxPostRequest('/comment.php?ajax_used=1&mode=submit', $this->commentFields('Posted on the unlocked page', $token,
+		$I->sendCommentByScript($this->commentFields('Posted on the unlocked page', $token,
 			array('table' => 'page', 'itemid' => $this->items['CMTPAGEPASSWORD'])));
 		$I->seeInDatabase('e107_comments', array('comment_comment' => 'Posted on the unlocked page', 'comment_item_id' => $this->items['CMTPAGEPASSWORD']));
 	}
@@ -567,7 +567,7 @@ class CommentRoutesParentVisibilityCest
 	 */
 	private function postAjaxComment(AcceptanceTester $I, $table, $marker, $token)
 	{
-		$I->sendAjaxPostRequest('/comment.php?ajax_used=1&mode=submit', $this->commentFields('Posted on '.$marker, $token,
+		$I->sendCommentByScript($this->commentFields('Posted on '.$marker, $token,
 			array('table' => $table, 'itemid' => $this->items[$marker])));
 	}
 
