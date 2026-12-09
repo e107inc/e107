@@ -74,32 +74,6 @@ else
 
 
 $dl->init();
-
-// Legacy Comment Save.
-if(isset($_POST['commentsubmit']))
-{
-	if(!$sql->select("download", "download_comment", "download_id = '{$id}' "))
-	{
-		e107::redirect();
-		exit;
-	}
-	else
-	{
-		$dlrow = $sql->fetch();
-		if($dlrow['download_comment'] && (ANON === true || USER === true))
-		{
-			$clean_authorname = $_POST['author_name'];
-			$clean_comment = $_POST['comment'];
-			$clean_subject = $_POST['subject'];
-
-			e107::getComment()->enter_comment($clean_authorname, $clean_comment, "download", $id, $pid, $clean_subject);
-			//			$e107cache->clear("comment.download.{$sub_action}");	$sub_action not used here
-			e107::getCache()->clear("comment.download");
-		}
-	}
-}
-
-
 $dl->load();
 
 if(!defined("e_PAGETITLE"))

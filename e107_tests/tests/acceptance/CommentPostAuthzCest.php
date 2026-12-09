@@ -369,7 +369,7 @@ class CommentPostAuthzCest
 	 */
 	private function postAjax(AcceptanceTester $I, $table, $itemId, $text)
 	{
-		$I->sendAjaxPostRequest('/comment.php?ajax_used=1&mode=submit', array(
+		$I->sendCommentByScript(array(
 			'comment'       => $text,
 			'subject'       => 'vhf5 subject',
 			'author_name'   => '',

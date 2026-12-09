@@ -8,6 +8,7 @@
  *
  */
 
+use e107\Http\Request;
 
 if (!defined('e107_INIT')) { exit; }
 
@@ -149,8 +150,8 @@ class e_signup
 		// 'resend_newemail' - corrected email address
 		// 'resend_password' - password (required if changing email address)
 
-		$identifier = $this->postedString('resend_email');
-		$password = $this->postedString('resend_password');
+		$identifier = Request::getStringParam($_POST, 'resend_email');
+		$password = Request::getStringParam($_POST, 'resend_password');
 
 		$clean_email = $tp->toDB($identifier); // may also be username
 		/*if(!check_email($clean_email))
@@ -158,7 +159,7 @@ class e_signup
 			$clean_email = "xxx";
 		}*/
 
-		$new_email = $tp->toDB($this->postedString('resend_newemail'));
+		$new_email = $tp->toDB(Request::getStringParam($_POST, 'resend_newemail'));
 		if(!check_email($new_email ))
 		{
 			$new_email = FALSE;
@@ -263,16 +264,6 @@ class e_signup
 
 
 		return $result;
-	}
-
-
-	/**
-	 * @param string $field
-	 * @return string what was posted in $field, or '' when it was not a string
-	 */
-	private function postedString($field)
-	{
-		return (isset($_POST[$field]) && is_string($_POST[$field])) ? $_POST[$field] : '';
 	}
 
 

@@ -8,6 +8,8 @@
  *
  */
 
+use e107\Http\Request;
+
 if (!e107::isInstalled('download')) { exit(); }
 
 class download
@@ -97,7 +99,7 @@ class download
 		$tp = e107::getParser();
 		$pref = e107::getPref();
 	
-		$tmp = explode('.', e_QUERY);
+		$tmp = array_pad(explode('.', e_QUERY), 6, '');
 		
 		$order = str_replace("download_","", varset($pref['download_order'], 'id'));
 						
@@ -111,10 +113,10 @@ class download
 		// v2.x 
 		if(!empty($_GET['action']))
 		{
-			$this->qry['action'] 	= (string) $_GET['action'];
+			$this->qry['action'] 	= Request::getStringParam($_GET, 'action');
 			$this->qry['view'] 		= varset($_GET['view']) ? intval($_GET['view']) : $this->qry['view'];
-			$this->qry['id']		= intval($_GET['id']);
-			$this->qry['order'] 	= vartrue($_GET['order']) && in_array("download_".$_GET['order'],$this->orderOptions) ? $_GET['order'] : $this->qry['order'];
+			$this->qry['id']		= (int) varset($_GET['id'], 0);
+			$this->qry['order'] 	= in_array("download_".Request::getStringParam($_GET, 'order'),$this->orderOptions) ? $_GET['order'] : $this->qry['order'];
 			$this->qry['sort'] 		= (varset($_GET['sort']) == 'asc') ? "asc" : 'desc';
 			$this->qry['from']		= intval(varset($_GET['from'],0));
 
@@ -147,8 +149,8 @@ class download
 		if(varset($_POST['view'])) 
 		{
 			$this->qry['view'] 		= varset($_POST['view']) ? intval($_POST['view']) : 10;
-			$this->qry['order'] 	= varset($_POST['order']) && in_array("download_".$_POST['order'],$this->orderOptions) ? $_POST['order'] : 'datestamp';
-			$this->qry['sort'] 		= (strtolower($_POST['sort']) == 'asc') ? "asc" : 'desc';	
+			$this->qry['order'] 	= in_array("download_".Request::getStringParam($_POST, 'order'),$this->orderOptions) ? $_POST['order'] : 'datestamp';
+			$this->qry['sort'] 		= (strtolower(Request::getStringParam($_POST, 'sort')) == 'asc') ? "asc" : 'desc';
 		}	
 		
 
@@ -535,6 +537,8 @@ class download
 			return null;
 		}
 
+		$this->enterPostedComment($dlrow);
+
 		if(!defined("DL_IMAGESTYLE"))
 		{
 			define("DL_IMAGESTYLE","border:0px");
@@ -644,7 +648,7 @@ class download
 		{
 			$template = e107::getTemplate('download','download');
 			
-			$DOWNLOAD_LIST_CAPTION 		= $template['list']['caption'];	
+			$DOWNLOAD_LIST_CAPTION 		= varset($template['list']['caption']);
 			$DOWNLOAD_LIST_TABLE_START 	= $template['list']['start'];	
 			$DOWNLOAD_LIST_TABLE 		= $template['list']['item'];
 			$DOWNLOAD_LIST_TABLE_END 	= $template['list']['end'];		
@@ -1146,6 +1150,35 @@ class download
 		}
 
 		return $sql->fetch();
+	}
+
+
+	/**
+	 * Enters the comment a browser without JavaScript posted to this download's page.
+	 *
+	 * @param array $dlrow the download the page shows, from {@see download::fetchVisibleRow()}
+	 * @return void
+	 */
+	private function enterPostedComment(array $dlrow)
+	{
+		if(!isset($_POST['commentsubmit']))
+		{
+			return;
+		}
+
+		if(!e107::getPref('anon_post') && !e107::getUser()->isUser())
+		{
+			return;
+		}
+
+		e107::getComment()->enter_comment(
+			Request::getStringParam($_POST, 'author_name'),
+			Request::getStringParam($_POST, 'comment'),
+			'download',
+			(int) $dlrow['download_id'],
+			0,
+			Request::getStringParam($_POST, 'subject')
+		);
 	}
 
 
