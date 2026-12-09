@@ -28,6 +28,9 @@ class _blank_rss // plugin-folder + '_rss'
 
 	/**
 	 * Compile RSS Data
+	 *
+	 * Each item's 'author_id' is the user id of its author: shortcodes in its title, description and content_encoded are expanded only when that author is an administrator, and without it they show as written.
+	 *
 	 * @param array $parms
 	 * @param string $parms['url']
 	 * @param int $parms['limit']
@@ -48,6 +51,7 @@ class _blank_rss // plugin-folder + '_rss'
 			{
 
 				$rss[$i]['author']			= $row['blank_user_id'];
+				$rss[$i]['author_id']		= (int) $row['blank_user_id'];
 				$rss[$i]['author_email']	= $row['blank_user_email'];
 				$rss[$i]['link']			= "_blank/_blank.php?";
 				$rss[$i]['linkid']			= $row['blank_id'];
