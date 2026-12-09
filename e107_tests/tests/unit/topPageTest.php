@@ -26,8 +26,17 @@ class topPageTest extends \Codeception\Test\Unit
 		$this->haveForumTables();
 	}
 
+	/** @var int[] members {@see topPageTest::haveTwoForumPosters()} gave a forum post count */
+	private $posters = array();
+
 	protected function _after()
 	{
+		foreach($this->posters as $id)
+		{
+			e107::getDb()->delete('user_extended', 'user_extended_id = '.$id);
+		}
+
+		$this->posters = array();
 		$this->dropForumRows();
 		$this->dropMemberRows();
 	}
@@ -66,6 +75,35 @@ class topPageTest extends \Codeception\Test\Unit
 		$this->assertActiveTopicsPagedOverTwoThreads($this->renderActiveTopics('0.active.forum.1'));
 	}
 
+	/**
+	 * A site whose e_SELF follows the address typed, as the multisite plugin's e_SELF_OVERRIDE makes it.
+	 *
+	 * @dataProvider pagedLists
+	 */
+	public function testThePageLinksKeepAnAddressHoldingCommas($list)
+	{
+		$this->haveTwoReadableThreadsAndTwoHidden();
+		$this->haveTwoForumPosters();
+
+		$page = $this->renderInBootedCli('top.php', '', '', array('e_SELF_OVERRIDE' => true, 'e_QUERY' => '0.'.$list),
+			array('REQUEST_URI' => '/top.php'.\Test\PagerAddress::COMMA_PATH.'?0.'.$list, 'QUERY_STRING' => '0.'.$list));
+
+		self::assertStringContainsString('/top.php/talk%2Crelabelled%2Crelabelled/?1.'.$list, $page,
+			"no page link keeps the address and reaches the second page:\n".$page);
+		\Test\PagerAddress::seePagesLabelledByNumber($this, $page);
+	}
+
+	/**
+	 * @return array[] what {@see topPageTest::testThePageLinksKeepAnAddressHoldingCommas()} takes
+	 */
+	public function pagedLists()
+	{
+		return array(
+			'the most active topics' => array('active.forum.1'),
+			'the top forum posters'  => array('top.forum.1'),
+		);
+	}
+
 	public function testTheActiveThreadsLinkTheirStarterAndLastPosterByIdAndPrintANameAsText()
 	{
 		$id = $this->haveMemberNamed(self::storedName(), 'e107tests_top_poster');
@@ -87,6 +125,16 @@ class topPageTest extends \Codeception\Test\Unit
 
 		self::assertStringNotContainsString('<name-x', $page);
 		self::assertStringContainsString("href='".e107::getUrl()->create('user/profile/view', array('id' => $id))."'>".self::storedNameAsText().'</a>', $page);
+	}
+
+	private function haveTwoForumPosters()
+	{
+		foreach(array('e107tests_top_poster_a', 'e107tests_top_poster_b') as $loginName)
+		{
+			$id = $this->haveMemberNamed($loginName, $loginName);
+			e107::getDb()->insert('user_extended', array('user_extended_id' => $id, 'user_plugin_forum_posts' => 5));
+			$this->posters[] = $id;
+		}
 	}
 
 	/**

@@ -183,8 +183,7 @@ if (CB_MOD) {
 
 }
 
-$pagerSelf = strtr(e_REQUEST_SELF, array(',' => '%2C', '=' => '%3D', '{' => '%7B', '}' => '%7D'));
-$parms = "{$chat_total},30,{$from}," . $pagerSelf . '?cbfrom=[FROM]';
+$parms = "{$chat_total},30,{$from}," . e107::encodeNextprevUrl(e_REQUEST_SELF) . '?cbfrom=[FROM]';
 
 $text .= "<div class='nextprev'>" . $tp->parseTemplate("{NEXTPREV={$parms}}") . '</div>';
 

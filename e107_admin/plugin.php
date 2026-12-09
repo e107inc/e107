@@ -1634,7 +1634,7 @@ class plugin_online_ui extends e_admin_ui
 
 		if($total > $this->perPage)
 		{
-			$parms = $total . "," . $this->perPage . "," . $from . "," . e_SELF . '?mode=online&amp;action=list&amp;frm=[FROM]';
+			$parms = $total . "," . $this->perPage . "," . $from . "," . e107::encodeNextprevUrl(e_SELF) . '?mode=online&amp;action=list&amp;frm=[FROM]';
 
 			if(!empty($srch))
 			{
