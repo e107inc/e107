@@ -64,6 +64,33 @@ class e107RequestPathTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider requestsHoldingBrackets
+	 * @param string $requestUri what the server sets REQUEST_URI to
+	 * @param string $encoded the same request with its angle and curly brackets percent-encoded
+	 */
+	public function testARequestsBracketsArePercentEncoded($requestUri, $encoded)
+	{
+		$page = $this->renderFor($requestUri);
+		$self = strstr($encoded.'?', '?', true);
+
+		self::assertSame($encoded, $page['uri'], "e_REQUEST_URI of the request $requestUri");
+		self::assertSame('http://localhost'.$encoded, $page['url'], "e_REQUEST_URL of the request $requestUri");
+		self::assertSame('http://localhost'.$self.'/', $page['self'], "e_REQUEST_SELF of the request $requestUri");
+	}
+
+	/**
+	 * @return array[] what {@see e107RequestPathTest::testARequestsBracketsArePercentEncoded()} takes
+	 */
+	public function requestsHoldingBrackets()
+	{
+		return array(
+			'curly brackets in the path'  => array('/zq9mk/}{x', '/zq9mk/%7D%7Bx'),
+			'angle brackets in the path'  => array('/zq9mk/<b>x', '/zq9mk/%3Cb%3Ex'),
+			'curly brackets in the query' => array('/zq9mk/x?q={y}', '/zq9mk/x?q=%7By%7D'),
+		);
+	}
+
+	/**
 	 * @return array[] what {@see e107RequestPathTest::testARequestPathStaysOnTheSitesHost()} takes
 	 */
 	public function requestPathsAimedAtAnotherHost()
@@ -111,13 +138,13 @@ class e107RequestPathTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $requestUri what the server sets REQUEST_URI to; its part after the first "?" is the QUERY_STRING
-	 * @return array e_REQUEST_URI, e_REQUEST_HTTP and the start tag of the guest's sign-in form, from a child booted for that request
+	 * @return array e_REQUEST_URI, e_REQUEST_HTTP, e_REQUEST_URL, e_REQUEST_SELF and the start tag of the guest's sign-in form, from a child booted for that request
 	 */
 	private function renderFor($requestUri)
 	{
 		$php = "require_once(e_PLUGIN.'signin/e_shortcode.php'); \$signin = new signin_shortcodes(); \$html = \$signin->sc_signin(); "
 			."preg_match_all('/<form\\b[^>]*>(?:(?!<\\/form>).)*?name=.userpass./s', \$html, \$forms); "
-			."echo \"\\n".self::PAGE."\", json_encode(array('uri' => e_REQUEST_URI, 'http' => e_REQUEST_HTTP, "
+			."echo \"\\n".self::PAGE."\", json_encode(array('uri' => e_REQUEST_URI, 'http' => e_REQUEST_HTTP, 'url' => e_REQUEST_URL, 'self' => e_REQUEST_SELF, "
 			."'forms' => array_map(function (\$form) { return substr(\$form, 0, strpos(\$form, '>') + 1); }, \$forms[0]))), \"\\n\";";
 
 		$request = self::shown($requestUri);
