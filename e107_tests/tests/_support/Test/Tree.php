@@ -93,7 +93,7 @@ final class Tree
 	 *
 	 * @param array $tokens from token_get_all()
 	 * @param int $i
-	 * @param array $names function names, unqualified
+	 * @param array $names function names, unqualified and lower-case; a call matches in any case, as PHP's does
 	 * @return bool
 	 */
 	public static function isFunctionCall(array $tokens, $i, array $names)
@@ -102,7 +102,7 @@ final class Tree
 		$callable = is_array($token) && ($token[0] === T_STRING
 			|| (defined('T_NAME_FULLY_QUALIFIED') && $token[0] === T_NAME_FULLY_QUALIFIED));
 
-		if (!$callable || !in_array(ltrim($token[1], '\\'), $names, true))
+		if (!$callable || !in_array(strtolower(ltrim($token[1], '\\')), $names, true))
 		{
 			return false;
 		}
