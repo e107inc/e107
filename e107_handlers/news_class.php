@@ -1196,10 +1196,10 @@ class e_news_category_tree extends e_front_tree_model
 			->setParam('db_query', $qry)
 			->setParam('nocount', true)
 			->setParam('db_debug', false)
-			->setCacheString(true)
 			->setModelTable('news_category');
 		
 		$this->setModelTable('news_category');
+		$this->_cache_string = null;
 		
 		return parent::loadBatch($force);
 	}
