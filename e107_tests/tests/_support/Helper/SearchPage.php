@@ -52,19 +52,4 @@ trait SearchPage
 
 		return $this->outputOfBootedCli($php);
 	}
-
-	/**
-	 * @param string $html a rendered page, however malformed
-	 * @return \DOMXPath
-	 */
-	private function searchPageXPath($html)
-	{
-		$previous = libxml_use_internal_errors(true);
-		$dom = new \DOMDocument();
-		$dom->loadHTML($html);
-		libxml_clear_errors();
-		libxml_use_internal_errors($previous);
-
-		return new \DOMXPath($dom);
-	}
 }

@@ -15,6 +15,7 @@
 class searchAdvancedMultiTypeTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Helper\SearchPage;
 
 	/**
@@ -27,7 +28,7 @@ class searchAdvancedMultiTypeTest extends \Codeception\Test\Unit
 	{
 		$names = array();
 
-		foreach($this->searchPageXPath($html)->query("//*[@id='search-advanced']//*[self::input or self::select or self::textarea]") as $field)
+		foreach(self::pageXPath($html)->query("//*[@id='search-advanced']//*[self::input or self::select or self::textarea]") as $field)
 		{
 			$names[] = $field->getAttribute('name');
 		}
@@ -41,7 +42,7 @@ class searchAdvancedMultiTypeTest extends \Codeception\Test\Unit
 	 */
 	private function advancedBlockText($html)
 	{
-		$xpath = $this->searchPageXPath($html);
+		$xpath = self::pageXPath($html);
 		$block = $xpath->query("//*[@id='search-advanced']")->item(0);
 
 		$this->assertNotNull($block,
