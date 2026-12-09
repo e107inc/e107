@@ -42,6 +42,9 @@ class Unit extends \Codeception\Test\Unit
 	/** A child's php arguments that hold its output back, so the notices its boot prints send no headers and its session settings stay changeable. */
 	const BUFFERED = '-d output_buffering=On';
 
+	/** The constants of a visitor who is not signed in, for $constants of {@see Unit::runInBootedCliDefining()}, defined before the child's boot could define the CLI's administrator. */
+	const VISITOR = array('USER' => false, 'USERID' => 0, 'ADMIN' => false, 'ADMINPERMS' => '', 'GUEST' => true, 'USERCLASS_LIST' => '252,251,0');
+
 	/** PHP for a child's seed that makes the main administrator, user 1, the current user. */
 	const AS_MAIN_ADMIN = "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
 
