@@ -522,8 +522,10 @@ $width = (isset($width) && $width ? $width : "");
 $cobj->compose_comment($table, $action, $field, $width, $subject, $rate=FALSE);
 if ($comment_ob_start)
 {
-	$cache = ob_get_contents();
-	e107::getCache()->set("comment.php?{$table}.{$field}", $cache);
+	if ($cobj->canCachePage())
+	{
+		e107::getCache()->set("comment.php?{$table}.{$field}", ob_get_contents());
+	}
 	ob_end_flush(); // dump the buffer we started
 }
 
