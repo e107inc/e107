@@ -19,7 +19,15 @@ class _blank_related // include plugin-folder in the name.
 {
 
 
-	function compile($tags,$parm=array()) 
+	/**
+	 * Each item gives 'title', 'url', 'summary', 'image' and 'author_id', the user id of the item's author.
+	 * The related list expands shortcodes in the summary only when that author is an administrator; without an author_id they show as written.
+	 *
+	 * @param string $tags comma-separated keywords of the item being viewed
+	 * @param array $parm 'current' (the id of the item being viewed) and 'limit'
+	 * @return array|null
+	 */
+	function compile($tags,$parm=array())
 	{
 		$sql = e107::getDb();
 		$items = array();
@@ -44,7 +52,8 @@ class _blank_related // include plugin-folder in the name.
 					'title'			=> varset($row['blank_title']),
 					'url'			=> e107::url('_blank', 'other', $row),
 					'summary'		=> varset($row['blank_summary']),
-					'image'			=> '{e_PLUGIN}_blank/images/image.png'
+					'image'			=> '{e_PLUGIN}_blank/images/image.png',
+					'author_id'		=> (int) varset($row['blank_author_id'], 0),
 				);
 			}
 
