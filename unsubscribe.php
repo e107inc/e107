@@ -32,6 +32,7 @@ class e_unsubscribe
 		$tmp = base64_decode($_GET['id']);
 
 		parse_str($tmp,$data);
+		$link = $data;
 
 		$data['plugin'] = $tp->filter($data['plugin'],'str');
 		$data['email'] = $tp->filter($data['email'],'email');
@@ -48,6 +49,12 @@ class e_unsubscribe
 			$this->invalidURL();
 			return;
 		}	
+
+		if($plugin === 'user' && !$this->isSigned($link))
+		{
+			$this->signInToUnsubscribe();
+			return;
+		}
 
 		$ml = e107::getAddon($plugin, 'e_mailout');
 
@@ -121,13 +128,46 @@ class e_unsubscribe
 	
 	
 	
+	/**
+	 * @param array $link the link's fields as it arrived
+	 * @return bool whether the link carries this site's signature over all of its other fields
+	 */
+	private function isSigned(array $link)
+	{
+		$signature = varset($link['sig']);
+		unset($link['sig']);
+
+		$expected = $this->signer()->unsubscribeSignature($link);
+
+		return is_string($signature) && $expected !== false && hash_equals($expected, $signature);
+	}
+
+	/**
+	 * @return e107Email one set to PHP's mail()
+	 */
+	private function signer()
+	{
+		return new e107Email(array('mailer' => 'php'));
+	}
+
+	private function signInToUnsubscribe()
+	{
+		$settings = e107::getUser()->isUser() ? SITEURL.'usersettings.php' : e_LOGIN;
+
+		$this->warn(str_replace(array('[', ']'), array("<a href='".$settings."'>", '</a>'), LAN_UNSUBSCRIBE_SIGN_IN));
+	}
+
 	function invalidURL()
 	{
-		$mes = e107::getMessage();
-		$mes->addWarning("Invalid URL");
-		echo "<div class='container'>".$mes->render()."</div>";
-		return;				
-		
+		$this->warn("Invalid URL");
+	}
+
+	/**
+	 * @param string $text
+	 */
+	private function warn($text)
+	{
+		echo "<div class='container'>".e107::getMessage()->addWarning($text)->render()."</div>";
 	}
 	
 	

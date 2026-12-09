@@ -148,7 +148,7 @@ define('MAIL_LOG_PATH',e_LOG);
  */
 class e107Email extends PHPMailer
 {
-	/** The core preference holding the site secret that bounce identifiers are signed under. */
+	/** The core preference holding the site secret that bounce identifiers and unsubscribe links are signed under. */
 	const SECRET_PREF = 'token_secret';
 
 	private $general_opts 		= array();
@@ -1293,14 +1293,45 @@ class e107Email extends PHPMailer
 	}
 
 	/**
-	 * Keys the signature with HKDF-SHA256 (RFC 5869) over the token_secret core preference.
+	 * The signature an unsubscribe link carries over every one of its fields, so that a link this site did not send, or one with any field changed, can be refused.
 	 *
+	 * @param array $link field name => value, every field of the link but the signature itself
+	 * @return string|false 32 hexadecimal characters, or false when a field is not a single value or the site has no secret to key them with
+	 */
+	public function unsubscribeSignature(array $link)
+	{
+		foreach($link as $value)
+		{
+			if(!is_scalar($value))
+			{
+				return false;
+			}
+		}
+
+		ksort($link, SORT_STRING);
+
+		return $this->signature('e107 unsubscribe link v1', http_build_query($link, '', '&'));
+	}
+
+	/**
 	 * @param string $id
 	 * @return string|false 32 hexadecimal characters, or false when the site has no secret to key them with
 	 */
 	private function bounceMac($id)
 	{
-		$secret = $this->bounceSecret();
+		return $this->signature('e107 bounce identifier v1', $id);
+	}
+
+	/**
+	 * Keys the signature with HKDF-SHA256 (RFC 5869) over the token_secret core preference.
+	 *
+	 * @param string $purpose the HKDF info label, one for each kind of thing the site signs
+	 * @param string $data
+	 * @return string|false 32 hexadecimal characters, or false when the site has no secret to key them with
+	 */
+	private function signature($purpose, $data)
+	{
+		$secret = $this->siteSecret();
 
 		if($secret === false)
 		{
@@ -1308,9 +1339,9 @@ class e107Email extends PHPMailer
 		}
 
 		$prk = hash_hmac('sha256', pack('H*', $secret), str_repeat("\0", 32), true);
-		$key = hash_hmac('sha256', 'e107 bounce identifier v1' . chr(1), $prk, true);
+		$key = hash_hmac('sha256', $purpose . chr(1), $prk, true);
 
-		return substr(hash_hmac('sha256', $id, $key), 0, 32);
+		return substr(hash_hmac('sha256', $data, $key), 0, 32);
 	}
 
 	/**
@@ -1318,7 +1349,7 @@ class e107Email extends PHPMailer
 	 *
 	 * @return string|false 128 hexadecimal characters, or false when none could be minted and saved
 	 */
-	private function bounceSecret()
+	private function siteSecret()
 	{
 		$config = e107::getConfig();
 		$secret = $config->get(self::SECRET_PREF);
