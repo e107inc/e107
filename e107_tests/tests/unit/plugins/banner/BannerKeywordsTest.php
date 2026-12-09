@@ -5,23 +5,16 @@
  */
 class BannerKeywordsTest extends \Codeception\Test\Unit
 {
-	/** @var string the campaign every banner a test plants runs in */
-	private $campaign;
+	use \Test\PlantedBanners;
 
 	protected function _before()
 	{
-		e107::getPlugin()->install('banner');
-
-		e107::lan('banner');
-		require_once(e_PLUGIN.'banner/e_shortcode.php');
-
-		$this->campaign = uniqid('BannerKeywordsTest', false);
+		$this->holdBanners();
 	}
 
 	protected function _after()
 	{
-		e107::setRegistry('core/form/related');
-		e107::getPlugin()->uninstall('banner', array('delete_tables' => 1, 'delete_files' => 0));
+		$this->releaseBanners();
 	}
 
 	public function testTheShortcodeMatchesAKeywordHoldingPatternCharactersAsWritten()
@@ -66,25 +59,6 @@ class BannerKeywordsTest extends \Codeception\Test\Unit
 		sort($shown);
 
 		$this->assertSame(array($first, $last), $shown);
-	}
-
-	/**
-	 * @param string $keywords stored as the banner's keywords
-	 * @return int banner_id
-	 */
-	private function haveBanner($keywords)
-	{
-		$id = e107::getDb()->insert('banner', array(
-			'banner_campaign'    => $this->campaign,
-			'banner_keywords'    => $keywords,
-			'banner_active'      => e_UC_PUBLIC,
-			'banner_ip'          => '',
-			'banner_description' => '',
-		));
-
-		$this->assertNotEmpty($id, 'could not plant the banner this test needs');
-
-		return (int) $id;
 	}
 
 	/**
@@ -156,16 +130,5 @@ class BannerKeywordsTest extends \Codeception\Test\Unit
 		}
 
 		return $html;
-	}
-
-	/**
-	 * @param string $html
-	 * @return int[] banner_id of each banner linked from $html, in order
-	 */
-	private function bannerIds($html)
-	{
-		preg_match_all('#banner\.php\?(\d+)#', (string) $html, $matches);
-
-		return array_map('intval', $matches[1]);
 	}
 }
