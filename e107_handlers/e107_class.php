@@ -6055,6 +6055,17 @@ class e107
 	}
 
 	/**
+	 * Percent-encode an address for the url field of {NEXTPREV}'s comma form, so that nothing in it can add or replace the shortcode's own parameters; pass the address alone, such as e_REQUEST_SELF or e_SELF, and add your own query after it.
+	 *
+	 * @param string $url
+	 * @return string $url as {@see e107::encodeRequestUrl()} encodes it, with its commas and equals signs percent-encoded too
+	 */
+	public static function encodeNextprevUrl($url)
+	{
+		return str_replace(array(',', '='), array('%2C', '%3D'), self::encodeRequestUrl($url));
+	}
+
+	/**
 	 * Keep a request path from starting with another host's address once a browser has read it, whether it decodes a character reference in an attribute or drops a tab or a line break.
 	 *
 	 * @param string $uri
