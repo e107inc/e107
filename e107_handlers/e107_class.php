@@ -5940,6 +5940,21 @@ class e107
 	}
 
 	/**
+	 * Percent-encodes what follows the site's own address in $url, as {@see e107::encodeRequestUrl()} does, leaving the site's folders spelled the way e_HTTP spells them.
+	 *
+	 * @param string $url an absolute address on this site, such as e_SELF
+	 * @param bool $no_cbrace percent-encode curly brackets too
+	 * @return string
+	 */
+	private function encodeAfterWebPath($url, $no_cbrace)
+	{
+		$site = (string) (($this->HTTP_SCHEME === 'https') ? $this->https_path : $this->http_path);
+		$kept = (strpos($url, $site) === 0) ? strlen($site) : 0;
+
+		return substr($url, 0, $kept).self::encodeRequestUrl((string) substr($url, $kept), $no_cbrace);
+	}
+
+	/**
 	 * Scopes a cookie to the folders of a web path up to the first whose name holds a percent-encoded byte, which a browser may send in either spelling.
 	 *
 	 * @param string $path a web path, such as e_HTTP
@@ -6189,7 +6204,7 @@ class e107
 
 
 			define('e_PAGE', $page);
-			define('e_SELF', self::encodeRequestUrl(filter_var($_self, FILTER_SANITIZE_URL), $no_cbrace));
+			define('e_SELF', $this->encodeAfterWebPath(filter_var($_self, FILTER_SANITIZE_URL), $no_cbrace));
 		}
 		else
 		{
