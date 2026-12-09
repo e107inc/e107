@@ -59,6 +59,7 @@ class memberTextShortcodesTest extends \Test\Unit
 		$sql->delete('forum_post', "post_thread IN (SELECT thread_id FROM ".MPREFIX."forum_thread WHERE thread_name LIKE '%".self::MARKER."%')");
 		$sql->delete('forum_thread', "thread_name LIKE '%".self::MARKER."%'");
 		e107::getConfig()->removePref('e_notify_list/memberTextShortcodesProbe');
+		$sql->delete('rss', "rss_name = '".self::MARKER."'");
 
 		if($this->forumInstalled)
 		{
@@ -302,6 +303,34 @@ class memberTextShortcodesTest extends \Test\Unit
 		self::assertStringContainsString(self::MARKER.' member {SITENAME}', $feed, "the member's item is missing or expanded:\n".$feed);
 		self::assertStringContainsString(self::MARKER.' admin ', $feed);
 		self::assertStringNotContainsString(self::MARKER.' admin {SITENAME}', $feed);
+	}
+
+	public function testAFeedsSelfLinkPrintsTheRequestedTopicAsWritten()
+	{
+		e107::getDb()->insert('rss', array(
+			'rss_name'      => self::MARKER,
+			'rss_url'       => 'news',
+			'rss_topicid'   => '*',
+			'rss_path'      => 'news',
+			'rss_text'      => '',
+			'rss_datestamp' => time(),
+			'rss_class'     => 0,
+			'rss_limit'     => 9,
+		));
+
+		foreach(array(2 => '#<atom:link href="([^"]*)" rel="self"#', 4 => "#<link rel='self' href='([^']*)'#") as $type => $selfLink)
+		{
+			$php = "\$_GET = array('cat' => 'news', 'type' => '".$type."', 'topic' => 'x{SITENAME}y'); ";
+			$php .= "e107::getConfig()->set('e_url_list', array('rss_menu' => 1) + (array) e107::getPref('e_url_list')); ";
+			$php .= "require_once('".addslashes(e_PLUGIN.'rss_menu/rss.php')."'); ";
+
+			list($output, ) = $this->runInBootedCli($php);
+			$feed = implode("\n", $output);
+
+			self::assertSame(1, preg_match($selfLink, $feed, $match), "feed type $type has no self link:\n".$feed);
+			self::assertStringContainsString('/atom/', $match[1], 'precondition: the self link carries the topic in its path');
+			self::assertStringEndsWith('/x{SITENAME}y', $match[1], "feed type $type");
+		}
 	}
 
 	public function testAMailoutBodyExpandsShortcodesOnlyForAnAdministrator()

@@ -11,7 +11,7 @@ if (!defined('e107_INIT')) { exit; }
  * @param string $parm['category']       category template, default is the 'menu_category' plugin preference
  * @param int    $parm['notablestyle']   1 to render without the tablerender() wrapper
  * @param string $parm['tablestyle']     tablerender() mode, default 'featurebox'
- * @param int    $parm['cols']           number of items per column, default 1
+ * @param int    $parm['cols']           number of items per column, from 1 to 100, default 1
  * @param int    $parm['no_fill_empty']  1 to leave the last column short rather than pad it
  *
  * @example hard-coded {MENU: path=featurebox/featurebox&category=bootstrap_tabs&notablestyle=1}

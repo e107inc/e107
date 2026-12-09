@@ -525,7 +525,7 @@ class rssCreate
 				<ttl>60</ttl>";
 
 				echo "
-				<atom:link href=\"".$tp->toRss(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'))."\" rel=\"self\" type=\"application/rss+xml\" />\n";
+				<atom:link href=\"".$tp->toRssForAuthor(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'), 0)."\" rel=\"self\" type=\"application/rss+xml\" />\n";
 
 				if (trim(SITEBUTTON))
 				{
@@ -708,7 +708,7 @@ class rssCreate
 						echo "
 						<uri>https://e107.org/</uri>\n
 					</author>\n
-					<link rel='self' href='".$tp->toRss(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'))."' />\n";
+					<link rel='self' href='".$tp->toRssForAuthor(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'), 0)."' />\n";
 
 					// Optional
 				//	include(e_ADMIN."ver.php");
