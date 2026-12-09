@@ -8,6 +8,8 @@
  *
  */
 
+use e107\Http\Request;
+
 require_once('class2.php');
 e107::coreLan('search');
 
@@ -1092,7 +1094,7 @@ foreach ($search_info as $key => $value)
   }
 }
 
-if (isset($_GET['t']) && is_string($_GET['t']) && isset($search_info[$_GET['t']]['advanced']))
+if (isset($search_info[Request::getStringParam($_GET, 't')]['advanced']))
 {
   $SEARCH_VARS->SEARCH_TYPE_DISPLAY = "";
 } 

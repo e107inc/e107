@@ -11,6 +11,7 @@
  *
 */
 
+use e107\Http\Request;
 use e107\Media\RestrictedMedia;
 
 if(!empty($_GET['action']) && $_GET['action'] === 'dialog')
@@ -2683,8 +2684,7 @@ class media_admin_ui extends e_admin_ui
 
 		if(!empty($_POST['upload_remote_url']))
 		{
-			$url = varset($_POST['upload_url'], '');
-			$url = is_string($url) && preg_match('#^(https?)(://.+)$#is', trim($url), $match) ? strtolower($match[1]).$match[2] : '';
+			$url = preg_match('#^(https?)(://.+)$#is', trim(Request::getStringParam($_POST, 'upload_url')), $match) ? strtolower($match[1]).$match[2] : '';
 			$fileName = basename((string) parse_url($url, PHP_URL_PATH));
 			$refused = defset('IMALAN_190', "Importing of this file-type is not allowed.");
 

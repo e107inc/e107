@@ -10,6 +10,8 @@
  *
  */
 
+use e107\Http\Request;
+
 if (!defined('e107_INIT'))
 {
 	exit;
@@ -806,8 +808,7 @@ class comment
 
 		$cookie = e_COOKIE.'_page_'.$id;
 
-		return isset($_COOKIE[$cookie]) && is_string($_COOKIE[$cookie])
-			&& hash_equals(md5($password.e107::getUser()->getId()), $_COOKIE[$cookie]);
+		return hash_equals(md5($password.e107::getUser()->getId()), Request::getStringParam($_COOKIE, $cookie));
 	}
 
 	/**
