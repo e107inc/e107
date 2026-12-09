@@ -520,7 +520,7 @@ trait MagpieRSSDocuments
 			."require ".var_export(APP_PATH.'/e107_handlers/magpie_rss.php', true)."; require ".var_export($timer->getFileName(), true)."; require ".var_export(__FILE__, true)."; "
 			."final class MagpieRSSChild { use MagpieRSSDocuments; use \\Test\\ProcessorTime { leastProcessorTimesOver as public; processorTimesByRound as public; } } ";
 
-		list($output) = $this->runInCli($boot.$php." echo 'MAGPIE:', json_encode(\$report), PHP_EOL;", $ini, 300);
+		list($output) = $this->runInCli($boot.$php." echo 'MAGPIE:', json_encode(\$report), PHP_EOL;", $ini, array(), 300);
 
 		return self::reportedAfter($output, 'MAGPIE:', 'the child running '.$php);
 	}
