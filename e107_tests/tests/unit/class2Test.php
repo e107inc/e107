@@ -786,6 +786,29 @@
 		}
 
 
+		public function testACommandLineBootKeepsTheIdentityItsCallerDefined()
+		{
+			$visitor = self::VISITOR;
+			$visitor += array(
+				'USERNAME'        => '',
+				'ADMINNAME'       => '',
+				'USERTHEME'       => false,
+				'USERCLASS'       => '',
+				'USEREMAIL'       => '',
+				'USERJOINED'      => '',
+				'e_CLASS_REGEXP'  => '(^|,)('.str_replace(',', '|', $visitor['USERCLASS_LIST']).')(,|$)',
+				'e_NOBODY_REGEXP' => '(^|,)255(,|$)',
+			);
+
+			$names = var_export(array_keys($visitor), true);
+
+			list($output) = $this->runInBootedCliDefining($visitor, 'echo json_encode(array_combine('.$names.', array_map("constant", '.$names.')));');
+
+			self::assertSame(array(), array_values(preg_grep('/already defined/', $output)), implode("\n", $output));
+			self::assertContains(json_encode($visitor), $output);
+		}
+
+
 		public function testBootingRaisesNoDatabaseDeprecationNoticeAgainstCore()
 		{
 			list($output) = $this->runInBootedCli('');
