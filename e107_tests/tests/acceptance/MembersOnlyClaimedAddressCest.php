@@ -12,9 +12,6 @@ class MembersOnlyClaimedAddressCest
 
 	const TITLE = 'Fixture Claimed Address News';
 
-	/** What some rewriting servers name the visitor's address in, and any visitor can send. */
-	const ADDRESS_HEADER = 'X-Rewrite-Url';
-
 	/**
 	 * @example { "address": "/login.php" }
 	 * @example { "address": "/fpw.php" }
@@ -73,9 +70,7 @@ class MembersOnlyClaimedAddressCest
 		$exception = str_repeat('x', strlen($folder));
 		$I->haveSitePrefUntilAfter('membersonly_exceptions', array($exception));
 
-		$I->haveHttpHeader(self::ADDRESS_HEADER, '/'.$exception.'news');
-		$I->amOnPage('/index.php');
-		$I->deleteHeader(self::ADDRESS_HEADER);
+		$this->askOnIisAs($I, '/'.$exception.'news', '/index.php');
 
 		$this->seeSentToSignIn($I);
 	}
@@ -114,8 +109,6 @@ class MembersOnlyClaimedAddressCest
 
 	private function askAs(AcceptanceTester $I, $address, $page)
 	{
-		$I->haveHttpHeader(self::ADDRESS_HEADER, $I->siteBasePath().$address);
-		$I->amOnPage($page);
-		$I->deleteHeader(self::ADDRESS_HEADER);
+		$this->askOnIisAs($I, $I->siteBasePath().$address, $page);
 	}
 }

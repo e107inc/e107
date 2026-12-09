@@ -103,9 +103,7 @@ class MembersOnlyForumExceptionsCest
 	{
 		$I->haveSitePrefUntilAfter('membersonly_exceptions', array('forum/fixture-open'));
 
-		$I->haveHttpHeader('X-Rewrite-Url', $I->siteBasePath().vsprintf('/forum/fixture-open/%1$d/any-title/?id=%2$d', $this->ids));
-		$I->amOnPage('/index.php');
-		$I->deleteHeader('X-Rewrite-Url');
+		$this->askOnIisAs($I, $I->siteBasePath().vsprintf('/forum/fixture-open/%1$d/any-title/?id=%2$d', $this->ids), '/index.php');
 
 		$this->seeSentToSignIn($I);
 	}
