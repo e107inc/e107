@@ -415,7 +415,7 @@ class Unit extends \Codeception\Test\Unit
 	 *
 	 * @param string $name the row's e107_name, e.g. 'plugin_pm'
 	 * @param \e_pref $config the preference object that caches the row
-	 * @return callable puts the row back as it was found, removes it when there was none, and clears the preference cache
+	 * @return callable puts the row back as it was found, removes it when there was none, clears the preference cache and reads the row back into $config
 	 */
 	protected function keepStoredPrefs($name, $config)
 	{
@@ -436,6 +436,7 @@ class Unit extends \Codeception\Test\Unit
 			}
 
 			$config->clearPrefCache();
+			$config->load(null, true);
 		};
 	}
 
