@@ -46,7 +46,7 @@ class searchAuthorFilterTest extends \Test\Unit
 
 	public function testTheAuthorFieldSendsThePickedMemberUnderTheKeyTheSearchAreasRead()
 	{
-		$xpath = $this->searchPageXPath($this->renderSearchPage('_blank'));
+		$xpath = self::pageXPath($this->renderSearchPage('_blank'));
 
 		$this->assertSame(1, $xpath->query("//*[@id='search-advanced']//input[@name='author']")->length,
 			'The author field must send the member it picked as author, which is what every search area reads.');
