@@ -38,6 +38,15 @@ class adminLogListTest extends \Test\Unit
 		self::assertStringContainsString("<a href='https://example.test/?a=1&amp;b=2'>https://example.test/?a=1&amp;b=2</a>", $table, 'a plain link must print as before');
 	}
 
+	public function testARemarkPrintsItsShortcodesAsWritten()
+	{
+		$table = $this->listTable(array(
+			array('dblog_title' => 'alog-shortcode', 'dblog_remarks' => 'Referer x{SITENAME}y'),
+		));
+
+		self::assertStringContainsString('Referer x{SITENAME}y', $table);
+	}
+
 	/**
 	 * @param array[] $entries admin_log columns of each entry to list
 	 * @return string the list's table, its newest entries first
@@ -75,7 +84,7 @@ class adminLogListTest extends \Test\Unit
 		}
 
 		self::assertSame(1, preg_match('#<table[^>]*adminlist.*?</table>#s', $page, $match), "the page drew no list:\n".$page);
-		self::assertStringContainsString('alog-quoted', $match[0], "the list does not show the entries:\n".$match[0]);
+		self::assertStringContainsString('alog-', $match[0], "the list does not show the entries:\n".$match[0]);
 
 		return $match[0];
 	}
