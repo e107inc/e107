@@ -37,7 +37,7 @@ class searchAuthorFilterTest extends \Test\Unit
 	{
 		if($this->seeded)
 		{
-			$this->runInBootedCli(
+			$this->outputOfBootedCli(
 				"e107::getDb()->createQueryBuilder()->delete('comments')->where('comment_comment', 'LIKE', '".self::KEYWORD."%')->execute(); "
 				. "e107::getDb()->createQueryBuilder()->delete('news')->where('news_title', '".self::NEWS_TITLE."')->execute(); "
 			);
@@ -110,10 +110,9 @@ class searchAuthorFilterTest extends \Test\Unit
 			. "'pre_title' => 1, 'pre_title_alt' => '', 'order' => 1)); ";
 		$seed .= "e107::getConfig('search')->setPref('comments_handlers', array('news' => array('id' => 0, 'class' => '0', 'dir' => 'core'))); ";
 		$seed .= "e107::getConfig('search')->setPref('mysql_sort', 1); ";
-		$seed .= "\$_GET = ".var_export($get, true)."; ";
 
 		$this->seeded = true;
 
-		return $this->renderSearchPage('comments', $seed);
+		return $this->renderSearchPage('comments', $seed, $get);
 	}
 }

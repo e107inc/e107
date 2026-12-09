@@ -25,9 +25,6 @@ class searchCommentHandlersTest extends \Test\Unit
 	 */
 	const SEED_CONTROL_HANDLER = "e107::getConfig('search')->setPref('comments_handlers/news', array('id' => 0, 'class' => '0', 'dir' => 'core')); ";
 
-	/** Marker proving the subprocess got past booting e107. */
-	const BOOTED = 'E107-BOOTED';
-
 	/** @var string path of the file holding the stored search_prefs row */
 	private $prefBackup;
 
@@ -50,14 +47,10 @@ class searchCommentHandlersTest extends \Test\Unit
 	{
 		$this->prefBackup = tempnam(sys_get_temp_dir(), 'e107_search_prefs_');
 
-		$saved = $this->runIsolated(
+		$this->runIsolated(
 			"\$stored = e107::getDb()->createQueryBuilder()->select('e107_value')->from('core')->where('e107_name', 'search_prefs')->fetchOne(); " .
 			"file_put_contents('" . addslashes($this->prefBackup) . "', (string) \$stored); "
 		);
-
-		$this->assertBooted($saved);
-		self::assertSame(0, $saved['exit'],
-			"The pref row was never saved, so nothing may be restored over it.\n" . $saved['out']);
 
 		$this->prefSaved = true;
 	}
@@ -104,34 +97,14 @@ class searchCommentHandlersTest extends \Test\Unit
 	}
 
 	/**
-	 * Runs $code in a booted CLI subprocess, buffers flushed and the boot
-	 * marker on stderr where the buffers cannot swallow it. Every notice is
-	 * reported, because a CLI boot leaves notices out.
+	 * Runs $code in a booted CLI child with every notice reported, because a CLI boot leaves notices out.
 	 *
 	 * @param string $code PHP to run after class2.php has been loaded
-	 * @return array {out: string, exit: int}
+	 * @return string everything the child wrote, once {@see \Test\Unit::outputOfBootedCli()} has seen it boot and exit with status 0
 	 */
 	private function runIsolated($code)
 	{
-		$php  = "error_reporting(E_ALL); fwrite(STDERR, '" . self::BOOTED . "'); ";
-		$php .= $code;
-		$php .= "while(ob_get_level() > 0) { @ob_end_flush(); } ";
-
-		list($output, $exitCode) = $this->runInBootedCli($php);
-
-		return array('out' => implode("\n", $output), 'exit' => $exitCode);
-	}
-
-	/**
-	 * Guard against a silent boot failure being read as "the page rendered and
-	 * simply did not contain that row".
-	 *
-	 * @param array $result as returned by runIsolated()
-	 */
-	private function assertBooted($result)
-	{
-		$this->assertStringContainsString(self::BOOTED, $result['out'],
-			"The subprocess did not get as far as booting e107, so nothing below can be trusted.\n" . $result['out']);
+		return $this->outputOfBootedCli('error_reporting(E_ALL); ' . $code);
 	}
 
 	/**
@@ -394,7 +367,7 @@ class searchCommentHandlersTest extends \Test\Unit
 	 */
 	public function testAdvancedCommentSearchSkipsHandlerWithNoFile()
 	{
-		$result = $this->runIsolated(
+		$out = $this->runIsolated(
 			"e107::coreLan('search'); " .
 			"require_once(e_HANDLER . 'userclass_class.php'); " .
 			"require_once(e_HANDLER . 'search_class.php'); " .
@@ -403,10 +376,8 @@ class searchCommentHandlersTest extends \Test\Unit
 			"echo 'REACHED-END'; "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringContainsString('REACHED-END', $result['out'],
-			"The advanced comment search pane must skip handlers it cannot load (#5267).\n" . $result['out']);
-		$this->assertSame(0, $result['exit'], $result['out']);
+		$this->assertStringContainsString('REACHED-END', $out,
+			"The advanced comment search pane must skip handlers it cannot load (#5267).\n" . $out);
 	}
 
 	/**
@@ -415,7 +386,7 @@ class searchCommentHandlersTest extends \Test\Unit
 	 */
 	public function testCommentSearchWithNoUsableHandlers()
 	{
-		$result = $this->runIsolated(
+		$out = $this->runIsolated(
 			"e107::coreLan('search'); " .
 			"require_once(e_HANDLER . 'userclass_class.php'); " .
 			"require_once(e_HANDLER . 'search_class.php'); " .
@@ -425,12 +396,10 @@ class searchCommentHandlersTest extends \Test\Unit
 			"echo 'REACHED-END'; "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringContainsString('REACHED-END', $result['out'],
-			"A comment search with no usable handlers must return no results rather than fatal (#5267).\n" . $result['out']);
-		$this->assertStringNotContainsString('IN ()', $result['out'],
-			"An empty handler list must not reach the query builder.\n" . $result['out']);
-		$this->assertSame(0, $result['exit'], $result['out']);
+		$this->assertStringContainsString('REACHED-END', $out,
+			"A comment search with no usable handlers must run to its end (#5267).\n" . $out);
+		$this->assertStringNotContainsString('IN ()', $out,
+			"An empty handler list must not reach the query builder.\n" . $out);
 	}
 
 	/**
@@ -438,7 +407,7 @@ class searchCommentHandlersTest extends \Test\Unit
 	 */
 	public function testCommentSearchDoesNotBuildThePluginHandler()
 	{
-		$result = $this->runIsolated(
+		$out = $this->runIsolated(
 			"e107::coreLan('search'); " .
 			"require_once(e_HANDLER . 'userclass_class.php'); " .
 			"require_once(e_HANDLER . 'search_class.php'); " .
@@ -455,12 +424,10 @@ class searchCommentHandlersTest extends \Test\Unit
 			"echo 'AFTER=' . (e107::getRegistry('core/e107/singleton/e_plugin') ? 'built' : 'absent') . PHP_EOL; "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringContainsString('BEFORE=absent', $result['out'],
-			"Something built the plugin handler before the search ran, so this case proves nothing.\n" . $result['out']);
-		$this->assertStringContainsString('AFTER=absent', $result['out'],
-			"The comments search built the plugin handler.\n" . $result['out']);
-		$this->assertSame(0, $result['exit'], $result['out']);
+		$this->assertStringContainsString('BEFORE=absent', $out,
+			"Something built the plugin handler before the search ran, so this case proves nothing.\n" . $out);
+		$this->assertStringContainsString('AFTER=absent', $out,
+			"The comments search built the plugin handler.\n" . $out);
 	}
 
 	/**
@@ -469,18 +436,16 @@ class searchCommentHandlersTest extends \Test\Unit
 	 */
 	public function testPollHandlerLoadsItsOwnLanguage()
 	{
-		$result = $this->runIsolated(
+		$out = $this->runIsolated(
 			"e107::getConfig()->removePref('plug_installed/poll'); " .
 			"require_once(e_PLUGIN . 'poll/search/search_comments.php'); " .
 			"echo 'TITLE=' . \$comments_title; "
 		);
 
-		$this->assertBooted($result);
-		self::assertReadNoUndefinedConstant('\w+', $result['out'],
-			"poll/search/search_comments.php must load its own global LAN (#5267).\n" . $result['out']);
-		$this->assertStringContainsString('TITLE=Poll', $result['out'],
-			"The handler must still be titled when the plugin is not installed.\n" . $result['out']);
-		$this->assertSame(0, $result['exit'], $result['out']);
+		self::assertReadNoUndefinedConstant('\w+', $out,
+			"poll/search/search_comments.php must load its own global LAN (#5267).\n" . $out);
+		$this->assertStringContainsString('TITLE=Poll', $out,
+			"The handler must still be titled when the plugin is not installed.\n" . $out);
 	}
 
 	/**

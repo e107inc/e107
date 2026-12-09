@@ -11,6 +11,8 @@
 
 	class e_searchTest extends \Test\Unit
 	{
+		use \Helper\SearchPage;
+
 		/** Fixed so a compiled result can be compared against an expected string. */
 		const FIXTURE_DATESTAMP = 1674995700;
 
@@ -89,7 +91,7 @@
 
 			if($this->newsSeeded)
 			{
-				$this->runInBootedCli(self::removeNewsItem());
+				$this->outputOfBootedCli(self::removeNewsItem());
 			}
 		}
 
@@ -421,68 +423,56 @@
 		 */
 		public function testTheCustomPrefixIsRenderedBeforeTheTitle()
 		{
-			$result = $this->renderSearchPage(2, self::CUSTOM_PREFIX);
+			$page = $this->renderNewsResults(2, self::CUSTOM_PREFIX);
 
-			self::assertSame(self::CUSTOM_PREFIX . ' ' . self::HIGHLIGHTED_TITLE, self::headingOf($result['out']),
-				"A handler set to its own prefix text renders that text, then one space, then the title.\n" . $result['out']);
-			self::assertStringNotContainsString('pre_title_output', $result['out'],
-				"The prefix a handler renders must never be left undefined.\n" . $result['out']);
-			self::assertSame(0, $result['exit'], $result['out']);
+			self::assertSame(self::CUSTOM_PREFIX . ' ' . self::HIGHLIGHTED_TITLE, self::headingOf($page),
+				"A handler set to its own prefix text renders that text, then one space, then the title.\n" . $page);
+			self::assertStringNotContainsString('pre_title_output', $page,
+				"The prefix a handler renders must never be left undefined.\n" . $page);
 		}
 
 		public function testAnEmptyCustomPrefixLeavesTheTitleAlone()
 		{
-			$result = $this->renderSearchPage(2, '');
+			$page = $this->renderNewsResults(2, '');
 
-			self::assertSame(self::HIGHLIGHTED_TITLE, self::headingOf($result['out']),
-				"An empty prefix text puts nothing before the title, not even a space.\n" . $result['out']);
-			self::assertSame(0, $result['exit'], $result['out']);
+			self::assertSame(self::HIGHLIGHTED_TITLE, self::headingOf($page),
+				"An empty prefix text puts nothing before the title, not even a space.\n" . $page);
 		}
 
 		public function testTheHandlerSuppliesItsOwnPrefixAndSeparator()
 		{
-			$result = $this->renderSearchPage(1, self::CUSTOM_PREFIX);
+			$page = $this->renderNewsResults(1, self::CUSTOM_PREFIX);
 
-			self::assertSame(self::CATEGORY_NAME . ' | ' . self::HIGHLIGHTED_TITLE, self::headingOf($result['out']),
-				"The news handler's own prefix is the category name and the separator it carries with it.\n" . $result['out']);
-			self::assertSame(0, $result['exit'], $result['out']);
+			self::assertSame(self::CATEGORY_NAME . ' | ' . self::HIGHLIGHTED_TITLE, self::headingOf($page),
+				"The news handler's own prefix is the category name and the separator it carries with it.\n" . $page);
 		}
 
 		public function testADisabledPrefixRendersTheTitleOnly()
 		{
-			$result = $this->renderSearchPage(0, self::CUSTOM_PREFIX);
+			$page = $this->renderNewsResults(0, self::CUSTOM_PREFIX);
 
-			self::assertSame(self::HIGHLIGHTED_TITLE, self::headingOf($result['out']),
-				"A disabled prefix renders neither the handler's own text nor the site's.\n" . $result['out']);
-			self::assertSame(0, $result['exit'], $result['out']);
+			self::assertSame(self::HIGHLIGHTED_TITLE, self::headingOf($page),
+				"A disabled prefix renders neither the handler's own text nor the site's.\n" . $page);
 		}
 
 		/**
-		 * Renders the search page for the news handler in a subprocess, over a news item seeded there.
+		 * Renders the search page for the news handler, over a news item seeded in the child.
 		 *
 		 * Word boundaries stay off so that the one regular expression path runs the same on MySQL 5.7 and 8.
 		 *
 		 * @param int $preTitle the pre_title pref: 0 none, 1 the handler's own, 2 the text in $preTitleAlt
 		 * @param string $preTitleAlt the pre_title_alt pref
-		 * @return array {out: string, exit: int}
+		 * @return string the page
 		 */
-		private function renderSearchPage($preTitle, $preTitleAlt)
+		private function renderNewsResults($preTitle, $preTitleAlt)
 		{
-			$php = "chdir('" . addslashes(APP_PATH) . "'); ";
-			$php .= "register_shutdown_function(function() { while(ob_get_level() > 0) { @ob_end_flush(); } }); ";
-			$php .= self::seedNewsItem();
-			$php .= "e107::getConfig()->setPref('e_search_list', array('news' => 'news')); ";
-			$php .= "e107::getConfig('search')->setPref('plug_handlers/news', array('class' => '0', 'chars' => 150, 'results' => 10, "
-				. "'pre_title' => " . (int) $preTitle . ", 'pre_title_alt' => '" . addslashes($preTitleAlt) . "', 'order' => 1)); ";
-			$php .= "e107::getConfig('search')->setPref('mysql_sort', 0); ";
-			$php .= "e107::getConfig('search')->setPref('boundary', 0); ";
-			$php .= "\$_GET = array('q' => '" . self::SEARCH_QUERY . "', 't' => 'news', 'r' => 0); ";
-			$php .= "require_once('" . addslashes(APP_PATH . '/search.php') . "'); ";
+			$seed = self::seedNewsItem();
+			$seed .= "e107::getConfig('search')->setPref('mysql_sort', 0); ";
+			$seed .= "e107::getConfig('search')->setPref('boundary', 0); ";
 
 			$this->newsSeeded = true;
-			list($output, $status) = $this->runInBootedCli($php);
 
-			return array('out' => implode("\n", $output), 'exit' => $status);
+			return $this->renderSearchPage('news', $seed, array('q' => self::SEARCH_QUERY, 'r' => 0), array('pre_title' => (int) $preTitle, 'pre_title_alt' => $preTitleAlt));
 		}
 
 		/**
@@ -510,10 +500,13 @@
 		 */
 		private static function removeNewsItem()
 		{
-			return "e107::getDb()->createQueryBuilder()->delete('news')"
-				. "->where('news_title', '" . self::NEWS_TITLE . "')->execute(); "
-				. "e107::getDb()->createQueryBuilder()->delete('news_category')"
-				. "->where('category_name', '" . self::CATEGORY_NAME . "')->execute(); ";
+			$php = "\$gone = e107::getDb()->createQueryBuilder()->delete('news')"
+				. "->where('news_title', '" . self::NEWS_TITLE . "')->execute() !== false; ";
+			$php .= "\$gone = e107::getDb()->createQueryBuilder()->delete('news_category')"
+				. "->where('category_name', '" . self::CATEGORY_NAME . "')->execute() !== false && \$gone; ";
+			$php .= "if(!\$gone) { echo 'The seeded news item outlived the case that put it there.'; exit(1); } ";
+
+			return $php;
 		}
 
 		/**
