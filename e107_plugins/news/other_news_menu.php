@@ -36,6 +36,8 @@ $ix = new news;
 
 
 $caption = TD_MENU_L1;
+$template = array('start' => '', 'end' => '');
+$itemStyle = $OTHERNEWS_STYLE;
 
 if(!empty($parm))
 {
@@ -49,7 +51,7 @@ if(!empty($parm))
 	}
 }
 
-if(!$OTHERNEWS_STYLE)
+if(!$itemStyle)
 {
 	if(THEME_LEGACY !== true) // v2.x
 	{
@@ -69,7 +71,7 @@ if(!$OTHERNEWS_STYLE)
 
 		$caption = "<div class='inline-text'>".$template['caption']." ".$item_selector."</div>";		
 				
-		$OTHERNEWS_STYLE = $template['item']; 
+		$itemStyle = $template['item'];
 	}
 	else //v1.x
 	{
@@ -78,11 +80,8 @@ if(!$OTHERNEWS_STYLE)
 		{
 			$caption =  e107::getParser()->toHTML($parms['caption'], true,'TITLE');
 		}
-			
-		$template['start'] = '';
-		$template['end'] = '';	
-			
-		$OTHERNEWS_STYLE = "
+
+		$itemStyle = "
 		<div style='padding:3px;width:100%'>
 		<table style='border-bottom:1px solid black;width:100%' cellpadding='0' cellspacing='0'>
 		<tr>
@@ -169,7 +168,7 @@ if ($otherNewsRows)
 		{
 			$text .= ($t % $nbr_cols == 0) ? "<tr>" : "";
 			$text .= "\n<td style='$style ; width:$wid%;'>\n";
-			$text .= $ix->render_newsitem($row, 'return', '', $OTHERNEWS_STYLE, $param);
+			$text .= $ix->render_newsitem($row, 'return', '', $itemStyle, $param);
 	
 			$text .= "\n</td>\n";
 			if (($t+1) % $nbr_cols == 0) {
@@ -199,7 +198,7 @@ if ($otherNewsRows)
 		{
 			$active = ($loop == 0) ? 'active' : '';
 			
-			$TMPL = str_replace("{ACTIVE}", $active, $OTHERNEWS_STYLE);	
+			$TMPL = str_replace("{ACTIVE}", $active, $itemStyle);	
 			
 			$text .= $ix->render_newsitem($row, 'return', '', $TMPL, $param);
 			$loop++;
