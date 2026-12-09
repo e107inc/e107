@@ -79,4 +79,16 @@ class NewsfeedNameAndDescriptionTest extends \Codeception\Test\Unit
 
 		$this->assertSame(1, preg_match('#>LAN_SEARCH</a>\|\]#', $info['text']), $info['text']);
 	}
+
+	public function testTheCaptionOfOneFeedNamesThatFeed()
+	{
+		$feeds = $this->newsfeedsFromCache(array(
+			4243 => array(array('newsfeed_name' => 'First feed'), $this->emptyFeed),
+			4244 => array(array('newsfeed_name' => 'Second feed'), $this->emptyFeed),
+		));
+
+		$info = $feeds->newsfeedInfo(4243, 'main');
+
+		$this->assertStringStartsWith('First feed ', $info['title']);
+	}
 }
