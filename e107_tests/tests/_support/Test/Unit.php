@@ -849,11 +849,12 @@ class Unit extends \Codeception\Test\Unit
 	 * @param string $seed PHP setting up preferences and request data before the script is loaded
 	 * @param string $ini extra php command-line arguments, e.g. {@see Unit::BUFFERED}
 	 * @param array $constants name => value, defined before class2.php could, as {@see Unit::runInBootedCliDefining()} does
+	 * @param array $env name => value, added to the environment the child inherits, e.g. REQUEST_URI
 	 * @return string
 	 */
-	protected function renderInBootedCli($script, $seed, $ini = '', array $constants = array())
+	protected function renderInBootedCli($script, $seed, $ini = '', array $constants = array(), array $env = array())
 	{
-		return $this->outputOfBootedCli($seed."require_once('".addslashes(APP_PATH.'/'.$script)."'); ", $ini, $constants);
+		return $this->outputOfBootedCli($seed."require_once('".addslashes(APP_PATH.'/'.$script)."'); ", $ini, $constants, $env);
 	}
 
 	/**
