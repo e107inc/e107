@@ -16,6 +16,7 @@ use e107\Reflection\ReflectionProperty;
 class newsMetaImageTest extends \Codeception\Test\Unit
 {
 	use \Test\NewsRows;
+	use \Test\RenderStyle;
 
 	const LIST_CACHE = 'news.php_newsMetaImageTest';
 
@@ -32,7 +33,7 @@ class newsMetaImageTest extends \Codeception\Test\Unit
 			$this->savedResponse[$name] = (new ReflectionProperty('eResponse', $name))->getValue(e107::getSingleton('eResponse'));
 		}
 
-		include_once e_PLUGIN . 'news/news.php';
+		$this->loadPageScript(e_PLUGIN.'news/news.php');
 
 		$this->news = new news_front();
 	}

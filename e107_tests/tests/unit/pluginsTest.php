@@ -11,15 +11,20 @@
 
 	class pluginsTest extends \Codeception\Test\Unit
 	{
+		use \Test\RenderStyle;
 
 		protected $_debugPlugin = ''; // 'linkwords'; // add plugin-dir for full report.
 
 		/** @var array<string,bool> installed state of each plugin before this test touched it */
 		private $pluginState = array();
 
+		/** @var callable puts back the render style the page scripts a test requires leave set */
+		private $restoreStyle;
+
 		protected function _before()
 		{
 			e107::loadAdminIcons(); // for plugin admin area scripts.
+			$this->restoreStyle = $this->keepRenderStyle();
 			/*try
 			{
 				$this->_plg = $this->make('e107plugin');
@@ -75,6 +80,8 @@
 			}
 
 			$this->pluginState = array();
+
+			call_user_func($this->restoreStyle);
 		}
 
 		private function makePluginReport($pluginDir)

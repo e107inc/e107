@@ -4,6 +4,7 @@
 class PluginNewsTest extends \Codeception\Test\Unit
 {
 	use \Test\CorePrefs;
+	use \Test\RenderStyle;
 
 
 	/**
@@ -113,7 +114,7 @@ class PluginNewsTest extends \Codeception\Test\Unit
 	 */
 	public function testTheDefaultNewsPageDoesNotWarnWhenTheThemeSetsNewsstyle()
 	{
-		include_once e_PLUGIN . "news/news.php";
+		$this->loadPageScript(e_PLUGIN.'news/news.php');
 
 		e107::getCache()->clear("news.php_default_");
 
@@ -171,7 +172,7 @@ class PluginNewsTest extends \Codeception\Test\Unit
 	 */
 	public function testTheItemBreadcrumbSurvivesARenderPathThatNeverSetCurrentRow()
 	{
-		include_once e_PLUGIN . "news/news.php";
+		$this->loadPageScript(e_PLUGIN.'news/news.php');
 
 		$news = new news_front();
 
@@ -212,7 +213,7 @@ class PluginNewsTest extends \Codeception\Test\Unit
 	 */
 	public function testTheDebugBlockPrintsAScalarRowAsTextOnce()
 	{
-		include_once e_PLUGIN . "news/news.php";
+		$this->loadPageScript(e_PLUGIN.'news/news.php');
 
 		$obLevel = ob_get_level();
 
@@ -293,7 +294,7 @@ class PluginNewsTest extends \Codeception\Test\Unit
 			"This integration test requires at least one news item in the database"
 		);
 		$rows = e107::getDb()->rows();
-		include_once e_PLUGIN . "news/news.php";
+		$this->loadPageScript(e_PLUGIN.'news/news.php');
 		$news = new news_front();
 
 		$property = new \e107\Reflection\ReflectionProperty($news, "subAction");
