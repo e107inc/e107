@@ -916,26 +916,13 @@ class comment
 					$cuser_name = USERNAME;
 					$cuser_mail = USEREMAIL;
 				}
-				elseif ($_POST['author_name'] != '') // See if author name is registered user
-				{ 
-					if ($sql2->select("user", "*", "user_name='".$tp->toDB($_POST['author_name'])."' "))
+				elseif ($_POST['author_name'] != '' && is_string($author_name))
+				{
+					$cuser_name = $tp->toDB($author_name);
+
+					if ($sql2->select('user', 'user_id', 'user_name IN (:typed, :stored) LIMIT 1', array('typed' => $author_name, 'stored' => $cuser_name)))
 					{
-						if ($sql2->select("user", "*", "user_name='".$tp->toDB($_POST['author_name'])."' AND user_ip='".USERIP."' "))
-						{
-							//list($cuser_id, $cuser_name) = $sql2->fetch();
-							$tmp = $sql2->fetch();
-							$cuser_id = $tmp['user_id'];
-							$cuser_name = $tmp['user_name'];
-							$cuser_mail = $tmp['user_email'];
-						}
-						else
-						{
-							define("emessage", COMLAN_310);
-						}
-					}
-					else // User not on-line, so can't be entering comments
-					{ 
-						$cuser_name = $tp->toDB($author_name);
+						define("emessage", COMLAN_310);
 					}
 				}
 				if (!defined("emessage"))
