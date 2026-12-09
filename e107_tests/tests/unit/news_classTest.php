@@ -57,4 +57,32 @@ class news_classTest extends \Test\Unit
 
 		self::assertTrue(true, 'render_newsgrid() returned without leaking an array into defined()');
 	}
+
+	public function testLoadingTheActiveCategoriesAgainInALaterSecondWritesNoFurtherSystemCacheEntry()
+	{
+		$cache = e107::getCache();
+		$wasActive = $cache->SystemCacheActive;
+		$cache->SystemCacheActive = true;
+		$before = (array) glob(e_CACHE_CONTENT.'S_*.cache.php');
+
+		try
+		{
+			(new e_news_category_tree())->loadActive();
+			$second = time();
+			$this->assertTrue(\Test\Poll::until(function () use ($second)
+			{
+				return time() !== $second;
+			}, 2), 'the clock did not reach the next second');
+			(new e_news_category_tree())->loadActive();
+		}
+		finally
+		{
+			$cache->SystemCacheActive = $wasActive;
+		}
+
+		$written = array_diff((array) glob(e_CACHE_CONTENT.'S_*.cache.php'), $before);
+		array_map('unlink', $written);
+
+		$this->assertLessThanOrEqual(1, count($written), 'each second wrote its own entry, so none is read back: '.implode(', ', array_map('basename', $written)));
+	}
 }
