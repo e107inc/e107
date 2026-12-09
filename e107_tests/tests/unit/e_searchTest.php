@@ -86,10 +86,7 @@
 
 			if($this->newsSeeded)
 			{
-				list($output, $status) = $this->runInBootedCli(self::removeNewsItem());
-
-				self::assertSame(0, $status,
-					"The seeded news item outlived the case that put it there.\n" . implode("\n", $output));
+				$this->outputOfBootedCli(self::removeNewsItem());
 			}
 		}
 
@@ -954,7 +951,7 @@
 				. "'\") !== false; ";
 			$php .= "\$gone = e107::getDb()->delete('news_category', \"category_name = '" . self::CATEGORY_NAME
 				. "'\") !== false && \$gone; ";
-			$php .= "exit(\$gone ? 0 : 1); ";
+			$php .= "if(!\$gone) { echo 'The seeded news item outlived the case that put it there.'; exit(1); } ";
 
 			return $php;
 		}

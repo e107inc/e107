@@ -38,7 +38,7 @@ class searchAuthorFilterTest extends \Codeception\Test\Unit
 	{
 		if($this->seeded)
 		{
-			$this->runInBootedCli(
+			$this->outputOfBootedCli(
 				"e107::getDb()->delete('comments', \"comment_comment LIKE '".self::KEYWORD."%'\"); "
 				. "e107::getDb()->delete('news', \"news_title = '".self::NEWS_TITLE."'\"); "
 			);
