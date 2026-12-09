@@ -787,7 +787,7 @@ class system_tools
 		$tp = e107::getParser();
 		$active = $scan->active();
 
-		@set_time_limit(0);
+		\e107\System\ExecutionLimit::remove();
 
 		$merge = new \e107\Storage\SiteFolderMerge($candidates[$hash], $active);
 		$result = $merge->apply();

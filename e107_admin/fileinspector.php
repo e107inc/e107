@@ -9,6 +9,9 @@
  * Administration - File inspector
  * 
  */
+
+use e107\System\ExecutionLimit;
+
 ob_implicit_flush(true);
 
 require_once(__DIR__.'/../class2.php');
@@ -156,12 +159,7 @@ class fileinspector_admin extends e_admin_dispatcher
                 exit;
             }
 
-            $executionLimit = (int) ini_get('max_execution_time');
-
-            if($executionLimit > 0 && $executionLimit < self::SCAN_TIME_LIMIT)
-            {
-                @set_time_limit(self::SCAN_TIME_LIMIT);
-            }
+            ExecutionLimit::extend(self::SCAN_TIME_LIMIT);
 
             /** @var file_inspector $fi */
             $fi = e107::getSingleton('file_inspector');

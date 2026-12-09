@@ -23,6 +23,8 @@
 * Routines to manage IP addresses and banning.
 */
 
+use e107\System\ExecutionLimit;
+
 
 
 /**
@@ -1594,7 +1596,7 @@ class banlistManager
 			$enclosure = ($quote === '') ? "\0" : $quote;
 			$line = 0;
 
-			@set_time_limit(0);
+			ExecutionLimit::remove();
 
 			while(($fields = fgetcsv($fh, 0, $separator, $enclosure, '\\')) !== false)
 			{

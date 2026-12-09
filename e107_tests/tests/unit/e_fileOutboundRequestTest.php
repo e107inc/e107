@@ -45,6 +45,7 @@
 class e_fileOutboundRequestTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\ExecutionTime;
 
 	/** Fixture written into the served tree. */
 	const HOP_FIXTURE = 'e107_tests_p3_hop.php';
@@ -807,6 +808,32 @@ class e_fileOutboundRequestTest extends \Codeception\Test\Unit
 			'status 500' => array('&final=500', 'HTTP 500'),
 			'empty 200'  => array('&nobody=1', 'Empty answer'),
 		);
+	}
+
+	/**
+	 * @return array[] the limit in force before a download with the default timeout of 40 seconds, and the limit in force after it
+	 */
+	public function timeLimitsAroundADownload()
+	{
+		return array(
+			'a shorter one' => array(10, 40),
+			'a longer one'  => array(600, 600),
+		);
+	}
+
+	/**
+	 * @dataProvider timeLimitsAroundADownload
+	 * @param int $before
+	 * @param int $after
+	 */
+	public function testADownloadOnlyEverLengthensTheTimeLimitInForce($before, $after)
+	{
+		$this->requireFixtureServer();
+
+		self::assertSame((string) $after, self::executionLimitAfter($before, function ()
+		{
+			$this->assertDownloadLands(0, 'The download must land.');
+		}));
 	}
 
 	/**

@@ -19,6 +19,8 @@
 	 * @author        e107 Inc.
 	 */
 
+	use e107\System\ExecutionLimit;
+
 	if(!defined('e107_INIT'))
 	{
 		exit;
@@ -1133,20 +1135,7 @@ class e_file
 				return false;
 			}
 
-			// The transfer's own budget belongs to cURL: curlOptions() sets
-			// CURLOPT_TIMEOUT from this same value, and curlFollow() spends one
-			// budget across the whole redirect chain. PHP's execution limit is a
-			// different thing and applies to the whole process, so it is only ever
-			// raised here, never lowered. set_time_limit($timeout) re-armed it at
-			// exactly $timeout, which turned this file's own ten minute grant
-			// above into 40 seconds for everything that ran after the first
-			// download, and 0, meaning no limit at all, into 40 seconds on CLI.
-			$executionLimit = (int) ini_get('max_execution_time');
-
-			if($executionLimit > 0 && $executionLimit < $timeout)
-			{
-				@set_time_limit($timeout);
-			}
+			ExecutionLimit::extend($timeout);
 
 			$buffer = $this->curlFollow($remote_url, array('timeout' => $timeout),
 				function($cp) use ($fp)
@@ -2586,9 +2575,8 @@ class e_file
 				}
 			}
 
-			@set_time_limit(10 * 60);
+			ExecutionLimit::extend(10 * 60);
 			@session_write_close();
-			@ini_set("max_execution_time", 10 * 60);
 			while(ob_get_length() !== false)  // destroy all ouput buffering
 			{
 				ob_end_clean();

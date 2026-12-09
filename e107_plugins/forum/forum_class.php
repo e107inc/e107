@@ -10,6 +10,8 @@
 *
 */
 
+use e107\System\ExecutionLimit;
+
 // TODO LAN
 
 /* Forum Header File */
@@ -1962,7 +1964,7 @@ class e107forum
 					}
 					foreach($parentList as $id)
 					{
-						set_time_limit(60);
+						ExecutionLimit::extend(60);
 						$this->forumUpdateLastpost('forum', $id, $updateThreads);
 					}
 				}
@@ -1980,7 +1982,7 @@ class e107forum
 					{
 						while ($row = $sql2->fetch())
 						{
-							set_time_limit(60);
+							ExecutionLimit::extend(60);
 							$this->forumUpdateLastpost('thread', $row['thread_id']);
 						}
 					}
@@ -3008,7 +3010,7 @@ class e107forum
 			$flist = $sql->db_getList();
 			foreach($flist as $f)
 			{
-				set_time_limit(60);
+				ExecutionLimit::extend(60);
 				$this->forumUpdateCounts($f['forum_id'], $recalcThreads);
 			}
 			return;
@@ -3021,7 +3023,7 @@ class e107forum
 		$sql->update('forum', "forum_threads={$threads}, forum_replies={$replies} WHERE forum_id={$forumId}");
 		if($recalcThreads == true)
 		{
-			set_time_limit(60);
+			ExecutionLimit::extend(60);
 			$sql->select('forum_post', 'post_thread, count(post_thread) AS replies', "post_forum={$forumId} GROUP BY post_thread");
 			$tlist = $sql->db_getList();
 			foreach($tlist as $t)
