@@ -27,7 +27,7 @@ class banner_shortcodes extends e_shortcode
 
 		$tp = e107::getParser();
 		$time = time();
-		$campaign = (isset($parm['campaign']) ? $parm['campaign'] : $parm);
+		$campaign = is_array($parm) ? varset($parm['campaign']) : $parm;
 
 		$qb = e107::getDb()->createQueryBuilder();
 		$qb->select('banner_id', 'banner_image', 'banner_clickurl', 'banner_description')->from('banner');
