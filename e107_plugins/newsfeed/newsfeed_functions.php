@@ -342,6 +342,8 @@ class newsfeedClass
 		}
 
 		$vars = array();
+		$shownFeed = array();
+		$data = '';
 
 		foreach($this->feedList as $nfID => $feed)
 		{
@@ -350,6 +352,8 @@ class newsfeedClass
 
 			if (($filter == 0) || ($filter == $feed['newsfeed_id']))
 			{
+				$shownFeed = $feed;
+
 				if (($rss = $this->getFeed($nfID)))	// Call ensures that feed is updated if necessary
 				{
 					list($newsfeed_image, $newsfeed_showmenu, $newsfeed_showmain) = explode("::", $feed['newsfeed_image']);
@@ -474,7 +478,7 @@ class newsfeedClass
 		}
 		else
 		{
-			$ret['title'] = $this->renderFeedName(varset($feed, array()))." ".varset($NEWSFEED_MAIN_CAPTION);
+			$ret['title'] = $this->renderFeedName($shownFeed)." ".varset($NEWSFEED_MAIN_CAPTION);
 		}
 		$ret['text'] = $text;
 
