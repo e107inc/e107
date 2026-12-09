@@ -1633,20 +1633,31 @@ function init_session()
 
     if(e107::isCli())
 	{
-		define('USER', true);
-		define('USERID', 1);
-		define('USERNAME', 'e107-cli');
-		define('ADMINNAME', 'e107-cli');
-		define('USERTHEME', false);
-		define('ADMIN', true);
-		define('ADMINPERMS', '0');
-		define('GUEST', false);
-		define('USERCLASS', '');
-		define('USEREMAIL', '');
-		define('USERCLASS_LIST', '253,254,250,251,0'); // needed to run some queries.
-		define('USERJOINED', '');
-		define('e_CLASS_REGEXP', '(^|,)(253|254|250|251|0)(,|$)');
-		define('e_NOBODY_REGEXP', '(^|,)255(,|$)');
+		$identity = array(
+			'USER'            => true,
+			'USERID'          => 1,
+			'USERNAME'        => 'e107-cli',
+			'ADMINNAME'       => 'e107-cli',
+			'USERTHEME'       => false,
+			'ADMIN'           => true,
+			'ADMINPERMS'      => '0',
+			'GUEST'           => false,
+			'USERCLASS'       => '',
+			'USEREMAIL'       => '',
+			'USERCLASS_LIST'  => '253,254,250,251,0', // needed to run some queries.
+			'USERJOINED'      => '',
+			'e_CLASS_REGEXP'  => '(^|,)(253|254|250|251|0)(,|$)',
+			'e_NOBODY_REGEXP' => '(^|,)255(,|$)',
+		);
+
+		foreach($identity as $name => $value)
+		{
+			if(!defined($name))
+			{
+				define($name, $value);
+			}
+		}
+
 		return;
 	}
 
