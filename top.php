@@ -121,7 +121,7 @@ if ($action == 'active')
 		$text .= "</table>\n</div>";
 
 		$ftotal = $sql->count('forum_thread', '(*)', e107forum::threadVisibleSql(''));
-		$parms = "{$ftotal},{$view},{$from},".e_SELF.'?[FROM].active.forum.'.$view;
+		$parms = "{$ftotal},{$view},{$from},".e107::encodeNextprevUrl(e_SELF).'?[FROM].active.forum.'.$view;
 		$text .= "<div class='nextprev'>".$tp->parseTemplate("{NEXTPREV={$parms}}").'</div>';
 		$ns->tablerender(LAN_7, $text, 'nfp');
 		/*
@@ -200,7 +200,7 @@ if ($action == 'top')
 		{
 			//$ftotal = $sql->db_Count('user', '(*)', 'WHERE `user_forums` > 0');
 			$ftotal = $sql->count('user_extended', '(*)', 'WHERE `user_plugin_forum_posts` > 0');
-			$parms = "{$ftotal},{$view},{$from},".e_SELF.'?[FROM].top.forum.'.$view;
+			$parms = "{$ftotal},{$view},{$from},".e107::encodeNextprevUrl(e_SELF).'?[FROM].top.forum.'.$view;
 			$text .= "<div class='nextprev'>".$tp->parseTemplate("{NEXTPREV={$parms}}").'</div>';
 		}
 		$ns->tablerender(TOP_LAN_0, $text);
