@@ -136,11 +136,11 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 * Render the admin search page with the given prefs seeded in memory.
 	 *
 	 * @param string $seed PHP setting up prefs before the page is loaded
-	 * @return array {out: string, exit: int}
+	 * @return string everything the page wrote
 	 */
 	private function renderAdminSearchPage($seed)
 	{
-		return $this->runIsolated($seed . "require_once('" . addslashes(APP_PATH . '/e107_admin/search.php') . "'); ");
+		return $this->openAdminPage('e107_admin/search.php', '', '0', $seed);
 	}
 
 	/**
@@ -150,16 +150,13 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageSurvivesHandlerOfUninstalledPlugin()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig()->removePref('plug_installed/poll'); " .
 			"e107::getConfig('search')->setPref('comments_handlers/poll', array('id' => 4, 'class' => '0', 'dir' => 'poll')); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringNotContainsString('Undefined constant', $result['out'],
-			"A stale comments_handlers pref must not pull in a language constant the page has not loaded (#5267).\n" . $result['out']);
-		$this->assertSame(0, $result['exit'],
-			"The admin search page must not fatal on a stale comments_handlers pref (#5267).\n" . $result['out']);
+		$this->assertStringNotContainsString('Undefined constant', $page,
+			"A stale comments_handlers pref must not pull in a language constant the page has not loaded (#5267).\n" . $page);
 	}
 
 	/**
@@ -169,17 +166,16 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageOmitsHandlerOfUninstalledPlugin()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			self::SEED_CONTROL_HANDLER .
 			"e107::getConfig()->removePref('plug_installed/poll'); " .
 			"e107::getConfig('search')->setPref('comments_handlers/poll', array('id' => 4, 'class' => '0', 'dir' => 'poll')); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringContainsString('comments_handlers[news]', $result['out'],
-			"The handler table should still render its usable rows.\n" . $result['out']);
-		$this->assertStringNotContainsString('comments_handlers[poll]', $result['out'],
-			"A handler whose plugin is not installed should not be listed (#5267).\n" . $result['out']);
+		$this->assertStringContainsString('comments_handlers[news]', $page,
+			"The handler table should still render its usable rows.\n" . $page);
+		$this->assertStringNotContainsString('comments_handlers[poll]', $page,
+			"A handler whose plugin is not installed should not be listed (#5267).\n" . $page);
 	}
 
 	/**
@@ -188,16 +184,15 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageListsHandlerOfInstalledPlugin()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig()->setPref('plug_installed/poll', '1.0'); " .
 			"e107::getConfig('search')->setPref('comments_handlers/poll', array('id' => 4, 'class' => '0', 'dir' => 'poll')); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringContainsString('comments_handlers[poll]', $result['out'],
-			"An installed plugin's comment handler must still be listed.\n" . $result['out']);
-		$this->assertStringContainsString('>Poll<', $result['out'],
-			"The handler must be titled from the plugin's own global LAN.\n" . $result['out']);
+		$this->assertStringContainsString('comments_handlers[poll]', $page,
+			"An installed plugin's comment handler must still be listed.\n" . $page);
+		$this->assertStringContainsString('>Poll<', $page,
+			"The handler must be titled from the plugin's own global LAN.\n" . $page);
 	}
 
 	/**
@@ -206,15 +201,13 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageOmitsHandlerWithNoFile()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			self::SEED_CONTROL_HANDLER .
 			"e107::getConfig('search')->setPref('comments_handlers/content', array('id' => 5, 'class' => '0', 'dir' => 'content')); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringNotContainsString('comments_handlers[content]', $result['out'],
-			"A handler whose file no longer exists should not be listed (#5267).\n" . $result['out']);
-		$this->assertSame(0, $result['exit'], $result['out']);
+		$this->assertStringNotContainsString('comments_handlers[content]', $page,
+			"A handler whose file no longer exists should not be listed (#5267).\n" . $page);
 	}
 
 	/**
@@ -226,22 +219,21 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageOmitsCoreEntryOfUninstalledPlugin()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig()->removePref('plug_installed/download'); " .
 			"e107::getConfig('search')->setPref('comments_handlers/download', array('id' => 2, 'class' => '0', 'dir' => 'core')); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringNotContainsString('comments_handlers[download]', $result['out'],
-			"A core-flagged entry for an uninstalled plugin must stay hidden (#2003).\n" . $result['out']);
+		$this->assertStringNotContainsString('comments_handlers[download]', $page,
+			"A core-flagged entry for an uninstalled plugin must stay hidden (#2003).\n" . $page);
 
 		$installed = $this->renderAdminSearchPage(
 			"e107::getConfig()->setPref('plug_installed/download', '1.0'); " .
 			"e107::getConfig('search')->setPref('comments_handlers/download', array('id' => 2, 'class' => '0', 'dir' => 'core')); "
 		);
 
-		$this->assertStringContainsString('comments_handlers[download]', $installed['out'],
-			"The same entry must be listed once the plugin is installed.\n" . $installed['out']);
+		$this->assertStringContainsString('comments_handlers[download]', $installed,
+			"The same entry must be listed once the plugin is installed.\n" . $installed);
 	}
 
 	/**
@@ -250,7 +242,7 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageKeepsHandlersThatNeedNoInstall()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			self::SEED_CONTROL_HANDLER .
 			"e107::getConfig()->removePref('plug_installed/news'); " .
 			"e107::getConfig()->removePref('plug_installed/page'); " .
@@ -259,12 +251,10 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 			"e107::getConfig('search')->setPref('comments_handlers/user', array('id' => 'profile', 'class' => '0', 'dir' => 'core')); "
 		);
 
-		$this->assertBooted($result);
-
 		foreach(array('news', 'page', 'user') as $key)
 		{
-			$this->assertStringContainsString('comments_handlers[' . $key . ']', $result['out'],
-				"Handlers that do not require an install must never be hidden.\n" . $result['out']);
+			$this->assertStringContainsString('comments_handlers[' . $key . ']', $page,
+				"Handlers that do not require an install must never be hidden.\n" . $page);
 		}
 	}
 
@@ -275,16 +265,11 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageSurvivesWithNoStoredSearchPrefs()
 	{
-		$result = $this->renderAdminSearchPage(
+		$this->renderAdminSearchPage(
 			"e107::getDb()->delete('core', \"e107_name = 'search_prefs'\"); " .
 			"e107::getConfig()->removePref('plug_installed'); " .
 			"foreach(glob(e_CACHE_CONTENT . 'S_Config_*.cache.php') ?: array() as \$cacheFile) { @unlink(\$cacheFile); } "
 		);
-
-		$this->assertBooted($result);
-		$this->assertStringNotContainsString('Fatal error', $result['out'],
-			"The admin search page must render before any search pref has been saved (#5267).\n" . $result['out']);
-		$this->assertSame(0, $result['exit'], $result['out']);
 	}
 
 	/**
@@ -292,19 +277,18 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageOmitsAnAreaTheAddonListLeavesOut()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig()->setPref('plug_installed/download', '2.0'); " .
 			"\$list = (array) e107::getPref('e_search_list'); unset(\$list['download']); e107::getConfig()->setPref('e_search_list', \$list); " .
 			"e107::getConfig('search')->setPref('plug_handlers', array('download' => array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10))); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringContainsString('plug_handlers[news]', $result['out'],
-			"The table should still list the areas it can name.\n" . $result['out']);
-		$this->assertStringNotContainsString('plug_handlers[download]', $result['out'],
-			"An area the addon list leaves out must not be listed untitled.\n" . $result['out']);
-		$this->assertStringNotContainsString('search_info', $result['out'],
-			"The area must not reach the 0.7 file's \$search_info.\n" . $result['out']);
+		$this->assertStringContainsString('plug_handlers[news]', $page,
+			"The table should still list the areas it can name.\n" . $page);
+		$this->assertStringNotContainsString('plug_handlers[download]', $page,
+			"An area the addon list leaves out must not be listed untitled.\n" . $page);
+		$this->assertStringNotContainsString('search_info', $page,
+			"The area must not reach the 0.7 file's \$search_info.\n" . $page);
 	}
 
 	/**
@@ -312,21 +296,20 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageOrdersOnlyTheAreasItLists()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig()->removePref('plug_installed/chatbox_menu'); " .
 			"e107::getConfig('search')->setPref('plug_handlers/chatbox_menu', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10)); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringNotContainsString('plug_handlers[chatbox_menu]', $result['out'],
-			"An area whose plugin is not installed should not be listed.\n" . $result['out']);
+		$this->assertStringNotContainsString('plug_handlers[chatbox_menu]', $page,
+			"An area whose plugin is not installed should not be listed.\n" . $page);
 
-		$rows = substr_count($result['out'], "[order]'");
-		$this->assertGreaterThan(1, $rows, "The table should list comments and the installed plugins' areas.\n" . $result['out']);
-		$this->assertSame(1, preg_match("#<select name='plug_handlers\[news\]\[order\]'[^>]*>(.*?)</select>#s", $result['out'], $news),
-			"The news area should be listed.\n" . $result['out']);
+		$rows = substr_count($page, "[order]'");
+		$this->assertGreaterThan(1, $rows, "The table should list comments and the installed plugins' areas.\n" . $page);
+		$this->assertSame(1, preg_match("#<select name='plug_handlers\[news\]\[order\]'[^>]*>(.*?)</select>#s", $page, $news),
+			"The news area should be listed.\n" . $page);
 		$this->assertSame($rows, substr_count($news[1], '<option'),
-			"Each Order dropdown should offer one position per listed row.\n" . $result['out']);
+			"Each Order dropdown should offer one position per listed row.\n" . $page);
 	}
 
 	/**
@@ -334,15 +317,14 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageKeepsAStoredPositionAboveTheRowCount()
 	{
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig('search')->setPref('plug_handlers/news', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10, 'order' => 9)); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertSame(1, preg_match("#<select name='plug_handlers\[news\]\[order\]'[^>]*>(.*?)</select>#s", $result['out'], $news),
-			"The news area should be listed.\n" . $result['out']);
+		$this->assertSame(1, preg_match("#<select name='plug_handlers\[news\]\[order\]'[^>]*>(.*?)</select>#s", $page, $news),
+			"The news area should be listed.\n" . $page);
 		$this->assertStringContainsString("<option value='9' selected='selected'>9</option>", $news[1],
-			"The stored position must still be offered and selected.\n" . $result['out']);
+			"The stored position must still be offered and selected.\n" . $page);
 	}
 
 	/**
@@ -352,16 +334,15 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	{
 		$dir = $this->fixturePlugin("<?php\n\$search_info[] = array('sfile' => '', 'qtype' => 'Legacy probe area', 'refpage' => '');\n");
 
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig()->setPref('plug_installed/" . $dir . "', '1.0'); " .
 			"e107::getConfig('search')->setPref('plug_handlers/" . $dir . "', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10)); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertStringContainsString('<td>Legacy probe area</td>', $result['out'],
-			"A 0.7 area must keep the title its file gives it.\n" . $result['out']);
-		$this->assertStringContainsString('plug_handlers[' . $dir . '][order]', $result['out'],
-			"A 0.7 area must keep its row.\n" . $result['out']);
+		$this->assertStringContainsString('<td>Legacy probe area</td>', $page,
+			"A 0.7 area must keep the title its file gives it.\n" . $page);
+		$this->assertStringContainsString('plug_handlers[' . $dir . '][order]', $page,
+			"A 0.7 area must keep its row.\n" . $page);
 	}
 
 	/**
@@ -371,18 +352,16 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	{
 		$dir = $this->fixturePlugin("<?php\nclass {DIR}_search\n{\n\tpublic function config()\n\t{\n\t\treturn array();\n\t}\n}\n");
 
-		$result = $this->renderAdminSearchPage(
+		$page = $this->renderAdminSearchPage(
 			"e107::getConfig()->setPref('plug_installed/" . $dir . "', '1.0'); " .
 			"e107::getConfig()->setPref('e_search_list/" . $dir . "', '" . $dir . "'); " .
 			"e107::getConfig('search')->setPref('plug_handlers/" . $dir . "', array('class' => 0, 'pre_title' => 1, 'pre_title_alt' => '', 'chars' => 150, 'results' => 10)); "
 		);
 
-		$this->assertBooted($result);
-		$this->assertSame(0, $result['exit'], $result['out']);
-		$this->assertStringContainsString('plug_handlers[news]', $result['out'],
-			"The page must render to the end.\n" . $result['out']);
-		$this->assertStringNotContainsString('plug_handlers[' . $dir . ']', $result['out'],
-			"An area whose config() answers nothing must not be listed.\n" . $result['out']);
+		$this->assertStringContainsString('plug_handlers[news]', $page,
+			"The page must render to the end.\n" . $page);
+		$this->assertStringNotContainsString('plug_handlers[' . $dir . ']', $page,
+			"An area whose config() answers nothing must not be listed.\n" . $page);
 	}
 
 	/**

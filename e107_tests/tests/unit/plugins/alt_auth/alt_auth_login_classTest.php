@@ -88,13 +88,11 @@ PHP;
 
 	public function testTheConnectionTestOnAMethodsPageBuildsItsLoginClass()
 	{
-		$seed = "e107::getUser()->setData(e107::user(1)); ";
-		$seed .= "e107::getConfig()->setPref('plug_installed/alt_auth', '0.4.1'); ";
+		$seed = "e107::getConfig()->setPref('plug_installed/alt_auth', '0.4.1'); ";
 		$seed .= "\$_POST = array('testauth' => '1', 'nametovalidate' => '', 'passtovalidate' => ''); ";
 
-		$page = $this->renderInBootedCli('e107_plugins/alt_auth/radius_conf.php', $seed, self::buffered(), array('e_ADMIN_AREA' => true));
+		$page = $this->openAdminPage('e107_plugins/alt_auth/radius_conf.php', '', '0', $seed);
 
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
 		self::assertStringContainsString('Previous validation', $page, "the connection test reported nothing:\n".$page);
 	}
 

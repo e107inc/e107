@@ -49,17 +49,17 @@ class infopanelSharedDashboardTest extends \Codeception\Test\Unit
 	 */
 	private function postMenus($perms)
 	{
+		list($holding, $administrator) = $this->bootedAdminHolding($perms);
+
 		$php = "e107::coreLan('admin', true); ";
-		$php .= "\$admin = e107::getDb()->retrieve('user', '*', 'user_id = 1'); ";
-		$php .= "\$admin['user_perms'] = ".var_export($perms, true)."; ";
-		$php .= "e107::getUser()->setData(\$admin); ";
+		$php .= $administrator;
 		$php .= "e107::getConfig()->set('adminpref', 1); ";
 		$php .= "\$_POST = array('submit-mymenus' => 1, 'e-mye107' => array('e-news'), 'e-mymenus' => array(".var_export(self::MENU, true).")); ";
 		$php .= "require_once(e_ADMIN.'includes/infopanel.php'); ";
 		$php .= "new adminstyle_infopanel(); ";
 		$php .= "echo PHP_EOL, 'E107HELP_POSTED', PHP_EOL; ";
 
-		list($output) = $this->runInBootedCli($php, self::buffered());
+		list($output) = $this->runInBootedCliDefining($holding, $php, self::buffered());
 
 		$this->assertContains('E107HELP_POSTED', $output, implode("\n", $output));
 	}

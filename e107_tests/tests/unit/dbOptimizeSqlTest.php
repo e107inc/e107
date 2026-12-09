@@ -21,9 +21,6 @@ class dbOptimizeSqlTest extends \Codeception\Test\Unit
 	/** Probe table name without the prefix. */
 	const PROBE = 'optimize_sql_zz_probe';
 
-	/** SEP belongs to the admin theme, which a CLI child never loads. */
-	const SEED = "define('SEP', ' &raquo; '); \$_POST['optimize_sql'] = 1; ";
-
 	/** @var string physical name of the probe table */
 	private $probe;
 
@@ -55,7 +52,7 @@ class dbOptimizeSqlTest extends \Codeception\Test\Unit
 
 	public function testOptimisingReclaimsTheSpaceDeletedRowsLeftInTheSitesTables()
 	{
-		$this->renderInBootedCli('e107_admin/db.php', self::SEED);
+		$this->optimise();
 
 		$this->assertSame(0, $this->freeSpace(),
 			'Optimize SQL database left the space of deleted rows in '.$this->probe.', so it never optimised the table.');
@@ -63,20 +60,28 @@ class dbOptimizeSqlTest extends \Codeception\Test\Unit
 
 	public function testTheOptimisedMessageNamesTheDatabase()
 	{
-		$this->assertStringContainsString($this->optimizedMessage(), $this->renderInBootedCli('e107_admin/db.php', self::SEED));
+		$this->assertStringContainsString($this->optimizedMessage(), $this->optimise());
 	}
 
 	public function testATableTheServerCannotOptimiseIsReportedInsteadOfSuccess()
 	{
 		e107::getDb()->gen('CREATE VIEW `'.$this->view.'` AS SELECT 1 AS one');
 
-		$page = $this->renderInBootedCli('e107_admin/db.php', self::SEED);
+		$page = $this->optimise();
 
 		$this->assertStringContainsString('Table '.$this->view.' was not optimized', $page);
 		$this->assertStringNotContainsString($this->optimizedMessage(), $page,
 			'OPTIMIZE TABLE answered with an error row for the view, yet the page reported the database optimised.');
 		$this->assertSame(0, $this->freeSpace(),
 			'The view the server refused stopped the run before '.$this->probe.' was optimised.');
+	}
+
+	/**
+	 * @return string the page Optimize SQL database answers with
+	 */
+	private function optimise()
+	{
+		return $this->openAdminPage('e107_admin/db.php', '', '0', "\$_POST['optimize_sql'] = 1; ");
 	}
 
 	/**

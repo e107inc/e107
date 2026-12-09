@@ -48,7 +48,6 @@ class frontpageBasePathTest extends \Codeception\Test\Unit
 
 		self::assertSame(array(e_UC_PUBLIC => '{e_PLUGIN}_blank/_blank.php'), $stored['frontpage'], "the home page rule:\n".$page);
 		self::assertSame(array(e_UC_PUBLIC => '{e_PLUGIN}_blank/_blank.php'), $stored['frontpage_force'], "the post-login page rule:\n".$page);
-		self::assertStringNotContainsString('Fatal error', $page, "the page died after the save:\n".$page);
 	}
 
 	public function testACustomPageIsOfferedUnderItsTitleWithTheSlashesInIt()
@@ -74,11 +73,10 @@ class frontpageBasePathTest extends \Codeception\Test\Unit
 	 */
 	private function open(array $post, array $get = array())
 	{
-		$seed = "define('SEP', ' &raquo; '); e107::getConfig()->setPref('e_frontpage_list/_blank', '_blank'); ";
+		$seed = "e107::getConfig()->setPref('e_frontpage_list/_blank', '_blank'); ";
 		$seed .= "e107::plugLan('_blank', 'global', true); ";
-		$seed .= '$_GET = '.var_export($get, true).'; ';
 		$seed .= $post ? '$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); " : '';
 
-		return $this->renderInBootedCli('e107_admin/frontpage.php', $seed, self::buffered(), array('e_TOKEN' => self::NAME));
+		return $this->openAdminPage('e107_admin/frontpage.php', http_build_query($get), '0', $seed, array('e_TOKEN' => self::NAME));
 	}
 }

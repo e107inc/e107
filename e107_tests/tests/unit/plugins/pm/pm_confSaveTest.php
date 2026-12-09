@@ -51,7 +51,7 @@ class pm_confSaveTest extends pm_limit_fixture
 	{
 		$this->storePrefs(array('title' => 'Tom&#039;s &quot;PMs&quot; q7c', 'perpage' => '10'));
 
-		$page = $this->renderPage('e107_plugins/pm/pm_conf.php', 'main', "\$GLOBALS['_E107']['phpunit'] = true; \$_GET['iframe'] = '1'; e107::plugLan('pm', true); ", array('e_ADMIN_AREA' => true));
+		$page = $this->settingsPage();
 
 		self::assertStringContainsString('pm_option-title', $page, "The settings form was not shown:\n".$page);
 		self::assertStringContainsString('Tom&#039;s &quot;PMs&quot; q7c', $page);
@@ -76,7 +76,7 @@ class pm_confSaveTest extends pm_limit_fixture
 
 	public function testTheMostRecipientsBoxSavesItsOwnSetting()
 	{
-		$page = $this->renderPage('e107_plugins/pm/pm_conf.php', 'main', "\$GLOBALS['_E107']['phpunit'] = true; \$_GET['iframe'] = '1'; e107::plugLan('pm', true); ", array('e_ADMIN_AREA' => true));
+		$page = $this->settingsPage();
 
 		self::assertSame(1, preg_match('/name=[\'"]pm_option-pm_max_send[\'"]/', $page), "The box was not named for its setting:\n".$page);
 	}
@@ -94,10 +94,18 @@ class pm_confSaveTest extends pm_limit_fixture
 		$seed = "\$GLOBALS['_E107']['phpunit'] = true; ";
 		$seed .= "e107::getConfig()->set('post_html', ".e_UC_MAINADMIN."); e107::getConfig()->set('post_script', ".(int) $script."); ";
 		$seed .= "e107::setRegistry('core/e107/singleton/e_parse', new e_parse()); ";
-		$seed .= "\$_GET['iframe'] = '1'; e107::plugLan('pm', true); ";
+		$seed .= "e107::plugLan('pm', true); ";
 
-		return $this->renderPage('e107_plugins/pm/pm_conf.php', 'iframe=1',
-			$seed.self::posting(array_merge(array('update_prefs' => 'Save', 'pm_option-title' => $title, 'pm_option-perpage' => '7'), $more)), array('e_ADMIN_AREA' => true));
+		return $this->openAdminPage('e107_plugins/pm/pm_conf.php', 'iframe=1', '0',
+			$this->installed().$seed.self::posting(array_merge(array('update_prefs' => 'Save', 'pm_option-title' => $title, 'pm_option-perpage' => '7'), $more)));
+	}
+
+	/**
+	 * @return string the settings page as the main administrator opens it in an iframe
+	 */
+	private function settingsPage()
+	{
+		return $this->openAdminPage('e107_plugins/pm/pm_conf.php', 'main', '0', $this->installed()."\$GLOBALS['_E107']['phpunit'] = true; \$_GET['iframe'] = '1'; e107::plugLan('pm', true); ");
 	}
 
 	/**

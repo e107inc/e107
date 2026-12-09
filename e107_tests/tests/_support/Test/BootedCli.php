@@ -30,14 +30,6 @@ trait BootedCli
 	}
 
 	/**
-	 * @return string PHP for a child's seed that makes the main administrator, user 1, the current user
-	 */
-	protected static function asMainAdmin()
-	{
-		return "e107::getUser()->setData(e107::getDb()->retrieve('user', '*', 'user_id = 1')); ";
-	}
-
-	/**
 	 * Runs $php in a subprocess that has booted class2.php in CLI mode; the child serves {@see Addresses::SERVER} and visits as {@see Addresses::nextVisitor()}, keeping an address its caller put in the environment.
 	 *
 	 * @param string $php
@@ -101,15 +93,7 @@ trait BootedCli
 	}
 
 	/**
-	 * @return array the constants an admin page takes from the admin theme, which a CLI child never loads; pass as $constants to {@see BootedCli::renderInBootedCli()}
-	 */
-	protected static function adminTheme()
-	{
-		return array('SEP' => ' &raquo; ');
-	}
-
-	/**
-	 * Runs $php in a booted CLI child and returns everything it wrote, failing unless the child got as far as booting; output still buffered is written on shutdown.
+	 * Runs $php in a booted CLI child and returns everything it wrote, failing unless the child booted and exited with status 0; output still buffered is written on shutdown.
 	 *
 	 * @param string $php
 	 * @param string $ini extra php command-line arguments, e.g. {@see BootedCli::buffered()}
@@ -122,11 +106,12 @@ trait BootedCli
 
 		$php = "fwrite(STDERR, '".$booted."'); register_shutdown_function(function() { while(ob_get_level() > 0) { @ob_end_flush(); } }); ".$php;
 
-		list($output) = $this->runInBootedCliDefining($constants, $php, $ini);
+		list($output, $status) = $this->runInBootedCliDefining($constants, $php, $ini);
 		$page = implode("\n", $output);
 
 		$this->assertStringContainsString($booted, $page,
 			"The subprocess did not get as far as booting e107, so nothing below can be trusted.\n".$page);
+		$this->assertSame(0, $status, "The subprocess died:\n".$page);
 
 		return $page;
 	}
@@ -152,7 +137,7 @@ trait BootedCli
 	 * @param string $query the query string
 	 * @param string $perms user_perms, e.g. '4.3.'
 	 * @param string $seed PHP setting up request data before the script is loaded
-	 * @param array $constants name => value, defined before the child boots
+	 * @param array $constants name => value, defined before the child boots; 'e_ADMIN_AREA' => false opens a page outside the admin area
 	 * @return string the page
 	 */
 	protected function openAdminPage($script, $query, $perms = '0', $seed = '', array $constants = array())
@@ -164,16 +149,12 @@ trait BootedCli
 
 		try
 		{
-			$page = $this->renderInBootedCli($script, '$_GET = '.var_export($get, true).'; '.$administrator.$seed, self::buffered(), $holding + $constants + array('e_ADMIN_AREA' => true));
+			return $this->renderInBootedCli($script, '$_GET = '.var_export($get, true).'; '.$administrator.$seed, self::buffered(), $holding + $constants + array('e_ADMIN_AREA' => true));
 		}
 		finally
 		{
 			putenv('QUERY_STRING');
 		}
-
-		self::assertStringNotContainsString('Fatal error', $page, "the page died:\n".$page);
-
-		return $page;
 	}
 
 	/**

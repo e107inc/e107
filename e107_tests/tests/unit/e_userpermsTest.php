@@ -79,11 +79,11 @@ class e_userpermsTest extends \Codeception\Test\Unit
 
 		try
 		{
-			$php = "e107::coreLan('administrator', true); \$_POST['ad_name'] = 'eupupdate'; ";
-			$php .= "e107::getUser()->setData(array('user_perms' => '4.3.') + e107::user(USERID)); ";
+			list($constants, $saver) = $this->bootedAdminHolding('4.3.');
+			$php = $saver."e107::coreLan('administrator', true); \$_POST['ad_name'] = 'eupupdate'; ";
 			$php .= "e107::getUserPerms()->updatePerms(".$id.", array('I', '0', '0 ', '5')); echo '@@SAVED@@';";
 
-			list($output, $status) = $this->runInBootedCliDefining(array('ADMINPERMS' => '4.3.'), $php);
+			list($output, $status) = $this->runInBootedCliDefining($constants, $php);
 
 			$this::assertSame(0, $status, implode("\n", $output));
 			$this::assertStringContainsString('@@SAVED@@', implode("\n", $output));

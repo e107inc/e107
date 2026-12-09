@@ -15,11 +15,6 @@ class adminLogListTest extends \Codeception\Test\Unit
 	use \Test\BootedCli;
 	use \Test\HtmlAttributes;
 
-	protected function _after()
-	{
-		putenv('QUERY_STRING');
-	}
-
 	public function testAnEntryPrintsItsTitleAndRemarksLinkWithoutAddingMarkup()
 	{
 		$table = $this->listTable(array(
@@ -73,12 +68,7 @@ class adminLogListTest extends \Codeception\Test\Unit
 				$ids[] = $id;
 			}
 
-			putenv('QUERY_STRING=mode=main&action=list');
-
-			$seed = "\$_GET = array('mode' => 'main', 'action' => 'list'); ";
-			$seed .= "e107::getUser()->setData(e107::user(1)); ";
-
-			$page = $this->renderInBootedCli('e107_admin/admin_log.php', $seed, self::buffered());
+			$page = $this->openAdminPage('e107_admin/admin_log.php', 'mode=main&action=list');
 		}
 		finally
 		{

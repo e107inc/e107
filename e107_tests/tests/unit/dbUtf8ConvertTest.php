@@ -72,7 +72,7 @@ class dbUtf8ConvertTest extends \Codeception\Test\Unit
 
 	public function testTheConversionFormListsNoTableOfANeighbouringPrefix()
 	{
-		$page = $this->renderInBootedCli('e107_admin/db.php', "\$_POST['convert_to_utf8'] = 1; ", '', self::adminTheme());
+		$page = $this->openAdminPage('e107_admin/db.php', '', '0', "\$_POST['convert_to_utf8'] = 1; ");
 
 		$this->assertStringContainsString(MPREFIX.'user', $page, "the form did not list the site's own tables:\n".$page);
 		$this->assertStringNotContainsString($this->neighbour, $page);
@@ -82,7 +82,7 @@ class dbUtf8ConvertTest extends \Codeception\Test\Unit
 	{
 		$seed = "e107::getDb('utf8-convert')->mySQLPrefix = MPREFIX.'".self::OWN."'; \$_POST['perform_utf8_convert'] = 1; ";
 
-		$page = $this->renderInBootedCli('e107_admin/db.php', $seed, '', self::adminTheme());
+		$page = $this->openAdminPage('e107_admin/db.php', '', '0', $seed);
 
 		$this->assertContains($this->characterSets($this->own), self::$utf8, "the conversion did not reach the table under its prefix:\n".$page);
 
