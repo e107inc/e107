@@ -29,6 +29,8 @@ require_once(e_HANDLER."news_class.php");
 unset($text);
 global $OTHERNEWS2_STYLE;
 $ix = new news;
+$template = array('start' => '', 'end' => '', 'caption' => '');
+$itemStyle = $OTHERNEWS2_STYLE;
 
 if(!empty($parm))
 {
@@ -42,7 +44,7 @@ if(!empty($parm))
 	}
 }
 
-if(!$OTHERNEWS2_STYLE) 
+if(!$itemStyle)
 {
 	if(THEME_LEGACY !== true) // v2.x
 	{
@@ -52,7 +54,7 @@ if(!$OTHERNEWS2_STYLE)
 		}
 
 		$template = e107::getTemplate('news', 'news_menu', 'other2', true, true);
-		$OTHERNEWS2_STYLE = $template['item'];
+		$itemStyle = $template['item'];
 
 		if(!empty($parms['caption']))
 		{
@@ -70,10 +72,6 @@ if(!$OTHERNEWS2_STYLE)
 	}
 	else //v1.x
 	{
-		$template['start'] = '';
-		$template['end'] = '';	
-
-
 		if(!empty($parms['caption']))
 		{
 			$template['caption'] =  e107::getParser()->toHTML($parms['caption'],true,'TITLE');
@@ -83,7 +81,7 @@ if(!$OTHERNEWS2_STYLE)
 			$template['caption'] = TD_MENU_L2;
 		}
 		
-		$OTHERNEWS2_STYLE = "
+		$itemStyle = "
 		<table class='forumheader3' cellpadding='0' cellspacing='0' style='width:100%'>
 		<tr><td class='caption2' colspan='2' style='padding:3px;text-decoration:none;'>
 		{NEWSCATICON}
@@ -177,7 +175,7 @@ if (e107::getDb()->gen($query))
 			$text .= ($t % $nbr_cols == 0) ? "<tr>" : "";
 			$text .= "\n<td style='$style ; width:$wid%;'>\n";
 	
-			$text .= $ix->render_newsitem($row, 'return', '', $OTHERNEWS2_STYLE, $param);
+			$text .= $ix->render_newsitem($row, 'return', '', $itemStyle, $param);
 	
 			$text .= "\n</td>\n";
 			if (($t+1) % $nbr_cols == 0) {
@@ -202,7 +200,7 @@ if (e107::getDb()->gen($query))
 	{
 		while ($row = $sql->fetch()) 
 		{
-			$text .= $ix->render_newsitem($row, 'return', '', $OTHERNEWS2_STYLE, $param);
+			$text .= $ix->render_newsitem($row, 'return', '', $itemStyle, $param);
 		}
 	}
 		

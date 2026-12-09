@@ -57,7 +57,6 @@ class NewsCachedReadersTest extends \Codeception\Test\Unit
 	{
 		e107::getCache()->clearAll('content');
 		e107::getCache()->UserCacheActive = $this->cacheWasActive;
-		unset($GLOBALS['OTHERNEWS_STYLE'], $GLOBALS['OTHERNEWS2_STYLE']);
 		$this->removeNewsItems();
 		e107::getDb()->delete('news_category', 'category_id = '.(int) $this->category);
 		e107::getDb()->delete('links', 'link_category = '.self::LINK_CATEGORY);
@@ -202,16 +201,11 @@ class NewsCachedReadersTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Each call stands for a request of its own, so the Other News menus' style globals start empty.
-	 *
 	 * @param string $reader
 	 * @return string
 	 */
 	private function render($reader)
 	{
-		$GLOBALS['OTHERNEWS_STYLE'] = null;
-		$GLOBALS['OTHERNEWS2_STYLE'] = null;
-
 		switch($reader)
 		{
 			case 'other_news':
