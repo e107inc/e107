@@ -22,6 +22,14 @@ trait BootedCli
 	}
 
 	/**
+	 * @return array the constants of a visitor who is not signed in, for $constants of {@see BootedCli::runInBootedCliDefining()}, defined before the child's boot could define the CLI's administrator
+	 */
+	protected static function visitor()
+	{
+		return array('USER' => false, 'USERID' => 0, 'ADMIN' => false, 'ADMINPERMS' => '', 'GUEST' => true, 'USERCLASS_LIST' => '252,251,0');
+	}
+
+	/**
 	 * @return string PHP for a child's seed that makes the main administrator, user 1, the current user
 	 */
 	protected static function asMainAdmin()

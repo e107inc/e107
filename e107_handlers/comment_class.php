@@ -383,13 +383,34 @@ class comment
 	 */
 	private function isPending($row)
 	{
-		if($row['comment_blocked'] > 0 && ($row['comment_author_id'] != USERID || ($row['comment_author_id']==0 && $row['comment_author_name'] != $_SESSION['comment_author_name'])) && $this->moderator == false)
+		if($row['comment_blocked'] > 0 && ($row['comment_author_id'] != USERID || ($row['comment_author_id']==0 && !in_array((int) $row['comment_id'], $this->enteredAsGuest(), true))) && $this->moderator == false)
 		{
 			$this->totalComments = $this->totalComments - 1;
 			return true;
 		}
 
 		return false;		
+	}
+
+
+	/**
+	 * The ids of the comments this session entered without an account, $id added first when given.
+	 *
+	 * @param int|null $id
+	 * @return int[]
+	 */
+	private function enteredAsGuest($id = null)
+	{
+		$session = e107::getSession();
+		$entered = (array) $session->get('comment-entered');
+
+		if ($id !== null)
+		{
+			$entered[] = (int) $id;
+			$session->set('comment-entered', $entered);
+		}
+
+		return $entered;
 	}
 
 
@@ -1010,6 +1031,10 @@ class comment
 						if (USER == true)
 						{
 							$sql->update("user", "user_comments=user_comments+1, user_lastpost='".time()."' WHERE user_id='".USERID."' ");
+						}
+						else
+						{
+							$this->enteredAsGuest($inserted_id);
 						}
 						// Next item for backward compatibility
 						$edata_li["comment_nick"] = $cuser_id.'.'.$cuser_name;

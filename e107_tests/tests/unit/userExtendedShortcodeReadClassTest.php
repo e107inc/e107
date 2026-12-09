@@ -78,7 +78,7 @@ class userExtendedShortcodeReadClassTest extends \Codeception\Test\Unit
 	 */
 	public function viewers()
 	{
-		$visitor = array('USER' => false, 'USERID' => 0, 'ADMIN' => false, 'ADMINPERMS' => '', 'GUEST' => true, 'USERCLASS_LIST' => '252,251,0');
+		$visitor = self::visitor();
 
 		return array(
 			'a visitor, of a field for members'              => array(253, $visitor, ''),
