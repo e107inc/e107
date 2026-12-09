@@ -979,6 +979,11 @@ class comment
 						return;
 					}
 
+					if (!$this->moderator && $this->isLocked($table, $id, $pid))
+					{
+						return false;
+					}
+
 					//FIXME - don't sanitize, pass raw data to e_event, use DB array (inner db sanitize)
 					$edata_li = array(
 						// comment_id - auto-assigned
@@ -1440,13 +1445,37 @@ class comment
 	 */
 	public function getComments($table, $id, $from=0, $att=null)
 	{
-		$sql 		= e107::getDb();
 		$tp 		= e107::getParser();
-		$pref 		= e107::getPref();
 
 		$action 	= varset($att['action']);
 		$subject 	= varset($att['subject']);
 		$rate		= varset($att['rate']);
+
+		$page = $this->commentPage($table, $id, $from);
+
+		$text 			= "";
+		$width = 0;
+
+		foreach ($page['rows'] as $row)
+		{
+			$text .= $this->render_comment($row, $table, $action, $id, $width, $tp->toHTML($subject), $rate);
+		}
+
+		return array('comments'=> $text,'lock'=> $page['lock']);
+	}
+
+
+	/**
+	 * One page of an item's comments as the visitor sees them, and the lock of the last one, which withholds the comment form.
+	 *
+	 * @param string|int $table
+	 * @param int $id
+	 * @param int $from
+	 * @return array{rows: array<int, array<string, mixed>>, lock: string|int}
+	 */
+	private function commentPage($table, $id, $from)
+	{
+		$pref 		= e107::getPref();
 
 		$type = $this->getCommentType($table);
 		// $sort is appended raw to ORDER BY; restrict to a known-safe direction.
@@ -1460,44 +1489,62 @@ class comment
 		// Page of comments.
 		$rows = $this->commentsQuery($id, $type, $sort, !empty($pref['nested_comments']), (int) $from, $this->commentsPerPage);
 
-		$text 			= "";
+		$shown 			= array();
 		$lock 			= '';
 
-		if ($rows)
+		if ($rows && !empty($pref['nested_comments']))
 		{
-			if($pref['nested_comments'])
+			$this->loadNested($id, $type, $sort);
+		}
+
+		foreach ($rows as $row)
+		{
+			if($this->isPending($row))
 			{
-				$this->loadNested($id, $type, $sort);
+				continue;
 			}
 
-		//	$text .= "<ul class='comments'>";
+			$lock = $row['comment_lock'];
+			$shown[] = $row;
+		}
 
-			$width = 0; 	
-
-			foreach ($rows as $row)
-			{
-
-				if($this->isPending($row))
-				{
-				 	continue;	
-				}					
-
-				$lock = $row['comment_lock'];
-
-				$text .= $this->render_comment($row, $table, $action, $id, $width, $tp->toHTML($subject), $rate);
-
-			} // end loop
-
-		//	$text .= "</ul>";
-
-		} // end if
-
-		return array('comments'=> $text,'lock'=> $lock);
+		return array('rows' => $shown, 'lock' => $lock);
 	}
 
 
 	/**
-	 * Build and run the joined comment listing query used by getComments().
+	 * Whether a moderator's lock refuses this comment: a reply to a locked comment of the item, or anything else where the item's page withholds the form.
+	 *
+	 * @param string|int $table
+	 * @param int $id
+	 * @param int $pid
+	 * @return bool
+	 */
+	private function isLocked($table, $id, $pid)
+	{
+		if ($pid && e107::getPref('nested_comments'))
+		{
+			$parent = e107::getDb()->createQueryBuilder()
+				->select('comment_lock')->from('comments')
+				->where('comment_id', (int) $pid)
+				->where('comment_item_id', (int) $id)
+				->where('comment_type', (string) e107::getParser()->toDB($this->getCommentType($table), true))
+				->fetchRow();
+
+			if ($parent)
+			{
+				return $parent['comment_lock'] == '1';
+			}
+		}
+
+		$page = $this->commentPage($table, $id, 0);
+
+		return $page['lock'] == '1';
+	}
+
+
+	/**
+	 * Build and run the joined comment listing query used by {@see comment::commentPage()}.
 	 *
 	 * @param int        $id      comment_item_id
 	 * @param int|string $type    comment_type (raw; toDB() applied here)
