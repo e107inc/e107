@@ -97,6 +97,44 @@ class CommentSubmitCest
 		)));
 	}
 
+	/**
+	 * A refresh of the page a form post answered sends the same form again.
+	 */
+	public function aCommentFormSentAgainIsAnsweredWithThePageAndItsReason(AcceptanceTester $I)
+	{
+		$this->submitTwice($I, $this->formPage(), 'e-comment-form', 'commentsubmit', 'Sent twice');
+
+		$this->seeTheFormAgainWithTheDuplicateReason($I, 'e-comment-form');
+		$I->seeNumRecords(1, 'e107_comments', $this->onTheNews(array('comment_comment' => 'Sent twice')));
+	}
+
+	public function aReplyFormSentAgainIsAnsweredWithTheReplyPageAndItsReason(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('nested_comments', 1);
+		$parent = $this->haveCommentOnTheNews($I, 'Comment submit parent');
+
+		$this->submitTwice($I, '/comment.php?reply.news.'.$parent.'.'.$this->news, 'e-comment-form-reply', 'replysubmit', 'Replied twice');
+
+		$this->seeTheFormAgainWithTheDuplicateReason($I, 'e-comment-form-reply');
+		$I->seeNumRecords(1, 'e107_comments', $this->onTheNews(array('comment_comment' => 'Replied twice')));
+	}
+
+	public function anEditSentUnchangedIsAnsweredWithThePageAndItsReason(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('allowCommentEdit', 1);
+		$member = $I->haveMember('cseditor', 'Password1234');
+		$comment = $this->haveCommentOnTheNews($I, 'Left as it was', array(
+			'comment_author_id'   => $member,
+			'comment_author_name' => 'cseditor',
+		));
+		$I->loginAsMember('cseditor', 'Password1234');
+
+		$I->amOnPage($this->formPage().'.edit.'.$comment);
+		$I->submitForm('#e-comment-form', array(), 'commentsubmit');
+
+		$this->seeTheFormAgainWithTheDuplicateReason($I, 'e-comment-form');
+	}
+
 	private function formPage()
 	{
 		return '/comment.php?comment.news.'.$this->news;
@@ -126,5 +164,51 @@ class CommentSubmitCest
 			'itemid'      => $this->news,
 			'e-token'     => $I->grabForumToken($this->formPage()),
 		));
+	}
+
+	/**
+	 * A guest sends $text through the form on $page, then opens the page again and sends it once more.
+	 *
+	 * @param AcceptanceTester $I
+	 * @param string $page
+	 * @param string $form the form's id
+	 * @param string $button the name of the form's submit button
+	 * @param string $text
+	 */
+	private function submitTwice(AcceptanceTester $I, $page, $form, $button, $text)
+	{
+		for ($sent = 0; $sent < 2; $sent++)
+		{
+			$I->amOnPage($page);
+			$I->submitForm('#'.$form, array('comment' => $text, 'author_name' => self::NAME), $button);
+		}
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string $form the id of the form the answer has to carry
+	 */
+	private function seeTheFormAgainWithTheDuplicateReason(AcceptanceTester $I, $form)
+	{
+		$I->seeElement('form#'.$form);
+		$I->see('Duplicate post');
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string $text the comment and its subject
+	 * @param array $row columns to set differently
+	 * @return int comment_id
+	 */
+	private function haveCommentOnTheNews(AcceptanceTester $I, $text, array $row = array())
+	{
+		return $I->haveInDatabase('e107_comments', \Test\Rows::comment($this->onTheNews(array_merge(array(
+			'comment_subject'     => $text,
+			'comment_comment'     => $text,
+			'comment_author_id'   => 1,
+			'comment_author_name' => 'admin',
+			'comment_datestamp'   => time() - 1800,
+			'comment_ip'          => '127.0.0.1',
+		), $row))));
 	}
 }
