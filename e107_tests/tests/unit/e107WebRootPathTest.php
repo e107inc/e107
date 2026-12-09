@@ -206,6 +206,21 @@ class e107WebRootPathTest extends \Codeception\Test\Unit
 				'e_REQUEST_URI' => '/o%27brien/e107_admin/admin.php',
 				'e_ADMIN_AREA'  => true,
 			)),
+			"a real folder's own apostrophe, the login page e_LOGIN names" => array("o'brien", "/o'brien/login.php", "/o'brien/login.php", '', array(
+				'e_SELF'        => "http://localhost/o'brien/login.php",
+				'e_REQUEST_URI' => '/o%27brien/login.php',
+				'e_ADMIN_AREA'  => false,
+			)),
+			'a real folder\'s own curly brackets, the login page e_LOGIN names' => array('{site}', '/{site}/login.php', '/%7Bsite%7D/login.php', '', array(
+				'e_SELF'        => 'http://localhost/{site}/login.php',
+				'e_REQUEST_URI' => '/%7Bsite%7D/login.php',
+				'e_ADMIN_AREA'  => false,
+			)),
+			'brackets in a script name after the site\'s folders' => array('', '/zq9mk/}{x', '/zq9mk/}{x', '', array(
+				'e_SELF'        => 'http://localhost/zq9mk/%7D%7Bx',
+				'e_REQUEST_URI' => '/zq9mk/%7D%7Bx',
+				'e_ADMIN_AREA'  => false,
+			)),
 		);
 	}
 
@@ -353,7 +368,7 @@ class e107WebRootPathTest extends \Codeception\Test\Unit
 			$this->addToScratch($root.'/'.$folder);
 		}
 
-		foreach(array('class2.php', 'index.php', 'news.php', 'e107_admin/admin.php', 'e107_plugins/forum/forum.php') as $script)
+		foreach(array('class2.php', 'index.php', 'login.php', 'news.php', 'e107_admin/admin.php', 'e107_plugins/forum/forum.php') as $script)
 		{
 			$this->addToScratch($root.'/'.$script, '');
 		}

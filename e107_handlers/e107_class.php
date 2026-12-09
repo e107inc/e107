@@ -5843,6 +5843,21 @@ class e107
 	}
 
 	/**
+	 * Percent-encodes what follows the site's own address in $url, as {@see e107::encodeRequestUrl()} does, leaving the site's folders spelled the way e_HTTP spells them.
+	 *
+	 * @param string $url an absolute address on this site, such as e_SELF
+	 * @param bool $no_cbrace percent-encode curly brackets too
+	 * @return string
+	 */
+	private function encodeAfterWebPath($url, $no_cbrace)
+	{
+		$site = (string) (($this->HTTP_SCHEME === 'https') ? $this->https_path : $this->http_path);
+		$kept = (strpos($url, $site) === 0) ? strlen($site) : 0;
+
+		return substr($url, 0, $kept).self::encodeRequestUrl((string) substr($url, $kept), $no_cbrace);
+	}
+
+	/**
 	 * Scopes a cookie to the folders of a web path up to the first whose name holds a percent-encoded byte, which a browser may send in either spelling.
 	 *
 	 * @param string $path a web path, such as e_HTTP
@@ -5979,7 +5994,7 @@ class e107
 	 * 4. any file that specifies $eplug_admin = TRUE; or ADMIN_AREA = TRUE;
 	 * NOTE: USER_AREA = true; will force e_ADMIN_AREA to FALSE
 	 *
-	 * @param boolean $no_cbrace remove curly brackets from the url
+	 * @param boolean $no_cbrace percent-encode curly brackets in the request urls
 	 * @return e107
 	 */
 	public function set_urls($no_cbrace = true)
@@ -6050,17 +6065,6 @@ class e107
 			}
 		}
 
-		$check = rawurldecode($requestUri); // urlencoded by default
-
-		// a bit aggressive XSS protection... convert to e.g. htmlentities if you are not a bad guy
-		$checkregx = $no_cbrace ? '[<>\{\}]' : '[<>]';
-		if(preg_match('/'.$checkregx.'/', $check))
-		{
-			// header('HTTP/1.1 403 Forbidden');
-			$requestUri = filter_var($requestUri, FILTER_SANITIZE_URL);
-			// exit;
-		}
-
 		// e_MENU fix
 		if(deftrue('e_MENU'))
 		{
@@ -6072,9 +6076,10 @@ class e107
 			}
 		}
 
-		$requestUri = self::rootRequestPath($requestUri);
+		$requestUri = self::encodeRequestUrl(self::rootRequestPath($requestUri), $no_cbrace);
+		$requestUrl = self::encodeRequestUrl($requestUrl, $no_cbrace);
 
-		define('e_REQUEST_URL', str_replace(array("'", '"'), array('%27', '%22'), $requestUrl)); // full request url string (including domain)
+		define('e_REQUEST_URL', $requestUrl); // full request url string (including domain)
 
 		$tmp = explode('?', e_REQUEST_URL);
 		$requestSelf =  array_shift($tmp);
@@ -6087,7 +6092,7 @@ class e107
 		// the last anti-XSS measure, XHTML compliant URL to be used in forms instead e_SELF
 
 		define('e_REQUEST_SELF', filter_var($requestSelf, FILTER_SANITIZE_URL)); // full URL without the QUERY string
-		define('e_REQUEST_URI', str_replace(array("'", '"'), array('%27', '%22'), $requestUri)); // absolute http path + query string
+		define('e_REQUEST_URI', $requestUri); // absolute http path + query string
 		$tmp2 = explode('?', e_REQUEST_URI);
 		define('e_REQUEST_HTTP', array_shift($tmp2)); // SELF URL without the QUERY string and leading domain part
 
@@ -6102,7 +6107,7 @@ class e107
 
 
 			define('e_PAGE', $page);
-			define('e_SELF', filter_var($_self, FILTER_SANITIZE_URL));
+			define('e_SELF', $this->encodeAfterWebPath(filter_var($_self, FILTER_SANITIZE_URL), $no_cbrace));
 		}
 		else
 		{
