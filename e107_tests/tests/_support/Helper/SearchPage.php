@@ -20,11 +20,13 @@ trait SearchPage
 	 *
 	 * @param array|string $requested what $_GET['t'] holds: the keys a checkbox site posts, or the one string a dropdown site posts
 	 * @param string $seed PHP run before the handlers are registered, e.g. to clear or override a pref in memory
+	 * @param array $get the rest of the query string, e.g. array('q' => 'word', 'r' => 0)
+	 * @param array $handler search prefs that each registered handler holds in place of the defaults, e.g. array('pre_title' => 0)
 	 * @return string the page as it was sent
 	 */
-	private function renderSearchPage($requested, $seed = '')
+	private function renderSearchPage($requested, $seed = '', array $get = array(), array $handler = array())
 	{
-		$handler = "array('class' => e_UC_PUBLIC, 'chars' => '150', 'results' => '10', 'pre_title' => '1', 'pre_title_alt' => '', 'order' => '1')";
+		$handlerPrefs = var_export($handler, true)." + array('class' => e_UC_PUBLIC, 'chars' => '150', 'results' => '10', 'pre_title' => '1', 'pre_title_alt' => '', 'order' => '1')";
 		$types = is_array($requested) ? array_keys($requested) : array($requested);
 
 		$php = "\$pref['search_restrict'] = e_UC_PUBLIC; ";
@@ -40,11 +42,11 @@ trait SearchPage
 				continue;
 			}
 
-			$php .= "\$searchConfig->setPref('plug_handlers/".$type."', ".$handler."); ";
+			$php .= "\$searchConfig->setPref('plug_handlers/".$type."', ".$handlerPrefs."); ";
 			$php .= "e107::getConfig()->setPref('e_search_list/".$type."', ".var_export($type, true)."); ";
 		}
 
-		$php .= "\$_GET['t'] = ".var_export($requested, true)."; ";
+		$php .= "\$_GET = ".var_export(array('t' => $requested) + $get, true)." + \$_GET; ";
 		$php .= "chdir(".var_export(APP_PATH, true)."); ";
 		$php .= "require(".var_export(APP_PATH.'/search.php', true)."); ";
 
