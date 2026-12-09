@@ -40,7 +40,7 @@ class searchAdvancedLabelsTest extends \Test\Unit
 	 */
 	private function advancedLabels($html)
 	{
-		$xpath = $this->searchPageXPath($html);
+		$xpath = self::pageXPath($html);
 		$found = array();
 
 		foreach($xpath->query("//*[@id='search-advanced']//label[@for]") as $label)
@@ -114,7 +114,7 @@ class searchAdvancedLabelsTest extends \Test\Unit
 	public function testAuthorLabelNamesTheFieldTheFormHandlerDrew()
 	{
 		$html = $this->renderSearchPage('_blank');
-		$xpath = $this->searchPageXPath($html);
+		$xpath = self::pageXPath($html);
 		$fields = $xpath->query("//*[@id='search-advanced']//input[@name='author']");
 
 		$this->assertSame(1, $fields->length,
