@@ -946,6 +946,7 @@ class comment
 		// operator asked for it to be allowed or merely logged.
 		if(!e107::getSession()->check(false)) return false;			// This will return false on error
 
+		$editpid = null;
 		if (isset($_GET['comment']) && $_GET['comment'] == 'edit')
 		{
 			$eaction = 'edit';
@@ -1144,7 +1145,7 @@ class comment
 			}
 
 
-			message_handler("ALERT", emessage);
+			e107::getMessage()->addStack(emessage, 'postcomment', E_MESSAGE_ERROR);
 		}
 		return false;
 	}

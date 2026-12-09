@@ -38,6 +38,9 @@ class download_classTest extends \Test\Unit
 	/** The sef, or for a mirror the name, of every row a case seeds, so _after can take them back out. */
 	const MARKER = 'e107help-mirror-page';
 
+	/** Child setup that puts back user 1's comment count and last post time, which every comment a CLI child enters moves. */
+	const KEEP_COMMENTER = "\$kept = e107::getDb()->createQueryBuilder()->select('user_comments', 'user_lastpost')->from('user')->where('user_id', 1)->fetchRow(); register_shutdown_function(function () use (\$kept) { e107::getDb()->createQueryBuilder()->update('user')->set('user_comments', (int) \$kept['user_comments'])->set('user_lastpost', (int) \$kept['user_lastpost'])->where('user_id', 1)->execute(); }); ";
+
 	/** The row a menu leaves in the shared batch before the page controller runs. */
 	private static $leftInTheBatch = array(
 		'download_id'             => 1,
@@ -59,6 +62,7 @@ class download_classTest extends \Test\Unit
 			e107::getDb()->createQueryBuilder()->delete('download')->where('download_sef', self::MARKER)->execute();
 			e107::getDb()->createQueryBuilder()->delete('download_category')->where('download_category_sef', self::MARKER)->execute();
 			e107::getDb()->createQueryBuilder()->delete('download_mirror')->where('mirror_name', self::MARKER)->execute();
+			e107::getDb()->createQueryBuilder()->delete('comments')->where('comment_subject', self::MARKER)->execute();
 			$this->seeded = false;
 		}
 
@@ -76,11 +80,13 @@ class download_classTest extends \Test\Unit
 	 * printed by the legacy database path on every page either branch serves.
 	 *
 	 * @param array $get the query string the page is opened with
+	 * @param array $post the form the page is sent
+	 * @param string $setup PHP the child runs once booted, before the page is built
 	 * @return array the page under 'page', the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
 	 */
-	private function renderDownloadPage(array $get)
+	private function renderDownloadPage(array $get, array $post = array(), $setup = '')
 	{
-		$php = "echo '".self::BUILDING."'; ";
+		$php = "\$_POST = ".var_export($post, true)."; ".$setup."echo '".self::BUILDING."'; ";
 		$php .= "e107::plugLan('download', 'global', true); ";
 		$php .= "require_once(e_PLUGIN.'download/handlers/download_class.php'); ";
 		$php .= "require_once(e_PLUGIN.'download/handlers/category_class.php'); ";
@@ -121,6 +127,51 @@ class download_classTest extends \Test\Unit
 
 		self::assertSame(array($answer['plugin']), $answer['crumbs'],
 			'the index breadcrumb is the plugin name, whatever another render left in the batch');
+	}
+
+	/**
+	 * A listing opened with parts of its request missing, through the core list
+	 * template, which has no caption, prints no warning and still says there is
+	 * nothing to list.
+	 */
+	public function testAListingWithPartsOfItsRequestMissingOpensWithoutAWarning()
+	{
+		$requests = array(
+			'a link without a category'            => array(array('action' => 'list'), array()),
+			'a legacy query ending at its action'  => array(array('0.list' => ''), array()),
+			'a posted page size without its sort'  => array(array('action' => 'list', 'id' => '0'), array('view' => '5')),
+		);
+
+		foreach($requests as $name => $request)
+		{
+			$page = $this->renderDownloadPage($request[0], $request[1])['page'];
+
+			self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, $name.': the page has to say there is nothing to list');
+		}
+	}
+
+	/**
+	 * A listing sent a list where its request takes text prints no warning and
+	 * is not cut off; an action sent as a list renders nothing, as an action the
+	 * page does not know always has.
+	 */
+	public function testAListingSentAListWhereTextBelongsOpensWithoutAWarning()
+	{
+		$requests = array(
+			'an order sent as a list'       => array(array('action' => 'list', 'id' => '0', 'order' => array('name')), array()),
+			'a posted order sent as a list' => array(array('action' => 'list', 'id' => '0'), array('view' => '5', 'order' => array('name'))),
+			'a posted sort sent as a list'  => array(array('action' => 'list', 'id' => '0'), array('view' => '5', 'sort' => array('asc'))),
+		);
+
+		foreach($requests as $name => $request)
+		{
+			$page = $this->renderDownloadPage($request[0], $request[1])['page'];
+
+			self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, $name.': the page has to say there is nothing to list');
+		}
+
+		self::assertEmpty($this->renderDownloadPage(array('action' => array('list')))['page'],
+			'an action sent as a list is no action the page knows');
 	}
 
 	/**
@@ -206,6 +257,69 @@ class download_classTest extends \Test\Unit
 			'A file with mirrors',
 			$answer['mirror'],
 		), $answer['crumbs'], 'the mirror breadcrumb walks from the index down to the mirror choice');
+	}
+
+	/**
+	 * Without JavaScript the comment form posts to the download's own page,
+	 * which enters a member's comment on the download it shows, and enters none
+	 * on a download that takes no comments.
+	 */
+	public function testACommentPostedToADownloadPageIsEnteredOnThatDownload()
+	{
+		list($open) = $this->haveMirroredDownload('A file open to comments', array('download_comment' => 1), e_UC_PUBLIC);
+		list($closed) = $this->haveMirroredDownload('A file closed to comments', array('download_comment' => 0), e_UC_PUBLIC);
+		$signedIn = self::KEEP_COMMENTER."e107::getUser()->setData(e107::user(1)); ";
+
+		$this->renderDownloadPage(array('action' => 'view', 'id' => (string) $open), self::commentForm('A comment without JavaScript'), $signedIn);
+		$this->renderDownloadPage(array('action' => 'view', 'id' => (string) $closed), self::commentForm('A comment on a closed file'), $signedIn);
+
+		self::assertSame(1, $this->commentsOn($open, 'A comment without JavaScript'), 'the page did not enter the comment on the download it shows');
+		self::assertSame(0, $this->commentsOn($closed, 'A comment on a closed file'), 'the page entered a comment on a download that takes none');
+	}
+
+	/**
+	 * A visitor who is not signed in comments there only while the site lets
+	 * guests post, as comment.php allows.
+	 */
+	public function testAVisitorWhoIsNotSignedInCommentsOnADownloadPageOnlyWhileGuestsMayPost()
+	{
+		list($id) = $this->haveMirroredDownload('A file open to comments', array('download_comment' => 1), e_UC_PUBLIC);
+		$item = array('action' => 'view', 'id' => (string) $id);
+
+		$this->renderDownloadPage($item, self::commentForm('A guest comment while guests may not post'), self::KEEP_COMMENTER."e107::getConfig()->setPref('anon_post', 0); ");
+		$this->renderDownloadPage($item, self::commentForm('A guest comment while guests may post'), self::KEEP_COMMENTER."e107::getConfig()->setPref('anon_post', 1); ");
+
+		self::assertSame(0, $this->commentsOn($id, 'A guest comment while guests may not post'), 'a visitor who is not signed in commented while guests may not post');
+		self::assertSame(1, $this->commentsOn($id, 'A guest comment while guests may post'), 'a visitor who is not signed in could not comment while guests may post');
+	}
+
+	/**
+	 * The fields the comment form posts.
+	 *
+	 * @param string $text
+	 * @return array
+	 */
+	private static function commentForm($text)
+	{
+		return array(
+			'commentsubmit' => 'Submit',
+			'comment'       => $text,
+			'subject'       => self::MARKER,
+		);
+	}
+
+	/**
+	 * @param int $id
+	 * @param string $text
+	 * @return int how many comments with this text the download with this id holds
+	 */
+	private function commentsOn($id, $text)
+	{
+		return (int) e107::getDb()->createQueryBuilder()->from('comments')
+			->where('comment_type', (string) e107::getComment()->getCommentType('download'))
+			->where('comment_item_id', (int) $id)
+			->where('comment_comment', $text)
+			->count();
 	}
 
 	/**

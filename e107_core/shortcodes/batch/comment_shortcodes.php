@@ -311,14 +311,19 @@ class comment_shortcodes extends e_shortcode
 					'size'        => 61,
 				);
 
+				$name = varset($_SESSION['comment_author_name'], '');
+				$sent = '';
+
 				// Prevent anon users changing names on the same session.
-				if(vartrue($_SESSION['comment_author_name']))
+				if($name)
 				{
 					$options['disabled'] = 'disabled';
+					$sent = $form->hidden('author_name', $name, array('id' => 'author-name-sent'));
 				}
 
 				$text = '<div class="'.$class.'">';
-				$text .= $form->text('author_name', $_SESSION['comment_author_name'], 100, $options);
+				$text .= $form->text('author_name', $name, 100, $options);
+				$text .= $sent;
 				$text .= '</div>';
 
 				return $text;
