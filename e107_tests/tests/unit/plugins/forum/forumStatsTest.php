@@ -43,13 +43,9 @@ class forumStatsTest extends \Test\Unit
 
 		if(!class_exists('forumStats', false))
 		{
-			// The page file defines the class and then renders the page, the
-			// way pluginsTest loads it. Only the class is wanted here.
 			e107::getConfig()->setPref('plug_installed/forum', '2.0');
 
-			ob_start();
-			require_once(e_PLUGIN.'forum/forum_stats.php');
-			ob_end_clean();
+			$this->loadPageScript(e_PLUGIN.'forum/forum_stats.php');
 		}
 
 		$this->stats = new forumStats();
