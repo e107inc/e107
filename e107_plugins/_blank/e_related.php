@@ -42,7 +42,7 @@ class _blank_related // include plugin-folder in the name.
 
 				$items[] = array(
 					'title'			=> varset($row['blank_title']),
-					'url'			=> e107::url('other',$row), // '{e_BASE}news.php?extend.'.$row['news_id'],
+					'url'			=> e107::url('_blank', 'other', $row),
 					'summary'		=> varset($row['blank_summary']),
 					'image'			=> '{e_PLUGIN}_blank/images/image.png'
 				);
