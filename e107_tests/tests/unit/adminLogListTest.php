@@ -13,6 +13,7 @@
 class adminLogListTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	public function testAnEntryPrintsItsTitleAndRemarksLinkWithoutAddingMarkup()

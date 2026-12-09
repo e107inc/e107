@@ -16,6 +16,7 @@ class chatbox_menuLayerHeightTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\CorePrefs;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 
 	const LAYER = "<div style='border : 0; padding : 4px; width : auto; height : %dpx; overflow : auto; '>";

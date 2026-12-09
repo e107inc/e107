@@ -17,6 +17,7 @@ class newsletter_legacy_menuTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\NewsletterRows;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	/** @var int a newsletter whose id is its place in the menu at most */

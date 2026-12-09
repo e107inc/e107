@@ -15,6 +15,7 @@
 class featureboxCategoryDeleteWarningTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 	use \Test\HtmlAttributes;
 

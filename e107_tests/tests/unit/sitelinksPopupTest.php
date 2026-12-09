@@ -13,6 +13,7 @@
  */
 class sitelinksPopupTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 	use \Test\JavascriptAddresses;
 	use \Test\SitelinkRows;

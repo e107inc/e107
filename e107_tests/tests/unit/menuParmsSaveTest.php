@@ -12,6 +12,7 @@
  */
 class menuParmsSaveTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 	use \Test\PostClasses;
 

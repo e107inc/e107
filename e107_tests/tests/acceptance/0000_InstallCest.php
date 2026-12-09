@@ -3,6 +3,7 @@
 
 class InstallCest
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const MYSQL_PREFIX = 'e107_';

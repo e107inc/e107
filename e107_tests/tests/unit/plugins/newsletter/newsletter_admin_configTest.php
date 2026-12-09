@@ -16,6 +16,7 @@
 class newsletter_admin_configTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 	use \Test\NewsletterRows;
 

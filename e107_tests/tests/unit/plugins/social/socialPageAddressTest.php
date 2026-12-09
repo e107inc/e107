@@ -15,6 +15,7 @@
 class socialPageAddressTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const MARK = '@@socialPageAddressTest@@';

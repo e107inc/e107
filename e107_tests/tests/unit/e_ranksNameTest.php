@@ -12,6 +12,7 @@
  */
 class e_ranksNameTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const STORED = 'x&#039; onload=&#039;rankname';

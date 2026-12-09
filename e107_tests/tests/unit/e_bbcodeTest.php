@@ -14,6 +14,7 @@
 		use \Test\CorePrefs;
 		use \Test\HideGlobals;
 		use \Test\ProcessorTime;
+		use \Test\PageXPath;
 		use \Test\HtmlAttributes;
 		use \Test\TextareaContent;
 

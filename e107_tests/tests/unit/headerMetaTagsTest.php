@@ -13,6 +13,7 @@
 class headerMetaTagsTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const PAGE = 'contact.php';

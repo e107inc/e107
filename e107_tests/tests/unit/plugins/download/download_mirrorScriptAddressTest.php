@@ -14,6 +14,7 @@
 class download_mirrorScriptAddressTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 
 	const NAME = 'download_mirrorScriptAddressTest';

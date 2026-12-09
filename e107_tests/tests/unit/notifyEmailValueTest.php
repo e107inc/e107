@@ -13,6 +13,7 @@
 class notifyEmailValueTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const STORED = 'x" autofocus onfocus="document.title=1';

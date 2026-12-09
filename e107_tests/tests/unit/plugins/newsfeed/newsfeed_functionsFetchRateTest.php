@@ -15,6 +15,7 @@ class newsfeed_functionsFetchRateTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\InstalledPlugins;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 
 	const HOST = 'feed.example.test';

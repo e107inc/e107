@@ -12,6 +12,7 @@
  */
 class userExtendedCheckboxValueTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	public function testTheTickedChoicesAreShownAsText()

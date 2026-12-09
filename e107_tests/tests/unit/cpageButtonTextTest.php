@@ -12,6 +12,7 @@
  */
 class cpageButtonTextTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const STORED = '<b title=&quot;x tabindex=1 autofocus onfocus=cpagebutton y&quot;>Go</b>';
