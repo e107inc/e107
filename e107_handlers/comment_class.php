@@ -1145,7 +1145,7 @@ class comment
 			}
 
 
-			message_handler("ALERT", emessage);
+			e107::getMessage()->addStack(emessage, 'postcomment', E_MESSAGE_ERROR);
 		}
 		return false;
 	}

@@ -222,7 +222,7 @@ if (isset($_POST['commentsubmit']) || isset($_POST['editsubmit']))
 		e107::getCache()->clear("comment.php?{$table}.{$id}");
 	}
 
-	if($editpid)
+	if($editpid && !defined('emessage'))
 	{
 		$redirectFlag = $id;
 		/*		$redir = preg_replace("#\.edit.*#si", "", e_QUERY);
@@ -243,7 +243,7 @@ if (isset($_POST['replysubmit']))
 	$cobj->enter_comment($clean_authorname, $clean_comment, $table, $nid, $pid, $clean_subject);
 	e107::getCache()->clear("comment.php?{$table}.{$id}");
 
-	$redirectFlag = $nid;
+	$redirectFlag = defined('emessage') ? 0 : $nid;
 }
 
 if ($redirectFlag)
