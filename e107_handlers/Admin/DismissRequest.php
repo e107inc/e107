@@ -10,6 +10,8 @@
 
 namespace e107\Admin;
 
+use e107\Http\Request;
+
 /**
  * A ?dismiss=<id> request, and the link that makes one.
  *
@@ -37,7 +39,7 @@ class DismissRequest
 	 */
 	public function __construct(array $query, $tokenMode)
 	{
-		$this->id = (isset($query['dismiss']) && is_string($query['dismiss'])) ? $query['dismiss'] : '';
+		$this->id = Request::getStringParam($query, 'dismiss');
 		$this->authorised = !$tokenMode || !empty($query['e-token']);
 	}
 

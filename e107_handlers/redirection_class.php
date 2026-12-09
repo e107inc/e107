@@ -962,14 +962,9 @@ class redirection
 	 */
 	public function getStoredDestinationToken()
 	{
-		if(isset($_COOKIE[self::LOGIN_DEST_COOKIE])
-			&& is_string($_COOKIE[self::LOGIN_DEST_COOKIE])
-			&& $this->verifyDestination($_COOKIE[self::LOGIN_DEST_COOKIE]) !== false)
-		{
-			return $_COOKIE[self::LOGIN_DEST_COOKIE];
-		}
+		$token = \e107\Http\Request::getStringParam($_COOKIE, self::LOGIN_DEST_COOKIE);
 
-		return '';
+		return $this->verifyDestination($token) !== false ? $token : '';
 	}
 
 	/**
