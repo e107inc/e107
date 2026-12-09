@@ -15,11 +15,8 @@ namespace Helper;
  */
 trait SearchPage
 {
-	/** Marker proving the subprocess got past booting e107. */
-	private static $searchPageBootedMarker = 'E107-BOOTED';
-
 	/**
-	 * Renders search.php with a search handler registered for every type asked for {@see \Test\Unit::runInBootedCli()}.
+	 * Renders search.php in a booted child with a search handler registered for every type asked for, failing as {@see \Test\Unit::outputOfBootedCli()} fails.
 	 *
 	 * @param array|string $requested what $_GET['t'] holds: the keys a checkbox site posts, or the one string a dropdown site posts
 	 * @param string $seed PHP run before the handlers are registered, e.g. to clear or override a pref in memory
@@ -30,8 +27,7 @@ trait SearchPage
 		$handler = "array('class' => e_UC_PUBLIC, 'chars' => '150', 'results' => '10', 'pre_title' => '1', 'pre_title_alt' => '', 'order' => '1')";
 		$types = is_array($requested) ? array_keys($requested) : array($requested);
 
-		$php = "echo '".self::$searchPageBootedMarker."'; ";
-		$php .= "\$pref['search_restrict'] = e_UC_PUBLIC; ";
+		$php = "\$pref['search_restrict'] = e_UC_PUBLIC; ";
 		$php .= "\$searchConfig = e107::getConfig('search'); ";
 		$php .= "\$searchConfig->setPref('user_select', 1); ";
 		$php .= "\$searchConfig->setPref('selector', ".(is_array($requested) ? 1 : 2)."); ";
@@ -51,15 +47,8 @@ trait SearchPage
 		$php .= "\$_GET['t'] = ".var_export($requested, true)."; ";
 		$php .= "chdir(".var_export(APP_PATH, true)."); ";
 		$php .= "require(".var_export(APP_PATH.'/search.php', true)."); ";
-		$php .= "while(ob_get_level() > 0) { @ob_end_flush(); } ";
 
-		list($output) = $this->runInBootedCli($php);
-		$html = implode("\n", $output);
-
-		$this->assertStringContainsString(self::$searchPageBootedMarker, $html,
-			"The subprocess did not get as far as booting e107, so nothing below can be trusted.\n".$html);
-
-		return $html;
+		return $this->outputOfBootedCli($php);
 	}
 
 	/**

@@ -33,10 +33,8 @@ class searchCoreHandlersTest extends \Test\Unit
 			"e107::getConfig('search')->removePref('plug_handlers'); "
 		);
 
-		$this->assertStringNotContainsString('Fatal error', $html,
-			"The search page must render when its only search handler's plugin is gone and comments are disabled.\n" . $html);
 		$this->assertSame(1, $this->searchPageXPath($html)->query("//input[@name='q']")->length,
-			"The search form must still be rendered.\n" . $html);
+			"The search page must still render its form when its only search handler's plugin is gone and comments are disabled.\n" . $html);
 	}
 
 	public function testTheUpgradeRemovesTheUsersCoreHandler()

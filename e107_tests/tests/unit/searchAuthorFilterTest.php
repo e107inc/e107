@@ -37,7 +37,7 @@ class searchAuthorFilterTest extends \Test\Unit
 	{
 		if($this->seeded)
 		{
-			$this->runInBootedCli(
+			$this->outputOfBootedCli(
 				"e107::getDb()->createQueryBuilder()->delete('comments')->where('comment_comment', 'LIKE', '".self::KEYWORD."%')->execute(); "
 				. "e107::getDb()->createQueryBuilder()->delete('news')->where('news_title', '".self::NEWS_TITLE."')->execute(); "
 			);
