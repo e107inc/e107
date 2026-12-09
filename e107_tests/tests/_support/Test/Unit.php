@@ -359,7 +359,7 @@ class Unit extends \Codeception\Test\Unit
 	 * Sets core preferences for one test, a null value removing one; call what it returns in a finally block.
 	 *
 	 * @param array $prefs preference name => value
-	 * @return callable puts every preference named, and the legacy $pref global, back as they were found
+	 * @return callable puts every preference named, and the legacy $pref global, back as they were found, in storage too when a save while they were set stored them
 	 */
 	protected function withCorePrefs(array $prefs)
 	{
@@ -442,7 +442,7 @@ class Unit extends \Codeception\Test\Unit
 	/**
 	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns in _after().
 	 *
-	 * @return callable puts the stored row back as it was found and clears the preference cache
+	 * @return callable puts the stored row back as it was found, clears the preference cache and reads the row back into the core preferences
 	 */
 	protected function keepStoredCorePrefs()
 	{
@@ -475,7 +475,7 @@ class Unit extends \Codeception\Test\Unit
 			}
 
 			$config->clearPrefCache();
-			$config->load(null, true);
+			$config->reset()->load(null, true);
 		};
 	}
 
@@ -488,6 +488,15 @@ class Unit extends \Codeception\Test\Unit
 		$row = \e107::getDb()->createQueryBuilder()->select('e107_value')->from('core')->where('e107_name', $name)->fetchRow();
 
 		return empty($row) ? null : $row['e107_value'];
+	}
+
+	/**
+	 * @param string $name the row's e107_name, e.g. 'plugin_pm'
+	 * @return array the stored preferences as the database holds them, empty when there is no row
+	 */
+	protected static function storedPrefsArray($name)
+	{
+		return \e107::unserialize((string) self::storedPrefsValue($name));
 	}
 
 	/**
@@ -612,7 +621,7 @@ class Unit extends \Codeception\Test\Unit
 	 *
 	 * @param \e_pref $config
 	 * @param array $prefs preference name => value
-	 * @return callable puts every preference named back as it was found
+	 * @return callable puts every preference named back as it was found, and in storage too when a save while they were set stored them
 	 */
 	protected function withConfigPrefs($config, array $prefs)
 	{
@@ -624,11 +633,22 @@ class Unit extends \Codeception\Test\Unit
 			self::putCorePref($config, $key, $value);
 		}
 
-		return static function () use ($config, $saved)
+		$replaced = $config->isJournalReplaced();
+		$unsaved = $config->getJournal();
+
+		return static function () use ($config, $saved, $replaced, $unsaved)
 		{
+			$aSaveStoredThem = ($replaced && !$config->isJournalReplaced())
+				|| array_slice($config->getJournal(), 0, count($unsaved)) !== $unsaved;
+
 			foreach($saved as $key => $value)
 			{
 				self::putCorePref($config, $key, $value);
+			}
+
+			if($aSaveStoredThem)
+			{
+				$config->saveWithoutLog(false, true, false);
 			}
 		};
 	}

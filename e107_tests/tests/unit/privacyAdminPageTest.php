@@ -41,6 +41,9 @@ class privacyAdminPageTest extends \Test\Unit
 	/** @var callable */
 	private $restorePrefs;
 
+	/** @var callable[] one for each call of {@see privacyAdminPageTest::store()}, in the order they were made */
+	private $restoreStored = array();
+
 	protected function _before()
 	{
 		$this->restorePrefs = $this->keepStoredCorePrefs();
@@ -50,6 +53,12 @@ class privacyAdminPageTest extends \Test\Unit
 	protected function _after()
 	{
 		e107::getCache()->clear_sys(self::KEPT_UPDATE_ANSWER);
+
+		foreach(array_reverse($this->restoreStored) as $restore)
+		{
+			$restore();
+		}
+
 		call_user_func($this->restorePrefs);
 	}
 
@@ -68,23 +77,15 @@ class privacyAdminPageTest extends \Test\Unit
 	}
 
 	/**
-	 * Stores the page's own preferences, the update check's, the date formats and the time zone for the children this test opens, a null value removing one.
+	 * Stores the page's own preferences, the update check's, the date formats and the time zone for the children this test opens, a null value removing one, until the test is over.
 	 *
 	 * @param array $prefs replacing those of a site that stored none of the page's own and has the update check on
 	 * @return void
 	 */
 	private function store(array $prefs = array())
 	{
-		$restore = $this->withCorePrefs($prefs + self::nothingStored() + array('check_updates' => 1, 'longdate' => self::LONG_DATE, 'shortdate' => self::SHORT_DATE, 'timezone' => 'UTC'));
-
-		try
-		{
-			e107::getConfig()->save(false, true, false);
-		}
-		finally
-		{
-			$restore();
-		}
+		$this->restoreStored[] = $this->withCorePrefs($prefs + self::nothingStored() + array('check_updates' => 1, 'longdate' => self::LONG_DATE, 'shortdate' => self::SHORT_DATE, 'timezone' => 'UTC'));
+		e107::getConfig()->save(false, true, false);
 	}
 
 	/**
@@ -92,7 +93,7 @@ class privacyAdminPageTest extends \Test\Unit
 	 */
 	private static function stored()
 	{
-		return e107::unserialize(self::storedPrefsValue('SitePrefs'));
+		return self::storedPrefsArray('SitePrefs');
 	}
 
 	/**
