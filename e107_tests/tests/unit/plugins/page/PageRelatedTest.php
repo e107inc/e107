@@ -105,6 +105,16 @@ class PageRelatedTest extends \Test\Unit
 		$this->assertNotFalse(strpos($html, $this->marker.'-listed'));
 	}
 
+	public function testTheRenderedListExpandsShortcodesInASummaryAnAdministratorWrote()
+	{
+		$this->haveKeywordedPage('summarised', $this->marker, 0, 0, array('page_metadscr' => 'by {SITENAME}', 'page_author' => 1));
+
+		$html = (string) e107::getForm()->renderRelated(array('types' => 'page'), $this->marker, array('page' => 0), array('start' => '', 'item' => '<p>{RELATED_SUMMARY}</p>', 'end' => ''));
+
+		$this->assertStringContainsString('<p>by ', $html);
+		$this->assertStringNotContainsString('{SITENAME}', $html);
+	}
+
 	/**
 	 * @param string $tags the comma-separated keywords to relate to, as the page being read stores them
 	 * @param int $current page_id of the page being read

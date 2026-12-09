@@ -12,6 +12,8 @@
  */
 class memberTextShortcodesTest extends \Test\Unit
 {
+	use \Test\NewsRows;
+
 	const MARKER = 'memberTextShortcodesTest';
 
 	const WRITTEN = 'Written {SITENAME} here';
@@ -55,6 +57,9 @@ class memberTextShortcodesTest extends \Test\Unit
 	{
 		$sql = e107::getDb();
 		$sql->delete('user', "user_id = ".$this->memberId);
+		$this->removeNewsItems();
+		e107::getConfig()->removePref('e_related_list/memberTextShortcodesProbe');
+		e107::setRegistry('core/form/related');
 		$sql->delete('forum', "forum_description = '".self::MARKER."'");
 		$sql->delete('forum_post', "post_thread IN (SELECT thread_id FROM ".MPREFIX."forum_thread WHERE thread_name LIKE '%".self::MARKER."%')");
 		$sql->delete('forum_thread', "thread_name LIKE '%".self::MARKER."%'");
@@ -94,6 +99,27 @@ class memberTextShortcodesTest extends \Test\Unit
 
 		self::assertStringNotContainsString('{SITENAME}', $sc->sc_news_title());
 		self::assertStringContainsString(SITENAME, $sc->sc_news_body());
+	}
+
+	public function testTheRelatedListExpandsShortcodesOnlyInAnAdministratorsSummary()
+	{
+		foreach(array('admin' => $this->adminId, 'member' => $this->memberId) as $who => $author)
+		{
+			$this->haveNewsItem(self::MARKER.' '.$who, array('news_author' => $author, 'news_summary' => $who.' '.self::WRITTEN, 'news_meta_keywords' => strtolower(self::MARKER)));
+		}
+
+		$list = $this->relatedSummaries('news');
+
+		self::assertStringContainsString('member '.self::WRITTEN, $list);
+		self::assertStringContainsString('admin Written ', $list);
+		self::assertStringNotContainsString('admin '.self::WRITTEN, $list);
+	}
+
+	public function testARelatedItemThatNamesNoAuthorPrintsItsSummaryAsWritten()
+	{
+		e107::getConfig()->setPref('e_related_list/memberTextShortcodesProbe', 'memberTextShortcodesProbe');
+
+		self::assertStringContainsString('<p>'.self::WRITTEN.'</p>', $this->relatedSummaries('memberTextShortcodesProbe'));
 	}
 
 	public function testAFaqQuestionPrintsAsWrittenWhereverItIsShown()
@@ -266,30 +292,9 @@ class memberTextShortcodesTest extends \Test\Unit
 
 	public function testTheNewsFeedExpandsShortcodesOnlyInAnAdministratorsItem()
 	{
-		$sql = e107::getDb();
 		foreach(array('admin' => $this->adminId, 'member' => $this->memberId) as $who => $author)
 		{
-			$sql->insert('news', array(
-				'news_title'       => self::MARKER.' '.$who.' {SITENAME}',
-				'news_sef'         => strtolower(self::MARKER).'-'.$who,
-				'news_body'        => 'Body',
-				'news_extended'    => '',
-				'news_datestamp'   => time(),
-				'news_author'      => $author,
-				'news_category'    => 1,
-				'news_allow_comments' => 0,
-				'news_start'       => 0,
-				'news_end'         => 0,
-				'news_class'       => '0',
-				'news_render_type' => 0,
-				'news_summary'     => '',
-				'news_thumbnail'   => '',
-				'news_sticky'      => 0,
-				'news_meta_keywords' => '',
-				'news_meta_description' => '',
-				'news_meta_robots' => '',
-				'news_template'    => '',
-			));
+			$this->haveNewsItem(self::MARKER.' '.$who.' {SITENAME}', array('news_author' => $author, 'news_category' => 1));
 		}
 
 		$php = "\$_GET['type'] = 2; \$_GET['cat'] = 'news'; ";
@@ -297,8 +302,6 @@ class memberTextShortcodesTest extends \Test\Unit
 
 		list($output, ) = $this->runInBootedCli($php);
 		$feed = implode("\n", $output);
-
-		$sql->delete('news', "news_sef LIKE '".strtolower(self::MARKER)."-%'");
 
 		self::assertStringContainsString(self::MARKER.' member {SITENAME}', $feed, "the member's item is missing or expanded:\n".$feed);
 		self::assertStringContainsString(self::MARKER.' admin ', $feed);
@@ -508,6 +511,15 @@ class memberTextShortcodesTest extends \Test\Unit
 	}
 
 	/**
+	 * @param string $types the related list's types
+	 * @return string each item the list holds for this test's keyword, as its summary in a paragraph
+	 */
+	private function relatedSummaries($types)
+	{
+		return (string) e107::getForm()->renderRelated(array('types' => $types), strtolower(self::MARKER), array(), array('start' => '', 'item' => '<p>{RELATED_SUMMARY}</p>', 'end' => ''));
+	}
+
+	/**
 	 * @param int $authorId
 	 * @return news_shortcodes
 	 */
@@ -528,6 +540,23 @@ class memberTextShortcodesTest extends \Test\Unit
 		$sc->setScVar('param', array('current_action' => 'list'));
 
 		return $sc;
+	}
+}
+
+
+/**
+ * Stands in for a plugin's e_related list, with one item that names no author.
+ */
+class memberTextShortcodesProbe_related
+{
+	/**
+	 * @param string $tags
+	 * @param array $parm
+	 * @return array[]
+	 */
+	public function compile($tags, $parm)
+	{
+		return array(array('title' => memberTextShortcodesTest::MARKER, 'url' => '', 'image' => '', 'summary' => memberTextShortcodesTest::WRITTEN));
 	}
 }
 
