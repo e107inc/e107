@@ -610,6 +610,20 @@ class TreeModelTest extends \Test\Unit
 		$this->assertSame($expected, $tree->getTotal(), 'The count query binds the same values as the row query.');
 	}
 
+	public function testLoadBatchTotalsAFoundRowsQueryWithoutAModelTable()
+	{
+		$expected = (int) e107::getDb()->count('plugin', '(*)', 'WHERE plugin_id >= 1');
+		$this->assertGreaterThan(1, $expected, 'More rows than the page holds, so the total cannot be the page size.');
+
+		$tree = new e_tree_model();
+		$tree->setFieldIdName('plugin_id');
+		$tree->setParam('db_query', 'SELECT SQL_CALC_FOUND_ROWS plugin_id FROM #plugin WHERE plugin_id >= :floor ORDER BY plugin_id LIMIT 1');
+		$tree->setParam('db_params', array('floor' => 1));
+		$tree->loadBatch();
+
+		$this->assertSame($expected, $tree->getTotal());
+	}
+
 	public function testCacheStringReadsTheBoundValuesNotThePlaceholderNames()
 	{
 		$first = new e_tree_model();
