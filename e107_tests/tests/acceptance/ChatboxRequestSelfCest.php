@@ -9,12 +9,10 @@
  * chatbox or following a page link took the visitor off the URL they were
  * reading and onto the underlying entry script.
  *
- * mod_rewrite is not configured in this docroot, so the divergence is made here
- * through the other intake {@see e107::set_urls()} supports for it: the
- * X-Rewrite-Url header, read before REQUEST_URI so that an IIS rewrite is seen
- * at all. It leaves e_SELF on the executed script and moves e_REQUEST_URL and
- * e_REQUEST_SELF onto the requested address, which is the state an Apache
- * rewrite produces.
+ * mod_rewrite is not configured in this docroot, so a rewrite's two halves
+ * are made here: a path after the script's name moves the request address
+ * off the executed script, and a probe that boots with a rewrite's query
+ * ahead of the visitor's moves the query off the visitor's address.
  *
  * The addresses here are deliberately slashless, because that is the ordinary
  * SEF shape and it is the one that tells the two constants apart: e_REQUEST_URL
@@ -34,9 +32,11 @@ class ChatboxRequestSelfCest
 
 	const PROBE_FILE = 'e107_tests_chatbox_request_self_probe.php';
 
+	const CHAT_PROBE_FILE = 'e107_tests_chatbox_rewritten_chat_probe.php';
+
 	const CHAT_PAGE = '/e107_plugins/chatbox_menu/chat.php';
 
-	/** The address the visitor asked for, as a rewrite would report it. */
+	/** The address the visitor asked for, as a path after the script's name. */
 	const REWRITTEN = '/chat/talk-to-us';
 
 	/** The same address with the visitor's own query on it, two parameters deep so the separator is under test too. */
@@ -54,13 +54,25 @@ class ChatboxRequestSelfCest
 	/** The query a link to the second page carries. */
 	const SECOND_PAGE_QUERY = 'cbfrom=30';
 
+	const MENU_PROBE = <<<'PHP'
+require_once(HEADERF);
+
+$sql = e107::getDb();
+$ns = e107::getRender();
+
+require(e_PLUGIN.'chatbox_menu/chatbox_menu.php');
+
+require_once(FOOTERF);
+PHP;
+
 	/** What chat.php renders where the page links go when there is only one page. */
 	const EMPTY_PAGINATOR = "<div class='nextprev'></div>";
 
 	public function _before(AcceptanceTester $I)
 	{
 		$I->havePluginInstalled(self::PLUGIN);
-		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
+		$I->haveProbe(self::CHAT_PROBE_FILE, $this->probeSource("require(e_PLUGIN.'chatbox_menu/chat.php');"));
+		$I->haveProbe(self::PROBE_FILE, $this->probeSource(self::MENU_PROBE));
 	}
 
 	public function _after(AcceptanceTester $I)
@@ -74,8 +86,7 @@ class ChatboxRequestSelfCest
 		$I->wantTo('post a chatbox message without leaving the page I am reading');
 
 		$I->loginAsAdmin();
-		$I->haveHttpHeader('X-Rewrite-Url', self::REWRITTEN);
-		$I->amOnProbe();
+		$I->amOnPage('/' . self::PROBE_FILE . self::REWRITTEN);
 
 		$I->assertSame(200, $I->grabResponseCode());
 		$I->assertStringEndsWith(
@@ -90,8 +101,7 @@ class ChatboxRequestSelfCest
 		$I->wantTo('post a chatbox message from page two and still be on page two');
 
 		$I->loginAsAdmin();
-		$I->haveHttpHeader('X-Rewrite-Url', self::REWRITTEN_QUERY);
-		$I->amOnProbe(self::REWRITE_TARGET_QUERY);
+		$I->amOnPage('/' . self::PROBE_FILE . self::REWRITTEN_QUERY);
 
 		$action = $this->grabFormAction($I, "#<form id='chatbox' method='post' action='([^']*)'#");
 
@@ -106,8 +116,7 @@ class ChatboxRequestSelfCest
 		$I->wantTo('block a chatbox post and stay on the page I moderated from');
 
 		$I->loginAsAdmin();
-		$I->haveHttpHeader('X-Rewrite-Url', self::REWRITTEN_QUERY);
-		$I->amOnPage(self::CHAT_PAGE . '?' . self::REWRITE_TARGET_QUERY);
+		$I->amOnPage('/' . self::CHAT_PROBE_FILE . self::REWRITTEN_QUERY);
 
 		$action = $this->grabFormAction($I, "#<form method='post' action='([^']*)'>#");
 
@@ -137,8 +146,7 @@ class ChatboxRequestSelfCest
 
 		$this->seedPosts($I);
 
-		$I->haveHttpHeader('X-Rewrite-Url', self::REWRITTEN);
-		$I->amOnPage(self::CHAT_PAGE);
+		$I->amOnPage(self::CHAT_PAGE . self::REWRITTEN);
 
 		$source = $I->grabPageSource();
 
@@ -154,8 +162,7 @@ class ChatboxRequestSelfCest
 
 		$this->seedPosts($I);
 
-		$I->haveHttpHeader('X-Rewrite-Url', self::REWRITTEN . '/?' . self::SECOND_PAGE_QUERY);
-		$I->amOnPage(self::CHAT_PAGE . '?' . self::REWRITE_TARGET_QUERY . '&' . self::SECOND_PAGE_QUERY);
+		$I->amOnPage('/' . self::CHAT_PROBE_FILE . self::REWRITTEN . '/?' . self::SECOND_PAGE_QUERY);
 
 		$source = $I->grabPageSource();
 
@@ -188,11 +195,21 @@ class ChatboxRequestSelfCest
 		$this->seeOnePage($I, '/' . \Test\PagerAddress::KEYED_PARAMETERS);
 	}
 
-	public function aRewrittenAddressCannotKeyThePaginator(AcceptanceTester $I)
+	public function anXRewriteUrlHeaderSentToApacheMovesNoPageLink(AcceptanceTester $I)
 	{
-		$I->wantTo('see the chat page offer the pages it has, whatever address a rewrite reports');
+		$I->wantTo('see the chat page link its pages from the address the server was sent, whatever X-Rewrite-Url says');
 
-		$this->seeOnePageBehindARewrite($I, self::REWRITTEN . \Test\PagerAddress::KEYED_PARAMETERS);
+		$this->seedPosts($I);
+
+		$I->haveHttpHeader('X-Rewrite-Url', self::REWRITTEN);
+		$I->amOnPage(self::CHAT_PAGE);
+
+		$source = $I->grabPageSource();
+
+		$I->assertStringContainsString('chat.php?' . self::SECOND_PAGE_QUERY, $source,
+			'the page links have to follow the address Apache was sent');
+		$I->assertStringNotContainsString(self::REWRITTEN, $source,
+			'only an IIS rewrite reports an address through X-Rewrite-Url, and anywhere else it is a header the visitor wrote');
 	}
 
 	public function aCommaInTheAddressCannotRelabelThePages(AcceptanceTester $I)
@@ -221,18 +238,6 @@ class ChatboxRequestSelfCest
 
 		$I->assertStringContainsString(self::EMPTY_PAGINATOR, $I->grabPageSource(),
 			'an empty chatbox has one page, and nothing in the requested address is the paginator\'s');
-	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @param string $rewritten the address a rewrite reports
-	 * @return void
-	 */
-	private function seeOnePageBehindARewrite(AcceptanceTester $I, $rewritten)
-	{
-		$I->haveHttpHeader('X-Rewrite-Url', $rewritten);
-
-		$this->seeOnePage($I, '');
 	}
 
 	private function grabFormAction(AcceptanceTester $I, $pattern)
@@ -266,21 +271,22 @@ class ChatboxRequestSelfCest
 		return 'Seeded by ChatboxRequestSelfCest, post ' . $index;
 	}
 
-	private function probeSource()
+	/**
+	 * @param string $run PHP to run once e107 has booted
+	 * @return string a docroot script that boots holding the query a rewrite onto it with [QSA] would hand it, ahead of the visitor's own
+	 */
+	private function probeSource($run)
 	{
-		return <<<'PHP'
+		return sprintf(<<<'PHP'
 <?php
 // Fixture for ChatboxRequestSelfCest.
+$_SERVER['QUERY_STRING'] = rtrim('%s&'.$_SERVER['QUERY_STRING'], '&');
+parse_str($_SERVER['QUERY_STRING'], $_GET);
 require_once(__DIR__.'/class2.php');
 {{E107_TEST_PROBE_GUARD}}
-require_once(HEADERF);
+%s
 
-$sql = e107::getDb();
-$ns = e107::getRender();
-
-require(e_PLUGIN.'chatbox_menu/chatbox_menu.php');
-
-require_once(FOOTERF);
-PHP;
+PHP
+			, self::REWRITE_TARGET_QUERY, $run);
 	}
 }
