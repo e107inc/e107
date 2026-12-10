@@ -15,6 +15,7 @@
 class socialFacebookAppIdTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 
 	const MARK = '@@socialFacebookAppIdTest@@';
 
@@ -74,12 +75,9 @@ class socialFacebookAppIdTest extends \Codeception\Test\Unit
 	{
 		$meta = $this->printed($stored, 'fb_like_menu', 'meta');
 
-		$doc = new DOMDocument();
-		@$doc->loadHTML('<html><head>'.$meta.'</head></html>');
-
 		$contents = array();
 
-		foreach((new DOMXPath($doc))->query('//meta[@property="fb:app_id" or @name="fb:app_id"]') as $tag)
+		foreach(self::pageXPath('<html><head>'.$meta.'</head></html>')->query('//meta[@property="fb:app_id" or @name="fb:app_id"]') as $tag)
 		{
 			$names = array();
 

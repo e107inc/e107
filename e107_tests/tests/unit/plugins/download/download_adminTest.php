@@ -15,6 +15,8 @@
  */
 class download_adminTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
+
 	/** @var download_main_admin_ui */
 	private $admin;
 
@@ -224,11 +226,7 @@ class download_adminTest extends \Codeception\Test\Unit
 	 */
 	private function inputValue($html, $name)
 	{
-		$dom = new DOMDocument();
-		$dom->loadHTML('<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><div>' . $html . '</div>', LIBXML_NOWARNING | LIBXML_NOERROR);
-
-		$xpath = new DOMXPath($dom);
-		$input = $xpath->query("//input[@name='" . $name . "']")->item(0);
+		$input = self::pageXPath('<div>' . $html . '</div>')->query("//input[@name='" . $name . "']")->item(0);
 
 		return $input === null ? null : $input->getAttribute('value');
 	}

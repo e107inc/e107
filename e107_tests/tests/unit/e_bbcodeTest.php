@@ -698,10 +698,7 @@
 				$tp = $this->make('e_parse');
 				$tp->__construct();
 				$html = $tp->toHTML($text, true);
-				$document = new DOMDocument();
-				@$document->loadHTML('<html><body>' . $html . '</body></html>');
-
-				foreach((new DOMXPath($document))->query('//@*') as $attribute)
+				foreach(self::bodyXPath($html)->query('//@*') as $attribute)
 				{
 					self::assertStringStartsNotWith('on', strtolower($attribute->nodeName), $html);
 					self::assertStringNotContainsString('<div', $attribute->nodeValue, $html);
@@ -840,10 +837,7 @@
 				{
 					$this->allowHiddenContent($allowed);
 					$html = e107::getParser()->toHTML($text, true);
-					$document = new DOMDocument();
-					@$document->loadHTML('<html><body>' . $html . '</body></html>');
-
-					foreach((new DOMXPath($document))->query('//@href|//@src') as $attribute)
+					foreach(self::bodyXPath($html)->query('//@href|//@src') as $attribute)
 					{
 						self::assertSame(0, preg_match('#^[\s\x00-\x1f]*(?:javascript|vbscript|data):#i', str_replace(array("\t", "\n", "\r"), '', $attribute->nodeValue)), $html);
 					}
@@ -1168,9 +1162,7 @@
 			try
 			{
 				$html = $tp->toHTML('<p>[hide]a [hide]b [hide <i title=&quot;][/hide][hide]&quot;>][quote][/hide x][/hide] c[/hide] x&quot; autofocus tabindex=0 onfocus=&quot;print()&quot; y=</i></p>', true);
-				$document = new DOMDocument();
-				@$document->loadHTML('<div>' . $html . '</div>');
-				self::assertSame(0, (new DOMXPath($document))->query('//@onfocus')->length, $html);
+				self::assertSame(0, self::pageXPath('<div>' . $html . '</div>')->query('//@onfocus')->length, $html);
 			}
 			finally
 			{
@@ -1193,9 +1185,7 @@
 			try
 			{
 				$html = $tp->toHTML($text, true);
-				$document = new DOMDocument();
-				@$document->loadHTML('<div>' . $html . '</div>');
-				self::assertSame(0, (new DOMXPath($document))->query('//@onfocus')->length, $html);
+				self::assertSame(0, self::pageXPath('<div>' . $html . '</div>')->query('//@onfocus')->length, $html);
 			}
 			finally
 			{
