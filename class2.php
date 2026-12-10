@@ -833,10 +833,13 @@ if(USER && !isset($_E107['no_forceuserupdate']) && !logout_requested() && varset
 $dbg->logTime('Signup/splash/admin');
 
 
-if(($pref['membersonly_enabled'] && !isset($_E107['allow_guest'])) || ($pref['maintainance_flag'] && empty($_E107['cli']) && empty($_E107['no_maintenance'])))
+if($pref['maintainance_flag'] && empty($_E107['cli']) && empty($_E107['no_maintenance']))
 {
-	//XXX move force_userupdate() also?
 	e107::getRedirect()->checkMaintenance();
+}
+
+if($pref['membersonly_enabled'] && !isset($_E107['allow_guest']))
+{
 	e107::getRedirect()->checkMembersOnly();
 }
 
