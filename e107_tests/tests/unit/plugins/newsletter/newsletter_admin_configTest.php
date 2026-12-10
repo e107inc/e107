@@ -29,8 +29,9 @@ class newsletter_admin_configTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->dropNewsletterRows();
 		e107::getDb()->createQueryBuilder()->delete('user')->whereLike('user_loginname', self::MEMBER.'%')->execute();
+
+		$this->dropNewsletterRows();
 	}
 
 	public function testViewingAListWithARepeatedIdListsEverySubscriberOnceAndKeepsTheList()
