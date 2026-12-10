@@ -30,8 +30,9 @@ class PageRelatedTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		$this->removePages();
 		e107::setRegistry('core/form/related');
+
+		$this->removePages();
 	}
 
 	public function testAKeywordHoldingPatternCharactersMatchesAsWritten()

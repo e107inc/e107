@@ -161,12 +161,13 @@ class forumRawEditTest extends \Codeception\Test\Unit
 		finally
 		{
 			$restorePrefs();
-			$restoreClasses();
 
 			foreach($this->users as $user)
 			{
 				e107::setRegistry('core/e107/user/' . $user, null);
 			}
+
+			$restoreClasses();
 		}
 	}
 

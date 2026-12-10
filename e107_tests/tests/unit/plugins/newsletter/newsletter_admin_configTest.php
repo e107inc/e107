@@ -31,8 +31,9 @@ class newsletter_admin_configTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		$this->dropNewsletterRows();
 		e107::getDb()->delete('user', "user_loginname LIKE '".self::MEMBER."%'");
+
+		$this->dropNewsletterRows();
 	}
 
 	public function testViewingAListWithARepeatedIdListsEverySubscriberOnceAndKeepsTheList()

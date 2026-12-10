@@ -62,17 +62,15 @@ trait MemberRows
 	}
 
 	/**
-	 * Takes away every member {@see MemberRows::haveMemberNamed()} planted.
+	 * Takes away every member {@see MemberRows::haveMemberNamed()} planted and fails the test if the delete fails; call it last in _after().
 	 *
 	 * @return void
 	 */
 	protected function dropMemberRows()
 	{
-		foreach($this->memberRows as $id)
-		{
-			e107::getDb()->delete('user', 'user_id = '.$id);
-		}
-
+		$failed = PlantedRows::delete(e107::getDb(), 'user', 'user_id', $this->memberRows);
 		$this->memberRows = array();
+
+		self::assertSame('', $failed, 'The case left members behind');
 	}
 }

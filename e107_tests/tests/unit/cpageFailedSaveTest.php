@@ -47,13 +47,14 @@ class cpageFailedSaveTest extends \Codeception\Test\Unit
 	{
 		$db = e107::getDb();
 		$db->delete('page', "page_title LIKE '".self::TITLE."%'");
-		$this->dropChapters();
 		$db->delete('menus', "menu_name = '".self::TITLE."'");
 
 		foreach($this->addedColumns as $column)
 		{
 			$db->gen('ALTER TABLE `#page` DROP `'.$column.'`');
 		}
+
+		$this->dropChapters();
 	}
 
 	public function testAnUntouchedCustomFieldSurvivesARefusedSave()

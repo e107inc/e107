@@ -82,17 +82,13 @@ trait NewsletterRows
 	}
 
 	/**
-	 * Drops every row planted, and the table again if this test installed the plugin for it.
+	 * Drops every row planted, and the table again if this test installed the plugin for it, then fails the test if the delete failed; call it last in _after().
 	 *
 	 * @return void
 	 */
 	protected function dropNewsletterRows()
 	{
-		if($this->newsletterRows)
-		{
-			e107::getDb()->delete('newsletter', 'newsletter_id IN ('.implode(',', array_map('intval', $this->newsletterRows)).')');
-		}
-
+		$failed = PlantedRows::delete(e107::getDb(), 'newsletter', 'newsletter_id', $this->newsletterRows);
 		$this->newsletterRows = array();
 
 		if($this->newsletterRowsInstalledPlugin)
@@ -100,5 +96,7 @@ trait NewsletterRows
 			e107::getPlugin()->uninstall('newsletter', array('delete_tables' => true));
 			$this->newsletterRowsInstalledPlugin = false;
 		}
+
+		self::assertSame('', $failed, 'The case left newsletters behind');
 	}
 }
