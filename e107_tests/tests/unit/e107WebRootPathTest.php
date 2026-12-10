@@ -260,6 +260,7 @@ class e107WebRootPathTest extends \Codeception\Test\Unit
 	private function requestConstantsFor($install, $scriptName, $requestUri, $scriptFolder, $header)
 	{
 		$then = "\$_SERVER['PHP_SELF'] = \$_SERVER['SCRIPT_NAME']; "
+			.(($header === 'HTTP_X_REWRITE_URL') ? "\$_SERVER['SERVER_SOFTWARE'] = 'Microsoft-IIS/10.0'; " : '')
 			."\$_SERVER[".var_export($header, true)."] = ".self::asciiExpressionFor($requestUri)."; "
 			."\$e107->set_base_path(false); "
 			."\$e107->set_urls(); ";

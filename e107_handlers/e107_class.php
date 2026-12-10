@@ -6025,7 +6025,7 @@ class e107
 		// START New - request uri/url detection, XSS protection
 
 		$requestUri = $requestUrl = '';
-		if (isset($_SERVER['HTTP_X_REWRITE_URL']))
+		if (isset($_SERVER['HTTP_X_REWRITE_URL'], $_SERVER['SERVER_SOFTWARE']) && strpos($_SERVER['SERVER_SOFTWARE'], 'Microsoft-IIS/') === 0)
 		{
 			// check this first so IIS will catch
 			$requestUri = $this->asWebPath($_SERVER['HTTP_X_REWRITE_URL']);

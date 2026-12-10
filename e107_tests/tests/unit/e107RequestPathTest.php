@@ -64,6 +64,36 @@ class e107RequestPathTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider serversOtherThanIis
+	 * @param string $software what the server sets SERVER_SOFTWARE to
+	 */
+	public function testAServerOtherThanIisKeepsTheRequestPathItWasSent($software)
+	{
+		$page = $this->renderFor('/zq9mk/asked?x=1', array('HTTP_X_REWRITE_URL' => '/zq9mk/claimed?y=2', 'SERVER_SOFTWARE' => $software));
+
+		self::assertSame('/zq9mk/asked?x=1', $page['uri'], "e_REQUEST_URI on '$software' came from the X-Rewrite-Url header");
+	}
+
+	public function testIisStillReportsTheAddressItsRewriteWasAskedFor()
+	{
+		$page = $this->renderFor('/zq9mk/index.php?route=x', array('HTTP_X_REWRITE_URL' => '/zq9mk/asked?x=1', 'SERVER_SOFTWARE' => 'Microsoft-IIS/10.0'));
+
+		self::assertSame('/zq9mk/asked?x=1', $page['uri'], 'e_REQUEST_URI on IIS has to be the address its rewrite was asked for');
+	}
+
+	/**
+	 * @return array[] what {@see e107RequestPathTest::testAServerOtherThanIisKeepsTheRequestPathItWasSent()} takes
+	 */
+	public function serversOtherThanIis()
+	{
+		return array(
+			'Apache'                  => array('Apache/2.4.62 (Debian)'),
+			'nginx'                   => array('nginx/1.27.3'),
+			'a server naming nothing' => array(''),
+		);
+	}
+
+	/**
 	 * @return array[] what {@see e107RequestPathTest::testARequestPathStaysOnTheSitesHost()} takes
 	 */
 	public function requestPathsAimedAtAnotherHost()
@@ -111,9 +141,10 @@ class e107RequestPathTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $requestUri what the server sets REQUEST_URI to; its part after the first "?" is the QUERY_STRING
+	 * @param array $server more server variables, name => value
 	 * @return array e_REQUEST_URI, e_REQUEST_HTTP and the start tag of the guest's sign-in form, from a child booted for that request
 	 */
-	private function renderFor($requestUri)
+	private function renderFor($requestUri, array $server = array())
 	{
 		$php = "require_once(e_PLUGIN.'signin/e_shortcode.php'); \$signin = new signin_shortcodes(); \$html = \$signin->sc_signin(); "
 			."preg_match_all('/<form\\b[^>]*>(?:(?!<\\/form>).)*?name=.userpass./s', \$html, \$forms); "
@@ -122,18 +153,9 @@ class e107RequestPathTest extends \Codeception\Test\Unit
 
 		$request = self::shown($requestUri);
 		$parts = explode('?', $requestUri, 2);
-		putenv('REQUEST_URI='.$requestUri);
-		putenv('QUERY_STRING='.(isset($parts[1]) ? $parts[1] : ''));
+		$env = array('REQUEST_URI' => $requestUri, 'QUERY_STRING' => isset($parts[1]) ? $parts[1] : '') + $server;
 
-		try
-		{
-			list($output) = $this->runInBootedCli($php);
-		}
-		finally
-		{
-			putenv('REQUEST_URI');
-			putenv('QUERY_STRING');
-		}
+		list($output) = $this->runInBootedCliDefining(array(), $php, '', $env);
 
 		$page = self::reportedAfter($output, self::PAGE, "the child for $request");
 		self::assertCount(1, $page['forms'], "the page at $request holds no single sign-in form:\n".implode("\n", $output));
