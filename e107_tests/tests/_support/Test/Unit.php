@@ -135,6 +135,15 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @param string $html markup a page prints inside its body
+	 * @return \DOMXPath over a page whose body holds $html, as a browser builds it
+	 */
+	protected static function bodyXPath($html)
+	{
+		return self::pageXPath('<body>'.$html.'</body>');
+	}
+
+	/**
 	 * What the form holding a control named $field posts when nobody touches it, parsed as PHP parses a request body.
 	 *
 	 * @param string $page

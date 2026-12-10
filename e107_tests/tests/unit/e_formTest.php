@@ -1167,7 +1167,7 @@ class e_formTest extends \Test\Unit
 		foreach(array('text' => array(), 'inline' => array('editable' => 1), 'tags' => array()) as $case => $readParms)
 		{
 			$attributes = array('type' => ($case === 'tags') ? 'tags' : 'text', 'title' => 'Title', 'readParms' => $readParms);
-			$b = $this->parsedCell($this->_frm->renderValue('page_title', $stored, $attributes, 5))->getElementsByTagName('b')->item(0);
+			$b = self::bodyXPath($this->_frm->renderValue('page_title', $stored, $attributes, 5))->query('//b')->item(0);
 
 			self::assertNotNull($b, $case);
 			self::assertSame(1, $b->attributes->length, $case);
@@ -1181,8 +1181,7 @@ class e_formTest extends \Test\Unit
 		);
 		foreach($cells as $case => $attributes)
 		{
-			$doc = $this->parsedCell($this->_frm->renderValue('lw_tooltip', 'https://example.com/ '.$stored, $attributes, 5));
-			self::assertSame(0, (new DOMXPath($doc))->query('//*[@onfocus]')->length, $case);
+			self::assertSame(0, self::bodyXPath($this->_frm->renderValue('lw_tooltip', 'https://example.com/ '.$stored, $attributes, 5))->query('//*[@onfocus]')->length, $case);
 		}
 
 		$html = '<span title="a &quot; tabindex=1 autofocus onfocus=x() b">S</span>';
@@ -1199,7 +1198,7 @@ class e_formTest extends \Test\Unit
 		);
 		foreach($joined as $case => $cell)
 		{
-			self::assertSame(0, (new DOMXPath($this->parsedCell($cell)))->query('//*[@onfocus]')->length, $case);
+			self::assertSame(0, self::bodyXPath($cell)->query('//*[@onfocus]')->length, $case);
 		}
 
 		$long = $this->_frm->renderValue('page_title', '<b title=&quot;'.str_repeat('x', 30000).' autofocus onfocus=x() y&quot;>L</b>', array('type' => 'text', 'title' => 'Title'), 5);
@@ -1221,18 +1220,18 @@ class e_formTest extends \Test\Unit
 				ini_set('pcre.jit', $jit);
 			}
 		}
-		self::assertSame(0, (new DOMXPath($this->parsedCell($failed)))->query('//*[@onfocus]')->length, 'pattern failure');
+		self::assertSame(0, self::bodyXPath($failed)->query('//*[@onfocus]')->length, 'pattern failure');
 		self::assertStringContainsString('&lt;b title=', $failed, 'pattern failure prints text');
 
 		foreach($labels as $case => $label)
 		{
-			$span = $this->parsedCell($label)->getElementsByTagName('span')->item(0);
+			$span = self::bodyXPath($label)->query('//span')->item(0);
 			self::assertSame(1, $span->attributes->length, $case);
 			self::assertSame('a " tabindex=1 autofocus onfocus=x() b', $span->getAttribute('title'), $case);
 		}
 
 		$preview = $this->_frm->renderValue('lw_tooltip', 'Tip <b title=&quot;'.str_repeat('a', 60).' b&quot;>X</b>', $cells['textarea inline'], 5);
-		self::assertSame(0, $this->parsedCell($preview)->getElementsByTagName('b')->length, 'textarea preview cut');
+		self::assertSame(0, self::bodyXPath($preview)->query('//b')->length, 'textarea preview cut');
 
 		$restoreClasses = $this->withUserClasses(array(array('userclass_id' => 77, 'userclass_name' => $stored, 'userclass_description' => '', 'userclass_accum' => '77', 'userclass_perms' => '')));
 
@@ -1271,7 +1270,7 @@ class e_formTest extends \Test\Unit
 		foreach(array("O'Brien", 'Tom & "Jerry"') as $typed)
 		{
 			$readParms = array('link' => 1, '__nameval' => e107::getParser()->toDB($typed));
-			$link = $this->parsedCell($this->_frm->renderValue('user_id', 5, array('type' => 'user', 'title' => 'User', 'readParms' => $readParms), 1))->getElementsByTagName('a')->item(0);
+			$link = self::bodyXPath($this->_frm->renderValue('user_id', 5, array('type' => 'user', 'title' => 'User', 'readParms' => $readParms), 1))->query('//a')->item(0);
 
 			self::assertSame($typed, $link->textContent);
 			self::assertSame('User #5 : '.$typed, $link->getAttribute('data-modal-caption'));
@@ -1292,26 +1291,11 @@ class e_formTest extends \Test\Unit
 
 		foreach($cells as $kind => $readParms)
 		{
-			$doc = $this->parsedCell($this->_frm->renderValue('user_id', 5, array('type' => 'user', 'title' => 'User', 'readParms' => $readParms), 1));
+			$cell = self::bodyXPath($this->_frm->renderValue('user_id', 5, array('type' => 'user', 'title' => 'User', 'readParms' => $readParms), 1));
 
-			self::assertSame(0, $doc->getElementsByTagName('name-x')->length, $kind);
-			self::assertStringContainsString($stored, $doc->getElementsByTagName('body')->item(0)->textContent, $kind);
+			self::assertSame(0, $cell->query('//name-x')->length, $kind);
+			self::assertStringContainsString($stored, $cell->query('//body')->item(0)->textContent, $kind);
 		}
-	}
-
-	/**
-	 * @param string $html
-	 * @return DOMDocument $html parsed as the body of a page
-	 */
-	private function parsedCell($html)
-	{
-		$doc = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$doc->loadHTML('<!DOCTYPE html><html><body>'.$html.'</body></html>');
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
-		return $doc;
 	}
 
 	/**
