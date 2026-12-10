@@ -422,6 +422,42 @@ class eRouterTest extends \Test\Unit
 	}
 
 	/**
+	 * @dataProvider newsAddressesWhoseValueFillsTheLegacyQuery
+	 * @param string $profile
+	 * @param string $address
+	 * @param array $get
+	 * @param string $legacyQuery
+	 */
+	public function testAValueInANewsAddressReachesGetWholeAndAddsNoKeyOfItsOwn($profile, $address, array $get, $legacyQuery)
+	{
+		list(, $routedGet, $routedQuery) = $this->routeInAChild($address, '', $profile);
+
+		self::assertSame(array($get, $legacyQuery), array($routedGet, $routedQuery));
+	}
+
+	public function testACharacterTheSiteReadsAsAQuerySeparatorStaysInsideANewsAddressValue()
+	{
+		list(, $get, $legacyQuery) = $this->routeInAChild('news/Tag/' . rawurlencode('a;b'), '', 'core/sef_full', '-d ' . escapeshellarg('arg_separator.input=&;'));
+
+		self::assertSame(array(array('tag' => 'a;b', 'page' => '0'), 'tag=a%3Bb&page=0'), array($get, $legacyQuery));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function newsAddressesWhoseValueFillsTheLegacyQuery()
+	{
+		$value = rawurlencode('a&b=c');
+
+		return array(
+			'a tag under the full friendly profile' => array('core/sef_full', 'news/Tag/' . $value, array('tag' => 'a&b=c', 'page' => '0'), 'tag=a%26b%3Dc&page=0'),
+			'a tag under the friendly profile' => array('core/sef', 'news/Tag/' . $value, array('tag' => 'a&b=c', 'page' => '0'), 'tag=a%26b%3Dc&page=0'),
+			'a tag under the profile without ids' => array('core/sef_noid', 'news/tag/' . $value, array('tag' => 'a&b=c'), 'tag=a%26b%3Dc'),
+			'an author under the profile without ids' => array('core/sef_noid', 'news/author/' . $value, array('author' => 'a&b=c', 'page' => '0'), 'author=a%26b%3Dc&page=0'),
+		);
+	}
+
+	/**
 	 * @dataProvider valuesTheRequestFilterRefuses
 	 * @param string $value
 	 */
@@ -480,18 +516,20 @@ class eRouterTest extends \Test\Unit
 	 *
 	 * @param string $address
 	 * @param string $query the query string of the request
+	 * @param string|null $newsProfile the core news URL profile to route by, such as core/sef_full; null for this test's own legacy rules
+	 * @param string $ini extra php command-line arguments for the child
 	 * @return array the request's parameters, $_GET, e_QUERY and the status answered when routing ran to its end, the status alone when it did not
 	 */
-	private function routeInAChild($address, $query = '')
+	private function routeInAChild($address, $query = '', $newsProfile = null, $ini = '')
 	{
 		$php = '$routed = array(); '
 			. 'register_shutdown_function(function() use (&$routed) { echo "\n' . self::REPORTED . '", json_encode(array_merge($routed, array(http_response_code()))), "\n"; }); '
 			. 'parse_str($_SERVER["QUERY_STRING"], $_GET); '
-			. $this->legacyRulesInAChild()
+			. ($newsProfile === null ? $this->legacyRulesInAChild() : self::newsRoutedBy($newsProfile))
 			. '$router = new eRouter(); $router->loadConfig(true); eRouter::clearCache(); '
 			. '$request = new eRequest(); $router->route($request); $request->populateRequestParams(); '
 			. '$routed = array($request->getRequestParams(), $_GET, e_QUERY);';
-		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true), $php, self::BUFFERED, array('REQUEST_URI' => '/' . $address . '?' . $query, 'QUERY_STRING' => $query));
+		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true), $php, trim(self::BUFFERED . ' ' . $ini), array('REQUEST_URI' => '/' . $address . '?' . $query, 'QUERY_STRING' => $query));
 
 		return self::reportedAfter($output, self::REPORTED, 'the child for /' . $address);
 	}
@@ -515,7 +553,16 @@ class eRouterTest extends \Test\Unit
 		file_put_contents($page, "<?php\necho \"\\n" . self::REPORTED . "\", json_encode(array(USER, \$_GET)), \"\\n\";\n");
 		$this->written[] = $page;
 
-		return "e107::getConfig()->set('url_config', array('news' => 'override/legacy') + (array) e107::getPref('url_config')); ";
+		return self::newsRoutedBy('override/legacy');
+	}
+
+	/**
+	 * @param string $profile a news URL profile, such as core/sef_full
+	 * @return string the PHP that makes a child route news addresses by it
+	 */
+	private static function newsRoutedBy($profile)
+	{
+		return "e107::getConfig()->set('url_config', array('news' => " . var_export($profile, true) . ") + (array) e107::getPref('url_config')); ";
 	}
 
 	/**
