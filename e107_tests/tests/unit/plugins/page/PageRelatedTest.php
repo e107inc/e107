@@ -31,9 +31,10 @@ class PageRelatedTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removePages();
 		$this->dropCoreColumns();
 		e107::setRegistry('core/form/related');
+
+		$this->removePages();
 	}
 
 	public function testAKeywordHoldingPatternCharactersMatchesAsWritten()

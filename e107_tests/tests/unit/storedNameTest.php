@@ -47,9 +47,9 @@ class storedNameTest extends \Test\Unit
 		}
 
 		$this->planted = array();
+		$this->uninstallInstalledPlugins();
 		$this->dropForumRows();
 		$this->dropMemberRows();
-		$this->uninstallInstalledPlugins();
 	}
 
 	/**

@@ -33,8 +33,8 @@ class forumModeratorClassTreeTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->dropForumRows();
 		$this->restoreClassTree();
+		$this->dropForumRows();
 	}
 
 	public function testAClassUnderMembersIsModeratedOnlyByItsOwnMembers()

@@ -228,8 +228,9 @@ class e_formTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removePages();
 		$this->restoreParserState($this->foundParserState);
+
+		$this->removePages();
 		$this->dropMemberRows();
 	}
 

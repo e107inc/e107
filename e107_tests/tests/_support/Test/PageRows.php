@@ -41,17 +41,15 @@ trait PageRows
 	}
 
 	/**
-	 * Deletes every page {@see PageRows::havePage()} planted; call it from _after().
+	 * Deletes every page {@see PageRows::havePage()} planted and fails the test if the delete fails; call it last in _after().
 	 *
 	 * @return void
 	 */
 	protected function removePages()
 	{
-		foreach($this->pageRows as $id)
-		{
-			\e107::getDb()->createQueryBuilder()->delete('page')->where('page_id', $id)->execute();
-		}
-
+		$failed = PlantedRows::delete(\e107::getDb(), 'page', 'page_id', $this->pageRows);
 		$this->pageRows = array();
+
+		$this->assertSame('', $failed, 'The case left pages behind');
 	}
 }
