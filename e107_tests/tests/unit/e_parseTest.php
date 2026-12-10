@@ -1305,13 +1305,7 @@ EXPECTED;
 
 		foreach($typed as $html => $title)
 		{
-			$doc = new DOMDocument();
-			$errors = libxml_use_internal_errors(true);
-			$doc->loadHTML('<!DOCTYPE html><html><body>'.$this->tp->toHTML($this->tp->toDB($html), true, 'BODY').'</body></html>');
-			libxml_clear_errors();
-			libxml_use_internal_errors($errors);
-
-			$b = $doc->getElementsByTagName('b')->item(0);
+			$b = self::bodyXPath($this->tp->toHTML($this->tp->toDB($html), true, 'BODY'))->query('//b')->item(0);
 			$this->assertSame(1, $b->attributes->length, $html);
 			$this->assertSame($title, $b->getAttribute('title'), $html);
 		}
@@ -1776,11 +1770,9 @@ EXPECTED;
 	 */
 	public function testParseBBCodesKeepsABbcodeInsideAnAttributeValueInThatValue()
 	{
-		$html = new DOMDocument();
-		$html->loadHTML('<body>'.$this->tp->parseBBCodes('<a href="#" title="[url=http://a.test/]x[/url] y">t</a>', '').'</body>');
 		$names = array();
 
-		foreach($html->getElementsByTagName('a')->item(0)->attributes as $attribute)
+		foreach(self::bodyXPath($this->tp->parseBBCodes('<a href="#" title="[url=http://a.test/]x[/url] y">t</a>', ''))->query('//a')->item(0)->attributes as $attribute)
 		{
 			$names[] = $attribute->nodeName;
 		}
