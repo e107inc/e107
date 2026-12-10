@@ -607,7 +607,7 @@ class Unit extends \Codeception\Test\Unit
 	 * Adds user classes for one test and re-reads the shared class tree so they count; call what it returns in a finally block.
 	 *
 	 * @param array[] $classes userclass_classes rows, each with its userclass_id
-	 * @return callable deletes the classes and puts back the class tree they were added to
+	 * @return callable deletes the classes, puts back the class tree they were added to and fails the test if the delete failed
 	 */
 	protected function withUserClasses(array $classes)
 	{
@@ -617,9 +617,11 @@ class Unit extends \Codeception\Test\Unit
 
 		$restore = static function () use ($userClass, $tree, $ids)
 		{
-			\e107::getDb()->createQueryBuilder()->delete('userclass_classes')->where('userclass_id', 'IN', $ids)->execute();
+			$failed = PlantedRows::delete(\e107::getDb(), 'userclass_classes', 'userclass_id', $ids);
 			$userClass->clearCache();
 			$userClass->class_tree = $tree;
+
+			self::assertSame('', $failed, 'The case left user classes behind');
 		};
 
 		$added = false;

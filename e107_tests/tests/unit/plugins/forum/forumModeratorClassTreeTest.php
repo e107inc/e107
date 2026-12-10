@@ -45,14 +45,7 @@ class forumModeratorClassTreeTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->dropForumRows();
-
-		if($this->users)
-		{
-			e107::getDb()->createQueryBuilder()->delete('user')
-				->whereIn('user_id', array_values($this->users))->execute();
-		}
-
+		$failed = \Test\PlantedRows::delete(e107::getDb(), 'user', 'user_id', $this->users);
 		$this->users = array();
 
 		if($this->classRows)
@@ -68,6 +61,9 @@ class forumModeratorClassTreeTest extends \Test\Unit
 		{
 			e107::setRegistry('core/e107/singleton/user_class', $this->savedUserClass);
 		}
+
+		$this->dropForumRows();
+		$this->assertSame('', $failed, 'The case left users behind');
 	}
 
 	public function testAClassUnderMembersIsModeratedOnlyByItsOwnMembers()
