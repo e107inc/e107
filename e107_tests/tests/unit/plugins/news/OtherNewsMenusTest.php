@@ -28,8 +28,8 @@ class OtherNewsMenusTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->clearMenuCaches();
+		$this->removeNewsItems();
 	}
 
 	/**

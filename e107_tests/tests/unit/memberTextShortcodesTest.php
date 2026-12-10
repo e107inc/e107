@@ -57,7 +57,6 @@ class memberTextShortcodesTest extends \Test\Unit
 	{
 		$sql = e107::getDb();
 		$sql->delete('user', "user_id = ".$this->memberId);
-		$this->removeNewsItems();
 		e107::getConfig()->removePref('e_related_list/memberTextShortcodesProbe');
 		e107::setRegistry('core/form/related');
 		$sql->delete('forum', "forum_description = '".self::MARKER."'");
@@ -70,6 +69,8 @@ class memberTextShortcodesTest extends \Test\Unit
 		{
 			e107::getPlugin()->uninstall('forum');
 		}
+
+		$this->removeNewsItems();
 	}
 
 	public function testANewsItemByAMemberPrintsItsTitleAndBodyAsWritten()
