@@ -4263,14 +4263,16 @@ class eRequest
 	
 	/**
 	 * More BC
-	 * @param string|null $qstring the query string a route hands the page, null for the request's own; e_QUERY holds it as {@see e107::encodeRequestUrl()} leaves it, $_GET the pairs parse_str() reads from it as given
+	 * @param string|null $qstring the query string a route hands the page, null for the request's own; e_QUERY holds it as {@see e107::encodeRequestUrl()} leaves it, and $_GET gains the pairs parse_str() reads from a route's, the request's own being there already
 	 * @return eRequest
 	 */
 	public function setLegacyQstring($qstring = null)
 	{
 		if(defined('e_QUERY')) return $this;
 		
-		if(null === $qstring)
+		$fromRoute = null !== $qstring;
+
+		if(!$fromRoute)
 		{
 			$qstring = self::getQueryString();
 		}
@@ -4287,7 +4289,7 @@ class eRequest
 
 		$_SERVER['QUERY_STRING'] = e_QUERY;	
 		
-		if(strpos(e_QUERY,"=")!==false ) // Fix for legacyQuery using $_GET ie. ?x=y&z=1 etc. 
+		if($fromRoute && strpos(e_QUERY,"=")!==false ) // Fix for legacyQuery using $_GET ie. ?x=y&z=1 etc. 
 		{
 			parse_str(str_replace(array('&amp;'), array('&'), e_QUERY),$tmp);
 			foreach($tmp as $key=>$value)
