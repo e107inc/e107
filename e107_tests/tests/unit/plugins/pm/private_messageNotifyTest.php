@@ -270,11 +270,10 @@ class private_messageNotifyTest extends \Test\Unit
 	 */
 	private function assertPrintsTheStoredNameAsText($html)
 	{
-		$mail = new DOMDocument();
-		$mail->loadHTML($html, LIBXML_NOERROR);
+		$mail = self::pageXPath($html);
 
-		self::assertSame(0, $mail->getElementsByTagName('name-x')->length);
-		self::assertStringContainsString(self::storedName(), $mail->textContent);
+		self::assertSame(0, $mail->query('//name-x')->length);
+		self::assertStringContainsString(self::storedName(), $mail->document->textContent);
 		self::assertStringContainsString(self::storedNameAsText(), $html);
 	}
 
