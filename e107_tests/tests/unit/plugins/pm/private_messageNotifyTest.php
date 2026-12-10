@@ -39,8 +39,9 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 	protected function _after()
 	{
 		e107::setRegistry(self::MAILER, $this->mailer);
-		$this->dropMemberRows();
 		$this->dropPrivateMsgTable();
+
+		$this->dropMemberRows();
 	}
 
 	/**
