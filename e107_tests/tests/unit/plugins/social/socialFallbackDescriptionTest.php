@@ -15,6 +15,7 @@
 class socialFallbackDescriptionTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 
 	const MARK = '@@e107help-social-meta@@';
 
@@ -44,10 +45,7 @@ class socialFallbackDescriptionTest extends \Codeception\Test\Unit
 
 		$this->assertSame(1, preg_match('/'.$mark.'(.*?)'.$mark.'/s', $printed, $match), $printed);
 
-		$dom = new DOMDocument();
-		$dom->loadHTML('<html><head>'.$match[1].'</head></html>');
-
-		return new DOMXPath($dom);
+		return self::pageXPath('<html><head>'.$match[1].'</head></html>');
 	}
 
 	/**
