@@ -28,4 +28,13 @@ final class PageParser
 
 		return new \DOMXPath($document);
 	}
+
+	/**
+	 * @param string $html markup a page prints inside its body
+	 * @return \DOMXPath over a page whose body holds $html, as a browser builds it
+	 */
+	public static function bodyXPath($html)
+	{
+		return self::pageXPath('<body>'.$html.'</body>');
+	}
 }
