@@ -12,24 +12,19 @@
  */
 class NewsfeedFieldTypesTest extends \Codeception\Test\Unit
 {
-	/** @var array<string, string> plug_installed as found, restored in {@see NewsfeedFieldTypesTest::_after()} */
-	private $installed;
+	use \Test\NewsfeedsFromCache;
 
 	/** @var int */
 	private $feedId = 4242;
 
 	protected function _before()
 	{
-		$this->installed = e107::getConfig()->get('plug_installed');
-		e107::getConfig()->setPref('plug_installed/newsfeed', '2.0');
-		e107::includeLan(e_PLUGIN.'newsfeed/languages/'.e_LANGUAGE.'_newsfeed.php');
-		require_once(e_PLUGIN.'newsfeed/newsfeed_functions.php');
+		$this->holdNewsfeeds();
 	}
 
 	protected function _after()
 	{
-		e107::getCache()->clear(NEWSFEED_NEWS_CACHE_TAG.$this->feedId);
-		e107::getConfig()->set('plug_installed', $this->installed);
+		$this->releaseNewsfeeds();
 	}
 
 	public function testFieldsAFeedFilledWithTheWrongTypeRenderEmpty()
@@ -86,24 +81,7 @@ class NewsfeedFieldTypesTest extends \Codeception\Test\Unit
 	 */
 	private function renderMenu($data)
 	{
-		$json = e107::serialize($data, 'json');
-		e107::getCache()->set(NEWSFEED_NEWS_CACHE_TAG.$this->feedId, $json, true);
-
-		$feeds = new newsfeedClass;
-		$feeds->validFeedList = true;
-		$feeds->feedList = array($this->feedId => array(
-			'newsfeed_id'          => $this->feedId,
-			'newsfeed_name'        => 'Partner feed',
-			'newsfeed_url'         => 'https://example.test/feed.xml',
-			'newsfeed_timestamp'   => time(),
-			'newsfeed_description' => 'default',
-			'newsfeed_image'       => 'default::5::5',
-			'newsfeed_active'      => 3,
-			'newsfeed_updateint'   => 3600,
-		));
-		$feeds->newsList = array($this->feedId => array('newsfeed_timestamp' => time(), 'newsfeed_data' => $json));
-
-		$info = $feeds->newsfeedInfo($this->feedId, 'menu');
+		$info = $this->newsfeedsFromCache(array($this->feedId => array(array(), $data)))->newsfeedInfo($this->feedId, 'menu');
 
 		return $info['text'];
 	}

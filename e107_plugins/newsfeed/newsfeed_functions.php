@@ -272,6 +272,30 @@ class newsfeedClass
 	}
 
 
+	/**
+	 * Call wherever a feed's name is shown; shortcodes and constants in it are shown as written.
+	 *
+	 * @param array $feed a row of the newsfeed table
+	 * @return string the name as HTML
+	 */
+	public function renderFeedName($feed)
+	{
+		return e107::getParser()->toHTML(varset($feed['newsfeed_name']), false, 'TITLE,scparse_off,defs_off');
+	}
+
+
+	/**
+	 * Call wherever a feed's description is shown.
+	 *
+	 * @param array $feed a row of the newsfeed table
+	 * @return string the description as HTML, or '' while the feed has none, including while it still waits for the one its first fetch supplies
+	 */
+	public function renderFeedDescription($feed)
+	{
+		$description = (string) varset($feed['newsfeed_description']);
+
+		return ($description === '' || $description === 'default') ? '' : htmlspecialchars($description, ENT_QUOTES, 'UTF-8', false);
+	}
 
 
 	// Return text for the required news feeds (loads info as necessary)
@@ -312,6 +336,7 @@ class newsfeedClass
 		}
 
 		$vars = array();
+		$shownFeed = array();
 
 		foreach($this->feedList as $nfID => $feed)
 		{
@@ -320,6 +345,8 @@ class newsfeedClass
 
 			if (($filter == 0) || ($filter == $feed['newsfeed_id']))
 			{
+				$shownFeed = $feed;
+
 				if (($rss = $this->getFeed($nfID)))	// Call ensures that feed is updated if necessary
 				{
 					list($newsfeed_image, $newsfeed_showmenu, $newsfeed_showmain) = explode("::", $feed['newsfeed_image']);
@@ -330,8 +357,8 @@ class newsfeedClass
 					// $url = e_PLUGIN_ABS."newsfeed/newsfeed.php?show.".$feed['newsfeed_id'];
 					$url = e107::url('newsfeed','source',$feed);
 
-					$vars['FEEDNAME'] = "<a href='".$url."'>".$tp->toHTML($feed['newsfeed_name'],false,'TITLE')."</a>";
-					$vars['FEEDDESCRIPTION'] = htmlspecialchars($feed['newsfeed_description'], ENT_QUOTES, 'UTF-8', false);
+					$vars['FEEDNAME'] = "<a href='".$url."'>".$this->renderFeedName($feed)."</a>";
+					$vars['FEEDDESCRIPTION'] = $this->renderFeedDescription($feed);
 					$vars['FEEDIMAGE'] = ($newsfeed_image === 'default')
 						? $this->renderChannelImage(varset($rss['channel_image'], array()))
 						: (!empty($newsfeed_image) ? "<img src='".$tp->toUrlAttribute($newsfeed_image)."' alt='' />" : '');
@@ -444,7 +471,7 @@ class newsfeedClass
 		}
 		else
 		{
-			$ret['title'] = $tp->toHTML($feed['newsfeed_name'], false, 'TITLE,scparse_off,defs_off')." ".varset($NEWSFEED_MAIN_CAPTION);
+			$ret['title'] = $this->renderFeedName($shownFeed)." ".varset($NEWSFEED_MAIN_CAPTION);
 		}
 		$ret['text'] = $text;
 
