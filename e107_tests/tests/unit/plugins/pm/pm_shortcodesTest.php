@@ -15,6 +15,7 @@
  */
 class pm_shortcodesTest extends \Codeception\Test\Unit
 {
+	use \Test\BootedCli;
 	use \Test\MemberRows;
 
 	/** @var plugin_pm_pm_shortcodes */
@@ -27,6 +28,22 @@ class pm_shortcodesTest extends \Codeception\Test\Unit
 		$this->sc = $this->make('plugin_pm_pm_shortcodes');
 		$this->sc->setVars(array('pm_from' => 5, 'pm_to' => 6, 'user_name' => self::storedName()));
 		$this->sc->pmBlocked = array('pm_block_from' => 5, 'user_name' => self::storedName());
+	}
+
+	/** A site whose e_SELF follows the address typed, as the multisite plugin's e_SELF_OVERRIDE makes it. */
+	public function testThePageLinksKeepAnAddressHoldingCommas()
+	{
+		$php = "require_once(e_PLUGIN.'pm/pm_shortcodes.php'); "
+			."\$sc = (new ReflectionClass('plugin_pm_pm_shortcodes'))->newInstanceWithoutConstructor(); "
+			."\$sc->pmPrefs = array('perpage' => 1); \$sc->pmNextPrev = array('start' => 0, 'total' => 2); "
+			."echo \$sc->sc_pm_nextprev('inbox');";
+
+		$page = $this->outputOfBootedCli($php, '', array('e_SELF_OVERRIDE' => true),
+			array('REQUEST_URI' => '/e107_plugins/pm/pm.php'.\Test\PagerAddress::COMMA_PATH.'?inbox', 'QUERY_STRING' => 'inbox'));
+
+		self::assertStringContainsString('/pm.php/talk%2Crelabelled%2Crelabelled/?inbox.1', $page,
+			"no page link keeps the address and reaches the second page:\n".$page);
+		\Test\PagerAddress::seePagesLabelledByNumber($this, $page);
 	}
 
 	public function testTheSenderPrintsAStoredNameAsText()

@@ -22,7 +22,7 @@
 
 /**
  * Core NEXTPREV shortcode
- * Comma separated parameters are now deprecated.
+ * Comma separated parameters are now deprecated; a request address in them goes through {@see e107::encodeNextprevUrl()} first.
  * Parameter string should be formatted as if it were the query string passed via a URL:
  * <code>$parm = 'total=10&amount=5&current=0&type=...'</code>
  *
