@@ -30,8 +30,8 @@ class newspostEmailNotificationTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->dropLaterColumns();
+		$this->removeNewsItems();
 	}
 
 	/**

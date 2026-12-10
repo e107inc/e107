@@ -57,9 +57,9 @@ class NewsCachedReadersTest extends \Codeception\Test\Unit
 	{
 		e107::getCache()->clearAll('content');
 		e107::getCache()->UserCacheActive = $this->cacheWasActive;
-		$this->removeNewsItems();
 		e107::getDb()->delete('news_category', 'category_id = '.(int) $this->category);
 		e107::getDb()->delete('links', 'link_category = '.self::LINK_CATEGORY);
+		$this->removeNewsItems();
 	}
 
 	/**
