@@ -54,12 +54,7 @@ trait ClassTreeRows
 	protected function restoreClassTree()
 	{
 		$db = e107::getDb();
-
-		foreach($this->users as $id)
-		{
-			$db->delete('user', 'user_id = '.(int) $id);
-		}
-
+		$failed = PlantedRows::delete($db, 'user', 'user_id', $this->users);
 		$this->users = array();
 
 		if($this->classRows)
@@ -78,6 +73,8 @@ trait ClassTreeRows
 		{
 			e107::setRegistry('core/e107/singleton/user_class', $this->savedUserClass);
 		}
+
+		self::assertSame('', $failed, 'The case left users behind');
 	}
 
 	/**

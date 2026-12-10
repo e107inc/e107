@@ -56,18 +56,9 @@ trait NewsRows
 	 */
 	protected function removeNewsItems()
 	{
-		$failed = array();
-
-		foreach($this->newsRows as $id)
-		{
-			if(\e107::getDb()->delete('news', 'news_id = ' . (int) $id) === false)
-			{
-				$failed[] = \e107::getDb()->getLastErrorText();
-			}
-		}
-
+		$failed = PlantedRows::delete(\e107::getDb(), 'news', 'news_id', $this->newsRows);
 		$this->newsRows = array();
 
-		$this->assertSame(array(), $failed, 'The case left news items behind');
+		$this->assertSame('', $failed, 'The case left news items behind');
 	}
 }
