@@ -2142,7 +2142,7 @@ class eRouter
 						{
 							$obj = eDispatcher::getConfigObject($module, $config['location']);
 							// eUrlConfig::legacyQueryString set as legacy string by default in eUrlConfig::legacy() method
-							$vars = new e_vars($request->getRequestParams());
+							$vars = new e_vars(self::legacyQueryValues($request->getRequestParams()));
 							$vars->module = $module;
 							$vars->controller = $request->getController();
 							$vars->action = $request->getAction();
@@ -2241,6 +2241,29 @@ class eRouter
 		$request->setRoute($route);
 		$request->addRouteHistory($route);
 		$request->routed = true;
+	}
+
+	/**
+	 * @param array $params a route's parameters
+	 * @return array the parameters, each string with '=' and every query separator PHP reads percent-encoded, so it fills a legacy query template as one value
+	 */
+	private static function legacyQueryValues(array $params)
+	{
+		$encoded = array();
+		foreach(str_split('&='.ini_get('arg_separator.input')) as $character)
+		{
+			$encoded[$character] = rawurlencode($character);
+		}
+
+		foreach($params as $name => $value)
+		{
+			if(is_string($value))
+			{
+				$params[$name] = strtr($value, $encoded);
+			}
+		}
+
+		return $params;
 	}
 
 	/**
