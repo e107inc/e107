@@ -14,6 +14,7 @@
 class bbcodeAttributeInjectionTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 
 	/** A JavaScript string literal in double quotes, as toJsString() writes one. */
 	const STRING_LITERAL = '"(?:[^"\\\\]|\\\\.)*"';
@@ -70,15 +71,8 @@ class bbcodeAttributeInjectionTest extends \Codeception\Test\Unit
 	 */
 	private function elementsOf($html)
 	{
-		$document = new DOMDocument();
-
-		$previous = libxml_use_internal_errors(true);
-		$document->loadHTML('<?xml encoding="UTF-8"><div>'.$html.'</div>');
-		libxml_clear_errors();
-		libxml_use_internal_errors($previous);
-
 		$elements = array();
-		foreach($document->getElementsByTagName('*') as $element)
+		foreach(self::pageXPath('<div>'.$html.'</div>')->query('//*') as $element)
 		{
 			$elements[] = $element;
 		}

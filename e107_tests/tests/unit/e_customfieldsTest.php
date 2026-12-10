@@ -13,6 +13,7 @@
 	{
 		use \Test\PostClasses;
 		use \Test\PageXPath;
+		use \Test\HtmlAttributes;
 
 		/** @var e_customfields  */
 		protected $cf;
@@ -1433,25 +1434,5 @@
 			}
 
 			return $posted;
-		}
-
-		/**
-		 * @param string $html
-		 * @param string $label
-		 */
-		private function assertNoMarkupIn($html, $label)
-		{
-			foreach(self::bodyXPath($html)->query('//*') as $element)
-			{
-				$this->assertNotSame('svg', $element->nodeName, $label.': '.$html);
-
-				foreach($element->attributes as $attribute)
-				{
-					$this->assertStringStartsNotWith('on', $attribute->name, $label.': '.$html);
-
-					$value = html_entity_decode($attribute->value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-					$this->assertStringStartsNotWith('javascript:', strtolower(preg_replace('/[\x00-\x20]/', '', $value)), $label.': '.$html);
-				}
-			}
 		}
 	}

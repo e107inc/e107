@@ -11,6 +11,7 @@
 
 	class e107_user_extendedTest extends \Codeception\Test\Unit
 	{
+		use \Test\PageXPath;
 
 		private $structTypes;
 		private $structLabels;
@@ -814,9 +815,7 @@
 				e107::setRegistry('core/form/snippet/radio', null);
 			}
 
-			$doc = new DOMDocument();
-			$doc->loadHTML('<html><body>'.$form.'</body></html>');
-			$input = $doc->getElementsByTagName('input')->item(0);
+			$input = self::bodyXPath($form)->query('//input')->item(0);
 
 			$this->assertNotNull($input, $form);
 			$this->assertFalse($input->hasAttribute('onfocus'), $form);
