@@ -39,13 +39,14 @@ class newsMetaImageTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		e107::getCache()->clear(self::LIST_CACHE);
 
 		foreach($this->savedResponse as $name => $value)
 		{
 			(new ReflectionProperty('eResponse', $name))->setValue(e107::getSingleton('eResponse'), $value);
 		}
+
+		$this->removeNewsItems();
 	}
 
 	public function testAnItemSavedWithNoThumbnailOffersNoThumbnailPicture()

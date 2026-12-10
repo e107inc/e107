@@ -47,12 +47,12 @@ class newsNotifyRecipientsTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
-
 		foreach($this->members as $id)
 		{
 			e107::getDb()->delete('user', 'user_id = '.$id);
 		}
+
+		$this->removeNewsItems();
 	}
 
 	/**

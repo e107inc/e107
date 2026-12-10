@@ -29,8 +29,8 @@ class newspostEditorBoxTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->dropCoreColumns();
+		$this->removeNewsItems();
 	}
 
 	public function testANewsItemSentAsItsBoxStandsKeepsItsText()

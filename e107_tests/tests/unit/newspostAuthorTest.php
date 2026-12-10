@@ -32,13 +32,14 @@ class newspostAuthorTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->dropMemberRows();
 
 		if($this->submittedId)
 		{
 			e107::getDb()->createQueryBuilder()->delete('submitnews')->where('submitnews_id', $this->submittedId)->execute();
 		}
+
+		$this->removeNewsItems();
 	}
 
 	public function testTheListsAuthorColumnPrintsAStoredNameAsText()

@@ -57,9 +57,9 @@ class NewsCachedReadersTest extends \Test\Unit
 	{
 		e107::getCache()->clearAll('content');
 		e107::getCache()->UserCacheActive = $this->cacheWasActive;
-		$this->removeNewsItems();
 		e107::getDb()->createQueryBuilder()->delete('news_category')->where('category_id', $this->category)->execute();
 		e107::getDb()->createQueryBuilder()->delete('links')->where('link_category', self::LINK_CATEGORY)->execute();
+		$this->removeNewsItems();
 	}
 
 	/**
