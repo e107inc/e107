@@ -33,7 +33,6 @@ class NewsListersTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->clearMenuCaches();
 
 		if($this->category)
@@ -41,6 +40,8 @@ class NewsListersTest extends \Codeception\Test\Unit
 			e107::getDb()->delete('news_category', 'category_id = '.(int) $this->category);
 			$this->category = 0;
 		}
+
+		$this->removeNewsItems();
 	}
 
 	public function testTheNewsSearchFindsOnlyTheItemsANewsPageShows()

@@ -60,7 +60,6 @@ class memberTextShortcodesTest extends \Codeception\Test\Unit
 	{
 		$sql = e107::getDb();
 		$sql->delete('user', "user_id = ".$this->memberId);
-		$this->removeNewsItems();
 		e107::getConfig()->removePref('e_related_list/memberTextShortcodesProbe');
 		e107::setRegistry('core/form/related');
 		$sql->delete('forum', "forum_description = '".self::MARKER."'");
@@ -75,6 +74,7 @@ class memberTextShortcodesTest extends \Codeception\Test\Unit
 		}
 
 		unset($GLOBALS['_E107']['phpunit']);
+		$this->removeNewsItems();
 	}
 
 	public function testANewsItemByAMemberPrintsItsTitleAndBodyAsWritten()
