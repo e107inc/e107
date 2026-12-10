@@ -207,10 +207,9 @@ class e_url
 			return $this->_matches;
 		}
 
-		$request = e107::encodeRequestUrl((string) $this->_request);
-		list($path, $query) = array_pad(explode('?', $request, 2), 2, null);
+		list($path, $query) = array_pad(explode('?', (string) $this->_request, 2), 2, null);
 
-		$matches = $this->matchesFor(empty($request) ? e107::getFrontPage() : $request);
+		$matches = $this->matchesFor(empty($this->_request) ? e107::getFrontPage() : $this->_request);
 
 		if($matches === false && $query !== null && $path !== '')
 		{
