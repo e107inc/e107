@@ -170,6 +170,25 @@ class eRequestTest extends \Test\Unit
 		}
 	}
 
+	public function testARouteParameterNamedForTheFormTokenLeavesTheRequestsOwnInTheQuery()
+	{
+		$get = $_GET;
+		$_GET = array('e-token' => 'carried');
+
+		try
+		{
+			$request = new eRequest();
+			$request->setRequestParams(array('id' => 7, 'e-token' => 'from the route'));
+			$request->populateRequestParams();
+
+			self::assertSame(array('e-token' => 'carried', 'id' => 7), $_GET);
+		}
+		finally
+		{
+			$_GET = $get;
+		}
+	}
+
 	public function testTheRouteHistoryIsReadWholeByEndOrByIndex()
 	{
 		$request = new eRequest();
@@ -410,6 +429,14 @@ class eRequestTest extends \Test\Unit
 		self::assertSame('tag=x%22%3E%3Cb id=%27t%27%3E%7Be_TOKEN%7D&page=0', $report['e_QUERY']);
 		self::assertSame($report['e_QUERY'], $report['QUERY_STRING']);
 		self::assertSame(array('tag' => "x\"><b id='t'>{e_TOKEN}", 'page' => '0'), $report['GET']);
+	}
+
+	public function testALegacyQueryStringFromARouteLeavesTheRequestsOwnFormTokenInTheQuery()
+	{
+		$report = $this->legacyReport(self::$singleEntry, "\$_GET = array('e-token' => 'carried'); ", "\$request->setLegacyQstring('tag=a&e-token=from-the-route')->setLegacyPage();");
+
+		self::assertSame('tag=a&e-token=from-the-route', $report['e_QUERY']);
+		self::assertSame(array('e-token' => 'carried', 'tag' => 'a'), $report['GET']);
 	}
 
 	public function testTheLegacyPageIsTheScriptTheRouteIncludes()

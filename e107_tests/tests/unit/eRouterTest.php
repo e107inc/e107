@@ -457,6 +457,19 @@ class eRouterTest extends \Test\Unit
 		);
 	}
 
+	public function testALegacyModuleAControllerForwardsToKeepsTheRequestsOwnFormTokenInGet()
+	{
+		$php = self::newsRoutedBy('core/sef_full')
+			. '$router = new eRouter(); $router->loadConfig(true); eRouter::clearCache(); '
+			. '$_GET = array("e-token" => "carried", "q" => "visitor"); '
+			. '$request = new eRequest(); $request->setRoute("news/list/tag")->setRequestParams(array("tag" => "x", "e-token" => "from the route")); '
+			. 'eFront::instance()->setRequest($request)->setRouter($router); $router->checkLegacy($request); '
+			. 'echo "\n' . self::REPORTED . '", json_encode($_GET), "\n";';
+		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true), $php, self::BUFFERED);
+
+		self::assertSame(array('e-token' => 'carried', 'tag' => 'x', 'page' => '0'), self::reportedAfter($output, self::REPORTED, 'the child forwarding to news'));
+	}
+
 	/**
 	 * @dataProvider valuesTheRequestFilterRefuses
 	 * @param string $value
