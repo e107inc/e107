@@ -50,6 +50,33 @@ class eRequestTest extends \Codeception\Test\Unit
 		);
 	}
 
+	public function testALegacyQueryStringFromARouteLeavesTheRequestsOwnFormTokenInTheQuery()
+	{
+		$report = $this->legacyReport("\$request->setLegacyQstring('tag=a&e-token=from-the-route')->setLegacyPage();", "\$_GET = array('e-token' => 'carried'); ");
+
+		self::assertSame('tag=a&e-token=from-the-route', $report['e_QUERY']);
+		self::assertSame(array('e-token' => 'carried', 'tag' => 'a'), $report['GET']);
+	}
+
+	public function testARouteParameterNamedForTheFormTokenLeavesTheRequestsOwnInTheQuery()
+	{
+		$get = $_GET;
+		$_GET = array('e-token' => 'carried');
+
+		try
+		{
+			$request = new eRequest();
+			$request->setRequestParams(array('id' => 7, 'e-token' => 'from the route'));
+			$request->populateRequestParams();
+
+			self::assertSame(array('e-token' => 'carried', 'id' => 7), $_GET);
+		}
+		finally
+		{
+			$_GET = $get;
+		}
+	}
+
 	/**
 	 * Runs $act on a new request in a booted child on the single entry point, which leaves e_QUERY for the request to define, and reports what it left.
 	 *
