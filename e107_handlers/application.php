@@ -2284,7 +2284,8 @@ class eRouter
 			$url = $this->assemble($request->getRoute(), $request->getRequestParams());
 			$request->setRequestInfo($url)->setPathInfo(null)->setRoute(null);
 
-			$_GET = $request->getRequestParams();
+			$_GET = array_intersect_key($_GET, array('e-token' => true));
+			$request->populateRequestParams();
 			$_SERVER['QUERY_STRING'] = http_build_query($request->getRequestParams(), '', '&');
 			
 			// Infinite loop impossible, as dispatcher will break because of the registered legacy path
@@ -4252,13 +4253,25 @@ class eRequest
 	 */
 	public function populateRequestParams()
 	{
-		$rp = $this->getRequestParams();
-		
-		foreach ($rp as $key => $value) 
-		{
-			$_GET[$key] = $value;
-		}
+		self::copyIntoGet($this->getRequestParams());
 		return $this;
+	}
+
+	/**
+	 * Copies what a route hands the page into $_GET, all but an e-token, which only the request itself may carry.
+	 *
+	 * @param array $pairs
+	 * @return void
+	 */
+	private static function copyIntoGet(array $pairs)
+	{
+		foreach($pairs as $key => $value)
+		{
+			if($key !== 'e-token')
+			{
+				$_GET[$key] = $value;
+			}
+		}
 	}
 	
 	/**
@@ -4292,10 +4305,7 @@ class eRequest
 		if($fromRoute && strpos(e_QUERY,"=")!==false ) // Fix for legacyQuery using $_GET ie. ?x=y&z=1 etc. 
 		{
 			parse_str(str_replace(array('&amp;'), array('&'), e_QUERY),$tmp);
-			foreach($tmp as $key=>$value)
-			{
-				$_GET[$key] = $value;	
-			}
+			self::copyIntoGet($tmp);
 		}
 		
 		return $this;
