@@ -28,15 +28,39 @@ class eRequestTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider queriesPhpHasAlreadyRead
+	 * @param string $query
+	 * @param array $get
+	 */
+	public function testTheRequestsOwnQueryStringIsNotReadIntoTheQueryASecondTime($query, $get)
+	{
+		$report = $this->legacyReport("\$request->setLegacyQstring()->setLegacyPage();", "\$_SERVER['QUERY_STRING'] = ".var_export($query, true)."; \$_GET = ".var_export($get, true)."; ");
+
+		self::assertSame($get, $report['GET']);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function queriesPhpHasAlreadyRead()
+	{
+		return array(
+			'an encoded separator, equals sign and plus' => array('q=a%26b%3Dc%2Bd', array('q' => 'a&b=c+d')),
+			'an encoded quote' => array('q=O%27Brien', array('q' => "O'Brien")),
+		);
+	}
+
+	/**
 	 * Runs $act on a new request in a booted child on the single entry point, which leaves e_QUERY for the request to define, and reports what it left.
 	 *
 	 * @param string $act statements run on $request
+	 * @param string $arrange statements run before the request is built
 	 * @return array e_QUERY, QUERY_STRING and GET
 	 */
-	private function legacyReport($act)
+	private function legacyReport($act, $arrange = "\$_GET = array(); ")
 	{
 		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true),
-			"\$_GET = array(); \$request = new eRequest(); ".$act
+			$arrange."\$request = new eRequest(); ".$act
 			." echo \"\\n".self::REPORT."\", json_encode(array('e_QUERY' => e_QUERY, 'QUERY_STRING' => \$_SERVER['QUERY_STRING'], 'GET' => \$_GET)), \"\\n\";",
 			self::buffered());
 
