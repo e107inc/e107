@@ -12,6 +12,8 @@ class eRouterTest extends \Codeception\Test\Unit
 	use \Test\BootedCli;
 	use \Test\CorePrefs;
 
+	const REPORTED = 'eRouterTest reports ';
+
 	/**
 	 * user.php reads its query string positionally as from.records.order, so a
 	 * member-list URL that carries only the offset used to leave the record
@@ -138,6 +140,82 @@ class eRouterTest extends \Codeception\Test\Unit
 			'goes on with a name alone' => array('news/item/5/colour'),
 			'goes on with two names and two values' => array('news/item/5/colour/red/size/big'),
 		);
+	}
+
+	/**
+	 * @dataProvider newsAddressesWhoseValueFillsTheLegacyQuery
+	 * @param string $profile
+	 * @param string $pathInfo
+	 * @param array $get
+	 * @param string $legacyQuery
+	 */
+	public function testAValueInANewsAddressReachesGetWholeAndAddsNoKeyOfItsOwn($profile, $pathInfo, array $get, $legacyQuery)
+	{
+		self::assertSame(array($get, $legacyQuery), $this->newsRoutedInAChild($profile, $pathInfo));
+	}
+
+	public function testACharacterTheSiteReadsAsAQuerySeparatorStaysInsideANewsAddressValue()
+	{
+		self::assertSame(array(array('tag' => 'a;b', 'page' => '0'), 'tag=a%3Bb&page=0'),
+			$this->newsRoutedInAChild('core/sef_full', 'news/Tag/'.rawurlencode('a;b'), '-d '.escapeshellarg('arg_separator.input=&;')));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function newsAddressesWhoseValueFillsTheLegacyQuery()
+	{
+		$value = rawurlencode('a&b=c');
+
+		return array(
+			'a tag under the full friendly profile' => array('core/sef_full', 'news/Tag/'.$value, array('tag' => 'a&b=c', 'page' => '0'), 'tag=a%26b%3Dc&page=0'),
+			'a tag under the friendly profile' => array('core/sef', 'news/Tag/'.$value, array('tag' => 'a&b=c', 'page' => '0'), 'tag=a%26b%3Dc&page=0'),
+			'a tag under the profile without ids' => array('core/sef_noid', 'news/tag/'.$value, array('tag' => 'a&b=c'), 'tag=a%26b%3Dc'),
+			'an author under the profile without ids' => array('core/sef_noid', 'news/author/'.$value, array('author' => 'a&b=c', 'page' => '0'), 'author=a%26b%3Dc&page=0'),
+		);
+	}
+
+	public function testALegacyModuleAControllerForwardsToKeepsTheRequestsOwnFormTokenInGet()
+	{
+		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true),
+			self::newsRoutedBy('core/sef_full')
+			.'$router = new eRouter(); $router->loadConfig(true); eRouter::clearCache(); '
+			.'$_GET = array("e-token" => "carried", "q" => "visitor"); '
+			.'$request = new eRequest(); $request->setRoute("news/list/tag")->setRequestParams(array("tag" => "x", "e-token" => "from the route")); '
+			.'eFront::instance()->setRequest($request)->setRouter($router); $router->checkLegacy($request); '
+			.'echo "\n'.self::REPORTED.'", json_encode($_GET), "\n";',
+			self::buffered());
+
+		self::assertSame(array('e-token' => 'carried', 'tag' => 'x', 'page' => '0'), self::reportedAfter($output, self::REPORTED, 'the child forwarding to news'));
+	}
+
+	/**
+	 * Routes $pathInfo by a core news URL profile in a child that boots as the single entry point does.
+	 *
+	 * @param string $profile a news URL profile, such as core/sef_full
+	 * @param string $pathInfo
+	 * @param string $ini extra php command-line arguments for the child
+	 * @return array $_GET and e_QUERY once the child has routed it
+	 */
+	private function newsRoutedInAChild($profile, $pathInfo, $ini = '')
+	{
+		list($output) = $this->runInBootedCliDefining(array('e_SINGLE_ENTRY' => true),
+			self::newsRoutedBy($profile)
+			."\$_GET = array(); \$router = new eRouter(); \$router->loadConfig(true); eRouter::clearCache(); "
+			."\$request = new eRequest(); \$request->setPathInfo(".var_export($pathInfo, true)."); \$router->route(\$request); \$request->populateRequestParams(); "
+			."echo \"\\n".self::REPORTED."\", json_encode(array(\$_GET, e_QUERY)), \"\\n\";",
+			trim(self::buffered().' '.$ini));
+
+		return self::reportedAfter($output, self::REPORTED, 'the child for '.$pathInfo);
+	}
+
+	/**
+	 * @param string $profile a news URL profile, such as core/sef_full
+	 * @return string the PHP that makes a child route news addresses by it
+	 */
+	private static function newsRoutedBy($profile)
+	{
+		return "e107::getConfig()->set('url_config', array('news' => ".var_export($profile, true).") + (array) e107::getPref('url_config')); ";
 	}
 
 	/**
