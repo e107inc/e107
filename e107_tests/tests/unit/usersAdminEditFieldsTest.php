@@ -330,12 +330,9 @@ class usersAdminEditFieldsTest extends \Test\Unit
 	 */
 	private function attributesOf($page, $query, $attribute)
 	{
-		$dom = new DOMDocument();
-		@$dom->loadHTML($page);
-
 		$values = array();
 
-		foreach((new DOMXPath($dom))->query($query) as $element)
+		foreach(self::pageXPath($page)->query($query) as $element)
 		{
 			$values[] = $element->getAttribute($attribute);
 		}
