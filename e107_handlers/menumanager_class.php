@@ -520,16 +520,10 @@ class e_menuManager
 
 		e107::getDebug()->log("Scanning for new menus", E107_DBG_BASIC);
 
-		$menuList = array(); // existing menus in table.
-		if($result = $sql->createQueryBuilder()->select('menu_name')->from('menus')->fetchAll())
+		$stored = array();
+		foreach($sql->createQueryBuilder()->select('menu_name', 'menu_path')->from('menus')->fetchAll() as $row)
 		{
-			foreach($result as $mn)
-			{
-				if($mn['menu_name'])
-				{
-					$menuList[] = $mn['menu_name'];
-				}
-			}
+			$stored[$this->menuKey($row['menu_path'], $row['menu_name'])] = true;
 		}
 
 
@@ -538,7 +532,7 @@ class e_menuManager
 		$pageMenus = $sql->createQueryBuilder()->select('page_id', 'menu_name', 'menu_title')->from('page')->where('menu_name', '!=', '')->fetchAll();
 		foreach($pageMenus as $row)
 		{
-			if(!in_array($row['menu_name'], $menuList))
+			if(!isset($stored[$this->menuKey($row['page_id'], $row['menu_name'])]))
 			{
 				$insert = array(
 					'menu_id'       => 0,
@@ -561,35 +555,21 @@ class e_menuManager
 		}
 
 
-		$menustr = varset($menustr);
+		$found = array();
 		$message = varset($message);
 
 
 		foreach($fileList as $file)
 		{
 
-			list($parent_dir) = explode('/', str_replace(e_PLUGIN, "", $file['path']));
 			$file['path'] = str_replace(e_PLUGIN, "", $file['path']);
 			$file['fname'] = str_replace(".php", "", $file['fname']);
-			$valid_menu = false;
 
-			$existing_menu = in_array($file['fname'], $menuList); // $sql->count("menus", "(*)", "WHERE menu_name='{$file['fname']}'");
-			if(file_exists(e_PLUGIN . $parent_dir . '/plugin.xml') || file_exists(e_PLUGIN . $parent_dir . '/plugin.php'))
+			$key = $this->menuKey($file['path'], $file['fname']);
+			$existing_menu = isset($stored[$key]);
+			if($this->isMenuFolderInUse($file['path']))
 			{
-				if(e107::isInstalled($parent_dir))
-				{  // Its a 'new style' plugin with a plugin.php file, or an even newer one with plugin.xml file - only include if plugin installed
-					$valid_menu = true;        // Whether new or existing, include in list
-//						echo "Include {$parent_dir}:{$file['fname']}<br />";
-				}
-			}
-			else  // Just add the menu anyway
-			{
-				$valid_menu = true;
-//					echo "Default Include {$parent_dir}:{$file['fname']}<br />";
-			}
-			if($valid_menu)
-			{
-				$menustr .= "&" . str_replace(".php", "", $file['fname']);
+				$found[$key] = true;
 
 				if(!$existing_menu)  // New menu to add to list
 				{
@@ -642,20 +622,51 @@ class e_menuManager
 			}
 			$location_count--;
 		}
-		$menuQb = $sql->createQueryBuilder();
-		$rows = $menuQb->select('menu_id', 'menu_name', 'menu_location', 'menu_order')->from('menus')
-			->where($menuQb->expr()->not($menuQb->expr()->regexp('menu_path', '[0-9]+')))->fetchAll();
+		$rows = $sql->createQueryBuilder()->select('menu_id', 'menu_name', 'menu_path', 'menu_location')->from('menus')->fetchAll();
 		foreach($rows as $row)
 		{
-			$menu_name = $row['menu_name'];
-			if(stripos($menustr, $menu_name) === false)
+			if(is_numeric($row['menu_path']) || isset($found[$this->menuKey($row['menu_path'], $row['menu_name'])]) || ($row['menu_location'] > 0 && $this->hasMenuFile($row['menu_path'], $row['menu_name'])))
 			{
-				$sql2->createQueryBuilder()->delete('menus')->where('menu_name', $menu_name)->execute();
-				$message .= MENLAN_11 . " - " . $menu_name . "<br />";
+				continue;
 			}
+
+			$sql2->createQueryBuilder()->delete('menus')->where('menu_id', (int) $row['menu_id'])->execute();
+			$message .= MENLAN_11 . " - " . $row['menu_name'] . "<br />";
 		}
 
 		$this->menuAddMessage(vartrue($message), E_MESSAGE_DEBUG);
+	}
+
+	/**
+	 * @param string $path menu_path: a plugin folder with or without its trailing slash, or a page id
+	 * @param string $name menu_name
+	 * @return string one key per menu, compared without case as the menus table compares it
+	 */
+	private function menuKey($path, $name)
+	{
+		return strtolower(trim($path, '/') . '/' . $name);
+	}
+
+	/**
+	 * @param string $path menu_path of a plugin's menu, however deep in the plugin
+	 * @param string $name menu_name
+	 * @return bool whether the menu's own file is there, in a folder {@see e_menuManager::isMenuFolderInUse()} accepts
+	 */
+	private function hasMenuFile($path, $name)
+	{
+		return is_file(e_PLUGIN . trim($path, '/') . '/' . $name . '.php') && $this->isMenuFolderInUse($path);
+	}
+
+	/**
+	 * @param string $path menu_path of a plugin's menu
+	 * @return bool whether its top folder is an installed plugin, or no plugin at all
+	 */
+	private function isMenuFolderInUse($path)
+	{
+		list($folder) = explode('/', trim($path, '/'));
+		$isPlugin = file_exists(e_PLUGIN . $folder . '/plugin.xml') || file_exists(e_PLUGIN . $folder . '/plugin.php');
+
+		return !$isPlugin || e107::isInstalled($folder);
 	}
 
 	// ---------------------------------------------------------------------------
@@ -2263,12 +2274,12 @@ class e_mm_layout
 		foreach($rows as $row)
 		{
 
-			if(in_array($row['menu_name'], $done))
+			if($row['menu_name'] === '' || isset($done[$row['menu_path']][$row['menu_name']]))
 			{
 				continue;
 			}
 
-			$done[] = $row['menu_name'];
+			$done[$row['menu_path']][$row['menu_name']] = true;
 
 			if(is_numeric($row['menu_path']))
 			{
