@@ -11,6 +11,31 @@
 	class e_menuManagerTest extends \Codeception\Test\Unit
 	{
 		use \Test\BootedCli;
+		use \Test\HtmlAttributes;
+		use \Test\PageRows;
+
+		const PROBE = 'menuscanprobe_menu';
+
+		/** @var array[] the menus table as it stood before the test */
+		private $menus = array();
+
+		protected function _before()
+		{
+			$this->menus = e107::getDb()->retrieve('menus', '*', null, true) ?: array();
+		}
+
+		protected function _after()
+		{
+			$this->removePages();
+
+			$db = e107::getDb();
+			$db->delete('menus', 'menu_id > 0');
+
+			foreach($this->menus as $row)
+			{
+				$db->insert('menus', $row);
+			}
+		}
 
 		public function testChecklayoutPreviewsFeatureboxWithoutThePluginLanguageFile()
 		{
@@ -21,6 +46,169 @@
 			$this->assertSame(0, $exitCode, "Previewing a {FEATUREBOX} layout area must not fatal.\n" . $out);
 			$this->assertTrue(strpos($out, '[Feature Box]') !== false,
 				"The preview should fall back to the plugin's English name.\n" . $out);
+		}
+
+		public function testAMenuWhoseFileIsGoneIsRemovedWhenAnotherMenuFileNameContainsItsName()
+		{
+			$this->placeProbe('menuscan_a/');
+			$this->writeMenuFile('menuscan_b/c' . self::PROBE . '.php');
+
+			$this->scanMenus();
+
+			self::assertSame(array(), $this->pathsOf(self::PROBE), 'every row of a menu whose file is gone must be removed');
+			self::assertSame(array('menuscan_b/'), $this->pathsOf('c' . self::PROBE));
+		}
+
+		public function testAMenuFileNamedLikeAnotherFoldersMenuIsAddedAndOfferedBesideIt()
+		{
+			$this->writeMenuFile('menuscan_a/' . self::PROBE . '.php');
+			$this->writeMenuFile('menuscan_b/' . self::PROBE . '.php');
+			$this->placeProbe('menuscan_a/');
+
+			$this->scanMenus();
+
+			self::assertSame(array('menuscan_a/', 'menuscan_a/', 'menuscan_b/'), $this->pathsOf(self::PROBE));
+
+			$rows = e107::getDb()->retrieve('menus', 'menu_id, menu_path', "menu_name = '" . self::PROBE . "'", true, 'menu_id');
+			$offered = array();
+			foreach(array_intersect($this->offeredIds(), array_keys($rows)) as $id)
+			{
+				$offered[] = $rows[$id]['menu_path'];
+			}
+			sort($offered);
+
+			self::assertSame(array('menuscan_a/', 'menuscan_b/'), $offered, 'the Menu Manager must offer each folder\'s menu once');
+		}
+
+		public function testAMenuWhoseFileIsGoneIsRemovedFromAFolderWhoseNameHasADigit()
+		{
+			$this->store('menuscan9/', self::PROBE, 0);
+
+			$this->scanMenus();
+
+			self::assertSame(array(), $this->pathsOf(self::PROBE));
+		}
+
+		public function testAMenuStoredWithoutItsTrailingSlashOrInAnotherCaseIsKept()
+		{
+			$this->writeMenuFile('menuscan_a/' . self::PROBE . '.php');
+			$kept = array(
+				$this->store('menuscan_a', self::PROBE, 1),
+				$this->store('MenuScan_A/', 'MenuScanProbe_menu', 2),
+			);
+
+			$this->scanMenus();
+
+			$probes = array();
+			foreach(e107::getDb()->retrieve('menus', 'menu_id, menu_name', '1 ORDER BY menu_id ASC', true) ?: array() as $row)
+			{
+				if(strtolower($row['menu_name']) === self::PROBE)
+				{
+					$probes[] = (int) $row['menu_id'];
+				}
+			}
+
+			self::assertSame($kept, $probes, 'a placed menu whose file is there must keep its rows, and its file must not be added a second time');
+		}
+
+		public function testEachPageMenuIsAddedOnceAndKept()
+		{
+			$stored = $this->havePage('menuscanstored', array('menu_name' => 'menuscan-page'));
+			$this->store($stored, 'menuscan-page', 0);
+			$added = $this->havePage('menuscanadded', array('menu_name' => 'menuscan-page'));
+			$pages = array((string) $stored, (string) $added);
+			sort($pages);
+
+			$this->scanMenus();
+			$this->scanMenus();
+
+			self::assertSame($pages, $this->pathsOf('menuscan-page'), 'each page must have one menu row, however many pages share its menu name');
+		}
+
+		public function testAPageWithoutAMenuNameIsNotOffered()
+		{
+			$blank = array(
+				$this->store($this->havePage('menuscanblank1'), '', 0),
+				$this->store($this->havePage('menuscanblank2'), '', 0),
+			);
+
+			self::assertSame(array(), array_values(array_intersect($blank, $this->offeredIds())));
+		}
+
+		/**
+		 * @param string $path
+		 * @param string $name
+		 * @param int $location
+		 * @return int the new row's menu_id
+		 */
+		private function store($path, $name, $location)
+		{
+			$id = e107::getDb()->insert('menus', array(
+				'menu_name'     => $name,
+				'menu_location' => $location,
+				'menu_order'    => 0,
+				'menu_class'    => '0',
+				'menu_pages'    => '',
+				'menu_path'     => (string) $path,
+				'menu_layout'   => '',
+				'menu_parms'    => '',
+			));
+			self::assertNotEmpty($id, 'the menu row was not stored');
+
+			return (int) $id;
+		}
+
+		/**
+		 * Stores the probe menu as the scan lists it and as placed in the first area.
+		 *
+		 * @param string $path
+		 */
+		private function placeProbe($path)
+		{
+			$this->store($path, self::PROBE, 0);
+			$this->store($path, self::PROBE, 1);
+		}
+
+		/**
+		 * @param string $path relative to the plugins folder
+		 */
+		private function writeMenuFile($path)
+		{
+			$this->getModule('\Helper\Unit')->writeAppFile(e107::getFolder('plugins') . $path, "<?php\n");
+		}
+
+		private function scanMenus()
+		{
+			require_once(e_HANDLER . 'menumanager_class.php');
+			$reflection = new ReflectionClass('e_menuManager');
+			$reflection->newInstanceWithoutConstructor()->menuScanMenus();
+		}
+
+		/**
+		 * @return int[] the menu_id of every menu the Menu Manager's selector offers
+		 */
+		private function offeredIds()
+		{
+			require_once(e_HANDLER . 'menumanager_class.php');
+			$selector = e_mm_layout::menuSelector();
+
+			return array_map('intval', $this->attributesOf($selector['text'], '//input[@name="menuselect[]"]/@value'));
+		}
+
+		/**
+		 * @param string $name
+		 * @return string[] the menu_path of every row named $name, sorted
+		 */
+		private function pathsOf($name)
+		{
+			$paths = array();
+			foreach(e107::getDb()->retrieve('menus', 'menu_path', "menu_name = '" . $name . "'", true) ?: array() as $row)
+			{
+				$paths[] = $row['menu_path'];
+			}
+			sort($paths);
+
+			return $paths;
 		}
 
 		/**

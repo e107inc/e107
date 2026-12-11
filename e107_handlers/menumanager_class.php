@@ -509,15 +509,12 @@ class e_menuManager
 
 		e107::getDebug()->log("Scanning for new menus", E107_DBG_BASIC);
 
-		$menuList = array(); // existing menus in table.
-		if($result = $sql->retrieve('menus', 'menu_name', null, true))
+		$stored = array();
+		if($result = $sql->retrieve('menus', 'menu_name, menu_path', null, true))
 		{
-			foreach($result as $mn)
+			foreach($result as $row)
 			{
-				if($mn['menu_name'])
-				{
-					$menuList[] = $mn['menu_name'];
-				}
+				$stored[$this->menuKey($row['menu_path'], $row['menu_name'])] = true;
 			}
 		}
 
@@ -527,7 +524,7 @@ class e_menuManager
 		$pageMenus = $sql->retrieve('page', 'page_id, menu_name, menu_title', "menu_name !='' ", true);
 		foreach($pageMenus as $row)
 		{
-			if(!in_array($row['menu_name'], $menuList))
+			if(!isset($stored[$this->menuKey($row['page_id'], $row['menu_name'])]))
 			{
 				$insert = array(
 					'menu_id'       => 0,
@@ -550,7 +547,7 @@ class e_menuManager
 		}
 
 
-		$menustr = varset($menustr);
+		$found = array();
 		$message = varset($message);
 
 
@@ -562,7 +559,8 @@ class e_menuManager
 			$file['fname'] = str_replace(".php", "", $file['fname']);
 			$valid_menu = false;
 
-			$existing_menu = in_array($file['fname'], $menuList); // $sql->count("menus", "(*)", "WHERE menu_name='{$file['fname']}'");
+			$key = $this->menuKey($file['path'], $file['fname']);
+			$existing_menu = isset($stored[$key]);
 			if(file_exists(e_PLUGIN . $parent_dir . '/plugin.xml') || file_exists(e_PLUGIN . $parent_dir . '/plugin.php'))
 			{
 				if(e107::isInstalled($parent_dir))
@@ -578,7 +576,7 @@ class e_menuManager
 			}
 			if($valid_menu)
 			{
-				$menustr .= "&" . str_replace(".php", "", $file['fname']);
+				$found[$key] = true;
 
 				if(!$existing_menu)  // New menu to add to list
 				{
@@ -631,18 +629,31 @@ class e_menuManager
 			}
 			$location_count--;
 		}
-		$sql->select("menus", "*", "menu_path NOT REGEXP('[0-9]+') ");
-		while($row = $sql->fetch('num'))
+		if($rows = $sql->retrieve('menus', 'menu_id, menu_name, menu_path', null, true))
 		{
-			list($menu_id, $menu_name, $menu_location, $menu_order) = $row;
-			if(stripos($menustr, $menu_name) === false)
+			foreach($rows as $row)
 			{
-				$sql2->delete("menus", "menu_name='$menu_name'");
-				$message .= MENLAN_11 . " - " . $menu_name . "<br />";
+				if(is_numeric($row['menu_path']) || isset($found[$this->menuKey($row['menu_path'], $row['menu_name'])]))
+				{
+					continue;
+				}
+
+				$sql2->delete("menus", "menu_id=" . (int) $row['menu_id']);
+				$message .= MENLAN_11 . " - " . $row['menu_name'] . "<br />";
 			}
 		}
 
 		$this->menuAddMessage(vartrue($message), E_MESSAGE_DEBUG);
+	}
+
+	/**
+	 * @param string $path menu_path: a plugin folder with or without its trailing slash, or a page id
+	 * @param string $name menu_name
+	 * @return string one key per menu, compared without case as the menus table compares it
+	 */
+	private function menuKey($path, $name)
+	{
+		return strtolower(trim($path, '/') . '/' . $name);
 	}
 
 	// ---------------------------------------------------------------------------
@@ -2248,12 +2259,12 @@ class e_mm_layout
 		while($row = $sql->fetch())
 		{
 
-			if(in_array($row['menu_name'], $done))
+			if($row['menu_name'] === '' || isset($done[$row['menu_path']][$row['menu_name']]))
 			{
 				continue;
 			}
 
-			$done[] = $row['menu_name'];
+			$done[$row['menu_path']][$row['menu_name']] = true;
 
 			if(is_numeric($row['menu_path']))
 			{
