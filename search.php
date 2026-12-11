@@ -12,6 +12,7 @@ use e107\Http\Request;
 
 require_once('class2.php');
 e107::coreLan('search');
+e107::getLanguage()->bcDefs(array('PAGE_NAME' => 'LAN_SEARCH_PAGE_NAME'));
 
 
 if (!check_class($pref['search_restrict'])) 
