@@ -301,8 +301,7 @@ class pageClass
 		{
 			$layout 	= e107::getPref('listBooksTemplate','default');
 			$tml 		= e107::getCoreTemplate('chapter','', true, true); // always merge
-			$tmpl 		= varset($tml[$layout]);
-			$template 	= $tmpl['listBooks'];
+			$template 	= isset($tml[$layout]['listBooks']) ? $tml[$layout]['listBooks'] : $tml['default']['listBooks'];
 
 			$text = $tp->parseTemplate($template['start']);
 
