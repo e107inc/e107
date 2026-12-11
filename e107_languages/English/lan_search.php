@@ -7,7 +7,7 @@
 */
 
 return [
-    'PAGE_NAME' => "Search",
+    'LAN_SEARCH_PAGE_NAME' => "Search",
     'LAN_140' => "Members",
     'LAN_192' => "All categories",
     'LAN_193' => "Event Calendar",

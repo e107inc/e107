@@ -17,6 +17,7 @@ if (!getperms('X'))
 }
 e107::coreLan('search');// need LAN_SEARCH_98
 e107::coreLan('search', true);
+e107::getLanguage()->bcDefs(array('PAGE_NAME' => 'LAN_SEARCH_PAGE_NAME'));
 
 $e_sub_cat = 'search';
 require_once('auth.php');
