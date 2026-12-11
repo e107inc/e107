@@ -95,6 +95,7 @@ $template = array(
 );
 
 $signup_shortcodes = e107::getScBatch('signup');
+e107::getLanguage()->bcDefs(array('PAGE_NAME' => 'LAN_SIGNUP_PAGE_NAME'));
 $signup_shortcodes->wrapper('signup');
 $signup_shortcodes->template = $template;
 // $facebook_shortcodes = e107::getScBatch('facebook',TRUE);

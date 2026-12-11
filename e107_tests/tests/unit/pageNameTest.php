@@ -8,7 +8,7 @@
  */
 
 /**
- * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box, an email icon or a menu elsewhere on it loaded.
+ * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box, an email icon, a menu or a sent email loaded.
  *
  * @see https://github.com/e107inc/e107/issues/7284
  */
@@ -54,6 +54,26 @@ class pageNameTest extends \Codeception\Test\Unit
 	public function testTheBookListingIsNamedByItsCaptionWhenAListNewMenuFirstRuns()
 	{
 		self::assertSame(array('Articles'), $this->bookListingCrumbs("require_once(e_PLUGIN.'list_new/list_class.php'); (new listclass())->getDefaultPrefs(); "));
+	}
+
+	public function testTheBookListingIsNamedByItsCaptionAfterAnEmailTemplateLoads()
+	{
+		self::assertSame(array('Articles'), $this->bookListingCrumbs("e107::getCoreTemplate('email'); "));
+	}
+
+	public function testTheSignupPageIsStillNamedRegister()
+	{
+		$output = $this->renderWithBreadcrumb('signup.php', "e107::getConfig()->set('user_reg', 1); ", self::visitor() + array('e_QUERY' => ''));
+
+		self::assertSame(array('Register'), $this->crumbs($output));
+		self::assertSame('Register | '.SITENAME, $this->searchPageXPath($output)->query('//title')->item(0)->textContent);
+	}
+
+	public function testTheSignupActivationPageIsStillTitledRegister()
+	{
+		$output = $this->renderWithBreadcrumb('signup.php', "e107::getConfig()->set('user_reg', 1); ", self::visitor() + array('e_QUERY' => 'activate.1.x'));
+
+		self::assertSame('Register | '.SITENAME, $this->searchPageXPath($output)->query('//title')->item(0)->textContent);
 	}
 
 	public function testTheListNewPageIsStillNamedListNewItems()
@@ -148,12 +168,12 @@ class pageNameTest extends \Codeception\Test\Unit
 	 * @param string $script
 	 * @param string $seed
 	 * @param array $constants
-	 * @return string the page, then {@see pageNameTest::CRUMB} and what {---BREADCRUMB---} printed for it
+	 * @return string the page, then {@see pageNameTest::CRUMB} and what {---BREADCRUMB---} printed for it, even when the page exits
 	 */
 	private function renderWithBreadcrumb($script, $seed, array $constants)
 	{
-		$php = "chdir(".var_export(APP_PATH, true)."); ".$seed."require_once(".var_export(APP_PATH.'/'.$script, true)."); ";
-		$php .= "\$magic = e107::getRender()->getMagicShortcodes(); echo ".var_export(self::CRUMB, true).".\$magic['{---BREADCRUMB---}']; ";
+		$php = "register_shutdown_function(function() { \$magic = e107::getRender()->getMagicShortcodes(); echo ".var_export(self::CRUMB, true).".\$magic['{---BREADCRUMB---}']; }); ";
+		$php .= "chdir(".var_export(APP_PATH, true)."); ".$seed."require_once(".var_export(APP_PATH.'/'.$script, true)."); ";
 
 		return $this->outputOfBootedCli($php, self::buffered(), $constants);
 	}
