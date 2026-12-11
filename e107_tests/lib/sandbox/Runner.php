@@ -16,7 +16,7 @@ class Runner
 	/** The worktree, read-only: the bottom layer of every sandbox. */
 	const BASE = '/srv/base';
 
-	/** Where Apache serves sandbox sbN.web from (see docker/apache-vhost.conf). */
+	/** Where Apache serves sandbox sbN.web.test from (see docker/apache-vhost.conf). */
 	const SANDBOXES = '/srv/sb';
 
 	/** The web container's own name in the stack, at which Apache serves the worktree itself. */
@@ -109,7 +109,7 @@ class Runner
 	 */
 	public static function host($worker)
 	{
-		return self::sandboxName($worker).'.web';
+		return self::sandboxName($worker).'.web.test';
 	}
 
 	/**
