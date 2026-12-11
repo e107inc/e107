@@ -244,10 +244,10 @@ switch($p8act)
 	case 'reset':
 		// Flood protection counts hits per address and bans at fifty; every
 		// request in this container arrives from the same bridge address.
-		$sql->delete('online');
-		$sql->delete('banlist', 'banlist_bantype IN (2, -2)');
+		$failed = e107_test_delete('online');
+		$failed .= e107_test_delete('banlist', 'banlist_bantype IN (2, -2)');
 		header('Content-Type: text/plain');
-		echo "P8_OK reset\n";
+		echo $failed === '' ? "P8_OK reset\n" : "P8_FAIL reset\n".$failed;
 		break;
 
 	case 'constants':
@@ -271,7 +271,15 @@ switch($p8act)
 		// false for them. Hashed by the application, so login.php accepts it.
 		$name = 'p8member';
 		$pass = 'P8memberPass1';
-		$sql->delete('user', "user_loginname='".$name."'");
+		$failed = e107_test_delete('user', "user_loginname='".$name."'");
+
+		if($failed !== '')
+		{
+			header('Content-Type: text/plain');
+			echo "P8_FAIL member\n".$failed;
+			break;
+		}
+
 		$hash = e107::getUserSession()->HashPassword($pass, $name);
 		$id = $sql->insert('user', array(
 			'user_name'      => $name,
@@ -299,7 +307,15 @@ switch($p8act)
 		// survives into the row an administrator is later shown.
 		$agent = p8_arg('agent');
 		$loc = p8_arg('loc');
-		$sql->delete('online', "online_agent LIKE '%P8XSS%' OR online_location LIKE '%P8XSS%'");
+		$failed = e107_test_delete('online', "online_agent LIKE '%P8XSS%' OR online_location LIKE '%P8XSS%'");
+
+		if($failed !== '')
+		{
+			header('Content-Type: text/plain');
+			echo "P8_FAIL online\n".$failed;
+			break;
+		}
+
 		$ok = $sql->insert('online', array(
 			'online_timestamp' => time(),
 			'online_flag'      => 0,
@@ -318,11 +334,16 @@ switch($p8act)
 	case 'cleanup':
 		// The acceptance install is not rebuilt between Cests, so the member and
 		// the seeded rows would otherwise outlive the Cest that made them.
-		$sql->delete('user', "user_loginname='p8member'");
-		$sql->delete('online', "online_agent LIKE '%P8XSS%' OR online_location LIKE '%P8XSS%'");
-		$sql->delete('newsfeed', "newsfeed_url LIKE '%e107_tests_p8_newsfeed%'");
+		$failed = e107_test_delete('user', "user_loginname='p8member'");
+		$failed .= e107_test_delete('online', "online_agent LIKE '%P8XSS%' OR online_location LIKE '%P8XSS%'");
+
+		if($sql->isTable('newsfeed'))
+		{
+			$failed .= e107_test_delete('newsfeed', "newsfeed_url LIKE '%e107_tests_p8_newsfeed%'");
+		}
+
 		header('Content-Type: text/plain');
-		echo "P8_OK cleanup\n";
+		echo $failed === '' ? "P8_OK cleanup\n" : "P8_FAIL cleanup\n".$failed;
 		break;
 
 	case 'adminfeed':
@@ -352,7 +373,15 @@ switch($p8act)
 		// stored rather than re-fetching. What is stored must therefore be inert.
 		$stale = ($p8act === 'newsfeedstale');
 		$url = p8_base_url().'e107_tests_p8_newsfeed.xml';
-		$sql->delete('newsfeed', "newsfeed_url='".$url."'");
+		$failed = e107_test_delete('newsfeed', "newsfeed_url='".$url."'");
+
+		if($failed !== '')
+		{
+			header('Content-Type: text/plain');
+			echo "P8_FAIL newsfeed\n".$failed;
+			break;
+		}
+
 		$feedId = $sql->insert('newsfeed', array(
 			'newsfeed_name'        => 'P8 fixture feed',
 			'newsfeed_url'         => $url,
@@ -413,7 +442,8 @@ switch($p8act)
 		header('Content-Type: text/plain');
 		echo "P8_FAIL unknown action\n";
 }
-PHP;
+PHP
+			."\n".Probe::DELETE_FUNCTION;
 	}
 
 	/**

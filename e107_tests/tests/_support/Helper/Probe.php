@@ -9,6 +9,14 @@ class Probe extends AppFixture
 {
 	const OK = 'PROBE_OK';
 
+	/** PHP defining e107_test_delete($table, $where = ''), for a probe's source to append: deletes, and returns why the database refused, on a line of its own, or ''. */
+	const DELETE_FUNCTION = <<<'PHP'
+function e107_test_delete($table, $where = '')
+{
+	return e107::getDb()->delete($table, $where) === false ? 'could not delete from '.$table.': '.e107::getDb()->getLastErrorText()."\n" : '';
+}
+PHP;
+
 	/** @var string|null relative path of the probe the fetchers address */
 	private $file;
 
