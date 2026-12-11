@@ -34,12 +34,13 @@ class newspostAuthorTest extends \Codeception\Test\Unit
 	protected function _after()
 	{
 		e107::getDb()->delete('news', 'news_id = '.$this->newsId);
-		$this->dropMemberRows();
 
 		if($this->submittedId)
 		{
 			e107::getDb()->delete('submitnews', 'submitnews_id = '.$this->submittedId);
 		}
+
+		$this->dropMemberRows();
 	}
 
 	public function testTheListsAuthorColumnPrintsAStoredNameAsText()

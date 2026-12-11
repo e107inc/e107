@@ -12,6 +12,7 @@
  */
 class iconpickerShortcodeTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	/** @var int|null the icon a test stored */

@@ -11,6 +11,7 @@
 
 	class bb_imgTest extends \Codeception\Test\Unit
 	{
+		use \Test\PageXPath;
 
 		/** @var bb_img */
 		protected $bb;
@@ -212,10 +213,7 @@
 				}
 			}
 
-			$document = new DOMDocument();
-			$document->loadHTML('<div>'.$html.'</div>');
-
-			$this->assertSame(e_IMAGE_ABS.basename($folder)."/it's.png", $document->getElementsByTagName('img')->item(0)->getAttribute('src'));
+			$this->assertSame(e_IMAGE_ABS.basename($folder)."/it's.png", self::pageXPath('<div>'.$html.'</div>')->query('//img')->item(0)->getAttribute('src'));
 		}
 
 	}

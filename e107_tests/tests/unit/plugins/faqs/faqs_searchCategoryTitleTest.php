@@ -14,6 +14,7 @@
  */
 class faqs_searchCategoryTitleTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const POSTED = '<b title="x onmouseover=faqs_searchCategoryTitleTest() y">Probe</b>';

@@ -13,6 +13,7 @@
 class cronRunMessageTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const STORED = '<b title=&quot;a onmouseover=b c&quot;>t</b>';

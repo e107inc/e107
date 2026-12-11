@@ -14,6 +14,7 @@
  */
 class newsletterMailoutCaptionTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	/** @var bool */

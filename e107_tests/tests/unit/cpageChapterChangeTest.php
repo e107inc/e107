@@ -16,6 +16,7 @@ use Symfony\Component\DomCrawler\Crawler;
 class cpageChapterChangeTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 	use \Test\PageChapters;
 

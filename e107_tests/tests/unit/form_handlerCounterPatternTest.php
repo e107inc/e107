@@ -12,6 +12,7 @@
  */
 class form_handlerCounterPatternTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	/** @var e_form */

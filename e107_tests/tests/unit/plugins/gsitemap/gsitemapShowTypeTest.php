@@ -15,6 +15,7 @@
 class gsitemapShowTypeTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const NAME = 'gsitemapShowTypeTest';

@@ -14,6 +14,7 @@
  */
 class galleryPrettyPhotoHookTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	/** @var gallery_shortcodes */

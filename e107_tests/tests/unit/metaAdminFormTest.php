@@ -13,6 +13,7 @@
 class metaAdminFormTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const COPYRIGHT = 'He said "hi" & <b>left</b>';

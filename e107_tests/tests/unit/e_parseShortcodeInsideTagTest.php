@@ -12,6 +12,7 @@
  */
 class e_parseShortcodeInsideTagTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	protected function _before()

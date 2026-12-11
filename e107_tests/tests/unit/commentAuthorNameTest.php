@@ -13,6 +13,7 @@
 class commentAuthorNameTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const STORED = '<b title=&quot;x onmouseover=cmtauthor y&quot;>n</b>';

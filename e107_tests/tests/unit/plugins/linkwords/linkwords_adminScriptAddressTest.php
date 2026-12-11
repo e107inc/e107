@@ -13,6 +13,7 @@
 class linkwords_adminScriptAddressTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 
 	const WORD = 'linkwordsadminscriptaddresstest';

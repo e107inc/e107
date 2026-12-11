@@ -16,6 +16,7 @@ class chatbox_menuLayerHeightTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\CorePrefs;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 
 	const LAYER = "<div style='border : 0; padding : 4px; width : auto; height : %dpx; overflow : auto; '>";
@@ -33,15 +34,16 @@ class chatbox_menuLayerHeightTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		if($this->restorePrefs !== null)
-		{
-			call_user_func($this->restorePrefs);
-			$this->restorePrefs = null;
-		}
-
 		if($this->createdTable)
 		{
 			\Test\CoreTable::drop('chatbox');
+		}
+
+		if($this->restorePrefs !== null)
+		{
+			$restorePrefs = $this->restorePrefs;
+			$this->restorePrefs = null;
+			call_user_func($restorePrefs);
 		}
 	}
 

@@ -14,6 +14,7 @@
 class cpageScriptAddressTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 	use \Test\PageChapters;
 
@@ -44,13 +45,14 @@ class cpageScriptAddressTest extends \Codeception\Test\Unit
 	protected function _after()
 	{
 		e107::getDb()->delete('page', "page_title LIKE '".self::TITLE."%'");
-		$this->dropChapters();
 		e107::getDb()->delete('menus', "menu_name = '".self::TITLE."'");
 
 		foreach($this->addedColumns as $column)
 		{
 			e107::getDb()->gen('ALTER TABLE `#page` DROP `'.$column.'`');
 		}
+
+		$this->dropChapters();
 	}
 
 	public function testAButtonAddressThatRunsScriptIsRefusedOutsideThePostScriptClass()

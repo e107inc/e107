@@ -16,6 +16,7 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 	use \Test\ExecutionTime;
 	use \Test\MemberRows;
 	use \Test\PostClasses;
+	use \Test\PageXPath;
 
 	const MAILER = 'core/e107/singleton/e107Email';
 
@@ -39,8 +40,9 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 	protected function _after()
 	{
 		e107::setRegistry(self::MAILER, $this->mailer);
-		$this->dropMemberRows();
 		$this->dropPrivateMsgTable();
+
+		$this->dropMemberRows();
 	}
 
 	/**
@@ -271,11 +273,10 @@ class private_messageNotifyTest extends \Codeception\Test\Unit
 	 */
 	private function assertPrintsTheStoredNameAsText($html)
 	{
-		$mail = new DOMDocument();
-		$mail->loadHTML($html, LIBXML_NOERROR);
+		$mail = self::pageXPath($html);
 
-		self::assertSame(0, $mail->getElementsByTagName('name-x')->length);
-		self::assertStringContainsString(self::storedName(), $mail->textContent);
+		self::assertSame(0, $mail->query('//name-x')->length);
+		self::assertStringContainsString(self::storedName(), $mail->document->textContent);
 		self::assertStringContainsString(self::storedNameAsText(), $html);
 	}
 

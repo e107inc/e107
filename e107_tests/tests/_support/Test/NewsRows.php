@@ -50,17 +50,15 @@ trait NewsRows
 	}
 
 	/**
-	 * Deletes every item {@see NewsRows::haveNewsItem()} planted; call it from _after().
+	 * Deletes every item {@see NewsRows::haveNewsItem()} planted and fails the test if a delete fails; call it last in _after().
 	 *
 	 * @return void
 	 */
 	protected function removeNewsItems()
 	{
-		foreach($this->newsRows as $id)
-		{
-			\e107::getDb()->delete('news', 'news_id = ' . (int) $id);
-		}
-
+		$failed = PlantedRows::delete(\e107::getDb(), 'news', 'news_id', $this->newsRows);
 		$this->newsRows = array();
+
+		$this->assertSame('', $failed, 'The case left news items behind');
 	}
 }

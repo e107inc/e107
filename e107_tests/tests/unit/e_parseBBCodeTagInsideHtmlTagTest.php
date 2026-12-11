@@ -12,6 +12,7 @@
  */
 class e_parseBBCodeTagInsideHtmlTagTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 	use \Test\HideGlobals;
 	use \Test\ProcessorTime;

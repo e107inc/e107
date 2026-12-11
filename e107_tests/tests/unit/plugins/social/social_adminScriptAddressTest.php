@@ -13,6 +13,7 @@
 class social_adminScriptAddressTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ScriptClassPages;
 
 	const STORED = '@@social_adminScriptAddressTest@@';

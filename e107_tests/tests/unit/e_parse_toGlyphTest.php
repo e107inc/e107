@@ -12,6 +12,7 @@
  */
 class e_parse_toGlyphTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	/** @var e_parse */

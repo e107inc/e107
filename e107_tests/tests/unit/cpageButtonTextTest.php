@@ -12,6 +12,7 @@
  */
 class cpageButtonTextTest extends \Codeception\Test\Unit
 {
+	use \Test\PageXPath;
 	use \Test\HtmlAttributes;
 
 	const STORED = '<b title=&quot;x tabindex=1 autofocus onfocus=cpagebutton y&quot;>Go</b>';
@@ -57,15 +58,9 @@ class cpageButtonTextTest extends \Codeception\Test\Unit
 	 */
 	private function elementNames($html)
 	{
-		$dom = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$dom->loadHTML('<?xml encoding="utf-8"?><div>'.$html.'</div>');
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
 		$names = array();
 
-		foreach((new DOMXPath($dom))->query('//div/descendant::*') as $element)
+		foreach(self::pageXPath('<div>'.$html.'</div>')->query('//div/descendant::*') as $element)
 		{
 			$names[] = $element->nodeName;
 		}

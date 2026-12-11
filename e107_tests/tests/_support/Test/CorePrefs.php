@@ -59,9 +59,9 @@ trait CorePrefs
 	}
 
 	/**
-	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns in _after().
+	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns last in _after().
 	 *
-	 * @return callable puts the stored row back as it was found, clears the preference cache and reads the row back into the core preferences
+	 * @return callable puts the stored row back as it was found, clears the preference cache, reads the row back into the core preferences and fails the test if the database refused
 	 */
 	protected function keepStoredCorePrefs()
 	{
@@ -73,7 +73,7 @@ trait CorePrefs
 	 *
 	 * @param string $name the row's e107_name, e.g. 'plugin_pm'
 	 * @param \e_pref $config the preference object that caches the row
-	 * @return callable puts the row back as it was found, removes it when there was none, clears the preference cache and reads the row back into $config
+	 * @return callable puts the row back as it was found, removes it when there was none, clears the preference cache, reads the row back into $config and fails the test if the database refused; call it last
 	 */
 	protected function keepStoredPrefs($name, $config)
 	{
@@ -93,9 +93,11 @@ trait CorePrefs
 				$query = array('PREPARE' => 'UPDATE `'.MPREFIX.'core` SET `e107_value` = :value WHERE `e107_name` = :name', 'BIND' => $bind);
 			}
 
-			\e107::getDb()->db_Query($query, null, 'db_Update');
+			$db = \e107::getDb();
+			$failed = PlantedRows::refusal($db, $db->db_Query($query, null, 'db_Update'));
 			$config->clearPrefCache();
 			$config->reset()->load(null, true);
+			self::assertSame('', $failed, 'The case could not put its stored preferences back');
 		};
 	}
 

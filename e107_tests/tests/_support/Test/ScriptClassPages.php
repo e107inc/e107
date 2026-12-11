@@ -66,15 +66,9 @@ trait ScriptClassPages
 	 */
 	protected function inputValues($page)
 	{
-		$document = new \DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$document->loadHTML('<?xml encoding="utf-8"?>'.$page);
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
 		$values = array();
 
-		foreach($document->getElementsByTagName('input') as $input)
+		foreach(self::pageXPath($page)->query('//input') as $input)
 		{
 			$values[$input->getAttribute('name')] = $input->getAttribute('value');
 		}
