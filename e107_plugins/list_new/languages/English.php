@@ -25,7 +25,6 @@
 
 
 return [
-    'PAGE_NAME' => "List New Items",
     'LIST_MENU_1' => "recent additions",
     'LIST_MENU_2' => "by",
     'LIST_MENU_3' => "on",
