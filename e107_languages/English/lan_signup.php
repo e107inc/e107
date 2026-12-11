@@ -11,7 +11,7 @@
 */
 
 return [
-    'PAGE_NAME' => "Register",
+    'LAN_SIGNUP_PAGE_NAME' => "Register",
     'LAN_108' => "Registration complete",
     'LAN_185' => "You left required field(s) blank",
     'LAN_EMAIL_01' => "Dear",
