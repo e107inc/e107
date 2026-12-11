@@ -28,7 +28,8 @@ trait MemberRows
 	protected function haveMemberNamed($name, $loginName, $joined = null)
 	{
 		$sql = e107::getDb();
-		$sql->delete('user', "user_loginname = '".$sql->escape($loginName)."'");
+		$cleared = $sql->createQueryBuilder()->delete('user')->where('user_loginname', $loginName)->execute();
+		self::assertSame('', PlantedRows::refusal($sql, $cleared), 'the fixture could not clear an earlier '.$loginName);
 
 		$id = (int) $sql->insert('user', array(
 			'user_name'      => $name,
