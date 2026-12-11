@@ -93,8 +93,10 @@ services:
         # under a host it was not told about. The runner counts these, up to
         # the image's E107_SANDBOXES (Dockerfile), which also sizes the
         # certificate and the session directories.
-        aliases: [sb1.web, sb2.web, sb3.web, sb4.web, sb5.web, sb6.web, sb7.web, sb8.web,
-                  sb9.web, sb10.web, sb11.web, sb12.web, sb13.web, sb14.web, sb15.web, sb16.web,
+        aliases: [sb1.web.test, sb2.web.test, sb3.web.test, sb4.web.test,
+                  sb5.web.test, sb6.web.test, sb7.web.test, sb8.web.test,
+                  sb9.web.test, sb10.web.test, sb11.web.test, sb12.web.test,
+                  sb13.web.test, sb14.web.test, sb15.web.test, sb16.web.test,
                   sb1, sb2, sb3, sb4, sb5, sb6, sb7, sb8, sb9, sb10, sb11, sb12, sb13, sb14, sb15, sb16]
     environment:
       E107_DB_HOST: db

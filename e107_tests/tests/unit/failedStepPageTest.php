@@ -82,7 +82,7 @@ class failedStepPageTest extends \Codeception\Test\Unit
 		$this->reply('/probe.php?act=pref', 'PROBE_OK pref');
 		$this->step($test, false);
 
-		self::assertSame("<!-- http://sb1.web/forum_post.php?f=move -->\n<!-- cookies held: none -->\nthe move page", $this->listedPage($test, Events::TEST_FAIL));
+		self::assertSame("<!-- http://sb1.web.test/forum_post.php?f=move -->\n<!-- cookies held: none -->\nthe move page", $this->listedPage($test, Events::TEST_FAIL));
 	}
 
 	/**
@@ -133,10 +133,10 @@ class failedStepPageTest extends \Codeception\Test\Unit
 		$test = $this->begin($this->cest('aTest'));
 		$this->reply('/forum_post.php?f=move', 'the move page');
 		$this->step($test, false);
-		$this->request = new \Symfony\Component\BrowserKit\Request('http://sb1.web/forum_post.php?f=move&posted', 'POST');
+		$this->request = new \Symfony\Component\BrowserKit\Request('http://sb1.web.test/forum_post.php?f=move&posted', 'POST');
 		$this->step($test, true);
 
-		self::assertSame("<!-- http://sb1.web/forum_post.php?f=move -->\n<!-- cookies held: none -->\nthe move page", $this->listedPage($test, Events::TEST_FAIL));
+		self::assertSame("<!-- http://sb1.web.test/forum_post.php?f=move -->\n<!-- cookies held: none -->\nthe move page", $this->listedPage($test, Events::TEST_FAIL));
 	}
 
 	/**
@@ -146,10 +146,10 @@ class failedStepPageTest extends \Codeception\Test\Unit
 	{
 		$test = $this->begin($this->cest('aTest'));
 		$this->reply('/login.php', 'redirecting');
-		$this->request = new \Symfony\Component\BrowserKit\Request('http://sb1.web/index.php', 'GET');
+		$this->request = new \Symfony\Component\BrowserKit\Request('http://sb1.web.test/index.php', 'GET');
 		$this->step($test, true);
 
-		self::assertSame("<!-- http://sb1.web/login.php -->\n<!-- cookies held: none -->\nredirecting", $this->listedPage($test, Events::TEST_FAIL));
+		self::assertSame("<!-- http://sb1.web.test/login.php -->\n<!-- cookies held: none -->\nredirecting", $this->listedPage($test, Events::TEST_FAIL));
 	}
 
 	/**
@@ -158,12 +158,12 @@ class failedStepPageTest extends \Codeception\Test\Unit
 	public function testThePageIsListedWithEveryCookieTheBrowserHeldInTheOrderItSendsThem()
 	{
 		$test = $this->begin($this->cest('aTest'));
-		$this->jar->set(new \Symfony\Component\BrowserKit\Cookie('PHPSESSID', 'old', null, '/', 'sb1.web'));
-		$this->jar->set(new \Symfony\Component\BrowserKit\Cookie('PHPSESSID', 'new', '4102444800', '/e107/', 'sb1.web', true));
+		$this->jar->set(new \Symfony\Component\BrowserKit\Cookie('PHPSESSID', 'old', null, '/', 'sb1.web.test'));
+		$this->jar->set(new \Symfony\Component\BrowserKit\Cookie('PHPSESSID', 'new', '4102444800', '/e107/', 'sb1.web.test', true));
 		$this->reply('/e107/', 'the home page');
 		$this->step($test, true);
 
-		self::assertSame("<!-- http://sb1.web/e107/ -->\n<!-- cookies held: PHPSESSID=old (domain sb1.web, path /, expires with the session); PHPSESSID=new (domain sb1.web, path /e107/, expires 4102444800, https only) -->\nthe home page", $this->listedPage($test, Events::TEST_FAIL));
+		self::assertSame("<!-- http://sb1.web.test/e107/ -->\n<!-- cookies held: PHPSESSID=old (domain sb1.web.test, path /, expires with the session); PHPSESSID=new (domain sb1.web.test, path /e107/, expires 4102444800, https only) -->\nthe home page", $this->listedPage($test, Events::TEST_FAIL));
 	}
 
 	/**
@@ -172,11 +172,11 @@ class failedStepPageTest extends \Codeception\Test\Unit
 	public function testNoAddressOrCookieEndsTheCommentItIsListedIn()
 	{
 		$test = $this->begin($this->cest('aTest'));
-		$this->jar->set(new \Symfony\Component\BrowserKit\Cookie('note', 'a--><b>x</b>', null, '/', 'sb1.web'));
+		$this->jar->set(new \Symfony\Component\BrowserKit\Cookie('note', 'a--><b>x</b>', null, '/', 'sb1.web.test'));
 		$this->reply('/a-->b', 'the page');
 		$this->step($test, true);
 
-		self::assertSame("<!-- http://sb1.web/a- ->b -->\n<!-- cookies held: note=a- -><b>x</b> (domain sb1.web, path /, expires with the session) -->\nthe page", $this->listedPage($test, Events::TEST_FAIL));
+		self::assertSame("<!-- http://sb1.web.test/a- ->b -->\n<!-- cookies held: note=a- -><b>x</b> (domain sb1.web.test, path /, expires with the session) -->\nthe page", $this->listedPage($test, Events::TEST_FAIL));
 	}
 
 	/**
@@ -232,7 +232,7 @@ class failedStepPageTest extends \Codeception\Test\Unit
 	 */
 	private function reply($path, $body)
 	{
-		$this->request = new \Symfony\Component\BrowserKit\Request('http://sb1.web'.$path, 'GET');
+		$this->request = new \Symfony\Component\BrowserKit\Request('http://sb1.web.test'.$path, 'GET');
 		$this->response = new \Symfony\Component\BrowserKit\Response($body);
 		$this->crawler = new \Symfony\Component\DomCrawler\Crawler(null, $this->request->getUri());
 	}

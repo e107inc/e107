@@ -113,6 +113,11 @@ while ($sandboxes < (int) getenv('E107_SANDBOXES') && gethostbyname(Runner::host
 {
 	$sandboxes++;
 }
+if ($sandboxes === 0)
+{
+	fwrite(STDERR, "error: this env's stack names none of the sandboxes this tree runs in (".Runner::host(1)." and on); bring the env up again with `e107-tests up`\n");
+	exit(2);
+}
 $suite = new Suite($name, $root, \Codeception\Configuration::suiteSettings($name, \Codeception\Configuration::config()));
 $together = null;
 if (!$suite->isolatesFiles())
@@ -134,7 +139,7 @@ if ($together !== null && $jobs !== 1)
 }
 if ($jobs < 1 || $jobs > $sandboxes)
 {
-	fwrite(STDERR, "error: --jobs takes 1 to $sandboxes, the number of sandboxes this stack names (sbN.web)\n");
+	fwrite(STDERR, "error: --jobs takes 1 to $sandboxes, the number of sandboxes this stack names (sbN.web.test)\n");
 	exit(2);
 }
 
