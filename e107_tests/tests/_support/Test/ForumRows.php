@@ -183,7 +183,7 @@ trait ForumRows
 			$this->forumRowsInstalledPlugin = false;
 		}
 
-		self::assertSame('', implode("\n", array_unique(array_filter($failed))), 'The case left forum rows behind');
+		self::assertSame('', PlantedRows::joined($failed), 'The case left forum rows behind');
 	}
 
 	/**
