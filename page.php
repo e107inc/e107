@@ -301,8 +301,7 @@ class pageClass
 		{
 			$layout 	= e107::getPref('listBooksTemplate','default');
 			$tml 		= e107::getCoreTemplate('chapter','', true, true); // always merge
-			$tmpl 		= varset($tml[$layout]);
-			$template 	= $tmpl['listBooks'];
+			$template 	= isset($tml[$layout]['listBooks']) ? $tml[$layout]['listBooks'] : $tml['default']['listBooks'];
 
 			$text = $tp->parseTemplate($template['start']);
 
@@ -404,8 +403,7 @@ class pageClass
 
 		$tml = e107::getCoreTemplate('chapter','', true, true); // always merge	
 		
-		$error = array('listChapters' => array('start'=>"Chapter template not found: ".$layout));
-		$tmpl = varset($tml[$layout],$error );
+		$tmpl = varset($tml[$layout], $tml['default']);
 		
 		$template = $tmpl['listChapters'];
 		
