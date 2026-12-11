@@ -87,6 +87,20 @@ class pageNameTest extends \Test\Unit
 		self::assertStringStartsWith('List New Items - ', self::pageXPath($page)->query('//title')->item(0)->textContent, $page);
 	}
 
+	public function testThePrintPageIsStillTitledPrinterFriendly()
+	{
+		$output = $this->renderWithBreadcrumb('print.php', $this->printablePlugin(), array('e_QUERY' => 'plugin:_blank'));
+
+		self::assertSame('Printer Friendly | '.SITENAME, self::pageXPath($output)->query('//title')->item(0)->textContent);
+	}
+
+	public function testThePrintPageKeepsTheNameALanguagePackGaveIt()
+	{
+		$output = $this->renderWithBreadcrumb('print.php', $this->printablePlugin(), array('e_QUERY' => 'plugin:_blank', 'PAGE_NAME' => 'Druckerfreundlich'));
+
+		self::assertSame('Druckerfreundlich | '.SITENAME, self::pageXPath($output)->query('//title')->item(0)->textContent);
+	}
+
 	public function testTheEmailPageIsStillNamedEmail()
 	{
 		$output = $this->renderWithBreadcrumb('email.php', "e107::coreLan('email'); ", array('e_QUERY' => 'news.1'));
@@ -125,6 +139,11 @@ class pageNameTest extends \Test\Unit
 	private function installedListNew()
 	{
 		return "e107::getConfig()->setPref('plug_installed/list_new', '1.0.3'); ";
+	}
+
+	private function printablePlugin()
+	{
+		return "e107::getConfig()->setPref('e_print_list/_blank', '_blank'); ";
 	}
 
 	private function searchBox()
