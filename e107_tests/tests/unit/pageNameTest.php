@@ -8,7 +8,7 @@
  */
 
 /**
- * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box elsewhere on it loaded.
+ * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box or an email icon elsewhere on it loaded.
  *
  * @see https://github.com/e107inc/e107/issues/7284
  */
@@ -24,6 +24,11 @@ class pageNameTest extends \Codeception\Test\Unit
 		self::assertSame(array('Articles'), $this->bookListingCrumbs($this->searchBox()));
 	}
 
+	public function testTheBookListingIsNamedByItsCaptionBesideAnEmailIcon()
+	{
+		self::assertSame(array('Articles'), $this->bookListingCrumbs("require_once(e_HANDLER.'emailprint_class.php'); "));
+	}
+
 	public function testThePrintPageIsStillTitledPrinterFriendly()
 	{
 		$output = $this->renderWithBreadcrumb('print.php', $this->printablePlugin(), array('e_QUERY' => 'plugin:_blank'));
@@ -36,6 +41,14 @@ class pageNameTest extends \Codeception\Test\Unit
 		$output = $this->renderWithBreadcrumb('print.php', $this->printablePlugin(), array('e_QUERY' => 'plugin:_blank', 'PAGE_NAME' => 'Druckerfreundlich'));
 
 		self::assertSame('Druckerfreundlich | '.SITENAME, $this->searchPageXPath($output)->query('//title')->item(0)->textContent);
+	}
+
+	public function testTheEmailPageIsStillNamedEmail()
+	{
+		$output = $this->renderWithBreadcrumb('email.php', "e107::coreLan('email'); ", array('e_QUERY' => 'news.1'));
+
+		self::assertSame(array('Email'), $this->crumbs($output));
+		self::assertSame('Email | '.SITENAME, $this->searchPageXPath($output)->query('//title')->item(0)->textContent);
 	}
 
 	public function testTheSearchPageIsStillNamedSearch()
