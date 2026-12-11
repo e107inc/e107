@@ -39,6 +39,7 @@ class EmailRefererCest
 	{
 		$I->deleteHeader('Referer');
 		$I->amOnProbe('p8=cleanup');
+		$I->see('P8_OK cleanup');
 	}
 
 	public function theRefererIsEncodedForItsAttribute(AcceptanceTester $I)

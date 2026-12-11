@@ -15,6 +15,14 @@ class plantedRowsTest extends \Codeception\Test\Unit
 		self::assertSame(0, (int) $db->select('generic', 'gen_id', 'gen_id = '.(int) $id));
 	}
 
+	public function testADeleteThatMatchedNothingIsNotARefusal()
+	{
+		$db = e107::getDb();
+
+		self::assertNotSame('', \Test\PlantedRows::delete($db, 'e107tests_planted_rows_missing', 'id', array(1)), 'could not leave a refusal behind for this test to ignore');
+		self::assertSame('', \Test\PlantedRows::refusal($db, 0));
+	}
+
 	public function testItReportsWhyTheDatabaseRefusedTheDelete()
 	{
 		self::assertStringContainsString('e107tests_planted_rows_missing', \Test\PlantedRows::delete(e107::getDb(), 'e107tests_planted_rows_missing', 'id', array(1)));
