@@ -8,16 +8,33 @@
  */
 
 /**
- * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box or an email icon elsewhere on it loaded.
+ * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box, an email icon or a menu elsewhere on it loaded.
  *
  * @see https://github.com/e107inc/e107/issues/7284
  */
 class pageNameTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\CorePrefs;
 	use \Helper\SearchPage;
 
 	const CRUMB = 'E107-BREADCRUMB:';
+
+	private $restoreListNewPrefs;
+
+	protected function _before()
+	{
+		parent::_before();
+
+		$this->restoreListNewPrefs = $this->keepStoredPrefs('plugin_list_new', e107::getPlugConfig('list_new'));
+	}
+
+	protected function _after()
+	{
+		call_user_func($this->restoreListNewPrefs);
+
+		parent::_after();
+	}
 
 	public function testTheBookListingIsNamedByItsCaptionBesideASearchBox()
 	{
@@ -27,6 +44,31 @@ class pageNameTest extends \Codeception\Test\Unit
 	public function testTheBookListingIsNamedByItsCaptionBesideAnEmailIcon()
 	{
 		self::assertSame(array('Articles'), $this->bookListingCrumbs("require_once(e_HANDLER.'emailprint_class.php'); "));
+	}
+
+	public function testTheBookListingIsNamedByItsCaptionBesideAListNewMenu()
+	{
+		self::assertSame(array('Articles'), $this->bookListingCrumbs("require_once(e_PLUGIN.'list_new/list_class.php'); new listclass(); "));
+	}
+
+	public function testTheBookListingIsNamedByItsCaptionWhenAListNewMenuFirstRuns()
+	{
+		self::assertSame(array('Articles'), $this->bookListingCrumbs("require_once(e_PLUGIN.'list_new/list_class.php'); (new listclass())->getDefaultPrefs(); "));
+	}
+
+	public function testTheListNewPageIsStillNamedListNewItems()
+	{
+		$output = $this->renderWithBreadcrumb('e107_plugins/list_new/list.php', $this->installedListNew(), array('e_QUERY' => ''));
+
+		self::assertSame(array('List New Items'), $this->crumbs($output));
+		self::assertSame('List New Items | '.SITENAME, $this->searchPageXPath($output)->query('//title')->item(0)->textContent);
+	}
+
+	public function testTheListNewAdminPageIsStillTitledListNewItems()
+	{
+		$page = $this->openAdminPage('e107_plugins/list_new/admin_list_config.php', '', '0', $this->installedListNew());
+
+		self::assertStringStartsWith('List New Items - ', $this->searchPageXPath($page)->query('//title')->item(0)->textContent, $page);
 	}
 
 	public function testThePrintPageIsStillTitledPrinterFriendly()
@@ -73,6 +115,14 @@ class pageNameTest extends \Codeception\Test\Unit
 		$page = $this->openAdminPage('e107_admin/search.php', '', 'X');
 
 		self::assertStringStartsWith('Search - ', $this->searchPageXPath($page)->query('//title')->item(0)->textContent, $page);
+	}
+
+	/**
+	 * @return string PHP that marks list_new installed only after boot, so boot hasn't loaded its global language file, as on a site whose lan_global_list has drifted
+	 */
+	private function installedListNew()
+	{
+		return "e107::getConfig()->setPref('plug_installed/list_new', '1.0.3'); ";
 	}
 
 	private function printablePlugin()

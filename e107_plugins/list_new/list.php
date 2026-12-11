@@ -40,6 +40,9 @@ if (!is_object($rc))
     $rc = new listclass;
 }
 
+e107::plugLan('list_new', 'global');
+e107::getLanguage()->bcDefs(array('PAGE_NAME' => 'LAN_PLUGIN_LIST_NEW_NAME'));
+
 unset($text);
 
 require_once(HEADERF);
