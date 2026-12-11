@@ -8,7 +8,7 @@
  */
 
 /**
- * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box elsewhere on it loaded.
+ * A page that sets no breadcrumb of its own is named by its own caption, whatever a search box or an email icon elsewhere on it loaded.
  *
  * @see https://github.com/e107inc/e107/issues/7284
  */
@@ -18,9 +18,20 @@ class pageNameTest extends \Test\Unit
 
 	public function testTheBookListingIsNamedByItsCaptionBesideASearchBox()
 	{
-		$output = $this->renderWithBreadcrumb('page.php', $this->searchBox()."e107::getConfig()->set('listBooks', 1)->set('listPages', 1); ", array('e_QUERY' => ''));
+		self::assertSame(array('Articles'), $this->bookListingCrumbs($this->searchBox()));
+	}
 
-		self::assertSame(array('Articles'), self::crumbs($output));
+	public function testTheBookListingIsNamedByItsCaptionBesideAnEmailIcon()
+	{
+		self::assertSame(array('Articles'), $this->bookListingCrumbs("require_once(e_HANDLER.'emailprint_class.php'); "));
+	}
+
+	public function testTheEmailPageIsStillNamedEmail()
+	{
+		$output = $this->renderWithBreadcrumb('email.php', "e107::coreLan('email'); ", array('e_QUERY' => 'news.1'));
+
+		self::assertSame(array('Email'), self::crumbs($output));
+		self::assertSame('Email | '.SITENAME, self::pageXPath($output)->query('//title')->item(0)->textContent);
 	}
 
 	public function testTheSearchPageIsStillNamedSearch()
@@ -50,6 +61,15 @@ class pageNameTest extends \Test\Unit
 	private function searchBox()
 	{
 		return "e107::getParser()->parseTemplate('{SEARCH}', true); ";
+	}
+
+	/**
+	 * @param string $seed PHP that loads what a box elsewhere on the page would, before page.php lists the books
+	 * @return string[]
+	 */
+	private function bookListingCrumbs($seed)
+	{
+		return self::crumbs($this->renderWithBreadcrumb('page.php', $seed."e107::getConfig()->set('listBooks', 1)->set('listPages', 1); ", array('e_QUERY' => '')));
 	}
 
 	/**
