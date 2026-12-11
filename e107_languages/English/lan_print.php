@@ -9,7 +9,7 @@
  * English language file - Printer Friendly Page
  *
 */
-if (!defined("PAGE_NAME")) { define("PAGE_NAME", "Printer Friendly"); }
+define("LAN_PRINT_PAGE_NAME", "Printer Friendly");
 //define("LAN_PRINT_86", "Category:");//LAN_CATEGORY // NOT USED
 //efine("LAN_PRINT_87", "by ");//NOT USED
 //define("LAN_PRINT_94", "Posted by");//LAN_POSTED_BY//NOT USED

@@ -24,6 +24,20 @@ class pageNameTest extends \Codeception\Test\Unit
 		self::assertSame(array('Articles'), $this->bookListingCrumbs($this->searchBox()));
 	}
 
+	public function testThePrintPageIsStillTitledPrinterFriendly()
+	{
+		$output = $this->renderWithBreadcrumb('print.php', $this->printablePlugin(), array('e_QUERY' => 'plugin:_blank'));
+
+		self::assertSame('Printer Friendly | '.SITENAME, $this->searchPageXPath($output)->query('//title')->item(0)->textContent);
+	}
+
+	public function testThePrintPageKeepsTheNameALanguagePackGaveIt()
+	{
+		$output = $this->renderWithBreadcrumb('print.php', $this->printablePlugin(), array('e_QUERY' => 'plugin:_blank', 'PAGE_NAME' => 'Druckerfreundlich'));
+
+		self::assertSame('Druckerfreundlich | '.SITENAME, $this->searchPageXPath($output)->query('//title')->item(0)->textContent);
+	}
+
 	public function testTheSearchPageIsStillNamedSearch()
 	{
 		$output = $this->renderWithBreadcrumb('search.php', $this->searchBox(), array());
@@ -46,6 +60,11 @@ class pageNameTest extends \Codeception\Test\Unit
 		$page = $this->openAdminPage('e107_admin/search.php', '', 'X');
 
 		self::assertStringStartsWith('Search - ', $this->searchPageXPath($page)->query('//title')->item(0)->textContent, $page);
+	}
+
+	private function printablePlugin()
+	{
+		return "e107::getConfig()->setPref('e_print_list/_blank', '_blank'); ";
 	}
 
 	private function searchBox()
