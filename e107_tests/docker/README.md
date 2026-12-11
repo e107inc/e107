@@ -171,7 +171,7 @@ PHPUnit 5.7), and `check-platform-reqs` is checked on the real interpreter.
 - The web container also has PHP CLI, Composer, and git, so `e107-tests run`
   invokes Codeception inside the container against the same filesystem
   Apache is serving.
-- The acceptance suite browses its sandbox at `http://sbN.web/` from inside
+- The acceptance suite browses its sandbox at `http://sbN.web.test/` from inside
   the web container: an overlay of the same filesystem (see below).
 - `up` builds the web image only if it is missing and reuses it otherwise, so a
   previously built or CI-cached image is picked up without a rebuild. Its tag
@@ -310,11 +310,11 @@ e107-tests gc --worktrees-gone
 
 `e107-tests run <suite> [--jobs N]` runs the suite inside the web container
 through `lib/sandbox/run.php`, on N workers at once. N defaults to the
-container's CPU count, at most the 16 sandboxes the stack names (`sb1.web` to
-`sb16.web`). Each test file (for the unit suite, each batch of files) gets:
+container's CPU count, at most the 16 sandboxes the stack names (`sb1.web.test` to
+`sb16.web.test`). Each test file (for the unit suite, each batch of files) gets:
 
 - a **sandbox**: a kernel overlay of the worktree with an empty tmpfs upper
-  layer, mounted where Apache serves `sbN.web` (`docker/apache-vhost.conf`).
+  layer, mounted where Apache serves `sbN.web.test` (`docker/apache-vhost.conf`).
   The acceptance suite points at that URL and writes its fixtures into the
   overlay; the unit suite runs in a mount namespace with the overlay at
   `/var/www/html`, so paths are the worktree's own. The tests never write to
@@ -380,7 +380,7 @@ worktree's own site. Rules in the web container (nftables) send every name
 lookup, and every connection and datagram that would leave the stack, to a
 recorder there (`lib/sandbox/Boundary.php`). The recorder answers a lookup over
 UDP, as every client in the stack makes them, of one of the stack's own names
-(the database's, `web`, and each sandbox's `sbN` and `sbN.web`) with the
+(the database's, `web`, and each sandbox's `sbN` and `sbN.web.test`) with the
 addresses that name had when the run started, and a lookup of no name at all,
 the root, with none. Anything else it refuses the quickest way its protocol
 allows (an HTTP 503, a TLS `handshake_failure` alert, an SMTP 554 greeting, a
@@ -390,7 +390,7 @@ during a run, declared or not, whichever way the host's Docker or podman
 forwards lookups. The web container has no search domain, so a lookup asks for
 the name e107 gave and no other. What stays inside: loopback, and the networks
 the container reaches directly (the stack's own, which holds the database and
-every `sbN.web`). The rules go up when the run starts and down when it ends,
+every `sbN.web.test`). The rules go up when the run starts and down when it ends,
 however it ends, so `up`, composer and `graft` reach the Internet as before.
 They need `CAP_NET_ADMIN` in the web container, which `up` gives it, and an env
 from before them needs `up` again.
