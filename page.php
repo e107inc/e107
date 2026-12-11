@@ -388,8 +388,7 @@ class pageClass
 
 		$tml = e107::getCoreTemplate('chapter','', true, true); // always merge	
 		
-		$error = array('listChapters' => array('start'=>"Chapter template not found: ".$layout));
-		$tmpl = varset($tml[$layout],$error );
+		$tmpl = varset($tml[$layout], $tml['default']);
 		
 		$template = $tmpl['listChapters'];
 		
