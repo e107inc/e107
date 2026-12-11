@@ -5622,13 +5622,12 @@ class e107
 		$this->unencodedServerPath = $this->server_path;
 		$webFolders = rtrim($this->server_path, '/');
 		$installFolder = rtrim($this->fix_windows_paths(dirname($target_path)), '/');
-		if((string) substr($installFolder, -strlen($webFolders)) !== $webFolders)
+		$inItsOwnFolder = ((string) substr($installFolder, -strlen($webFolders)) === $webFolders);
+		$bytesToEncode = $inItsOwnFolder ? '#[\x00-\x20"\#<>?^`{}\x7F-\xFF]#' : '#[^A-Za-z0-9._~/%-]#';
+		$this->server_path = preg_replace_callback($bytesToEncode, function ($character)
 		{
-			$this->server_path = preg_replace_callback('#[^A-Za-z0-9._~/%-]#', function ($character)
-			{
-				return rawurlencode($character[0]);
-			}, $this->server_path);
-		}
+			return rawurlencode($character[0]);
+		}, $this->server_path);
 
 //var_dump($this->server_path);
 //exit;
