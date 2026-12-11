@@ -39,12 +39,13 @@ class cpageFailedSaveTest extends \Test\Unit
 	{
 		$db = e107::getDb();
 		$db->createQueryBuilder()->delete('page')->whereLike('page_title', self::TITLE.'%')->execute();
-		$this->dropChapters();
 		$db->createQueryBuilder()->delete('menus')->where('menu_name', self::TITLE)->execute();
 
 		$this->dropCoreColumns();
 
 		\Test\CoreTable::drop('admin_history');
+
+		$this->dropChapters();
 	}
 
 	public function testAnUntouchedCustomFieldSurvivesARefusedSave()

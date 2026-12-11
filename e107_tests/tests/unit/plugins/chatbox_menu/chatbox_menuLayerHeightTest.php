@@ -31,15 +31,16 @@ class chatbox_menuLayerHeightTest extends \Test\Unit
 
 	protected function _after()
 	{
-		if($this->restorePrefs !== null)
-		{
-			call_user_func($this->restorePrefs);
-			$this->restorePrefs = null;
-		}
-
 		if($this->createdTable)
 		{
 			\Test\CoreTable::drop('chatbox');
+		}
+
+		if($this->restorePrefs !== null)
+		{
+			$restorePrefs = $this->restorePrefs;
+			$this->restorePrefs = null;
+			call_user_func($restorePrefs);
 		}
 	}
 

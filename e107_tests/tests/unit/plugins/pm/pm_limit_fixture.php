@@ -27,12 +27,21 @@ abstract class pm_limit_fixture extends pm_fixture
 
 	protected function _after()
 	{
-		foreach($this->restore as $restore)
-		{
-			$restore();
-		}
-
 		parent::_after();
+
+		if($this->restore)
+		{
+			list($restoreCorePrefs, $restorePmPrefs) = $this->restore;
+
+			try
+			{
+				$restoreCorePrefs();
+			}
+			finally
+			{
+				$restorePmPrefs();
+			}
+		}
 	}
 
 	/**

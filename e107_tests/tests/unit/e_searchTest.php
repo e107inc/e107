@@ -500,13 +500,8 @@
 		 */
 		private static function removeNewsItem()
 		{
-			$php = "\$gone = e107::getDb()->createQueryBuilder()->delete('news')"
-				. "->where('news_title', '" . self::NEWS_TITLE . "')->execute() !== false; ";
-			$php .= "\$gone = e107::getDb()->createQueryBuilder()->delete('news_category')"
-				. "->where('category_name', '" . self::CATEGORY_NAME . "')->execute() !== false && \$gone; ";
-			$php .= "if(!\$gone) { echo 'The seeded news item outlived the case that put it there.'; exit(1); } ";
-
-			return $php;
+			return \Test\NewsSeed::removal(self::NEWS_TITLE, array("e107::getDb()->createQueryBuilder()->delete('news_category')"
+				. "->where('category_name', '" . self::CATEGORY_NAME . "')->execute()"));
 		}
 
 		/**

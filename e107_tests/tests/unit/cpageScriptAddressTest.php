@@ -36,12 +36,13 @@ class cpageScriptAddressTest extends \Test\Unit
 	protected function _after()
 	{
 		$db = e107::getDb();
-		$this->removePages();
 		$db->createQueryBuilder()->delete('page')->whereLike('page_title', self::TITLE.'%')->execute();
-		$this->dropChapters();
 		$db->createQueryBuilder()->delete('menus')->where('menu_name', self::TITLE)->execute();
 
 		$this->dropCoreColumns();
+
+		$this->removePages();
+		$this->dropChapters();
 	}
 
 	public function testAButtonAddressThatRunsScriptIsRefusedOutsideThePostScriptClass()

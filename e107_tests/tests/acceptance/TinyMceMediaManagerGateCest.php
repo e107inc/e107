@@ -33,6 +33,7 @@ class TinyMceMediaManagerGateCest
 	{
 		$I->startFollowingRedirects();
 		$I->amOnProbe('p8=cleanup');
+		$I->see('P8_OK cleanup');
 	}
 
 	public function aVisitorIsNotToldWhereTheAdminDirectoryIs(AcceptanceTester $I)
