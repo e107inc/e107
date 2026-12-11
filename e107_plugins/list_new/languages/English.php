@@ -22,7 +22,6 @@
  *	@subpackage list_new
  */
 
-if (!defined("PAGE_NAME")) { define("PAGE_NAME", "List New Items"); }
 
 define("LIST_MENU_1", "recent additions");
 define("LIST_MENU_2", "by");
