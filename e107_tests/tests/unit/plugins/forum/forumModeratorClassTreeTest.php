@@ -48,11 +48,16 @@ class forumModeratorClassTreeTest extends \Test\Unit
 		$failed = \Test\PlantedRows::delete(e107::getDb(), 'user', 'user_id', $this->users);
 		$this->users = array();
 
+		$classesFailed = '';
+
 		if($this->classRows)
 		{
-			$qb = e107::getDb()->createQueryBuilder();
-			$qb->delete('userclass_classes')->where($qb->expr()->gte('userclass_id', 0))->execute();
-			e107::getDb()->createQueryBuilder()->insert('userclass_classes')->values($this->classRows)->execute();
+			$db = e107::getDb();
+			$qb = $db->createQueryBuilder();
+			$classesFailed = \Test\PlantedRows::joined(array(
+				\Test\PlantedRows::refusal($db, $qb->delete('userclass_classes')->where($qb->expr()->gte('userclass_id', 0))->execute()),
+				\Test\PlantedRows::refusal($db, $db->createQueryBuilder()->insert('userclass_classes')->values($this->classRows)->execute()),
+			));
 		}
 
 		e107::getCache()->clear_sys(UC_CACHE_TAG);
@@ -64,6 +69,7 @@ class forumModeratorClassTreeTest extends \Test\Unit
 
 		$this->dropForumRows();
 		$this->assertSame('', $failed, 'The case left users behind');
+		$this->assertSame('', $classesFailed, 'The case could not put the user classes back');
 	}
 
 	public function testAClassUnderMembersIsModeratedOnlyByItsOwnMembers()
