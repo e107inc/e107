@@ -102,13 +102,15 @@ class pop3BounceHandlerHeaderProbe extends pop3BounceHandler
 	public function __construct($headers)
 	{
 		parent::__construct(array(
-			'mail_bounce_user'  => 'bounce',
-			'mail_bounce_pass'  => 'secret',
-			'mail_bounce_pop3'  => 'mail.example.com',
-			'mail_bounce_type'  => 'pop3',
+			'mail_bounce_user'   => 'bounce',
+			'mail_bounce_pass'   => 'secret',
+			'mail_bounce_email'  => 'bounce@example.com',
+			'mail_bounce_pop3'   => 'mail.example.com',
+			'mail_bounce_type'   => 'pop3',
+			'mail_bounce_delete' => 0,
 		));
 		$this->headers = $headers;
-		// An object, as imap_open() returns on PHP 8; truthy, and not a resource.
+		// An object, as imap_open() returns on PHP 8.1; truthy, and not a resource.
 		$this->mailResource = new stdClass();
 	}
 
@@ -118,5 +120,60 @@ class pop3BounceHandlerHeaderProbe extends pop3BounceHandler
 	protected function mailboxHeaders()
 	{
 		return $this->headers;
+	}
+}
+
+/**
+ * A failed open whose reason is the text imap_last_error() would have returned.
+ */
+class pop3BounceHandlerLastErrorProbe extends pop3BounceHandlerOpenProbe
+{
+	/** @var string */
+	public $error = "Authentication failed\n";
+
+	/**
+	 * @return string
+	 */
+	protected function lastImapError()
+	{
+		return $this->error;
+	}
+}
+
+/**
+ * connect() matches master's void signature and still leaves a handle for processBounces().
+ */
+class pop3BounceHandlerVoidConnect extends pop3BounceHandler
+{
+	/** @var int */
+	public $counted = 0;
+
+	/** @var int */
+	public $closed = 0;
+
+	/**
+	 * @return void
+	 */
+	function connect()
+	{
+		$this->mailResource = new stdClass();
+	}
+
+	/**
+	 * @return int
+	 */
+	function getTotalMails()
+	{
+		$this->counted++;
+
+		return 0;
+	}
+
+	/**
+	 * @return void
+	 */
+	function close_mailbox()
+	{
+		$this->closed++;
 	}
 }

@@ -12,10 +12,28 @@
  */
 class popBounceHandlerTest extends \Codeception\Test\Unit
 {
+	use \Test\CorePrefs;
+
+	/** @var callable|null */
+	private $restoreBouncePrefs;
+
 	protected function _before()
 	{
 		require_once(e_HANDLER.'pop_bounce_handler.php');
 		require_once(__DIR__.'/popBounceHandlerProbe.php');
+
+		$this->restoreBouncePrefs = $this->withCorePrefs(array(
+			'mail_bounce_email'  => 'bounce@example.com',
+			'mail_bounce_delete' => 0,
+		));
+	}
+
+	protected function _after()
+	{
+		if ($this->restoreBouncePrefs)
+		{
+			call_user_func($this->restoreBouncePrefs);
+		}
 	}
 
 	/**
@@ -23,13 +41,22 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	 */
 	public function testTheCronLeavesAnUnconfiguredMailboxAlone()
 	{
-		$restore = $this->withoutBouncePrefs();
+		$restore = $this->withCorePrefs(array(
+			'mail_bounce_user'   => null,
+			'mail_bounce_pass'   => null,
+			'mail_bounce_email'  => null,
+			'mail_bounce_pop3'   => null,
+			'mail_bounce_type'   => null,
+			'mail_bounce_port'   => null,
+			'mail_bounce_delete' => null,
+		));
 
 		try
 		{
 			$printed = '';
+			$reported = null;
 			$handler = null;
-			$raised = $this->raisedBy(function () use (&$handler, &$printed)
+			$raised = $this->raisedBy(function () use (&$handler, &$printed, &$reported)
 			{
 				$handler = new pop3BounceHandler();
 				ob_start();
@@ -39,7 +66,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 					$this->assertSame(false, $handler->connect());
 					$this->assertSame(0, $handler->getTotalMails());
 					$handler->close_mailbox();
-					$handler->processBounces();
+					$reported = $handler->processBounces();
 				}
 				finally
 				{
@@ -47,12 +74,13 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 				}
 			});
 			$probe = new pop3BounceHandlerOpenProbe();
+			$probeReport = $probe->processBounces();
 
 			$this->assertSame(array(), $raised);
 			$this->assertSame('', $printed);
+			$this->assertSame(null, $reported);
+			$this->assertSame(null, $probeReport);
 			$this->assertSame('{:110/pop3}INBOX', $probe->mailbox());
-			$this->assertSame(0, $probe->opened);
-			$probe->processBounces();
 			$this->assertSame(0, $probe->opened);
 			$this->assertSame(0, $probe->counted);
 			$this->assertSame(0, $probe->closed);
@@ -68,7 +96,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	 */
 	public function testSavedBlankBouncePrefsAreNotOpened()
 	{
-		$restore = $this->withBouncePrefs(array(
+		$restore = $this->withCorePrefs(array(
 			'mail_bounce_user'   => '',
 			'mail_bounce_pass'   => '',
 			'mail_bounce_email'  => '',
@@ -80,15 +108,17 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 		try
 		{
 			$probe = new pop3BounceHandlerOpenProbe();
-			$raised = $this->raisedBy(function () use ($probe)
+			$reported = null;
+			$raised = $this->raisedBy(function () use ($probe, &$reported)
 			{
 				$this->assertSame(false, $probe->connect());
 				$this->assertSame(0, $probe->rawTotal());
 				$probe->rawClose();
-				$probe->processBounces();
+				$reported = $probe->processBounces();
 			});
 
 			$this->assertSame(array(), $raised);
+			$this->assertSame(null, $reported);
 			$this->assertSame('{:110/pop3}INBOX', $probe->mailbox());
 			$this->assertSame(0, $probe->opened);
 			$this->assertSame(0, $probe->counted);
@@ -106,11 +136,12 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	 * @param array $override
 	 * @param string $mailbox
 	 */
-	public function testABlankUserPasswordOrHostNeverOpens($override, $mailbox)
+	public function testABlankHostStaysQuiet($override, $mailbox)
 	{
 		$probe = new pop3BounceHandlerOpenProbe($override);
 		$printed = '';
-		$raised = $this->raisedBy(function () use ($probe, &$printed)
+		$reported = null;
+		$raised = $this->raisedBy(function () use ($probe, &$printed, &$reported)
 		{
 			ob_start();
 
@@ -119,7 +150,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 				$this->assertSame(false, $probe->connect());
 				$this->assertSame(0, $probe->rawTotal());
 				$probe->rawClose();
-				$probe->processBounces();
+				$reported = $probe->processBounces();
 			}
 			finally
 			{
@@ -129,6 +160,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 
 		$this->assertSame(array(), $raised);
 		$this->assertSame('', $printed);
+		$this->assertSame(null, $reported);
 		$this->assertSame($mailbox, $probe->mailbox());
 		$this->assertSame(0, $probe->opened);
 		$this->assertSame(0, $probe->counted);
@@ -141,44 +173,71 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	public function blankMailboxes()
 	{
 		return array(
-			'no user'        => array(array(
-				'mail_bounce_user' => '', 'mail_bounce_pass' => 'secret',
-				'mail_bounce_pop3' => 'mail.example.com', 'mail_bounce_type' => 'pop3',
-			), '{mail.example.com:110/pop3}INBOX'),
-			'no password'    => array(array(
-				'mail_bounce_user' => 'bounce', 'mail_bounce_pass' => '',
-				'mail_bounce_pop3' => 'mail.example.com', 'mail_bounce_type' => 'pop3',
-			), '{mail.example.com:110/pop3}INBOX'),
-			'no host'        => array(array(
-				'mail_bounce_user' => 'bounce', 'mail_bounce_pass' => 'secret',
-				'mail_bounce_pop3' => '', 'mail_bounce_type' => 'pop3',
+			'no host'            => array(self::bounceOverride(array(
+				'mail_bounce_pop3' => '',
+			)), '{:110/pop3}INBOX'),
+			'blank host'         => array(self::bounceOverride(array(
+				'mail_bounce_pop3' => '   ',
+			)), '{:110/pop3}INBOX'),
+			'nothing set'        => array(self::bounceOverride(array(
+				'mail_bounce_user' => '',
+				'mail_bounce_pass' => '',
+				'mail_bounce_pop3' => '',
+			)), '{:110/pop3}INBOX'),
+			'missing keys'       => array(array(
+				'mail_bounce_email'  => 'bounce@example.com',
+				'mail_bounce_delete' => 0,
 			), '{:110/pop3}INBOX'),
-			'blank host'     => array(array(
-				'mail_bounce_user' => 'bounce', 'mail_bounce_pass' => 'secret',
-				'mail_bounce_pop3' => '   ', 'mail_bounce_type' => 'pop3',
-			), '{:110/pop3}INBOX'),
-			'blank user'     => array(array(
-				'mail_bounce_user' => '   ', 'mail_bounce_pass' => 'secret',
-				'mail_bounce_pop3' => 'mail.example.com', 'mail_bounce_type' => 'pop3',
-			), '{mail.example.com:110/pop3}INBOX'),
-			'nothing set'    => array(array(
-				'mail_bounce_user' => '', 'mail_bounce_pass' => '',
-				'mail_bounce_pop3' => '', 'mail_bounce_type' => 'pop3',
-			), '{:110/pop3}INBOX'),
-			'missing keys'   => array(array(), '{:110/pop3}INBOX'),
-			'imap no host'   => array(array(
-				'mail_bounce_user' => 'bounce', 'mail_bounce_pass' => 'secret',
-				'mail_bounce_pop3' => '', 'mail_bounce_type' => 'imap',
-			), '{:143}INBOX'),
-			'pop3/tls no user' => array(array(
-				'mail_bounce_user' => '', 'mail_bounce_pass' => 'secret',
-				'mail_bounce_pop3' => 'mail.example.com', 'mail_bounce_type' => 'pop3/tls',
+			'imap no host'       => array(self::bounceOverride(array(
+				'mail_bounce_pop3' => '',
+				'mail_bounce_type' => 'imap',
+			)), '{:143}INBOX'),
+			'pop3/notls no host' => array(self::bounceOverride(array(
+				'mail_bounce_pop3' => '',
+				'mail_bounce_type' => 'pop3/notls',
+			)), '{:110/pop3/notls}INBOX'),
+		);
+	}
+
+	/**
+	 * A host with a blank login is half-configured: the open is attempted, and the failure is reported.
+	 *
+	 * @dataProvider halfConfiguredMailboxes
+	 * @param array $override
+	 * @param string $mailbox
+	 */
+	public function testAHostWithABlankLoginIsReported($override, $mailbox)
+	{
+		$probe = new pop3BounceHandlerOpenProbe($override);
+		$reported = $probe->processBounces();
+
+		$this->assertSame($mailbox, $probe->mailbox());
+		$this->assertSame(1, $probe->opened);
+		$this->assertSame(0, $probe->counted);
+		$this->assertSame(0, $probe->closed);
+		$this->assertOpenFailure($reported, $mailbox);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function halfConfiguredMailboxes()
+	{
+		return array(
+			'no user'          => array(self::bounceOverride(array(
+				'mail_bounce_user' => '',
+			)), '{mail.example.com:110/pop3}INBOX'),
+			'no password'      => array(self::bounceOverride(array(
+				'mail_bounce_pass' => '',
+			)), '{mail.example.com:110/pop3}INBOX'),
+			'blank user'       => array(self::bounceOverride(array(
+				'mail_bounce_user' => '   ',
+			)), '{mail.example.com:110/pop3}INBOX'),
+			'pop3/tls no user' => array(self::bounceOverride(array(
+				'mail_bounce_user' => '',
+				'mail_bounce_type' => 'pop3/tls',
 				'mail_bounce_port' => '995',
-			), '{mail.example.com:995/pop3/tls}INBOX'),
-			'pop3/notls no host' => array(array(
-				'mail_bounce_user' => 'bounce', 'mail_bounce_pass' => 'secret',
-				'mail_bounce_pop3' => '', 'mail_bounce_type' => 'pop3/notls',
-			), '{:110/pop3/notls}INBOX'),
+			)), '{mail.example.com:995/pop3/tls}INBOX'),
 		);
 	}
 
@@ -244,14 +303,15 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	{
 		$probe = new pop3BounceHandlerOpenProbe($this->configured());
 		$printed = '';
-		$raised = $this->raisedBy(function () use ($probe, &$printed)
+		$reported = null;
+		$raised = $this->raisedBy(function () use ($probe, &$printed, &$reported)
 		{
 			ob_start();
 
 			try
 			{
 				$this->assertSame(false, $probe->connect());
-				$probe->processBounces();
+				$reported = $probe->processBounces();
 			}
 			finally
 			{
@@ -266,6 +326,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 		$this->assertSame(0, $probe->closed);
 		$this->assertSame(0, $probe->rawTotal());
 		$probe->rawClose();
+		$this->assertOpenFailure($reported, '{mail.example.com:110/pop3}INBOX');
 	}
 
 	/**
@@ -279,7 +340,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * On PHP 8 imap_open() returns an object, which is a connection even though it is not a resource.
+	 * On PHP 8.1 imap_open() returns an IMAP\Connection object, which is a connection even though it is not a resource.
 	 */
 	public function testAnObjectHandleCountsAsConnected()
 	{
@@ -302,7 +363,8 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 
 		$handler = new pop3BounceHandler($this->configured());
 		$printed = '';
-		$raised = $this->raisedBy(function () use ($handler, &$printed)
+		$reported = null;
+		$raised = $this->raisedBy(function () use ($handler, &$printed, &$reported)
 		{
 			ob_start();
 
@@ -311,7 +373,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 				$this->assertSame(false, $handler->connect());
 				$this->assertSame(0, $handler->getTotalMails());
 				$handler->close_mailbox();
-				$handler->processBounces();
+				$reported = $handler->processBounces();
 			}
 			finally
 			{
@@ -321,6 +383,82 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 
 		$this->assertSame(array(), $raised);
 		$this->assertSame('', $printed);
+		$this->assertSame(
+			'Could not open bounce mailbox {mail.example.com:110/pop3}INBOX: the PHP IMAP extension is not loaded',
+			$reported
+		);
+	}
+
+	/**
+	 * A refused connection reports imap_last_error() on one line, naming the mailbox.
+	 */
+	public function testAFailedOpenReportsImapLastError()
+	{
+		$probe = new pop3BounceHandlerLastErrorProbe($this->configured());
+		$reported = $probe->processBounces();
+
+		$this->assertSame(1, $probe->opened);
+		$this->assertSame(0, $probe->counted);
+		$this->assertSame(0, $probe->closed);
+		$this->assertSame(
+			'Could not open bounce mailbox {mail.example.com:110/pop3}INBOX: Authentication failed',
+			$reported
+		);
+		$this->assertFalse(strpos($reported, "\n"));
+	}
+
+	/**
+	 * A subclass that overrides connect() and does not return a value still has its handle processed.
+	 */
+	public function testAVoidConnectThatSetsAHandleStillProcesses()
+	{
+		$handler = new pop3BounceHandlerVoidConnect($this->configured());
+		$reported = $handler->processBounces();
+
+		$this->assertSame(null, $reported);
+		$this->assertSame(1, $handler->counted);
+		$this->assertSame(1, $handler->closed);
+	}
+
+	/**
+	 * The cron task returns the failure string so the runner can log it and mail the task report.
+	 */
+	public function testTheCronReturnsTheBounceFailure()
+	{
+		if (function_exists('imap_open'))
+		{
+			$this->markTestSkipped('The IMAP extension is loaded, so this only runs where imap_open() is absent.');
+		}
+
+		if (!defined('e107_INIT'))
+		{
+			define('e107_INIT', true);
+		}
+
+		require_once(e_HANDLER.'cron_class.php');
+
+		$restore = $this->withCorePrefs(array(
+			'mail_bounce_user'   => 'bounce',
+			'mail_bounce_pass'   => 'secret',
+			'mail_bounce_email'  => 'bounce@example.com',
+			'mail_bounce_pop3'   => 'mail.example.com',
+			'mail_bounce_type'   => 'pop3',
+			'mail_bounce_delete' => 0,
+		));
+
+		try
+		{
+			$result = (new _system_cron())->procEmailBounce();
+		}
+		finally
+		{
+			$restore();
+		}
+
+		$this->assertSame(
+			'Could not open bounce mailbox {mail.example.com:110/pop3}INBOX: the PHP IMAP extension is not loaded',
+			$result
+		);
 	}
 
 	/**
@@ -328,7 +466,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	 */
 	public function testDeleteStillFollowsThePref()
 	{
-		$restoreOn = $this->withBouncePrefs(array('mail_bounce_delete' => 1));
+		$restoreOn = $this->withCorePrefs(array('mail_bounce_delete' => 1));
 
 		try
 		{
@@ -339,7 +477,7 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 			$restoreOn();
 		}
 
-		$restoreOff = $this->withBouncePrefs(array('mail_bounce_delete' => null));
+		$restoreOff = $this->withCorePrefs(array('mail_bounce_delete' => null));
 
 		try
 		{
@@ -359,72 +497,36 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 	 * @param array $extra
 	 * @return array
 	 */
+	/**
+	 * @param mixed $reported
+	 * @param string $mailbox
+	 */
+	private function assertOpenFailure($reported, $mailbox)
+	{
+		$this->assertTrue(is_string($reported));
+		$this->assertSame(0, strpos($reported, 'Could not open bounce mailbox '.$mailbox.': '));
+		$this->assertFalse(strpos($reported, "\n"));
+	}
+
 	private function configured($extra = array())
 	{
+		return self::bounceOverride($extra);
+	}
+
+	/**
+	 * @param array $extra
+	 * @return array
+	 */
+	private static function bounceOverride($extra = array())
+	{
 		return array_merge(array(
-			'mail_bounce_user'  => 'bounce',
-			'mail_bounce_pass'  => 'secret',
-			'mail_bounce_email' => 'bounce@example.com',
-			'mail_bounce_pop3'  => 'mail.example.com',
-			'mail_bounce_type'  => 'pop3',
+			'mail_bounce_user'   => 'bounce',
+			'mail_bounce_pass'   => 'secret',
+			'mail_bounce_email'  => 'bounce@example.com',
+			'mail_bounce_pop3'   => 'mail.example.com',
+			'mail_bounce_type'   => 'pop3',
+			'mail_bounce_delete' => 0,
 		), $extra);
-	}
-
-	/**
-	 * @return callable
-	 */
-	private function withoutBouncePrefs()
-	{
-		return $this->withBouncePrefs(array(
-			'mail_bounce_user'   => null,
-			'mail_bounce_pass'   => null,
-			'mail_bounce_email'  => null,
-			'mail_bounce_pop3'   => null,
-			'mail_bounce_type'   => null,
-			'mail_bounce_port'   => null,
-			'mail_bounce_delete' => null,
-		));
-	}
-
-	/**
-	 * A null value removes the pref. The constructor reads the global $pref, not the config object.
-	 *
-	 * @param array $prefs
-	 * @return callable
-	 */
-	private function withBouncePrefs(array $prefs)
-	{
-		global $pref;
-		$saved = array();
-
-		foreach ($prefs as $key => $value)
-		{
-			$saved[$key] = array_key_exists($key, $pref) ? array($pref[$key]) : null;
-
-			if ($value === null)
-			{
-				unset($pref[$key]);
-			}
-			else
-			{
-				$pref[$key] = $value;
-			}
-		}
-
-		return function () use (&$pref, $saved)
-		{
-			foreach ($saved as $key => $value)
-			{
-				if ($value === null)
-				{
-					unset($pref[$key]);
-				}
-				else
-				{
-					$pref[$key] = $value[0];
-				}
-			}
-		};
 	}
 
 	/**
@@ -447,6 +549,14 @@ class popBounceHandlerTest extends \Codeception\Test\Unit
 		try
 		{
 			call_user_func($callback);
+		}
+		catch (\Exception $e)
+		{
+			$raised[] = $e->getMessage();
+		}
+		catch (\Throwable $e)
+		{
+			$raised[] = $e->getMessage();
 		}
 		finally
 		{

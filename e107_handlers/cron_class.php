@@ -358,7 +358,7 @@ class _system_cron
 	}
 
 	/**
-	 * @return void
+	 * @return string|null
 	 */
 	function procEmailBounce()
 	{
@@ -369,11 +369,13 @@ class _system_cron
 		}
 		require_once(e_HANDLER.'pop_bounce_handler.php');
 		$mailBounce = new pop3BounceHandler();
-		$mailBounce->processBounces();
+		$result = $mailBounce->processBounces();
 		if (defset('CRON_MAIL_DEBUG'))
 		{
 			e107::getLog()->addEvent(10,debug_backtrace(),'DEBUG','CRON Bounce','Bounce processing completed',FALSE,LOG_TO_ROLLING);
 		}
+
+		return $result;
 	}
 
 	/**
