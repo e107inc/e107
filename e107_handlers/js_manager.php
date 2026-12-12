@@ -1556,7 +1556,7 @@ class e_jsmanager
 							$insertID = 'id="stylesheet-'. eHelper::secureIdAttr(str_replace(array('{e_THEME}','.css'),'',$path)).'"' ;
 						}
 
-						if($this->addCache($external,$path) === true) // if cache enabled, then skip and continue.
+						if($this->addCache($external, $path, $media) === true) // if cache enabled, then skip and continue.
 						{
 							continue;
 						}
@@ -1709,11 +1709,12 @@ class e_jsmanager
 	/**
 	 * @param $type string css|js
 	 * @param $path
+	 * @param string $media a stylesheet's media; one {@see e_jsmanager::fitsAMediaBlock()} refuses keeps the file's own link
 	 * @return bool
 	 */
-	private function addCache($type,$path)
+	private function addCache($type, $path, $media = 'all')
 	{
-		if($this->_cache_enabled != true  || $this->isInAdmin() || strpos($path, '//') === 0 || strpos($path, 'wysiwyg.php')!==false || strpos($path, 'tinymce4/engines/')!==false )
+		if($this->_cache_enabled != true  || $this->isInAdmin() || strpos($path, '//') === 0 || strpos($path, 'wysiwyg.php')!==false || strpos($path, 'tinymce4/engines/')!==false || !$this->fitsAMediaBlock($media))
 		{
 			return false;
 		}
@@ -1723,11 +1724,35 @@ class e_jsmanager
 			return false;
 		}
 
+		$media = trim($media);
 
-		$localPath = e107::getParser()->replaceConstants($path);
-		$this->_cache_list[$type][] = $localPath;
+		$this->_cache_list[$type][] = array(
+			'path'  => e107::getParser()->replaceConstants($path),
+			'media' => ($media === '' || strtolower($media) === 'all') ? 'all' : $media,
+		);
 
 		return true;
+	}
+
+	/**
+	 * Whether a media can open an @media block in the combined CSS without ending it early or swallowing the files after it.
+	 * @param string $media
+	 * @return bool
+	 */
+	private function fitsAMediaBlock($media)
+	{
+		if(!preg_match('#^[\w\s(),:./<>=-]*$#', $media))
+		{
+			return false;
+		}
+
+		do
+		{
+			$media = preg_replace('#\([^()]*\)#', '', $media, -1, $closed);
+		}
+		while($closed > 0);
+
+		return strpbrk($media, '()') === false;
 	}
 
 
@@ -1754,10 +1779,11 @@ class e_jsmanager
 			if(!is_readable($saveFilePath))
 			{
 
-				foreach($this->_cache_list[$type] as $k=>$path)
+				foreach($this->_cache_list[$type] as $file)
 				{
-					$content .= "/* File: ".str_replace("../",'',$path)." */\n";
-					$content .= $this->getCacheFileContent($path, $type);
+					$fileContent = $this->getCacheFileContent($file['path'], $type);
+					$content .= "/* File: ".str_replace("../",'',$file['path'])." */\n";
+					$content .= ($file['media'] === 'all') ? $fileContent : '@media '.$file['media'].'{'.$fileContent.'}';
 					$content .= ($type === 'js') ? ";" : ""; // precaution in case it is missing from a js file.
 					$content .= "\n\n";
 				}
@@ -1926,16 +1952,16 @@ class e_jsmanager
 
 
 	/**
-	 * Generate a Cache-File ID from the path list and the release, so that an update builds a new file rather than serving the last release's.
-	 * @param array $paths
+	 * Generate a Cache-File ID from each file's path and media and the release, so that an update builds a new file rather than serving the last release's.
+	 * @param array<int, array{path: string, media: string}> $files
 	 * @return string
 	 */
-	private function getCacheFileId($paths)
+	private function getCacheFileId($files)
 	{
 		$id = e_HTTP;
-		foreach($paths as $p)
+		foreach($files as $file)
 		{
-			$id .= str_replace("../","",$p);
+			$id .= str_replace("../","",$file['path']).' '.$file['media'];
 		}
 
 		$id .= $this->cacheToken();
