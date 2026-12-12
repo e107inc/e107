@@ -1860,14 +1860,15 @@ class e_jsmanager
 
 		foreach($match[1] as $k=>$v)
 		{
-			if(strpos($v,'data:') === 0 || strpos($v,'http') === 0)
+			$path = $this->pathFromSiteRoot($basePath, $v);
+
+			if($path === null)
 			{
 				unset($match[0][$k]);
 				continue;
 			}
 
 			$http = $tp->staticUrl(null); // returns SITEURL or Static URL if enabled.  array('full'=>1) removed.
-			$path = $this->normalizePath($basePath.$v);
 			$dir = "url(".$http.$path.")";
 
 			$newpath[$k] = $dir;
@@ -1876,6 +1877,31 @@ class e_jsmanager
 		$result = str_replace($match[0], $newpath, $content);
 
 		return $this->compress($result, 'css');
+	}
+
+
+	/**
+	 * @param string $folder the stylesheet's folder, ending in /
+	 * @param string $url a path from one of its url()s
+	 * @return string|null where it points from the site root, or null where the url() stays as written: an address with a scheme, from the root or a fragment, or a path that climbs above the root
+	 */
+	private function pathFromSiteRoot($folder, $url)
+	{
+		$url = trim($url, "\x00..\x20");
+
+		if(preg_match('#^([a-z][a-z\d+.-]*:|/|\#)#i', $url))
+		{
+			return null;
+		}
+
+		try
+		{
+			return $this->normalizePath($folder.$url);
+		}
+		catch(Exception $e)
+		{
+			return null;
+		}
 	}
 
 
