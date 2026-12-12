@@ -170,7 +170,7 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 			."'page' => \$page->cache_fname('news.php'), "
 			."'text' => \$text->setMD5('English253,251,0')->cache_fname('nfpCache_default'), "
 			."'nq' => \$nq->cache_fname('nq_news'), "
-			."'combined' => \$fileId->invoke(e107::\$js, array('{e_WEB}css/e107.css')), "
+			."'combined' => \$fileId->invoke(e107::\$js, array(array('path' => '{e_WEB}css/e107.css', 'media' => 'all'))), "
 			."'jslib' => \$jslib->renderHeader('front', true)"
 			.")), \"\\n\";";
 
