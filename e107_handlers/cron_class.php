@@ -1381,12 +1381,12 @@ class cronScheduler
 			$this->reportJobFailure($job, $e);
 		}
 
-		// If task returns value which is not boolean (BC), it will be used as a
-		// message (send email, logs).
-		if($status && true !== $status)
+		$returned = self::messageFromResult($status);
+
+		if($returned !== null)
 		{
 
-			$msg = 'Method returned message: [{' . $class . '}::' . $job['function'] . '] ' . $status;
+			$msg = 'Method returned message: [{' . $class . '}::' . $job['function'] . '] ' . $returned;
 
 			error_log('e107: Cron Method returned message: '.$msg);
 
@@ -1410,6 +1410,26 @@ class cronScheduler
 		e107::getDb()->update('cron',$update);
 
 		return $status;
+	}
+
+	/**
+	 * Call with what a task's method returned, to get the message it reports to the site admin.
+	 *
+	 * @param mixed $result what the task's method returned
+	 * @return string|null the message as text, or null when the task reports nothing: true, false, null, an empty or zero value, an array, or an object without __toString()
+	 */
+	public static function messageFromResult($result)
+	{
+		$isText = is_scalar($result) || (is_object($result) && method_exists($result, '__toString'));
+
+		if(!$isText || !$result || true === $result)
+		{
+			return null;
+		}
+
+		$message = (string) $result;
+
+		return ($message === '' || $message === '0') ? null : $message;
 	}
 
 	/**
