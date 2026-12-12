@@ -1968,20 +1968,18 @@ class e107
 	 *
 	 * @param string   $file absolute path
 	 * @param string   $data
-	 * @param int|null $mode chmod() mode for the result; null gives what a plain
-	 *                       write would have under the current umask
+	 * @param int|null $mode chmod() mode for the result where the host lets PHP call chmod(); where it does not, or for null, the file gets what a plain write would have under the current umask, or 0600 where that would let group or others read what $mode keeps from them
 	 * @return bool true when $file holds $data
 	 */
 	public static function writeFileAtomic($file, $data, $mode = null)
 	{
-		$dir = dirname($file);
-		$tmp = @tempnam($dir, 'e107');
+		$tmp = self::createTemporaryFile(dirname($file), $mode);
 
-		if($tmp !== false && realpath(dirname($tmp)) === realpath($dir))
+		if($tmp !== false)
 		{
 			if(@file_put_contents($tmp, $data) !== false)
 			{
-				@chmod($tmp, $mode === null ? 0666 & ~umask() : $mode);
+				self::applyMode($tmp, $mode);
 
 				if(@rename($tmp, $file))
 				{
@@ -1989,10 +1987,7 @@ class e107
 					return true;
 				}
 			}
-		}
 
-		if($tmp !== false)
-		{
 			@unlink($tmp);
 		}
 
@@ -2001,13 +1996,63 @@ class e107
 			return false;
 		}
 
-		if($mode !== null)
+		self::applyMode($file, $mode);
+		self::invalidateOpcache($file);
+		return true;
+	}
+
+	/**
+	 * @param string   $dir
+	 * @param int|null $mode
+	 * @return string|false an empty file in $dir at a plain write's mode, or at 0600 where that would let group or others read what $mode keeps from them
+	 */
+	private static function createTemporaryFile($dir, $mode)
+	{
+		$tmp = $dir . '/' . uniqid('e107', true) . '.tmp';
+		$handle = @fopen($tmp, 'x');
+
+		if($handle === false)
+		{
+			return false;
+		}
+
+		fclose($handle);
+
+		if($mode === null || (0044 & ~$mode) === 0)
+		{
+			return $tmp;
+		}
+
+		$perms = @fileperms($tmp);
+
+		if($perms !== false && ($perms & 0044 & ~$mode) === 0)
+		{
+			return $tmp;
+		}
+
+		@unlink($tmp);
+		$tmp = @tempnam($dir, 'e107');
+
+		if($tmp !== false && realpath(dirname($tmp)) !== realpath($dir))
+		{
+			@unlink($tmp);
+			return false;
+		}
+
+		return $tmp;
+	}
+
+	/**
+	 * @param string   $file
+	 * @param int|null $mode applied with chmod() where the host lets PHP call it; null leaves the mode the file was created with
+	 * @return void
+	 */
+	private static function applyMode($file, $mode)
+	{
+		if($mode !== null && function_exists('chmod'))
 		{
 			@chmod($file, $mode);
 		}
-
-		self::invalidateOpcache($file);
-		return true;
 	}
 
 	/**
