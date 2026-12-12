@@ -81,6 +81,26 @@ class e_jsmanagerTest extends \Test\Unit
 		self::assertStringContainsString($this->combinedSection($js, '{e_WEB}js/core/all.jquery.css', 'all'), $bundle, 'control: a stylesheet for all media goes in as it is');
 	}
 
+	public function testAStylesheetInConditionalCommentsKeepsItsOwnLink()
+	{
+		$js = $this->combiningJs();
+		$js->otherCSS('{e_WEB}css/e107.css', 'all', '<!--[if IE]>', '<![endif]-->');
+
+		$result = $js->renderJs('other_css', null, 'css', true);
+
+		self::assertMatchesRegularExpression('#<!--\[if IE\]>\s*<link [^>]*href="[^"]*/css/e107\.css[^"]*"[^>]*>\s*<!\[endif\]-->#', $result);
+	}
+
+	public function testAScriptInConditionalCommentsKeepsItsOwnTag()
+	{
+		$js = $this->combiningJs();
+		$js->footerFile('{e_PLUGIN}forum/js/forum.js', 5, '<!--[if lt IE 9]>', '<![endif]-->');
+
+		$result = $js->renderJs('footer', 5, true, true);
+
+		self::assertMatchesRegularExpression('#<!--\[if lt IE 9\]>\s*<script src="[^"]*/forum/js/forum\.js[^"]*"></script>\s*<!\[endif\]-->#', $result);
+	}
+
 	/**
 	 * @dataProvider mediaThatCouldBreakTheCombinedFile
 	 * @param string $media
@@ -238,6 +258,16 @@ class e_jsmanagerTest extends \Test\Unit
 			'#<script>var before;</script>\s*<script src="[^"]*/tinymce4/engines/tinymce4/tinymce\.min\.js[^"]*"></script>\s*<script src="[^"]*/tinymce4/wysiwyg\.php[^"]*"></script>#',
 			$result
 		);
+	}
+
+	public function testTheEditorEngineKeepsItsOwnTagWhenScriptsAreCombined()
+	{
+		$js = $this->combiningJs();
+		$js->footerFile('{e_PLUGIN}tinymce4/engines/tinymce4/tinymce.min.js', 5);
+
+		$result = $js->renderJs('footer', 5, true, true);
+
+		self::assertMatchesRegularExpression('#<script src="[^"]*/tinymce4/engines/tinymce4/tinymce\.min\.js[^"]*"></script>#', $result);
 	}
 
 	public function testASiteThatStillDefinesJsDeferGetsOrdinaryScripts()
