@@ -1556,7 +1556,7 @@ class e_jsmanager
 							$insertID = 'id="stylesheet-'. eHelper::secureIdAttr(str_replace(array('{e_THEME}','.css'),'',$path)).'"' ;
 						}
 
-						if($this->addCache($external, $path, $media) === true) // if cache enabled, then skip and continue.
+						if($this->addCache($external, $path, $media, $pre.$post) === true) // if cache enabled, then skip and continue.
 						{
 							continue;
 						}
@@ -1579,7 +1579,7 @@ class e_jsmanager
 				if($inline) $inline = " ".$inline;
 				$path = $path[0];
 
-	            if(!$isExternal && $this->addCache('js',$path)===true)
+	            if(!$isExternal && $this->addCache('js', $path, 'all', $pre.$post)===true)
 	            {
 		            continue;
 	            }
@@ -1710,11 +1710,12 @@ class e_jsmanager
 	 * @param $type string css|js
 	 * @param $path
 	 * @param string $media a stylesheet's media; one {@see e_jsmanager::fitsAMediaBlock()} refuses keeps the file's own link
+	 * @param string $markup what the record prints around the file's tag; a file with any keeps its own tag, since a combined file cannot carry it
 	 * @return bool
 	 */
-	private function addCache($type, $path, $media = 'all')
+	private function addCache($type, $path, $media = 'all', $markup = '')
 	{
-		if($this->_cache_enabled != true  || $this->isInAdmin() || strpos($path, '//') === 0 || strpos($path, 'wysiwyg.php')!==false || strpos($path, 'tinymce4/engines/')!==false || !$this->fitsAMediaBlock($media))
+		if($this->_cache_enabled != true  || $this->isInAdmin() || strpos($path, '//') === 0 || strpos($path, 'wysiwyg.php')!==false || strpos($path, 'tinymce4/engines/')!==false || $markup !== '' || !$this->fitsAMediaBlock($media))
 		{
 			return false;
 		}
