@@ -22,6 +22,7 @@ class AdminPanelNavigationCest
 
 	const PANE_CLASS = 'e-nav-pane';
 	const LAYOUT_LINK = 'a.menuManagerSelect';
+	const LIST_NEW_SAVE = "button[name='update_menu']";
 
 	public function _before(\WebDriverTester $I)
 	{
@@ -103,6 +104,36 @@ class AdminPanelNavigationCest
 	}
 
 	/**
+	 * Regression cover for #7294.
+	 */
+	public function aSaveReturnsToThePanelItWasMadeFrom(\WebDriverTester $I)
+	{
+		$I->wantTo('save from a panel other than the first and still be on it afterwards');
+		$I->amOnPage(self::LIST_NEW);
+		$I->click("//a[@href='#list-new-new-menu']");
+		$I->waitForElementVisible('#list-new-new-menu '.self::LIST_NEW_SAVE, 10);
+
+		$this->submitAndWaitForTheNextPage($I, '#list-new-new-menu '.self::LIST_NEW_SAVE);
+
+		$I->waitForElementVisible('#list-new-new-menu', 10);
+		$I->dontSeeElement('#list-new-recent-page');
+	}
+
+	/**
+	 * Reads where the form will post rather than pressing Save, which would rewrite every core preference.
+	 */
+	public function corePreferencesPostsBackToTheOpenPanel(\WebDriverTester $I)
+	{
+		$I->wantTo('open a core preferences panel and see that its form will return to it');
+		$I->amOnPage(self::PREFS);
+
+		$I->click("//a[@href='#core-prefs-advanced']");
+		$I->waitForElementVisible('#core-prefs-advanced', 10);
+
+		$I->assertSame('#nav-core-prefs-advanced', $I->executeJS('return new URL(document.getElementById("core-prefs-advanced").closest("form").action).hash;'));
+	}
+
+	/**
 	 * A pin, not a regression test: no shipped page carries a collapsing parent and a marked panel link in the same
 	 * navigation, so the switcher does not reach this page on either side of the fix. It is here so that widening the
 	 * marker later cannot quietly re-break what `3658fbfe24` was protecting.
@@ -180,6 +211,18 @@ class AdminPanelNavigationCest
 	}
 
 	/**
+	 * Returns once the page the submit posted to has loaded.
+	 */
+	private function submitAndWaitForTheNextPage(\WebDriverTester $I, $button)
+	{
+		$I->waitForJS('return jQuery(":animated").length === 0;', 10);
+		$I->executeJS('window.e107BeforeTheSubmit = true;');
+		$I->click($button);
+
+		$I->assertTrue((bool) $I->grabJSAcrossPageLoad('return window.e107BeforeTheSubmit === undefined && document.readyState === "complete";', 10), 'the submit never loaded a page');
+	}
+
+	/**
 	 * Waits for the highlight to land on $target, then checks no other link in $links kept it.
 	 */
 	private function seeOnlyHighlighted(\WebDriverTester $I, $links, $target)
@@ -225,6 +268,7 @@ foreach($plugins as $folder)
 	elseif($act === 'uninstall' && e107::isInstalled($folder))
 	{
 		$plugin->install_plugin_xml($folder, 'uninstall', array('delete_tables' => true));
+		e107::getPlugConfig($folder)->delete(null);
 	}
 }
 
