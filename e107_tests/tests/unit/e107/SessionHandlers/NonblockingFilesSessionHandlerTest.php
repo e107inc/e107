@@ -86,6 +86,134 @@ class NonblockingFilesSessionHandlerTest extends \Test\Unit
 		$this->assertSame(0600, fileperms($file) & 0777);
 	}
 
+	/**
+	 * The child reports each file the store opens to write, as whether group or others could open it the moment it was opened.
+	 */
+	public function testNoOtherAccountCanOpenAFileTheSessionIsWrittenInto()
+	{
+		$watch = <<<'WATCH'
+namespace e107\SessionHandlers;
+
+function fopen($path, $mode)
+{
+	$handle = \fopen($path, $mode);
+
+	if(false !== $handle && 'rb' !== $mode)
+	{
+		clearstatcache();
+		$open = fileperms($path) & 0044;
+
+		for($folder = dirname($path); strlen($folder) > strlen($GLOBALS['sessionDirectory']); $folder = dirname($folder))
+		{
+			$open &= (fileperms($folder) & 0011) << 2;
+		}
+
+		$GLOBALS['openToOthers'][] = 0 !== $open;
+	}
+
+	return $handle;
+}
+WATCH;
+
+		$php = 'umask(022); $GLOBALS["sessionDirectory"] = '.var_export($this->dir, true).'; $GLOBALS["openToOthers"] = array(); ';
+		$php .= 'eval('.var_export($watch, true).'); ';
+		$php .= '$store = '.$this->handlerInChild().'; $store->write("'.self::ID.'", "a|s:1:\"b\";"); $store->write("'.self::ID.'", "a|s:1:\"c\";"); ';
+		$php .= 'echo "\nOPENED:", json_encode($GLOBALS["openToOthers"]), "\n";';
+
+		list($output) = $this->runInBootedCli($php);
+		$openToOthers = self::reportedAfter($output, 'OPENED:', 'the child writing the session');
+
+		$this->assertCount(2, $openToOthers, 'one file opened per write');
+		$this->assertSame(array(), array_filter($openToOthers), 'a file the session was written into could be opened by another account');
+		$this->assertSame('a|s:1:"c";', file_get_contents($this->dir.'/sess_'.self::ID));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function sessionDirectoryModes()
+	{
+		return array(
+			'others may rename in it' => array(0777, false),
+			'its group may rename in it' => array(0770, false),
+			'sticky, as /tmp is' => array(01777, true),
+			'only its owner writes it' => array(0755, true),
+		);
+	}
+
+	/**
+	 * @dataProvider sessionDirectoryModes
+	 * @param int $mode
+	 * @param bool $used
+	 */
+	public function testTheStoreTakesOnlyADirectoryNoOtherAccountMayRenameIn($mode, $used)
+	{
+		chmod($this->dir, $mode);
+
+		$this->assertSame($used, $this->handler()->isReachable());
+		$this->assertSame($used, $this->handler()->write(self::ID, 'x|i:1;'));
+	}
+
+	public function testADirectoryInsideOneOthersMayRenameInIsNotTaken()
+	{
+		mkdir($this->dir.'/inner', 0700);
+		chmod($this->dir, 0777);
+
+		$this->assertFalse($this->handler($this->dir.'/inner')->isReachable());
+
+		chmod($this->dir, 01777);
+
+		$this->assertTrue($this->handler($this->dir.'/inner')->isReachable());
+	}
+
+	/**
+	 * The class is loaded before the chdir(), which e107's autoloader does not survive.
+	 */
+	public function testARelativeSavePathIsClimbedFromTheWorkingDirectory()
+	{
+		mkdir($this->dir.'/inner/rel', 0700, true);
+		chmod($this->dir, 0777);
+		class_exists(NonblockingFilesSessionHandler::class);
+		$cwd = getcwd();
+		chdir($this->dir.'/inner');
+
+		try
+		{
+			$reachable = $this->handler('rel')->isReachable();
+		}
+		finally
+		{
+			chdir($cwd);
+		}
+
+		$this->assertFalse($reachable);
+	}
+
+	public function testADepthDirectoryOthersMayRenameInIsNotWrittenTo()
+	{
+		mkdir($this->dir.'/n', 0700);
+		chmod($this->dir.'/n', 0777);
+
+		$this->assertFalse($this->handler('1;'.$this->dir)->write(self::ID, 'x|i:1;'));
+		$this->assertSame(array('.', '..'), scandir($this->dir.'/n'));
+	}
+
+	public function testADepthDirectoryInsideOneOthersMayRenameInIsNotWrittenTo()
+	{
+		mkdir($this->dir.'/n/o', 0700, true);
+		chmod($this->dir.'/n', 0777);
+
+		$this->assertFalse($this->handler('2;'.$this->dir)->write(self::ID, 'x|i:1;'));
+		$this->assertSame(array('.', '..'), scandir($this->dir.'/n/o'));
+	}
+
+	public function testADirectoryAnotherAccountOwnsIsNotTaken()
+	{
+		$this->ownedByAnotherAccount($this->dir);
+
+		$this->assertFalse($this->handler()->isReachable());
+	}
+
 	public function testTheModeTheSavePathNamesIsTheModeFilesAreWrittenWith()
 	{
 		$this->handler('0;0640;'.$this->dir)->write(self::ID, 'x|i:1;');

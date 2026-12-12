@@ -49,18 +49,68 @@ class NonblockingFilesSessionHandler implements \SessionHandlerInterface
 	{
 		$parts = explode(';', (string) $savePath);
 		$directory = rtrim(array_pop($parts), '/\\');
+		$directory = '' === $directory ? sys_get_temp_dir() : $directory;
+		$cwd = getcwd();
 
-		$this->directory = '' === $directory ? sys_get_temp_dir() : $directory;
+		$this->directory = '/' === DIRECTORY_SEPARATOR && '/' !== $directory[0] && false !== $cwd ? $cwd.'/'.$directory : $directory;
 		$this->depth = isset($parts[0]) ? (int) $parts[0] : 0;
 		$this->mode = isset($parts[1]) ? octdec($parts[1]) : 0600;
 	}
 
 	/**
-	 * @return bool FALSE where open_basedir leaves out the session directory, which PHP's own module reaches regardless
+	 * @return bool FALSE where open_basedir leaves out the session directory, which PHP's own module reaches regardless, or where other accounts may rename what it holds
 	 */
 	public function isReachable()
 	{
-		return '' === (string) ini_get('open_basedir') || @is_dir($this->directory);
+		return ('' === (string) ini_get('open_basedir') || @is_dir($this->directory)) && $this->onlyThisAccountRenamesUpFrom($this->directory, '');
+	}
+
+	/**
+	 * @param string $directory
+	 * @param string $stop the folder above $directory where the climb ends, itself not looked at; '' climbs to the root
+	 * @return bool whether no account but this one and root can rename or remove what $directory, or any folder it climbs through that open_basedir lets it see, holds; TRUE on Windows, whose modes do not say
+	 */
+	private function onlyThisAccountRenamesUpFrom($directory, $stop)
+	{
+		if('\\' === DIRECTORY_SEPARATOR)
+		{
+			return true;
+		}
+
+		$folder = $directory;
+
+		do
+		{
+			$keeps = $this->onlyThisAccountRenamesIn($folder);
+
+			if(false === $keeps || (null === $keeps && ($folder === $directory || '' === (string) ini_get('open_basedir'))))
+			{
+				return false;
+			}
+
+			$below = $folder;
+			$folder = dirname($folder);
+		}
+		while($folder !== $stop && $folder !== $below);
+
+		return true;
+	}
+
+	/**
+	 * @param string $folder
+	 * @return bool|null whether no account but this one and root can rename or remove what $folder holds; NULL where it cannot be looked at
+	 */
+	private function onlyThisAccountRenamesIn($folder)
+	{
+		clearstatcache(true, $folder);
+		$mode = @fileperms($folder);
+
+		if(false === $mode)
+		{
+			return null;
+		}
+
+		return in_array(@fileowner($folder), array(0, $this->processUid()), true) && (0 === ($mode & 0022) || 0 !== ($mode & 01000));
 	}
 
 	/**
@@ -313,25 +363,33 @@ class NonblockingFilesSessionHandler implements \SessionHandlerInterface
 			return false;
 		}
 
-		$temporary = dirname($path).'/.'.basename($path).'.'.bin2hex(random_bytes(8));
-		$handle = @fopen($temporary, 'x');
+		$folder = dirname($path).'/.'.basename($path).'.'.bin2hex(random_bytes(8));
 
-		if(false === $handle)
+		if(!$this->onlyThisAccountRenamesUpFrom(dirname($path), dirname($this->directory)) || !@mkdir($folder, 0700))
 		{
 			return false;
 		}
 
-		$written = strlen($data) === fwrite($handle, $data);
-		fclose($handle);
+		$temporary = $folder.'/'.basename($path);
+		$handle = @fopen($temporary, 'x');
+		$replaced = false;
 
-		if($written && chmod($temporary, $this->mode) && rename($temporary, $path))
+		if(false !== $handle)
 		{
-			return true;
+			$written = strlen($data) === fwrite($handle, $data);
+			fclose($handle);
+
+			$replaced = $written && chmod($temporary, $this->mode) && rename($temporary, $path);
+
+			if(!$replaced)
+			{
+				unlink($temporary);
+			}
 		}
 
-		unlink($temporary);
+		rmdir($folder);
 
-		return false;
+		return $replaced;
 	}
 
 	/**

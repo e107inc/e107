@@ -266,7 +266,7 @@ return [
     'PRFLAN_SESSION_SAVE_METHOD_HELP' => "Where visitors' sessions are kept. With files, one visitor's pages load one after another; without locking, they load side by side and the page that finishes last saves the session.",
     'PRFLAN_SESSION_SAVE_METHOD_FILES' => "Files",
     'PRFLAN_SESSION_SAVE_METHOD_NONBLOCKING' => "Files, without locking",
-    'PRFLAN_SESSION_SAVE_METHOD_NONBLOCKING_UNREACHABLE' => "PHP's open_basedir keeps e107 out of the session directory, so sessions are kept in files with locking.",
+    'PRFLAN_SESSION_SAVE_METHOD_NONBLOCKING_UNREACHABLE' => "PHP's open_basedir keeps e107 out of the session directory, or other accounts may rename what it holds, so sessions are kept in files with locking.",
     'PRFLAN_283' => "Display navigation-bar labels",
     'PRFLAN_284' => "Collapse navigation side-bar by default",
     'PRFLAN_285' => "Display field help tips",
