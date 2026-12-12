@@ -214,17 +214,7 @@ class AdminSaveHasErrorGuardCest
 	 */
 	private function whatTheSubmitDid(\WebDriverTester $I)
 	{
-		return \Test\Poll::until(function () use ($I)
-		{
-			try
-			{
-				return $I->executeJS('return sessionStorage.getItem("e107SubmitOutcome");');
-			}
-			catch(\Facebook\WebDriver\Exception\WebDriverException $e)
-			{
-				return false;
-			}
-		}, self::TIMEOUT);
+		return $I->grabJSAcrossPageLoad('return sessionStorage.getItem("e107SubmitOutcome");', self::TIMEOUT);
 	}
 
 	/**
