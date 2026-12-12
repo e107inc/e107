@@ -1844,7 +1844,7 @@ class e_jsmanager
 		}
 
 		// Correct relative paths in css files.
-		preg_match_all('/url\([\'"]?([^\'"\) ]*)[\'"]?\)/',$content, $match);
+		preg_match_all('/url\((?:([\'"])([^\'"]*)\1|[\'"]?([^\'"\) ]*)[\'"]?)\)/',$content, $match);
 		$newpath = array();
 
 		if(empty($match[0]))
@@ -1858,8 +1858,10 @@ class e_jsmanager
 
 		$tp = e107::getParser();
 
-		foreach($match[1] as $k=>$v)
+		foreach(array_keys($match[0]) as $k)
 		{
+			$v = ($match[1][$k] === '') ? $match[3][$k] : $match[2][$k];
+
 			$path = $this->pathFromSiteRoot($basePath, $v);
 
 			if($path === null)
@@ -1869,7 +1871,8 @@ class e_jsmanager
 			}
 
 			$http = $tp->staticUrl(null); // returns SITEURL or Static URL if enabled.  array('full'=>1) removed.
-			$dir = "url(".$http.$path.")";
+			$quote = preg_match('/[\s()]/', $v) ? $match[1][$k] : '';
+			$dir = "url(".$quote.$http.$path.$quote.")";
 
 			$newpath[$k] = $dir;
 		}
