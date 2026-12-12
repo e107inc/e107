@@ -353,13 +353,22 @@ $(document).ready(function()
 			{ errorClass: 'has-error' }
 		); // allow older browsers to use html5 validation. 
 	
+		/**
+		 * Puts the fragment in the address and in the action of the form around element.
+		 */
+		var rememberFragment = function (element, fragment) {
+			var form = $(element).closest('form'), action = form.attr('action');
+
+			window.location.hash = fragment;
+
+			if(action !== undefined) {
+				form.attr('action', action.split('#')[0] + '#' + fragment);
+			}
+		};
+
 		// Change hash when a tab changes
 		$('.nav-tabs a').on('shown', function (event) {
-			var hash = event.target.href.toString().split('#')[1], form = $(event.target).parents('form')[0];
-		    window.location.hash = '/' + hash;
-		    if(form) {
-				$(form).attr('action', $(form).attr('action').split('#')[0] + '#/' + hash);
-		    }
+			rememberFragment(event.target, '/' + event.target.href.toString().split('#')[1]);
 		});
 		
 		// tabs hash
@@ -853,7 +862,7 @@ $(document).ready(function()
 			// 'remember' the active navigation pane
 			if(panel) {
                 $(panel).removeClass('e-hideme').show(effect);
-				window.location.hash = 'nav-' + panel.id;
+				rememberFragment(panel, 'nav-' + panel.id);
 			}
 
 			return panel !== null;
