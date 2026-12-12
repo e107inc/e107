@@ -329,6 +329,26 @@
 		self::assertStringContainsString($this->combinedSection($js, '{e_WEB}js/core/all.jquery.css', 'all'), $bundle, 'control: a stylesheet for all media goes in as it is');
 	}
 
+	public function testAStylesheetInConditionalCommentsKeepsItsOwnLink()
+	{
+		$js = $this->combiningJs();
+		$js->otherCSS('{e_WEB}css/e107.css', 'all', '<!--[if IE]>', '<![endif]-->');
+
+		$result = $js->renderJs('other_css', null, 'css', true);
+
+		self::assertSame(1, preg_match('#<!--\[if IE\]>\s*<link [^>]*href="[^"]*/css/e107\.css[^"]*"[^>]*>\s*<!\[endif\]-->#', $result), $result);
+	}
+
+	public function testAScriptInConditionalCommentsKeepsItsOwnTag()
+	{
+		$js = $this->combiningJs();
+		$js->footerFile('{e_PLUGIN}forum/js/forum.js', 5, '<!--[if lt IE 9]>', '<![endif]-->');
+
+		$result = $js->renderJs('footer', 5, true, true);
+
+		self::assertSame(1, preg_match('#<!--\[if lt IE 9\]>\s*<script src="[^"]*/forum/js/forum\.js[^"]*"></script>\s*<!\[endif\]-->#', $result), $result);
+	}
+
 	/**
 	 * @dataProvider mediaThatCouldBreakTheCombinedFile
 	 * @param string $media
