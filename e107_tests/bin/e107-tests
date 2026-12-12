@@ -1423,7 +1423,10 @@ TEST:
                                      folder fails the run.
                                      Results and failures' output land in
                                      tests/_output/<suite>/.
-                                     Extra args are passed through to `codecept`.
+                                     Extra args are passed through to `codecept`,
+                                     and one it does not take is refused before
+                                     anything runs. A run in which no test ran
+                                     fails.
                                      Add --steps to trace every step; a failing
                                      test prints its own trace either way.
   ci-unit [args...]                  Replay CI's exact unit run.
