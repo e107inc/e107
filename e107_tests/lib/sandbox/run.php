@@ -50,13 +50,43 @@ if ($argv && $argv[0] === '--record')
 	exit(0);
 }
 
+$php = array('-d', 'register_argc_argv=1');
+while ($argv && $argv[0] === '-d')
+{
+	$php = array_merge($php, array_splice($argv, 0, 2));
+}
+$name = array_shift($argv);
+$jobs = null;
+$args = array();
+for ($i = 0; $i < count($argv); $i++)
+{
+	if ($argv[$i] === '--jobs' || strpos($argv[$i], '--jobs=') === 0)
+	{
+		$jobs = (int) ($argv[$i] === '--jobs' ? $argv[++$i] : (string) substr($argv[$i], 7));
+		continue;
+	}
+	$args[] = $argv[$i];
+}
+
+$codecept = Runner::codeceptOptions();
+try
+{
+	Runner::testsIn($codecept, $args);
+}
+catch (\Symfony\Component\Console\Exception\RuntimeException $e)
+{
+	$unknown = strpos($e->getMessage(), 'does not exist') !== false;
+	fwrite(STDERR, 'error: '.$e->getMessage().($unknown ? " `run` takes --jobs and the options codecept run takes; the PHP and the database it tests on are the env's, which `up` picks." : '')."\n");
+	exit(2);
+}
+
 // One run per env at a time: the sandboxes and their databases are the env's.
 // flock(1) holds the lock outside this process, so no suite process inherits it
 // and a server a test leaves running cannot keep it.
 if (getenv('E107_SANDBOX_LOCKED') !== '1')
 {
 	$lock = escapeshellarg(Runner::STATE.'.lock');
-	$self = implode(' ', array_map('escapeshellarg', array_merge(array(PHP_BINARY, __FILE__), $argv)));
+	$self = implode(' ', array_map('escapeshellarg', array_merge(array(PHP_BINARY, __FILE__), array_slice($_SERVER['argv'], 1))));
 	$run = proc_open("flock -n $lock true || echo '>> another suite run holds this env; waiting for it to finish' >&2; E107_SANDBOX_LOCKED=1 exec flock -o $lock $self",
 		array(STDIN, STDOUT, STDERR), $pipes);
 	exit(proc_close($run));
@@ -81,24 +111,6 @@ if (!$removes)
 {
 	fwrite(STDERR, "error: an overlay on $host cannot remove a directory of its lower layer, so a test that removes one of the worktree's directories, or moves a directory into one, would fail. That takes $xattrs.\n");
 	exit(2);
-}
-
-$php = array('-d', 'register_argc_argv=1');
-while ($argv && $argv[0] === '-d')
-{
-	$php = array_merge($php, array_splice($argv, 0, 2));
-}
-$name = array_shift($argv);
-$jobs = null;
-$args = array();
-for ($i = 0; $i < count($argv); $i++)
-{
-	if ($argv[$i] === '--jobs' || strpos($argv[$i], '--jobs=') === 0)
-	{
-		$jobs = (int) ($argv[$i] === '--jobs' ? $argv[++$i] : (string) substr($argv[$i], 7));
-		continue;
-	}
-	$args[] = $argv[$i];
 }
 
 // The stack names its sandboxes as aliases of this container, as many as the
@@ -144,28 +156,12 @@ if (PHP_VERSION_ID >= 70000 && function_exists('opcache_get_status'))
 	$php = array_merge($php, array('-d', 'opcache.enable_cli=1', '-d', 'opcache.file_cache='.Runner::OPCACHE, '-d', 'opcache.file_cache_only=1'));
 }
 
-// The arguments codecept's own parser would take as an option's value, which therefore never name a test.
-$valueOptions = array();
-$command = new \Codeception\Command\Run('run');
-foreach ($command->getDefinition()->getOptions() as $option)
-{
-	if ($option->acceptValue())
-	{
-		$valueOptions[] = '--'.$option->getName();
-		if ($option->getShortcut() !== null)
-		{
-			$valueOptions[] = '-'.$option->getShortcut();
-		}
-	}
-}
-
 $output = \Codeception\Configuration::outputDir();
 $runner = new Runner($shell, $databases, $suite, new Timings($output."timings/$name.json"), array(
-	'codecept'      => 'php '.implode(' ', array_map('escapeshellarg', $php)).' vendor/bin/codecept',
-	'loops'         => 'php '.escapeshellarg(__FILE__),
-	'dump'          => "$root/".$params['db']['dump_path'],
-	'base_path'     => (string) getenv('E107_BASE_PATH'),
-	'output'        => $output.$name,
-	'value_options' => $valueOptions,
-));
+	'codecept'  => 'php '.implode(' ', array_map('escapeshellarg', $php)).' vendor/bin/codecept',
+	'loops'     => 'php '.escapeshellarg(__FILE__),
+	'dump'      => "$root/".$params['db']['dump_path'],
+	'base_path' => (string) getenv('E107_BASE_PATH'),
+	'output'    => $output.$name,
+), $codecept);
 exit($runner->run($jobs, $args));
