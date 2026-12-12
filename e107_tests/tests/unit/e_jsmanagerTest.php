@@ -31,14 +31,16 @@
 
 		public function testTheCombinedFileIsNamedForTheRelease()
 		{
-			$paths = array('{e_WEB}js/core/all.jquery.js', '{e_WEB}js/rate/js/jquery.raty.js');
+			$files = array(
+				array('path' => '{e_WEB}js/core/all.jquery.js', 'media' => 'all'),
+				array('path' => '{e_WEB}js/rate/js/jquery.raty.js', 'media' => 'all'),
+			);
+			$named = e_HTTP.'{e_WEB}js/core/all.jquery.js all{e_WEB}js/rate/js/jquery.raty.js all';
 			$token = new ReflectionMethod('e_jsmanager', 'cacheToken');
 			$token->setAccessible(true);
-			$fileId = new ReflectionMethod('e_jsmanager', 'getCacheFileId');
-			$fileId->setAccessible(true);
 
-			$this->assertSame(md5(e_HTTP.implode('', $paths).$token->invoke($this->js)), $fileId->invoke($this->js, $paths));
-			$this->assertNotSame(md5(e_HTTP.implode('', $paths).$this->js->getCacheId()), $fileId->invoke($this->js, $paths), 'the name would not change with the release');
+			$this->assertSame(md5($named.$token->invoke($this->js)), $this->combinedFileId($files));
+			$this->assertNotSame(md5($named.$this->js->getCacheId()), $this->combinedFileId($files), 'the name would not change with the release');
 		}
 
 		public function testIsInAdmin()
@@ -296,6 +298,136 @@
 		$result = $this->js->renderJs('header', 1, true, true);
 
 		self::assertSame(1, substr_count($result, '<script'));
+	}
+
+	public function testTheCombinedFileIsNamedForEachStylesheetsMedia()
+	{
+		self::assertNotSame(
+			$this->combinedFileId(array(array('path' => '{e_WEB}css/e107.css', 'media' => 'all'))),
+			$this->combinedFileId(array(array('path' => '{e_WEB}css/e107.css', 'media' => 'print')))
+		);
+	}
+
+	public function testACombinedStylesheetKeepsItsMedia()
+	{
+		$js = $this->combiningJs();
+		$js->otherCSS('{e_WEB}css/e107.css', 'print');
+		$js->otherCSS('{e_WEB}js/bootstrap-notify/css/bootstrap-notify.css', 'screen and (max-width: 600px)');
+		$js->otherCSS('{e_WEB}js/core/all.jquery.css');
+		$js->renderJs('other_css', null, 'css', true);
+
+		ob_start();
+		$js->renderCached('css');
+		$combined = $this->journalCombinedFile(ob_get_clean(), 'css');
+
+		self::assertNotSame('', $combined, 'precondition: the page links a combined file');
+
+		$bundle = file_get_contents(e_WEB.'cache/'.$combined);
+
+		self::assertStringContainsString($this->combinedSection($js, '{e_WEB}css/e107.css', 'print'), $bundle);
+		self::assertStringContainsString($this->combinedSection($js, '{e_WEB}js/bootstrap-notify/css/bootstrap-notify.css', 'screen and (max-width: 600px)'), $bundle);
+		self::assertStringContainsString($this->combinedSection($js, '{e_WEB}js/core/all.jquery.css', 'all'), $bundle, 'control: a stylesheet for all media goes in as it is');
+	}
+
+	public function testAStylesheetInConditionalCommentsKeepsItsOwnLink()
+	{
+		$js = $this->combiningJs();
+		$js->otherCSS('{e_WEB}css/e107.css', 'all', '<!--[if IE]>', '<![endif]-->');
+
+		$result = $js->renderJs('other_css', null, 'css', true);
+
+		self::assertSame(1, preg_match('#<!--\[if IE\]>\s*<link [^>]*href="[^"]*/css/e107\.css[^"]*"[^>]*>\s*<!\[endif\]-->#', $result), $result);
+	}
+
+	public function testAScriptInConditionalCommentsKeepsItsOwnTag()
+	{
+		$js = $this->combiningJs();
+		$js->footerFile('{e_PLUGIN}forum/js/forum.js', 5, '<!--[if lt IE 9]>', '<![endif]-->');
+
+		$result = $js->renderJs('footer', 5, true, true);
+
+		self::assertSame(1, preg_match('#<!--\[if lt IE 9\]>\s*<script src="[^"]*/forum/js/forum\.js[^"]*"></script>\s*<!\[endif\]-->#', $result), $result);
+	}
+
+	/**
+	 * @dataProvider mediaThatCouldBreakTheCombinedFile
+	 * @param string $media
+	 */
+	public function testAMediaThatCouldBreakTheCombinedFileKeepsItsOwnLink($media)
+	{
+		$js = $this->combiningJs();
+		$js->otherCSS('{e_WEB}css/e107.css', $media);
+
+		$result = $js->renderJs('other_css', null, 'css', true);
+
+		self::assertSame(1, preg_match('#<link [^>]*href="[^"]*/css/e107\.css[^"]*"#', $result), $result);
+	}
+
+	/**
+	 * @return array[] what {@see e_jsmanagerTest::testAMediaThatCouldBreakTheCombinedFileKeepsItsOwnLink()} takes
+	 */
+	public function mediaThatCouldBreakTheCombinedFile()
+	{
+		return array(
+			'a brace that ends the block'      => array('print{}body{display:none}'),
+			'a comment that runs on'           => array('print/*'),
+			'a bracket left open'              => array('print and (color'),
+			'a bracket closed before it opens' => array('print and )(color'),
+		);
+	}
+
+	/**
+	 * @return e_jsmanager one that combines what it can, as on a site with JS/CSS Cache on
+	 */
+	private function combiningJs()
+	{
+		return $this->make('e_jsmanager', array('_cache_enabled' => true));
+	}
+
+	/**
+	 * @param array<int, array{path: string, media: string}> $files
+	 * @return string the name {@see e_jsmanager::getCacheFileId()} gives their combined file
+	 */
+	private function combinedFileId(array $files)
+	{
+		$fileId = new ReflectionMethod('e_jsmanager', 'getCacheFileId');
+		$fileId->setAccessible(true);
+
+		return $fileId->invoke($this->js, $files);
+	}
+
+	/**
+	 * Journal the combined file a page links, so the sandbox takes it back even when the test fails.
+	 * @param string $page
+	 * @param string $type css|js
+	 * @return string the file's name, or '' when the page links none
+	 */
+	private function journalCombinedFile($page, $type)
+	{
+		if(!preg_match('#/cache/([0-9a-f]{32}\.'.$type.')#', $page, $combined))
+		{
+			return '';
+		}
+
+		\Helper\AppFileRegistry::didWrite(e107::getFolder('web').'cache/'.$combined[1]);
+
+		return $combined[1];
+	}
+
+	/**
+	 * @param e_jsmanager $js
+	 * @param string $file
+	 * @param string $media
+	 * @return string what the combined CSS should hold for the file
+	 */
+	private function combinedSection($js, $file, $media)
+	{
+		$content = new ReflectionMethod('e_jsmanager', 'getCacheFileContent');
+		$content->setAccessible(true);
+		$path = e107::getParser()->replaceConstants($file);
+		$css = $content->invoke($js, $path, 'css');
+
+		return "/* File: ".str_replace('../', '', $path)." */\n".($media === 'all' ? $css : '@media '.$media.'{'.$css.'}')."\n";
 	}
 
 	}
