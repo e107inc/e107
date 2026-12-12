@@ -35,7 +35,7 @@ class pop3BounceHandler
 	protected	$e107;
 
 	protected $server='';				// String to connect to server
-	protected $serverHost='';			// Host only; empty when bounce mail is not configured
+	protected $serverHost='';
 	protected $username='';
 	protected $password='';
 
@@ -55,7 +55,7 @@ class pop3BounceHandler
 		global $pref;
 		$this->e107 = e107::getInstance();
 		if (($override === FALSE) || !is_array($override))
-		{	// Set up from prefs. Assigning into $override while it is still FALSE is a PHP 8.1 deprecation.
+		{
 			$override = array(
 				'mail_bounce_user'  => varset($pref['mail_bounce_user']),
 				'mail_bounce_pass'  => varset($pref['mail_bounce_pass']),
@@ -93,9 +93,7 @@ class pop3BounceHandler
 	 */
 	function connect() //Connect To the Mail Box
 	{
-		// A blank host is "{:110/pop3}INBOX". Opening that, or a blank login, never reaches a mailbox,
-		// and the false handle then makes getTotalMails() and close_mailbox() fatal on PHP 8.
-		if ($this->serverHost === '' || trim((string) $this->username) === '' || (string) $this->password === '')
+		if ($this->serverHost === '')
 		{
 			$this->mailResource = false;
 
@@ -109,8 +107,6 @@ class pop3BounceHandler
 
 
 	/**
-	 * ext-imap is not part of PHP 8.4, so a cron run must not fatal when imap_open() is absent.
-	 *
 	 * @return resource|object|false
 	 */
 	protected function openMailbox()
@@ -121,6 +117,48 @@ class pop3BounceHandler
 		}
 
 		return imap_open($this->server, $this->username, $this->password);
+	}
+
+
+	/**
+	 * @return string
+	 */
+	protected function mailboxError()
+	{
+		$error = $this->lastImapError();
+
+		if (is_string($error))
+		{
+			$error = trim(str_replace(array("\r\n", "\n", "\r"), ' ', $error));
+		}
+
+		if ($error !== '')
+		{
+			return $error;
+		}
+
+		if (!function_exists('imap_open'))
+		{
+			return 'the PHP IMAP extension is not loaded';
+		}
+
+		return 'could not open the mailbox';
+	}
+
+
+	/**
+	 * @return string
+	 */
+	protected function lastImapError()
+	{
+		if (!function_exists('imap_last_error'))
+		{
+			return '';
+		}
+
+		$error = imap_last_error();
+
+		return is_string($error) ? $error : '';
 	}
 
 
@@ -136,7 +174,6 @@ class pop3BounceHandler
 
 		$headers = $this->mailboxHeaders();
 
-		// imap_headers() returns false on failure, and count() of that is a TypeError on PHP 8.
 		return is_array($headers) ? count($headers) : 0;
 	}
 
@@ -303,13 +340,20 @@ class pop3BounceHandler
 	 * identified, process the bounce.
 	 * Delete all emails after processing, if $pref flag is set.
 	 *
-	 * @return void
+	 * @return string|null failure when a configured mailbox cannot be opened
 	 */
 	public function processBounces()
 	{
-		if (!$this->connect())
+		$this->connect();
+
+		if (!$this->mailResource)
 		{
-			return;
+			if ($this->serverHost === '')
+			{
+				return;
+			}
+
+			return 'Could not open bounce mailbox '.$this->server.': '.$this->mailboxError();
 		}
 
 		$identifier = deftrue('MAIL_IDENTIFIER', 'X-e107-id');
