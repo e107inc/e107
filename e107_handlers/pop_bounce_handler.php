@@ -35,6 +35,7 @@ class pop3BounceHandler
 	protected	$e107;
 
 	protected $server='';				// String to connect to server
+	protected $serverHost='';			// Host only; empty when bounce mail is not configured
 	protected $username='';
 	protected $password='';
 
@@ -54,40 +55,72 @@ class pop3BounceHandler
 		global $pref;
 		$this->e107 = e107::getInstance();
 		if (($override === FALSE) || !is_array($override))
-		{	// Set up from prefs
-			$override['mail_bounce_user'] = $pref['mail_bounce_user'];
-			$override['mail_bounce_pass'] = $pref['mail_bounce_pass'];
-			$override['mail_bounce_email'] = $pref['mail_bounce_email'];
-			$override['mail_bounce_pop3'] = $pref['mail_bounce_pop3'];
-			$override['mail_bounce_type'] = varset($pref['mail_bounce_type'],'pop3');
+		{	// Set up from prefs. Assigning into $override while it is still FALSE is a PHP 8.1 deprecation.
+			$override = array(
+				'mail_bounce_user'  => varset($pref['mail_bounce_user']),
+				'mail_bounce_pass'  => varset($pref['mail_bounce_pass']),
+				'mail_bounce_email' => varset($pref['mail_bounce_email']),
+				'mail_bounce_pop3'  => varset($pref['mail_bounce_pop3']),
+				'mail_bounce_type'  => varset($pref['mail_bounce_type'], 'pop3'),
+			);
 		}
 
-		if($override['mail_bounce_type']=='imap')
+		$host = trim((string) varset($override['mail_bounce_pop3']));
+		$type = varset($override['mail_bounce_type'], 'pop3');
+		if($type=='imap')
 		{
 			$port = varset($override['mail_bounce_port'], '143');
-			$strConnect='{'.$override['mail_bounce_pop3'].':'.$port. '}INBOX';
+			$strConnect='{'.$host.':'.$port. '}INBOX';
 		}
 		else
 		{
 			$port = varset($override['mail_bounce_port'], '110');		// POP3 port
-			$servertype = '/'.varset($override['mail_bounce_type'], 'pop3');
-			$strConnect='{'.$override['mail_bounce_pop3'].':'.$port. $servertype.'}INBOX';
+			$servertype = '/'.$type;
+			$strConnect='{'.$host.':'.$port. $servertype.'}INBOX';
 		}
 		$this->server			=	$strConnect;
-		$this->username			=	$override['mail_bounce_user'];
-		$this->password			=	$override['mail_bounce_pass'];
-		$this->email			=	$override['mail_bounce_email'];
+		$this->serverHost		=	$host;
+		$this->username			=	varset($override['mail_bounce_user']);
+		$this->password			=	varset($override['mail_bounce_pass']);
+		$this->email			=	varset($override['mail_bounce_email']);
 
-		$this->delBounce = ($pref['mail_bounce_delete']) ? true : false;
+		$this->delBounce = vartrue($pref['mail_bounce_delete']) ? true : false;
 	}
 
 
 	/**
-	 * @return void
+	 * @return bool
 	 */
 	function connect() //Connect To the Mail Box
 	{
-		$this->mailResource=imap_open($this->server,$this->username,$this->password);
+		// A blank host is "{:110/pop3}INBOX". Opening that, or a blank login, never reaches a mailbox,
+		// and the false handle then makes getTotalMails() and close_mailbox() fatal on PHP 8.
+		if ($this->serverHost === '' || trim((string) $this->username) === '' || (string) $this->password === '')
+		{
+			$this->mailResource = false;
+
+			return false;
+		}
+
+		$this->mailResource = $this->openMailbox();
+
+		return (bool) $this->mailResource;
+	}
+
+
+	/**
+	 * ext-imap is not part of PHP 8.4, so a cron run must not fatal when imap_open() is absent.
+	 *
+	 * @return resource|object|false
+	 */
+	protected function openMailbox()
+	{
+		if (!function_exists('imap_open'))
+		{
+			return false;
+		}
+
+		return imap_open($this->server, $this->username, $this->password);
 	}
 
 
@@ -96,8 +129,24 @@ class pop3BounceHandler
 	 */
 	function getTotalMails() //Get Total Number off Unread Email In Mailbox
 	{
-		$headers=imap_headers($this->mailResource);
-		return count($headers);
+		if (!$this->mailResource)
+		{
+			return 0;
+		}
+
+		$headers = $this->mailboxHeaders();
+
+		// imap_headers() returns false on failure, and count() of that is a TypeError on PHP 8.
+		return is_array($headers) ? count($headers) : 0;
+	}
+
+
+	/**
+	 * @return array|false
+	 */
+	protected function mailboxHeaders()
+	{
+		return imap_headers($this->mailResource);
 	}
 
 
@@ -239,7 +288,12 @@ class pop3BounceHandler
 	 */
 	function close_mailbox() //Close Mail Box
 	{
-		imap_close($this->mailResource,CL_EXPUNGE);
+		if (!$this->mailResource)
+		{
+			return;
+		}
+
+		imap_close($this->mailResource, CL_EXPUNGE);
 	}
 
 
@@ -253,9 +307,12 @@ class pop3BounceHandler
 	 */
 	public function processBounces()
 	{
+		if (!$this->connect())
+		{
+			return;
+		}
+
 		$identifier = deftrue('MAIL_IDENTIFIER', 'X-e107-id');
-		
-		$this->connect();
 		$tot = $this->getTotalMails();		// Get all the emails
 		for ($i = 1; $i <= $tot; $i++)
 		{
