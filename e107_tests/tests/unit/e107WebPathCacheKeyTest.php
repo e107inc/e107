@@ -74,7 +74,7 @@ class e107WebPathCacheKeyTest extends \Codeception\Test\Unit
 			."'page' => \$page->cache_fname('news.php'), "
 			."'text' => \$text->setMD5('English253,251,0')->cache_fname('nfpCache_default'), "
 			."'nq' => \$nq->cache_fname('nq_news'), "
-			."'combined' => \$fileId->invoke(\$js->newInstanceWithoutConstructor(), array('{e_WEB}css/e107.css'))"
+			."'combined' => \$fileId->invoke(\$js->newInstanceWithoutConstructor(), array(array('path' => '{e_WEB}css/e107.css', 'media' => 'all')))"
 			.")), \"\\n\";";
 
 		list($lines, $status) = $this->runInCli($php, '-d display_errors=1 -d log_errors=0 -d error_reporting='.(E_ALL & ~E_DEPRECATED));
