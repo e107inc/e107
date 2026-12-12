@@ -234,6 +234,10 @@
 					'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js',
 					'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css',
 				)),
+				'x-editable'  => array('cdn.bootstrap.editable', array(
+					'https://cdnjs.cloudflare.com/ajax/libs/x-editable/1.5.1/bootstrap-editable/js/bootstrap-editable.min.js',
+					'https://cdnjs.cloudflare.com/ajax/libs/x-editable/1.5.1/bootstrap-editable/css/bootstrap-editable.css',
+				)),
 			);
 		}
 
@@ -272,6 +276,25 @@
 				'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.js',
 				'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.css',
 			), $this->fileUrls(array('files' => $bootstrap['variants']['dev']['files']) + $bootstrap));
+		}
+
+		public function testTheCdnjsProviderGivesAPluginsCopyOfXEditableTheStylesheetCdnjsHas()
+		{
+			$libraries = $this->librariesWithCdnjsFixture('e107_tests_cdnjs_editable');
+
+			self::assertSame(array(
+				'https://cdnjs.cloudflare.com/ajax/libs/x-editable/1.5.1/bootstrap-editable/js/bootstrap-editable.min.js',
+				'https://cdnjs.cloudflare.com/ajax/libs/x-editable/1.5.1/bootstrap-editable/css/bootstrap-editable.css',
+			), $this->fileUrls($libraries['cdn.bootstrap.editable']));
+		}
+
+		public function testTheCdnjsProviderLeavesAnXEditableWithoutAnUnminifiedVariantItsOwnStylesheet()
+		{
+			$core = $this->corelib->config();
+
+			$libraries = $this->librariesWithCdnjsFixture('e107_tests_cdnjs_editable_bare');
+
+			self::assertSame(array_keys($core['cdn.bootstrap.editable']['files']['css']), array_keys($libraries['cdn.bootstrap.editable']['files']['css']));
 		}
 
 		public function testCoreLibraryPresence()

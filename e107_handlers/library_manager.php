@@ -1161,6 +1161,11 @@ class core_library
 			$libraries['cdn.bootstrap.editable']['library_path'] = str_replace('https://cdn.jsdelivr.net/bootstrap.editable', 'https://cdnjs.cloudflare.com/ajax/libs/x-editable', $libraries['cdn.bootstrap.editable']['library_path']);
 			$libraries['cdn.bootstrap.editable']['path'] .= '/bootstrap-editable';
 
+			if(isset($libraries['cdn.bootstrap.editable']['variants']['dev']['files']['css']))
+			{
+				$libraries['cdn.bootstrap.editable']['files']['css'] = $libraries['cdn.bootstrap.editable']['variants']['dev']['files']['css'];
+			}
+
 			$libraries['cdn.bootstrap.switch']['library_path'] = str_replace('https://cdn.jsdelivr.net/bootstrap.switch', 'https://cdnjs.cloudflare.com/ajax/libs/bootstrap-switch', $libraries['cdn.bootstrap.switch']['library_path']);
 			$libraries['cdn.fontawesome']['library_path'] = str_replace('https://cdn.jsdelivr.net/fontawesome', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome', $libraries['cdn.fontawesome']['library_path']);
 		}
