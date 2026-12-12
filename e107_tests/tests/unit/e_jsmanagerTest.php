@@ -36,10 +36,7 @@
 				array('path' => '{e_WEB}js/rate/js/jquery.raty.js', 'media' => 'all'),
 			);
 			$named = e_HTTP.'{e_WEB}js/core/all.jquery.js all{e_WEB}js/rate/js/jquery.raty.js all';
-			$token = new ReflectionMethod('e_jsmanager', 'cacheToken');
-			$token->setAccessible(true);
-
-			$this->assertSame(md5($named.$token->invoke($this->js)), $this->combinedFileId($files));
+			$this->assertSame(md5($named.$this->privateMethod('cacheToken')->invoke($this->js)), $this->combinedFileId($files));
 			$this->assertNotSame(md5($named.$this->js->getCacheId()), $this->combinedFileId($files), 'the name would not change with the release');
 		}
 
@@ -376,6 +373,57 @@
 		);
 	}
 
+	/**
+	 * @dataProvider whitespaceThatKeepsTwoTermsApart
+	 * @param string $css
+	 * @param string $combined
+	 */
+	public function testTheCombinedCssKeepsOneSpaceWhereNothingElseKeepsTwoTermsApart($css, $combined)
+	{
+		self::assertSame($combined, $this->compressedCss($css));
+	}
+
+	/**
+	 * @return array[] what {@see e_jsmanagerTest::testTheCombinedCssKeepsOneSpaceWhereNothingElseKeepsTwoTermsApart()} takes
+	 */
+	public function whitespaceThatKeepsTwoTermsApart()
+	{
+		return array(
+			'a double space in a value'               => array("a{padding:5px  10px}", 'a{padding:5px 10px} '),
+			'a value over two lines'                  => array("a{border:1px\nsolid red}", 'a{border:1px solid red} '),
+			'a selector over two lines'               => array(".menu\na{}", '.menu a{} '),
+			'a media query broken before its bracket' => array("@media screen and\n(max-width:600px){}", '@media screen and (max-width:600px){} '),
+			'a plus in calc()'                        => array("a{width:calc(1px\n+\n2px)}", 'a{width:calc(1px + 2px)} '),
+			'a negative value after another'          => array("a{margin:0\n-1px}", 'a{margin:0 -1px} '),
+			'a selector after a closing bracket'      => array(":not(.a)\n.b{}", ':not(.a) .b{} '),
+			'a pseudo-class after a descendant space' => array(".a\n:hover{}", '.a :hover{} '),
+		);
+	}
+
+	/**
+	 * @dataProvider whitespaceBesideADelimiter
+	 * @param string $css
+	 * @param string $combined
+	 */
+	public function testTheCombinedCssDropsWhitespaceBesideADelimiterAsBefore($css, $combined)
+	{
+		self::assertSame($combined, $this->compressedCss($css));
+	}
+
+	/**
+	 * @return array[] what {@see e_jsmanagerTest::testTheCombinedCssDropsWhitespaceBesideADelimiterAsBefore()} takes
+	 */
+	public function whitespaceBesideADelimiter()
+	{
+		return array(
+			'beside braces, semicolons and commas' => array(".a\n,\n.b\n{\n\tcolor:red\n;\n\tmargin:0 auto\n}\n.c{}", '.a,.b{color:red;margin:0 auto} .c{} '),
+			'around a child combinator'            => array("a\n>\nb{}", 'a>b{} '),
+			'around a sibling combinator'          => array("a\n~\nb{}", 'a~b{} '),
+			'after a colon and before !important'  => array("a{color:\nred\n!important}", 'a{color:red!important} '),
+			'inside brackets'                      => array("a{width:calc(\n1px\n)}", 'a{width:calc(1px)} '),
+		);
+	}
+
 	public function testTheCombinedCssLeavesAnAddressThatIsNotRelativeToItsFolderAsWritten()
 	{
 		$css = $this->combinedCssOf(".a { background: url(/images/a.png); }\n.b { filter: url(#grad); }\n.c { background: url(//cdn.example.com/a.png); }\n.d { background: url(HTTP://example.org/a.png); }\n.e { background: url(../../../a.png); }\n.f { background: url('/images/a b.png'); }\n.g { background: url('../../../a b.png'); }\n.h { background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=); }\n.i { background: url(' /images/a.png'); }\n.j { background: url(\n/images/b.png); }\n.k { background: url(images/a.png); }\n");
@@ -402,10 +450,7 @@
 	 */
 	private function combinedFileId(array $files)
 	{
-		$fileId = new ReflectionMethod('e_jsmanager', 'getCacheFileId');
-		$fileId->setAccessible(true);
-
-		return $fileId->invoke($this->js, $files);
+		return $this->privateMethod('getCacheFileId')->invoke($this->js, $files);
 	}
 
 	/**
@@ -424,6 +469,27 @@
 		\Helper\AppFileRegistry::didWrite(e107::getFolder('web').'cache/'.$combined[1]);
 
 		return $combined[1];
+	}
+
+	/**
+	 * @param string $name
+	 * @return ReflectionMethod the e_jsmanager method of that name, callable from here though private
+	 */
+	private function privateMethod($name)
+	{
+		$method = new ReflectionMethod('e_jsmanager', $name);
+		$method->setAccessible(true);
+
+		return $method;
+	}
+
+	/**
+	 * @param string $css
+	 * @return string what {@see e_jsmanager::compress()} makes of it for the combined CSS
+	 */
+	private function compressedCss($css)
+	{
+		return $this->privateMethod('compress')->invoke($this->js, $css, 'css');
 	}
 
 	/**
@@ -446,10 +512,8 @@
 	 */
 	private function combinedSection($js, $file, $media)
 	{
-		$content = new ReflectionMethod('e_jsmanager', 'getCacheFileContent');
-		$content->setAccessible(true);
 		$path = e107::getParser()->replaceConstants($file);
-		$css = $content->invoke($js, $path, 'css');
+		$css = $this->privateMethod('getCacheFileContent')->invoke($js, $path, 'css');
 
 		return "/* File: ".str_replace('../', '', $path)." */\n".($media === 'all' ? $css : '@media '.$media.'{'.$css.'}')."\n";
 	}

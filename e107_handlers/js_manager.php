@@ -1973,11 +1973,29 @@ class e_jsmanager
     	$minify = preg_replace( '!/\*[^*]*\*+([^/][^*]*\*+)*/!', '', $minify );
 
         /* remove tabs, spaces, newlines, etc. */
-    	$minify = str_replace( array("\r\n", "\r", "\n", "\t", '  ', '    ', '    '), '', $minify );
+    	$minify = preg_replace_callback('/([^ \t\r\n]?)([ \t\r\n]+)(?=([^ \t\r\n]?))/', array($this, 'squeezeCssWhitespace'), $minify);
 		$minify = str_replace("}","} ",$minify);
 
         return $minify;
     }
+
+
+	/**
+	 * {@see e_jsmanager::compress()} callback: drops a run of whitespace as it always has, but leaves one space where nothing else keeps two terms apart.
+	 * @param string[] $match the character before the run, the run, and the character after it
+	 * @return string
+	 */
+	private function squeezeCssWhitespace($match)
+	{
+		$space = str_replace(array("\r\n", "\r", "\n", "\t", '  '), '', $match[2]);
+
+		if($space === '' && $match[1] !== '' && $match[3] !== '' && strpos('{};,>~(:', $match[1]) === false && strpos('{};,>~)!', $match[3]) === false)
+		{
+			$space = ' ';
+		}
+
+		return $match[1].$space;
+	}
 
 
 	/**
