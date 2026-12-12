@@ -4,6 +4,7 @@
 	class e_library_managerTest extends \Codeception\Test\Unit
 	{
 		use \Test\BootedCli;
+		use \Test\CorePrefs;
 
 		/**
 		 * Library manager whose file handler refuses every network read, so any
@@ -153,7 +154,7 @@
 					"Missing CDN header fixture for '$name'. Run testRefreshCdnFixtures to snapshot it " .
 					"(see the method's skip message for the command)."
 				);
-				$url = $this->versionFileUrl($config[$name]);
+				$url = $this->fileUrl($config[$name], $config[$name]['version_arguments']['file']);
 				$fixtures[$url] = file_get_contents($fixturePath);
 			}
 
@@ -187,6 +188,90 @@
 					"the pin is stale or the header fixture needs refreshing (run testRefreshCdnFixtures)."
 				);
 			}
+		}
+
+		public function testTheCdnjsProviderServesEveryCoreCdnLibraryFromCdnjs()
+		{
+			$libraries = $this->librariesWithCdnjsChosen();
+
+			foreach($this->cdnLibraries as $name)
+			{
+				foreach($this->fileUrls($libraries[$name]) as $url)
+				{
+					self::assertSame(1, preg_match('#^https://cdnjs\.cloudflare\.com/ajax/libs/[\w.-]+/'.preg_quote($libraries[$name]['version'], '#').'/(?!dist/)#', $url),
+						"'$name' with cdnjs chosen loads $url; cdnjs serves an npm package's build without its dist/ folder"
+					);
+				}
+			}
+		}
+
+		/**
+		 * @dataProvider librariesMovedToCdnjs
+		 * @param string $name
+		 * @param string[] $addresses
+		 */
+		public function testTheCdnjsProviderLoadsEachMovedLibraryFromAnAddressCdnjsServes($name, $addresses)
+		{
+			$libraries = $this->librariesWithCdnjsChosen();
+
+			self::assertSame($addresses, $this->fileUrls($libraries[$name]));
+		}
+
+		/**
+		 * @return array[] each library the cdnjs provider moves, with the addresses cdnjs answered 200 for on 2026-12-12
+		 */
+		public function librariesMovedToCdnjs()
+		{
+			return array(
+				'jQuery Once' => array('cdn.jquery.once', array(
+					'https://cdnjs.cloudflare.com/ajax/libs/jquery-once/2.2.3/jquery.once.min.js',
+				)),
+				'Bootstrap 4' => array('cdn.bootstrap4', array(
+					'https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.3.1/js/bootstrap.bundle.min.js',
+					'https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.3.1/css/bootstrap.min.css',
+				)),
+				'Bootstrap 5' => array('cdn.bootstrap5', array(
+					'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.2.3/js/bootstrap.bundle.min.js',
+					'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.2.3/css/bootstrap.min.css',
+				)),
+			);
+		}
+
+		public function testTheCdnjsProviderLeavesBootstrapAPluginRePointsAndMovesAFileListItGives()
+		{
+			$libraries = $this->librariesWithCdnjsFixture('e107_tests_cdnjs_repoint');
+
+			self::assertSame(array(
+				'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js',
+				'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css',
+			), $this->fileUrls($libraries['cdn.bootstrap5']), "core's definition a plugin re-points keeps the files that address serves");
+			self::assertSame(array(
+				'https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.3.1/js/bootstrap.min.js',
+				'https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.3.1/css/bootstrap.min.css',
+			), $this->fileUrls($libraries['cdn.bootstrap4']), "a plain list of files on core's address moves with the rest");
+		}
+
+		public function testTheCdnjsProviderLeavesBootstrapOnAPathAPluginGivesIt()
+		{
+			$core = $this->corelib->config();
+
+			$libraries = $this->librariesWithCdnjsFixture('e107_tests_cdnjs_path');
+
+			self::assertSame(array(
+				$core['cdn.bootstrap5']['library_path'].'/dist/js/bootstrap.bundle.min.js',
+				$core['cdn.bootstrap5']['library_path'].'/dist/css/bootstrap.min.css',
+			), $this->fileUrls($libraries['cdn.bootstrap5']));
+		}
+
+		public function testTheCdnjsProviderMovesTheFilesOfAVariantAPluginGivesBootstrap()
+		{
+			$libraries = $this->librariesWithCdnjsFixture('e107_tests_cdnjs_variant');
+			$bootstrap = $libraries['cdn.bootstrap5'];
+
+			self::assertSame(array(
+				'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.2.3/js/bootstrap.bundle.js',
+				'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.2.3/css/bootstrap.css',
+			), $this->fileUrls(array('files' => $bootstrap['variants']['dev']['files']) + $bootstrap));
 		}
 
 		public function testCoreLibraryPresence()
@@ -294,7 +379,7 @@
 
 			foreach($this->cdnLibraries as $name)
 			{
-				$url = $this->versionFileUrl($config[$name]);
+				$url = $this->fileUrl($config[$name], $config[$name]['version_arguments']['file']);
 				$content = $realFile->getRemoteContent($url);
 
 				$this->assertNotEmpty($content, "Failed to fetch $url for '$name' (dead CDN pin?).");
@@ -305,19 +390,83 @@
 		}
 
 		/**
-		 * The URL that {@see e_library_manager::detect()} reads to sniff a
-		 * library's version, resolved exactly as getVersion() builds it.
-		 *
+		 * @param array $prefs more core preferences to set while it builds
+		 * @return array[] every registered library, as {@see e_library_manager::info()} builds it with cdnjs chosen
+		 */
+		private function librariesWithCdnjsChosen(array $prefs = array())
+		{
+			$lib = $this->lib;
+
+			return $this->withCdnjsChosen(function () use ($lib)
+			{
+				return $lib->info(null, true);
+			}, $prefs);
+		}
+
+		/**
+		 * @param string $plugin a fixture plugin under tests/_data/cdnjs/, put in place and enabled while the libraries build
+		 * @return array[] every registered library, as {@see e_library_manager::info()} builds it with cdnjs chosen
+		 */
+		private function librariesWithCdnjsFixture($plugin)
+		{
+			$this->getModule('\Helper\Unit')->writeAppFile('e107_plugins/'.$plugin.'/e_library.php', file_get_contents(codecept_data_dir().'cdnjs/'.$plugin.'/e_library.php'));
+			$list = (array) e107::pref('core', 'e_library_list');
+			$list[$plugin] = $plugin;
+
+			return $this->librariesWithCdnjsChosen(array('e_library_list' => $list));
+		}
+
+		/**
+		 * @param callable $run
+		 * @param array $prefs more core preferences to set while it runs
+		 * @return mixed what $run returns, run with cdnjs chosen as the CDN provider
+		 */
+		private function withCdnjsChosen(callable $run, array $prefs = array())
+		{
+			$restore = $this->withCorePrefs(array('e_jslib_cdn_provider' => 'cdnjs') + $prefs);
+
+			try
+			{
+				return $run();
+			}
+			finally
+			{
+				$restore();
+			}
+		}
+
+		/**
+		 * @param array $library
+		 * @return string[] the URL each of its files loads from, in the order it lists them
+		 */
+		private function fileUrls($library)
+		{
+			$urls = array();
+
+			foreach($library['files'] as $files)
+			{
+				foreach(array_keys($files) as $file)
+				{
+					$urls[] = $this->fileUrl($library, $file);
+				}
+			}
+
+			return $urls;
+		}
+
+		/**
+		 * The URL a library's file loads from, resolved exactly as {@see e_library_manager::getVersion()} builds it.
 		 * @param array $library one core_library::config() entry
+		 * @param string $file a key of its files, or its version_arguments file
 		 * @return string
 		 */
-		private function versionFileUrl($library)
+		private function fileUrl($library, $file)
 		{
 			$libraryPath = e107::getParser()->replaceConstants($library['library_path']);
 			$libraryPath = ($library['path'] !== '' ? rtrim($libraryPath, '/') . '/' . $library['path'] : $libraryPath);
 			$libraryPath = rtrim($libraryPath, '/');
 
-			return $libraryPath . '/' . $library['version_arguments']['file'];
+			return $libraryPath . '/' . $file;
 		}
 
 		/**
