@@ -376,6 +376,18 @@
 		);
 	}
 
+	public function testTheCombinedCssLeavesAnAddressThatIsNotRelativeToItsFolderAsWritten()
+	{
+		$css = $this->combinedCssOf(".a { background: url(/images/a.png); }\n.b { filter: url(#grad); }\n.c { background: url(//cdn.example.com/a.png); }\n.d { background: url(HTTP://example.org/a.png); }\n.e { background: url(../../../a.png); }\n.f { background: url('/images/a b.png'); }\n.g { background: url('../../../a b.png'); }\n.h { background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=); }\n.i { background: url(' /images/a.png'); }\n.j { background: url(\n/images/b.png); }\n.k { background: url(images/a.png); }\n");
+
+		foreach(array('url(/images/a.png)', 'url(#grad)', 'url(//cdn.example.com/a.png)', 'url(HTTP://example.org/a.png)', 'url(../../../a.png)', "url('/images/a b.png')", "url('../../../a b.png')", 'url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)', "url(' /images/a.png')", 'url(/images/b.png)') as $url)
+		{
+			self::assertStringContainsString($url, $css);
+		}
+
+		self::assertSame(1, preg_match('#url\([^)\'"]*/e107_web/css/images/a\.png\)#', $css), 'control: a relative path is still pointed at its folder');
+	}
+
 	/**
 	 * @return e_jsmanager one that combines what it can, as on a site with JS/CSS Cache on
 	 */
@@ -412,6 +424,18 @@
 		\Helper\AppFileRegistry::didWrite(e107::getFolder('web').'cache/'.$combined[1]);
 
 		return $combined[1];
+	}
+
+	/**
+	 * @param string $css a stylesheet's text
+	 * @return string what the combined CSS holds for a stylesheet in e107_web/css/ with that text
+	 */
+	private function combinedCssOf($css)
+	{
+		$file = 'css/e107_tests_urls.css';
+		$this->getModule('\Helper\Unit')->writeAppFile(e107::getFolder('web').$file, $css);
+
+		return $this->combinedSection($this->js, '{e_WEB}'.$file, 'all');
 	}
 
 	/**
