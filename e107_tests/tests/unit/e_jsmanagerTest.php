@@ -176,6 +176,16 @@ class e_jsmanagerTest extends \Test\Unit
 		);
 	}
 
+	public function testTheCombinedCssPointsAQuotedPathWithASpaceOrBracketAtItsFolder()
+	{
+		$css = $this->combinedCssOf(".a { background: url('images/a b.png'); }\n.b { background: url(\"images/a(1).png\"); }\n.c { background: url('images/ab.png'); }\n");
+
+		self::assertSame(1, preg_match('#url\(([^)]*)images/ab\.png\)#', $css, $folder), 'control: a quoted path without a space is pointed at its folder');
+		self::assertStringEndsWith('/e107_web/css/', $folder[1]);
+		self::assertStringContainsString("url('".$folder[1]."images/a b.png')", $css);
+		self::assertStringContainsString('url("'.$folder[1].'images/a(1).png")', $css);
+	}
+
 	public function testTheCombinedCssLeavesAnAddressThatIsNotRelativeToItsFolderAsWritten()
 	{
 		$css = $this->combinedCssOf(".a { background: url(/images/a.png); }\n.b { filter: url(#grad); }\n.c { background: url(//cdn.example.com/a.png); }\n.d { background: url(HTTP://example.org/a.png); }\n.e { background: url(../../../a.png); }\n.f { background: url('/images/a b.png'); }\n.g { background: url('../../../a b.png'); }\n.h { background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=); }\n.i { background: url(' /images/a.png'); }\n.j { background: url(\n/images/b.png); }\n.k { background: url(images/a.png); }\n");
