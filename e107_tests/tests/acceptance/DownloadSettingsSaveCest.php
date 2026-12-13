@@ -43,6 +43,19 @@ class DownloadSettingsSaveCest
 		$I->dontSeeElement('[onmouseover]');
 	}
 
+	public function anAgreementTextKeepsOnlyWhatItsAuthorMayPost(AcceptanceTester $I)
+	{
+		$this->saveAsADownloadsAdministrator($I, array('agree_text' => '<b onmouseover="dlsetq3()">Agree dlsetq3</b>'));
+
+		$I->resetAllCookies();
+		$I->loginAsAdmin();
+		$I->amOnPage(self::SETTINGS);
+		$shown = $I->grabTextFrom('textarea[name=agree_text]');
+
+		$I->assertStringContainsString('<b>Agree dlsetq3</b>', $shown);
+		$I->assertStringNotContainsString('onmouseover', $shown);
+	}
+
 	public function theRecentDaysSettingStaysInItsField(AcceptanceTester $I)
 	{
 		$days = "7' data-dlsetq3='1";
