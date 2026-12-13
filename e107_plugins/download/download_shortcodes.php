@@ -50,7 +50,7 @@ class download_shortcodes extends e_shortcode
 	 *
 	 * Configured in Admin-UI at `/e107_plugins/download/admin_download.php?mode=main&action=settings`
 	 *
-	 * @return string|null JSON string with the contents of the "agree_text" pref reformatted without HTML
+	 * @return string|null JSON string with the contents of the "agree_text" pref reformatted without HTML, its character references decoded
 	 *                     {@see null} if the "agree_flag" pref is not truthy or if the formatted "agree_text" is empty.
 	 */
 	private function getAgreeTextAsHtmlAttributeJsonString()
@@ -59,7 +59,7 @@ class download_shortcodes extends e_shortcode
 
 		$rawAgreeText = isset($this->pref['agree_text']) ? $this->pref['agree_text'] : "";
 		$tp = e107::getParser();
-		$agreeText = $tp->toJSON($tp->toText($rawAgreeText), true);
+		$agreeText = $tp->toJSON(html_entity_decode($tp->toText($rawAgreeText), ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
 
 		if (!$agreeText) return null;
 
