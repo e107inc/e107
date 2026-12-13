@@ -13,6 +13,7 @@ use e107\Reflection\ReflectionMethod;
 class e_parseTest extends \Test\Unit
 {
 	use \Test\PictureReferrerPolicy;
+	use \Test\HtmlAttributes;
 
 	/** @var e_parse */
 	private $tp;
@@ -1929,7 +1930,7 @@ EXPECTED;
 	public function testToRssKeepsAMembersEncodedTagAsText($stored, $tags)
 	{
 		$result = $this->tp->toRss($stored, $tags);
-		$html = $tags ? $result : html_entity_decode($result, ENT_QUOTES | ENT_XML1, 'UTF-8');
+		$html = $tags ? $result : $this->escapedFeedHtml($result);
 
 		self::assertStringContainsString('src=x', $html);
 		self::assertStringNotContainsString('<img', $html);
@@ -1948,6 +1949,134 @@ EXPECTED;
 			'an unpaired stored marker, plain feeds'  => array('lead [html] then '.$tag.' tail', false),
 			'a marker rendering rebuilds, plain feeds' => array('[ht[b][/b]ml] '.$tag, false),
 		);
+	}
+
+	/**
+	 * {@see e_parse::toRss()} keeps a member's apostrophe inside the bbcode attribute it was typed in, in RSS 2.0's HTML and in escaped HTML, as on the site.
+	 *
+	 * @dataProvider membersApostrophesInAttributes
+	 * @param string $stored    a post as {@see e_parse::toDB()} stores it for a member
+	 * @param string $tag       the element the bbcode writes
+	 * @param string $attribute the attribute the apostrophe was typed in
+	 */
+	public function testToRssKeepsAMembersApostropheInItsAttribute($stored, $tag, $attribute)
+	{
+		foreach (array($this->rssHtml($this->tp->toRss($stored, true)), $this->escapedFeedHtml($this->tp->toRss($stored, 1))) as $html)
+		{
+			self::assertSame(array(), $this->attributesOf($html, '//@data-x'), $html);
+			self::assertStringContainsString("'data-x='1", implode(' ', $this->attributesOf($html, '//'.$tag.'/@'.$attribute)), $html);
+		}
+	}
+
+	/**
+	 * @return array
+	 */
+	public function membersApostrophesInAttributes()
+	{
+		return array(
+			'an image address'                => array('[img]http://example.test/a.png?&#039;data-x=&#039;1[/img]', 'img', 'src'),
+			'an image alt'                    => array('[img alt=x&#039;data-x=&#039;1]http://example.test/a.png[/img]', 'img', 'alt'),
+			'a link address'                  => array('[link=http://example.test/?&#039;data-x=&#039;1]x[/link]', 'a', 'href'),
+			'a link address as its text'      => array('[link]http://example.test/?&#039;data-x=&#039;1[/link]', 'a', 'href'),
+			'the entity with its & encoded'   => array('[link=http://example.test/?&amp;#039;data-x=&amp;#039;1]x[/link]', 'a', 'href'),
+		);
+	}
+
+	/**
+	 * {@see e_parse::toRss()} keeps the delimiters of an administrator's attribute value that holds a double quote.
+	 */
+	public function testToRssKeepsAnAttributeDelimitedByApostrophes()
+	{
+		$stored = '<p title=&#039;x&quot; data-x=1 y&#039;>hi</p>';
+
+		foreach (array($this->rssHtml($this->tp->toRss($stored, true)), $this->escapedFeedHtml($this->tp->toRss($stored, 1))) as $html)
+		{
+			self::assertSame(array(), $this->attributesOf($html, '//@data-x'), $html);
+			self::assertSame(array('x" data-x=1 y'), array_values($this->attributesOf($html, '//p/@title')), $html);
+		}
+	}
+
+	/**
+	 * {@see e_parse::toRss()} prints a member's bbcode that rendering rebuilds as text in the escaped feeds.
+	 *
+	 * @dataProvider membersRebuiltBbcodes
+	 * @param string $stored a post as {@see e_parse::toDB()} stores it for a member
+	 * @param string $text   what a reader reads
+	 */
+	public function testToRssPrintsARebuiltBbcodeAsTextInTheEscapedFeeds($stored, $text)
+	{
+		self::assertSame($text, $this->escapedFeedHtml($this->tp->toRss($stored)));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function membersRebuiltBbcodes()
+	{
+		return array(
+			'a link'                     => array('[li[b][/b]nk=http://example.test/?&#039;data-x=&#039;1]x[/link] tail', 'x tail'),
+			'a link address as its text' => array('[li[b][/b]nk]http://example.test/?&#039;data-x=&#039;1[/link] tail', "http://example.test/?'data-x='1 tail"),
+			'an image'                   => array('[im[b][/b]g]http://example.test/a.png?&#039;data-x=&#039;1[/img] tail', ' tail'),
+		);
+	}
+
+	/**
+	 * {@see e_parse::toRss()} keeps each line break in the escaped feeds as rendering wrote it.
+	 *
+	 * @dataProvider lineBreaks
+	 * @param string $stored a text as it reaches {@see e_parse::toRss()}
+	 * @param string $text   what a reader reads
+	 */
+	public function testToRssKeepsALineBreakInTheEscapedFeeds($stored, $text)
+	{
+		self::assertSame($text, $this->escapedFeedHtml($this->tp->toRss($stored)));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function lineBreaks()
+	{
+		return array(
+			'code'                       => array("[code]line one\nline two[/code]", 'line one<br />line two'),
+			'html paragraphs'            => array("[html]<p>one</p>\n<p>two</p>[/html]", 'one<br />two'),
+			'code beside an html code'   => array("[code]a\nb[/code] [html]", "a\nb "),
+			'text after an html code'    => array("[html] x\ny", " x\ny"),
+			'text after a markdown code' => array("[markdown]a\nb", "[markdown]a\nb"),
+			'a bare < before a break'    => array("[html]<p>a <\nb</p>[/html]", 'a <<br />b'),
+		);
+	}
+
+	/**
+	 * {@see e_parse::toRss()} prints a member's apostrophe in text as an apostrophe, in RSS 2.0's HTML and in the escaped feeds.
+	 */
+	public function testToRssPrintsAMembersApostropheInTextAsOne()
+	{
+		$stored = 'It&#039;s [b]Bob&amp;#039;s[/b]';
+
+		self::assertSame("It's Bob's", $this->tp->toRss($stored));
+		self::assertSame("It's Bob's", html_entity_decode(strip_tags($this->rssHtml($this->tp->toRss($stored, true))), ENT_QUOTES, 'UTF-8'));
+	}
+
+	/**
+	 * @param string $escaped {@see e_parse::toRss()} output with $tags other than true
+	 * @return string what a reader reads from it
+	 */
+	private function escapedFeedHtml($escaped)
+	{
+		return html_entity_decode($escaped, ENT_QUOTES | ENT_XML1, 'UTF-8');
+	}
+
+	/**
+	 * @param string $cdata {@see e_parse::toRss()} output with $tags true
+	 * @return string the HTML it carries
+	 */
+	private function rssHtml($cdata)
+	{
+		self::assertTrue($this->isValidXML($cdata), $cdata);
+		self::assertStringStartsWith('<![CDATA[', $cdata);
+
+		return (string) substr($cdata, strlen('<![CDATA['), -strlen(']]>'));
 	}
 
 	private function isValidXML($xmlContent)

@@ -4531,8 +4531,9 @@ class e_parse
 	 */
 	private function rssText($text, $tags, $emailModifiers)
 	{
+		$plain = ($tags != true);
 
-		if ($tags != true)
+		if ($plain)
 		{
 			$text = $this->toHTML($text, true);
 			$text = strip_tags($text);
@@ -4541,17 +4542,28 @@ class e_parse
 
 		$text = ($emailModifiers === null) ? $this->toEmail($text) : $this->toEmail($text, '', $emailModifiers);
 
-		$search = array('&amp;#039;', '&amp;#036;', '&#039;', '&#036;', e_BASE, "href='request.php", '<!-- bbcode-html-start -->', '<!-- bbcode-html-end -->');
-		$replace = array("'", '$', "'", '$', SITEURL, "href='" . SITEURL . 'request.php', '', '');
+		if ($plain)
+		{
+			$text = str_replace("\f", '<br />', $this->stripTagsKeepingLineBreaks($text, "\f"));
+		}
+
+		$search = array('&amp;#036;', '&#036;', e_BASE, "href='request.php", '<!-- bbcode-html-start -->', '<!-- bbcode-html-end -->');
+		$replace = array('$', '$', SITEURL, "href='" . SITEURL . 'request.php', '', '');
 		$text = str_replace($search, $replace, $text);
 
 		$text = $this->ampEncode($text);
+
+		if ($plain)
+		{
+			$text = str_replace('&amp;#039;', "'", $text);
+		}
 
 		// if CDATA happens to be quoted in the text.
 		$text = str_replace(['<![CDATA', ']]>'], ['&lt;![CDATA', ']]&gt;'], $text);
 
 		if ($tags === true)
 		{
+			$text = str_replace('&amp;#039;', '&#039;', $text);
 			$text = !empty($text) ? '<![CDATA[' . $text . ']]>' : '';
 		}
 		else
@@ -4608,6 +4620,17 @@ class e_parse
 
 
 	/**
+	 * @param string $html
+	 * @param string $lineBreak what each line break tag becomes; whitespace, or a bare < before it starts a tag
+	 * @return string its text
+	 */
+	private function stripTagsKeepingLineBreaks($html, $lineBreak)
+	{
+		return strip_tags(str_ireplace(array('<br>', '<br />', '<br/>'), $lineBreak, $html));
+	}
+
+
+	/**
 	 * Convert any string back to plain text.
 	 *
 	 * @param $text
@@ -4626,8 +4649,7 @@ class e_parse
 		{
 			$text = $this->toHTML($text, true);
 			$text = str_replace("\n", '', $text); // clean-out line-breaks.
-			$text = str_ireplace(array('<br>', '<br />', '<br/>'), "\n", $text);
-			$text = strip_tags($text);
+			$text = $this->stripTagsKeepingLineBreaks($text, "\n");
 		}
 
 		$search = array('&amp;#039;', '&amp;#036;', '&#039;', '&#036;', '&#092;', '&amp;#092;');
