@@ -224,7 +224,7 @@ PHPUnit 5.7), and `check-platform-reqs` is checked on the real interpreter.
 - The WebDriver suite drives a dedicated browser container: Chrome's headless
   shell on the stable channel (`chromedp/headless-shell:stable`) with the
   chromedriver of the same version (`browser.Dockerfile`). Both the acceptance
-  and WebDriver suites reach their sandbox the same way (`http://sbN.web/`), so
+  and WebDriver suites reach their sandbox the same way (`http://sbN.web.test/`), so
   they exercise the same HTTP interface.
 - `up` builds the web and browser images only if they are missing and reuses
   them otherwise, so an image built earlier or restored from CI's cache is
@@ -365,13 +365,13 @@ e107-tests gc --worktrees-gone
 
 `e107-tests run <suite> [--jobs N]` runs the suite inside the web container
 through `lib/sandbox/run.php`, on N workers at once. N defaults to the
-container's CPU count, at most the 16 sandboxes the stack names (`sb1.web` to
-`sb16.web`), and at most 4 for the WebDriver suite: beyond that its browser
+container's CPU count, at most the 16 sandboxes the stack names (`sb1.web.test` to
+`sb16.web.test`), and at most 4 for the WebDriver suite: beyond that its browser
 sessions finish no sooner, and now and then one fails to start. Each test file
 (for the unit suite, each batch of files) gets:
 
 - a **sandbox**: a kernel overlay of the worktree with an empty tmpfs upper
-  layer, mounted where Apache serves `sbN.web` (`docker/apache-vhost.conf`).
+  layer, mounted where Apache serves `sbN.web.test` (`docker/apache-vhost.conf`).
   The acceptance and WebDriver suites point at that URL and write their
   fixtures into the overlay; the unit suite runs in a mount namespace with the
   overlay at `/var/www/html`, so paths are the worktree's own. The tests never
@@ -437,7 +437,7 @@ worktree's own site. Rules in the web container (nftables) send every name
 lookup, and every connection and datagram that would leave the stack, to a
 recorder there (`lib/sandbox/Boundary.php`). The recorder answers a lookup over
 UDP, as every client in the stack makes them, of one of the stack's own names
-(the database's, the browser's, `web`, and each sandbox's `sbN` and `sbN.web`)
+(the database's, the browser's, `web`, and each sandbox's `sbN` and `sbN.web.test`)
 with the addresses that name had when the run started, and a lookup of no name
 at all, the root, with none. Anything else it refuses the quickest way its
 protocol allows (an HTTP 503, a TLS `handshake_failure` alert, an SMTP 554
@@ -449,7 +449,7 @@ asks for the name e107 gave and no other. The browser resolves its sandbox's
 name as usual and every other name to the same recorder, so a script, font or
 image a page loads from elsewhere is refused and recorded too. What stays
 inside: loopback, and the networks the container reaches directly (the stack's
-own, which holds the database, the browser and every `sbN.web`). The rules go
+own, which holds the database, the browser and every `sbN.web.test`). The rules go
 up when the run starts and down when it ends, however it ends, so `up`,
 composer and `graft` reach the Internet as before. They need `CAP_NET_ADMIN` in
 the web container, which `up` gives it, and an env from before them needs `up`

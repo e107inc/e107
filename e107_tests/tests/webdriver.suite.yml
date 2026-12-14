@@ -14,8 +14,8 @@ modules:
     enabled:
         - WebDriver:
             # The shared app URL, so this suite hits the same HTTP interface as
-            # acceptance. It must be browser-reachable (e.g. http://web/), never
-            # localhost: the browser runs in the browser container, where
+            # acceptance. It must be browser-reachable (e.g. http://sb1.web.test/),
+            # never localhost: the browser runs in the browser container, where
             # localhost is the browser itself.
             url: '%url%'
             browser: chrome
@@ -90,11 +90,11 @@ step_decorators: ~
 #
 # A browser appends the Sec-Fetch-* headers only when the request URL is a
 # potentially trustworthy URL. Over HTTPS it sends them, so e107's browser-only
-# CSRF modes can be exercised as written; over plain HTTP to a name like 'web'
-# it never sends them at all, so those modes soften to the hybrid and the site
-# has to stay usable on a token. Neither half can be tested on the other's
-# scheme, so a test that cares carries an @env matching one of these. A test
-# that does not care carries no @env and runs under both.
+# CSRF modes can be exercised as written; over plain HTTP to a name like
+# 'sb1.web.test' it never sends them at all, so those modes soften to the hybrid
+# and the site has to stay usable on a token. Neither half can be tested on the
+# other's scheme, so a test that cares carries an @env matching one of these. A
+# test that does not care carries no @env and runs under both.
 #
 #   e107-tests run webdriver --env http
 #   e107-tests run webdriver --env tls
