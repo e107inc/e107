@@ -35,6 +35,7 @@ class pop3BounceHandler
 	protected	$e107;
 
 	protected $server='';				// String to connect to server
+	protected $serverHost='';
 	protected $username='';
 	protected $password='';
 
@@ -54,40 +55,110 @@ class pop3BounceHandler
 		global $pref;
 		$this->e107 = e107::getInstance();
 		if (($override === FALSE) || !is_array($override))
-		{	// Set up from prefs
-			$override['mail_bounce_user'] = $pref['mail_bounce_user'];
-			$override['mail_bounce_pass'] = $pref['mail_bounce_pass'];
-			$override['mail_bounce_email'] = $pref['mail_bounce_email'];
-			$override['mail_bounce_pop3'] = $pref['mail_bounce_pop3'];
-			$override['mail_bounce_type'] = varset($pref['mail_bounce_type'],'pop3');
+		{
+			$override = array(
+				'mail_bounce_user'  => varset($pref['mail_bounce_user']),
+				'mail_bounce_pass'  => varset($pref['mail_bounce_pass']),
+				'mail_bounce_email' => varset($pref['mail_bounce_email']),
+				'mail_bounce_pop3'  => varset($pref['mail_bounce_pop3']),
+				'mail_bounce_type'  => varset($pref['mail_bounce_type'], 'pop3'),
+			);
 		}
 
-		if($override['mail_bounce_type']=='imap')
+		$host = trim((string) varset($override['mail_bounce_pop3']));
+		$type = varset($override['mail_bounce_type'], 'pop3');
+		if($type=='imap')
 		{
 			$port = varset($override['mail_bounce_port'], '143');
-			$strConnect='{'.$override['mail_bounce_pop3'].':'.$port. '}INBOX';
+			$strConnect='{'.$host.':'.$port. '}INBOX';
 		}
 		else
 		{
 			$port = varset($override['mail_bounce_port'], '110');		// POP3 port
-			$servertype = '/'.varset($override['mail_bounce_type'], 'pop3');
-			$strConnect='{'.$override['mail_bounce_pop3'].':'.$port. $servertype.'}INBOX';
+			$servertype = '/'.$type;
+			$strConnect='{'.$host.':'.$port. $servertype.'}INBOX';
 		}
 		$this->server			=	$strConnect;
-		$this->username			=	$override['mail_bounce_user'];
-		$this->password			=	$override['mail_bounce_pass'];
-		$this->email			=	$override['mail_bounce_email'];
+		$this->serverHost		=	$host;
+		$this->username			=	varset($override['mail_bounce_user']);
+		$this->password			=	varset($override['mail_bounce_pass']);
+		$this->email			=	varset($override['mail_bounce_email']);
 
-		$this->delBounce = ($pref['mail_bounce_delete']) ? true : false;
+		$this->delBounce = vartrue($pref['mail_bounce_delete']) ? true : false;
 	}
 
 
 	/**
-	 * @return void
+	 * @return bool
 	 */
 	function connect() //Connect To the Mail Box
 	{
-		$this->mailResource=imap_open($this->server,$this->username,$this->password);
+		if ($this->serverHost === '')
+		{
+			$this->mailResource = false;
+
+			return false;
+		}
+
+		$this->mailResource = $this->openMailbox();
+
+		return (bool) $this->mailResource;
+	}
+
+
+	/**
+	 * @return resource|object|false
+	 */
+	protected function openMailbox()
+	{
+		if (!function_exists('imap_open'))
+		{
+			return false;
+		}
+
+		return imap_open($this->server, $this->username, $this->password);
+	}
+
+
+	/**
+	 * @return string
+	 */
+	protected function mailboxError()
+	{
+		$error = $this->lastImapError();
+
+		if (is_string($error))
+		{
+			$error = trim(str_replace(array("\r\n", "\n", "\r"), ' ', $error));
+		}
+
+		if ($error !== '')
+		{
+			return $error;
+		}
+
+		if (!function_exists('imap_open'))
+		{
+			return 'the PHP IMAP extension is not loaded';
+		}
+
+		return 'could not open the mailbox';
+	}
+
+
+	/**
+	 * @return string
+	 */
+	protected function lastImapError()
+	{
+		if (!function_exists('imap_last_error'))
+		{
+			return '';
+		}
+
+		$error = imap_last_error();
+
+		return is_string($error) ? $error : '';
 	}
 
 
@@ -96,8 +167,23 @@ class pop3BounceHandler
 	 */
 	function getTotalMails() //Get Total Number off Unread Email In Mailbox
 	{
-		$headers=imap_headers($this->mailResource);
-		return count($headers);
+		if (!$this->mailResource)
+		{
+			return 0;
+		}
+
+		$headers = $this->mailboxHeaders();
+
+		return is_array($headers) ? count($headers) : 0;
+	}
+
+
+	/**
+	 * @return array|false
+	 */
+	protected function mailboxHeaders()
+	{
+		return imap_headers($this->mailResource);
 	}
 
 
@@ -239,7 +325,12 @@ class pop3BounceHandler
 	 */
 	function close_mailbox() //Close Mail Box
 	{
-		imap_close($this->mailResource,CL_EXPUNGE);
+		if (!$this->mailResource)
+		{
+			return;
+		}
+
+		imap_close($this->mailResource, CL_EXPUNGE);
 	}
 
 
@@ -249,13 +340,23 @@ class pop3BounceHandler
 	 * identified, process the bounce.
 	 * Delete all emails after processing, if $pref flag is set.
 	 *
-	 * @return void
+	 * @return string|null failure when a configured mailbox cannot be opened
 	 */
 	public function processBounces()
 	{
-		$identifier = deftrue('MAIL_IDENTIFIER', 'X-e107-id');
-		
 		$this->connect();
+
+		if (!$this->mailResource)
+		{
+			if ($this->serverHost === '')
+			{
+				return;
+			}
+
+			return 'Could not open bounce mailbox '.$this->server.': '.$this->mailboxError();
+		}
+
+		$identifier = deftrue('MAIL_IDENTIFIER', 'X-e107-id');
 		$tot = $this->getTotalMails();		// Get all the emails
 		for ($i = 1; $i <= $tot; $i++)
 		{
