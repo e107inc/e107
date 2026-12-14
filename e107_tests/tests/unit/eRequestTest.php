@@ -170,6 +170,25 @@ class eRequestTest extends \Test\Unit
 		}
 	}
 
+	public function testARouteParameterNamedForTheFormTokenLeavesTheRequestsOwnInTheQuery()
+	{
+		$get = $_GET;
+		$_GET = array('e-token' => 'carried');
+
+		try
+		{
+			$request = new eRequest();
+			$request->setRequestParams(array('id' => 7, 'e-token' => 'from the route'));
+			$request->populateRequestParams();
+
+			self::assertSame(array('e-token' => 'carried', 'id' => 7), $_GET);
+		}
+		finally
+		{
+			$_GET = $get;
+		}
+	}
+
 	public function testTheRouteHistoryIsReadWholeByEndOrByIndex()
 	{
 		$request = new eRequest();
@@ -360,14 +379,37 @@ class eRequestTest extends \Test\Unit
 
 	public function testOnTheSingleEntryPointTheLegacyConstantsWaitForTheRequest()
 	{
-		$report = $this->legacyReport(self::$singleEntry, "\$_SERVER['QUERY_STRING'] = 'id=7&name=a%20b'; \$_GET = array('kept' => 'yes'); ",
+		$report = $this->legacyReport(self::$singleEntry, "\$_SERVER['QUERY_STRING'] = 'id=7&name=a%20b'; ",
 			"\$request->setLegacyQstring()->setLegacyPage();");
 
 		self::assertSame(array('e_QUERY' => false, 'e_PAGE' => false), $report['before']);
 		self::assertSame('id=7&amp;name=a b', $report['e_QUERY']);
 		self::assertSame('index.php', $report['e_PAGE']);
 		self::assertSame('id=7&amp;name=a b', $report['QUERY_STRING']);
-		self::assertSame(array('kept' => 'yes', 'id' => '7', 'name' => 'a b'), $report['GET']);
+	}
+
+	/**
+	 * @dataProvider queriesPhpHasAlreadyRead
+	 * @param string $query
+	 * @param array $get
+	 */
+	public function testTheRequestsOwnQueryStringIsNotReadIntoTheQueryASecondTime($query, $get)
+	{
+		$report = $this->legacyReport(self::$singleEntry, "\$_SERVER['QUERY_STRING'] = ".var_export($query, true)."; \$_GET = ".var_export($get, true)."; ",
+			"\$request->setLegacyQstring()->setLegacyPage();");
+
+		self::assertSame($get, $report['GET']);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function queriesPhpHasAlreadyRead()
+	{
+		return array(
+			'an encoded separator, equals sign and plus' => array('q=a%26b%3Dc%2Bd', array('q' => 'a&b=c+d')),
+			'an encoded quote' => array('q=O%27Brien', array('q' => "O'Brien")),
+		);
 	}
 
 	public function testALegacyQueryStringWithoutAnEqualsSignIsNotReadIntoTheQuery()
@@ -387,6 +429,14 @@ class eRequestTest extends \Test\Unit
 		self::assertSame('tag=x%22%3E%3Cb id=%27t%27%3E%7Be_TOKEN%7D&page=0', $report['e_QUERY']);
 		self::assertSame($report['e_QUERY'], $report['QUERY_STRING']);
 		self::assertSame(array('tag' => "x\"><b id='t'>{e_TOKEN}", 'page' => '0'), $report['GET']);
+	}
+
+	public function testALegacyQueryStringFromARouteLeavesTheRequestsOwnFormTokenInTheQuery()
+	{
+		$report = $this->legacyReport(self::$singleEntry, "\$_GET = array('e-token' => 'carried'); ", "\$request->setLegacyQstring('tag=a&e-token=from-the-route')->setLegacyPage();");
+
+		self::assertSame('tag=a&e-token=from-the-route', $report['e_QUERY']);
+		self::assertSame(array('e-token' => 'carried', 'tag' => 'a'), $report['GET']);
 	}
 
 	public function testTheLegacyPageIsTheScriptTheRouteIncludes()
