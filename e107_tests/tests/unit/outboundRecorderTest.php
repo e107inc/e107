@@ -40,7 +40,7 @@ class outboundRecorderTest extends \Codeception\Test\Unit
 
 	public function testAStackNameWithNoAddressOfTheTypeAskedIsAnsweredWithNone()
 	{
-		self::assertSame(array(0, array()), $this->lookUp('sb1.web', 28));
+		self::assertSame(array(0, array()), $this->lookUp('sb1.web.test', 28));
 	}
 
 	public function testTheRootIsAnsweredWithNoAddress()
@@ -75,7 +75,7 @@ class outboundRecorderTest extends \Codeception\Test\Unit
 		$question .= "\0".pack('nn', $type, 1);
 		fwrite($client, pack('nnnnnn', 0x1234, 0x0100, 1, 0, 0, 0).$question);
 
-		$recorder = new \Sandbox\Recorder(new \Sandbox\ProcNet(), $this->journal, array('db' => array('10.89.0.2', 'fd00::2'), 'sb1.web' => array('10.89.0.3')));
+		$recorder = new \Sandbox\Recorder(new \Sandbox\ProcNet(), $this->journal, array('db' => array('10.89.0.2', 'fd00::2'), 'sb1.web.test' => array('10.89.0.3')));
 		$served = false;
 		$recorder->serve(array($tcp), array($udp), function () use (&$served)
 		{

@@ -152,8 +152,9 @@ RUN set -eux; \
     curl -sSLf https://getcomposer.org/installer | \
         php -- --install-dir=/usr/local/bin --filename=composer
 
-# How many sandboxes (sbN.web) the image serves: compose.yml names that many
-# aliases of the web container, and the suite runner asks for no more of them.
+# How many sandboxes (sbN.web.test) the image serves: compose.yml names that
+# many aliases of the web container, and the suite runner asks for no more of
+# them.
 ENV E107_SANDBOXES=16
 
 # TLS as well as plain HTTP, because some behaviour only exists over one of them.
@@ -171,10 +172,7 @@ RUN set -eux; \
     # The SAN goes through a config file rather than -addext, which needs
     # OpenSSL 1.1.1. The php:5.6 and php:7.0 images are Debian Stretch with
     # 1.1.0, where -addext is parsed as a digest name and the build dies with
-    # "req: Unknown digest addext". A config file works on every version. The
-    # sandboxes' names (compose.yml's sbN.web aliases) are listed one by one:
-    # TLS clients take no wildcard over a single label, so *.web would match
-    # none of them.
+    # "req: Unknown digest addext". A config file works on every version.
     printf '%s\n' \
         '[req]' \
         'distinguished_name = dn' \
@@ -183,7 +181,7 @@ RUN set -eux; \
         '[dn]' \
         'CN = web' \
         '[v3]' \
-        "subjectAltName = DNS:web,$(seq -s, -f 'DNS:sb%g.web' "$E107_SANDBOXES"),DNS:localhost,IP:127.0.0.1" \
+        "subjectAltName = DNS:web,$(seq -s, -f 'DNS:sb%g.web.test' "$E107_SANDBOXES"),DNS:localhost,IP:127.0.0.1" \
         > /tmp/e107-ssl.cnf; \
     openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
         -config /tmp/e107-ssl.cnf \
