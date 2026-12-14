@@ -213,6 +213,36 @@ class nextprev_shortcodeTest extends \Test\Unit
 		self::assertStringNotContainsString($markup, $html, 'A bullet printed as markup: '.$html);
 	}
 
+	/**
+	 * @return array
+	 */
+	public function pagersOfManyPages()
+	{
+		return array(
+			'every page, of twelve'                     => array('total=12&current=6&nonavcount', 12),
+			'every page, of five thousand'              => array('total=5000&current=2500&nonavcount', 1000),
+			'five thousand numbers asked for'           => array('total=5000&current=2500&navcount=5000', 1000),
+			'page numbers past what a float holds whole' => array('total=9007199254760000&current=9007199254750000', 10),
+		);
+	}
+
+	/**
+	 * @dataProvider pagersOfManyPages
+	 * @param string $parameters
+	 * @param int $listed
+	 */
+	public function testAPagerListsAtMostAThousandPageNumbers($parameters, $listed)
+	{
+		list($output, $status) = $this->runInBootedCli(
+			"\$html = e107::getParser()->parseTemplate('{NEXTPREV:amount=1&type=page&tmpl=admin&url=x&".$parameters."}', true); "
+			."echo \"\\nNEXTPREV-NUMBERS:\", substr_count(\$html, 'class=\"nextprev-item e-tip\"') + substr_count(\$html, 'class=\"nextprev-item current'), \"\\n\";",
+			'-d memory_limit=128M'
+		);
+
+		self::assertSame(0, $status, "the pager for $parameters did not finish:\n".implode("\n", $output));
+		self::assertContains('NEXTPREV-NUMBERS:'.$listed, $output, "the pager for $parameters listed another number of pages:\n".implode("\n", $output));
+	}
+
 	public function testTheThemeBulletImageStillPrints()
 	{
 		$bullet = "<img src='".THEME_ABS."images/bullet2.gif' alt='' class='icon' /> ";
