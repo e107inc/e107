@@ -17,8 +17,8 @@
  * This is the layer that caught the regression. The acceptance suite could not
  * have: it runs against http://localhost/e107/ on CI, and loopback is
  * potentially trustworthy, so the browser-only modes stay strict there. This
- * suite reaches the app at http://web/ in both the docker harness and CI, which
- * is a plain-HTTP origin in the ordinary sense.
+ * suite reaches the app at its sandbox's http://sbN.web.test/ in both the
+ * docker harness and CI, which is a plain-HTTP origin in the ordinary sense.
  *
  * @env http
  */
