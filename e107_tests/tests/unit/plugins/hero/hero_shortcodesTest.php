@@ -5,6 +5,8 @@
  */
 class hero_shortcodesTest extends \Test\Unit
 {
+	use \Test\HtmlAttributes;
+
 	const MARKUP = '"><svg onload=alert(1)>';
 
 	/** @var plugin_hero_hero_shortcodes */
@@ -209,30 +211,5 @@ class hero_shortcodesTest extends \Test\Unit
 	private function recorded(array $part, $level)
 	{
 		return array('__trust__' => array_fill_keys(array_keys($part), $level));
-	}
-
-	/**
-	 * @param string $html
-	 * @param string $label
-	 */
-	private function assertNoMarkupIn($html, $label)
-	{
-		$doc = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$doc->loadHTML('<!DOCTYPE html><html><body>'.$html.'</body></html>');
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
-		foreach($doc->getElementsByTagName('*') as $element)
-		{
-			$this->assertNotSame('svg', $element->nodeName, $label.': '.$html);
-
-			foreach($element->attributes as $attribute)
-			{
-				$this->assertStringStartsNotWith('on', $attribute->name, $label.': '.$html);
-				$this->assertNotSame('autofocus', $attribute->name, $label.': '.$html);
-				$this->assertStringStartsNotWith('javascript:', strtolower(trim($attribute->value)), $label.': '.$html);
-			}
-		}
 	}
 }

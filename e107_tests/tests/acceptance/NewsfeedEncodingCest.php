@@ -61,10 +61,12 @@ class NewsfeedEncodingCest
 	public function _after(AcceptanceTester $I)
 	{
 		$I->amOnPage('/'.\Helper\OutputEncodingFixture::PROBE_FILE.'?p8=cleanup');
+		$cleanup = $I->grabPageSource();
 		$I->dropPluginInstall('newsfeed');
 		$I->dropPluginProbe();
 		$I->deleteAppFile(\Helper\OutputEncodingFixture::PROBE_FILE);
 		$I->deleteAppFile(\Helper\OutputEncodingFixture::NEWSFEED_FILE);
+		$I->assertStringContainsString('P8_OK cleanup', $cleanup);
 	}
 
 	public function theChannelLinkIsEncodedForItsAttribute(AcceptanceTester $I)

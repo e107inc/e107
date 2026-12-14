@@ -45,8 +45,9 @@ class pm_adminMessageListTest extends pm_fixture
 	protected function _after()
 	{
 		e107::getDb()->createQueryBuilder()->delete('private_msg')->where('pm_id', $this->messageId)->execute();
-		$this->dropMemberRows();
 		parent::_after();
+
+		$this->dropMemberRows();
 	}
 
 	public function testTheSenderColumnPrintsAStoredNameAsText()
