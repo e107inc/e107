@@ -2049,6 +2049,110 @@ PHP
 		$this->assertSame(fileperms($plain) & 0777, fileperms($atomic) & 0777);
 	}
 
+	public function writersThroughWriteFileAtomicProvider()
+	{
+		return array(
+			'a direct call' => array(<<<'PHP'
+$written = $dir . 'atomic';
+e107::writeFileAtomic($written, 'x');
+PHP
+			),
+			'a direct call asking for 0755' => array(<<<'PHP'
+$written = $dir . 'atomic';
+e107::writeFileAtomic($written, 'x', 0755);
+PHP
+			),
+			'a cache entry' => array(<<<'PHP'
+e107::getCache()->set('e107_tests_mode', 'x', true);
+$written = e107::getCache()->cache_fname('e107_tests_mode');
+PHP
+			),
+			'a combined stylesheet' => array(<<<'PHP'
+file_put_contents($dir . 'a.css', 'a{color:red}');
+$js = e107::getJs();
+$enabled = new e107\Reflection\ReflectionProperty($js, '_cache_enabled');
+$enabled->setValue($js, true);
+$add = new e107\Reflection\ReflectionMethod($js, 'addCache');
+$add->invoke($js, 'css', $dir . 'a.css');
+$before = glob(e_WEB . 'cache/*.css');
+ob_start();
+$js->renderCached('css');
+ob_end_clean();
+$written = current(array_diff(glob(e_WEB . 'cache/*.css'), $before));
+PHP
+			),
+			'the .htaccess that keeps scripts in a media folder from running' => array(<<<'PHP'
+e107::getFile()->blockScriptExecution($dir);
+$written = $dir . '.htaccess';
+PHP
+			),
+			'that rule added to an .htaccess already there' => array(<<<'PHP'
+$written = $dir . '.htaccess';
+file_put_contents($written, "Options -Indexes\n");
+e107::getFile()->blockScriptExecution($dir);
+PHP
+			),
+			'a thumbnail' => array(<<<'PHP'
+require_once e_HANDLER . 'e_thumbnail_class.php';
+$thumbnail = new e_thumbnail();
+$thumbnail->init(e107::getPref(), array('src' => 'e_IMAGE/logo.png', 'w' => 37));
+$thumbnail->setDebug(true);
+$thumbnail->checkSrc();
+$written = $thumbnail->sendImage();
+PHP
+			),
+			'the ban list' => array(<<<'PHP'
+$bans = new banlistManager();
+$folder = new e107\Reflection\ReflectionProperty($bans, 'ourConfigDir');
+$folder->setValue($bans, $dir);
+$bans->writeBanListFiles('ip');
+$written = $dir . eIPHandler::BAN_FILE_RANGES_NAME . eIPHandler::BAN_FILE_EXTENSION;
+PHP
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider writersThroughWriteFileAtomicProvider
+	 */
+	public function testEachWriterThroughWriteFileAtomicGivesWhatAPlainWriteWouldWhereChmodIsDisabled($write)
+	{
+		$modes = $this->modesWrittenWhereChmodIsDisabled($write);
+
+		$this->assertSame($modes['plain'], $modes['written']);
+	}
+
+	public function testWriteFileAtomicNeverMakesAFileAskedFor0600WiderWhereChmodIsDisabled()
+	{
+		$modes = $this->modesWrittenWhereChmodIsDisabled(<<<'PHP'
+$written = $dir . 'private';
+e107::writeFileAtomic($written, 'x', 0600);
+PHP
+		);
+
+		$this->assertSame('600', $modes['written'], 'a file no chmod() can narrow must not start at the wider mode a plain write gives');
+	}
+
+	/**
+	 * @param string $write PHP that writes a file into the scratch folder $dir, or anywhere, and leaves its path in $written
+	 * @return array the octal modes of the file $write wrote and of a plain write beside it, from a booted child with chmod disabled and a umask of 022
+	 */
+	private function modesWrittenWhereChmodIsDisabled($write)
+	{
+		$dir = $this->makeScratchDir('atomic');
+
+		$php = "umask(022);\n\$dir = " . var_export($dir, true) . ";\n" . $write . "\n";
+		$php .= "file_put_contents(\$dir . 'plain', 'x'); clearstatcache(); ";
+		$php .= "echo 'MODES ', json_encode(array('plain' => decoct(fileperms(\$dir . 'plain') & 0777), 'written' => is_string(\$written) && is_file(\$written) ? decoct(fileperms(\$written) & 0777) : null)), PHP_EOL; ";
+		$php .= "@unlink(\$written);";
+
+		list($output, $status) = $this->runInBootedCli($php, '-d disable_functions=chmod');
+
+		$this->assertSame(0, $status, implode("\n", $output));
+
+		return self::reportedAfter($output, 'MODES ', 'the child');
+	}
+
 	public function testWriteFileAtomicReportsAnUnwritableDirectory()
 	{
 		if(function_exists('posix_geteuid') && posix_geteuid() === 0)
