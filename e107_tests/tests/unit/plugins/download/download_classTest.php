@@ -89,7 +89,7 @@ class download_classTest extends \Test\Unit
 	 * @param array $get the query string the page is opened with
 	 * @param array $post the form the page is sent
 	 * @param string $setup PHP the child runs once booted, before the page is built
-	 * @return array the page under 'page', the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
+	 * @return array the page under 'page', the breadcrumb's texts under 'crumbs' and its addresses under 'links', and the phrases the page builds them from under 'plugin' and 'mirror'
 	 */
 	private function renderDownloadPage(array $get, array $post = array(), $setup = '')
 	{
@@ -99,9 +99,9 @@ class download_classTest extends \Test\Unit
 		$php .= "require_once(e_PLUGIN.'download/handlers/category_class.php'); ";
 		$php .= "e107::getScBatch('download', true)->setVars(".var_export(self::$leftInTheBatch, true)."); ";
 		$php .= "\$dl = new download(); \$dl->init(); \$dl->load(); \$page = \$dl->render(); ";
-		$php .= "\$texts = array(); foreach((array) e107::breadcrumb() as \$crumb) { \$texts[] = \$crumb['text']; } ";
+		$php .= "\$texts = array(); \$links = array(); foreach((array) e107::breadcrumb() as \$crumb) { \$texts[] = \$crumb['text']; \$links[] = \$crumb['url']; } ";
 		$php .= "echo '".self::OPEN."'.json_encode(array('page' => \$page, "
-			."'crumbs' => \$texts, 'plugin' => LAN_PLUGIN_DOWNLOAD_NAME, 'mirror' => LAN_dl_67)).'".self::CLOSE."'; ";
+			."'crumbs' => \$texts, 'links' => \$links, 'plugin' => LAN_PLUGIN_DOWNLOAD_NAME, 'mirror' => LAN_dl_67)).'".self::CLOSE."'; ";
 
 		list($output, $status) = $this->bootPluginInCli('download', '1.3', $get, $php);
 
@@ -336,6 +336,21 @@ class download_classTest extends \Test\Unit
 			'A file with mirrors',
 			$answer['mirror'],
 		), $answer['crumbs'], 'the mirror breadcrumb walks from the index down to the mirror choice');
+	}
+
+	/**
+	 * The report form links the download it is about to that download's page, where the page's own breadcrumb does.
+	 */
+	public function testTheReportFormLinksTheDownloadToItsPage()
+	{
+		list($id) = $this->haveMirroredDownload('A file to report', array(), e_UC_PUBLIC);
+
+		$answer = $this->renderDownloadPage(array('action' => 'report', 'id' => (string) $id), array(), "e107::getConfig()->setPref('download_reportbroken', ".e_UC_PUBLIC."); ");
+		$link = array();
+
+		self::assertSame(1, preg_match("#<a href='([^']*)'>A file to report</a>#", $answer['page'], $link), 'the form has to link the download it reports');
+		self::assertNotEmpty($answer['links'][2], 'the breadcrumb has to link the download');
+		self::assertSame($answer['links'][2], $link[1], "the form has to link the download's page");
 	}
 
 	/**

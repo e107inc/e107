@@ -1014,7 +1014,7 @@ class download
 
 
 			$formUrl = e107::url('download', 'report', $dlrow);
-			$fileUrl = e107::url('download', 'view', $dlrow);
+			$fileUrl = e107::url('download', 'item', $dlrow);
 
 			$text .= "<form action='".$formUrl."' method='post'>
 			   <div class='form-group'>
