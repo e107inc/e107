@@ -808,14 +808,6 @@ class download
 		}// End of subcategory display
 
 		// Now display individual downloads
-		$download_category_class = 0;
-		
-		if(!check_class($download_category_class))
-		{
-			$ns->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div class='alert alert-info'>	" . LAN_NO_RECORDS_FOUND . "</div>");
-			return null;
-		}
-
 		if($total_downloads < $this->qry['view'])
 		{
 			$this->qry['from'] = 0;
