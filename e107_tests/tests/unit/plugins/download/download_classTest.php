@@ -38,6 +38,13 @@ class download_classTest extends \Test\Unit
 	/** The sef, or for a mirror the name, of every row a case seeds, so _after can take them back out. */
 	const MARKER = 'e107help-mirror-page';
 
+	const HEADER = '@@e107help-template-header@@';
+
+	const FOOTER = '@@e107help-template-footer@@';
+
+	/** A header and a footer that carry the markers, as a theme's own copy of the template may set them. */
+	const MARKED = array('header' => '<h1>'.self::HEADER.'</h1>', 'footer' => '<p>'.self::FOOTER.'</p>');
+
 	/** Child setup that puts back user 1's comment count and last post time, which every comment a CLI child enters moves. */
 	const KEEP_COMMENTER = "\$kept = e107::getDb()->createQueryBuilder()->select('user_comments', 'user_lastpost')->from('user')->where('user_id', 1)->fetchRow(); register_shutdown_function(function () use (\$kept) { e107::getDb()->createQueryBuilder()->update('user')->set('user_comments', (int) \$kept['user_comments'])->set('user_lastpost', (int) \$kept['user_lastpost'])->where('user_id', 1)->execute(); }); ";
 
@@ -117,6 +124,24 @@ class download_classTest extends \Test\Unit
 	}
 
 	/**
+	 * Child setup that stands in for a theme's own copy of the download template, with each key given set to its markup.
+	 *
+	 * @param array $keys template keys and their markup
+	 * @return string
+	 */
+	private static function themedTemplate(array $keys)
+	{
+		$php = "e107::plugLan('download', 'front', true); \$template = e107::getTemplate('download', 'download'); ";
+
+		foreach($keys as $key => $markup)
+		{
+			$php .= "\$template[".var_export($key, true)."] = ".var_export($markup, true)."; ";
+		}
+
+		return $php."e107::setRegistry('plugin/download/templates/download/ext', \$template); ";
+	}
+
+	/**
 	 * The index asks for the 'maincats' breadcrumb, which is the plugin name on
 	 * its own and reads no row at all. Anything else means it took the branch
 	 * that reads whatever row the batch is carrying.
@@ -172,6 +197,45 @@ class download_classTest extends \Test\Unit
 
 		self::assertEmpty($this->renderDownloadPage(array('action' => array('list')))['page'],
 			'an action sent as a list is no action the page knows');
+	}
+
+	/**
+	 * @return array the query string of each page that can have nothing to show
+	 */
+	public function pagesWithNothingToShow()
+	{
+		return array(
+			'the index with no download in it'              => array(array()),
+			'a listing of a category that is not there'     => array(array('action' => 'list', 'id' => '0')),
+			'an item page of a download that is not there'  => array(array('action' => 'view', 'id' => '0')),
+			'a mirror page of a download that is not there' => array(array('action' => 'mirror', 'id' => '0')),
+		);
+	}
+
+	/**
+	 * A page with nothing to show says so between the template's header and footer, as it does when it has records.
+	 *
+	 * @dataProvider pagesWithNothingToShow
+	 * @param array $get
+	 * @return void
+	 */
+	public function testAPageWithNothingToShowSaysSoBetweenTheTemplatesHeaderAndFooter(array $get)
+	{
+		$page = $this->renderDownloadPage($get, array(), self::themedTemplate(self::MARKED))['page'];
+
+		self::assertMatchesRegularExpression('/'.self::HEADER.'.*'.preg_quote(LAN_NO_RECORDS_FOUND, '/').'.*'.self::FOOTER.'/s', $page,
+			'the page has to say there is nothing to show between the header and the footer');
+	}
+
+	/**
+	 * The error page shows its message between the same header and footer.
+	 */
+	public function testAnErrorPageSaysWhatWentWrongBetweenTheTemplatesHeaderAndFooter()
+	{
+		$page = $this->renderDownloadPage(array('action' => 'error', 'id' => '2'), array(), self::themedTemplate(self::MARKED))['page'];
+
+		self::assertMatchesRegularExpression('/'.self::HEADER.'.*alert-danger.*'.self::FOOTER.'/s', $page,
+			'the error page has to show its message between the header and the footer');
 	}
 
 	/**
