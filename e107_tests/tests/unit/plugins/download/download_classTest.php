@@ -125,7 +125,7 @@ class download_classTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Child setup that stands in for a theme's own copy of the download template, with each key given set to its markup.
+	 * Child setup that stands in for a theme's own copy of the download template, setting each key given and leaving out each one given as null.
 	 *
 	 * @param array $keys template keys and their markup
 	 * @return string
@@ -136,7 +136,7 @@ class download_classTest extends \Codeception\Test\Unit
 
 		foreach($keys as $key => $markup)
 		{
-			$php .= "\$template[".var_export($key, true)."] = ".var_export($markup, true)."; ";
+			$php .= ($markup === null) ? "unset(\$template[".var_export($key, true)."]); " : "\$template[".var_export($key, true)."] = ".var_export($markup, true)."; ";
 		}
 
 		return $php."e107::setRegistry('plugin/download/templates/download/ext', \$template); ";
@@ -226,6 +226,21 @@ class download_classTest extends \Codeception\Test\Unit
 
 		self::assertSame(1, preg_match('/'.self::HEADER.'.*'.preg_quote(LAN_NO_RECORDS_FOUND, '/').'.*'.self::FOOTER.'/s', $page),
 			'the page has to say there is nothing to show between the header and the footer');
+	}
+
+	/**
+	 * A header or footer key the theme's template leaves out adds nothing to the page.
+	 *
+	 * @dataProvider pagesWithNothingToShow
+	 * @param array $get
+	 * @return void
+	 */
+	public function testAHeaderOrFooterTheTemplateLeavesOutAddsNothing(array $get)
+	{
+		$page = $this->renderDownloadPage($get, array(), self::themedTemplate(array('header' => null, 'footer' => null)))['page'];
+
+		self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, 'the page has to say there is nothing to show');
+		self::assertStringNotContainsString('Array', $page, 'a header or footer the template leaves out was printed as Array');
 	}
 
 	/**
