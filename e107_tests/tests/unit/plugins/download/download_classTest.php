@@ -41,6 +41,9 @@ class download_classTest extends \Test\Unit
 	/** Child setup that puts back user 1's comment count and last post time, which every comment a CLI child enters moves. */
 	const KEEP_COMMENTER = "\$kept = e107::getDb()->createQueryBuilder()->select('user_comments', 'user_lastpost')->from('user')->where('user_id', 1)->fetchRow(); register_shutdown_function(function () use (\$kept) { e107::getDb()->createQueryBuilder()->update('user')->set('user_comments', (int) \$kept['user_comments'])->set('user_lastpost', (int) \$kept['user_lastpost'])->where('user_id', 1)->execute(); }); ";
 
+	/** The name of the download a case seeds for a visitor who may see it. */
+	const SEEN = 'A file the visitor may see';
+
 	/** The row a menu leaves in the shared batch before the page controller runs. */
 	private static $leftInTheBatch = array(
 		'download_id'             => 1,
@@ -63,6 +66,7 @@ class download_classTest extends \Test\Unit
 			e107::getDb()->createQueryBuilder()->delete('download_category')->where('download_category_sef', self::MARKER)->execute();
 			e107::getDb()->createQueryBuilder()->delete('download_mirror')->where('mirror_name', self::MARKER)->execute();
 			e107::getDb()->createQueryBuilder()->delete('comments')->where('comment_subject', self::MARKER)->execute();
+			e107::getDb()->createQueryBuilder()->delete('generic')->where('gen_chardata', self::MARKER)->execute();
 			$this->seeded = false;
 		}
 
@@ -82,7 +86,7 @@ class download_classTest extends \Test\Unit
 	 * @param array $get the query string the page is opened with
 	 * @param array $post the form the page is sent
 	 * @param string $setup PHP the child runs once booted, before the page is built
-	 * @return array the page under 'page', the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
+	 * @return array the page under 'page', its title under 'title', the breadcrumb's texts under 'crumbs', and the phrases the page builds them from under 'plugin' and 'mirror'
 	 */
 	private function renderDownloadPage(array $get, array $post = array(), $setup = '')
 	{
@@ -93,7 +97,7 @@ class download_classTest extends \Test\Unit
 		$php .= "e107::getScBatch('download', true)->setVars(".var_export(self::$leftInTheBatch, true)."); ";
 		$php .= "\$dl = new download(); \$dl->init(); \$dl->load(); \$page = \$dl->render(); ";
 		$php .= "\$texts = array(); foreach((array) e107::breadcrumb() as \$crumb) { \$texts[] = \$crumb['text']; } ";
-		$php .= "echo '".self::OPEN."'.json_encode(array('page' => \$page, "
+		$php .= "echo '".self::OPEN."'.json_encode(array('page' => \$page, 'title' => defined('e_PAGETITLE') ? e_PAGETITLE : '', "
 			."'crumbs' => \$texts, 'plugin' => LAN_PLUGIN_DOWNLOAD_NAME, 'mirror' => LAN_dl_67)).'".self::CLOSE."'; ";
 
 		list($output, $status) = $this->bootPluginInCli('download', '1.3', $get, $php);
@@ -205,24 +209,62 @@ class download_classTest extends \Test\Unit
 	/**
 	 * The mirror page reads its download as the item page does, so a download
 	 * the visitor could not open there is not listed with its mirrors here.
+	 *
+	 * @dataProvider downloadsTheVisitorMayNotSee
+	 * @param string $name
 	 */
-	public function testTheMirrorPageOfADownloadTheVisitorMayNotSeeSaysNoRecords()
+	public function testTheMirrorPageOfADownloadTheVisitorMayNotSeeSaysNoRecords($name)
 	{
-		$unseen = array(
-			'An inactive file'            => array(array('download_active' => 0), e_UC_PUBLIC),
-			'A file visible to nobody'    => array(array('download_visible' => e_UC_NOBODY), e_UC_PUBLIC),
-			'A file in a nobody category' => array(array(), e_UC_NOBODY),
-		);
+		$page = $this->renderDownloadPage(array('action' => 'mirror', 'id' => (string) $this->haveDownloadTheVisitorMayNotSee($name)))['page'];
 
-		foreach($unseen as $name => $hidden)
-		{
-			list($id) = $this->haveMirroredDownload($name, $hidden[0], $hidden[1]);
+		self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, $name.': the page has to say there is nothing to show');
+		self::assertStringNotContainsString($name, $page, $name.': the page listed a download the visitor may not see');
+	}
 
-			$page = $this->renderDownloadPage(array('action' => 'mirror', 'id' => (string) $id))['page'];
+	/**
+	 * The report page reads its download as the item page does, so it names no download the visitor could not open there.
+	 *
+	 * @dataProvider downloadsTheVisitorMayNotSee
+	 * @param string $name
+	 */
+	public function testTheReportPageOfADownloadTheVisitorMayNotSeeSaysNoRecords($name)
+	{
+		$answer = $this->renderDownloadPage(array('action' => 'report', 'id' => (string) $this->haveDownloadTheVisitorMayNotSee($name)));
 
-			self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $page, $name.': the page has to say there is nothing to show');
-			self::assertStringNotContainsString($name, $page, $name.': the page listed a download the visitor may not see');
-		}
+		self::assertStringNotContainsString($name, $answer['title'], $name.': the title named a download the visitor may not see');
+		self::assertStringNotContainsString($name, $answer['page'], $name.': the page named a download the visitor may not see');
+		self::assertStringContainsString(LAN_NO_RECORDS_FOUND, $answer['page'], $name.': the page has to say there is nothing to report');
+	}
+
+	/** The report page of a download the visitor may see names it in its title and on the page, and offers the form. */
+	public function testTheReportPageOfADownloadTheVisitorMaySeeOffersTheForm()
+	{
+		list($id) = $this->haveDownloadTheVisitorMaySee();
+
+		$answer = $this->renderDownloadPage(array('action' => 'report', 'id' => (string) $id));
+
+		self::assertStringContainsString(self::SEEN, $answer['title'], 'the title has to name the download the page reports');
+		self::assertStringContainsString(self::SEEN, $answer['page'], 'the page has to name the download it reports');
+		self::assertStringContainsString("name='report_add'", $answer['page'], 'the page has to offer the report form');
+	}
+
+	/**
+	 * A report sent for a download the visitor may not see is not filed, while one sent for a download they may see is.
+	 *
+	 * @dataProvider downloadsTheVisitorMayNotSee
+	 * @param string $name
+	 */
+	public function testAReportSentForADownloadTheVisitorMayNotSeeIsNotFiled($name)
+	{
+		$hidden = $this->haveDownloadTheVisitorMayNotSee($name);
+		list($shown) = $this->haveDownloadTheVisitorMaySee();
+		$form = array('report_download' => 'Report', 'report_add' => self::MARKER);
+
+		$this->renderDownloadPage(array('action' => 'report', 'id' => (string) $hidden), $form);
+		$this->renderDownloadPage(array('action' => 'report', 'id' => (string) $shown), $form);
+
+		self::assertSame(0, $this->reportsOn($hidden), $name.': a report was filed on a download the visitor may not see');
+		self::assertSame(1, $this->reportsOn($shown), $name.': the report on a download the visitor may see was not filed');
 	}
 
 	/**
@@ -231,11 +273,11 @@ class download_classTest extends \Test\Unit
 	 */
 	public function testTheMirrorPageOffersEachMirrorThroughTheRequestScript()
 	{
-		list($id, $mirrorId) = $this->haveMirroredDownload('A file the visitor may see', array(), e_UC_PUBLIC);
+		list($id, $mirrorId) = $this->haveDownloadTheVisitorMaySee();
 
 		$page = $this->renderDownloadPage(array('action' => 'mirror', 'id' => (string) $id))['page'];
 
-		self::assertStringContainsString('A file the visitor may see', $page, 'the page has to name the download it lists mirrors for');
+		self::assertStringContainsString(self::SEEN, $page, 'the page has to name the download it lists mirrors for');
 		self::assertStringContainsString('download/request.php?mirror.'.$id.'.'.$mirrorId, $page, 'the mirror has to be requested through request.php');
 		self::assertStringNotContainsString('download/download.php?mirror.'.$id.'.'.$mirrorId, $page, 'the mirror button points back at this page');
 	}
@@ -320,6 +362,62 @@ class download_classTest extends \Test\Unit
 			->where('comment_item_id', (int) $id)
 			->where('comment_comment', $text)
 			->count();
+	}
+
+	/**
+	 * @param int $id
+	 * @return int how many of this case's broken-download reports name the download with this id
+	 */
+	private function reportsOn($id)
+	{
+		return (int) e107::getDb()->createQueryBuilder()->from('generic')
+			->where('gen_type', 'Broken Download')
+			->where('gen_intdata', (int) $id)
+			->where('gen_chardata', self::MARKER)
+			->count();
+	}
+
+	/**
+	 * One case for each way a download is kept from the visitor, by the name {@see download_classTest::haveDownloadTheVisitorMayNotSee()} seeds it under; the classes are read when it seeds, after e107 has booted.
+	 *
+	 * @return string[][]
+	 */
+	public function downloadsTheVisitorMayNotSee()
+	{
+		return array(
+			array('A file visible to nobody'),
+			array('A file in a nobody category'),
+			array('An inactive file'),
+		);
+	}
+
+	/**
+	 * Seeds a download that is kept from the visitor the way its name says.
+	 *
+	 * @param string $name a name from {@see download_classTest::downloadsTheVisitorMayNotSee()}
+	 * @return int the download's id
+	 */
+	private function haveDownloadTheVisitorMayNotSee($name)
+	{
+		$unseen = array(
+			'A file visible to nobody'    => array(array('download_visible' => e_UC_NOBODY), e_UC_PUBLIC),
+			'A file in a nobody category' => array(array(), e_UC_NOBODY),
+			'An inactive file'            => array(array('download_active' => 0), e_UC_PUBLIC),
+		);
+
+		list($id) = $this->haveMirroredDownload($name, $unseen[$name][0], $unseen[$name][1]);
+
+		return $id;
+	}
+
+	/**
+	 * Seeds a download the visitor may see.
+	 *
+	 * @return int[] the download's id, then its mirror's
+	 */
+	private function haveDownloadTheVisitorMaySee()
+	{
+		return $this->haveMirroredDownload(self::SEEN, array(), e_UC_PUBLIC);
 	}
 
 	/**

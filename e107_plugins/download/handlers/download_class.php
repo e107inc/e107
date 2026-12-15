@@ -404,13 +404,7 @@ class download
 
 	private function loadReport()
 	{
-		$qb = e107::getDb()->createQueryBuilder();
-		$row = $qb->select('d.*', 'dc.*')->from('download', 'd')
-			->leftJoin('download_category', 'dc', $qb->expr()->compareColumns('d.download_category', 'dc.download_category_id'))
-			->where('d.download_id', (int) $this->qry['id'])
-			->where('download_active', '>', 0)
-			->setMaxResults(1)
-			->fetchRow();
+		$row = $this->fetchVisibleRow($this->qry['id']);
 
 		if(!$row)
 		{
@@ -950,7 +944,12 @@ class download
 		$mes 	= e107::getMessage();
 						
 		$dlrow = $this->rows;
-	
+
+		if(empty($dlrow))
+		{
+			return $this->renderNoRecords('download-report');
+		}
+
 		// Check if user is allowed to make reports, and if user is allowed to view the actual download item
 		if(!check_class($dlrow['download_class']) || !check_class($pref['download_reportbroken']))
 		{	
