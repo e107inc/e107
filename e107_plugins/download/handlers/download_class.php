@@ -402,21 +402,14 @@ class download
 
 	private function loadReport()
 	{
-		$sql = e107::getDb();
+		$row = $this->fetchVisibleRow($this->qry['id']);
 
-		$query = "
-		SELECT d.*, dc.* FROM #download AS d
-		LEFT JOIN #download_category AS dc ON d.download_category = dc.download_category_id
-		WHERE d.download_id = {$this->qry['id']}
-		  AND download_active > 0
-		LIMIT 1";
-
-		if(!$sql->gen($query))
+		if(!$row)
 		{
 			return;
 		}
 
-		$this->rows = $sql->fetch();
+		$this->rows = $row;
 
 		if (isset($_POST['report_download']))
 		{
@@ -924,7 +917,12 @@ class download
 		$mes 	= e107::getMessage();
 						
 		$dlrow = $this->rows;
-	
+
+		if(empty($dlrow))
+		{
+			return $this->renderNoRecords('download-report');
+		}
+
 		// Check if user is allowed to make reports, and if user is allowed to view the actual download item
 		if(!check_class($dlrow['download_class']) || !check_class($pref['download_reportbroken']))
 		{	
