@@ -35,8 +35,9 @@ class download
 		
 		if(deftrue('BOOTSTRAP')) // v2.x 
 		{
-			$this->templateHeader = e107::getTemplate('download','download','header');
-			$this->templateFooter = e107::getTemplate('download','download','footer');
+			$template = e107::getTemplate('download', 'download');
+			$this->templateHeader = varset($template['header'], '');
+			$this->templateFooter = varset($template['footer'], '');
 		}
 		else 
 		{
@@ -324,7 +325,7 @@ class download
 		if ($dlcat->down_count == 0)
 	   	{
 
-			return $ns->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div class='alert alert-warning' style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>",'download-categories',true);
+			return $this->renderMessage("<div class='alert alert-warning' style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", 'download-categories');
 		}
 
 		$download_cat_table_string = "";
@@ -724,7 +725,7 @@ class download
 		else
 		{  // No access to this category
 	   	//   define("e_PAGETITLE", LAN_PLUGIN_DOWNLOAD_NAME);
-	   	   return $ns->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div class='alert alert-info' style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>",'download-list',true);
+	   	   return $this->renderMessage("<div class='alert alert-info' style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", 'download-list');
 		}
 		
 		//if ($dlrow['download_category_parent'] == 0)  // It's a main category - change the listing type required
@@ -793,14 +794,6 @@ class download
 		}// End of subcategory display
 
 		// Now display individual downloads
-		$download_category_class = 0;
-		
-		if(!check_class($download_category_class))
-		{
-			$ns->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div class='alert alert-info'>	" . LAN_NO_RECORDS_FOUND . "</div>");
-			return null;
-		}
-
 		if($total_downloads < $this->qry['view'])
 		{
 			$this->qry['from'] = 0;
@@ -988,7 +981,7 @@ class download
 
 
 			$formUrl = e107::url('download', 'report', $dlrow);
-			$fileUrl = e107::url('download', 'view', $dlrow);
+			$fileUrl = e107::url('download', 'item', $dlrow);
 
 			$text .= "<form action='".$formUrl."' method='post'>
 			   <div class='form-group'>
@@ -1190,7 +1183,27 @@ class download
 	 */
 	private function renderNoRecords($id)
 	{
-		return e107::getRender()->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, "<div style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", $id, true);
+		return $this->renderMessage("<div style='text-align:center'>".LAN_NO_RECORDS_FOUND."</div>", $id);
+	}
+
+
+	/**
+	 * The page's box holding one message between the template's header and footer, where every page with records has them.
+	 *
+	 * @param string $message the message's HTML
+	 * @param string $id the tablerender id of the page
+	 * @return string
+	 */
+	private function renderMessage($message, $id)
+	{
+		$tp = e107::getParser();
+		$sc = e107::getScBatch('download', true);
+
+		$text = $tp->parseTemplate($this->templateHeader, true, $sc);
+		$text .= $message;
+		$text .= $tp->parseTemplate($this->templateFooter, true, $sc);
+
+		return e107::getRender()->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, $text, $id, true);
 	}
 
 
@@ -1199,15 +1212,9 @@ class download
 	 */
 	private function renderError()
 	{
-		$ns = e107::getRender();
 		$pref = e107::getPref();
 		$tp = e107::getParser();
-		
-		$sc = e107::getScBatch('download',true);
-		
-		$header = $tp->parseTemplate($this->templateHeader,true, $sc);
-		$footer = $tp->parseTemplate($this->templateFooter,true, $sc);
-		
+
 		switch ($this->qry['error'])
 		{
 			case 1 :	// No permissions
@@ -1229,7 +1236,7 @@ class download
 	   	     $errmsg = LAN_ERROR." ".$this->qry['error'];		
 		}
 		
-		return $ns->tablerender(LAN_PLUGIN_DOWNLOAD_NAME, $header. "<div class='alert alert-error alert-danger alert-block' style='text-align:center'>".$errmsg."</div>". $footer, 'download-error', true);
+		return $this->renderMessage("<div class='alert alert-error alert-danger alert-block' style='text-align:center'>".$errmsg."</div>", 'download-error');
 		
 	}
    
