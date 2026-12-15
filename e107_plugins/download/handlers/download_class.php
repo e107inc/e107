@@ -35,8 +35,9 @@ class download
 		
 		if(deftrue('BOOTSTRAP')) // v2.x 
 		{
-			$this->templateHeader = e107::getTemplate('download','download','header');
-			$this->templateFooter = e107::getTemplate('download','download','footer');
+			$template = e107::getTemplate('download', 'download');
+			$this->templateHeader = varset($template['header'], '');
+			$this->templateFooter = varset($template['footer'], '');
 		}
 		else 
 		{
