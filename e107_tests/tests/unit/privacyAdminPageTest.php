@@ -259,7 +259,8 @@ class privacyAdminPageTest extends \Test\Unit
 		return array(
 			'nothing'                       => array(array(), $everythingOn),
 			'Dark in another case'          => array(array('privacy_tier' => ' DARK '), array('privacy_tier' => 'dark') + $everythingOn),
-			'a tier the page does not offer' => array(array('privacy_tier' => 'survey'), $everythingOn),
+			'Survey'                        => array(array('privacy_tier' => 'survey'), array('privacy_tier' => 'survey') + $everythingOn),
+			'Survey in another case'        => array(array('privacy_tier' => 'Survey '), array('privacy_tier' => 'survey') + $everythingOn),
 			'a tier nobody knows'           => array(array('privacy_tier' => 'p7rp'), $everythingOn),
 			'two switches off'              => array(
 				array('privacy_plugin_feed' => 0, 'privacy_addon_update_check' => ''),
@@ -288,9 +289,9 @@ class privacyAdminPageTest extends \Test\Unit
 		self::assertArrayNotHasKey('check_updates', $form, 'the update check is set in Preferences and has no second control here');
 	}
 
-	public function testTheFormOffersFunctionalAndDarkEachWithItsSentenceAndSaysWhatTheTierGoverns()
+	public function testTheFormOffersFunctionalDarkAndSurveyEachWithItsSentenceAndSaysWhatTheTierGoverns()
 	{
-		$this->store(array('privacy_tier' => 'survey', 'admin_helptip' => 1));
+		$this->store(array('privacy_tier' => 'p7rp', 'admin_helptip' => 1));
 		$phrases = self::phrases();
 
 		$path = self::pageXPath($this->open(self::SETTINGS));
@@ -306,9 +307,10 @@ class privacyAdminPageTest extends \Test\Unit
 		self::assertSame(array(
 			'functional' => $phrases['LAN_PRIVACY_TIER_FUNCTIONAL'].$phrases['LAN_PRIVACY_TIER_FUNCTIONAL_HELP'],
 			'dark'       => $phrases['LAN_PRIVACY_TIER_DARK'].$phrases['LAN_PRIVACY_TIER_DARK_HELP'],
+			'survey'     => $phrases['LAN_PRIVACY_TIER_SURVEY'].$phrases['LAN_PRIVACY_TIER_SURVEY_HELP'],
 		), $offered);
 		self::assertSame(
-			array('functional' => $phrases['LAN_PRIVACY_TIER_FUNCTIONAL'], 'dark' => $phrases['LAN_PRIVACY_TIER_DARK']),
+			array('functional' => $phrases['LAN_PRIVACY_TIER_FUNCTIONAL'], 'dark' => $phrases['LAN_PRIVACY_TIER_DARK'], 'survey' => $phrases['LAN_PRIVACY_TIER_SURVEY']),
 			$dimmedWhenNotChosen,
 			'the admin theme shows the span after a radio that is not chosen at half strength, so only the tier\'s name may be in it'
 		);
@@ -326,6 +328,7 @@ class privacyAdminPageTest extends \Test\Unit
 
 		self::assertStringContainsString($phrases['LAN_PRIVACY_TIER_FUNCTIONAL_HELP'], $page);
 		self::assertStringContainsString($phrases['LAN_PRIVACY_TIER_DARK_HELP'], $page);
+		self::assertStringContainsString($phrases['LAN_PRIVACY_TIER_SURVEY_HELP'], $page);
 	}
 
 	public function testEverySwitchHasARowSayingWhatItSwitchesOff()
@@ -423,9 +426,12 @@ class privacyAdminPageTest extends \Test\Unit
 	public function tiersThePageDoesNotOffer()
 	{
 		return array(
-			'Survey'               => array('survey'),
+			'Survey in capitals'   => array('SURVEY'),
+			'Survey and a space'   => array('Survey '),
+			'Survey and a letter'  => array('surveys'),
 			'Dark in another case' => array('Dark'),
 			'both at once'         => array('dark,functional'),
+			'all three at once'    => array('functional,dark,survey'),
 			'a list'               => array(array('dark')),
 			'an empty tier'        => array(''),
 			'no tier'              => array(null),
@@ -799,7 +805,7 @@ class privacyAdminPageTest extends \Test\Unit
 		return array(
 			'nothing stored'                 => array(array(), true),
 			'Functional'                     => array(array('privacy_tier' => 'functional'), true),
-			'a tier the page does not offer' => array(array('privacy_tier' => 'survey'), true),
+			'Survey'                         => array(array('privacy_tier' => 'survey'), true),
 			'a tier nobody knows'            => array(array('privacy_tier' => 'p7rp'), true),
 			'the update check switched off'  => array(array('check_updates' => 0), true),
 			'Dark'                           => array(array('privacy_tier' => 'dark'), false),
@@ -940,7 +946,7 @@ class privacyAdminPageTest extends \Test\Unit
 			'from Dark, e107.org answering with an error' => array('dark', self::gateSeedAnswering(false, 0, 'HTTP 503 answer from: '.self::STABLE_RELEASES), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_HTTP', '503'),
 			'from Dark, e107.org answering with nothing'  => array('dark', self::gateSeedAnswering(false, 0, 'Empty answer from: '.self::STABLE_RELEASES), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_EMPTY', ''),
 			'from Dark, a failure nothing is known of'    => array('dark', self::gateSeedAnswering(false, 0, 'p7rp'), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_FAILED', ''),
-			'from a tier the page does not offer'         => array('survey', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS', ''),
+			'from Survey, e107.org out of reach'          => array('survey', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS', ''),
 		);
 	}
 
@@ -974,6 +980,52 @@ class privacyAdminPageTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] the tier stored before the save, null for none, then the seed of the child's gate, then the key of the sentence the save says of its test and the key of the reason that follows it, null for none
+	 */
+	public function savesOfSurveyInPlaceOfAnotherTier()
+	{
+		return array(
+			'over Functional, e107.org answering'   => array('functional', self::gateSeedAnswering(self::ANSWER), 'LAN_PRIVACY_CONNECTION_CONFIRMED', null),
+			'over nothing stored'                   => array(null, self::gateSeedAnswering(self::ANSWER), 'LAN_PRIVACY_CONNECTION_CONFIRMED', null),
+			'over Dark, e107.org out of reach'      => array('dark', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS'),
+		);
+	}
+
+	/**
+	 * @dataProvider savesOfSurveyInPlaceOfAnotherTier
+	 * @param string|null $before
+	 * @param string $gate
+	 * @param string $said
+	 * @param string|null $reason
+	 */
+	public function testSavingSurveyInPlaceOfAnotherTierStoresItAndMakesOneUpdateCheckThatCarriesTheFacts($before, $gate, $said, $reason)
+	{
+		$this->store(array('privacy_tier' => $before, 'update_channel' => 'stable', 'check_updates' => 0));
+		$phrases = self::phrases();
+
+		$page = $this->open(self::SETTINGS, array('privacy_tier' => 'survey'), '0', array(), $gate);
+		$asked = self::gateSeedRequests($page);
+
+		self::assertSame(array('privacy_tier' => 'survey'), array_intersect_key(self::stored(), array('privacy_tier' => '')));
+		self::assertSame(array(self::STABLE_RELEASES.'?'.http_build_query(self::factsOfTheStoredSite(), '', '&')), $asked);
+		self::assertSame(1, substr_count($page, $phrases[$said].(($reason === null) ? '' : ' '.$phrases[$reason])));
+		self::assertSame('survey', $this->untouchedSubmission($page, 'privacy_tier')['privacy_tier'], 'the page a save answers with has to show Survey chosen, so that saving it again keeps it');
+	}
+
+	public function testAnUntouchedSaveOfASurveySiteKeepsSurvey()
+	{
+		$this->store(array('privacy_tier' => 'survey'));
+
+		$form = $this->untouchedSubmission($this->open(self::SETTINGS), 'privacy_tier');
+		$page = $this->open(self::SETTINGS, array_diff_key($form, array('e-token' => '')), '0', array(), self::gateSeedAnswering(self::ANSWER));
+
+		self::assertSame('survey', $form['privacy_tier']);
+		self::assertSame('survey', self::stored()['privacy_tier']);
+		self::assertStringContainsString(self::englishPhrases('admin/lan_admin.php')['LAN_SETSAVED'], $page);
+		self::assertSame(array(), self::gateSeedRequests($page), 'a save that leaves the tier as it was tests nothing');
+	}
+
+	/**
 	 * @return array[] the tier stored before the save, null for none, then the tier the save posts
 	 */
 	public function savesThatTestNothing()
@@ -986,6 +1038,9 @@ class privacyAdminPageTest extends \Test\Unit
 			'Dark over nothing stored'             => array(null, 'dark'),
 			'Dark over Dark'                       => array('dark', 'dark'),
 			'Dark over Dark in another case'       => array(' DARK ', 'dark'),
+			'Dark over Survey'                     => array('survey', 'dark'),
+			'Survey over Survey'                   => array('survey', 'survey'),
+			'Survey over Survey in another case'   => array('Survey ', 'survey'),
 		);
 	}
 

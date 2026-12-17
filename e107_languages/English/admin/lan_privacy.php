@@ -17,6 +17,8 @@ return [
     'LAN_PRIVACY_TIER_FUNCTIONAL_HELP' => "e107 contacts e107.org and the e107 project's download sites when an administrator asks for something that needs them, and automatically for whatever is switched on below. Saving this tier in place of another sends one core update check to e107.org, to test the connection.",
     'LAN_PRIVACY_TIER_DARK' => "Dark",
     'LAN_PRIVACY_TIER_DARK_HELP' => "e107 never contacts e107.org or the e107 project's download sites, whatever is switched on below and whatever an administrator asks for. Whatever needs them stops working, such as update checks and finding plugins, themes and language packs.",
+    'LAN_PRIVACY_TIER_SURVEY' => "Survey",
+    'LAN_PRIVACY_TIER_SURVEY_HELP' => "e107 does what it does in Functional. Each core update check also tells e107.org five facts about this site: its e107 version, its PHP version, the folder name of its theme, how many plugins are installed and its default language. This lets the e107 project see what e107 sites run. e107.org is not told this site's name or web address, anything about its administrators or members, or which plugins are installed. What Survey sends, below, shows the values. Saving this tier in place of another sends one core update check to e107.org, to test the connection, and that check carries the five facts.",
     'LAN_PRIVACY_TIER_REFUSED' => "Nothing was saved: choose one of the privacy tiers listed.",
     'LAN_PRIVACY_SET_IN_PREFERENCES' => "Set in [Admin -> Preferences -> Advanced Features].",
     'LAN_PRIVACY_STATE_ALLOWED' => "Allowed",

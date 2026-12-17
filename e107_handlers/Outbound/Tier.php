@@ -22,7 +22,7 @@ class Tier
 	const PREF = 'privacy_tier';
 
 	/** The names of the tiers an administrator is offered, in the order they are shown, comma separated. */
-	const OFFERED = self::FUNCTIONAL.','.self::DARK;
+	const OFFERED = self::FUNCTIONAL.','.self::DARK.','.self::SURVEY;
 
 	/** @var string */
 	private $name;
