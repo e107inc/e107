@@ -97,6 +97,7 @@ class installPrivacyTierTest extends \Test\Unit
 		return array(
 			'functional' => array($names['LAN_PRIVACY_TIER_FUNCTIONAL'], $sentences['LANINS_PRIVACY_TIER_FUNCTIONAL_HELP']),
 			'dark'       => array($names['LAN_PRIVACY_TIER_DARK'], $sentences['LANINS_PRIVACY_TIER_DARK_HELP']),
+			'survey'     => array($names['LAN_PRIVACY_TIER_SURVEY'], $sentences['LANINS_PRIVACY_TIER_SURVEY_HELP']),
 		);
 	}
 
@@ -113,6 +114,7 @@ class installPrivacyTierTest extends \Test\Unit
 	public function testTheStepChecksTheTierChosenEarlierInTheInstall()
 	{
 		self::assertSame(array('dark'), self::checked(self::options(array('privacy_tier' => 'dark'))));
+		self::assertSame(array('survey'), self::checked(self::options(array('privacy_tier' => 'survey'))));
 	}
 
 	public function testTheStepNamesItsTiersWhateverTheLocaleMakesOfCapitals()

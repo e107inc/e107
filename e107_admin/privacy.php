@@ -251,7 +251,7 @@ class privacy_admin_form_ui extends e_admin_form_ui
 	public function privacy_tier($stored, $mode, $parms)
 	{
 		$tier = new Tier($stored);
-		$chosen = $tier->permitsContact() ? Tier::FUNCTIONAL : Tier::DARK;
+		$chosen = $tier->name();
 		$text = '';
 
 		foreach(explode(',', $parms['tiers']) as $name)
