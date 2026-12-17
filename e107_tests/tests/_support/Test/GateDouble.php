@@ -260,18 +260,24 @@ trait GateDouble
 	 * @param string|false $answer what the transport returns for every request, false as a request that failed returns
 	 * @param int $code the cURL error number it reports afterwards
 	 * @param string $message the error text it reports afterwards
+	 * @param string[]|null $surveyFacts what the gate gives as the survey's facts, null for those of the child's own site
 	 * @return string PHP for the seed of a booted child, where {@see \e107::getOutboundGate()} then hands out a gate over that transport, its records in a directory removed as the child ends; {@see GateDouble::gateSeedRequests()} reads what the transport was asked for
 	 */
-	protected static function gateSeedAnswering($answer, $code = 0, $message = '')
+	protected static function gateSeedAnswering($answer, $code = 0, $message = '', $surveyFacts = null)
 	{
-		return 'e107::getFile(); '
+		$facts = ($surveyFacts === null)
+			? '$e107TestsGateFacts = new e107\Outbound\SurveyFacts(e107::getConfig(), PHP_VERSION); '
+			: 'class e107_tests_gate_survey_facts extends e107\Outbound\SurveyFacts { public $facts; public function all() { return $this->facts; } } '
+				.'$e107TestsGateFacts = new e107_tests_gate_survey_facts(e107::getConfig(), PHP_VERSION); $e107TestsGateFacts->facts = '.var_export($surveyFacts, true).'; ';
+
+		return 'e107::getFile(); '.$facts
 			.'class e107_tests_gate_transport extends e_file { public $answers; '
 			.'public function getRemoteContent($address, $options = array()) { fwrite(STDERR, "\n'.self::gateSeedAsked().'".$address."\n"); return $this->answers[0]; } '
 			.'public function getErrorCode() { return $this->answers[1]; } public function getErrorMessage() { return $this->answers[2]; } } '
 			.'$e107TestsGateTransport = new e107_tests_gate_transport(); $e107TestsGateTransport->answers = '.var_export(array($answer, $code, $message), true).'; '
 			.'$e107TestsGateRecords = realpath(e_TEMP)."/".uniqid("e107_tests_gate_", true)."/"; mkdir($e107TestsGateRecords, 0755); '
 			.'register_shutdown_function(function() use ($e107TestsGateRecords) { array_map("unlink", glob($e107TestsGateRecords."*.php")); rmdir($e107TestsGateRecords); }); '
-			.'e107::setRegistry('.var_export(self::gateRegistryId(), true).', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), $e107TestsGateTransport, new e107\Outbound\Attempts(new e107\Cache\Stamp($e107TestsGateRecords)), new e107\Outbound\SurveyFacts(e107::getConfig(), PHP_VERSION))); ';
+			.'e107::setRegistry('.var_export(self::gateRegistryId(), true).', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), $e107TestsGateTransport, new e107\Outbound\Attempts(new e107\Cache\Stamp($e107TestsGateRecords)), $e107TestsGateFacts)); ';
 	}
 
 	/**

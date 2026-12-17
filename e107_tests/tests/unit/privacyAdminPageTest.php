@@ -167,14 +167,15 @@ class privacyAdminPageTest extends \Test\Unit
 
 	/**
 	 * @param string $page
-	 * @return string[] what each line of the connectivity panel says, by the line's label
+	 * @param string $id the id of a panel's table, the connectivity panel's unless named
+	 * @return string[] what each line of the panel says, by the line's label
 	 */
-	private static function panel($page)
+	private static function panel($page, $id = 'privacy-connectivity')
 	{
 		$path = self::pageXPath($page);
 		$lines = array();
 
-		foreach($path->query("//table[@id='privacy-connectivity']/tbody/tr") as $line)
+		foreach($path->query("//table[@id='".$id."']/tbody/tr") as $line)
 		{
 			$lines[self::text($path->query('td[1]', $line)->item(0))] = self::text($path->query('td[2]', $line)->item(0));
 		}
@@ -206,6 +207,40 @@ class privacyAdminPageTest extends \Test\Unit
 	private static function phrases()
 	{
 		return self::englishPhrases('admin/lan_privacy.php');
+	}
+
+	/**
+	 * @return string[] the five facts of the site as it is stored, each under the query parameter it travels as, in the order they are sent
+	 */
+	private static function factsOfTheStoredSite()
+	{
+		$stored = self::stored();
+		preg_match('/^\d+\.\d+\.\d+/', PHP_VERSION, $php);
+
+		return array(
+			'version'     => $stored['version'],
+			'php_version' => $php[0],
+			'theme'       => $stored['sitetheme'],
+			'plugins'     => (string) count($stored['plug_installed']),
+			'language'    => $stored['sitelanguage'],
+		);
+	}
+
+	/**
+	 * @param string[] $facts by the query parameter each travels as
+	 * @return string[] the same values, by the label the survey panel gives each
+	 */
+	private static function labelled(array $facts)
+	{
+		$phrases = self::phrases();
+		$labelled = array();
+
+		foreach($facts as $name => $value)
+		{
+			$labelled[$phrases['LAN_PRIVACY_SURVEY_'.strtoupper($name)]] = $value;
+		}
+
+		return $labelled;
 	}
 
 	/**
@@ -654,6 +689,106 @@ class privacyAdminPageTest extends \Test\Unit
 			$phrases['LAN_PRIVACY_LAST_ATTEMPT']              => $phrases[$label].self::written($attempted).$phrases[$outcome].(($reason === null) ? '' : ' '.$phrases[$reason]),
 		), self::panel($page));
 		self::assertSame(array(), self::gateSeedRequests($page), 'the panel reads what is on record and asks nothing');
+	}
+
+	/**
+	 * @return array[] what is stored
+	 */
+	public function everyTier()
+	{
+		return array(
+			'nothing stored' => array(array()),
+			'Functional'     => array(array('privacy_tier' => 'functional')),
+			'Dark'           => array(array('privacy_tier' => 'dark')),
+			'Survey'         => array(array('privacy_tier' => 'survey')),
+		);
+	}
+
+	/**
+	 * @dataProvider everyTier
+	 * @param array $stored
+	 */
+	public function testTheSurveyPanelShowsTheFiveFactsOfThisSiteWhateverTheTierAndSendsNothing(array $stored)
+	{
+		$this->store($stored);
+		$phrases = self::phrases();
+		$facts = self::factsOfTheStoredSite();
+
+		$page = $this->open(self::SETTINGS, null, '0', array(), self::gateSeedAnswering(self::ANSWER));
+
+		self::assertNotContains('', $facts, 'the site this test runs on has to hold every fact for the panel to show it');
+		self::assertSame(self::labelled($facts), self::panel($page, 'privacy-survey'));
+		self::assertSame(1, substr_count($page, '<h4>'.$phrases['LAN_PRIVACY_SURVEY'].'</h4>'));
+		self::assertSame(1, substr_count($page, '<p>'.$phrases['LAN_PRIVACY_SURVEY_INTRO'].'</p>'));
+		self::assertSame(array(), self::gateSeedRequests($page), 'the panel shows what would be sent and sends nothing');
+	}
+
+	public function testTheSurveyPanelShowsExactlyWhatTestNowSendsFromASurveySite()
+	{
+		$this->store(array('privacy_tier' => 'survey', 'update_channel' => 'preview'));
+
+		$page = $this->pressTestNow(self::gateSeedAnswering(self::ANSWER));
+		$asked = self::gateSeedRequests($page);
+
+		self::assertCount(1, $asked);
+		self::assertStringStartsWith(self::PREVIEW_RELEASES.'&', $asked[0]);
+
+		parse_str((string) substr($asked[0], strlen(self::PREVIEW_RELEASES.'&')), $sent);
+
+		self::assertSame(array('version', 'php_version', 'theme', 'plugins', 'language'), array_keys($sent));
+		self::assertSame(self::panel($page, 'privacy-survey'), self::labelled($sent), 'the page has to show the administrator the very values the request carried');
+		self::assertSame(self::factsOfTheStoredSite(), $sent);
+	}
+
+	public function testTheSurveyPanelWritesAFactAsTextWhateverItHolds()
+	{
+		$this->store();
+		$theme = "<script>p7rp</script> & 'co'";
+
+		$page = $this->open(self::SETTINGS, null, '0', array(), self::gateSeedAnswering(self::ANSWER, 0, '', array('theme' => $theme)));
+
+		self::assertSame(self::labelled(array('theme' => $theme)), self::panel($page, 'privacy-survey'));
+		self::assertStringContainsString("<td>&lt;script&gt;p7rp&lt;/script&gt; &amp; 'co'</td>", $page);
+		self::assertStringNotContainsString('<script>p7rp', $page);
+	}
+
+	/**
+	 * @return array[] what is stored, then whether the survey panel says the facts go only with an update check somebody asks for
+	 */
+	public function whereTheSurveyIsSentOnlyWhenAsked()
+	{
+		return array(
+			'Survey, the update check off'             => array(array('privacy_tier' => 'survey', 'check_updates' => 0), true),
+			'Survey, the update check unstored'        => array(array('privacy_tier' => 'survey', 'check_updates' => null), true),
+			'Survey in another case, the check off'    => array(array('privacy_tier' => ' Survey ', 'check_updates' => 0), true),
+			'Survey, the update check on'              => array(array('privacy_tier' => 'survey', 'check_updates' => 1), false),
+			'Functional, the update check off'         => array(array('privacy_tier' => 'functional', 'check_updates' => 0), false),
+			'Dark, the update check off'               => array(array('privacy_tier' => 'dark', 'check_updates' => 0), false),
+			'nothing stored but the update check, off' => array(array('check_updates' => 0), false),
+		);
+	}
+
+	/**
+	 * @dataProvider whereTheSurveyIsSentOnlyWhenAsked
+	 * @param array $stored
+	 * @param bool $said
+	 */
+	public function testTheSurveyPanelSaysSoWhereASurveySiteSendsOnlyWithAnUpdateCheckSomebodyAsksFor(array $stored, $said)
+	{
+		$this->store($stored);
+		$phrases = self::phrases();
+
+		$path = self::pageXPath($this->open(self::SETTINGS, null, '0', array(), self::gateSeedAnswering(self::ANSWER)));
+		$paragraphs = $path->query("//p[contains(., ".var_export($phrases['LAN_PRIVACY_SURVEY_ONLY_WHEN_ASKED'], true).")]");
+
+		self::assertSame($said ? 1 : 0, $paragraphs->length);
+		self::assertSame(5, $path->query("//table[@id='privacy-survey']/tbody/tr")->length, 'the panel shows the facts whether or not it says this');
+
+		if($said)
+		{
+			self::assertSame($phrases['LAN_PRIVACY_SURVEY_ONLY_WHEN_ASKED'].' '.str_replace(array('[', ']'), '', $phrases['LAN_PRIVACY_SET_IN_PREFERENCES']), self::text($paragraphs->item(0)));
+			self::assertSame(e_ADMIN_ABS.'prefs.php#nav-core-prefs-advanced', $path->query('a', $paragraphs->item(0))->item(0)->getAttribute('href'));
+		}
 	}
 
 	/**
