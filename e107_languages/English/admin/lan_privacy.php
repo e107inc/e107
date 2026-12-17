@@ -51,6 +51,7 @@ return [
     'LAN_PRIVACY_SURVEY_THEME' => "Site theme (folder name)",
     'LAN_PRIVACY_SURVEY_PLUGINS' => "Number of installed plugins",
     'LAN_PRIVACY_SURVEY_LANGUAGE' => "Default language",
+    'LAN_PRIVACY_SURVEY_OUTAGE' => "The privacy tier is Survey, but every core update check since [x] has failed. You can test the connection or change the tier in [Admin -> Settings -> Privacy].",
     'LAN_PRIVACY_CONTACTS' => "What e107 Contacts",
     'LAN_PRIVACY_CONTACTS_INTRO' => "These are the requests e107 itself makes to e107.org and to the e107 project's download sites. Each lets the server see the IP address this site connects from, as any request does. None sends this site's name or web address; the list says what each does send.",
     'LAN_PRIVACY_CONTACTS_REQUEST' => "Request",

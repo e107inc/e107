@@ -53,7 +53,7 @@ abstract class PrivacyJourney
 	}
 
 	/**
-	 * Empties the system cache and the gate's records, so that nothing kept can stand in for a request, then keeps an expired copy of each news feed.
+	 * Empties the system cache and the gate's records and takes back a dismissal of the Survey outage notice, so that nothing kept can stand in for a request, then keeps an expired copy of each news feed.
 	 *
 	 * @param \AcceptanceTester $I
 	 * @return void
@@ -182,7 +182,19 @@ switch(isset($_GET['act']) ? $_GET['act'] : '')
 	case 'reset':
 		e107::getCache()->clearAll('system');
 		array_map('unlink', glob(e_CACHE.'outbound_*.php'));
+		(new e107\Admin\NoticeSuppression(e107::getConfig(), e107::getLog(), 0))->release(e107\Admin\Notices::SURVEY_OUTAGE);
 		echo "PROBE_OK reset\n";
+		break;
+
+	case 'failing':
+		$began = time() - 86400 * (int) $_GET['days'];
+		(new e107\Cache\Stamp(e_CACHE))->write('outbound_update_check', array('last_success' => 0, 'last_attempt' => time(), 'succeeded' => false, 'reason' => 'dns', 'failing_since' => $began));
+		echo "PROBE_OK failing\n";
+		break;
+
+	case 'succeeded':
+		(new e107\Outbound\Attempts(new e107\Cache\Stamp(e_CACHE)))->record(e107\Outbound\Endpoints::UPDATE_CHECK, true);
+		echo "PROBE_OK succeeded\n";
 		break;
 
 	case 'keep':
