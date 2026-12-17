@@ -53,18 +53,23 @@ class Gate
 	/** @var Attempts */
 	private $attempts;
 
+	/** @var SurveyFacts */
+	private $surveyFacts;
+
 	/**
 	 * @param \e_pref $config read for the tier and the switches at every call, so one saved during the request is honoured at once
 	 * @param Endpoints $endpoints
 	 * @param \e_file $transport
 	 * @param Attempts $attempts
+	 * @param SurveyFacts $surveyFacts asked only as a core update check is requested in the Survey tier, and by {@see Gate::surveyFacts()}
 	 */
-	public function __construct(\e_pref $config, Endpoints $endpoints, \e_file $transport, Attempts $attempts)
+	public function __construct(\e_pref $config, Endpoints $endpoints, \e_file $transport, Attempts $attempts, SurveyFacts $surveyFacts)
 	{
 		$this->config = $config;
 		$this->endpoints = $endpoints;
 		$this->transport = $transport;
 		$this->attempts = $attempts;
+		$this->surveyFacts = $surveyFacts;
 	}
 
 	/**
@@ -76,9 +81,15 @@ class Gate
 	{
 		$this->requireEndpoint($endpoint);
 
-		$tier = new Tier($this->config->get(Tier::PREF));
+		return $this->tier()->permitsContact();
+	}
 
-		return $tier->permitsContact();
+	/**
+	 * @return Tier the site's privacy tier as its pref reads now
+	 */
+	public function tier()
+	{
+		return new Tier($this->config->get(Tier::PREF));
 	}
 
 	/**
@@ -127,6 +138,14 @@ class Gate
 	}
 
 	/**
+	 * @return string[] what a core update check sends beside its own query while the tier is Survey, as {@see SurveyFacts::all()}; the same in every tier, whether or not anything is sent
+	 */
+	public function surveyFacts()
+	{
+		return $this->surveyFacts->all();
+	}
+
+	/**
 	 * @param mixed $endpoint
 	 * @return void
 	 * @throws \InvalidArgumentException when $endpoint is not an endpoint
@@ -143,13 +162,18 @@ class Gate
 	 * GET an endpoint at the address kept for it, without sending or keeping cookies, and record how it went.
 	 *
 	 * @param string $endpoint an {@see Endpoints} id that has an address
-	 * @param array $query
+	 * @param array $query what the request sends; while the tier is Survey a core update check sends {@see Gate::surveyFacts()} after it, under the names $query does not use
 	 * @param int $timeout seconds
 	 * @return Answer refused, with no request made and nothing recorded, when the tier does not permit the endpoint
 	 * @throws \InvalidArgumentException when $endpoint is not an endpoint, or is one that has no address
 	 */
 	public function request($endpoint, array $query = array(), $timeout = 10)
 	{
+		if($endpoint === Endpoints::UPDATE_CHECK && $this->tier()->sendsSurvey())
+		{
+			$query += $this->surveyFacts();
+		}
+
 		return $this->get($endpoint, $this->endpoints->address($endpoint, $query), $timeout);
 	}
 

@@ -14,6 +14,7 @@ use e107\Cache\Stamp;
 use e107\Outbound\Attempts;
 use e107\Outbound\Endpoints;
 use e107\Outbound\Gate;
+use e107\Outbound\SurveyFacts;
 
 /**
  * An outbound gate over a transport that answers from the test and writes down what it was asked, with its records in a directory of their own.
@@ -170,11 +171,12 @@ trait GateDouble
 	 * @param \e_pref $config
 	 * @param \e_file $transport
 	 * @param array $addresses as {@see Endpoints::__construct()}
+	 * @param SurveyFacts|null $surveyFacts null for the facts of $config and the running PHP
 	 * @return Gate
 	 */
-	protected function gate(\e_pref $config, \e_file $transport, array $addresses = array())
+	protected function gate(\e_pref $config, \e_file $transport, array $addresses = array(), $surveyFacts = null)
 	{
-		return new Gate($config, new Endpoints($addresses), $transport, $this->gateAttempts());
+		return new Gate($config, new Endpoints($addresses), $transport, $this->gateAttempts(), ($surveyFacts === null) ? new SurveyFacts($config, PHP_VERSION) : $surveyFacts);
 	}
 
 	/**
@@ -269,7 +271,7 @@ trait GateDouble
 			.'$e107TestsGateTransport = new e107_tests_gate_transport(); $e107TestsGateTransport->answers = '.var_export(array($answer, $code, $message), true).'; '
 			.'$e107TestsGateRecords = realpath(e_TEMP)."/".uniqid("e107_tests_gate_", true)."/"; mkdir($e107TestsGateRecords, 0755); '
 			.'register_shutdown_function(function() use ($e107TestsGateRecords) { array_map("unlink", glob($e107TestsGateRecords."*.php")); rmdir($e107TestsGateRecords); }); '
-			.'e107::setRegistry('.var_export(self::gateRegistryId(), true).', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), $e107TestsGateTransport, new e107\Outbound\Attempts(new e107\Cache\Stamp($e107TestsGateRecords)))); ';
+			.'e107::setRegistry('.var_export(self::gateRegistryId(), true).', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), $e107TestsGateTransport, new e107\Outbound\Attempts(new e107\Cache\Stamp($e107TestsGateRecords)), new e107\Outbound\SurveyFacts(e107::getConfig(), PHP_VERSION))); ';
 	}
 
 	/**
