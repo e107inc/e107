@@ -7,6 +7,7 @@
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  */
 
+use e107\Admin\Notices;
 use e107\Outbound\Endpoints;
 
 /**
@@ -1010,6 +1011,111 @@ class privacyAdminPageTest extends \Test\Unit
 		self::assertSame(array(self::STABLE_RELEASES.'?'.http_build_query(self::factsOfTheStoredSite(), '', '&')), $asked);
 		self::assertSame(1, substr_count($page, $phrases[$said].(($reason === null) ? '' : ' '.$phrases[$reason])));
 		self::assertSame('survey', $this->untouchedSubmission($page, 'privacy_tier')['privacy_tier'], 'the page a save answers with has to show Survey chosen, so that saving it again keeps it');
+	}
+
+	/**
+	 * @return array the record of a run of failed update checks eight days long
+	 */
+	private static function aWeekOfFailures()
+	{
+		return self::gateRecord(time() - 60, 'dns', 0, time() - 8 * 86400);
+	}
+
+	/**
+	 * @param string $gate the seed of the child's gate
+	 * @param array|null $record what is on record of the update check, null for {@see privacyAdminPageTest::aWeekOfFailures()}
+	 * @return string PHP that also leaves the child the admin home's notice of a Survey outage and that record
+	 */
+	private static function withAnOutageNoticed($gate, $record = null)
+	{
+		return $gate
+			.self::gateSeedHolding(array('update-check' => ($record === null) ? self::aWeekOfFailures() : $record))
+			.'eHelper::addSystemNotification('.var_export(Notices::SURVEY_OUTAGE, true).', "p7rp-outage-noticed"); ';
+	}
+
+	/**
+	 * @return array[] the stored tier, then what is on record of the update check, then whether the page still shows the notice once opened
+	 */
+	public function sitesWhoseOutageWasNoticedBeforeThePageIsOpened()
+	{
+		return array(
+			'Survey, still failing'                  => array('survey', self::aWeekOfFailures(), true),
+			'Survey, the update check has succeeded' => array('survey', self::gateRecord(time() - 60), false),
+			'no longer Survey, still failing'        => array('functional', self::aWeekOfFailures(), false),
+		);
+	}
+
+	/**
+	 * @dataProvider sitesWhoseOutageWasNoticedBeforeThePageIsOpened
+	 * @param string $tier
+	 * @param array $record
+	 * @param bool $shown
+	 */
+	public function testOpeningThePageTakesBackAnOutageNoticeThatIsNoLongerTrue($tier, $record, $shown)
+	{
+		$this->store(array('privacy_tier' => $tier));
+
+		foreach(array(self::SETTINGS, self::CONTACTS) as $query)
+		{
+			$page = $this->open($query, null, '0', array(), self::withAnOutageNoticed(self::gateSeedAnswering(self::ANSWER), $record));
+
+			self::assertSame($shown, strpos($page, 'p7rp-outage-noticed') !== false, $query);
+			self::assertSame(array(), self::gateSeedRequests($page), 'opening the page asks e107.org nothing');
+		}
+	}
+
+	/**
+	 * @return array[] the tier the save posts, then the seed of the child's gate, then whether the page that answers still shows the notice
+	 */
+	public function savesOfASurveySiteWhoseOutageWasNoticed()
+	{
+		return array(
+			'Dark'                                 => array('dark', self::gateSeedAnswering(self::ANSWER), false),
+			'Functional, e107.org out of reach'    => array('functional', self::gateFailing(), false),
+			'Functional, e107.org answering'       => array('functional', self::gateSeedAnswering(self::ANSWER), false),
+			'Survey again, nothing changed'        => array('survey', self::gateSeedAnswering(self::ANSWER), true),
+		);
+	}
+
+	/**
+	 * @dataProvider savesOfASurveySiteWhoseOutageWasNoticed
+	 * @param string $saved
+	 * @param string $gate
+	 * @param bool $shown
+	 */
+	public function testASaveThatLeavesSurveyTakesTheOutageNoticeBack($saved, $gate, $shown)
+	{
+		$this->store(array('privacy_tier' => 'survey'));
+
+		$page = $this->open(self::SETTINGS, array('privacy_tier' => $saved), '0', array(), self::withAnOutageNoticed($gate));
+
+		self::assertSame($saved, self::stored()['privacy_tier']);
+		self::assertSame($shown, strpos($page, 'p7rp-outage-noticed') !== false);
+	}
+
+	/**
+	 * @return array[] the seed of the child's gate, then whether the page that answers Test Now still shows the notice
+	 */
+	public function pressesOfTestNowOnASurveySiteWhoseOutageWasNoticed()
+	{
+		return array(
+			'e107.org answering'    => array(self::gateSeedAnswering(self::ANSWER), false),
+			'e107.org out of reach' => array(self::gateFailing(), true),
+		);
+	}
+
+	/**
+	 * @dataProvider pressesOfTestNowOnASurveySiteWhoseOutageWasNoticed
+	 * @param string $gate
+	 * @param bool $shown
+	 */
+	public function testATestNowThatSucceedsTakesTheOutageNoticeBack($gate, $shown)
+	{
+		$this->store(array('privacy_tier' => 'survey'));
+
+		$page = $this->pressTestNow(self::withAnOutageNoticed($gate));
+
+		self::assertSame($shown, strpos($page, 'p7rp-outage-noticed') !== false);
 	}
 
 	public function testAnUntouchedSaveOfASurveySiteKeepsSurvey()

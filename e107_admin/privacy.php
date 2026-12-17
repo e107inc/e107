@@ -12,10 +12,12 @@
 
 require_once(__DIR__.'/../class2.php');
 
+use e107\Admin\Notices;
 use e107\Outbound\Answer;
 use e107\Outbound\Connectivity;
 use e107\Outbound\Endpoints;
 use e107\Outbound\Gate;
+use e107\Outbound\SurveyOutage;
 use e107\Outbound\Tier;
 use e107\Outbound\UpdateCheck;
 
@@ -108,6 +110,8 @@ class privacy_admin_ui extends e_admin_ui
 			$this->prefs[$switch['pref']] = $field + array('type' => 'boolean', 'data' => 'int');
 			$this->whenAbsent[$switch['pref']] = (int) $switch['default'];
 		}
+
+		$this->withdrawASettledOutageNotice();
 	}
 
 	public function PrefsPage()
@@ -156,6 +160,8 @@ class privacy_admin_ui extends e_admin_ui
 		{
 			e107::getMessage()->addWarning($this->failure(LAN_PRIVACY_CONNECTION_TEST_FAILED, $answer));
 		}
+
+		$this->withdrawASettledOutageNotice();
 	}
 
 	public function beforePrefsSave($new_data, $old_data)
@@ -179,7 +185,24 @@ class privacy_admin_ui extends e_admin_ui
 			}
 		}
 
+		$this->withdrawASettledOutageNotice();
+
 		return null;
+	}
+
+	/**
+	 * Takes the admin home's notice of a Survey outage out of this session when there is no outage to report.
+	 *
+	 * @return void
+	 */
+	private function withdrawASettledOutageNotice()
+	{
+		$outage = new SurveyOutage($this->gate);
+
+		if($outage->run() === null)
+		{
+			eHelper::clearSystemNotification(Notices::SURVEY_OUTAGE);
+		}
 	}
 
 	public function ContactsPage()

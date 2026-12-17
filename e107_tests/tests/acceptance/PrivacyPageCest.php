@@ -35,6 +35,11 @@ class PrivacyPageCest extends \Test\PrivacyJourney
 	const SURVEY_LABELS = array('e107 version', 'PHP version', 'Site theme (folder name)', 'Number of installed plugins', 'Default language');
 	const SURVEY_ONLY_WHEN_ASKED = 'The core update check is not made automatically on this site, so e107 sends these facts only when an administrator chooses Test Now on this page or saves Survey in place of another tier, or when a scheduled task checks e107.org for core updates.';
 
+	/** What the admin home tells the main administrator of a Survey site whose update checks have failed for a week, around the date, and the link that dismisses it. */
+	const SURVEY_OUTAGE = 'The privacy tier is Survey, but every core update check since';
+	const SURVEY_OUTAGE_ADVICE = 'You can test the connection or change the tier in Admin -> Settings -> Privacy.';
+	const SURVEY_OUTAGE_DISMISSAL = '#admin\.php\?dismiss=survey-outage&amp;e-token=[^\'"]+#';
+
 	/** Why a request fails on this stack, where no name outside it can be looked up. */
 	const UNRESOLVED = "The address's name could not be looked up, or the address leads somewhere e107 does not fetch from, such as a private network.";
 
@@ -210,6 +215,56 @@ class PrivacyPageCest extends \Test\PrivacyJourney
 
 		$I->dontSee(self::BLOCKED);
 		$this->seeTheTierIs($I, 'survey');
+	}
+
+	public function aSurveySiteWhoseUpdateChecksFailedForAWeekIsToldOnTheAdminHomeUntilThatIsDismissed(AcceptanceTester $I)
+	{
+		$this->startAs($I, 'survey', 0);
+
+		$I->probe('act=failing&days=6');
+		$I->amOnPage(self::DASHBOARD);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->probe('act=failing&days=8');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+		$I->see(self::SURVEY_OUTAGE_ADVICE, '#admin-notifications');
+		$I->seeElement("#admin-notifications a[href$='/e107_admin/privacy.php']");
+
+		$I->assertSame(1, preg_match(self::SURVEY_OUTAGE_DISMISSAL, $I->grabPageSource(), $dismissal), 'the admin home published no link that dismisses the notice');
+
+		$I->amOnPage(self::DASHBOARD.'?dismiss=survey-outage');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+
+		$I->amOnPage('/e107_admin/'.str_replace('&amp;', '&', $dismissal[0]));
+		$I->dontSee(self::SURVEY_OUTAGE);
+		$I->amOnPage(self::DASHBOARD);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->probe('act=failing&days=9');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+
+		$I->haveSitePrefUntilAfter('privacy_tier', 'functional');
+		$I->amOnPage(self::DASHBOARD);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->haveSitePrefUntilAfter('privacy_tier', 'survey');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+		$I->amOnPage(self::SETTINGS);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+
+		$I->probe('act=succeeded');
+		$I->amOnPage(self::SETTINGS);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->probe('act=failing&days=9');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+		$this->save($I, array('privacy_tier' => 'dark'));
+		$I->dontSee(self::SURVEY_OUTAGE);
 	}
 
 	public function aSaveThatLeavesTheTierOrSavesDarkTestsNothing(AcceptanceTester $I)

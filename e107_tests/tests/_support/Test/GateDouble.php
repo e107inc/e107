@@ -129,16 +129,17 @@ trait GateDouble
 	 * @param int $attempted when the endpoint was last asked
 	 * @param string|null $reason why that failed, null when it succeeded
 	 * @param int $succeeded when the endpoint last succeeded, where that was before a failure
+	 * @param int|null $began when the run of failures that ends in this one began, null where this failure is the run's first
 	 * @return array what {@see Attempts::last()} returns of such an endpoint
 	 */
-	protected static function gateRecord($attempted, $reason = null, $succeeded = 0)
+	protected static function gateRecord($attempted, $reason = null, $succeeded = 0, $began = null)
 	{
 		return array(
 			'last_success'  => ($reason === null) ? $attempted : $succeeded,
 			'last_attempt'  => $attempted,
 			'succeeded'     => $reason === null,
 			'reason'        => (string) $reason,
-			'failing_since' => ($reason === null) ? 0 : $attempted,
+			'failing_since' => ($reason === null) ? 0 : (($began === null) ? $attempted : $began),
 		);
 	}
 
