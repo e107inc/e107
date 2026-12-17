@@ -52,4 +52,12 @@ class Tier
 	{
 		return $this->name !== self::DARK;
 	}
+
+	/**
+	 * @return bool true only in Survey
+	 */
+	public function sendsSurvey()
+	{
+		return $this->name === self::SURVEY;
+	}
 }

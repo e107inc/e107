@@ -73,6 +73,20 @@ class GateTest extends \Test\Unit
 		return $this->gate($this->config, $transport);
 	}
 
+	public function testTheGateGivesTheTierAsThePrefReadsAtEachCall()
+	{
+		$gate = $this->gate($this->config, $this->gateTransportNeverAsked());
+
+		self::assertSame('functional', $gate->tier()->name(), 'a site that never stored a tier is Functional');
+
+		foreach(array('dark', 'survey', 'functional') as $tier)
+		{
+			$this->config->set('privacy_tier', $tier);
+
+			self::assertSame($tier, $gate->tier()->name());
+		}
+	}
+
 	public function testAGateBuiltUnderFunctionalRefusesOnceThePrefSaysDarkAndPermitsAgainOnceItDoesNot()
 	{
 		$gate = $this->gate($this->config, $this->gateTransport('<e107/>'));
@@ -156,6 +170,135 @@ class GateTest extends \Test\Unit
 		self::assertSame('<e107/>', $answer->body());
 		self::assertSame(array(array($address, array('timeout' => $timeout, 'cookies' => false))), $this->gateRequests);
 		self::assertTrue($this->gateAttempts()->last($endpoint)['succeeded']);
+	}
+
+	/**
+	 * Stores what the five facts are read from, a checkout's version and a language of two words among them.
+	 *
+	 * @return void
+	 */
+	private function storeTheSurveysFacts()
+	{
+		$this->config->set('version', '2.4.0 (git)');
+		$this->config->set('sitetheme', 'bootstrap5');
+		$this->config->set('plug_installed', array('news' => '1.0', 'forum' => '2.1', 'p7rp' => '0.1'));
+		$this->config->set('sitelanguage', 'Spanish Latin');
+	}
+
+	/**
+	 * @return array[] the update check's own query, then the address it asks in Functional, then the one it asks in Survey on PHP 8.3.6
+	 */
+	public function updateChecks()
+	{
+		$facts = 'version=2.4.0+%28git%29&php_version=8.3.6&theme=bootstrap5&plugins=3&language=Spanish+Latin';
+
+		return array(
+			'the stable channel'      => array(array(), 'https://e107.org/releases.php', 'https://e107.org/releases.php?'.$facts),
+			'the preview channel'     => array(array('channel' => 'preview'), 'https://e107.org/releases.php?channel=preview', 'https://e107.org/releases.php?channel=preview&'.$facts),
+			'a key of the caller\'s' => array(array('theme' => 'p7rp'), 'https://e107.org/releases.php?theme=p7rp', 'https://e107.org/releases.php?theme=p7rp&version=2.4.0+%28git%29&php_version=8.3.6&plugins=3&language=Spanish+Latin'),
+		);
+	}
+
+	/**
+	 * @dataProvider updateChecks
+	 * @param array $query
+	 * @param string $plain
+	 * @param string $withFacts
+	 */
+	public function testTheUpdateCheckCarriesTheFiveFactsAfterItsOwnQueryInSurveyAndInNoOtherTier(array $query, $plain, $withFacts)
+	{
+		$this->storeTheSurveysFacts();
+		$gate = $this->gate($this->config, $this->gateTransport('<e107/>'), array(), new SurveyFacts($this->config, '8.3.6-1ubuntu1'));
+
+		foreach(array('functional', 'survey', ' Survey ', null, 'survey', 'dark') as $tier)
+		{
+			$this->config->set('privacy_tier', $tier);
+			$gate->request('update-check', $query);
+		}
+
+		self::assertSame(array($plain, $withFacts, $withFacts, $plain, $withFacts), array_column($this->gateRequests, 0), 'one gate has to follow the tier from request to request, and ask nothing in Dark');
+	}
+
+	public function testTheFactsSentAreThoseOfTheSiteAsItStandsAtTheRequest()
+	{
+		$this->storeTheSurveysFacts();
+		$gate = $this->gateIn('survey', $this->gateTransport('<e107/>'));
+
+		$gate->request('update-check');
+		$this->config->set('sitetheme', 'voux');
+		$gate->request('update-check');
+
+		self::assertStringContainsString('&theme=bootstrap5&', $this->gateRequests[0][0]);
+		self::assertStringContainsString('&theme=voux&', $this->gateRequests[1][0]);
+	}
+
+	public function testOnlyAnUpdateCheckInSurveyAsksForTheFacts()
+	{
+		$asked = 0;
+		$facts = $this->make('e107\Outbound\SurveyFacts', array('all' => function () use (&$asked)
+		{
+			$asked++;
+
+			return array('version' => 'p7rp');
+		}));
+		$gate = $this->gate($this->config, $this->gateTransport('<e107/>'), array(), $facts);
+		$others = array_values(array_diff(self::addressed(), array('update-check')));
+
+		foreach(array('survey', 'functional', 'dark') as $tier)
+		{
+			$this->config->set('privacy_tier', $tier);
+
+			foreach($others as $endpoint)
+			{
+				$gate->request($endpoint, array('limit' => 3));
+			}
+
+			foreach(self::unaddressed() as $endpoint)
+			{
+				$gate->requestAt($endpoint, 'https://e107.org/xservice');
+			}
+
+			foreach(array_merge(self::addressed(), self::unaddressed()) as $endpoint)
+			{
+				$gate->attempt($endpoint, function ()
+				{
+					return true;
+				});
+			}
+		}
+
+		self::assertSame(0, $asked, 'no request but the update check, and no attempt, may ask for the facts');
+		self::assertNotEmpty($this->gateRequests);
+
+		self::assertStringNotContainsString('p7rp', implode(' ', array_column($this->gateRequests, 0)));
+
+		$this->config->set('privacy_tier', 'functional');
+		$gate->request('update-check');
+		$this->config->set('privacy_tier', 'dark');
+		$gate->request('update-check');
+
+		self::assertSame(0, $asked, 'an update check outside Survey may not ask for the facts');
+
+		$this->config->set('privacy_tier', 'survey');
+		$gate->request('update-check');
+
+		self::assertSame(1, $asked);
+		self::assertSame('https://e107.org/releases.php?version=p7rp', $this->gateRequests[count($this->gateRequests) - 1][0], 'the gate sends what its facts object gives, whatever that is');
+	}
+
+	/**
+	 * @dataProvider tiers
+	 * @param string $tier
+	 */
+	public function testTheGateHandsOutTheFactsItWouldSendWhateverTheTierAndAsksNothing($tier)
+	{
+		$this->storeTheSurveysFacts();
+		$facts = new SurveyFacts($this->config, '8.3.6');
+		$gate = $this->gate($this->config, $this->gateTransportNeverAsked(), array(), $facts);
+		$this->config->set('privacy_tier', $tier);
+
+		self::assertSame($facts->all(), $gate->surveyFacts());
+		self::assertSame('2.4.0 (git)', $gate->surveyFacts()['version']);
 	}
 
 	public function testTheTimeoutIsTenSecondsUnlessTheCallerNamesOne()
@@ -369,7 +512,7 @@ class GateTest extends \Test\Unit
 	 */
 	public function tiers()
 	{
-		return array('Dark' => array('dark'), 'Functional' => array('functional'));
+		return array('Dark' => array('dark'), 'Functional' => array('functional'), 'Survey' => array('survey'));
 	}
 
 	/**
