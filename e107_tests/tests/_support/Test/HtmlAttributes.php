@@ -34,19 +34,28 @@ trait HtmlAttributes
 	 */
 	protected function attributesOf($html, $query, $names = false)
 	{
-		$dom = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$dom->loadHTML('<?xml encoding="utf-8"?><div>'.$html.'</div>');
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
 		$found = array();
 
-		foreach ((new DOMXPath($dom))->query($query) as $attribute)
+		foreach (self::pageXPath('<div>'.$html.'</div>')->query($query) as $attribute)
 		{
 			$found[] = $names ? $attribute->nodeName : $attribute->nodeValue;
 		}
 
 		return $found;
+	}
+
+	/**
+	 * @param string $page
+	 * @return DOMXPath over the page as a browser builds it
+	 */
+	protected static function pageXPath($page)
+	{
+		$document = new DOMDocument();
+		$errors = libxml_use_internal_errors(true);
+		$document->loadHTML('<?xml encoding="utf-8"?>'.$page);
+		libxml_clear_errors();
+		libxml_use_internal_errors($errors);
+
+		return new DOMXPath($document);
 	}
 }
