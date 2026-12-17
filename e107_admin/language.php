@@ -443,7 +443,7 @@ if(!empty($_GET['iframe']))
 
 
 				$text .= "<tr>
-					<td><span class='language-name'><a rel='external' href='".$value['infoURL']."' title=\"".LAN_MOREINFO."\">".$value['name']."</a></span>";
+					<td><span class='language-name'><a rel='external' href='".$tp->toUrlAttribute($value['infoURL'])."' title=\"".LAN_MOREINFO."\">".$tp->attributeValue($value['name'])."</a></span>";
 
 
 
@@ -455,11 +455,11 @@ if(!empty($_GET['iframe']))
 						<td><a href='".$value['authorURL']."'>".$value['author']."</a></td>";*/
 
 
-				$url = 'language.php?mode=main&action=download&e-token='.e_TOKEN.'&id='.$value['name']; // $value['url']
+				$url = 'language.php?mode=main&action=download&e-token='.e_TOKEN.'&id='.rawurlencode($value['name']); // $value['url']
 
 				$text .= "
-					<td class='text-left'>".$value['date']."</td>
-					<td class='text-left'>".$value['version'];
+					<td class='text-left'>".$tp->attributeValue($value['date'])."</td>
+					<td class='text-left'>".$tp->attributeValue($value['version']);
 
 					if(strpos($value['tag'],'-') !==false)
 					{

@@ -8,11 +8,12 @@
  */
 
 /**
- * Language > Language-Packs > Download Pack, opened in a booted child whose gate answers with a list of packs: what the page says when the pack cannot be installed.
+ * Language > Language-Packs, opened in a booted child whose gate answers with a list of packs: how the packs on offer are listed, and what Download Pack says when the pack cannot be installed.
  */
 class languageAdminPageTest extends \Test\Unit
 {
 	use \Test\GateDouble;
+	use \Test\HtmlAttributes;
 
 	const PAGE = 'e107_admin/language.php';
 
@@ -24,6 +25,9 @@ class languageAdminPageTest extends \Test\Unit
 
 	/** What the page says first when the pack could not be installed. */
 	const LEAD = 'The language pack could not be installed.';
+
+	/** Each row of the list that offers a pack, as an XPath query. */
+	const OFFERED_ROW = "//form[@id='lancheck']//tr[td/span[@class='language-name']/a]";
 
 	public function testAPackThatCannotBeInstalledIsReportedInOneErrorWithTheReasonAsTheFileHandlerWroteIt()
 	{
@@ -49,13 +53,94 @@ class languageAdminPageTest extends \Test\Unit
 		self::assertStringContainsString($reason, $errors[0], 'the reason has to read as the file handler wrote it');
 	}
 
+	public function testEachPackOnOfferIsListedWithItsFieldsAsText()
+	{
+		$offered = array(
+			'name'    => "Span'ish<b>name</b>",
+			'infourl' => "https://github.com/e107translations/Spanish' data-from-list='infourl",
+			'date'    => '2023-01-01<b>date</b>',
+			'version' => '2.3.1<b>version</b>',
+		);
+
+		$page = $this->listedFrom(self::listOffering($offered));
+		$rows = self::offeredRows($page);
+
+		self::assertCount(1, $rows);
+		self::assertSame(array('rel', 'href', 'title'), $this->attributesOf($page, self::OFFERED_ROW."/td/span[@class='language-name']/a/@*", true), 'the information link has to keep its own attributes only');
+		self::assertSame($offered['infourl'], $rows[0]['href']);
+		self::assertSame($offered['name'], $rows[0]['name']);
+		self::assertSame($offered['date'], $rows[0]['date']);
+		self::assertSame($offered['version'], $rows[0]['version']);
+		self::assertSame($offered['name'], $rows[0]['download']['id'], 'the download button has to ask for the pack by its own name');
+	}
+
+	public function testAnInformationAddressThatCouldRunScriptIsNotLinked()
+	{
+		$rows = self::offeredRows($this->listedFrom(self::listOffering(array('infourl' => 'javascript:void(0)'))));
+
+		self::assertCount(1, $rows);
+		self::assertStringStartsNotWith('javascript:', strtolower(trim($rows[0]['href'])));
+	}
+
+	/**
+	 * @param string $list the list of packs every request is answered with
+	 * @return string Language > Language-Packs as a booted child printed it
+	 */
+	private function listedFrom($list)
+	{
+		return $this->openAdminPage(self::PAGE, 'mode=main&action=tools', '0', self::gateSeedAnswering($list), array('e_TOKEN' => 'token'));
+	}
+
+	/**
+	 * @param string[] $fields the pack's attributes in the list by name, each over the pack's own
+	 * @return string a list offering one pack
+	 */
+	private static function listOffering(array $fields)
+	{
+		$fields += array('name' => self::PACK, 'author' => 'Uno', 'infourl' => 'https://github.com/e107translations/'.self::PACK, 'tag' => 'v2.3.1', 'version' => '2.3.1', 'date' => '2023-01-01', 'compatibility' => '2.3.1', 'url' => self::PACK_ADDRESS);
+
+		$attributes = '';
+
+		foreach($fields as $name => $value)
+		{
+			$attributes .= ' '.$name.'="'.htmlspecialchars($value, ENT_QUOTES, 'UTF-8').'"';
+		}
+
+		return '<?xml version="1.0" encoding="utf-8"?><e107Language><language'.$attributes.' /></e107Language>';
+	}
+
+	/**
+	 * @param string $page Language > Language-Packs as a booted child printed it
+	 * @return array[] each pack on offer as the browser reads its row: the information link's href and text as name, the date and version cells' text, and the download button's query
+	 */
+	private static function offeredRows($page)
+	{
+		$rows = array();
+
+		foreach(self::pageXPath($page)->query(self::OFFERED_ROW) as $row)
+		{
+			$links = $row->getElementsByTagName('a');
+			$link = $links->item(0);
+			$cells = $row->getElementsByTagName('td');
+			parse_str((string) parse_url($links->item($links->length - 1)->getAttribute('href'), PHP_URL_QUERY), $download);
+
+			$rows[] = array(
+				'href'       => $link->getAttribute('href'),
+				'name'       => $link->textContent,
+				'date'       => $cells->item(1)->textContent,
+				'version'    => trim($cells->item(2)->textContent),
+				'download'   => $download,
+			);
+		}
+
+		return $rows;
+	}
+
 	/**
 	 * @return string PHP giving the child a gate whose transport answers every request with a list offering the pack
 	 */
 	private static function packOnOffer()
 	{
-		return self::gateSeedAnswering('<?xml version="1.0" encoding="utf-8"?><e107Language>'
-			.'<language name="'.self::PACK.'" author="Uno" infourl="https://github.com/e107translations/'.self::PACK.'" tag="v2.3.1" version="2.3.1" date="2023-01-01" compatibility="2.3.1" url="'.htmlspecialchars(self::PACK_ADDRESS, ENT_QUOTES, 'UTF-8').'" />'
-			.'</e107Language>');
+		return self::gateSeedAnswering(self::listOffering(array()));
 	}
 }
