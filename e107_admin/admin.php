@@ -216,10 +216,10 @@ class admin_start
 		$this->checkHtaccess();
 
 		e107::getDebug()->logTime('Check Cron Refusals');
-		$this->checkCronRefusals();
+		$this->report($this->refusalNotice, array($this, 'cronRefusalSentence'));
 
 		e107::getDebug()->logTime('Check Admin Reset Attempts');
-		$this->checkAdminResetAttempts();
+		$this->report($this->adminReset, array($this, 'adminResetSentence'));
 
 		e107::getDebug()->logTime('Check Core Update');
 		$this->checkCoreUpdate();
@@ -526,17 +526,33 @@ TMPO;
 			array('eHelper', 'clearSystemNotification'));
 	}
 
-	private function checkAdminResetAttempts()
+	/**
+	 * Tells the administrator of the notice's incident, with the link that dismisses it, or takes the notice back when it has none to report.
+	 *
+	 * @param IncidentNotice $notice
+	 * @param callable $sentence given the incident, returns what to say of it
+	 * @return void
+	 */
+	private function report(IncidentNotice $notice, $sentence)
 	{
-		$attempts = $this->adminReset->toReport();
+		$incident = $notice->toReport();
 
-		if($attempts === null)
+		if($incident === null)
 		{
-			eHelper::clearSystemNotification(Notices::FPW_ADMIN_RESET);
+			eHelper::clearSystemNotification($notice->id());
 
 			return;
 		}
 
+		eHelper::addSystemNotification($notice->id(), call_user_func($sentence, $incident).' '.$this->dismissLink($notice->id()));
+	}
+
+	/**
+	 * @param array $attempts {@see Incident::last()}'s shape
+	 * @return string
+	 */
+	private function adminResetSentence(array $attempts)
+	{
 		e107::coreLan('fpw');
 		$tp = e107::getParser();
 
@@ -551,7 +567,7 @@ TMPO;
 			$message .= ' '.str_replace('[x]', $attempts['ip'], LAN_FPW_ADMIN_ATTEMPT_LAST_FROM);
 		}
 
-		eHelper::addSystemNotification(Notices::FPW_ADMIN_RESET, $message.' '.$this->dismissLink(Notices::FPW_ADMIN_RESET));
+		return $message;
 	}
 
 	/**
@@ -564,22 +580,16 @@ TMPO;
 		return DismissRequest::link($id, e_ADMIN_ABS.'admin.php', defset('e_TOKEN'), LAN_DONT_SHOW_AGAIN);
 	}
 
-	private function checkCronRefusals()
+	/**
+	 * @param array $refusal {@see cronScheduler::lastRefusal()}'s shape
+	 * @return string
+	 */
+	private function cronRefusalSentence(array $refusal)
 	{
-		$refusal = $this->refusalNotice->toReport();
-
-		if($refusal === null)
-		{
-			eHelper::clearSystemNotification(Notices::CRON_REFUSED);
-
-			return;
-		}
-
 		e107::coreLan('cron', true);
 		$setup = "<a href='".e_ADMIN_ABS."cron.php?mode=main&amp;action=setup'>".LAN_CRON_M_SETUP."</a>";
-		$message = cronScheduler::refusalSummary($refusal).' '.str_replace('[x]', $setup, LAN_CRON_REFUSED_COPY_AGAIN);
 
-		eHelper::addSystemNotification(Notices::CRON_REFUSED, $message.' '.$this->dismissLink(Notices::CRON_REFUSED));
+		return cronScheduler::refusalSummary($refusal).' '.str_replace('[x]', $setup, LAN_CRON_REFUSED_COPY_AGAIN);
 	}
 
 	private function checkNewInstall()
