@@ -261,7 +261,7 @@ class ForumFixture extends AppFixture
 			return json_decode($matches[1], true);
 		}
 
-		return preg_match('/^PROBE_PREF_WAS (.*)$/m', $body, $matches) ? $matches[1] : '';
+		return preg_match('/^PROBE_PREF_WAS (.*)$/m', $body, $matches) ? (string) base64_decode($matches[1]) : '';
 	}
 
 	/**
@@ -859,7 +859,7 @@ switch($act)
 	case 'pref':
 		$config = empty($_GET['plugin']) ? e107::getConfig() : e107::getPlugConfig($_GET['plugin']);
 		$was = $config->getPref($_GET['name']);
-		echo is_array($was) ? "PROBE_PREF_WAS_JSON ".json_encode($was)."\n" : "PROBE_PREF_WAS ".(string) $was."\n";
+		echo is_array($was) ? "PROBE_PREF_WAS_JSON ".json_encode($was)."\n" : "PROBE_PREF_WAS ".base64_encode((string) $was)."\n";
 		if(isset($_GET['json'])) { $config->setPref($_GET['name'], json_decode($_GET['json'], true)); }
 		elseif($_GET['value'] === '') { $config->removePref($_GET['name']); }
 		else { $config->setPref($_GET['name'], $_GET['value']); }

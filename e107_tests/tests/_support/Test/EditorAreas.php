@@ -142,6 +142,28 @@ trait EditorAreas
 	}
 
 	/**
+	 * @param string $page
+	 * @param string $name
+	 * @return string the text area of that name, from its start tag to its end tag; fails where the page has none
+	 */
+	protected function textArea($page, $name)
+	{
+		self::assertSame(1, preg_match("#<textarea name='".preg_quote($name, '#')."'[^>]*>.*?</textarea>#s", $page, $area), "the page does not have the text area:\n".$page);
+
+		return $area[0];
+	}
+
+	/**
+	 * @param string $page
+	 * @param string $name
+	 * @return bool whether the text area of that name says an untouched text is kept; fails where the page has none
+	 */
+	protected function marked($page, $name)
+	{
+		return strpos(strstr($this->textArea($page, $name), '>', true), " data-keeps-untouched='1'") !== false;
+	}
+
+	/**
 	 * @return array the editor preference, as {@see Unit::withCorePrefs()} takes it
 	 */
 	private static function editorPrefs()

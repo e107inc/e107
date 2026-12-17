@@ -24,6 +24,14 @@ e107::coreLan('ugflag', true);
 $mes = e107::getMessage();
 $frm = e107::getForm();
 
+$maintenanceTextArea = function ($stored) use ($frm)
+{
+	$maintenanceText = vartrue($stored);
+	$richText = $frm->richTextValue($maintenanceText);
+
+	return $frm->bbarea('maintainance_text', ($richText === null) ? $maintenanceText : $richText, 'maintenance', '_common', 'small', array('keepsUntouched' => $stored));
+};
+
 if(isset($_POST['updatesettings']))
 {
 	$changed = FALSE;
@@ -33,7 +41,12 @@ if(isset($_POST['updatesettings']))
 		$pref['maintainance_flag'] = $temp;
 		$changed = TRUE;
 	}
-	$temp = $tp->toDB($_POST['maintainance_text']);
+	$stored = array('maintainance_text' => varset($pref['maintainance_text']));
+	$kept = $frm->untouchedEditorAreas(array_intersect_key($_POST, $stored), $stored, function () use ($maintenanceTextArea, $stored)
+	{
+		$maintenanceTextArea($stored['maintainance_text']);
+	});
+	$temp = array_key_exists('maintainance_text', $kept) ? $kept['maintainance_text'] : $tp->toDB($_POST['maintainance_text']);
 	if($pref['maintainance_text'] != $temp)
 	{
 		$pref['maintainance_text'] = $temp;
@@ -89,14 +102,11 @@ $text .= "
 						<td>".$frm->radio('maintainance_flag', $elements, $pref['maintainance_flag'], TRUE)."</td>
 					</tr>";
 
-$maintenanceText = vartrue($pref['maintainance_text']);
-$richText = $frm->richTextValue($maintenanceText);
-
 //TODO multilanguage pref					
 $text .= "
 					<tr>
 						<td>".UGFLAN_5."</td>
-						<td>".$frm->bbarea('maintainance_text', ($richText === null) ? $maintenanceText : $richText, 'maintenance', '_common', 'small')."<div class='smalltext clear'>".UGFLAN_6."</div></td>
+						<td>".$maintenanceTextArea(varset($pref['maintainance_text']))."<div class='smalltext clear'>".UGFLAN_6."</div></td>
 					</tr>
 				</tbody>
 			</table>
