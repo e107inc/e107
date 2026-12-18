@@ -15,6 +15,8 @@ class EditorHandWrittenSaveCest
 
 	const MAINTENANCE_TEXT = 'maintainance-text';
 
+	const POST_TEXT = 'post';
+
 	const LEAVING = 'window.e107PageBeforeSave = true;';
 
 	const ARRIVED = 'return window.e107PageBeforeSave !== true && document.readyState === "complete";';
@@ -22,6 +24,11 @@ class EditorHandWrittenSaveCest
 	/** @var string[] what an edited maintenance text was stored as before the save kept an untouched one, by engine */
 	private static $editedMaintenanceTextAsBefore = array(
 		'tinymce4' => '[html]<p>handwrittenmarkerA paragraph with red text in it.</p>[/html]',
+	);
+
+	/** @var string[] what an untouched reply quoting the corpus's font body was stored as before the edit form kept an untouched post, by engine */
+	private static $quoteReplyAsBefore = array(
+		'tinymce4' => "[html]<blockquote>\n<p>A paragraph with red text in it.</p>\n<small><cite title=&quot;admin&quot;>admin</cite></small></blockquote>[/html]",
 	);
 
 	public function _before(\WebDriverTester $I)
@@ -32,6 +39,7 @@ class EditorHandWrittenSaveCest
 	public function _after(\WebDriverTester $I)
 	{
 		$I->restoreSitePrefs();
+		$I->dropForumProbe();
 	}
 
 	/**
@@ -65,6 +73,59 @@ class EditorHandWrittenSaveCest
 	}
 
 	/**
+	 * @dataProvider engines
+	 */
+	public function aForumPostSavedUntouchedFromItsEditFormIsStoredAsItWas(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$ids = $this->haveForumWithPost($I, \Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN));
+		$this->openPostForm($I, 'edit&id='.$ids['threadA'].'&post='.$ids['post'], $case['engine']);
+		$field = $I->executeJS(\Helper\Editor::FIELD, array(self::POST_TEXT));
+		$I->assertTrue($field['marked'], 'precondition: the text area says its save keeps an untouched text');
+
+		$this->saveTheEditorUntouched($I, self::POST_TEXT);
+		$I->assertSame(array('post'), $I->executeJS(\Helper\Editor::LISTED), 'and the form lists it as untouched');
+
+		$this->submit($I, '#dataform input[name=update_reply]');
+
+		$I->assertSame(\Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN), $I->grabFromDatabase('e107_forum_post', 'post_entry', array('post_id' => $ids['post'])));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function anUntouchedReplyQuotingAPostIsStoredThroughTheConversionAsBefore(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$ids = $this->haveForumWithPost($I, \Test\EditorCorpus::stored('font'));
+		$this->openPostForm($I, 'quote&id='.$ids['threadA'].'&post='.$ids['post'], $case['engine']);
+		$this->seeThePostTextUnmarkedAndUnlisted($I);
+
+		$this->submit($I, '#dataform input[name=reply]');
+
+		$posts = $I->grabColumnFromDatabase('e107_forum_post', 'post_entry', array('post_thread' => $ids['threadA']));
+		$I->assertCount(3, $posts, 'the reply is stored');
+		$I->assertSame(self::$quoteReplyAsBefore[$case['engine']], end($posts));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function theFormsForANewThreadAndANewReplyAndTheQuickReplyAreNotMarked(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$ids = $this->haveForumWithPost($I, \Test\EditorCorpus::stored('font'));
+
+		foreach(array('nt&id='.$ids['forumA'], 'rp&id='.$ids['threadA']) as $form)
+		{
+			$this->openPostForm($I, $form, $case['engine']);
+			$this->seeThePostTextUnmarkedAndUnlisted($I);
+		}
+
+		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$ids['threadA']);
+		$I->seeElement('textarea');
+		$I->dontSeeElement('[data-keeps-untouched]');
+		$I->assertSame(array(), $I->executeJS(\Helper\Editor::LISTED));
+	}
+
+	/**
 	 * Open the maintenance page over a stored text and wait for its editor.
 	 *
 	 * @param \WebDriverTester $I
@@ -88,9 +149,7 @@ class EditorHandWrittenSaveCest
 	 */
 	private function saveMaintenanceText(\WebDriverTester $I)
 	{
-		$I->executeJS(self::LEAVING);
-		$I->click('#core-ugflag-form button[name=updatesettings]');
-		$I->waitForJS(self::ARRIVED, self::TIMEOUT);
+		$this->submit($I, '#core-ugflag-form button[name=updatesettings]');
 	}
 
 	/**
@@ -107,6 +166,65 @@ class EditorHandWrittenSaveCest
 
 		$field = $I->executeJS(\Helper\Editor::FIELD, array($id));
 		$I->assertNotSame($field['shown'], $field['value'], 'precondition: the editor\'s own output is not what the page rendered, so only the list can keep the text');
+	}
+
+	/**
+	 * Click a form's button and wait for the page that answers.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $button
+	 * @return void
+	 */
+	private function submit(\WebDriverTester $I, $button)
+	{
+		$I->executeJS(self::LEAVING);
+		$I->click($button);
+		$I->waitForJS(self::ARRIVED, self::TIMEOUT);
+	}
+
+	/**
+	 * @param \WebDriverTester $I
+	 * @param string $text the reply's text as stored
+	 * @return array the ids of {@see \Helper\ForumFixture::haveForumStructure()}, and under post the id of a reply of the administrator's that holds $text
+	 */
+	private function haveForumWithPost(\WebDriverTester $I, $text)
+	{
+		$I->haveForumPluginInstalled();
+		$ids = $I->haveForumStructure();
+		$ids['post'] = $I->haveForumPost($text, $ids['threadA'], $ids['forumA'], 1);
+		$I->purgeForumPermCache();
+
+		return $ids;
+	}
+
+	/**
+	 * Open one of the forum's post forms and wait for its editor.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $form the form's action and ids, as its address carries them after f=
+	 * @param string $engine
+	 * @return void
+	 */
+	private function openPostForm(\WebDriverTester $I, $form, $engine)
+	{
+		$I->amOnPage(\Helper\ForumFixture::POST_FORM.$form);
+		$I->waitForEditor(self::POST_TEXT);
+		$I->seeEditorEngine($engine);
+	}
+
+	/**
+	 * The post's text area does not say its save keeps an untouched text, and the form lists nothing as untouched when its editor saves.
+	 *
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	private function seeThePostTextUnmarkedAndUnlisted(\WebDriverTester $I)
+	{
+		$field = $I->executeJS(\Helper\Editor::FIELD, array(self::POST_TEXT));
+		$I->assertFalse($field['marked'], 'the text area does not say its save keeps an untouched text');
+
+		$I->saveEditors();
+		$I->assertSame(array(), $I->executeJS(\Helper\Editor::LISTED), 'and the form lists nothing as untouched');
 	}
 
 	/**

@@ -23,6 +23,9 @@ final class EditorFixtures
 	/** What {@see \e_parse::toDB()} makes of the corpus's font body: it drops the font element and keeps what was inside. */
 	const FONT_FILTERED = '[html]<p>A paragraph with red text in it.</p>[/html]';
 
+	/** The corpus's font body with "red text" edited to "edited text" in a form, as the form posts it. */
+	const FONT_EDITED = '[html]<p>A paragraph with <font color="#ff0000" size="4">edited text</font> in it.</p>[/html]';
+
 	/** What {@see \e_parse::toDB()} makes of the corpus's font body with "red text" edited to "edited text" in a form. */
 	const FONT_EDITED_FILTERED = '[html]<p>A paragraph with edited text in it.</p>[/html]';
 }

@@ -755,7 +755,7 @@ class forum_post_handler
 
 	private function renderBreadcrumb()
 	{
-		$sc  = e107::getScBatch('post', 'forum')->setScVar('forum', $this->forumObj)->setScVar('threadInfo', vartrue($this->data))->setVars($this->data);
+		$sc  = $this->postShortcodes();
 		return  e107::getParser()->parseTemplate("<div class='row-fluid'><div>{FORUM_POST_BREADCRUMB}</div></div>",true,$sc);
 
 	}
@@ -1535,7 +1535,7 @@ class forum_post_handler
 
 		}
 
-		$sc   = e107::getScBatch('post', 'forum')->setScVar('forum', $this->forumObj)->setScVar('threadInfo', vartrue($this->data))->setVars($this->data);
+		$sc   = $this->postShortcodes();
 		$text = e107::getParser()->parseTemplate("<div class='row-fluid'><div>{FORUM_POST_BREADCRUMB}</div></div>",true,$sc);
 		$text .= e107::getMessage()->render();
 
@@ -1640,6 +1640,7 @@ class forum_post_handler
 			$postVals['post_edit_datestamp']    = time();
 			$postVals['post_edit_user']         = USERID;
 			$postVals['post_entry']             = $_POST['post'];
+			$postVals                           = $this->withoutUntouchedPost($postVals);
 
 			if(!empty($_POST['subject']))
 			{
@@ -1700,6 +1701,7 @@ class forum_post_handler
 		$postVals['post_edit_datestamp']    = time();
 		$postVals['post_edit_user']         = USERID;
 		$postVals['post_entry']             = $_POST['post'];
+		$postVals                           = $this->withoutUntouchedPost($postVals);
 
 		if($uploadResult = $this->processAttachments())
 		{
@@ -1746,6 +1748,28 @@ class forum_post_handler
 
 
 
+
+	/**
+	 * @return plugin_forum_post_shortcodes the post shortcodes, set to the forum, the thread and the post this page handles
+	 */
+	private function postShortcodes()
+	{
+		return e107::getScBatch('post', 'forum')->setScVar('forum', $this->forumObj)->setScVar('threadInfo', vartrue($this->data))->setVars($this->data);
+	}
+
+	/**
+	 * @param array $postVals what an edit is about to write to the post
+	 * @return array the same without the post's text, where the save of the post's edit form keeps the stored post
+	 */
+	private function withoutUntouchedPost(array $postVals)
+	{
+		if($this->action === 'edit' && $this->postShortcodes()->keepsStoredPost($_POST))
+		{
+			unset($postVals['post_entry']);
+		}
+
+		return $postVals;
+	}
 
 	function isAuthor()
 	{
