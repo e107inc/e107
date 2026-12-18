@@ -361,6 +361,9 @@ class e_parse
 	private $nodesToDisableSC = array();
 	private $pathList         = array();
 
+	/** @var string what {@see e_parse::cleanHtml()} writes for each line break while libxml2 holds the text, and turns back into one after */
+	private static $lineBreakMarker = '__E_PARSER_CLEAN_HTML_LINE_BREAK__';
+
 	private $allowedAttributes = array();
 
 
@@ -7512,7 +7515,7 @@ class e_parse
 		// Workaround for https://bugs.php.net/bug.php?id=76285
 		//  Part 1 of 2
 		// clean out windows line-breaks.
-		$html = str_replace(array('&nbsp;', "\r", "\n", '{', '}'), array('__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '', '__E_PARSER_CLEAN_HTML_LINE_BREAK__', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__'), $html);
+		$html = str_replace(array('&nbsp;', "\r", "\n", '{', '}'), array('__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '', self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__'), $html);
 		$html = str_replace('<?', '&lt;?', $html);
 
 
@@ -7612,7 +7615,7 @@ class e_parse
 					continue;
 				}
 
-				if ($this->invalidAttributeValue($value)) // Check value against blacklisted values.
+				if ($this->invalidAttributeValue(str_replace(self::$lineBreakMarker, "\n", $value)))
 				{
 					//$node->removeAttribute($name);
 					$node->setAttribute($name, '#---sanitized---#');
@@ -7670,12 +7673,12 @@ class e_parse
 			if ($node->nodeName === 'pre')
 			{
 				$value = preg_replace('/^<pre[^>]*>/', '', $value);
-				$value = str_replace(array('</pre>', '<br></br>'), array('', '__E_PARSER_CLEAN_HTML_LINE_BREAK__'), $value);
+				$value = str_replace(array('</pre>', '<br></br>'), array('', self::$lineBreakMarker), $value);
 			}
 			elseif ($node->nodeName === 'code')
 			{
 				$value = preg_replace('/^<code[^>]*>/', '', $value);
-				$value = str_replace(array('</code>', '<br></br>'), array('', '__E_PARSER_CLEAN_HTML_LINE_BREAK__'), $value);
+				$value = str_replace(array('</code>', '<br></br>'), array('', self::$lineBreakMarker), $value);
 			}
 
 			// temporarily change {e_XXX} to {{{e_XXX}}}
@@ -7740,7 +7743,7 @@ class e_parse
 		$cleaned = $this->stripVoidClosingTags($cleaned);
 
 		$cleaned = str_replace(
-			array("\n", '__E_PARSER_CLEAN_HTML_LINE_BREAK__', '__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '{{{', '}}}', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', '<body>', '</body>', '<html>', '</html>'),
+			array("\n", self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '{{{', '}}}', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', '<body>', '</body>', '<html>', '</html>'),
 			array('', "\n", '&nbsp;', '&#123;', '&#125;', '{', '}', '', '', '', ''),
 			$cleaned
 		); // filter out tags.
@@ -7892,14 +7895,14 @@ class e_parse
 
 
 	/**
-	 * Check for Invalid Attribute Values
+	 * Check for Invalid Attribute Values, with tabs and line breaks removed first.
 	 *
 	 * @param $value string
 	 * @return bool true/false
 	 */
 	public function invalidAttributeValue($value)
 	{
-		$probe = eShims::strtolower($value);
+		$probe = str_replace(array("\t", "\n", "\r"), '', eShims::strtolower($value));
 
 		foreach ($this->badAttrValues as $v) // global list because a bad value is bad regardless of the attribute it's in. ;-)
 		{
