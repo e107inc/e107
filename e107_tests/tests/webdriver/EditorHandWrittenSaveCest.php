@@ -17,6 +17,10 @@ class EditorHandWrittenSaveCest
 
 	const POST_TEXT = 'post';
 
+	const SETTINGS_PAGE = '/usersettings.php';
+
+	const SIGNATURE = 'signature';
+
 	const LEAVING = 'window.e107PageBeforeSave = true;';
 
 	const ARRIVED = 'return window.e107PageBeforeSave !== true && document.readyState === "complete";';
@@ -31,6 +35,9 @@ class EditorHandWrittenSaveCest
 		'tinymce4' => "[html]<blockquote>\n<p>A paragraph with red text in it.</p>\n<small><cite title=&quot;admin&quot;>admin</cite></small></blockquote>[/html]",
 	);
 
+	/** @var string|null the administrator's signature before a case changed it */
+	private $signatureWas;
+
 	public function _before(\WebDriverTester $I)
 	{
 		$I->amSignedInAs();
@@ -40,6 +47,12 @@ class EditorHandWrittenSaveCest
 	{
 		$I->restoreSitePrefs();
 		$I->dropForumProbe();
+
+		if($this->signatureWas !== null)
+		{
+			$I->updateInDatabase('e107_user', array('user_signature' => $this->signatureWas), array('user_id' => 1));
+			$this->signatureWas = null;
+		}
 	}
 
 	/**
@@ -123,6 +136,27 @@ class EditorHandWrittenSaveCest
 		$I->seeElement('textarea');
 		$I->dontSeeElement('[data-keeps-untouched]');
 		$I->assertSame(array(), $I->executeJS(\Helper\Editor::LISTED));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function aSignatureSavedUntouchedFromTheSettingsPageIsStoredAsItWas(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$this->signatureWas = $I->grabFromDatabase('e107_user', 'user_signature', array('user_id' => 1));
+		$I->updateInDatabase('e107_user', array('user_signature' => \Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN)), array('user_id' => 1));
+		$I->amOnPage(self::SETTINGS_PAGE);
+		$I->waitForEditor(self::SIGNATURE);
+		$I->seeEditorEngine($case['engine']);
+		$field = $I->executeJS(\Helper\Editor::FIELD, array(self::SIGNATURE));
+		$I->assertTrue($field['marked'], 'precondition: the text area says its save keeps an untouched text');
+
+		$this->saveTheEditorUntouched($I, self::SIGNATURE);
+		$I->assertSame(array('signature'), $I->executeJS(\Helper\Editor::LISTED), 'and the form lists it as untouched');
+
+		$this->submit($I, '#dataform input[name=updatesettings]');
+
+		$I->assertSame(\Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN), $I->grabFromDatabase('e107_user', 'user_signature', array('user_id' => 1)));
 	}
 
 	/**
