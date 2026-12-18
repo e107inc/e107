@@ -21,6 +21,10 @@ class EditorHandWrittenSaveCest
 
 	const SIGNATURE = 'signature';
 
+	const USER_EDITOR = '/e107_admin/users.php?mode=main&action=edit&id=';
+
+	const ABOUT = 'ue-user-k4w2about';
+
 	const LEAVING = 'window.e107PageBeforeSave = true;';
 
 	const ARRIVED = 'return window.e107PageBeforeSave !== true && document.readyState === "complete";';
@@ -53,6 +57,8 @@ class EditorHandWrittenSaveCest
 			$I->updateInDatabase('e107_user', array('user_signature' => $this->signatureWas), array('user_id' => 1));
 			$this->signatureWas = null;
 		}
+
+		$I->dropExtendedFieldColumn(\Test\EditorFixtures::EXTENDED_COLUMN);
 	}
 
 	/**
@@ -157,6 +163,28 @@ class EditorHandWrittenSaveCest
 		$this->submit($I, '#dataform input[name=updatesettings]');
 
 		$I->assertSame(\Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN), $I->grabFromDatabase('e107_user', 'user_signature', array('user_id' => 1)));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function aRichTextFieldSavedUntouchedFromTheUserEditorIsStoredAsItWas(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$I->haveExtendedFieldColumn(\Test\EditorFixtures::EXTENDED_COLUMN, 14, 'About');
+		$member = $I->haveInDatabase('e107_user', \Test\Rows::user(array('user_name' => 'k4w2about', 'user_loginname' => 'k4w2about', 'user_email' => 'k4w2about@example.com', 'user_join' => time(), 'user_class' => '253')));
+		$I->haveInDatabase('e107_user_extended', array('user_extended_id' => $member, \Test\EditorFixtures::EXTENDED_COLUMN => \Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN)));
+		$I->amOnPage(self::USER_EDITOR.$member);
+		$I->waitForEditor(self::ABOUT);
+		$I->seeEditorEngine($case['engine']);
+		$field = $I->executeJS(\Helper\Editor::FIELD, array(self::ABOUT));
+		$I->assertTrue($field['marked'], 'precondition: the text area says its save keeps an untouched text');
+
+		$this->saveTheEditorUntouched($I, self::ABOUT);
+		$I->assertSame(array(\Test\EditorFixtures::EXTENDED_BOX), $I->executeJS(\Helper\Editor::LISTED), 'and the form lists it as untouched');
+
+		$this->submit($I, '#etrigger-submit');
+
+		$I->assertSame(\Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN), $I->grabFromDatabase('e107_user_extended', \Test\EditorFixtures::EXTENDED_COLUMN, array('user_extended_id' => $member)));
 	}
 
 	/**

@@ -19,12 +19,7 @@ class AdminUsersExtendedFieldTextCest
 	public function _after(AcceptanceTester $I)
 	{
 		$I->restoreSitePrefs();
-		$dbh = $I->getDbModule()->_getDbh();
-
-		if($dbh->query("SHOW COLUMNS FROM e107_user_extended LIKE '".self::COLUMN."'")->fetch())
-		{
-			$dbh->exec('ALTER TABLE e107_user_extended DROP COLUMN '.self::COLUMN);
-		}
+		$I->dropExtendedFieldColumn(self::COLUMN);
 	}
 
 	public function aMembersTextFieldKeepsTheirTextInsideItsValue(AcceptanceTester $I)
@@ -75,15 +70,7 @@ class AdminUsersExtendedFieldTextCest
 	 */
 	private function haveMemberWithField(AcceptanceTester $I, $type, $stored)
 	{
-		$I->getDbModule()->_getDbh()->exec('ALTER TABLE e107_user_extended ADD '.self::COLUMN.' TEXT');
-
-		$I->haveInDatabase('e107_user_extended_struct', \Test\Rows::userExtendedStruct(array(
-			'user_extended_struct_name'       => substr(self::COLUMN, 5),
-			'user_extended_struct_text'       => 'Field r7xbox',
-			'user_extended_struct_type'       => $type,
-			'user_extended_struct_write'      => 253,
-			'user_extended_struct_applicable' => 253,
-		)));
+		$I->haveExtendedFieldColumn(self::COLUMN, $type, 'Field r7xbox');
 
 		$member = $I->haveMember('r7xboxmember', 'R7xboxMemberPass');
 		$I->haveInDatabase('e107_user_extended', array('user_extended_id' => $member, self::COLUMN => $stored));
