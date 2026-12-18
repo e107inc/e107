@@ -518,7 +518,7 @@ class signup_shortcodes extends e_shortcode
 
 			foreach($extList as $ext)
 			{
-				$opts = $parm;
+				$opts = is_array($parm) ? array_diff_key($parm, array('keepsUntouched' => true)) : $parm;
 				$required = (int) $ext['user_extended_struct_required'];
 				$edit = isset($_POST['ue']['user_' . $ext['user_extended_struct_name']]) ? $_POST['ue']['user_' . $ext['user_extended_struct_name']] : '';
 

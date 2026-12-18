@@ -28,4 +28,18 @@ final class EditorFixtures
 
 	/** What {@see \e_parse::toDB()} makes of the corpus's font body with "red text" edited to "edited text" in a form. */
 	const FONT_EDITED_FILTERED = '[html]<p>A paragraph with edited text in it.</p>[/html]';
+
+	/** A rich-text extended field of a member's: its name, its column, the name of its box, and its default where a case gives it one. */
+	const EXTENDED_FIELD = 'k4w2about';
+
+	const EXTENDED_COLUMN = 'user_k4w2about';
+
+	const EXTENDED_BOX = 'ue[user_k4w2about]';
+
+	const EXTENDED_DEFAULT = '[html]<p>The default.</p>[/html]';
+
+	/** A plain extended field beside it: its name and its column. */
+	const EXTENDED_PLAIN_FIELD = 'k4w2motto';
+
+	const EXTENDED_PLAIN_COLUMN = 'user_k4w2motto';
 }

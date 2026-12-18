@@ -477,6 +477,8 @@ class usersettings_front // Begin Usersettings rewrite.
 
 		if (!empty($_POST['updatesettings']))
 		{
+			$untouched = $this->untouchedEditorAreas($udata);
+
 			// Do not filter these values (saving)
 			$ueVals   	= $_POST['ue'];
 			$passtemp1 	= $_POST['password1'];
@@ -570,6 +572,7 @@ class usersettings_front // Begin Usersettings rewrite.
 
 
 			$changedUserData = validatorClass::findChanges($allData['data'], $udata,FALSE);
+			$changedUserData = array_diff_key($changedUserData, $untouched);
 
 
 			e107::getMessage()->addDebug("<h5>Existing User Info</h5>".print_a($udata,true));
@@ -620,6 +623,7 @@ class usersettings_front // Begin Usersettings rewrite.
 				$eufVals = $ue->sanitizeAll($_POST['ue']);
 				$eufVals = $ue->userExtendedValidateAll($eufVals, varset($_POST['hide'],TRUE));		// Validate the extended user fields
 				$changedEUFData['data'] = validatorClass::findChanges($eufVals['data'], $udata,FALSE);
+				$changedEUFData['data'] = array_diff_key($changedEUFData['data'], $untouched);
 			}
 
 			e107::getMessage()->addDebug("<h4>Extended Data - post validation</h4>".print_a($changedEUFData['data'],true));
@@ -1038,6 +1042,37 @@ class usersettings_front // Begin Usersettings rewrite.
 
 
 	/**
+	 * @param array $udata the stored row of the member whose settings are being saved
+	 * @return array the stored text of each editor area the settings form posted back untouched, by its column; asked of the request as it was posted, before the page filters it, and what was posted goes nowhere else
+	 */
+	private function untouchedEditorAreas(array $udata)
+	{
+		$sc = e107::getScBatch('usersettings');
+		$vars = array('userclass_list' => $udata['user_classlist']) + $udata;
+		$signature = array('signature' => varset($udata['user_signature']));
+		$kept = e107::getForm()->untouchedEditorAreas(array_intersect_key($_POST, $signature), $signature, function () use ($sc, $vars)
+		{
+			$sc->setVars($vars)->reset();
+			$sc->sc_signature();
+		});
+
+		$untouched = isset($kept['signature']) ? array('user_signature' => $kept['signature']) : array();
+
+		return $untouched + e107::getUserExt()->getUntouchedTexts(varset($_POST['ue']), $udata, function (array $columns) use ($sc, $vars)
+		{
+			$sc->setVars($vars)->reset();
+
+			foreach(array_keys($sc->loadUEFieldData('write')) as $field)
+			{
+				if(in_array('user_'.$field, $columns, true))
+				{
+					$sc->sc_userextended_field($field);
+				}
+			}
+		});
+	}
+
+	/**
 	 * @param $extraErrors
 	 * @param $allData
 	 * @param $eufVals
@@ -1214,6 +1249,8 @@ class usersettings_front // Begin Usersettings rewrite.
 				$curVal[$key] = $tp->post_toForm($val);
 			}
 		}
+
+		$curVal['keepsUntouched'] = empty($_POST);
 
 		$target = e107::getUrl()->create('user/myprofile/edit',array('id'=>USERID));
 

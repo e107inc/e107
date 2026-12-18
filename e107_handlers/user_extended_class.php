@@ -1224,22 +1224,88 @@ class e107_user_extended
 
 
 	/**
+	 * Call it before a save writes the rich-text fields a form posted under ue, and leave out the stored texts it returns.
+	 * @internal
+	 * @param mixed    $posted what the form posted under ue, by column
+	 * @param array    $stored the member's stored row, by column
+	 * @param callable $draw   draws the fields of the columns it is handed, a list, as the form does and in its order
+	 * @return array the stored text of each rich-text field whose element showed it and was posted back untouched, by column
+	 */
+	public function getUntouchedTexts($posted, array $stored, callable $draw)
+	{
+		$fields = $this->getFields();
+		$columns = array();
+		$texts = array();
+		$shown = array();
+
+		foreach((array) $posted as $column => $text)
+		{
+			$name = 'ue['.$column.']';
+			$field = (string) substr($column, 5);
+
+			if(isset($fields[$field], $stored[$column]) && $this->getFieldType($column) === EUF_RICHTEXTAREA && $this->isShownAsStored($fields[$field], $stored[$column]))
+			{
+				$columns[$name] = $column;
+				$texts[$name] = $text;
+				$shown[$name] = $stored[$column];
+			}
+		}
+
+		$kept = e107::getForm()->untouchedEditorAreas($texts, $shown, function () use ($draw, $columns)
+		{
+			call_user_func($draw, array_values($columns));
+		});
+
+		$untouched = array();
+
+		foreach($kept as $name => $text)
+		{
+			$untouched[$columns[$name]] = $text;
+		}
+
+		return $untouched;
+	}
+
+	/**
+	 * @param array $struct the field's definition, as {@see e107_user_extended::getFields()} gives it
+	 * @param mixed $curval the field's stored value
+	 * @return bool whether {@see e107_user_extended::renderElement()} shows $curval itself, neither trimmed nor replaced by the field's default; false for a value that is not a string
+	 */
+	private function isShownAsStored($struct, $curval)
+	{
+		return is_string($curval) && $this->shownValue($struct, $curval) === $curval;
+	}
+
+	/**
 	 * @param array $struct
 	 * @param mixed $curval
-     * @param array $opts
-	 * @return array|string
+	 * @return string $curval trimmed, or the field's default where that leaves nothing
 	 */
-	public function renderElement($struct, $curval, $opts=array())
+	private function shownValue($struct, $curval)
 	{
-		$tp = e107::getParser();
-		$frm = e107::getForm();
 		$curval = trim($curval);
 
 		if(empty($curval) && !empty($struct['user_extended_struct_default']))
 		{
 			$curval = $struct['user_extended_struct_default'];
 		}
-		
+
+		return $curval;
+	}
+
+	/**
+	 * @param array $struct
+	 * @param mixed $curval
+     * @param array $opts class and placeholder for the element; for a rich-text field keepsUntouched, internal to core and the bundled plugins: true where the form's save keeps the stored text of a field posted back untouched, as {@see e107_user_extended::getUntouchedTexts()} tells it, and {@see e_form::bbarea()} is then handed $curval where the element shows it itself
+	 * @return array|string
+	 */
+	public function renderElement($struct, $curval, $opts=array())
+	{
+		$tp = e107::getParser();
+		$frm = e107::getForm();
+		$given = $curval;
+		$curval = $this->shownValue($struct, $curval);
+
 		$choices = explode(",",$struct['user_extended_struct_values']);
 		
 		foreach($choices as $k => $v)
@@ -1468,7 +1534,7 @@ class e107_user_extended
 					$frm = e107::getForm();
 					$richText = $frm->richTextValue($curval);
 
-					return $frm->bbarea($fname, ($richText === null) ? $tp->attributeValue($curval) : $richText);
+					return $frm->bbarea($fname, ($richText === null) ? $tp->attributeValue($curval) : $richText, '', '_common', 'large', array('keepsUntouched' => (!empty($opts['keepsUntouched']) && $this->isShownAsStored($struct, $given)) ? $given : null));
 
 			case EUF_DATE : //date
 

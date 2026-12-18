@@ -306,7 +306,7 @@ class usersettings_shortcodes extends e_shortcode
 		//$cols = (isset($cols) ? $cols : 58);
 		//$rows = (isset($rows) ? $rows : 4);
 		//return "<textarea class='tbox signature' name='signature' cols='{$cols}' rows='{$rows}' onselect='storeCaret(this);' onclick='storeCaret(this);' onkeyup='storeCaret(this);'>".$this->var['user_signature']."</textarea>"; 
-		return e107::getForm()->bbarea('signature', $this->var['user_signature'], 'signature', '', 'small');
+		return e107::getForm()->bbarea('signature', $this->var['user_signature'], 'signature', '', 'small', array('keepsUntouched' => empty($this->var['keepsUntouched']) ? null : $this->var['user_signature']));
 	}
 
 
@@ -642,7 +642,7 @@ class usersettings_shortcodes extends e_shortcode
 		}
 
 		$uVal = str_replace(chr(1), "", varset($this->var['user_' . $parm]));
-		$fval = (string) $ue->user_extended_edit($fInfo, $uVal);
+		$fval = (string) $ue->renderElement($fInfo, $uVal, array('keepsUntouched' => !empty($this->var['keepsUntouched'])));
 
 
 		$rVal = !empty($fInfo['user_extended_struct_required']);
