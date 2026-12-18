@@ -889,7 +889,15 @@ class users_admin_ui extends e_admin_ui
 	{
 		$update = array();
 		$fieldtype = array();
-		foreach($this->extended as $key) // Grab Extended field data.
+		$untouched = e107::getUserExt()->getUntouchedTexts(array_intersect_key((array) varset($new_data['ue']), array_flip($this->extended)), $this->getModel()->getData(), function (array $columns)
+		{
+			foreach($columns as $field)
+			{
+				$this->getUI()->user_extended('', 'write', array('field' => $field));
+			}
+		});
+
+		foreach(array_diff($this->extended, array_keys($untouched)) as $key) // Grab Extended field data.
 		{
 			if(!isset($new_data['ue'][$key]) && e107::getUserExt()->isRefusedDbField($this->extendedData[$key]))
 			{
@@ -3432,7 +3440,7 @@ class users_admin_form_ui extends e_admin_form_ui
 			$model = $controller->getModel();
 			$type = (int) $extData[$field]['user_extended_struct_type'];
 			$value = $curval;
-			$opts = array();
+			$opts = array('keepsUntouched' => empty($controller->getPosted()));
 
 			if(in_array($type, array(EUF_TEXT, EUF_TEXTAREA, EUF_RICHTEXTAREA), true))
 			{
@@ -3447,7 +3455,7 @@ class users_admin_form_ui extends e_admin_form_ui
 			{
 				$attributes = (array) e107::unserialize($extData[$field]['user_extended_struct_values']);
 				$value = $this->createFieldValue($model, $field, array('savedAsPosted' => true) + $attributes);
-				$opts = array_intersect_key($this->withShownValue($model, $field, $attributes), array('shown' => true));
+				$opts += array_intersect_key($this->withShownValue($model, $field, $attributes), array('shown' => true));
 			}
 
 			return $userExt->renderElement($extData[$field], $value, $opts).$hide;
