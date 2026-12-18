@@ -4701,6 +4701,23 @@ Your browser does not support the audio tag.
 		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java\x0Cscript:void(0)\"></iframe>"));
 		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml("<a href=\"java\x01script:void(0)\">x</a>"));
 		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java__E_PARSER_CLEAN_HTML_LINE\x01_BREAK__script:void(0)\"></iframe>"));
+	public function testCleanHtmlWritesTheAngleBracketsOfAnAttributeValueAsEntitiesWhateverLibxmlDoes()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+		$cases = array(
+			'<a href="<!--<b>-->">x</a>'                          => '<a href="&lt;!--&lt;b&gt;--&gt;">x</a>',
+			'<span title="<!--<b>-->">x</span>'                   => '<span title="&lt;!--&lt;b&gt;--&gt;">x</span>',
+			'<noscript><a href="</noscript><b>">x</a></noscript>' => '<noscript><a href="&lt;/noscript&gt;&lt;b&gt;">x</a></noscript>',
+			'<img src="x<script/x>" alt="a<b>">'                 => '<img src="x&lt;script/x&gt;" alt="a&lt;b&gt;">',
+			'<a href="/a.php?b=<i>" title="t">l</a>'               => '<a href="/a.php?b=&lt;i&gt;" title="t">l</a>',
+		);
+
+		foreach ($cases as $html => $cleaned)
+		{
+			self::assertSame($cleaned, $this->tp->cleanHtml($html), $html);
+		}
+
+		self::assertStringNotContainsString('<b>', $this->tp->cleanHtml('<span title="&amp;&#123;<b>&#125;">x</span>'));
 	}
 
 	public function testCleanHtmlLeavesALessThanReferenceTheAuthorTypedAlone()
