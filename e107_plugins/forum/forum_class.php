@@ -1670,6 +1670,12 @@ class e107forum
 
 		$triggerData = $postInfo;
 		$triggerData['post_id'] = intval($postId);
+
+		if(!array_key_exists('post_entry', $postInfo))
+		{
+			$triggerData['post_entry'] = e107::getDb()->createQueryBuilder()->select('post_entry')->from('forum_post')->where('post_id', (int) $postId)->fetchOne();
+		}
+
 	  	e107::getEvent()->trigger('user_forum_post_updated', $triggerData);
 	}
 

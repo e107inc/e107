@@ -37,6 +37,9 @@ class ForumFixture extends AppFixture
 	/** Members can log in with this. */
 	const MEMBER_PASS = 'Password1234';
 
+	/** The forum's post page, up to the name of the form it draws: edit, quote, nt or rp. */
+	const POST_FORM = '/e107_plugins/forum/forum_post.php?f=';
+
 	/** @var bool */
 	private $probeWritten = false;
 
