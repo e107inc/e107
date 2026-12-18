@@ -8345,12 +8345,12 @@ class e_parse
 
 			if ($class = $node->getAttribute('class'))
 			{
-				$newNode->setAttribute('class', $class);
+				self::setKeptAttribute($newNode, 'class', $class);
 			}
 
 			if ($style = $node->getAttribute('style'))
 			{
-				$newNode->setAttribute('style', $style);
+				self::setKeptAttribute($newNode, 'style', $style);
 			}
 
 			$node->parentNode->replaceChild($newNode, $node);

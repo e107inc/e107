@@ -4806,6 +4806,13 @@ Your browser does not support the audio tag.
 		self::assertSame(1, substr_count($cleaned, 'xml:lang'));
 	}
 
+	public function testCleanHtmlWritesTheAngleBracketsOfAPreOrCodeAttributeValueAsEntities()
+	{
+		self::assertStringStartsWith('<pre class="&lt;!--&lt;b&gt;--&gt;">', $this->tp->cleanHtml('<pre class="<!--<b>-->">x</pre>'));
+		self::assertStringStartsWith('<p><code style="&lt;!--&lt;b&gt;--&gt;">', $this->tp->cleanHtml('<p><code style="<!--<b>-->">x</code></p>'));
+		self::assertStringNotContainsString('<b>', $this->tp->cleanHtml('<pre class="&amp;&#123;<b>&#125;">x</pre>'));
+	}
+
 	public function testCleanHtmlSanitisesAScriptAddressSplitByALineBreak()
 	{
 		$this->tp->setScriptAccess(e_UC_NOBODY);
