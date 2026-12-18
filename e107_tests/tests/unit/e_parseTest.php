@@ -4694,6 +4694,15 @@ Your browser does not support the audio tag.
 		self::assertSame("<a href=\"https://e107help.test/a\nb\">x</a>", $this->tp->cleanHtml("<a href=\"https://e107help.test/a\nb\">x</a>"));
 	}
 
+	public function testCleanHtmlSanitisesAScriptAddressHoldingAControlCharacter()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+
+		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java\x0Cscript:void(0)\"></iframe>"));
+		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml("<a href=\"java\x01script:void(0)\">x</a>"));
+		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java__E_PARSER_CLEAN_HTML_LINE\x01_BREAK__script:void(0)\"></iframe>"));
+	}
+
 	public function testCleanHtmlLeavesALessThanReferenceTheAuthorTypedAlone()
 	{
 		self::assertStringContainsString('<!-- &#0000060; -->', $this->tp->cleanHtml('<p>x < y</p><!-- &#0000060; -->'));

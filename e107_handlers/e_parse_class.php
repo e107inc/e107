@@ -7913,7 +7913,7 @@ class e_parse
 					continue;
 				}
 
-				if ($this->invalidAttributeValue(str_replace(self::$lineBreakMarker, "\n", $value)))
+				if ($this->invalidAttributeValue(str_replace(self::$lineBreakMarker, "\n", self::withoutC0ControlCharacters($value))))
 				{
 					//$node->removeAttribute($name);
 					$node->setAttribute($name, '#---sanitized---#');
@@ -8193,14 +8193,14 @@ class e_parse
 
 
 	/**
-	 * Check for Invalid Attribute Values, with tabs and line breaks removed first.
+	 * Check for Invalid Attribute Values, with C0 control characters removed first.
 	 *
 	 * @param $value string
 	 * @return bool true/false
 	 */
 	public function invalidAttributeValue($value)
 	{
-		$probe = str_replace(array("\t", "\n", "\r"), '', eShims::strtolower($value));
+		$probe = self::withoutC0ControlCharacters(eShims::strtolower($value));
 
 		foreach ($this->badAttrValues as $v) // global list because a bad value is bad regardless of the attribute it's in. ;-)
 		{
@@ -8214,6 +8214,15 @@ class e_parse
 		}
 
 		return false;
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text without its C0 control characters
+	 */
+	private static function withoutC0ControlCharacters($text)
+	{
+		return preg_replace('/[\x00-\x1F]/', '', $text);
 	}
 
 	/**
