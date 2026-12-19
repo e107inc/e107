@@ -60,6 +60,19 @@ class sitelinksRenderActiveTest extends \Test\Unit
 		self::assertStringEndsWith('/#', $links['Products']['url'], 'a #? link with nothing before the matcher points at #');
 	}
 
+	public function testAnActiveLinkRendersWithThePlainTemplateWhenTheLayoutHasNoActiveOne()
+	{
+		$template = self::template();
+		unset($template['item_active'], $template['item_submenu_active']);
+
+		$links = $this->topLevelLinks($this->renderAt('id=7', array(
+			self::link(101, 'Pages', 'page.php', array(self::link(111, 'Page 1', 'page.php?id=1'))),
+			self::link(102, 'News', 'news.php'),
+		), $template));
+
+		self::assertSame(array('Pages', 'News'), array_keys($links), 'the active link renders, submenu and all');
+	}
+
 	/**
 	 * @param string $query the query string of page.php being viewed
 	 * @param array $navigation the top-level links, as render() takes them
