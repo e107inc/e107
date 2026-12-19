@@ -1781,11 +1781,12 @@ i.e-cat_users-32{ background-position: -555px 0; width: 32px; height: 32px; }
 		$ret 			= "";
 		
 		$sc->counter	= 1;
-		$this->activeMainFound = false;
+		$currentSection = $this->currentSectionKey($data);
+		$this->activeMainFound = ($currentSection !== null);
 
-		foreach ($data as $_data) 
-		{		
-			$active			= ($this->isActive($_data, $this->activeMainFound)) ? "_active" : ""; 
+		foreach ($data as $key => $_data)
+		{
+			$active			= ($this->isActive($_data, $this->activeMainFound) || $key === $currentSection) ? "_active" : "";
 			$sc->setDepth(0);
 			$sc->setVars($_data); // isActive is allowed to alter data
 			$itemKey		= !empty($_data['link_sub']) ? 'item_submenu' : 'item';
@@ -1804,7 +1805,54 @@ i.e-cat_users-32{ background-position: -555px 0; width: 32px; height: 32px; }
 		return ($ret != '') ? $head.$ret.$foot : '';
 	}
 
-	
+	/**
+	 * @param array $links top-level links as {@see sitelinks::render()} takes them
+	 * @return int|string|null null while no sublink is active; else the key of the first link active by its own address or matcher, failing that the first holding the active sublink
+	 */
+	private function currentSectionKey($links)
+	{
+		$own = null;
+		$section = null;
+
+		foreach($links as $key => $link)
+		{
+			if($own === null && $this->isActive($link, false, true))
+			{
+				$own = $key;
+			}
+
+			if($section === null && $this->leadsToActiveLink($link))
+			{
+				$section = $key;
+			}
+		}
+
+		return ($section !== null && $own !== null) ? $own : $section;
+	}
+
+	/**
+	 * @param array $link
+	 * @return bool whether a sublink of $link, at any depth, is active as {NAV_LINK_SUB} judges it
+	 */
+	private function leadsToActiveLink($link)
+	{
+		if(empty($link['link_sub']) || !is_array($link['link_sub']))
+		{
+			return false;
+		}
+
+		foreach($link['link_sub'] as $sub)
+		{
+			if(is_array($sub) && ($this->isActive($sub, false, true) || $this->leadsToActiveLink($sub)))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+
 	/**
 	 * --------------- CODE-EFFICIENT APPROACH -------------------------
 	 * FIXME syscache
