@@ -26,6 +26,9 @@ class Notices
 	/** Attempts to reset the main administrator's password. */
 	const FPW_ADMIN_RESET = 'fpw-admin-reset';
 
+	/** A Survey site's core update checks failing for a week. */
+	const SURVEY_OUTAGE = 'survey-outage';
+
 	/** The banner offered to a site installed before e107 v2. */
 	const UPGRADE_ALERT = 'upgrade-alert';
 }

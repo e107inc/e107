@@ -50,7 +50,7 @@ class IncidentNotice
 	 * @param string $fingerprint
 	 *   What the dismissal holds for.
 	 * @param array|null $incident
-	 *   {@see Incident::last()}'s shape.
+	 *   {@see Incident::last()}'s shape, or any record that gives the time of its latest event under 'last', which is all {@see IncidentNotice::toReport()} reads.
 	 * @param int $supersededAt
 	 *   A time after which the record is history; 0 when nothing settles it.
 	 * @param callable|null $onDismiss

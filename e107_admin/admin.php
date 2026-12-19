@@ -18,6 +18,7 @@ use e107\Admin\IncidentNotice;
 use e107\Admin\Notices;
 use e107\Admin\NoticeSuppression;
 use e107\Cache\Stamp;
+use e107\Outbound\SurveyOutage;
 
 if(varset($_GET['mode']) == 'customize')
 {
@@ -137,6 +138,9 @@ class admin_start
 
 	/** @var IncidentNotice */
 	private $adminReset;
+
+	/** @var IncidentNotice */
+	private $surveyOutage;
 	
 	function __construct()
 	{
@@ -163,6 +167,7 @@ class admin_start
 
 		$this->refusalNotice = cronScheduler::refusalNotice();
 		$this->adminReset = $this->adminResetNotice();
+		$this->surveyOutage = $this->surveyOutageNotice();
 
 		$request = new DismissRequest($_GET, defined('e_TOKEN'));
 
@@ -216,10 +221,13 @@ class admin_start
 		$this->checkHtaccess();
 
 		e107::getDebug()->logTime('Check Cron Refusals');
-		$this->checkCronRefusals();
+		$this->report($this->refusalNotice, array($this, 'cronRefusalSentence'));
 
 		e107::getDebug()->logTime('Check Admin Reset Attempts');
-		$this->checkAdminResetAttempts();
+		$this->report($this->adminReset, array($this, 'adminResetSentence'));
+
+		e107::getDebug()->logTime('Check Survey Outage');
+		$this->report($this->surveyOutage, array($this, 'surveyOutageSentence'));
 
 		e107::getDebug()->logTime('Check Core Update');
 		$this->checkCoreUpdate();
@@ -508,7 +516,8 @@ TMPO;
 	{
 		return array(Notices::UPGRADE_ALERT => array($this->suppression, 'suppress'))
 			+ $this->adminReset->dismissible()
-			+ $this->refusalNotice->dismissible();
+			+ $this->refusalNotice->dismissible()
+			+ $this->surveyOutage->dismissible();
 	}
 
 	/**
@@ -519,24 +528,49 @@ TMPO;
 	private function adminResetNotice()
 	{
 		$incidents = new Incident(new Stamp(e_CACHE));
-		$attempts = $incidents->last(Notices::FPW_ADMIN_RESET);
 
-		return new IncidentNotice($this->suppression, Notices::FPW_ADMIN_RESET,
-			($attempts === null) ? '' : (string) $attempts['first'], $attempts, time() - Incident::WINDOW,
+		return $this->noticeOfARun(Notices::FPW_ADMIN_RESET, $incidents->last(Notices::FPW_ADMIN_RESET), time() - Incident::WINDOW);
+	}
+
+	/**
+	 * @param string $id one of {@see Notices}
+	 * @param array|null $run the times of its first and its latest event under 'first' and 'last'; a dismissal holds until a run that began at another time
+	 * @param int $supersededAt as {@see IncidentNotice::__construct()} takes it
+	 * @return IncidentNotice
+	 */
+	private function noticeOfARun($id, $run, $supersededAt)
+	{
+		return new IncidentNotice($this->suppression, $id, ($run === null) ? '' : (string) $run['first'], $run, $supersededAt,
 			array('eHelper', 'clearSystemNotification'));
 	}
 
-	private function checkAdminResetAttempts()
+	/**
+	 * Tells the administrator of the notice's incident, with the link that dismisses it, or takes the notice back when it has none to report.
+	 *
+	 * @param IncidentNotice $notice
+	 * @param callable $sentence given the incident, returns what to say of it
+	 * @return void
+	 */
+	private function report(IncidentNotice $notice, $sentence)
 	{
-		$attempts = $this->adminReset->toReport();
+		$incident = $notice->toReport();
 
-		if($attempts === null)
+		if($incident === null)
 		{
-			eHelper::clearSystemNotification(Notices::FPW_ADMIN_RESET);
+			eHelper::clearSystemNotification($notice->id());
 
 			return;
 		}
 
+		eHelper::addSystemNotification($notice->id(), call_user_func($sentence, $incident).' '.$this->dismissLink($notice->id()));
+	}
+
+	/**
+	 * @param array $attempts {@see Incident::last()}'s shape
+	 * @return string
+	 */
+	private function adminResetSentence(array $attempts)
+	{
 		e107::coreLan('fpw');
 		$tp = e107::getParser();
 
@@ -551,7 +585,7 @@ TMPO;
 			$message .= ' '.str_replace('[x]', $attempts['ip'], LAN_FPW_ADMIN_ATTEMPT_LAST_FROM);
 		}
 
-		eHelper::addSystemNotification(Notices::FPW_ADMIN_RESET, $message.' '.$this->dismissLink(Notices::FPW_ADMIN_RESET));
+		return $message;
 	}
 
 	/**
@@ -564,22 +598,42 @@ TMPO;
 		return DismissRequest::link($id, e_ADMIN_ABS.'admin.php', defset('e_TOKEN'), LAN_DONT_SHOW_AGAIN);
 	}
 
-	private function checkCronRefusals()
+	/**
+	 * @return IncidentNotice
+	 *   A Survey site's update checks failing for a week: news until dismissed, and again once a later run of failures has lasted as long.
+	 */
+	private function surveyOutageNotice()
 	{
-		$refusal = $this->refusalNotice->toReport();
+		$outage = new SurveyOutage(e107::getOutboundGate());
 
-		if($refusal === null)
-		{
-			eHelper::clearSystemNotification(Notices::CRON_REFUSED);
+		return $this->noticeOfARun(Notices::SURVEY_OUTAGE, $outage->run(), 0);
+	}
 
-			return;
-		}
+	/**
+	 * @param int[] $outage as {@see SurveyOutage::run()} returns one
+	 * @return string
+	 */
+	private function surveyOutageSentence(array $outage)
+	{
+		e107::coreLan('privacy', true);
 
+		return strtr(LAN_PRIVACY_SURVEY_OUTAGE, array(
+			'[x]' => e107::getParser()->toDate($outage['first'], 'short'),
+			'['   => "<a href='".e_ADMIN_ABS."privacy.php'>",
+			']'   => '</a>',
+		));
+	}
+
+	/**
+	 * @param array $refusal {@see cronScheduler::lastRefusal()}'s shape
+	 * @return string
+	 */
+	private function cronRefusalSentence(array $refusal)
+	{
 		e107::coreLan('cron', true);
 		$setup = "<a href='".e_ADMIN_ABS."cron.php?mode=main&amp;action=setup'>".LAN_CRON_M_SETUP."</a>";
-		$message = cronScheduler::refusalSummary($refusal).' '.str_replace('[x]', $setup, LAN_CRON_REFUSED_COPY_AGAIN);
 
-		eHelper::addSystemNotification(Notices::CRON_REFUSED, $message.' '.$this->dismissLink(Notices::CRON_REFUSED));
+		return cronScheduler::refusalSummary($refusal).' '.str_replace('[x]', $setup, LAN_CRON_REFUSED_COPY_AGAIN);
 	}
 
 	private function checkNewInstall()
