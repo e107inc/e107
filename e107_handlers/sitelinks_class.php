@@ -1981,15 +1981,14 @@ i.e-cat_users-32{ background-position: -555px 0; width: 32px; height: 32px; }
 		### '#?' is the alternate active check trigger
 		if(strpos($data['link_url'], '#?') !== false)
 		{
-			if($removeOnly)
-			{
-			    $arr = explode('#?', $data['link_url'], 2);
-				$data['link_url'] = array_shift($arr);
-				return null;
-			}
-			
 			$_temp = explode('#?', $data['link_url'], 2);
 			$data['link_url'] = $_temp[0] ? $_temp[0] : '#';
+
+			if($removeOnly)
+			{
+				return null;
+			}
+
 			$matches = explode('^', $_temp[1]);
 			foreach ($matches as $match) 
 			{
