@@ -129,7 +129,6 @@ class cron_admin_ui extends e_admin_ui
 				}
 			}
 			
-			$this->lastRefresh();
 			// Import Core and Plugin e_cron data 
 			
 			$cronDefaults['_system'] = array(
@@ -468,6 +467,21 @@ class cron_admin_ui extends e_admin_ui
 			{
 				$mes->addWarning(str_replace('[x]', $this->setupLink(false), LAN_CRON_NEVER_REPORTED));
 			}
+		}
+
+		public function ListHeader()
+		{
+			$this->lastRefresh();
+		}
+
+		public function EditHeader()
+		{
+			$this->lastRefresh();
+		}
+
+		public function SetupHeader()
+		{
+			$this->lastRefresh();
 		}
 
 		/**
