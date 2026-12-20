@@ -261,7 +261,7 @@ class html_import extends base_import_class
 			mkdir(e_TEMP.$path,0755);
 		}
 				
-		$fetched = file_exists(e_TEMP.$local_file) || $this->fetchRemoteFile($url, $local_file);
+		$fetched = e_file::isSafeRelativePath($file) && (file_exists(e_TEMP.$local_file) || $this->fetchRemoteFile($url, $local_file));
 
 		if($fetched && $this->useTidy)
 		{
