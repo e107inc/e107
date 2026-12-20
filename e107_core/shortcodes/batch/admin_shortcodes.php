@@ -1758,18 +1758,17 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 		}
 
 		$data = e107::unserialize($cached);
+		$tp = e107::getParser();
+		$url = empty($data['url']) ? '' : $tp->toUrlAttribute($data['url']);
 
-		if(!empty($data['version']) && !empty($data['url']))
-		{
-			$message = e107::getParser()->lanVars(LAN_NEWVERSION,$data['version']);
-			eHelper::addSystemNotification('sc_admin_update', "<a class='text-info' href='".$data['url']."' target='_blank'>$message</a>");
-		}
-
-		if($data === false || isset($data['status']))
+		if($data === false || isset($data['status']) || empty($data['version']) || $url === '')
 		{
 			eHelper::clearSystemNotification('sc_admin_update');
 			return null;
 		}
+
+		$message = $tp->lanVars(LAN_NEWVERSION, $tp->attributeValue($data['version']));
+		eHelper::addSystemNotification('sc_admin_update', "<a class='text-info' href='".$url."' target='_blank'>$message</a>");
 
 
 
@@ -1790,8 +1789,8 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
             </a>
             <ul class="dropdown-menu" role="menu">
                 <li class="nav-header navbar-header dropdown-header">'.$message.'</li>
-                    <li><a href="'.$data['url'].'" rel="external"><i class="fa fa-download" ></i> '.LAN_DOWNLOAD.'</a></li>
-                    <li><a href="'.$data['infourl'].'" rel="external"><i class="fa fa-file-text-o "></i> Release Notes</a></li>
+                    <li><a href="'.$url.'" rel="external"><i class="fa fa-download" ></i> '.LAN_DOWNLOAD.'</a></li>
+                    <li><a href="'.$tp->toUrlAttribute(varset($data['infourl'])).'" rel="external"><i class="fa fa-file-text-o "></i> Release Notes</a></li>
                 </ul>
         </li>
         </ul>';
