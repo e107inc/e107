@@ -55,7 +55,7 @@ if(!empty($_GET['file'])) // eg. request.php?file=1
 	$row = $qb->fetchRow();
 	$path = empty($row) ? false : e_media::resolveRequestPath(e107::getFile(), e107::getParser()->replaceConstants($row['media_url']));
 
-	if($path !== false)
+	if($path !== false && !(new \e107\Media\DownloadAccess($sql, e107::getParser()))->withholds($path))
 	{
 		e107::getFile()->send($path, array('roots' => e_media::getRequestRoots()));
 	}
