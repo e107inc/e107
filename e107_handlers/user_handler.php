@@ -1035,6 +1035,8 @@ Following fields auto-filled in code as required:
 	/**
 	 * Updates user status, primarily the user_ban field, to reflect outside events
 	 *
+	 * A bounce changes only a validated account; one with any other status, a ban included, keeps its status and address.
+	 *
 	 * @param string $action - 'ban', 'bounce'
 	 * @param integer $uid - internal user ID, zero if not known
 	 * @param string $emailAddress - email address (optional)
@@ -1047,6 +1049,7 @@ Following fields auto-filled in code as required:
 		$qry = '';
 		$error = false;				// Assume no error to start with
 		$uid = intval($uid);		// Precautionary - should have already been done
+		$replaces = null;
 		switch ($action)
 		{
 			case 'ban' :
@@ -1056,6 +1059,7 @@ Following fields auto-filled in code as required:
 			case 'bounce' :
 				$newVal = USER_EMAIL_BOUNCED;
 				$logEvent = USER_AUDIT_MAIL_BOUNCE;
+				$replaces = array(USER_VALIDATED);
 				break;
 			case 'reset' :
 				$newVal = USER_BOUNCED_RESET;
@@ -1087,9 +1091,15 @@ Following fields auto-filled in code as required:
 			}
 			else
 			{	// Valid user!
-				if ($row['user_ban'] != $newVal)		// We could implement a hierarchy here, so that an important status isn't overridden by a lesser one
-				{	// Only update if needed
-					$db->update('user', '`user_ban` = '.$newVal.', `user_email` = \'\' WHERE `user_id` = '.$row['user_id'].' LIMIT 1');
+				$where = '`user_id` = '.(int) $row['user_id'].' AND `user_ban` != '.(int) $newVal;
+
+				if ($replaces !== null)
+				{
+					$where .= ' AND `user_ban` IN ('.implode(',', array_map('intval', $replaces)).')';
+				}
+
+				if ($db->update('user', '`user_ban` = '.(int) $newVal.', `user_email` = \'\' WHERE '.$where.' LIMIT 1'))
+				{
 					// Add to user audit log		TODO: Should we log to admin log as well?
 					$adminLog = e107::getLog();
 					$adminLog->user_audit($logEvent, array('user_ban' => $newVal, 'user_email' => $row['user_email']), $row['user_id'], $row['user_loginname']);
