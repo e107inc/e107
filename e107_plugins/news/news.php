@@ -1159,7 +1159,7 @@ class news_front
 		}
 		else // No News - empty.
 		{
-			$text .= "<div class='news-empty'><div class='alert alert-info'>".(strpos(e_QUERY, "month") !== false ? LAN_NEWS_462 : LAN_NEWS_83)."</div></div>";
+			$text .= "<div class='news-empty'><div class='alert alert-info'>".LAN_NEWS_83."</div></div>";
 		}
 
 
