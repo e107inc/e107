@@ -2105,6 +2105,11 @@ class e107
 						'removed_by_admin_subject' => LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_SUBJECT,
 						'removed_by_admin_body'    => LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_BODY,
 						'removed_by_admin_closing' => LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_CLOSING,
+						'required_subject'         => LAN_PASSKEY_MAIL_REQUIRED_SUBJECT,
+						'required_body'            => LAN_PASSKEY_MAIL_REQUIRED_BODY,
+						'required_closing'         => LAN_PASSKEY_MAIL_REQUIRED_CLOSING,
+						'not_required_subject'     => LAN_PASSKEY_MAIL_NOT_REQUIRED_SUBJECT,
+						'not_required_body'        => LAN_PASSKEY_MAIL_NOT_REQUIRED_BODY,
 					),
 					$siteName,
 					function ()

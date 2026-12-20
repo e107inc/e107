@@ -495,6 +495,7 @@ CREATE TABLE passkey (
   passkey_name varchar(100) NOT NULL default '',
   passkey_created int(10) unsigned NOT NULL default '0',
   passkey_last_used int(10) unsigned NOT NULL default '0',
+  passkey_required tinyint(1) unsigned NOT NULL default '0',
   PRIMARY KEY  (passkey_id),
   UNIQUE KEY passkey_credential_hash (passkey_credential_hash),
   KEY passkey_user_id (passkey_user_id)

@@ -19,6 +19,12 @@ return [
 	'LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_BODY'    => "On [z], an administrator removed passkeys from your account at [y].",
 	'LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_CLOSING' => "If you did not ask for this, change your password and tell the site's administrators.",
 
+	'LAN_PASSKEY_MAIL_REQUIRED_SUBJECT'     => "Your account now always asks for a passkey",
+	'LAN_PASSKEY_MAIL_REQUIRED_BODY'        => "On [z], your account at [y] was set to always ask for a passkey. Your password alone no longer signs you in.",
+	'LAN_PASSKEY_MAIL_REQUIRED_CLOSING'     => "If this was not you, tell the site's administrators: they can remove the passkeys on your account so that your password signs you in again.",
+	'LAN_PASSKEY_MAIL_NOT_REQUIRED_SUBJECT' => "Your account no longer always asks for a passkey",
+	'LAN_PASSKEY_MAIL_NOT_REQUIRED_BODY'    => "On [z], your account at [y] was set to stop always asking for a passkey. Your password signs you in again.",
+
 	'LAN_PASSKEY_CAPTION'              => "Passkeys",
 	'LAN_PASSKEY_INTRO'                => "A passkey lets you sign in with your fingerprint, your face or your device's PIN instead of typing your password. Your password keeps working.",
 	'LAN_PASSKEY_NONE'                 => "You have no passkeys yet.",
@@ -60,9 +66,9 @@ return [
 	'LAN_PASSKEY_WRONG_PASSWORD'       => "That is not your current password.",
 	'LAN_PASSKEY_NAME_REFUSED'         => "Give the passkey a name of up to 100 characters.",
 	'LAN_PASSKEY_TOO_SLOW'             => "That took too long. Start again.",
-	'LAN_PASSKEY_NOT_ADDED'            => "The passkey could not be added.",
+	'LAN_PASSKEY_NOT_ADDED'            => "The passkey could not be added. Try again.",
 	'LAN_PASSKEY_NOT_RENAMED'          => "The passkey could not be renamed.",
-	'LAN_PASSKEY_NOT_REMOVED'          => "The passkey could not be removed.",
+	'LAN_PASSKEY_NOT_REMOVED'          => "The passkey could not be removed. Try again.",
 	'LAN_PASSKEY_NOT_FOUND'            => "That passkey is not on your account.",
 	'LAN_PASSKEY_FORM_EXPIRED'         => "The form has expired. Try again.",
 

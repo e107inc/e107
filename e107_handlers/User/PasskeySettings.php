@@ -327,7 +327,16 @@ final class PasskeySettings implements RequestHandlerInterface
 			return $this->refuse('not_found');
 		}
 
-		return $this->passkeys->remove($this->userId, $passkey->getId()) ? $this->succeed('removed', $passkey->getName()) : $this->refuse('not_removed');
+		try
+		{
+			$removed = $this->passkeys->remove($this->userId, $passkey->getId());
+		}
+		catch(Refusal $refusal)
+		{
+			$removed = false;
+		}
+
+		return $removed ? $this->succeed('removed', $passkey->getName()) : $this->refuse('not_removed');
 	}
 
 	/**
