@@ -20,21 +20,6 @@ return call_user_func(function ()
 	{
 		return function () use ($statusCode, $errorBody) { return new \e107\System\ErrorPage($statusCode, LAN_ERROR, $errorBody); };
 	};
-	$passkeyPages = function ($pageUrl) use ($parse)
-	{
-		$date = e107::getDate();
-		$siteUrl = e107::getPref('siteurl');
-
-		return new \e107\User\PasskeyPages(
-			array_replace_recursive(e107::getCoreTemplate('passkey', null, false), e107::getCoreTemplate('passkey', null, true, true)),
-			$pageUrl,
-			is_string($siteUrl) ? $siteUrl : '',
-			e107::getSession()->getFormToken(),
-			$parse,
-			function ($time) use ($date) { return $date->convert_date($time, 'short'); },
-			function () { e107::js('footer', '{e_WEB}js/core/passkey.js'); }
-		);
-	};
 	$isFormTokenValid = function ($token) { return true === e107::getSession()->checkFormToken($token); };
 
 	return array(
@@ -52,7 +37,7 @@ return call_user_func(function ()
 				$parse
 			);
 		}),
-		\e107\Routing\Route::queryWord('user/passkeys', \e107\User\PasskeySettings::QUERY_WORD, function () use ($passkeyPages, $isFormTokenValid)
+		\e107\Routing\Route::queryWord('user/passkeys', \e107\User\PasskeySettings::QUERY_WORD, function () use ($isFormTokenValid)
 		{
 			e107::coreLan('passkey');
 
@@ -70,7 +55,7 @@ return call_user_func(function ()
 				(bool) $user->getParentId(),
 				$_POST,
 				$_GET,
-				$passkeyPages(e_HTTP.\e107\User\PasskeySettings::RELATIVE_URL),
+				e107::getPasskeyPages(e_HTTP.\e107\User\PasskeySettings::RELATIVE_URL),
 				e107::getUrl()->create('user/myprofile/edit'),
 				e_LOGIN,
 				$isFormTokenValid,
@@ -88,7 +73,7 @@ return call_user_func(function ()
 				function ($type, $html) use ($messages) { $messages->add($html, $type, true); }
 			);
 		}),
-		\e107\Routing\Route::queryWord('user/passkey', \e107\User\PasskeySignIn::QUERY_WORD, function () use ($passkeyPages, $isFormTokenValid)
+		\e107\Routing\Route::queryWord('user/passkey', \e107\User\PasskeySignIn::QUERY_WORD, function () use ($isFormTokenValid)
 		{
 			e107::coreLan('passkey');
 
@@ -99,7 +84,7 @@ return call_user_func(function ()
 				e107::getPasskeys(),
 				$user->isUser(),
 				$_POST,
-				$passkeyPages(e_HTTP.\e107\User\PasskeySignIn::RELATIVE_URL),
+				e107::getPasskeyPages(e_HTTP.\e107\User\PasskeySignIn::RELATIVE_URL),
 				e_LOGIN,
 				$isFormTokenValid,
 				function ($answer, $ticket) use ($user) { return $user->loginPasskey($answer, $ticket, false); },
