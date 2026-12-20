@@ -1,7 +1,7 @@
 <?php
 
 /**
- * A member's extended field text stays text in the box Users > Manage builds for it, and is stored on the account the editor was opened on.
+ * A member's extended field text stays text in the box Users > Manage builds for it and is stored on the account the editor was opened on, and a field's column in the list shows what the field holds.
  */
 class AdminUsersExtendedFieldTextCest
 {
@@ -20,6 +20,11 @@ class AdminUsersExtendedFieldTextCest
 	const COLUMN = 'user_r7xbox';
 
 	const EDIT = '/e107_admin/users.php?mode=main&action=edit&id=';
+
+	/** The news title a DB Table Field in the list points at by id. */
+	const TITLE = 'R7xbox Looked Up Title';
+
+	const LIST_PAGE = '/e107_admin/users.php?mode=main&action=list';
 
 	public function _after(AcceptanceTester $I)
 	{
@@ -152,15 +157,34 @@ class AdminUsersExtendedFieldTextCest
 		$I->dontSeeInDatabase('e107_user_extended', array('user_extended_id' => 0));
 	}
 
+	public function aDbTableFieldColumnShowsTheRowItLooksUp(AcceptanceTester $I)
+	{
+		$news = $I->haveInDatabase('e107_news', \Test\Rows::news(array('news_title' => self::TITLE)));
+		$this->haveMemberWithField($I, 4, (string) $news, 'news,news_id,news_title');
+
+		$I->loginAsAdmin();
+		$I->amOnPage(self::LIST_PAGE);
+		$I->sendPostRequest(self::LIST_PAGE, array(
+			'etrigger_ecolumns' => 1,
+			'e-columns'         => array('user_name', self::COLUMN),
+			'e-token'           => $I->grabToken(),
+		));
+
+		$I->amOnPage(self::LIST_PAGE);
+		$I->see('r7xboxmember');
+		$I->see(self::TITLE);
+	}
+
 	/**
 	 * @param AcceptanceTester $I
 	 * @param int $type the field's EUF_* type
 	 * @param string $stored the field's value as stored
+	 * @param string $values the field's configured values
 	 * @return int user_id of a member whose field of $type holds $stored
 	 */
-	private function haveMemberWithField(AcceptanceTester $I, $type, $stored)
+	private function haveMemberWithField(AcceptanceTester $I, $type, $stored, $values = '')
 	{
-		$this->haveField($I, $type);
+		$this->haveField($I, $type, $values);
 
 		return $this->haveAccountWithField($I, 'r7xboxmember', $stored);
 	}
@@ -168,8 +192,9 @@ class AdminUsersExtendedFieldTextCest
 	/**
 	 * @param AcceptanceTester $I
 	 * @param int $type the EUF_* type of the field self::COLUMN
+	 * @param string $values the field's configured values
 	 */
-	private function haveField(AcceptanceTester $I, $type)
+	private function haveField(AcceptanceTester $I, $type, $values = '')
 	{
 		$I->getDbModule()->_getDbh()->exec('ALTER TABLE e107_user_extended ADD '.self::COLUMN.' TEXT');
 
@@ -177,6 +202,7 @@ class AdminUsersExtendedFieldTextCest
 			'user_extended_struct_name'       => substr(self::COLUMN, 5),
 			'user_extended_struct_text'       => 'Field r7xbox',
 			'user_extended_struct_type'       => $type,
+			'user_extended_struct_values'     => $values,
 			'user_extended_struct_write'      => 253,
 			'user_extended_struct_applicable' => 253,
 		)));

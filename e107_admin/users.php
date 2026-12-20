@@ -2927,7 +2927,7 @@ class users_admin_form_ui extends e_admin_form_ui
 
 			$isPlainInList = $this->getController()->getAction() == 'list' && !in_array((int) $att['ueType'], $formattedTypes, true);
 
-			return $isPlainInList ? $this->storedTextAsHtml($data) : $extended->renderValue($data, $att['ueType']);
+			return $isPlainInList ? $this->storedTextAsHtml($data) : $extended->renderValue($data, $field);
 
 
 		}
