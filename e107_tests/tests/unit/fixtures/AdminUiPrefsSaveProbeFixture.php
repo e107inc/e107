@@ -15,13 +15,13 @@ class AdminUiPrefsSaveProbeFixture extends e_admin_ui
 	/** @var AdminUiPrefsSaveConfigRecorder|AdminUiPrefsSaveMemoryPref */
 	private $config;
 
-	/** @var array|null what beforePrefsSave() answers with */
+	/** @var mixed what beforePrefsSave() answers with */
 	private $before;
 
 	/**
 	 * @param array      $prefs  the options the screen declares
 	 * @param array      $posted what the request posts
-	 * @param array|null $before what the screen's beforePrefsSave() returns, null for the default
+	 * @param mixed      $before what the screen's beforePrefsSave() returns, null for the default
 	 * @param AdminUiPrefsSaveMemoryPref|null $config the preferences the save writes to, null for a recorder
 	 */
 	public function __construct(array $prefs, array $posted, $before = null, $config = null)
