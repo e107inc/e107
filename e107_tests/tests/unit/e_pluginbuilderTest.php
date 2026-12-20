@@ -445,6 +445,52 @@ class e_pluginbuilderTest extends \Test\Unit
 		}
 	}
 
+	/**
+	 * @param string $xml the plugin.xml to read
+	 * @return string[] the summary box's value, then the description box's text, as {@see e_pluginbuilder::pluginXml()} fills them from $xml
+	 */
+	protected function summaryAndDescriptionFilledFrom($xml)
+	{
+		$name = 'e107pbtest'.bin2hex(random_bytes(4));
+		$this->writeAppFile('e107_plugins/'.$name.'/plugin.xml', $xml);
+		$this->pb->pluginName = $name;
+
+		$form = self::pageXPath($this->pb->pluginXml());
+
+		return array(
+			$form->evaluate("string(//input[@name='xml[summary-summary]']/@value)"),
+			$form->evaluate("string(//textarea[@name='xml[description-description]'])"),
+		);
+	}
+
+	public function testPluginXmlReadsASummaryAndDescriptionWithoutALanAttribute()
+	{
+		list($summary, $description) = $this->summaryAndDescriptionFilledFrom('<?xml version="1.0" encoding="utf-8"?>
+<e107Plugin name="Test" version="1.0" date="2024-01-01" compatibility="2.0">
+	<author name="admin" url="https://example.test" />
+	<summary>Plain summary text</summary>
+	<description>Plain description text</description>
+	<category>misc</category>
+</e107Plugin>');
+
+		$this->assertSame('Plain summary text', $summary);
+		$this->assertSame('Plain description text', $description);
+	}
+
+	public function testPluginXmlReadsTheTextOfASummaryAndDescriptionWithALanAttribute()
+	{
+		list($summary, $description) = $this->summaryAndDescriptionFilledFrom('<?xml version="1.0" encoding="utf-8"?>
+<e107Plugin name="Test" version="1.0" date="2024-01-01" compatibility="2.0">
+	<author name="admin" url="https://example.test" />
+	<summary lan="">Summary text beside a lan attribute</summary>
+	<description lan="">Description text beside a lan attribute</description>
+	<category>misc</category>
+</e107Plugin>');
+
+		$this->assertSame('Summary text beside a lan attribute', $summary);
+		$this->assertSame('Description text beside a lan attribute', $description);
+	}
+
 	public function testBuildAdminUI()
 	{
 		$result = $this->pb->buildAdminUI($this->posted, 'pluginfolder', 'PluginTitle');
