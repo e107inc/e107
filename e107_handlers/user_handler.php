@@ -1028,9 +1028,9 @@ Following fields auto-filled in code as required:
 	 *	Called to update initial user classes, probationary user class etc after various user events
 	 *
 	 *	@param array $user - user data. 'user_class' must be present
-	 *	@param string $event = userveri|userall|userfull|userpartial - defines event
+	 *	@param string $event = userall|userfull|userpartial - defines event
 	 *
-	 *	@return boolean - true if $user['user_class'] updated, false otherwise
+	 *	@return string|false the class list to store, or false when the event adds none; $user is not changed
 	 */
 	public function userClassUpdate($user, $event='userfull')
 	{

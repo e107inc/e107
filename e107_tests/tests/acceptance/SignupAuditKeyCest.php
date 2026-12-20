@@ -13,43 +13,21 @@ class SignupAuditKeyCest
 
 	public function _before(AcceptanceTester $I)
 	{
-		$I->resetFloodProtection();
 		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
-
-		$prefs = array(
-			'antiflood1'         => 0,
-			'user_reg'           => 1,
-			'user_reg_veri'      => 1,
-			'signup_maxip'       => 1000,
-			'mailer'             => 'sendmail',
-			'sendmail'           => '/bin/false',
-			'mail_log_options'   => '0,0',
-			'user_audit_opts/11' => 11,
-		);
-
-		foreach($prefs as $name => $value)
-		{
-			$I->haveSitePrefUntilAfter($name, $value);
-		}
+		$I->haveSignupOpen(1);
+		$I->haveSitePrefUntilAfter('user_audit_opts/11', 11);
 	}
 
 	public function _after(AcceptanceTester $I)
 	{
 		$I->restoreSitePrefs();
+		$I->dropSignedUpMember(self::NAME);
 		$I->probe('act=teardown');
 	}
 
 	public function theSignupEntryLeavesTheActivationKeyOut(AcceptanceTester $I)
 	{
-		$I->amOnPage('/signup.php');
-		$I->selectOption('coppa', '1');
-		$I->click('newver');
-
-		$I->fillField('loginname', self::NAME);
-		$I->fillField('email', self::NAME.'@example.com');
-		$I->fillField('password1', self::PASSWORD);
-		$I->fillField('password2', self::PASSWORD);
-		$I->click('register');
+		$I->signUpAs(self::NAME, self::PASSWORD);
 
 		$key = (string) $I->grabFromDatabase('e107_user', 'user_sess', array('user_loginname' => self::NAME));
 		$remarks = (string) $I->grabFromDatabase('e107_audit_log', 'dblog_remarks', array(
@@ -79,7 +57,6 @@ header('Content-Type: text/plain');
 
 if((isset(\$_GET['act']) ? \$_GET['act'] : '') === 'teardown')
 {
-	e107::getDb()->delete('user', "user_loginname='$name'");
 	e107::getDb()->delete('audit_log', "dblog_remarks LIKE '%$name%'");
 	echo "PROBE_OK\\n";
 }
