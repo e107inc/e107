@@ -320,7 +320,7 @@ if(isset($_POST['updateprefs']))
 
 }
 
-if (e107::isInstalled('alt_auth'))
+if (e107::isInstalled('alt_auth') && is_dir(e_PLUGIN."alt_auth"))
 {
 	$authlist[] = "e107";
 	$handle = opendir(e_PLUGIN."alt_auth");
@@ -331,6 +331,7 @@ if (e107::isInstalled('alt_auth'))
 			$authlist[] = $match[1];
 		}
 	}
+	closedir($handle);
 }
 
 
