@@ -17,26 +17,14 @@ class PasskeysSignInCest
 
 	const SIGN_IN = '/index.php?passkey';
 
-	const PAGE = '/index.php?passkeys';
-
-	const REFUSED = 'You could not be signed in with that passkey.';
-
-	/** @var int[] the accounts whose passkeys this test added */
-	private $accounts = array();
-
 	public function _before(\WebDriverTester $I)
 	{
 		$this->haveThePasskeyTables($I, self::PROBE);
-		$this->accounts = array();
 	}
 
 	public function _after(\WebDriverTester $I)
 	{
-		foreach($this->accounts as $account)
-		{
-			$I->probe('act=forget&user='.$account);
-		}
-
+		$this->forgetTheAddedPasskeys($I);
 		$this->dropThePasskeyTables($I);
 		$I->restoreSitePrefs();
 	}
@@ -47,7 +35,7 @@ class PasskeysSignInCest
 	public function aMemberSignsInFromTheLoginPageAndLandsWhereAPasswordSignInLands(\WebDriverTester $I)
 	{
 		$this->haveASiteWhereAGuestCanSignIn($I);
-		$member = $this->amSignedInAsAMemberWithAPasskey($I);
+		$member = $this->amSignedInAsAMemberWithAPasskey($I, self::MEMBER);
 		$this->signOut($I);
 
 		$this->seeAPasskeySignInLandWhereAPasswordSignInLands($I, $member);
@@ -59,7 +47,7 @@ class PasskeysSignInCest
 	public function anAdministratorWithoutEveryPermissionLandsWhereAPasswordSignInLands(\WebDriverTester $I)
 	{
 		$this->haveASiteWhereAGuestCanSignIn($I);
-		$member = $this->amSignedInAsAMemberWithAPasskey($I, array('user_admin' => 1, 'user_perms' => 'B'));
+		$member = $this->amSignedInAsAMemberWithAPasskey($I, self::MEMBER, array('user_admin' => 1, 'user_perms' => 'B'));
 		$this->signOut($I);
 
 		$this->seeAPasskeySignInLandWhereAPasswordSignInLands($I, $member);
@@ -91,7 +79,7 @@ class PasskeysSignInCest
 		$I->assertSame($sessions + 1, $this->probedCount($I, 'sessions', $member), 'the sign-in is recorded as a password sign-in is');
 		$I->assertSame(1, $this->probedCount($I, 'used', $member));
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElementVisible('.passkey-list', 10);
 		$I->dontSee('Never', '.passkey-list');
 	}
@@ -102,7 +90,7 @@ class PasskeysSignInCest
 	public function aPasskeyTheSiteNoLongerHasDoesNotSignIn(\WebDriverTester $I)
 	{
 		$this->haveASiteWhereAGuestCanSignIn($I);
-		$member = $this->amSignedInAsAMemberWithAPasskey($I);
+		$member = $this->amSignedInAsAMemberWithAPasskey($I, self::MEMBER);
 		$this->signOut($I);
 		$I->probe('act=forget&user='.$member);
 		$sessions = $this->probedCount($I, 'sessions', $member);
@@ -110,10 +98,10 @@ class PasskeysSignInCest
 		$I->amOnPage(self::SIGN_IN);
 		$I->waitForElement('form#passkey-signin[data-passkey-wait]', 15);
 
-		$I->see(self::REFUSED, '.alert');
+		$I->see(\Test\PasskeyText::REFUSED, '.alert');
 		$I->seeElement('#passkey-signin [data-passkey-start]');
 		$I->assertSame($sessions, $this->probedCount($I, 'sessions', $member));
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->seeInCurrentUrl(self::LOGIN);
 	}
 
@@ -123,7 +111,7 @@ class PasskeysSignInCest
 	public function aMembersOnlySiteLetsAGuestSignInWithAPasskey(\WebDriverTester $I)
 	{
 		$this->haveASiteWhereAGuestCanSignIn($I);
-		$member = $this->amSignedInAsAMemberWithAPasskey($I);
+		$member = $this->amSignedInAsAMemberWithAPasskey($I, self::MEMBER);
 		$this->signOut($I);
 		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
 
@@ -142,10 +130,7 @@ class PasskeysSignInCest
 	public function anAdministratorSignsInOnTheFrontEnd(\WebDriverTester $I)
 	{
 		$this->haveASiteWhereAGuestCanSignIn($I);
-		$I->amSignedInAs();
-		$I->haveVirtualAuthenticator();
-		$this->accounts[] = 1;
-		$this->addAPasskey($I, \Helper\AdminLogin::ADMIN_PASS);
+		$this->amSignedInAsTheAdministratorWithAPasskey($I);
 		$this->signOut($I);
 		$sessions = $this->probedCount($I, 'sessions', 1);
 
@@ -154,7 +139,7 @@ class PasskeysSignInCest
 
 		$I->assertSame($sessions + 1, $this->probedCount($I, 'sessions', 1));
 		$I->assertSame(1, $this->probedCount($I, 'used', 1));
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElementVisible('.passkey-list', 10);
 		$I->dontSee('Never', '.passkey-list');
 	}
@@ -191,64 +176,5 @@ class PasskeysSignInCest
 	{
 		$this->haveASiteThatCanUsePasskeys($I);
 		$I->haveSitePrefUntilAfter('user_reg', 1);
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @param array<string, mixed> $row more for the member's user row
-	 * @return int the member's id
-	 */
-	private function amSignedInAsAMemberWithAPasskey(\WebDriverTester $I, array $row = array())
-	{
-		$member = (int) $I->haveForumMember(self::MEMBER);
-		$this->accounts[] = $member;
-
-		if(!empty($row))
-		{
-			$I->updateInDatabase('e107_user', $row, array('user_id' => $member));
-		}
-
-		$I->amSignedInAs(self::MEMBER);
-		$I->haveVirtualAuthenticator();
-		$this->addAPasskey($I, \Helper\ForumFixture::MEMBER_PASS);
-
-		return $member;
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @param string $password
-	 * @return void
-	 */
-	private function addAPasskey(\WebDriverTester $I, $password)
-	{
-		$I->amOnPage(self::PAGE);
-		$I->waitForElementVisible('#passkey-add', 10);
-		$this->addAPasskeyNamed($I, 'Phone', $password);
-		$I->waitForElement('.alert-success', 15);
-		$I->see('Passkey Phone added.', '.alert-success');
-		$I->see('Never', '.passkey-list');
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @return void
-	 */
-	private function signOut(\WebDriverTester $I)
-	{
-		$I->amOnPage('/index.php?logout');
-		$I->click('form button[type=submit]');
-		$I->waitForJS('return location.search.indexOf("logout") === -1;', 10);
-	}
-
-	/**
-	 * The page asks the authenticator as it loads, and the browser posts its answer.
-	 *
-	 * @param \WebDriverTester $I
-	 * @return void
-	 */
-	private function waitToLeaveTheSignInPage(\WebDriverTester $I)
-	{
-		$I->assertNotFalse(\Test\Poll::until(function () use ($I) { return strpos($I->grabFromCurrentUrl(), 'passkey') === false; }, 15), 'the browser left the sign-in page');
 	}
 }

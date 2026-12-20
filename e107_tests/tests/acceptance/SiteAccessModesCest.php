@@ -45,9 +45,6 @@ class SiteAccessModesCest
 	const MEMBER = 'accessmodes';
 	const MEMBER_PASSWORD = 'accessmodes-pw';
 
-	/** @var string the Host the suite visits and the site's path below it */
-	private $passkeyAddress = '';
-
 	public function _after(AcceptanceTester $I)
 	{
 		$I->startFollowingRedirects();
@@ -74,7 +71,7 @@ class SiteAccessModesCest
 
 	public function aMembersOnlySiteLetsAGuestReachThePasskeySignIn(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
 
 		foreach(array(self::PASSKEY_SIGN_IN, '/?passkey', self::PASSKEY_SIGN_IN.'&x=1') as $address)
@@ -90,7 +87,7 @@ class SiteAccessModesCest
 
 	public function aMembersOnlySiteDrawsThePasskeySignInWithoutTheLayoutAsItDrawsTheLoginPage(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$this->haveTheDefaultThemeDrawEverythingAGuestMaySee($I);
 		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
 
@@ -103,7 +100,7 @@ class SiteAccessModesCest
 
 	public function anOpenSiteDrawsThePasskeySignInWithoutTheLayoutToo(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$this->haveTheDefaultThemeDrawEverythingAGuestMaySee($I);
 
 		$this->seeAnswer($I, self::PASSKEY_SIGN_IN, 200);
@@ -112,7 +109,7 @@ class SiteAccessModesCest
 
 	public function aMembersOnlySiteDrawsThePasskeySignInWithoutTheLayoutWhateverTheLoginTemplateSays(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$this->haveTheDefaultThemeDrawEverythingAGuestMaySee($I);
 		$I->haveThemeFixture('login_in_the_layout', 'bootstrap5');
 		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
@@ -126,7 +123,7 @@ class SiteAccessModesCest
 
 	public function anOpenSiteDrawsThePasskeySignInWithoutTheLayoutWhateverTheLoginTemplateSays(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$this->haveTheDefaultThemeDrawEverythingAGuestMaySee($I);
 		$I->haveThemeFixture('login_in_the_layout', 'bootstrap5');
 
@@ -139,7 +136,7 @@ class SiteAccessModesCest
 
 	public function aMembersOnlySiteSendsAGuestToLogInFromEveryOtherAddressThatNamesPasskeys(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
 
 		$addresses = array('/index.php?passkeys', '/index.php?passkeys&passkey', '/index.php?passkey=1', '/index.php?passkeyx', '/index.php?Passkey', '/index.php?news&passkey', '/news.php?passkey');
@@ -149,7 +146,7 @@ class SiteAccessModesCest
 
 	public function aMembersOnlySiteSendsAGuestToLogInFromThePasskeySignInWhilePasskeysCannotBeUsed(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
 
 		$I->haveSitePrefUntilAfter('passkeys', 0);
@@ -157,7 +154,7 @@ class SiteAccessModesCest
 
 		$I->haveSitePrefUntilAfter('passkeys', 1);
 		$this->seeAnswer($I, self::PASSKEY_SIGN_IN, 200);
-		$I->haveSitePrefUntilAfter('siteurl', $this->passkeySiteUrl('http'));
+		$I->haveSitePrefUntilAfter('siteurl', $this->probedSiteUrl($I, 'http'));
 		$this->seeAnswer($I, self::PASSKEY_SIGN_IN, 302, self::LOGIN);
 	}
 
@@ -170,7 +167,7 @@ class SiteAccessModesCest
 
 	public function maintenanceSendsAGuestToTheClosedPageFromThePasskeySignIn(AcceptanceTester $I)
 	{
-		$this->haveASiteThatCanUsePasskeys($I);
+		$this->haveASiteThatCanUsePasskeysWithTheProbeAt($I, self::PASSKEY_PROBE);
 		$answer = $this->aPasskeyAnswer($I);
 		$I->haveSitePrefUntilAfter('maintainance_flag', self::CLASS_ADMIN);
 
@@ -230,26 +227,6 @@ class SiteAccessModesCest
 	}
 
 	/**
-	 * Switches passkeys on, with the address the suite visits as the Site URL, and makes the tables the site lacks, until the test ends.
-	 *
-	 * @param AcceptanceTester $I
-	 * @return void
-	 */
-	private function haveASiteThatCanUsePasskeys(AcceptanceTester $I)
-	{
-		$this->haveThePasskeyTables($I, self::PASSKEY_PROBE);
-
-		if(!preg_match('/^PROBE_OK address (\S+)$/m', $I->probe('act=address'), $address))
-		{
-			throw new RuntimeException('The probe did not name its address.');
-		}
-
-		$this->passkeyAddress = $address[1];
-		$I->haveSitePrefUntilAfter('siteurl', $this->passkeySiteUrl('https'));
-		$I->haveSitePrefUntilAfter('passkeys', 1);
-	}
-
-	/**
 	 * The default theme, with a sitelink and a news item for everyone and, in the footer every layout draws, the menus that list its title and its tag, until the test ends.
 	 *
 	 * @param AcceptanceTester $I
@@ -283,15 +260,6 @@ class SiteAccessModesCest
 		{
 			$I->assertStringNotContainsString($source, $I->grabPageSource(), $part.' at '.$address);
 		}
-	}
-
-	/**
-	 * @param string $scheme
-	 * @return string the address the suite visits, as a Site URL with $scheme
-	 */
-	private function passkeySiteUrl($scheme)
-	{
-		return $scheme.'://'.$this->passkeyAddress;
 	}
 
 	/**

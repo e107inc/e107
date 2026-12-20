@@ -10,11 +10,14 @@
 namespace Test;
 
 /**
- * What the passkey browser Cests share: the tables and the probe the suite's site lacks, a site that can use passkeys, the form that adds one, and the probe's counts.
+ * What the passkey browser Cests share: the tables and the probe the suite's site lacks, a site that can use passkeys, an account with a passkey, signing out, and the probe's counts.
  */
 trait PasskeyBrowser
 {
 	use PasskeyTables;
+
+	/** @var int[] the accounts this test added a passkey for */
+	private $passkeyAccounts = array();
 
 	/**
 	 * Switches passkeys on, with the address the browser is on as the Site URL until the test ends.
@@ -51,6 +54,100 @@ trait PasskeyBrowser
 		$I->fillField('#passkey-add input[name=passkey_name]', $name);
 		$I->fillField('#passkey-add input[name=passkey_password]', $password);
 		$I->click('#passkey-add button[type=submit]');
+	}
+
+	/**
+	 * Makes a member named $name, signs them in and adds a passkey on their Passkeys page, a virtual authenticator answering.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $name
+	 * @param array<string, mixed> $row more for the member's user row
+	 * @return int the member's id
+	 */
+	private function amSignedInAsAMemberWithAPasskey(\WebDriverTester $I, $name, array $row = array())
+	{
+		$member = (int) $I->haveForumMember($name);
+		$this->passkeyAccounts[] = $member;
+
+		if(!empty($row))
+		{
+			$I->updateInDatabase('e107_user', $row, array('user_id' => $member));
+		}
+
+		$I->amSignedInAs($name);
+		$I->haveVirtualAuthenticator();
+		$this->addAPasskey($I, \Helper\ForumFixture::MEMBER_PASS);
+
+		return $member;
+	}
+
+	/**
+	 * Signs the suite's main administrator in and adds a passkey on their Passkeys page, a virtual authenticator answering.
+	 *
+	 * @param \WebDriverTester $I
+	 * @return int the administrator's id
+	 */
+	private function amSignedInAsTheAdministratorWithAPasskey(\WebDriverTester $I)
+	{
+		$I->amSignedInAs();
+		$I->haveVirtualAuthenticator();
+		$this->passkeyAccounts[] = 1;
+		$this->addAPasskey($I, \Helper\AdminLogin::ADMIN_PASS);
+
+		return 1;
+	}
+
+	/**
+	 * Removes the passkeys of each account this test added one for.
+	 *
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	private function forgetTheAddedPasskeys(\WebDriverTester $I)
+	{
+		foreach($this->passkeyAccounts as $account)
+		{
+			$I->probe('act=forget&user='.$account);
+		}
+
+		$this->passkeyAccounts = array();
+	}
+
+	/**
+	 * @param \WebDriverTester $I
+	 * @param string $password
+	 * @return void
+	 */
+	private function addAPasskey(\WebDriverTester $I, $password)
+	{
+		$I->amOnPage(PasskeyText::PASSKEYS_PAGE);
+		$I->waitForElementVisible('#passkey-add', 10);
+		$this->addAPasskeyNamed($I, 'Phone', $password);
+		$I->waitForElement('.alert-success', 15);
+		$I->see('Passkey Phone added.', '.alert-success');
+		$I->see('Never', '.passkey-list');
+	}
+
+	/**
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	private function signOut(\WebDriverTester $I)
+	{
+		$I->amOnPage('/index.php?logout');
+		$I->click('form button[type=submit]');
+		$I->waitForJS('return location.search.indexOf("logout") === -1;', 10);
+	}
+
+	/**
+	 * The page asks the authenticator as it loads, and the browser posts its answer.
+	 *
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	private function waitToLeaveTheSignInPage(\WebDriverTester $I)
+	{
+		$I->assertNotFalse(Poll::until(function () use ($I) { return strpos($I->grabFromCurrentUrl(), 'passkey') === false; }, 15), 'the browser left the sign-in page');
 	}
 
 	/**
