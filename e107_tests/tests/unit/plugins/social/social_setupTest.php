@@ -10,6 +10,9 @@
 
 class social_setupTest extends \Codeception\Test\Unit
 {
+	use \Test\CorePrefs;
+	use \Test\MemberRows;
+
 	public function _before()
 	{
 		include_once(e_PLUGIN . "social/includes/social_login_config.php");
@@ -18,48 +21,66 @@ class social_setupTest extends \Codeception\Test\Unit
 
 	public function testUpgradeProviderNameNormalization()
 	{
-		e107::getConfig()->set(social_login_config::SOCIAL_LOGIN_PREF, SOCIAL_LOGIN_LEGACY_DATA);
-		$social_setup = new social_setup();
-		$this->assertTrue($social_setup->upgrade_required());
-		$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL"));
-		$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL-OpenID"));
-		$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Github"));
-		$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/GitHub-OAuth2"));
-		$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Live"));
-		$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/WindowsLive"));
+		$restore = $this->withCorePrefs(array(social_login_config::SOCIAL_LOGIN_PREF => SOCIAL_LOGIN_LEGACY_DATA));
 
-		$social_setup->upgrade_pre();
-		$this->assertFalse($social_setup->upgrade_required());
-		$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL"));
-		$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL-OpenID"));
-		$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Github"));
-		$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/GitHub-OAuth2"));
-		$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Live"));
-		$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/WindowsLive-OAuth2"));
+		try
+		{
+			$social_setup = new social_setup();
+			$this->assertTrue($social_setup->upgrade_required());
+			$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL"));
+			$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL-OpenID"));
+			$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Github"));
+			$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/GitHub-OAuth2"));
+			$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Live"));
+			$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/WindowsLive"));
+
+			$social_setup->upgrade_pre();
+			$this->assertFalse($social_setup->upgrade_required());
+			$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL"));
+			$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/AOL-OpenID"));
+			$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Github"));
+			$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/GitHub-OAuth2"));
+			$this->assertIsNotArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/Live"));
+			$this->assertIsArray(e107::getConfig()->getPref(social_login_config::SOCIAL_LOGIN_PREF . "/WindowsLive-OAuth2"));
+		}
+		finally
+		{
+			$restore();
+		}
+	}
+
+	/**
+	 * @see https://github.com/e107inc/e107/issues/6633
+	 */
+	public function testUpgradeProviderNameNormalizationLeavesTheSitesProvidersAsItFoundThem()
+	{
+		$restore = $this->withCorePrefs(array(social_login_config::SOCIAL_LOGIN_PREF => array()));
+
+		try
+		{
+			e107::getConfig()->saveWithoutLog(false, true, false);
+			$seeded = self::socialLoginProviders();
+
+			$this->testUpgradeProviderNameNormalization();
+
+			self::assertSame($seeded, self::socialLoginProviders(), 'the normalization test left its provider list in the site preferences');
+		}
+		finally
+		{
+			$restore();
+		}
 	}
 
 	public function testUpgradeFixRenamedProvidersXup()
 	{
-		$renamedProviders = social_setup::RENAMED_PROVIDERS;
-		foreach ($renamedProviders as $oldProviderName => $newProviderName)
+		foreach (social_setup::RENAMED_PROVIDERS as $oldProviderName => $newProviderName)
 		{
-			$db = e107::getDb();
-			$db->insert('user', [
-				'user_loginname' => $oldProviderName . '012345',
-				'user_name' => $oldProviderName . '012345',
-				'user_password' => '559b3b2f2d54b647ae7a5beb5c8c36c3',
-				'user_email' => '',
-				'user_xup' => $oldProviderName . '_ThisSegmentDoesNotMatter',
-			]);
-			$insertId = $db->lastInsertId();
-
-			$social_setup = new social_setup();
-			$this->assertTrue($social_setup->upgrade_required());
-			$social_setup->upgrade_pre();
-
-			$result = $db->retrieve('user', '*', 'user_id=' . $insertId);
-			$this->assertEquals($newProviderName . '_ThisSegmentDoesNotMatter', $result['user_xup']);
-			$this->assertFalse($social_setup->upgrade_required());
+			$this->assertUpgradeRewritesXup(
+				$oldProviderName . '012345',
+				'559b3b2f2d54b647ae7a5beb5c8c36c3',
+				$oldProviderName . '_ThisSegmentDoesNotMatter',
+				$newProviderName . '_ThisSegmentDoesNotMatter'
+			);
 		}
 	}
 
@@ -68,23 +89,73 @@ class social_setupTest extends \Codeception\Test\Unit
 	 */
 	public function testUpgradeFixSteamXupBug()
 	{
-		$db = e107::getDb();
-		$db->insert('user', [
-			'user_loginname' => 'SteambB8047',
-			'user_name' => 'SteambB8047',
-			'user_password' => '$2y$10$.u22u/U392cUhvJm2DJ57.wsKtxKKj3WsZ.x6LsXoUVHVuprZGgUu',
-			'user_email' => '',
-			'user_xup' => 'Steam_https://steamcommunity.com/openid/id/76561198006790310',
-		]);
-		$insertId = $db->lastInsertId();
+		$this->assertUpgradeRewritesXup(
+			'SteambB8047',
+			'$2y$10$.u22u/U392cUhvJm2DJ57.wsKtxKKj3WsZ.x6LsXoUVHVuprZGgUu',
+			'Steam_https://steamcommunity.com/openid/id/76561198006790310',
+			'Steam_76561198006790310'
+		);
+	}
 
-		$social_setup = new social_setup();
-		$this->assertTrue($social_setup->upgrade_required());
-		$social_setup->upgrade_pre();
+	/**
+	 * @see https://github.com/e107inc/e107/issues/6633
+	 */
+	public function testTheXupUpgradeTestsLeaveNoAccountBehind()
+	{
+		$accounts = self::accountCount();
 
-		$result = $db->retrieve('user', '*', 'user_id=' . $insertId);
-		$this->assertEquals('Steam_76561198006790310', $result['user_xup']);
-		$this->assertFalse($social_setup->upgrade_required());
+		$this->testUpgradeFixRenamedProvidersXup();
+		$this->testUpgradeFixSteamXupBug();
+
+		self::assertSame($accounts, self::accountCount(), 'an xup upgrade test left an account behind');
+	}
+
+	/**
+	 * @return array the site's social login providers as the core preferences hold them, then as the database holds them
+	 */
+	private static function socialLoginProviders()
+	{
+		return array(
+			e107::getConfig()->get(social_login_config::SOCIAL_LOGIN_PREF),
+			self::storedPref('SitePrefs', social_login_config::SOCIAL_LOGIN_PREF),
+		);
+	}
+
+	/**
+	 * Plants an account signed in through $xup, runs the upgrade, checks that it rewrote the account's xup to $upgradedXup, and takes the account away.
+	 *
+	 * @param string $loginName
+	 * @param string $password
+	 * @param string $xup
+	 * @param string $upgradedXup
+	 * @return void
+	 */
+	private function assertUpgradeRewritesXup($loginName, $password, $xup, $upgradedXup)
+	{
+		try
+		{
+			$id = $this->haveMemberNamed($loginName, $loginName, null, array('user_password' => $password, 'user_xup' => $xup));
+
+			$social_setup = new social_setup();
+			$this->assertTrue($social_setup->upgrade_required());
+			$social_setup->upgrade_pre();
+
+			$result = e107::getDb()->retrieve('user', '*', 'user_id=' . $id);
+			$this->assertEquals($upgradedXup, $result['user_xup']);
+			$this->assertFalse($social_setup->upgrade_required());
+		}
+		finally
+		{
+			$this->dropMemberRows();
+		}
+	}
+
+	/**
+	 * @return int
+	 */
+	private static function accountCount()
+	{
+		return e107::getDb()->count('user');
 	}
 }
 const SOCIAL_LOGIN_LEGACY_DATA =
