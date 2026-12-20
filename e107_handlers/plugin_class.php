@@ -1241,6 +1241,8 @@ class e_plugin
 
 
 	/**
+	 * Rebuilds every plugin addon list in the core preferences, then clears the library definitions cached from the old lists.
+	 *
 	 * @return void
 	 */
 	public function buildAddonPrefLists()
@@ -1387,6 +1389,7 @@ class e_plugin
 
 		$core->save(false, true, false);
 
+		e107::getCache()->clearAll('library');
 	}
 
 
