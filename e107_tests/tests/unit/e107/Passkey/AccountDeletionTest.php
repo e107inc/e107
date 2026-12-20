@@ -63,16 +63,41 @@ class AccountDeletionTest extends \Test\Unit
 	public function testAMemberDeletingTheirOwnAccountLeavesNoPasskeys()
 	{
 		$this->plantPasskeys();
-		\e107::getDb()->createQueryBuilder()->update('user')->set('user_sess', self::DELETE_CODE)->where('user_id', $this->member)->execute();
 
-		$seed = "e107::getConfig()->set('del_accu', 1); ";
-		$seed .= "e107::getUser()->setData(array('user_admin' => 0, 'user_perms' => '') + e107::user(USERID)); ";
-		$seed .= "\$_POST = array('delete_account_confirm' => 1); ";
-
-		$page = $this->openAdminPage('usersettings.php', 'del='.self::DELETE_CODE, '0', $seed, array('e_ADMIN_AREA' => false, 'USERID' => $this->member));
+		$page = $this->deleteOwnAccount();
 
 		self::assertSame('5', \e107::getDb()->createQueryBuilder()->select('user_ban')->from('user')->where('user_id', $this->member)->fetchOne(), "the account was not deleted:\n".$page);
 		$this->assertOnlyTheStayingMembersPasskeysAreLeft($page);
+	}
+
+	public function testAMemberWithoutPasskeysDeletesTheirOwnAccount()
+	{
+		$page = $this->deleteOwnAccount();
+
+		self::assertSame('5', \e107::getDb()->createQueryBuilder()->select('user_ban')->from('user')->where('user_id', $this->member)->fetchOne(), "the account was not deleted:\n".$page);
+	}
+
+	public function testAMemberWhosePasskeysCannotBeRemovedKeepsTheAccountAsItWas()
+	{
+		$this->plantPasskeys();
+		$db = \e107::getDb();
+		$db->createQueryBuilder()->update('user')->set('user_sess', self::DELETE_CODE)->where('user_id', $this->member)->execute();
+		$account = $db->createQueryBuilder()->select('*')->from('user')->where('user_id', $this->member)->fetchRow();
+		$this->createTriggerOrSkip('CREATE TRIGGER `'.MPREFIX.'passkey_kept` BEFORE DELETE ON `'.MPREFIX."passkey` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'kept'");
+
+		try
+		{
+			$page = $this->deleteOwnAccount();
+		}
+		finally
+		{
+			$db->execute('DROP TRIGGER IF EXISTS `'.MPREFIX.'passkey_kept`');
+		}
+
+		self::assertSame($account, $db->createQueryBuilder()->select('*')->from('user')->where('user_id', $this->member)->fetchRow(), "the account changed:\n".$page);
+		self::assertSame(2, (int) $db->createQueryBuilder()->from('passkey')->where('passkey_user_id', $this->member)->count());
+		\e107::coreLan('usersettings');
+		self::assertSame(array('error'), self::messageTypes($page, \LAN_USET_DELETE_NOTHING_CHANGED), "the page did not say the account was kept:\n".$page);
 	}
 
 	public function testTheExpiredSignupPurgeLeavesNoPasskeys()
@@ -122,6 +147,22 @@ class AccountDeletionTest extends \Test\Unit
 		}
 
 		$this->assertOnlyTheStayingMembersPasskeysAreLeft('');
+	}
+
+	/**
+	 * The leaving member confirms the deletion link of their own account, where members may delete their accounts.
+	 *
+	 * @return string the page it printed
+	 */
+	private function deleteOwnAccount()
+	{
+		\e107::getDb()->createQueryBuilder()->update('user')->set('user_sess', self::DELETE_CODE)->where('user_id', $this->member)->execute();
+
+		$seed = "e107::getConfig()->set('del_accu', 1); ";
+		$seed .= "e107::getUser()->setData(array('user_admin' => 0, 'user_perms' => '') + e107::user(USERID)); ";
+		$seed .= "\$_POST = array('delete_account_confirm' => 1); ";
+
+		return $this->openAdminPage('usersettings.php', 'del='.self::DELETE_CODE, '0', $seed, array('e_ADMIN_AREA' => false, 'USERID' => $this->member));
 	}
 
 	/**

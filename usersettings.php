@@ -278,6 +278,12 @@ class usersettings_front // Begin Usersettings rewrite.
 		}
 
 		$deleted = $this->processUserDelete();
+
+		if(null === $deleted)
+		{
+			return e107::getMessage()->addError(LAN_USET_DELETE_NOTHING_CHANGED)->render();
+		}
+
 		e107::getUser()->logout();
 
 		return $deleted;
@@ -300,12 +306,17 @@ class usersettings_front // Begin Usersettings rewrite.
 	}
 
 	/**
-	 * Run every e_user delete() provider for the signed-in account.
+	 * Remove the signed-in account's passkeys, then run every e_user delete() provider for it.
 	 *
-	 * @return string the success message
+	 * @return string|null the success message; null when the passkeys could not be removed, and nothing else was done
 	 */
 	private function processUserDelete()
 	{
+		if(false === e107::getPasskeys()->forgetAccount((int) USERID))
+		{
+			return null;
+		}
+
 		$arr = e107::getAddonConfig('e_user', '', 'delete', USERID);
 
 		$sql = e107::getDb();
@@ -372,8 +383,6 @@ class usersettings_front // Begin Usersettings rewrite.
 
 
 		}
-
-		e107::getPasskeys()->forgetAccount((int) USERID);
 
 		$alert = defset('LAN_USET_56', "Your account has been successfully deleted.");
 

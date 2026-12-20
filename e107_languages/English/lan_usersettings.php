@@ -66,4 +66,5 @@ return [
     'LAN_USET_DELETE_LINK_INVALID' => "Your account has not been deleted, because that confirmation link is no longer valid. Ask for removal again below to receive a new one.",
     'LAN_USET_DELETE_EMAIL_UNSENT' => "Your account has not been deleted, because the confirmation email could not be sent. Try again later, or contact the site administrator.",
     'LAN_USET_DELETE_DISABLED' => "Your account has not been deleted, because members cannot delete their own accounts on this site.",
+    'LAN_USET_DELETE_NOTHING_CHANGED' => "Your account has not been deleted, and nothing has been changed. Try again, or ask the site administrator.",
 ];
