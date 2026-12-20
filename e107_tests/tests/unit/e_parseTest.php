@@ -1239,28 +1239,36 @@ EXPECTED;
 	public function testUsubstrWithoutLengthReturnsRestOfString()
 	{
 
-		foreach (array(false, true) as $multibyte)
+		$this->inEachMultibyteMode(function ()
 		{
-			$this->tp->setMultibyte($multibyte);
-
 			self::assertSame('world', $this->tp->usubstr('hello world', 6));
 			self::assertSame('rld', $this->tp->usubstr('hello world', -3));
 			self::assertSame('hello world', $this->tp->usubstr('hello world', 0));
-		}
+		});
 
 	}
 
 	public function testUsubstrPastTheEndReturnsEmptyString()
 	{
 
+		$this->inEachMultibyteMode(function ()
+		{
+			self::assertSame('', $this->tp->usubstr('hello', 10));
+			self::assertSame('', $this->tp->usubstr('hello', 10, 2));
+		});
+
+	}
+
+	/**
+	 * @param callable $check run once with multibyte handling off, then once with it on, given the mode as a bool
+	 */
+	private function inEachMultibyteMode($check)
+	{
 		foreach (array(false, true) as $multibyte)
 		{
 			$this->tp->setMultibyte($multibyte);
-
-			self::assertSame('', $this->tp->usubstr('hello', 10));
-			self::assertSame('', $this->tp->usubstr('hello', 10, 2));
+			$check($multibyte);
 		}
-
 	}
 
 	/**
