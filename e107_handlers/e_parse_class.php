@@ -8539,7 +8539,7 @@ class e_parse
 		// Set it up for processing.
 
 		libxml_use_internal_errors(true);
-		$html = mb_encode_numericentity($html, [0x80, 0xffff, 0, 0xffff], 'UTF-8');
+		$html = mb_encode_numericentity($html, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8');
 		$html = str_replace('<?', '&lt;?', $html);
 
 		//	$fragment = $doc->createDocumentFragment();
