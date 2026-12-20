@@ -80,6 +80,7 @@ modules:
         - \Helper\PageRequests
         - \Helper\Editor
         - \Helper\NewsForm
+        - \Helper\MediaFixture
         - \Helper\JQueryEffects
         # After SiteDb: the dump load leaves e107's pref cache stale.
         - \Helper\PrefCacheReset
