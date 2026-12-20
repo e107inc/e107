@@ -99,6 +99,11 @@ final class Tickets
 	{
 		$marker = 'pk'.$claims['jti'];
 
+		if(0 !== $this->markers($marker))
+		{
+			throw new Refusal('ticket');
+		}
+
 		if(false === $this->db->createQueryBuilder()->insert('tmp')->values(array(
 			'tmp_ip'   => $marker,
 			'tmp_time' => $claims['exp'],
@@ -108,6 +113,19 @@ final class Tickets
 			throw new Refusal('storage');
 		}
 
+		if(1 !== $this->markers($marker))
+		{
+			throw new Refusal('ticket');
+		}
+	}
+
+	/**
+	 * @param string $marker
+	 * @return int how many rows hold it
+	 * @throws Refusal 'storage' when the database does not answer
+	 */
+	private function markers($marker)
+	{
 		$markers = $this->db->createQueryBuilder()->select('tmp_ip')->from('tmp')->where('tmp_ip', $marker)->execute();
 
 		if(false === $markers)
@@ -115,9 +133,6 @@ final class Tickets
 			throw new Refusal('storage');
 		}
 
-		if(1 !== $markers)
-		{
-			throw new Refusal('ticket');
-		}
+		return $markers;
 	}
 }

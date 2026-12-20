@@ -1,11 +1,20 @@
 <?php
 
+	use Test\SoftwareAuthenticator;
 
 	class userloginTest extends \Test\Unit
 	{
+		use \Test\MemberRows;
+		use \Test\PasskeyFixtures;
 
 		/** Fixture password; e107 reads any 32-character hash as PASSWORD_E107_MD5. */
 		const FIXTURE_PASS = 'never-used-by-these-tests';
+
+		/** A documentation address, which the passkey sign-ins come from; outside the range {@see \Test\Unit::nextVisitorAddress()} hands to booted children, whose failed sign-ins would count towards its ban. */
+		const PASSKEY_TEST_IP = '203.0.113.77';
+
+		/** @var callable[] what puts back the prefs, the event listeners and the passkey service a passkey test changed */
+		private $restore = array();
 
 		/** user_join that makes the signup token an md5 of the form 0e[0-9]{30}. */
 		const MAGIC_JOIN = 18194810;
@@ -22,6 +31,13 @@
 			{
 				e107::getDb()->createQueryBuilder()->delete('online')->where('online_user_id', $this->onlineUserId)->execute();
 			}
+
+			foreach(array_reverse($this->restore) as $restore)
+			{
+				$restore();
+			}
+
+			$this->restore = array();
 		}
 
 		protected function _before()
@@ -164,6 +180,378 @@
 			$this->assertFalse($lg->login('xupmagic', '0e0', 'signup', '', true));
 		}
 
+		public function testAPasskeySignsInItsMember()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkmember');
+			list($response, $ticket) = $this->answerOf($authenticator);
+
+			$lg = new userlogin();
+
+			$this->assertTrue($lg->loginPasskey($response, $ticket, true));
+			$this->assertSame($id, (int) $lg->getUserData()['user_id']);
+			$this->assertSame('0', $lg->getUserData()['user_admin']);
+			$this->assertGreaterThan(0, (int) $this->passkeyOf($id)['passkey_last_used'], 'the use was recorded');
+		}
+
+		public function testAPasskeySignsInAnAdministrator()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkadmin');
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_admin', 1)->set('user_perms', '0')->where('user_id', $id)->execute();
+			list($response, $ticket) = $this->answerOf($authenticator);
+
+			$lg = new userlogin();
+
+			$this->assertTrue($lg->loginPasskey($response, $ticket, true));
+			$this->assertSame($id, (int) $lg->getUserData()['user_id']);
+			$this->assertSame('1', $lg->getUserData()['user_admin']);
+		}
+
+		public function testAPasskeySignInAnswersEachAccountStatusAsAPasswordSignInDoes()
+		{
+			foreach(array(USER_VALIDATED, USER_BANNED, USER_REGISTERED_NOT_VALIDATED, USER_EMAIL_BOUNCED) as $ban)
+			{
+				$name = 'pkstatus'.$ban;
+				list($id, $authenticator) = $this->haveAMemberWithAPasskey($name);
+				e107::getDb()->createQueryBuilder()->update('user')->set('user_ban', $ban)->set('user_password', md5(self::FIXTURE_PASS))->where('user_id', $id)->execute();
+				list($response, $ticket) = $this->answerOf($authenticator);
+
+				$byPassword = $this->outcomeOf(function () use ($name) { return (new userlogin())->login($name, self::FIXTURE_PASS, 0, '', true); });
+				$byPasskey = $this->outcomeOf(function () use ($response, $ticket) { return (new userlogin())->loginPasskey($response, $ticket, true); });
+
+				$this->assertSame($byPassword, $byPasskey, 'user_ban '.$ban);
+				$this->assertSame($byPasskey[0], (int) $this->passkeyOf($id)['passkey_last_used'] > 0, 'the use was recorded, user_ban '.$ban);
+			}
+		}
+
+		public function testEachVetoStopsAPasskeySignInBeforeAnyoneIsSignedIn()
+		{
+			foreach(array('preuserlogin', 'user_validlogin') as $event)
+			{
+				list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkveto'.$event);
+				list($response, $ticket) = $this->answerOf($authenticator);
+				$this->haveListeners(array($event => 'veto', 'login' => 'hear'));
+
+				$this->assertFalse((new userlogin())->loginPasskey($response, $ticket, true), $event);
+				$this->assertSame(array(), userloginTestListener::$heard, $event);
+				$this->assertSame('0', $this->passkeyOf($id)['passkey_last_used'], $event);
+			}
+		}
+
+		public function testPreuserloginIsGivenTheLoginName()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkpreuser');
+			list($response, $ticket) = $this->answerOf($authenticator);
+			$this->haveListeners(array('preuserlogin' => 'hear'));
+
+			$this->assertTrue((new userlogin())->loginPasskey($response, $ticket, true));
+			$this->assertSame(array(array('preuserlogin', 'pkpreuser')), userloginTestListener::$heard);
+		}
+
+		public function testARefusedAnswerIsCountedAsAFailedSignInNamingWhyAndNothingSent()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkrefused');
+			list($response, $ticket) = $this->answerOf($authenticator, array('signature' => 'not the signature'));
+
+			$lg = new userlogin();
+
+			$this->assertFalse($lg->loginPasskey($response, $ticket, true));
+			$this->assertSame(array(str_replace('[x]', 'response', LAN_LOGIN_PASSKEY_NOTE).' ::: '.LAN_LOGIN_1.':'), self::failedSignInNotes(e107::getIPHandler()->getIP()));
+			$this->assertSame(array(LAN_LOGIN_PASSKEY_REFUSED), e107::getMessage()->get('error', 'default', true));
+			$this->assertSame(array(), $lg->getUserData());
+		}
+
+		public function testRefusedAnswersReachingTheLimitBanTheAddress()
+		{
+			$this->havePrefs(array('autoban' => 1, 'failed_login_limit' => 3, 'ban_durations' => array(eIPHandler::BAN_TYPE_LOGINS => 1)));
+			$this->haveAMemberWithAPasskey('pkban');
+			$lg = new userlogin();
+
+			for($attempt = 1; $attempt <= 3; $attempt++)
+			{
+				$this->assertFalse($lg->loginPasskey('{}', e107::getPasskeys()->beginSignIn()->getTicket(), true));
+			}
+
+			$this->assertSame(0, $this->loginBans());
+
+			$this->assertFalse($lg->loginPasskey('{}', e107::getPasskeys()->beginSignIn()->getTicket(), true));
+			$this->assertSame(1, $this->loginBans());
+		}
+
+		public function testWronglyTypedPasskeyArgumentsAreRefusedAndCountNothing()
+		{
+			$this->haveAMemberWithAPasskey('pktyped');
+			$ticket = e107::getPasskeys()->beginSignIn()->getTicket();
+
+			foreach(array(array(null, $ticket), array(array(), $ticket), array('{}', null), array('{}', 7)) as $arguments)
+			{
+				try
+				{
+					(new userlogin())->loginPasskey($arguments[0], $arguments[1], true);
+					$this->fail('Accepted '.var_export($arguments, true));
+				}
+				catch(InvalidArgumentException $expected)
+				{
+					$this->assertSame(array(), self::failedSignInNotes(e107::getIPHandler()->getIP()));
+				}
+			}
+		}
+
+		public function testATicketThatWillNotOpenOrWasUsedAsksToTryAgainAndCountsNothing()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkticket');
+			list($response, $ticket) = $this->answerOf($authenticator);
+			$this->assertTrue((new userlogin())->loginPasskey($response, $ticket, true));
+
+			foreach(array('spent' => $ticket, 'unreadable' => 'not a ticket') as $fault => $refused)
+			{
+				$this->assertFalse((new userlogin())->loginPasskey($response, $refused, true), $fault);
+				$this->assertSame(array(), self::failedSignInNotes(e107::getIPHandler()->getIP()), $fault);
+				$this->assertSame(array(LAN_PASSKEY_FORM_EXPIRED), e107::getMessage()->get('error', 'default', true), $fault);
+			}
+		}
+
+		public function testAPasskeySignInWritesTheSignInToTheUserAudit()
+		{
+			$this->restore[] = $this->withCorePrefs(array('user_audit_opts' => array(USER_AUDIT_LOGIN => 1)));
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkaudit');
+			list($response, $ticket) = $this->answerOf($authenticator);
+
+			$this->assertTrue((new userlogin())->loginPasskey($response, $ticket, true));
+
+			$remarks = e107::getDb()->createQueryBuilder()->select('dblog_remarks')->from('audit_log')
+				->where('dblog_eventcode', 'USER_'.USER_AUDIT_LOGIN)->where('dblog_user_id', $id)->fetchAll();
+			e107::getDb()->createQueryBuilder()->delete('audit_log')->where('dblog_user_id', $id)->execute();
+
+			$this->assertCount(1, $remarks);
+			$this->assertStringContainsString('[type] => passkey', $remarks[0]['dblog_remarks']);
+			$this->assertStringContainsString('[login_name] => pkaudit', $remarks[0]['dblog_remarks']);
+		}
+
+		public function testThePasskeyWayInCannotBeChosenThroughLogin()
+		{
+			list($id) = $this->haveAMemberWithAPasskey('pkchosen');
+
+			foreach(array('passkey', 'provider', 'signup', true, 1) as $autologin)
+			{
+				$lg = new userlogin();
+
+				$this->assertFalse($lg->login('pkchosen', '', $autologin, '', true), var_export($autologin, true));
+				$this->assertSame(array(), $lg->getUserData(), var_export($autologin, true));
+			}
+		}
+
+		public function testAfterPasskeySignInsOnTheSameObjectAPasswordSignInChecksThePasswordAgain()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkthenpassword');
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_password', md5(self::FIXTURE_PASS))->where('user_id', $id)->execute();
+			list($response, $ticket) = $this->answerOf($authenticator);
+			list($refused, $refusedTicket) = $this->answerOf($authenticator, array('signature' => 'not the signature'));
+			$lg = new userlogin();
+			$this->assertTrue($lg->loginPasskey($response, $ticket, true));
+			$this->assertFalse($lg->loginPasskey($refused, $refusedTicket, true));
+
+			$this->assertFalse($lg->login('pkthenpassword', '', 0, '', true), 'no password');
+			$this->assertFalse($lg->login('pkthenpassword', 'not the password', 0, '', true), 'a wrong password');
+			$this->assertTrue($lg->login('pkthenpassword', self::FIXTURE_PASS, 0, '', true), 'the password');
+		}
+
+		public function testAPasskeySignInAdmitsAnAccountAlreadyOnlineAsAPasswordSignInDoes()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkonline');
+			$this->onlineUserId = $id.'.pkonline';
+			e107::getDb()->createQueryBuilder()->insert('online')->values(array(
+				'online_timestamp' => time(),
+				'online_user_id'   => $this->onlineUserId,
+				'online_ip'        => e107::getIpHandler()->ipEncode('203.0.113.9'),
+				'online_location'  => '',
+			))->execute();
+			$this->restore[] = $this->withCorePrefs(array('disallowMultiLogin' => 1, 'session_save_method' => 'files', 'track_online' => 1));
+			list($response, $ticket) = $this->answerOf($authenticator);
+
+			$this->assertTrue((new userlogin())->loginPasskey($response, $ticket, true));
+		}
+
+		public function testTheCurrentUserModelHoldsTheAccountOnlyOnceAPasskeySignedItIn()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkmodel');
+			$this->haveListeners(array('user_validlogin' => 'veto', 'user_login' => 'hear'));
+			list($response, $ticket) = $this->answerOf($authenticator);
+			$model = new e_user();
+			$this->assertFalse($model->isUser(), 'a guest to begin with');
+
+			$this->assertFalse($model->loginPasskey($response, $ticket));
+			$this->assertFalse($model->isUser(), 'still a guest after a refused sign-in');
+			$this->assertSame(array(), userloginTestListener::$heard);
+
+			$this->haveListeners(array('user_login' => 'hear'));
+			list($response, $ticket) = $this->answerOf($authenticator);
+
+			$this->assertTrue($model->loginPasskey($response, $ticket));
+			$this->assertSame($id, (int) $model->getId());
+			$this->assertSame(array(array('user_login', (string) $id)), array_map(function ($heard) { return array($heard[0], $heard[1]['user_id']); }, userloginTestListener::$heard));
+		}
+
+		public function testTheCurrentUserModelRefusesWhilePasskeysAreUnavailable()
+		{
+			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkmodeloff');
+			list($response, $ticket) = $this->answerOf($authenticator);
+			e107::setRegistry('core/e107/passkeys', $this->examplePasskeys(true, false));
+			$model = new e_user();
+
+			$this->assertFalse($model->loginPasskey($response, $ticket));
+			$this->assertFalse($model->isUser());
+			$this->assertSame('0', $this->passkeyOf($id)['passkey_last_used']);
+		}
+
+		public function testTheCurrentUserModelOfASignedInMemberIsLeftAsItIs()
+		{
+			$model = new e_user();
+			$model->setData(array('user_id' => 7, 'user_name' => 'signed in'));
+			$this->haveAMemberWithAPasskey('pkmodelin');
+			$calls = array();
+			$refusals = array();
+			e107::setRegistry('core/e107/passkeys', new \Test\RecordingPasskeys($this->examplePasskeys(true), $calls, $refusals));
+
+			$this->assertTrue($model->loginPasskey('{}', 'a ticket'));
+			$this->assertSame(7, (int) $model->getId());
+			$this->assertSame(array(), $calls);
+		}
+
+		/**
+		 * @param string $name its login name too
+		 * @return array the account's id and the authenticator holding its passkey
+		 */
+		private function haveAMemberWithAPasskey($name)
+		{
+			if(null === e107::getRegistry('core/e107/passkeys'))
+			{
+				$this->atADocumentationAddress();
+				$this->havePasskeyTable();
+				e107::setRegistry('core/e107/passkeys', $this->examplePasskeys(true));
+				$this->restore[] = function ()
+				{
+					e107::setRegistry('core/e107/passkeys', null);
+					$this->dropPasskeyTable();
+					$this->dropMemberRows();
+				};
+			}
+
+			$id = $this->haveMemberNamed($name, $name, 1600000000);
+			$authenticator = new SoftwareAuthenticator(-7);
+			$this->enrol(e107::getPasskeys(), $id, $authenticator, 'Phone');
+
+			return array($id, $authenticator);
+		}
+
+		/**
+		 * @param SoftwareAuthenticator $authenticator
+		 * @param array $tamper as {@see SoftwareAuthenticator::get()} takes it
+		 * @return string[] the browser's answer to a new sign-in, and its ticket
+		 */
+		private function answerOf(SoftwareAuthenticator $authenticator, array $tamper = array())
+		{
+			$ceremony = e107::getPasskeys()->beginSignIn();
+
+			return array(self::answerToSignIn($ceremony, $authenticator, $tamper), $ceremony->getTicket());
+		}
+
+		/**
+		 * Makes the requests come from a documentation address until the test ends, and takes away the failed sign-ins and bans noted against it.
+		 *
+		 * @return void
+		 */
+		private function atADocumentationAddress()
+		{
+			if(isset($this->restore['address']))
+			{
+				return;
+			}
+
+			$handler = e107::getIPHandler();
+			$address = $handler->getIP(true);
+			$handler->setIP(self::PASSKEY_TEST_IP);
+			$this->restore['address'] = function () use ($handler, $address)
+			{
+				$noted = $handler->getIP();
+				$handler->setIP($address);
+				e107::getDb()->createQueryBuilder()->delete('generic')->where('gen_ip', $noted)->execute();
+				e107::getDb()->createQueryBuilder()->delete('banlist')->where('banlist_ip', $noted)->execute();
+				$handler->regenerateFiles();
+			};
+		}
+
+		/**
+		 * @param int $userId
+		 * @return array the account's passkey row
+		 */
+		private function passkeyOf($userId)
+		{
+			return e107::getDb()->createQueryBuilder()->select('*')->from('passkey')->where('passkey_user_id', $userId)->fetchRow();
+		}
+
+		/**
+		 * @param callable $signIn
+		 * @return array what it returned, then the messages it queued for this page and for the next
+		 */
+		private function outcomeOf(callable $signIn)
+		{
+			$messages = e107::getMessage();
+			$messages->getAll('default', true);
+			$messages->getAllSession('default', true);
+
+			return array($signIn(), $messages->getAll('default', true), $messages->getAllSession('default', true));
+		}
+
+		/**
+		 * @return int the documentation address's failed sign-in bans
+		 */
+		private function loginBans()
+		{
+			return (int) e107::getDb()->createQueryBuilder()->from('banlist')
+				->where('banlist_ip', e107::getIPHandler()->getIP())->where('banlist_bantype', eIPHandler::BAN_TYPE_LOGINS)->count();
+		}
+
+		/**
+		 * @param array $prefs set in the core prefs and in the global $pref the login code reads
+		 * @return void
+		 */
+		private function havePrefs(array $prefs)
+		{
+			$this->restore[] = $this->withCorePrefs($prefs);
+
+			foreach($prefs as $name => $value)
+			{
+				$GLOBALS['pref'][$name] = $value;
+			}
+		}
+
+		/**
+		 * @param string[] $methods by event, the {@see userloginTestListener} method that answers it, in place of any listener a test gave before
+		 * @return void
+		 */
+		private function haveListeners(array $methods)
+		{
+			$event = e107::getEvent();
+
+			if(!isset($this->restore['listeners']))
+			{
+				$before = $event->functions;
+				$this->restore['listeners'] = function () use ($event, $before)
+				{
+					$event->functions = $before;
+				};
+			}
+
+			call_user_func($this->restore['listeners']);
+			userloginTestListener::$heard = array();
+
+			foreach($methods as $name => $method)
+			{
+				$event->register($name, array('userloginTestListener', $method));
+			}
+		}
+
+
 		/**
 		 * @param string $name
 		 * @param string $xup
@@ -230,4 +618,33 @@
 		}
 
 
+	}
+
+	/**
+	 * An event listener for {@see userloginTest}: it vetoes, or it notes what it heard and lets the event through.
+	 */
+	class userloginTestListener
+	{
+		/** @var array[] each event heard, as array(name, data) */
+		public static $heard = array();
+
+		/**
+		 * @return string
+		 */
+		public static function veto()
+		{
+			return 'Vetoed by a listener.';
+		}
+
+		/**
+		 * @param mixed $data
+		 * @param string $name
+		 * @return string
+		 */
+		public static function hear($data, $name)
+		{
+			self::$heard[] = array($name, $data);
+
+			return '';
+		}
 	}

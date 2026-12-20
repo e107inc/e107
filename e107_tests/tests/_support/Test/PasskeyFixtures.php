@@ -133,6 +133,36 @@ trait PasskeyFixtures
 	}
 
 	/**
+	 * @param Ceremony $ceremony a sign-in's
+	 * @param SoftwareAuthenticator $authenticator
+	 * @param array $tamper as {@see SoftwareAuthenticator::get()} takes it
+	 * @param string $origin where the browser says it was
+	 * @return string the browser's answer
+	 */
+	protected static function answerToSignIn(Ceremony $ceremony, SoftwareAuthenticator $authenticator, array $tamper = array(), $origin = 'https://example.org')
+	{
+		$options = $ceremony->getOptions();
+
+		return $authenticator->get($options['rpId'], $origin, $options['challenge'], $tamper);
+	}
+
+	/**
+	 * @param string|null $address only those noted against it; null for every address
+	 * @return string[] the failed sign-in notes, oldest first
+	 */
+	protected static function failedSignInNotes($address = null)
+	{
+		$notes = \e107::getDb()->createQueryBuilder()->select('gen_chardata')->from('generic')->where('gen_type', 'failed_login');
+
+		if(null !== $address)
+		{
+			$notes->where('gen_ip', $address);
+		}
+
+		return array_column($notes->orderBy('gen_id', 'ASC')->fetchAll(), 'gen_chardata');
+	}
+
+	/**
 	 * The real service on the passkey handle, with example.org's relying party when $available and none otherwise; it mails nobody.
 	 *
 	 * @param bool $available
