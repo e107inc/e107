@@ -363,7 +363,9 @@ $(document).ready(function()
 			  success: function(a) {
 				if(!a.error)
 				{
-					$(id).hide('slow');
+					$(id).hide('slow', function() {
+						$(this).remove();
+					});
 					$("#e-comment-total").text(total - 1);	
 				}
 

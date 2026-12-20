@@ -76,10 +76,21 @@ class CommentAjaxFlowCest
 		$I->seeInDatabase('e107_comments', array('comment_id' => $comment, 'comment_comment' => 'csgr after edit'));
 	}
 
-	public function aDeletionStillHidesTheComment(WebDriverTester $I)
+	/**
+	 * Each theme on its style.css, as bootstrap5's default stylesheet comes from a CDN the run cannot reach.
+	 *
+	 * @example ["bootstrap3"]
+	 * @example ["bootstrap5"]
+	 * @example ["tpstate1_legacy"]
+	 */
+	public function aDeletionStillHidesTheComment(WebDriverTester $I, \Codeception\Example $example)
 	{
+		$I->haveThemeFixture('tpstate1_legacy');
+		$I->haveSiteTheme($example[0]);
+		$I->haveSitePrefUntilAfter('themecss', 'style.css');
 		$comment = $this->haveComment($I, 'csgr doomed', 0);
 		$I->amOnPage('/news.php?extend.'.$this->news);
+		$I->executeJS('document.getElementById("e-comment-delete-'.$comment.'").scrollIntoView({block: "center", behavior: "instant"});');
 		$I->click('#e-comment-delete-'.$comment);
 
 		$I->waitForElementNotVisible('#comment-'.$comment, 10);
