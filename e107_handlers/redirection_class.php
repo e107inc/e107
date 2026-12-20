@@ -404,8 +404,7 @@ class redirection
 	 */
 	private function isPasskeySignIn()
 	{
-		return isset($_SERVER['SCRIPT_FILENAME']) && is_string($_SERVER['SCRIPT_FILENAME'])
-			&& realpath($_SERVER['SCRIPT_FILENAME']) === e_ROOT.'index.php'
+		return \e107\Http\Request::isForScript($_SERVER, e_ROOT.'index.php')
 			&& \e107\Http\Request::fromGlobals($_SERVER)->hasLeadingQueryWord(\e107\User\PasskeySignIn::QUERY_WORD)
 			&& e107::getPasskeys()->isAvailable();
 	}

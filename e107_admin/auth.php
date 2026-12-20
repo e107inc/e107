@@ -104,26 +104,7 @@ else
 
 	$use_imagecode = (vartrue($pref['admincode']) && extension_loaded("gd"));
 
-	// login check.
-	if(!empty($_POST['authsubmit']))
-	{
-		if(e107::getUser()->login($_POST['authname'], $_POST['authpass']) !== false)
-		{
-			// Return the admin to the page they were trying to reach before logging in.
-			$adminDest = e107::getRedirect()->getLoginDestination();
-			if($adminDest)
-			{
-				e107::getRedirect()->clearLoginDestination();
-				e107::getRedirect()->redirect($adminDest);
-			}
-			e107::getRedirect()->go(e107::getUser()->isAdmin() ? 'admin' : SITEURL); // successful login.
-		}
-		else
-		{
-			e107::coreLan('log_messages', true);
-			e107::getLog()->addEvent(4, __FILE__."|".__FUNCTION__."@".__LINE__, "LOGIN", LAN_ROLL_LOG_11, "U: ".e107::getParser()->toDB($_POST['authname']), FALSE, LOG_TO_ROLLING);
-		}
-	}
+	e107::getSingleton('auth')->signIn();
 
 
 
@@ -229,7 +210,7 @@ else
 		");
 		
 	
-		$obj = new auth;
+		$obj = e107::getSingleton('auth');
 		$obj->authform();
 		if (!defset('NO_HEADER'))
 			require_once (e_ADMIN."footer.php");
@@ -240,6 +221,46 @@ else
 //------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------//
 class auth
 {
+	/** @var \e107\Theme\Page|null the passkey step {@see auth::signIn()} readied, for {@see auth::authform()} to draw */
+	private $passkeyStep;
+
+	/**
+	 * Checks a posted password, or at admin.php?passkey answers the passkey step and keeps its page for {@see auth::authform()}; a visitor who signs in either way is sent on.
+	 *
+	 * Call it once, before the admin header, on the instance whose {@see auth::authform()} then draws the page.
+	 *
+	 * @return void
+	 */
+	public function signIn()
+	{
+		if(!empty($_POST['authsubmit']))
+		{
+			if(e107::getUser()->login($_POST['authname'], $_POST['authpass']) !== false)
+			{
+				$this->land();
+			}
+			else
+			{
+				$this->noteFailure("U: ".e107::getParser()->toDB($_POST['authname']));
+			}
+
+			return;
+		}
+
+		$request = \e107\Http\Request::fromGlobals($_SERVER);
+
+		if(!\e107\Http\Request::isForScript($_SERVER, __DIR__.DIRECTORY_SEPARATOR.'admin.php') || !$request->hasLeadingQueryWord(\e107\User\PasskeySignIn::QUERY_WORD))
+		{
+			return;
+		}
+
+		$passkeys = e107::getPasskeys();
+
+		if($passkeys->isAvailable())
+		{
+			$this->passkeyStep = $this->answerPasskeyStep($request, $passkeys);
+		}
+	}
 
 	/**
 	 * Admin auth login
@@ -249,6 +270,13 @@ class auth
 	{
 		global $use_imagecode,$sec_img;
 
+		if(null !== $this->passkeyStep)
+		{
+			$this->draw($this->opening().e107::getMessage()->render().$this->panel().$this->passkeyStep->render().$this->closing());
+
+			return;
+		}
+
 		$pref = e107::getPref();
 		$frm = e107::getForm();
 	
@@ -256,9 +284,7 @@ class auth
 	// NOTE: this should NOT be a template of the admin-template, however themes may style it using css. 
 	
 		$text = "<form id='admin-login' method='post' action='".e_SELF."' >
-		<div id='logo' ><img src='".e_IMAGE."logo_template_large.png' alt='".LAN_LOGIN."' /></div>
-		<div id='login-admin' class='center'>
-		<div>";
+		".$this->opening();
 
 		e107::lan('core', 'login');
 		$text .= e107::getMessage()->render(); // see e107_handlers/login.php L622
@@ -270,11 +296,7 @@ class auth
 		}, 7000);
 		</script>";
 
-		$text .= "
-		<div class='panel well panel-primary'>
-			<div class='panel-heading'><h3 class='panel-title'>".LAN_HEADER_04."</h3></div>
-
-        <div class='panel-body'>
+		$text .= $this->panel()."
 		    <div class='field'>
 		    	<label for='username'>".ADLAN_89."</label> 
 		    	<input class='tbox e-tip' type='text' autofocus required='required' name='authname' placeholder='".ADLAN_89."' id='username' size='30' value='' maxlength='".varset($pref['loginname_maxlength'], 30)."' />
@@ -298,7 +320,8 @@ class auth
 			}
 			    
 		    $text .= "<div class='admin-submit'>"
-		       	.$frm->admin_button('authsubmit',ADLAN_91,'login');
+		       	.$frm->admin_button('authsubmit',ADLAN_91,'login')
+		       	.$this->passkeyLink();
 
 			// Carry the page the admin was trying to reach through the login POST,
 			// so they are returned to it afterwards (see auth.php login check).
@@ -317,12 +340,140 @@ class auth
 				), true)." />";
 			}
 								
-		$text .= "</div></div>
-		</div>
-		</div>
-		 </div>
+		$text .= "</div>".$this->closing()."
 		</form>";
 		    
+		$this->draw($text);
+	}
+
+	/**
+	 * @return void
+	 */
+	private function land()
+	{
+		$adminDest = e107::getRedirect()->getLoginDestination();
+		if($adminDest)
+		{
+			e107::getRedirect()->clearLoginDestination();
+			e107::getRedirect()->redirect($adminDest);
+		}
+		e107::getRedirect()->go(e107::getUser()->isAdmin() ? 'admin' : SITEURL);
+	}
+
+	/**
+	 * @param string $remarks
+	 * @return void
+	 */
+	private function noteFailure($remarks)
+	{
+		e107::coreLan('log_messages', true);
+		e107::getLog()->addEvent(4, __FILE__."|".__FUNCTION__."@".__LINE__, "LOGIN", LAN_ROLL_LOG_11, $remarks, FALSE, LOG_TO_ROLLING);
+	}
+
+	/**
+	 * @param \e107\Http\Request $request
+	 * @param \e107\Passkey\Passkeys $passkeys
+	 * @return \e107\Theme\Page|null the step to draw; null once the visitor has been sent on
+	 */
+	private function answerPasskeyStep(\e107\Http\Request $request, \e107\Passkey\Passkeys $passkeys)
+	{
+		e107::coreLan('passkey');
+
+		$session = e107::getSession();
+
+		$step = new \e107\User\PasskeySignIn(
+			$passkeys,
+			e107::getUser()->isUser(),
+			$_POST,
+			e107::getPasskeyPages(e_ADMIN_ABS.\e107\User\PasskeySignIn::ADMIN_RELATIVE_URL),
+			e_ADMIN_ABS.'admin.php',
+			function ($token) use ($session) { return true === $session->checkFormToken($token); },
+			function ($answer, $ticket)
+			{
+				if(true === e107::getUser()->loginPasskey($answer, $ticket, true))
+				{
+					$this->land();
+
+					return true;
+				}
+
+				$this->noteFailure('');
+
+				return false;
+			},
+			function ($type, $html) { e107::getMessage()->add($html, $type); },
+			function () { return ''; }
+		);
+
+		$response = $step->handle($request);
+
+		if($response->isRedirect())
+		{
+			e107::getRedirect()->go($response->getHeaderLine('Location'), true, $response->getStatusCode());
+
+			return null;
+		}
+
+		return $response->getPage();
+	}
+
+	/**
+	 * @return string the link to the passkey step, or '' while passkeys cannot be used here
+	 */
+	private function passkeyLink()
+	{
+		if(!e107::getPasskeys()->isAvailable())
+		{
+			return '';
+		}
+
+		e107::coreLan('passkey');
+
+		return ' <a'.e107::getParser()->toAttributes(array(
+			'class' => 'passkey-signin btn btn-default',
+			'href'  => e_ADMIN_ABS.\e107\User\PasskeySignIn::ADMIN_RELATIVE_URL,
+		), true).'>'.LAN_PASSKEY_SIGN_IN.'</a>';
+	}
+
+	/**
+	 * @return string the logo, then the box's wrappers up to the place for messages
+	 */
+	private function opening()
+	{
+		return "<div id='logo' ><img src='".e_IMAGE."logo_template_large.png' alt='".LAN_LOGIN."' /></div>
+		<div id='login-admin' class='center'>
+		<div>";
+	}
+
+	/**
+	 * @return string the panel and its heading, up to its body
+	 */
+	private function panel()
+	{
+		return "
+		<div class='panel well panel-primary'>
+			<div class='panel-heading'><h3 class='panel-title'>".LAN_HEADER_04."</h3></div>
+
+        <div class='panel-body'>";
+	}
+
+	/**
+	 * @return string the end of the panel's body, the panel and the box's wrappers
+	 */
+	private function closing()
+	{
+		return "</div>
+		</div>
+		</div>
+		 </div>";
+	}
+
+	/**
+	 * @param string $text the box's HTML
+	 * @return void
+	 */
+	private function draw($text)
+	{
 		e107::getRender()->tablerender("", $text, 'admin-login');
 		echo "<div class='row-fluid'>
 						<div class='center' style='margin-top:25%; color:silver'><span style='padding:0 40px 0 0px;'><a target='_blank' href='https://e107.org'>".ADLAN_165."</a></span> <a href='".e_BASE."index.php'>".ADLAN_166."</a></div>
