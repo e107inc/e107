@@ -129,4 +129,16 @@ class admin_shortcodesCoreUpdateNoticeTest extends \Codeception\Test\Unit
 		$this->assertNull($this->sc->sc_admin_update());
 		$this->assertArrayNotHasKey('sc_admin_update', eHelper::getSystemNotification(), 'A core-update notice outlived the update it announced.');
 	}
+
+	public function testTheCoreUpdateShortcodeEncodesTheVersionTheFeedSent()
+	{
+		$icon = (string) $this->sc->cronUpdateRender('icon', '2.4.0<b>');
+		$this->sc->cronUpdateRender('alert', '2.4.0<b>');
+		$alert = e107::getMessage()->render();
+
+		foreach(array('icon' => $icon, 'alert' => $alert) as $form => $markup)
+		{
+			$this->assertStringContainsString('v2.4.0&lt;b&gt;', $markup, 'The '.$form.' form wrote the version as markup.');
+		}
+	}
 }
