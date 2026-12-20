@@ -94,6 +94,12 @@ class e_parse
 	/** @var array|null see {@see e_parse::bodyEntities()} */
 	private $bodyEntities = null;
 
+	/** @var array[]|null see {@see e_parse::restoredForms()} */
+	private $restoredForms = null;
+
+	/** @var string[] see {@see e_parse::writtenStarts()} */
+	private $writtenStarts = array();
+
 	// Set to TRUE or FALSE once it has been calculated
 	protected $e_highlighting;
 
@@ -2284,7 +2290,7 @@ class e_parse
 			{
 				// Split out <script>/<style> blocks so they are stripped or passed
 				// through verbatim, never run through the normal text processing.
-				foreach ($this->splitScriptStyle($full_text) as $block)
+				foreach ($this->splitScriptStyle($full_text, !$blockRendered && !$opts['value']) as $block)
 				{
 					list($type, $sub_blk) = $block;
 
@@ -3150,54 +3156,372 @@ class e_parse
 
 
 	/**
-	 * Separate top-level <script> and <style> blocks from the surrounding markup.
-	 *
-	 * {@see e_parse::toHTML()} must strip or pass these blocks through verbatim
-	 * instead of running the normal text processing over their contents. This
-	 * replaces a single fragile regex (`<script[^>]+>`) that silently missed
-	 * attribute-less tags such as a bare `<script>` (and, because the downstream
-	 * check was case-sensitive, any `<SCRIPT>`), letting them leak through the
-	 * normal-text path even when scripts were disabled.
+	 * Separate the <script> and <style> blocks a browser reads in $html from the text around them, for {@see e_parse::toHTML()} to strip or pass through.
 	 *
 	 * @param string $html
-	 * @return array[] ordered [type, chunk] pairs where type is 'script', 'style' or 'text'
+	 * @param bool   $restored whether {@see e_parse::restoreEntities()} will run over the text around the blocks, so that a browser reads $html as restored
+	 * @return array[] ordered [type, chunk] pairs where type is 'script', 'style' or 'text'; a text chunk may hold a < written as &lt;, and a block may come back restored
 	 */
-	private function splitScriptStyle($html)
+	private function splitScriptStyle($html, $restored)
 	{
 		$blocks = array();
-		$length = strlen($html);
-		$pos = 0;        // scan cursor
-		$textStart = 0;  // start of the pending run of normal text
+		$text = '';
+		$copied = 0;
+		$pos = 0;
+		$dataFrom = 0;
+		$markupAt = -1;
+		$noscript = array(-1, -1, -1);
+		$closes = array();
 
 		while (($lt = strpos($html, '<', $pos)) !== false)
 		{
-			$tag = $this->rawTextStartTag($html, $lt, array('script', 'style'));
+			$pos = $lt + 1;
+			$tag = $this->rawTextStartTag($html, $lt, array('script', 'style'), $restored);
+
 			if ($tag === false)
 			{
-				$pos = $lt + 1;
 				continue;
 			}
 
-			$end = $this->rawTextEnd($html, $lt, $tag);
+			$dataFrom = $this->dataFrom($html, $dataFrom, $lt, $restored, $markupAt);
+			$noscript = ($dataFrom > $lt && $tag === 'style' && $noscript[0] !== $markupAt) ? $this->noscriptText($html, $markupAt, $restored) : $noscript;
+			$inNoscript = $dataFrom > $lt && $tag === 'style' && $noscript[1] >= 0 && $noscript[1] <= $lt && $lt < $noscript[2];
+			$end = ($dataFrom <= $lt || $inNoscript) ? $this->blockEnd($html, $lt, $tag, $restored, $closes) : 0;
+			$text .= substr($html, $copied, $lt - $copied);
+			$copied = $pos;
 
-			if ($lt > $textStart)
+			if ($end === 0 || ($inNoscript && $end > $noscript[2]))
 			{
-				$blocks[] = array('text', (string) substr($html, $textStart, $lt - $textStart));
+				$noscript[2] = $inNoscript ? $lt : $noscript[2];
+				$text .= '&lt;';
+				continue;
 			}
-			$blocks[] = array($tag, (string) substr($html, $lt, $end - $lt));
 
-			$pos = $end;
-			$textStart = $end;
+			$text = (substr($text, -1) === '<') ? substr($text, 0, -1) . '&lt;' : $text;
+
+			if ($text !== '')
+			{
+				$blocks[] = array('text', $text);
+				$text = '';
+			}
+
+			$block = (string) substr($html, $lt, $end - $lt);
+			$asWritten = !$restored || ($this->rawTextStartTag($html, $lt, array($tag)) !== false && $this->blockEnd($html, $lt, $tag, false, $closes) === $end);
+			$blocks[] = array($tag, $asWritten ? $block : $this->restoreEntities($block));
+			$copied = $pos = $end;
+			$dataFrom = max($dataFrom, $end);
 		}
 
-		if ($textStart < $length)
+		$text .= substr($html, $copied);
+
+		if ($text !== '')
 		{
-			$blocks[] = array('text', (string) substr($html, $textStart));
+			$blocks[] = array('text', $text);
 		}
 
 		return $blocks;
 	}
 
+	/**
+	 * @param string $html
+	 * @param int    $from     where a browser reading $html is in its data state
+	 * @param int    $until    where its state is wanted
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @param int    $markupAt set to where the last markup read begins
+	 * @return int at or before $until where the browser is in its data state there; otherwise past $until, where it next is
+	 */
+	private function dataFrom($html, $from, $until, $restored, &$markupAt)
+	{
+		while ($from < $until && ($lt = strpos($html, '<', $from)) !== false && $lt < $until)
+		{
+			$markupAt = $lt;
+			$from = $this->markupEnd($html, $lt, $restored);
+		}
+
+		return $from;
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $markupAt where a browser reading $html last met markup
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int[] [$markupAt, where its text begins, where its end tag begins] for a noscript start tag there, whose text a browser running scripts reads as text and one not running them reads as markup that can run nothing; [$markupAt, -1, -1] for anything else
+	 */
+	private function noscriptText($html, $markupAt, $restored)
+	{
+		if ($markupAt < 0 || $this->rawTextStartTag($html, $markupAt, array('noscript'), $restored) === false)
+		{
+			return array($markupAt, -1, -1);
+		}
+
+		$start = $this->tagEnd($html, $markupAt + strlen('<noscript'), $restored);
+
+		return array($markupAt, $start, $this->rawTextClose($html, $start - 1, 'noscript', $restored));
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $lt       where a browser reading $html in its data state meets a <
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int the offset just past the tag, comment or raw text element a browser reads from $lt, or $lt + 1 where it reads the < as text
+	 */
+	private function markupEnd($html, $lt, $restored)
+	{
+		$length = strlen($html);
+
+		if ((string) substr($html, $lt, 4) === '<!--')
+		{
+			return $this->commentEnd($html, $lt + 4, $restored);
+		}
+
+		$next = (string) substr($html, $lt + 1, 1);
+		$at = ($next === '/') ? $lt + 2 : $lt + 1;
+		$upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+		$lower = 'abcdefghijklmnopqrstuvwxyz';
+		$first = (string) substr($html, $at, 1);
+
+		if ($first === '' || strpos($upper . $lower, $first) === false)
+		{
+			if ($next === '/' && ($gt = $this->gtAt($html, $at, $restored)) > 0)
+			{
+				return $at + $gt;
+			}
+
+			if ($next === '/' || $next === '!' || $next === '?')
+			{
+				$closer = $this->readUntil($html, $at, '', $restored);
+
+				return min($length, $closer + $this->closerAt($html, $closer, $restored));
+			}
+
+			return $lt + 1;
+		}
+
+		$nameEnd = $this->readUntil($html, $at, " \t\n\f\r/", $restored);
+		$end = $this->tagEnd($html, $nameEnd, $restored);
+		$name = strtr((string) substr($html, $at, $nameEnd - $at), $upper, $lower);
+
+		if ($next === '/' || $name === 'math' || $name === 'svg' || strpos('|' . self::ELEMENTS_NOT_READ_AS_HTML . '|', '|' . $name . '|') === false || !$this->endsTagName($html, $nameEnd, $restored))
+		{
+			return $end;
+		}
+
+		$close = ($name === 'plaintext') ? $length : $this->rawTextClose($html, $end - 1, $name, $restored);
+
+		return ($close === $length) ? $length : $this->markupEnd($html, $close, $restored);
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset   just past a tag name
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int the offset just past the > that ends the tag's attributes, or the end of $html
+	 */
+	private function tagEnd($html, $offset, $restored)
+	{
+		$length = strlen($html);
+		$i = $offset;
+
+		while (($i += strspn($html, " \t\n\f\r/", $i)) < $length)
+		{
+			if (($closer = $this->closerAt($html, $i, $restored)) > 0)
+			{
+				return $i + $closer;
+			}
+
+			$i = $this->readUntil($html, $i + 1, " \t\n\f\r/=", $restored);
+			$i += strspn($html, " \t\n\f\r", $i);
+
+			if ((string) substr($html, $i, 1) !== '=')
+			{
+				continue;
+			}
+
+			$i += 1 + strspn($html, " \t\n\f\r", $i + 1);
+			$read = $this->readAt($html, $i, $restored);
+
+			if ($read[0] === '"' || $read[0] === "'")
+			{
+				$i = $this->quoteEnd($html, $i + strlen($read[1]), $read[0], $restored);
+			}
+			elseif ($this->closerAt($html, $i, $restored) === 0)
+			{
+				$i = $this->readUntil($html, $i, " \t\n\f\r", $restored);
+			}
+		}
+
+		return $length;
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset   just past the <!-- that opens a comment
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int the offset just past the end a browser finds for the comment, or the end of $html
+	 */
+	private function commentEnd($html, $offset, $restored)
+	{
+		$dash = ((string) substr($html, $offset, 1) === '-') ? 1 : 0;
+
+		if (($gt = $this->gtAt($html, $offset + $dash, $restored)) > 0)
+		{
+			return $offset + $dash + $gt;
+		}
+
+		for ($at = strpos($html, '--', $offset); $at !== false; $at = strpos($html, '--', $at + 1))
+		{
+			$after = $at + 2 + (((string) substr($html, $at + 2, 1) === '!') ? 1 : 0);
+
+			if (($gt = $this->gtAt($html, $after, $restored)) > 0)
+			{
+				return $after + $gt;
+			}
+		}
+
+		return strlen($html);
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset
+	 * @param string $stops    characters that end the run besides what closes a tag
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int where the first of $stops, or the first of what {@see e_parse::closerAt()} reads as closing a tag, is met from $offset, or the end of $html
+	 */
+	private function readUntil($html, $offset, $stops, $restored)
+	{
+		$length = strlen($html);
+		$mask = $stops . $this->writtenStarts('>', $restored);
+		$i = $offset;
+
+		while (($i += strcspn($html, $mask, $i)) < $length)
+		{
+			if (strpos($stops, $html[$i]) !== false || $this->closerAt($html, $i, $restored) > 0)
+			{
+				return $i;
+			}
+
+			$i++;
+		}
+
+		return $length;
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset   just past the quote that opens an attribute value
+	 * @param string $quote    that quote character
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int the offset just past the quote that ends the value, or the end of $html
+	 */
+	private function quoteEnd($html, $offset, $quote, $restored)
+	{
+		$length = strlen($html);
+		$mask = $this->writtenStarts($quote, $restored);
+		$i = $offset;
+
+		while (($i += strcspn($html, $mask, $i)) < $length)
+		{
+			$read = $this->readAt($html, $i, $restored);
+			$i += strlen($read[1]);
+
+			if ($read[0] === $quote)
+			{
+				return $i;
+			}
+		}
+
+		return $length;
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int how much of $html a browser reads as the > that closes a tag at $offset: a > or what is restored to hold one; 0 for anything else
+	 */
+	private function closerAt($html, $offset, $restored)
+	{
+		$read = $this->readAt($html, $offset, $restored);
+
+		return (strpos($read[0], '>') !== false) ? strlen($read[1]) : 0;
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int how much of $html a browser reads as a lone > at $offset; 0 for anything else
+	 */
+	private function gtAt($html, $offset, $restored)
+	{
+		$read = $this->readAt($html, $offset, $restored);
+
+		return ($read[0] === '>') ? strlen($read[1]) : 0;
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return string[] [what a browser reads at $offset, what is written there]: the character, or once restored the longest {@see e_parse::bodyEntities()} key written there with its replacement
+	 */
+	private function readAt($html, $offset, $restored)
+	{
+		$char = (string) substr($html, $offset, 1);
+		$read = array($char, $char);
+		$forms = $restored ? $this->restoredForms() : array();
+
+		foreach (isset($forms[$char]) ? $forms[$char] : array() as $written => $replacement)
+		{
+			if (strlen($written) > strlen($read[1]) && (string) substr($html, $offset, strlen($written)) === $written)
+			{
+				$read = array($replacement, $written);
+			}
+		}
+
+		return $read;
+	}
+
+	/**
+	 * @return array[] each {@see e_parse::bodyEntities()} key with its replacement, under the key's first byte
+	 */
+	private function restoredForms()
+	{
+		if ($this->restoredForms === null)
+		{
+			$this->restoredForms = array();
+
+			foreach ($this->bodyEntities() as $written => $replacement)
+			{
+				$this->restoredForms[substr((string) $written, 0, 1)][(string) $written] = (string) $replacement;
+			}
+		}
+
+		return $this->restoredForms;
+	}
+
+	/**
+	 * @param string $chars
+	 * @param bool   $restored whether the text searched is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return string $chars, and once restored the first byte of each {@see e_parse::bodyEntities()} key whose replacement holds one of them
+	 */
+	private function writtenStarts($chars, $restored)
+	{
+		$key = $chars . (int) $restored;
+
+		if (!isset($this->writtenStarts[$key]))
+		{
+			$this->writtenStarts[$key] = $chars;
+
+			foreach ($restored ? $this->restoredForms() : array() as $first => $forms)
+			{
+				$this->writtenStarts[$key] .= (strcspn(implode('', $forms), $chars) < strlen(implode('', $forms))) ? $first : '';
+			}
+		}
+
+		return $this->writtenStarts[$key];
+	}
 
 	/**
 	 * Test whether the `<` at $offset opens a start tag with one of the given names.
@@ -3208,9 +3532,10 @@ class e_parse
 	 * @param string   $html
 	 * @param int      $offset position of a `<` within $html
 	 * @param string[] $tags   names of elements whose content a browser reads as raw text
+	 * @param bool     $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
 	 * @return string|false the name found, or false
 	 */
-	private function rawTextStartTag($html, $offset, $tags)
+	private function rawTextStartTag($html, $offset, $tags, $restored = false)
 	{
 		foreach ($tags as $tag)
 		{
@@ -3218,7 +3543,7 @@ class e_parse
 			{
 				continue;
 			}
-			if ($this->endsTagName($html, $offset + 1 + strlen($tag)))
+			if ($this->endsTagName($html, $offset + 1 + strlen($tag), $restored))
 			{
 				return $tag;
 			}
@@ -3229,15 +3554,39 @@ class e_parse
 	/**
 	 * @param string $html
 	 * @param int    $offset just past a tag name
-	 * @return bool whether a browser ends the tag name there: at '>', '/', space, tab, line feed, form feed or carriage return
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return bool whether a browser ends the tag name there: at '>', '/', space, tab, line feed, form feed or carriage return, as written or once restored
 	 */
-	private function endsTagName($html, $offset)
+	private function endsTagName($html, $offset, $restored = false)
 	{
-		$next = (string) substr($html, $offset, 1);
+		$read = $this->readAt($html, $offset, $restored);
 
-		return $next !== '' && strpos(" \t\n\f\r/>", $next) !== false;
+		return $read[0] !== '' && strpos(" \t\n\f\r/>", $read[0][0]) !== false;
 	}
 
+
+	/**
+	 * @param string $html
+	 * @param int    $lt       where the start tag begins
+	 * @param string $tag      the name {@see e_parse::rawTextStartTag()} found there in the same reading
+	 * @param bool   $restored whether to read $html as {@see e_parse::restoreEntities()} leaves it, rather than as written
+	 * @param array  $closes   where each reading last found each closing tag, kept by the caller for later calls on the same $html
+	 * @return int the offset just past the closing tag of the script or style element, as a browser reads it, or the end of $html when it has none
+	 */
+	private function blockEnd($html, $lt, $tag, $restored, array &$closes)
+	{
+		$start = $this->tagEnd($html, $lt + 1 + strlen($tag), $restored);
+		$key = ($restored ? '&' : '<') . $tag;
+
+		if (!isset($closes[$key]) || $start < $closes[$key][0] || $start > $closes[$key][1])
+		{
+			$closes[$key] = array($start, $this->rawTextClose($html, $start - 1, $tag, $restored));
+		}
+
+		$close = $closes[$key][1];
+
+		return ($close < strlen($html)) ? $this->markupEnd($html, $close, $restored) : $close;
+	}
 
 	/**
 	 * @param string $html
@@ -3257,14 +3606,15 @@ class e_parse
 	 * @param string $html
 	 * @param int    $offset where the start tag begins
 	 * @param string $tag    the name rawTextStartTag() found there
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
 	 * @return int where the closing tag that ends it begins, or the end of $html when it has none
 	 */
-	private function rawTextClose($html, $offset, $tag)
+	private function rawTextClose($html, $offset, $tag, $restored = false)
 	{
 		$close = $offset;
 		while (($close = stripos($html, '</' . $tag, $close + 1)) !== false)
 		{
-			if ($this->endsTagName($html, $close + 2 + strlen($tag)))
+			if ($this->endsTagName($html, $close + 2 + strlen($tag), $restored))
 			{
 				return $close;
 			}
@@ -8502,7 +8852,7 @@ class e_parse
 			}
 			elseif ($index % 3 === 0)
 			{
-				foreach ($this->splitScriptStyle($part) as $block)
+				foreach ($this->splitScriptStyle($part, !$forAttributeValue) as $block)
 				{
 					list($type, $chunk) = $block;
 					$result .= ($type === 'text') ? $this->restoreEntities($chunk, $forAttributeValue) : $chunk;
