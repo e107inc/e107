@@ -198,7 +198,7 @@ PHP;
 	{
 		$feed = array('core' => array(array('@attributes' => array(
 			'name'    => 'e107 v99.0.0',
-			'url'     => 'https://e107.org/download',
+			'url'     => 'https://e107.org/download?a="b\'c',
 			'date'    => '2026-11-01',
 			'version' => '99.0.0<b>',
 			'infourl' => 'https://e107.org/notes?a=<i>',
@@ -215,6 +215,7 @@ PHP;
 		$this->cron->checkCoreUpdate();
 
 		self::assertCount(1, $sent, 'The core update mail was not sent, so the assertions below prove nothing.');
+		self::assertStringContainsString("href='https://e107.org/download?a=&quot;b&#039;c'", $sent[0], 'The mail did not link the download address, or let it close its attribute.');
 		self::assertStringContainsString('Download v99.0.0&lt;b&gt;', $sent[0], 'The mail wrote the version as markup.');
 		self::assertStringContainsString('https://e107.org/notes?a=&lt;i&gt;', $sent[0], 'The mail wrote the release notes address as markup.');
 	}
