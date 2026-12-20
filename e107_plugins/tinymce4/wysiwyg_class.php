@@ -63,6 +63,7 @@ class wysiwyg
 			'defaults'         => array(
 				'paste_data_images' => false,
 				'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
+				'custom_elements'   => '{"x-bbcode": {"extends": "span", "attributes": ["alt"]}}',
 			),
 			'without'          => array(
 				'noneditable' => array(

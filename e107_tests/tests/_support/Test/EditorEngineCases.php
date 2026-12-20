@@ -68,6 +68,24 @@ trait EditorEngineCases
 
 	/**
 	 * @param \WebDriverTester $I
+	 * @param string $body the item's body as stored
+	 * @param string $extended its extended text as stored
+	 * @return int the id of a news item the signed-in administrator can open and save
+	 */
+	protected function haveNewsItem(\WebDriverTester $I, $body, $extended = '')
+	{
+		return $I->haveNewsItem(array(
+			'news_title'    => 'Editor fixture',
+			'news_sef'      => 'editor-fixture',
+			'news_body'     => $body,
+			'news_extended' => $extended,
+			'news_author'   => 1,
+			'news_category' => 1,
+		));
+	}
+
+	/**
+	 * @param \WebDriverTester $I
 	 * @param string $engine
 	 * @param string $id the editor area's id
 	 * @return string[] the titles on the editor's menubar, in order

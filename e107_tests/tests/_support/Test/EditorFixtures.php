@@ -14,6 +14,9 @@ namespace Test;
  */
 final class EditorFixtures
 {
+	/** A body of one paragraph, for a case about what is put beside it. */
+	const PARAGRAPH = '[html]<p>Before</p>[/html]';
+
 	/** A font element, so that filtering shows, with the sequences {@see \e_parse::toForm()} decodes only before a page's first editor area. */
 	const PERCENT = '[html]<p><font color=&quot;#ff0000&quot;>rate</font> 100% q=a%20b %3Cb%3E %27</p>[/html]';
 

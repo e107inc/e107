@@ -11,7 +11,7 @@
  * @group plugins
  *
  * {@see wysiwyg::renderConfig()} gives TinyMCE 4 the text tests/_data/editor/tinymce4-config/ holds, which is what it returned before the plugin had an engine preference, its plugins' scripts now addressed with the site's script cache token.
- * It gives HugeRTE the same options, less what only TinyMCE 4 can take, with the toolbar's select boxes under HugeRTE's names, what holds pasted images to TinyMCE 4's default, an Insert menu that lists e107's own item as TinyMCE 4's does and what keeps off a plugin the template did not load, and the settings e107 fixes for it.
+ * It gives HugeRTE the same options, less what only TinyMCE 4 can take, with the toolbar's select boxes under HugeRTE's names, what holds pasted images to TinyMCE 4's default, an Insert menu that lists e107's own item as TinyMCE 4's does, the element e107's BBcode inserts as an element it keeps and what keeps off a plugin the template did not load, and the settings e107 fixes for it.
  */
 class wysiwygEngineTest extends \Test\Unit
 {
@@ -47,6 +47,7 @@ class wysiwygEngineTest extends \Test\Unit
 	private static $defaults = array(
 		'paste_data_images' => 'false',
 		'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
+		'custom_elements'   => '{"x-bbcode": {"extends": "span", "attributes": ["alt"]}}',
 	);
 
 	/** @var array[] TinyMCE 4 plugin => the options rendered for HugeRTE when the template neither loads the plugin nor names a value for them */
@@ -440,6 +441,7 @@ class wysiwygEngineTest extends \Test\Unit
 			'names one class'               => array('<noneditable_class>locked</noneditable_class>', array('noneditable_class' => '"locked"') + $every),
 			'names the other class'         => array('<editable_class>open</editable_class>', array('editable_class' => '"open"') + $every),
 			'names one paste option'        => array('<smart_paste>true</smart_paste>', array('smart_paste' => 'true') + $every),
+			'names its own custom elements' => array('<custom_elements>~my-inline,my-block</custom_elements>', array('custom_elements' => '"~my-inline,my-block"') + $every),
 			'names a menu'                  => array('<menu>{tools: {title: \'Tools\', items: \'code\'}}</menu>', array('menu' => "{tools: {title: 'Tools', items: 'code'}}") + $every),
 			'names the other paste options' => array('<paste_merge_formats>true</paste_merge_formats><paste_remove_styles_if_webkit>true</paste_remove_styles_if_webkit>', array('paste_merge_formats' => 'true', 'paste_remove_styles_if_webkit' => 'true') + $every),
 			'says 1 for each'               => array($each('<%1$s>1</%1$s>'), array_fill_keys(array_keys($every), '1')),
@@ -488,6 +490,14 @@ class wysiwygEngineTest extends \Test\Unit
 
 		$this->assertSame(1, preg_match_all('/insert:\{title:"Insert",items:"([^"]+)"\}/', $theme, $own), 'precondition: the engine\'s theme names its own Insert menu once');
 		$this->assertSame(array('insert' => array('title' => 'Insert', 'items' => $own[1][0].' e107-bbcode')), $menu, 'it names no other menu, so each keeps its default');
+	}
+
+	public function testHugerteIsGivenTheElementAnE107BbcodeInsertWrapsWithItsAttribute()
+	{
+		$this->assertSame(
+			array('x-bbcode' => array('extends' => 'span', 'attributes' => array('alt'))),
+			json_decode($this->hugerteOfATheme('')['options']['custom_elements'], true)
+		);
 	}
 
 	/**

@@ -340,24 +340,6 @@ class EditorPassThroughCest
 	}
 
 	/**
-	 * @param \WebDriverTester $I
-	 * @param string $body the item's body as stored
-	 * @param string $extended its extended text as stored
-	 * @return int the id of a news item the signed-in administrator can open and save
-	 */
-	private function haveNewsItem(\WebDriverTester $I, $body, $extended = '')
-	{
-		return $I->haveNewsItem(array(
-			'news_title'    => 'Editor fixture',
-			'news_sef'      => 'editor-fixture',
-			'news_body'     => $body,
-			'news_extended' => $extended,
-			'news_author'   => 1,
-			'news_category' => 1,
-		));
-	}
-
-	/**
 	 * Open the item's edit form and wait for the editors on its body and on its extended text.
 	 *
 	 * @param \WebDriverTester $I
