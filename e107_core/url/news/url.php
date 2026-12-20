@@ -154,7 +154,7 @@ class core_news_url extends eUrlConfig
 				break;
 				
 				case 'short':
-					$url .= 'cat.'.$params['id'].'.'.$page;
+					$url .= 'cat.'.$categoryId.'.'.$page;
 				break;
 				
 				case 'day':
