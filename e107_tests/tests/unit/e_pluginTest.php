@@ -11,6 +11,8 @@
 
 	class e_pluginTest extends \Codeception\Test\Unit
 	{
+		use \Test\BootedCli;
+		use \Test\CorePrefs;
 
 		/** @var e_plugin */
 		private $ep;
@@ -80,6 +82,77 @@
 			$det = count($detected);
 			$this->assertEquals($num,$det);
 
+		}
+
+		public function testOnlyTheScanSomebodyStartsForgetsAnInstalledPluginWhoseFolderIsGone()
+		{
+			$restore = $this->withCorePrefs(array('plug_installed' => array('missing_path_5550' => '1.0') + (array) e107::getConfig()->get('plug_installed')));
+
+			try
+			{
+				e107::getConfig()->saveWithoutLog(false, true, false);
+
+				$this->openAdminPage('e107_admin/plugin.php', '');
+				self::assertArrayHasKey('missing_path_5550', (array) self::storedPref('SitePrefs', 'plug_installed'));
+
+				$this->openAdminPage('e107_admin/db.php', 'mode=plugin_scan');
+				self::assertArrayNotHasKey('missing_path_5550', (array) self::storedPref('SitePrefs', 'plug_installed'));
+				self::assertArrayHasKey('user', (array) self::storedPref('SitePrefs', 'plug_installed'));
+			}
+			finally
+			{
+				$restore();
+			}
+		}
+
+		public function testAForgottenPluginCountsAsNotInstalledAtOnce()
+		{
+			$restore = $this->withCorePrefs(array('plug_installed' => array('missing_path_5550' => '1.0') + (array) e107::getConfig()->get('plug_installed')));
+
+			try
+			{
+				self::assertTrue(e107::isInstalled('missing_path_5550'));
+				$this->ep->forgetInstallsWithoutAFolder();
+				self::assertFalse(e107::isInstalled('missing_path_5550'));
+			}
+			finally
+			{
+				$restore();
+			}
+		}
+
+		public function testAnInstalledPluginThatCannotBeParsedIsNotForgotten()
+		{
+			$this->getModule('\Helper\Unit')->writeAppFile('e107_plugins/temptest/plugin.php', "\n");
+			$restore = $this->withCorePrefs(array('plug_installed' => array('temptest' => '1.0') + (array) e107::getConfig()->get('plug_installed')));
+
+			try
+			{
+				$this->ep->clearCache()->forgetInstallsWithoutAFolder();
+
+				self::assertNotContains('temptest', $this->ep->getDetected());
+				self::assertTrue(e107::isInstalled('temptest'));
+			}
+			finally
+			{
+				$restore();
+			}
+		}
+
+		public function testNothingIsForgottenWhenNoInstalledPluginIsThere()
+		{
+			$restore = $this->withCorePrefs(array('plug_installed' => array('missing_path_5550' => '1.0', 'missing_path_5619' => '1.0')));
+
+			try
+			{
+				$this->ep->forgetInstallsWithoutAFolder();
+
+				self::assertTrue(e107::isInstalled('missing_path_5550'));
+			}
+			finally
+			{
+				$restore();
+			}
 		}
 
 		public function testBuildAddonPrefList()

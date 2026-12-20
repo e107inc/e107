@@ -2027,7 +2027,7 @@ class system_tools
 			";
 
 
-		$plg = e107::getPlug()->clearCache();
+		$plg = e107::getPlug()->clearCache()->forgetInstallsWithoutAFolder();
 
 		$plg->buildAddonPrefLists();
 
