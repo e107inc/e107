@@ -85,6 +85,19 @@ trait EditorEngineCases
 	}
 
 	/**
+	 * Has the site's theme give the main administrator's editors a template of its own until the test ends; call it before a page loads.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $says what the template's root element holds
+	 * @return void
+	 */
+	protected function haveThemeEditorTemplate(\WebDriverTester $I, $says)
+	{
+		$I->haveSiteTheme('bootstrap5');
+		$I->writeAppFile('e107_themes/bootstrap5/templates/tinymce/mainadmin.xml', '<?xml version="1.0"?><tinymce name="Theme" version="4">'.$says.'</tinymce>');
+	}
+
+	/**
 	 * Open a page under $engine and wait for the editor on it.
 	 *
 	 * @param \WebDriverTester $I

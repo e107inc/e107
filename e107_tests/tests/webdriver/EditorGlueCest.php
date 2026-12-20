@@ -67,6 +67,22 @@ class EditorGlueCest
 	/**
 	 * @dataProvider engines
 	 */
+	public function aToolbarAThemeTemplatePartsWithCommasShowsEachOfItsButtons(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$this->haveThemeEditorTemplate($I, '<plugins>lists link</plugins><toolbar1>undo,redo,bold,italic</toolbar1><external_plugins>e107</external_plugins>');
+		$I->amOnPage(\Helper\NewsForm::CREATE);
+		$I->waitForEditor(\Helper\NewsForm::BODY);
+		$I->assertStringNotContainsString('e107-image', $I->grabEditorOption(\Helper\NewsForm::BODY, 'toolbar1'), 'precondition: the editor took the theme\'s template');
+
+		foreach (array('Undo', 'Redo', 'Bold', 'Italic') as $label)
+		{
+			$I->seeElement($this->inEditor($case['engine'], \Helper\NewsForm::BODY, 'button', $label));
+		}
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
 	public function aBbcodeInsertedFromTheInsertMenuIsStoredAsTyped(\WebDriverTester $I, \Codeception\Example $case)
 	{
 		$id = $this->openNewNewsItem($I, \Test\EditorFixtures::PARAGRAPH);

@@ -77,4 +77,13 @@ HUGERTE
 		'serialisation_only' => false,
 		'reason' => 'HugeRTE marks every element it inserts with data-mce-fragment (lines 13083 to 13090 and 13223 of hugerte.js) and takes the mark off the elements in the document only (line 13274), so the source element its media plugin keeps inside the video placeholder\'s data-mce-html is saved with data-mce-fragment="1", an attribute that does nothing on the page.',
 	),
+	'typed_a_heading_pattern_where_textpattern_is_loaded' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>Start</p>
+<h1>Heading</h1>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'Where a template loads textpattern, stage 3a leaves HugeRTE its own text patterns, whose block patterns fire on the Space after "#" (its default text_patterns, lines 7416 to 7431 of hugerte.js) where TinyMCE 4\'s textpattern plugin fired them on Enter (lines 579 and 580 of plugins/textpattern/plugin.js), so a heading typed and saved before Enter is a heading under HugeRTE and a paragraph starting "# " under TinyMCE 4; after Enter both hold the same heading.',
+	),
 );

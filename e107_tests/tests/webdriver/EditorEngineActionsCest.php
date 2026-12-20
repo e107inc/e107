@@ -89,6 +89,7 @@ class EditorEngineActionsCest
 			array('action' => 'inserted_a_bbcode_that_renders_as_a_block', 'stored' => \Test\EditorFixtures::PARAGRAPH, 'does' => 'insertABlockBbcode', 'took' => '<x-bbcode alt="'.base64_encode(self::BLOCK_BBCODE).'">'),
 			array('action' => 'typed_beside_a_bbcode_that_renders_as_a_block', 'stored' => "[html]<p>Elsewhere.</p>\n<p>Before ".self::blockBbcode().' after.</p>[/html]', 'does' => 'typeAtTheStart', 'took' => '<p>'.self::TYPED.'Elsewhere.'),
 			array('action' => 'typed_beside_a_top_level_bbcode_that_renders_as_a_block', 'stored' => "[html]<p>Elsewhere.</p>\n".self::blockBbcode().'[/html]', 'does' => 'typeAtTheStart', 'took' => '<p>'.self::TYPED.'Elsewhere.'),
+			array('action' => 'typed_a_heading_pattern_where_textpattern_is_loaded', 'stored' => '[html]<p>Start</p>[/html]', 'given' => 'haveATemplateThatLoadsTextpattern', 'does' => 'typeAtTheEnd', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::ENTER, '# Heading'), 'took' => '<p># Heading</p>'),
 		);
 	}
 
@@ -110,6 +111,11 @@ class EditorEngineActionsCest
 	private function haveEveryPasteTakenAsText(\WebDriverTester $I)
 	{
 		$I->havePluginPrefUntilAfter('tinymce4', 'paste_as_text', 1);
+	}
+
+	private function haveATemplateThatLoadsTextpattern(\WebDriverTester $I)
+	{
+		$this->haveThemeEditorTemplate($I, '<plugins>lists link textpattern</plugins><toolbar1>undo redo bold</toolbar1><external_plugins>e107</external_plugins>');
 	}
 
 	private function typeAtTheStart(\WebDriverTester $I, $engine, $id)
