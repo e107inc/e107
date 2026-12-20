@@ -21,6 +21,7 @@
 		private $content      = array();
 		private $contentTypes = array('header', 'footer', 'text', 'title', 'image', 'list');
 		private $mainRenders  = array(); // all renderered with style = 'default' or 'main'.
+		private $mainRenderOutput = '';
 		private $styleCount   = array();
 		private $thm;
 
@@ -336,9 +337,15 @@
 				}
 
 				ob_start();
-				$this->tablestyle($caption, $text, $mode);
+				$isMainRender = $this->tablestyle($caption, $text, $mode);
+				$output = ob_get_clean();
 
-				return ob_get_clean();
+				if($isMainRender)
+				{
+					$this->keepMainRenderOutput((string) $text, $output);
+				}
+
+				return $output;
 
 			}
 
@@ -381,6 +388,7 @@
 		 * @param $caption
 		 * @param $text
 		 * @param $mode
+		 * @return bool whether this render is now the main render
 		 */
 		private function tablestyle($caption, $text, $mode)
 		{
@@ -400,9 +408,11 @@
 
 			$options['caption'] = e107::getParser()->toText($caption);
 
+			$isMainRender = false;
+
 			if($this->eSetStyle === 'default' || $this->eSetStyle === 'main')
 			{
-				$this->mainRenders[] = $options;
+				$isMainRender = $this->recordMainRender($options, $text);
 			}
 
 			if(!empty($this->eSetStyle))
@@ -433,6 +443,46 @@
 			$this->content[$key] = array();
 			$this->uniqueId = null;
 
+			return $isMainRender;
+		}
+
+
+		/**
+		 * A render with a caption whose text holds the returned output of the main render takes its place as the main render.
+		 *
+		 * @param array  $options
+		 * @param string $text
+		 * @return bool whether this render is now the main render
+		 */
+		private function recordMainRender(array $options, $text)
+		{
+			if((string) $options['caption'] !== '' && $this->mainRenderOutput !== '' && strpos($text, $this->mainRenderOutput) !== false)
+			{
+				array_unshift($this->mainRenders, $options);
+				$this->mainRenderOutput = '';
+
+				return true;
+			}
+
+			$this->mainRenders[] = $options;
+
+			return count($this->mainRenders) === 1;
+		}
+
+
+		/**
+		 * Keeps the returned output of the main render, when it shows the box's own text, for {@see e_render::recordMainRender()} to match.
+		 *
+		 * @param string $text
+		 * @param string $output
+		 * @return void
+		 */
+		private function keepMainRenderOutput($text, $output)
+		{
+			if(trim($text) !== '' && strpos($output, $text) !== false)
+			{
+				$this->mainRenderOutput = $output;
+			}
 		}
 
 
