@@ -76,7 +76,7 @@
 
 			if($this->pluginIsInstalled($plugin))
 			{
-				e107::getPlugin()->install_plugin_xml($plugin, 'uninstall', array('delete_tables' => true));
+				e107::getPlugin()->install_plugin_xml($plugin, 'uninstall', array('delete_tables' => true, 'delete_xfields' => true));
 			}
 
 			return e107::getPlugin()->install_plugin_xml($plugin, 'install');
@@ -92,6 +92,23 @@
 		}
 
 		/**
+		 * @param string $plugin plugin folder name
+		 * @return bool whether a user_extended column the plugin added is still there
+		 */
+		private function pluginLeftExtendedFields($plugin)
+		{
+			foreach((array) e107::getDb()->fields('user_extended') as $column)
+			{
+				if(strpos($column, 'user_plugin_'.$plugin.'_') === 0)
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
 		 * Put back every plugin's installed state, then what this test seeded, pass or fail.
 		 */
 		protected function _after()
@@ -104,9 +121,9 @@
 				{
 					e107::getPlugin()->install_plugin_xml($plugin, 'install');
 				}
-				elseif(!$wasInstalled && $isInstalled)
+				elseif(!$wasInstalled && ($isInstalled || $this->pluginLeftExtendedFields($plugin)))
 				{
-					e107::getPlugin()->install_plugin_xml($plugin, 'uninstall', array('delete_tables' => true));
+					e107::getPlugin()->install_plugin_xml($plugin, 'uninstall', array('delete_tables' => true, 'delete_xfields' => true));
 				}
 			}
 
@@ -301,6 +318,73 @@
 		//	var_export($result);
 
 
+		}
+
+		public function testUninstallKeepsAddonExtendedFieldsUnlessAskedToDelete()
+		{
+			$this->havePluginInstalled('_blank');
+			$this->assertSame(array(true, true), $this->extendedFieldStorage('plugin__blank_field1'));
+
+			e107::getPlugin()->install_plugin_xml('_blank', 'uninstall', array('delete_tables' => true));
+			$this->assertSame(array(true, true), $this->extendedFieldStorage('plugin__blank_field1'), "An uninstall that keeps extended fields removed one declared in e_user.php");
+
+			e107::getPlugin()->install_plugin_xml('_blank', 'install');
+			e107::getPlugin()->install_plugin_xml('_blank', 'uninstall', array('delete_tables' => true, 'delete_xfields' => true));
+			$this->assertSame(array(false, false), $this->extendedFieldStorage('plugin__blank_field1'), "An uninstall asked to delete extended fields kept one declared in e_user.php");
+		}
+
+		public function testAKeptAddonExtendedFieldIsOfferedToMembersOnlyWhileItsPluginIsInstalled()
+		{
+			e107::getUserExt();
+			$this->havePluginInstalled('_blank');
+			$this->assertSame(EUF_ADDON, e107::getUserExt()->getFieldType('user_plugin__blank_field3'), "The install request does not know the field it has just added");
+
+			e107::getPlugin()->install_plugin_xml('_blank', 'uninstall', array('delete_tables' => true));
+			$this->assertFalse((new e107_user_extended())->getFieldType('user_plugin__blank_field3'), "A kept field of an uninstalled plugin is still offered to members");
+
+			e107::getPlugin()->install_plugin_xml('_blank', 'install');
+			$this->assertSame(EUF_ADDON, (new e107_user_extended())->getFieldType('user_plugin__blank_field3'));
+		}
+
+		public function testAKeptRequiredAddonExtendedFieldIsNotDemandedOnceItsPluginIsUninstalled()
+		{
+			$this->havePluginInstalled('_blank');
+			$member = $this->memberMissingOnly('plugin__blank_field3');
+			$this->assertTrue(force_userupdate($member), "A required field of an installed plugin is not demanded, so this test proves nothing");
+
+			e107::getPlugin()->install_plugin_xml('_blank', 'uninstall', array('delete_tables' => true));
+			$this->assertFalse(force_userupdate($member), "Members are sent to fill in a field no form offers them");
+		}
+
+		/**
+		 * @param string $missing extended field name, without the user_ column prefix
+		 * @return array a member whose every other required field, extended or not, holds a value
+		 */
+		private function memberMissingOnly($missing)
+		{
+			$member = array('user_email' => 'member@example.com', 'user_realname' => 'Member', 'user_signature' => 'Member', 'user_image' => 'member.png', 'user_timezone' => 'UTC', 'user_class' => '3');
+
+			foreach((array) e107::getDb()->retrieve('user_extended_struct', 'user_extended_struct_name', 'user_extended_struct_required = 1', true) as $row)
+			{
+				if($row['user_extended_struct_name'] !== $missing)
+				{
+					$member['user_'.$row['user_extended_struct_name']] = 'filled';
+				}
+			}
+
+			return $member;
+		}
+
+		/**
+		 * @param string $name extended field name, without the user_ column prefix
+		 * @return bool[] whether the field's definition exists, then whether its user_extended column does
+		 */
+		private function extendedFieldStorage($name)
+		{
+			return array(
+				(bool) e107::getUserExt()->user_extended_field_exist($name),
+				in_array('user_'.$name, (array) e107::getDb()->fields('user_extended'), true),
+			);
 		}
 
 		public function testXmlSiteLinks()
