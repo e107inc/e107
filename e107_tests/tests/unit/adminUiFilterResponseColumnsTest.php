@@ -148,24 +148,10 @@ class adminUiFilterResponseColumnsTest extends \Test\Unit
 
 	public function testAListWithoutASortOrSearchColumnDoesNotRaiseNullOffsetDeprecations()
 	{
-		$deprecations = array();
-		set_error_handler(function ($severity, $message) use (&$deprecations) {
-			if(strpos($message, 'Using null as an array offset') !== false)
-			{
-				$deprecations[] = $message;
-				return true;
-			}
-			return false;
-		}, E_DEPRECATED);
-
-		try
+		$deprecations = self::deprecationsDuring(function ()
 		{
 			$this->listQuery('', 'bool__user_id__1');
-		}
-		finally
-		{
-			restore_error_handler();
-		}
+		});
 
 		$this->assertSame(array(), $deprecations);
 	}
