@@ -471,8 +471,8 @@ class plugin_forum_view_shortcodes extends e_shortcode
 							//	return $baseDir.$file;
 							if(file_exists($baseDir . $file))
 							{
-								$thumb = $tp->thumbUrl($baseDir . $file, $thumbAtt, true);
-								$full = $tp->thumbUrl($baseDir . $file, 'w=0&x=1', true);
+								$thumb = $tp->attributeValue($tp->thumbUrl($baseDir . $file, $thumbAtt, true));
+								$full = $tp->attributeValue($tp->thumbUrl($baseDir . $file, 'w=0&x=1', true));
 
 								//TODO Use jQuery zoom instead.
 

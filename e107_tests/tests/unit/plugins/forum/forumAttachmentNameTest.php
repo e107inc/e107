@@ -106,6 +106,31 @@ class forumAttachmentNameTest extends \Test\Unit
 		}
 	}
 
+	/**
+	 * With SEF media URLs on, {@see e_parse::thumbUrl()} can hand back an image's stored name inside the address as it was.
+	 */
+	public function testTheImageLinkAndThumbnailPrintTheStoredNameAsText()
+	{
+		$stored = "e_THEME' data-probe='forumAttachmentName";
+		file_put_contents($this->dir . $stored, 'not an image');
+		$found = $this->parserState();
+		e107::getParser()->setmodRewriteMedia(true);
+
+		try
+		{
+			$page = $this->renderAttachments(array('img' => array($stored, 'photo.jpg')));
+		}
+		finally
+		{
+			$this->restoreParserState($found);
+			unlink($this->dir . $stored);
+		}
+
+		self::assertStringNotContainsString("data-probe='forumAttachmentName", $page, "a stored name left the image's address:\n" . $page);
+		self::assertSame(2, substr_count($page, "e_THEME&#039; data-probe=&#039;forumAttachmentName'"), "the link and the thumbnail should both still name the file:\n" . $page);
+		self::assertStringNotContainsString('&amp;amp;', $page, "an address was encoded twice:\n" . $page);
+	}
+
 	public function testTheMissingFileNoticePrintsTheStoredNameAsText()
 	{
 		self::assertTrue(ADMIN, 'the notice is printed to administrators only');
