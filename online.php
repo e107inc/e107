@@ -283,7 +283,7 @@
 				if($tmp[2])
 				{
 					$pref['forum_postspage'] = ($pref['forum_postspage'] ? $pref['forum_postspage'] : 10);
-					$t_page = $tmp[2] / $pref['forum_postspage'] + 1;
+					$t_page = (int) $tmp[2] / $pref['forum_postspage'] + 1;
 				}
 				else
 				{

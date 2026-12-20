@@ -108,6 +108,19 @@ class onlinePageTest extends \Test\Unit
 	}
 
 	/**
+	 * A member's stored location is the address their own request named, so a forum topic address whose page is no number still leaves the page to list them.
+	 */
+	public function testAForumTopicLocationWhosePageIsNoNumberStillListsTheMember()
+	{
+		$this->seedMembersOnline(array('/e107_plugins/forum/forum_viewtopic.php?987654321.0.x'));
+
+		$out = $this->renderOnlinePage();
+
+		self::assertStringContainsString(ONLINE_EL13.': "'.CLASSRESTRICTED.'"', $out,
+			"The member at the forum location must still be listed.\n".$out);
+	}
+
+	/**
 	 * Every label on the page used to carry its own trailing space, and the conversion to array language files took them all.
 	 *
 	 * @see https://github.com/e107inc/e107/issues/6331
