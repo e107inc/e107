@@ -55,6 +55,7 @@ class CommentAjaxFlowCest
 		$I->click('#e-comment-reply-'.$parent);
 
 		$I->waitForElementVisible('#e-comment-form-reply textarea[name=comment]', 10);
+		$I->waitForEffectsEnded('#comment-'.$parent, 10);
 		$I->fillField('#e-comment-form-reply textarea[name=comment]', 'csgr reply');
 		$I->click('#e-comment-form-reply .e-comment-submit');
 
