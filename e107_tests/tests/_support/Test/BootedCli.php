@@ -117,6 +117,40 @@ trait BootedCli
 	}
 
 	/**
+	 * Runs each step in one booted CLI child that reports everything, failing if anything besides the answers is printed from the first step on.
+	 *
+	 * @param string[] $steps PHP statements, each leaving its answer in $answer
+	 * @param array $constants name => value, defined before class2.php could, as {@see BootedCli::runInBootedCliDefining()} does
+	 * @return array what each step left in $answer, as JSON carries it
+	 */
+	protected function answersFromQuietBootedCli(array $steps, array $constants = array())
+	{
+		$mark = '@@e107help-answer@@';
+		$php = "echo '".$mark."'; ";
+
+		foreach($steps as $step)
+		{
+			$php .= "error_reporting(E_ALL); \$answer = null; ".$step." echo json_encode(\$answer).'".$mark."'; ";
+		}
+
+		$printed = $this->outputOfBootedCli($php, '', $constants);
+		$segments = explode($mark, $printed);
+
+		$this->assertCount(count($steps) + 2, $segments, "The steps did not all run:\n".$printed);
+		$this->assertSame('', trim(array_pop($segments)), "Something was printed after the last step:\n".$printed);
+
+		$answers = array();
+		foreach(array_slice($segments, 1) as $step => $segment)
+		{
+			$this->assertNotSame('', $segment, 'Step '.($step + 1).' left an answer JSON cannot carry.');
+			$answers[] = json_decode($segment, true);
+			$this->assertSame(JSON_ERROR_NONE, json_last_error(), 'Step '.($step + 1)." printed more than its answer:\n".$segment);
+		}
+
+		return $answers;
+	}
+
+	/**
 	 * The constants and seed that make a booted child's current user an administrator holding $perms instead of the main admin; pass both, or getperms() and the user model disagree.
 	 *
 	 * @param string $perms user_perms, e.g. '4.3.'
