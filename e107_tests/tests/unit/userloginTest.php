@@ -1,5 +1,6 @@
 <?php
 
+	use e107\Passkey\Passkeys;
 	use Test\SoftwareAuthenticator;
 
 	class userloginTest extends \Test\Unit
@@ -9,6 +10,9 @@
 
 		/** Fixture password; e107 reads any 32-character hash as PASSWORD_E107_MD5. */
 		const FIXTURE_PASS = 'never-used-by-these-tests';
+
+		/** How many statements signing an account in with its password costs where passkeys take no part. */
+		const SIGN_IN_STATEMENTS = 2;
 
 		/** A documentation address, which the passkey sign-ins come from; outside the range {@see \Test\Unit::nextVisitorAddress()} hands to booted children, whose failed sign-ins would count towards its ban. */
 		const PASSKEY_TEST_IP = '203.0.113.77';
@@ -342,8 +346,7 @@
 
 		public function testAfterPasskeySignInsOnTheSameObjectAPasswordSignInChecksThePasswordAgain()
 		{
-			list($id, $authenticator) = $this->haveAMemberWithAPasskey('pkthenpassword');
-			e107::getDb()->createQueryBuilder()->update('user')->set('user_password', md5(self::FIXTURE_PASS))->where('user_id', $id)->execute();
+			list(, $authenticator) = $this->haveAMemberWithAPasskeyAndAPassword('pkthenpassword');
 			list($response, $ticket) = $this->answerOf($authenticator);
 			list($refused, $refusedTicket) = $this->answerOf($authenticator, array('signature' => 'not the signature'));
 			$lg = new userlogin();
@@ -417,6 +420,253 @@
 			$this->assertSame(array(), $calls);
 		}
 
+		public function testTheRightPasswordOfAnAccountThatAlwaysAsksForAPasskeySignsNobodyIn()
+		{
+			$this->haveAMemberWhoAlwaysAsks('pkasks');
+			$this->haveListeners(array('preuserlogin' => 'hear', 'user_validlogin' => 'hear', 'login' => 'hear'));
+			$lg = new userlogin();
+
+			$outcome = $this->outcomeOf(function () use ($lg) { return $lg->login('pkasks', self::FIXTURE_PASS, 1, '', true); });
+
+			$this->assertSame(array(false, array('error' => array(LAN_LOGIN_PASSKEY_REQUIRED)), array()), $outcome);
+			$this->assertSame(array(), $lg->getUserData());
+			$this->assertSame(array(), userloginTestListener::$heard, 'no event of a sign-in, so no session and no cookie');
+			$this->assertSame(array(), self::failedSignInNotes(e107::getIPHandler()->getIP()));
+		}
+
+		public function testEveryOtherSignInThatUserloginMakesStopsTheSameWay()
+		{
+			list($id) = $this->haveAMemberWhoAlwaysAsks('pkways');
+			$xup = 'Facebook_100000000000008';
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_xup', $xup)->where('user_id', $id)->execute();
+			$row = e107::getDb()->createQueryBuilder()->select('user_name', 'user_password', 'user_join')->from('user')->where('user_id', $id)->fetchRow();
+			$token = md5($row['user_name'].$row['user_password'].$row['user_join']);
+			$this->haveListeners(array('preuserlogin' => 'hear', 'user_validlogin' => 'hear', 'login' => 'hear'));
+
+			foreach(array(
+				'provider' => function () use ($xup) { $lg = new userlogin(); return array($lg->loginProvider($xup), $lg->getUserData()); },
+				'signup'   => function () use ($token) { $lg = new userlogin(); return array($lg->login('pkways', $token, 'signup', '', true), $lg->getUserData()); },
+			) as $way => $signIn)
+			{
+				$this->assertSame(array(array(false, array()), array('error' => array(LAN_LOGIN_PASSKEY_REQUIRED)), array()), $this->outcomeOf($signIn), $way);
+			}
+
+			$this->assertSame(array(), userloginTestListener::$heard);
+			$this->assertSame(array(), self::failedSignInNotes(e107::getIPHandler()->getIP()));
+		}
+
+		public function testAPasskeySignsInAnAccountThatAlwaysAsksForOne()
+		{
+			list($id, $authenticator) = $this->haveAMemberWhoAlwaysAsks('pkaskspasskey');
+			list($response, $ticket) = $this->answerOf($authenticator);
+			$lg = new userlogin();
+
+			$this->assertTrue($lg->loginPasskey($response, $ticket, true));
+			$this->assertSame($id, (int) $lg->getUserData()['user_id']);
+		}
+
+		public function testStoppedSignInsAreNotCountedTowardsABan()
+		{
+			$this->havePrefs(array('autoban' => 1, 'failed_login_limit' => 2, 'ban_durations' => array(eIPHandler::BAN_TYPE_LOGINS => 1)));
+			$this->haveAMemberWhoAlwaysAsks('pkasksban');
+
+			for($attempt = 1; $attempt <= 3; $attempt++)
+			{
+				$this->assertFalse((new userlogin())->login('pkasksban', self::FIXTURE_PASS, 0, '', true));
+			}
+
+			$this->assertSame(array(), self::failedSignInNotes(e107::getIPHandler()->getIP()));
+			$this->assertSame(0, $this->loginBans());
+			$this->assertFalse((new userlogin())->login('pkasksban', 'not the password', 0, '', true));
+			$this->assertCount(1, self::failedSignInNotes(e107::getIPHandler()->getIP()), 'a wrong password is noted as before');
+		}
+
+		public function testWithPasskeysSwitchedOffOrAnotherSignInPluginThePasswordSignsIn()
+		{
+			$this->haveAMemberWhoAlwaysAsks('pkasksoff');
+
+			e107::setRegistry('core/e107/passkeys', $this->examplePasskeys(true, false));
+			$this->assertTrue((new userlogin())->login('pkasksoff', self::FIXTURE_PASS, 0, '', true), 'switched off');
+
+			e107::setRegistry('core/e107/passkeys', $this->examplePasskeys(true));
+			$this->assertFalse((new userlogin())->login('pkasksoff', self::FIXTURE_PASS, 0, '', true), 'switched on');
+
+			$this->haveAlternateAuthentication();
+			$this->assertTrue((new userlogin())->login('pkasksoff', self::FIXTURE_PASS, 0, '', true), 'another sign-in plugin');
+		}
+
+		public function testWithPasskeysSwitchedOffOrAnotherSignInPluginTheSignInAsksTheServiceOnlyForTheSwitch()
+		{
+			$this->haveAMemberWhoAlwaysAsks('pkasksquiet');
+			$calls = array();
+			$refusals = array();
+			e107::setRegistry('core/e107/passkeys', new \Test\RecordingPasskeys($this->examplePasskeys(true, false), $calls, $refusals));
+
+			$this->assertTrue((new userlogin())->login('pkasksquiet', self::FIXTURE_PASS, 0, '', true));
+			$this->assertSame(array(array('isSwitchedOn')), $calls);
+
+			$calls = array();
+			e107::setRegistry('core/e107/passkeys', new \Test\RecordingPasskeys($this->examplePasskeys(true), $calls, $refusals));
+			$this->haveAlternateAuthentication();
+
+			$this->assertTrue((new userlogin())->login('pkasksquiet', self::FIXTURE_PASS, 0, '', true));
+			$this->assertSame(array(array('isSwitchedOn')), $calls, 'another sign-in plugin');
+		}
+
+		public function testTheStopCostsOneStatementWithPasskeysSwitchedOnAndNoneWithThemOff()
+		{
+			foreach(array('pkcostfirst', 'pkcostoff', 'pkcoston') as $name)
+			{
+				$this->haveAMemberWithAPasskeyAndAPassword($name);
+			}
+
+			e107::setRegistry('core/e107/passkeys', null);
+			$db = e107::getDb();
+			$cost = function ($name) use ($db)
+			{
+				$before = $db->queryCount();
+				$this->assertTrue((new userlogin())->login($name, self::FIXTURE_PASS, 0, '', true), $name);
+
+				return $db->queryCount() - $before;
+			};
+
+			$this->havePrefs(array('passkeys' => 0));
+			$cost('pkcostfirst');
+			$before = $db->queryCount();
+			e107::getPasskeys()->isSwitchedOn();
+			$this->assertSame($before, $db->queryCount(), 'the service is built and asked for the switch without a statement');
+			$this->assertSame(self::SIGN_IN_STATEMENTS, $cost('pkcostoff'));
+			$this->havePrefs(array('passkeys' => 1));
+
+			$this->assertSame(self::SIGN_IN_STATEMENTS + 1, $cost('pkcoston'));
+		}
+
+		public function testWhilePasskeysCannotBeUsedHereTheStopSaysWhyAndThePasswordStillSignsNobodyIn()
+		{
+			$this->havePrefs(array('siteurl' => 'https://example.org/a&b/'));
+			$this->haveAMemberWhoAlwaysAsks('pkaskselsewhere');
+			e107::coreLan('passkey');
+
+			foreach(array(
+				array($this->examplePasskeys(false), LAN_PASSKEY_UNAVAILABLE),
+				array($this->examplePasskeys(true, true, array(Passkeys::OBSTACLE_OPENSSL)), LAN_PASSKEY_UNAVAILABLE),
+				array($this->examplePasskeys(true, true, array(Passkeys::OBSTACLE_OTHER_ADDRESS)), str_replace('[x]', 'https://example.org/a&amp;b/', LAN_PASSKEY_OTHER_ADDRESS)),
+			) as $case)
+			{
+				list($passkeys, $why) = $case;
+				e107::setRegistry('core/e107/passkeys', $passkeys);
+
+				$this->assertSame(
+					array(false, array('error' => array(LAN_LOGIN_PASSKEY_REQUIRED.' '.$why)), array()),
+					$this->outcomeOf(function () { return (new userlogin())->login('pkaskselsewhere', self::FIXTURE_PASS, 0, '', true); }),
+					$why
+				);
+			}
+		}
+
+		public function testAReadThatFailsStopsEveryAccountAlikeWithoutSayingItAsksAndCountsNothing()
+		{
+			$this->havePrefs(array('autoban' => 1, 'failed_login_limit' => 1, 'ban_durations' => array(eIPHandler::BAN_TYPE_LOGINS => 1)));
+			$this->haveAMemberWhoAlwaysAsks('pkunreadasks');
+			$this->haveAMemberWithAPasskeyAndAPassword('pkunreadplain');
+			$db = $this->construct(\e_db_pdo::class, array(), array('execute' => false, 'getLastErrorNumber' => 2006));
+
+			foreach(array('pkunreadasks', 'pkunreadplain', 'pkunreadasks') as $name)
+			{
+				e107::setRegistry('core/e107/passkeys', $this->examplePasskeys(true, true, array(), $db));
+
+				$this->assertSame(
+					array(false, array('error' => array(LAN_LOGIN_TRY_AGAIN)), array()),
+					$this->outcomeOf(function () use ($name) { return (new userlogin())->login($name, self::FIXTURE_PASS, 0, '', true); }),
+					$name
+				);
+			}
+
+			$this->assertSame(array(), self::failedSignInNotes(e107::getIPHandler()->getIP()));
+			$this->assertSame(0, $this->loginBans());
+		}
+
+		public function testWithoutTheTableOrItsNewColumnThePasswordSignsInAndTheVisitorIsShownNothing()
+		{
+			$this->haveAMemberWhoAlwaysAsks('pkasksupdate');
+			\Test\CoreTable::dropColumns('passkey', array('passkey_required'));
+			$signIn = function () { return (new userlogin())->login('pkasksupdate', self::FIXTURE_PASS, 0, '', true); };
+
+			foreach(array('the column' => function () {}, 'the table' => function () { $this->dropPasskeyTable(); }) as $missing => $drop)
+			{
+				$drop();
+				e107::setRegistry('core/e107/passkeys', $this->examplePasskeys(true));
+
+				$this->assertSame(array(true, array(), array()), $this->outcomeOf($signIn), 'without '.$missing);
+			}
+		}
+
+		public function testAStoppedSignInQueuesItsNoticeAlone()
+		{
+			list($id) = $this->haveAMemberWhoAlwaysAsks('pkasksbounced');
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_ban', USER_EMAIL_BOUNCED)->where('user_id', $id)->execute();
+			$signIn = function () { return (new userlogin())->login('pkasksbounced', self::FIXTURE_PASS, 0, '', true); };
+
+			$stopped = $this->outcomeOf($signIn);
+			e107::setRegistry('core/e107/passkeys', $this->examplePasskeys(true, false));
+			$signedIn = $this->outcomeOf($signIn);
+
+			$this->assertSame(array(false, array('error' => array(LAN_LOGIN_PASSKEY_REQUIRED)), array()), $stopped);
+			$this->assertSame(array(true, array(), array('warning')), array($signedIn[0], $signedIn[1], array_keys($signedIn[2])), 'the warning a signed-in account is shown');
+		}
+
+		public function testAtTheFrontEndAStoppedSignInGoesOnToThePasskeyPageAtTheSiteUrlWithItsNotice()
+		{
+			list($id) = $this->haveAMemberWhoAlwaysAsks('pkasksfront');
+			$row = e107::getDb()->createQueryBuilder()->select('user_name', 'user_password', 'user_join')->from('user')->where('user_id', $id)->fetchRow();
+			$token = md5($row['user_name'].$row['user_password'].$row['user_join']);
+
+			foreach(array(
+				'the password' => "e107::getUser()->login('pkasksfront', ".var_export(self::FIXTURE_PASS, true).", 0, '', false); ",
+				'signup'       => "(new userlogin())->login('pkasksfront', ".var_export($token, true).", 'signup'); ",
+			) as $way => $signIn)
+			{
+				list($sentTo, $now, $next, $signedInAs, $siteUrl) = $this->atTheFrontEnd($signIn, 'example.org');
+
+				$this->assertStringStartsNotWith('https://example.org/', $siteUrl, 'SITEURL is not the Site URL preference in this child');
+				$this->assertSame('https://example.org/index.php?passkey', $sentTo, $way);
+				$this->assertSame(array(array(), array('error' => array(LAN_LOGIN_PASSKEY_REQUIRED)), 0), array($now, $next, $signedInAs), $way);
+			}
+		}
+
+		public function testAStoppedSocialSignInLandsWhereTheProviderSendsItWithTheNoticeOnceAndNothingCounted()
+		{
+			list($id) = $this->haveAMemberWhoAlwaysAsks('pkaskssocial');
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_xup', 'Facebook_pkaskssocial')->where('user_id', $id)->execute();
+			$failures = count(self::failedSignInNotes());
+			$seed = "e107::getConfig()->set('social_login_active', 1); ";
+			$seed .= "class userloginTestProvider { public function isConnected() { return false; } public function authenticate() {} public function getUserProfile() { \$profile = new \\Hybridauth\\User\\Profile(); \$profile->identifier = 'pkaskssocial'; \$profile->displayName = 'pkaskssocial'; return \$profile; } } ";
+			$signIn = "(new e_user_provider('Facebook', array('callback' => SITEURL, 'providers' => array('Facebook' => array('enabled' => true, 'adapter' => 'userloginTestProvider')))))->login('https://example.org/landing'); ";
+
+			list($sentTo, , $next, $signedInAs) = $this->atTheFrontEnd($signIn, 'example.org', $seed);
+
+			$this->assertSame(array('https://example.org/landing', array('error' => array(LAN_LOGIN_PASSKEY_REQUIRED)), 0), array($sentTo, $next, $signedInAs));
+			$this->assertCount($failures, self::failedSignInNotes());
+		}
+
+		public function testAtTheFrontEndAStoppedSignInStaysWhereItWasWhenNoPasskeyCanBeAskedForHere()
+		{
+			$this->haveAMemberWhoAlwaysAsks('pkasksstay');
+			$signIn = "e107::getUser()->login('pkasksstay', ".var_export(self::FIXTURE_PASS, true).", 0, '', false); ";
+			$unreadable = "class userloginTestUnreadable extends e_db_pdo { public function execute(\$sql, \$params = array()) { return false; } } e107::setRegistry('core/e107/singleton/dbpasskey', new userloginTestUnreadable()); ";
+			e107::coreLan('passkey');
+
+			foreach(array(
+				'at another address' => array('other.example', '', LAN_LOGIN_PASSKEY_REQUIRED.' '.str_replace('[x]', 'https://example.org/', LAN_PASSKEY_OTHER_ADDRESS)),
+				'unreadable'         => array('example.org', $unreadable, LAN_LOGIN_TRY_AGAIN),
+			) as $case => $expected)
+			{
+				list($host, $seed, $notice) = $expected;
+
+				$this->assertSame(array('', array('error' => array($notice)), array(), 0), array_slice($this->atTheFrontEnd($signIn, $host, $seed), 0, 4), $case);
+			}
+		}
+
 		/**
 		 * @param string $name its login name too
 		 * @return array the account's id and the authenticator holding its passkey
@@ -441,6 +691,62 @@
 			$this->enrol(e107::getPasskeys(), $id, $authenticator, 'Phone');
 
 			return array($id, $authenticator);
+		}
+
+		/**
+		 * @param string $name its login name too
+		 * @return array the account's id and the authenticator holding its one passkey, made for the site's address; its password is {@see userloginTest::FIXTURE_PASS}
+		 */
+		private function haveAMemberWhoAlwaysAsks($name)
+		{
+			$member = $this->haveAMemberWithAPasskeyAndAPassword($name);
+			e107::getPasskeys()->requireFor($member[0]);
+
+			return $member;
+		}
+
+		/**
+		 * @param string $name its login name too
+		 * @return array as {@see userloginTest::haveAMemberWithAPasskey()}, with the password {@see userloginTest::FIXTURE_PASS}
+		 */
+		private function haveAMemberWithAPasskeyAndAPassword($name)
+		{
+			$member = $this->haveAMemberWithAPasskey($name);
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_password', md5(self::FIXTURE_PASS))->where('user_id', $member[0])->execute();
+
+			return $member;
+		}
+
+		/**
+		 * Makes Alternate Authentication look installed until the test ends, with core's own passwords as its method.
+		 *
+		 * @return void
+		 */
+		private function haveAlternateAuthentication()
+		{
+			$this->havePrefs(array('auth_method' => 'e107'));
+			e107::getConfig()->setPref('plug_installed/alt_auth', '2.4');
+			$this->restore[] = function () { e107::getConfig()->removePref('plug_installed/alt_auth'); };
+		}
+
+		/**
+		 * Signs in as a request of the front end does, in a booted child that is no command line, with passkeys switched on for https://example.org/ and the visitor a guest.
+		 *
+		 * @param string $signIn PHP that signs in, asking for the redirect
+		 * @param string $host the request's Host
+		 * @param string $seed PHP run before it
+		 * @return array the address the visitor was sent to, '' when none; the messages queued for this page, then for the next; who is signed in; the child's SITEURL
+		 */
+		private function atTheFrontEnd($signIn, $host, $seed = '')
+		{
+			$php = "e107::getConfig()->set('passkeys', 1)->set('siteurl', 'https://example.org/'); \$_SERVER['HTTP_HOST'] = ".var_export($host, true)."; ";
+			$php .= "e107::setRegistry('core/e107/current_user', new e_user()); ".self::printedRedirects().$seed;
+			$php .= 'register_shutdown_function(function () { $messages = e107::getMessage(); echo "\nOUTCOME=", json_encode(array($messages->getAll("default", true), $messages->getAllSession("default", true), (int) e107::getUser()->getId(), SITEURL)), "\n"; }); ';
+
+			list($output) = $this->runInBootedCli($php.$signIn, self::BUFFERED, array());
+			$sentTo = preg_replace('/^REDIRECTED TO /', '', implode("\n", preg_grep('/^REDIRECTED TO /', $output)));
+
+			return array_merge(array($sentTo), self::reportedAfter($output, 'OUTCOME=', 'the child signing in'));
 		}
 
 		/**

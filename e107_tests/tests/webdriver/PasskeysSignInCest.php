@@ -15,8 +15,6 @@ class PasskeysSignInCest
 
 	const LOGIN = '/login.php';
 
-	const SIGN_IN = '/index.php?passkey';
-
 	public function _before(\WebDriverTester $I)
 	{
 		$this->haveThePasskeyTables($I, self::PROBE);
@@ -95,7 +93,7 @@ class PasskeysSignInCest
 		$I->probe('act=forget&user='.$member);
 		$sessions = $this->probedCount($I, 'sessions', $member);
 
-		$I->amOnPage(self::SIGN_IN);
+		$I->amOnPage(\Test\PasskeyText::SIGN_IN_PAGE);
 		$I->waitForElement('form#passkey-signin[data-passkey-wait]', 15);
 
 		$I->see(\Test\PasskeyText::REFUSED, '.alert');
@@ -134,7 +132,7 @@ class PasskeysSignInCest
 		$this->signOut($I);
 		$sessions = $this->probedCount($I, 'sessions', 1);
 
-		$I->amOnPage(self::SIGN_IN);
+		$I->amOnPage(\Test\PasskeyText::SIGN_IN_PAGE);
 		$this->waitToLeaveTheSignInPage($I);
 
 		$I->assertSame($sessions + 1, $this->probedCount($I, 'sessions', 1));
@@ -158,7 +156,7 @@ class PasskeysSignInCest
 			.'fetch(arguments[0], {credentials: "same-origin"})'
 			.'.then(function (r) { return r.text().then(function (t) { done([r.status, r.headers.get("cache-control"), t.indexOf("passkey_ticket") > -1]); }); },'
 			.' function (e) { done([0, String(e), false]); });',
-			array(self::SIGN_IN)
+			array(\Test\PasskeyText::SIGN_IN_PAGE)
 		);
 
 		$I->assertSame(200, $answer[0]);

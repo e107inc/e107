@@ -139,7 +139,7 @@ class PasskeysEnrolCest
 		$I->waitForText('Passkeys on this site work at', 10);
 		$I->see($twin, 'a[href="'.$twin.'index.php?passkeys"]');
 		$I->see('You can still remove the ones you have.');
-		$I->dontSee('This site cannot use passkeys at the moment.');
+		$I->dontSee(\Test\PasskeyText::UNAVAILABLE);
 		$I->dontSeeElement('#passkey-add');
 		$I->see('Remove', '.passkey-list');
 	}
