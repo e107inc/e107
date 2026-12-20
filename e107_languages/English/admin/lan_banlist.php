@@ -71,6 +71,7 @@ define("BANLAN_IMPORT_REPLACE_KEPT", "CSV import: [x] of the previous imported b
 define("BANLAN_IMPORT_REPLACE_NOTHING", "CSV import: The existing imported bans were kept, because the file added no entries the ban list did not already hold.");
 define("BANLAN_IMPORT_BUSY", "CSV import: Nothing was imported. Another ban-list import is already running, and only one runs at a time. Import again once it has finished.");
 define("BANLAN_IMPORT_LOCK_FAILED", "CSV import: Nothing was imported. The database did not say whether another import is running, so this one stopped rather than run beside it. Try again, and look in the database error log if it keeps happening.");
+define("BANLAN_IMPORT_READ_FAILED", "CSV import: Nothing was imported. The database did not answer when asked what is already on the ban list, so this import stopped rather than guess which entries are already there. Try again, and look in the database error log if it keeps happening.");
 define("BANLAN_IMPORT_ROLLBACK_FAILED", "The [x] entries already written could not be removed and are still on the ban list.");
 define("BANLAN_IMPORT_RESTORE_FAILED", "[x] existing entries that the import wrote over could not be put back as they were, so they now carry the file's values.");
 define("BANLAN_IMPORT_LOG_SUMMARY", "File: [file]<br />[imported] imported, [duplicates] duplicates, [rejected] rejected");
