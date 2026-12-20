@@ -838,6 +838,7 @@ class plugin_ui extends e_admin_ui
 					$spacer = '<br />';
 				}
 			}
+			$eufieldNames = array();
 			if (isset($plug_vars['extendedFields']))
 			{
 				if (isset($plug_vars['extendedFields']['@attributes']))
@@ -845,12 +846,24 @@ class plugin_ui extends e_admin_ui
 					$plug_vars['extendedField'][0]['@attributes'] = $plug_vars['extendedField']['@attributes'];
 					unset($plug_vars['extendedField']['@attributes']);
 				}
-				$spacer = '';
 				foreach ($plug_vars['extendedFields']['field'] as $eu)
 				{
-					$eufields .= $spacer.'plugin_'.$plug_vars['folder'].'_'.$eu['@attributes']['name'];
-					$spacer = '<br />';
+					$eufieldNames[] = $eu['@attributes']['name'];
 				}
+			}
+
+			$userAddon = e107::getAddon($path, 'e_user');
+			$userFields = $userAddon ? e107::callMethod($userAddon, 'settings') : false;
+			if (is_array($userFields))
+			{
+				$eufieldNames = array_merge($eufieldNames, array_keys($userFields));
+			}
+
+			$spacer = '';
+			foreach ($eufieldNames as $eufieldName)
+			{
+				$eufields .= $spacer.'plugin_'.$plug_vars['folder'].'_'.$eufieldName;
+				$spacer = '<br />';
 			}
 
 			if(is_writable(e_PLUGIN.$path))

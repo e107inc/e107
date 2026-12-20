@@ -87,7 +87,7 @@
 				}
 				elseif(!$wasInstalled && $isInstalled)
 				{
-					e107::getPlugin()->uninstall($pluginDir, array('delete_tables' => 1, 'delete_files' => 0));
+					e107::getPlugin()->uninstall($pluginDir, array('delete_tables' => 1, 'delete_xfields' => 1, 'delete_files' => 0));
 				}
 			}
 
@@ -579,6 +579,7 @@
 			{
 				$opts = array(
 					'delete_tables' => 1,
+					'delete_xfields' => 1,
 					'delete_files'   => 0
 				);
 			}

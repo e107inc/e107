@@ -48,21 +48,22 @@ class e107Test extends \Test\Unit
 	 * never the same twice.
 	 *
 	 * @param string $plugin plugin folder name
+	 * @param array $uninstallOptions what {@see e107plugin::uninstall()} is given afterwards
 	 * @return void
 	 */
-	private function havePluginInstalled($plugin)
+	private function havePluginInstalled($plugin, array $uninstallOptions = array())
 	{
 		e107::getPlugin()->install($plugin);
-		$this->installedPlugins[] = $plugin;
+		$this->installedPlugins[$plugin] = $uninstallOptions;
 	}
 
 	protected function _after()
 	{
 		error_reporting(E_ALL);
 
-		foreach($this->installedPlugins as $plugin)
+		foreach($this->installedPlugins as $plugin => $uninstallOptions)
 		{
-			e107::getPlugin()->uninstall($plugin);
+			e107::getPlugin()->uninstall($plugin, $uninstallOptions);
 		}
 
 		$this->installedPlugins = [];
@@ -1360,7 +1361,7 @@ class e107Test extends \Test\Unit
 
 		$obj = $this->e107;
 
-		$this->havePluginInstalled('_blank');
+		$this->havePluginInstalled('_blank', array('delete_xfields' => true));
 		$result = $obj::url('_blank', 'parked', null, ['mode' => 'full']);
 		self::assertSame('https://parked-domain.com/custom', $result);
 

@@ -2089,6 +2089,28 @@ class e107plugin
 		}
 		return 'plugin_'.$folder.'_'.$name;
 	}
+
+	/**
+	 * Removes one of the plugin's extended user fields, with its data, when the uninstall options ask for it, and reports the outcome.
+	 * @param string $name field name
+	 * @param callable $remove removes the field, returning whether it went
+	 * @return bool|null whether the field was removed, or null when it was left in place
+	 */
+	private function uninstallExtendedField($name, $remove)
+	{
+		$mes = e107::getMessage();
+
+		if(!vartrue($this->unInstallOpts['delete_xfields'], false))
+		{
+			$mes->add(EPL_ADLAN_251 .' '.$name, E_MESSAGE_SUCCESS);
+			return null;
+		}
+
+		$removed = (bool) $remove();
+		$mes->add(EPL_ADLAN_250 .' '.$name.' ... ', $removed ? E_MESSAGE_SUCCESS : E_MESSAGE_ERROR);
+
+		return $removed;
+	}
 	
 	/**
 	 * Normalize type
@@ -3178,10 +3200,9 @@ class e107plugin
 			$this->removeCrons($plug_vars);
 
 		}
-		
 
-		
-		
+		e107::getUserExt()->init();
+
 		$this->rebuildUrlConfig();
 
 		$this->log("Updated 'plug_installed' core pref. ");
@@ -3379,14 +3400,17 @@ class e107plugin
 					break;
 
 				case "uninstall":
-					if($ue->user_extended_remove($name, $name))
+					$removed = $this->uninstallExtendedField($name, function () use ($ue, $name)
 					{
-						e107::getMessage()->addSuccess(EPL_ADLAN_250 .' '.$name.' ... ');
+						return $ue->user_extended_remove($name, $name);
+					});
+
+					if($removed === true)
+					{
 						$this->log("User Ext. field removed. (".$field.")");
 					}
-					else
+					elseif($removed === false)
 					{
-						e107::getMessage()->addError(EPL_ADLAN_250 .' '.$name.' ... ');
 						$this->log("ERROR: User Ext. field couldn't be removed. (".$field.")");
 					}
 					break;
@@ -4400,15 +4424,10 @@ class e107plugin
 
 				case 'uninstall': //If uninstalling, remove all extended fields (active or inactive)
 
-					if (vartrue($this->unInstallOpts['delete_xfields'], FALSE))
+					$this->uninstallExtendedField($name, function () use ($name, $attrib, $source)
 					{
-						$status = ($this->manage_extended_field('remove', $name, $attrib, $source)) ? E_MESSAGE_SUCCESS : E_MESSAGE_ERROR;
-						$mes->add(EPL_ADLAN_250 .' '.$name.' ... ', $status);
-					}
-					else
-					{
-						$mes->add(EPL_ADLAN_251 .' '.$name, E_MESSAGE_SUCCESS);
-					}
+						return $this->manage_extended_field('remove', $name, $attrib, $source);
+					});
 					break;
 
 				case 'test': // phpunit
