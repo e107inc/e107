@@ -643,8 +643,7 @@
 		{
 			self::assertSame('Broken', $this->toExcerptText('Broken <img src=x onerror=alert(1)'));
 
-			self::assertSame('Before alert(1) after', $this->toExcerptText('Before <script>alert(1)</script> after'),
-				'toHTML() splits a script block out only when its opening tag carries an attribute, so an attribute-less one leaves its source standing as prose, as the old cleanup did.');
+			self::assertSame('Before after', $this->toExcerptText('Before <script>alert(1)</script> after'));
 		}
 
 		public function testExcerptTextEncodesAnAmpersandForTheResultsPage()

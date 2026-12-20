@@ -669,6 +669,98 @@ EXPECTED;
 	}
 
 	/**
+	 * Stripping a script must never join the markup on either side of it into a tag, nor move where an attribute value ends.
+	 */
+	public function testToHTMLNeverJoinsMarkupAcrossAScriptItStrips()
+	{
+		$tests = array(
+			'start tag split by a script'               => array(
+				'<scr<script x>y</script>ipt>bad()</script>',
+				'<scr&lt;script x>y</script>ipt>bad()</script>',
+			),
+			'script opened in a quoted value'           => array(
+				'<a href="<script x>">a</a><b </script>b</b><i title=" tabindex=1 autofocus onfocus=bad() ">z</i>',
+				'<a href="&lt;script x>">a</a><b </script>b</b><i title=" tabindex=1 autofocus onfocus=bad() ">z</i>',
+			),
+			'script opened in a value quoted as stored' => array(
+				'<a href=&quot;<script x>&quot;>a</a><b </script>b</b><i title=&quot; tabindex=1 autofocus onfocus=bad() &quot;>z</i>',
+				'<a href="&lt;script x>">a</a><b </script>b</b><i title=" tabindex=1 autofocus onfocus=bad() ">z</i>',
+			),
+			'script opened in a stored value with a >'  => array(
+				'<a title=&quot;a>b<script x>&quot;</script>&quot; onfocus=bad() y=&quot;>',
+				'<a title="a>b&lt;script x>"</script>" onfocus=bad() y=">',
+			),
+			'script opened in noscript text'            => array(
+				'<noscript><script x>a</noscript><b title="</script>" class="c">q</b>',
+				'<noscript>&lt;script x>a</noscript><b title="</script>" class="c">q</b>',
+			),
+			'style reaching past noscript text'         => array(
+				'<noscript><style x>a</noscript><b title="</style>" class="c">q</b>',
+				'<noscript>&lt;style x>a</noscript><b title="</style>" class="c">q</b>',
+			),
+			'style name that never ends'                => array(
+				'x<stylex><script x>bad()</script></style>y',
+				'x<stylex></style>y',
+			),
+			'text < right before a script'              => array(
+				'a<<script x>y</script><script>z</script>img src=x ontoggle=bad()>',
+				'a&lt;img src=x ontoggle=bad()>',
+			),
+		);
+
+		foreach ($tests as $name => $test)
+		{
+			self::assertSame($test[1], $this->tp->toHTML($test[0], false, 'USER_BODY'), $name);
+		}
+
+		$table = $this->tp->toHTML('x [table]<tr><td><a href=&quot;<script x>&quot;>a</a><b </script>b</b><i title=&quot; onfocus=bad() &quot;>z</i></td></tr>[/table]', true, 'USER_BODY');
+
+		self::assertStringContainsString('<td><a href="&lt;script x>">a</a><b </script>b</b><i title=" onfocus=bad() ">z</i></td>', $table, 'script opened in a value inside [table]');
+
+		$html = $this->tp->toHTML('a [html]<p>x</p><style&gt;<script x><details open ontoggle=bad()></script>[/html] b', true, 'USER_BODY');
+
+		self::assertStringContainsString('<p>x</p><style><script x><details', $html, 'style whose start tag ends once restored, inside [html]');
+	}
+
+	/**
+	 * A script or style block a browser reads is still taken out of the text, whatever markup comes before it.
+	 */
+	public function testToHTMLStillTakesOutTheBlocksABrowserReads()
+	{
+		$tests = array(
+			'script after a stored quoted value'        => array('<p class=&quot;a b&quot;>x</p><script type=&quot;text/javascript&quot;>bad()</script>y', 'USER_BODY', '<p class="a b">x</p>y'),
+			'script allowed after a stored value'       => array('<p class=&quot;a b&quot;>x</p><script type=&quot;text/javascript&quot;>bad()</script>y', 'BODY', '<p class="a b">x</p><script type="text/javascript">bad()</script>y'),
+			'script after a value with a >'             => array('<img alt="a>b" src="c"><script x>bad()</script>d', 'USER_BODY', '<img alt="a>b" src="c">d'),
+			'script after a textarea'                   => array('<textarea>a</textarea><script x>bad()</script>b', 'USER_BODY', '<textarea>a</textarea>b'),
+			'script after a comment'                    => array('<!-- c --><script x>bad()</script>b', 'USER_BODY', '<!-- c -->b'),
+			'style after a stored single quote'         => array('<b title=&#039;a&#039;>x</b><style type="text/css">.x{}</style>y', 'USER_BODY', "<b title='a'>x</b><style type=\"text/css\">.x{}</style>y"),
+			'script after a value closed as stored'     => array('<b x="y&quot;><script x><img src=x></script>', 'USER_BODY', '<b x="y">'),
+			'script after a CDATA section'              => array('<![CDATA[x><script x><img src=x></script>]]>', 'USER_BODY', '<![CDATA[x>]]>'),
+			'script after a tag closed as stored'       => array('<b &quot;&gt;<script x>x<i onmouseover=bad()></script>y', 'USER_BODY', '<b ">y'),
+			'style in noscript text'                    => array('<noscript><style type="text/css">p{}</style></noscript>x', 'BODY', '<noscript><style type="text/css">p{}</style></noscript>x'),
+			'script with a > in a quoted value'         => array('<script x="a>b">bad()</script>y', 'USER_BODY', 'y'),
+			'script whose start tag ends once restored' => array('a<script&gt;bad()</script>b', 'USER_BODY', 'ab'),
+			'uppercase script ending once restored'     => array('a<SCRIPT&gt;bad()</SCRIPT>b', 'USER_BODY', 'ab'),
+			'script whose end tag ends once restored'   => array('<script x><img src=x ontoggle=bad()></script&gt;</script>', 'USER_BODY', '</script>'),
+			'script ending once restored, then text'    => array('<script x>a</script&gt;<textarea></script><i title="<script x>"><b></script>', 'USER_BODY', '<textarea></script><i title="&lt;script x>"><b></script>'),
+			'style whose start tag ends once restored'  => array('x<style&gt;<details open ontoggle=bad()>', 'USER_BODY', 'x<style><details open ontoggle=bad()>'),
+			'script whose end tag has a space'          => array('<p>a</p><script x>ok()</script><script y>bad()</script >', 'USER_BODY', '<p>a</p>'),
+			'script with no end tag'                    => array('<script>bad()', 'USER_BODY', ''),
+			'script allowed, end tag with a space'      => array('<script src="x.js"></script ><p>x</p>', 'BODY', '<script src="x.js"></script ><p>x</p>'),
+			'uppercase script'                          => array('x<SCRIPT x>bad()</SCRIPT>y', 'USER_BODY', 'xy'),
+		);
+
+		foreach ($tests as $name => $test)
+		{
+			self::assertSame($test[2], $this->tp->toHTML($test[0], false, $test[1]), $name);
+		}
+
+		$quoted = $this->tp->toHTML('<p>x</p><script>var a = &#039;<a href=&quot;&#039;;</script><script src=&quot;w.js&quot;></script>', false, 'BODY');
+
+		self::assertStringContainsString('<script src="w.js"></script>', $quoted, 'script after a script holding a quote');
+	}
+
+	/**
 	 * The same reorder must leave legible quotes in table cell text decoded for display.
 	 */
 	public function testToHTMLKeepsDecodedQuotesInTableCellText()
@@ -3944,23 +4036,6 @@ Your browser does not support the audio tag.
 		self::assertSame('<p>x</p><!-- a < b -->', $this->tp->cleanHtml('<p>x</p><!-- a < b -->'));
 	}
 
-	public function testCleanHtmlSanitisesAScriptAddressSplitByALineBreak()
-	{
-		$this->tp->setScriptAccess(e_UC_NOBODY);
-
-		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java\nscript:void(0)\"></iframe>"));
-		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml("<a href=\"java\tscript:void(0)\">x</a>"));
-		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml('<a href="java__E_PARSER_CLEAN_HTML_LINE_BREAK__script:void(0)">x</a>'));
-		self::assertSame("<a href=\"https://e107help.test/a\nb\">x</a>", $this->tp->cleanHtml("<a href=\"https://e107help.test/a\nb\">x</a>"));
-	}
-
-	public function testCleanHtmlSanitisesAScriptAddressHoldingAControlCharacter()
-	{
-		$this->tp->setScriptAccess(e_UC_NOBODY);
-
-		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java\x0Cscript:void(0)\"></iframe>"));
-		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml("<a href=\"java\x01script:void(0)\">x</a>"));
-		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java__E_PARSER_CLEAN_HTML_LINE\x01_BREAK__script:void(0)\"></iframe>"));
 	public function testCleanHtmlWritesTheAngleBracketsOfAnAttributeValueAsEntitiesWhateverLibxmlDoes()
 	{
 		$this->tp->setScriptAccess(e_UC_NOBODY);
@@ -3994,6 +4069,25 @@ Your browser does not support the audio tag.
 
 		self::assertStringContainsString('xml:lang="&lt;!--&lt;i&gt;--&gt;"', $cleaned);
 		self::assertSame(1, substr_count($cleaned, 'xml:lang'));
+	}
+
+	public function testCleanHtmlSanitisesAScriptAddressSplitByALineBreak()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+
+		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java\nscript:void(0)\"></iframe>"));
+		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml("<a href=\"java\tscript:void(0)\">x</a>"));
+		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml('<a href="java__E_PARSER_CLEAN_HTML_LINE_BREAK__script:void(0)">x</a>'));
+		self::assertSame("<a href=\"https://e107help.test/a\nb\">x</a>", $this->tp->cleanHtml("<a href=\"https://e107help.test/a\nb\">x</a>"));
+	}
+
+	public function testCleanHtmlSanitisesAScriptAddressHoldingAControlCharacter()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+
+		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java\x0Cscript:void(0)\"></iframe>"));
+		self::assertSame('<a href="#---sanitized---#">x</a>', $this->tp->cleanHtml("<a href=\"java\x01script:void(0)\">x</a>"));
+		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java__E_PARSER_CLEAN_HTML_LINE\x01_BREAK__script:void(0)\"></iframe>"));
 	}
 
 	public function testCleanHtmlLeavesALessThanReferenceTheAuthorTypedAlone()
