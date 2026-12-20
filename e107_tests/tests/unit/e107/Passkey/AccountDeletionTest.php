@@ -75,6 +75,55 @@ class AccountDeletionTest extends \Test\Unit
 		$this->assertOnlyTheStayingMembersPasskeysAreLeft($page);
 	}
 
+	public function testTheExpiredSignupPurgeLeavesNoPasskeys()
+	{
+		$this->plantPasskeys();
+		\e107::getDb()->createQueryBuilder()->update('user')->set('user_ban', 2)->where('user_id', $this->member)->execute();
+		$restore = $this->withCorePrefs(array('del_unv' => 60, 'user_reg_veri' => 1));
+
+		try
+		{
+			\e107::getUserSession()->deleteExpired();
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertNoRowLeft('user', 'user_id', array($this->member), '');
+		$this->assertOnlyTheStayingMembersPasskeysAreLeft('');
+	}
+
+	public function testTheImportsEmptyingStepLeavesNoPasskeys()
+	{
+		require_once(e_PLUGIN.'import/import_user_class.php');
+
+		$this->plantPasskeys();
+		$db = \e107::getDb();
+		$db->execute('CREATE TEMPORARY TABLE `'.MPREFIX.'user` (user_id INT UNSIGNED NOT NULL, user_perms TEXT NOT NULL, user_join INT UNSIGNED NOT NULL)');
+		$db->execute('CREATE TEMPORARY TABLE `'.MPREFIX.'user_extended` (user_extended_id INT UNSIGNED NOT NULL)');
+
+		try
+		{
+			$db->createQueryBuilder()->insert('user')->values(array('user_id' => 1, 'user_perms' => '0', 'user_join' => 1000000000))->execute();
+			$db->createQueryBuilder()->insert('user')->values(array('user_id' => $this->member, 'user_perms' => '', 'user_join' => 1600000000))->execute();
+			$db->createQueryBuilder()->insert('user')->values(array('user_id' => $this->other, 'user_perms' => '0', 'user_join' => 1600000001))->execute();
+
+			$import = new \user_import();
+			$import->userDB = $db;
+			$import->emptyTargetDB();
+
+			self::assertSame(array('1', (string) $this->other), $db->createQueryBuilder()->select('user_id')->from('user')->orderBy('user_id', 'ASC')->fetchColumn(), 'the import kept the main administrators alone');
+		}
+		finally
+		{
+			$db->execute('DROP TEMPORARY TABLE IF EXISTS `'.MPREFIX.'user_extended`');
+			$db->execute('DROP TEMPORARY TABLE IF EXISTS `'.MPREFIX.'user`');
+		}
+
+		$this->assertOnlyTheStayingMembersPasskeysAreLeft('');
+	}
+
 	/**
 	 * Two passkeys of the leaving member's and one of the staying member's.
 	 *

@@ -503,6 +503,28 @@ class Passkeys
 	}
 
 	/**
+	 * After accounts were deleted in bulk: removes every passkey whose account is gone or whose id now belongs to a later account, and announces nothing.
+	 *
+	 * @return int how many were removed
+	 */
+	public function forgetDeletedAccounts()
+	{
+		if(!$this->hasTable())
+		{
+			return 0;
+		}
+
+		$query = $this->db->createQueryBuilder();
+
+		return (int) $query->delete(self::$table)->whereNotExists($query->newSubQuery()
+			->select('user_id')
+			->from('user')
+			->whereColumn('user_id', 'passkey_user_id')
+			->whereColumn('user_join', 'passkey_user_join')
+		)->execute();
+	}
+
+	/**
 	 * @return bool
 	 */
 	private function hasTable()
