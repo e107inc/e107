@@ -3,7 +3,7 @@
 use Codeception\Example;
 
 /**
- * Admin > Schedule Tasks shows its Status box once on each of its pages, the one Save or Cancel redirects to included.
+ * Admin > Schedule Tasks shows its Status box once on each of its pages, the one Save or Cancel redirects to included, counting the tasks active as the page is drawn.
  */
 class CronStatusMessageCest
 {
@@ -54,6 +54,20 @@ class CronStatusMessageCest
 			$I->amOnPage($page);
 			$this->seeTheStatusBoxOnce($I, 'on '.$page);
 		}
+	}
+
+	public function theStatusBoxCountsATaskSwitchedOnFromTheList(AcceptanceTester $I)
+	{
+		$I->wantTo('see the Active Crons count include the task I have just switched on with a batch action');
+
+		$I->amOnPage('/e107_admin/cron.php?mode=main&action=list&searchquery=CronStatusMessageCest');
+		$I->checkOption(array('css' => "input[name='multiselect[".$this->cronId."]']"));
+		$I->selectOption('etrigger_batch', 'bool__cron_active__1');
+		$I->click(array('css' => "button[name='e__execute_batch']"));
+
+		$I->seeInDatabase('e107_cron', array('cron_id' => $this->cronId, 'cron_active' => 1));
+		$I->assertSame(1, preg_match('#'.preg_quote(self::STATUS_LINE, '#')." <span class='badge'>(\\d+)</span>#", $I->grabPageSource(), $badge), 'the Status box after the batch');
+		$I->assertSame($I->grabNumRecords('e107_cron', array('cron_active' => 1)), (int) $badge[1], 'the active tasks the Status box counts');
 	}
 
 	/**
