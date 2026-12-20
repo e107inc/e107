@@ -70,13 +70,8 @@ class EditorGlueCest
 	public function aBbcodeInsertedFromTheInsertMenuIsStoredAsTyped(\WebDriverTester $I, \Codeception\Example $case)
 	{
 		$id = $this->openNewNewsItem($I, \Test\EditorFixtures::PARAGRAPH);
-		$dialog = $this->editorDialog($case['engine']);
 
-		$this->chooseFromEditorMenu($I, $case['engine'], \Helper\NewsForm::BODY, 'Insert', 'e107 BBcode');
-		$I->waitForElementVisible($dialog.'//input', 10);
-		$I->fillField($dialog.'//input', self::TYPED_BBCODE);
-		$I->click($dialog.'//button[normalize-space(.)="Ok"]');
-		$I->waitForElementNotVisible($dialog, 10);
+		$this->insertBbcode($I, $case['engine'], \Helper\NewsForm::BODY, self::TYPED_BBCODE);
 		$I->saveNewsItem();
 
 		$I->assertSame(array(self::TYPED_BBCODE), self::bbcodesIn($I->grabNewsBody($id)));
@@ -154,8 +149,7 @@ class EditorGlueCest
 	 */
 	public function aVideoPickedInTheMediaManagerLandsInTheEditor(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$I->expectOutboundRequest('www.googleapis.com');
-		$I->haveMediaItem(array('media_type' => 'video/mp4', 'media_name' => 'Editor glue', 'media_category' => 'news', 'media_url' => '{e_MEDIA}videos/editor-glue.mp4'));
+		$this->haveVideoInTheMediaManager($I);
 		$this->openNewNewsItem($I, \Test\EditorFixtures::PARAGRAPH);
 		$I->assertSame(0, $I->executeJS(self::SAVES, array(\Helper\NewsForm::BODY, 'video')), 'precondition: the editor holds no video');
 
@@ -295,43 +289,6 @@ class EditorGlueCest
 		{
 			return count(preg_grep('/'.EditorGlueCest::MARKER.'/', $I->grabColumnFromDatabase('e107_forum_post', 'post_entry', array('post_thread' => $thread))));
 		}, 10), 'one post in the thread holds what was typed');
-	}
-
-	/**
-	 * Open an e107 media-manager dialog from the editor's button and switch into its frame once its Save is there.
-	 *
-	 * @param \WebDriverTester $I
-	 * @param string $engine
-	 * @param string $id the editor area's id
-	 * @param string $label the button's tooltip
-	 * @return void
-	 */
-	private function openMediaManager(\WebDriverTester $I, $engine, $id, $label)
-	{
-		$frame = $this->editorDialog($engine).'//iframe';
-
-		$this->pressEditorButton($I, $engine, $id, $label);
-		$I->waitForElementVisible($frame, 10);
-		$I->switchToIFrame($frame);
-		$I->waitForElementVisible('#etrigger-submit', 20);
-	}
-
-	/**
-	 * Pick the first item the media-manager dialog offers and save it into the editor.
-	 *
-	 * @param \WebDriverTester $I
-	 * @param string $engine
-	 * @param string $id the editor area's id
-	 * @param string $label the button's tooltip
-	 * @return void
-	 */
-	private function pickFromMediaManager(\WebDriverTester $I, $engine, $id, $label)
-	{
-		$this->openMediaManager($I, $engine, $id, $label);
-		$I->click('.tab-pane.active .e-media-select');
-		$I->click('#etrigger-submit');
-		$I->switchToIFrame();
-		$I->waitForElementNotVisible($this->editorDialog($engine), 10);
 	}
 
 	/**

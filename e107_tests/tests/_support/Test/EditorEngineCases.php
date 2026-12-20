@@ -265,6 +265,75 @@ trait EditorEngineCases
 	}
 
 	/**
+	 * Open an e107 media-manager dialog from the editor's button and switch into its frame once its Save is there.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $engine
+	 * @param string $id the editor area's id
+	 * @param string $label the button's tooltip
+	 * @return void
+	 */
+	protected function openMediaManager(\WebDriverTester $I, $engine, $id, $label)
+	{
+		$frame = $this->editorDialog($engine).'//iframe';
+
+		$this->pressEditorButton($I, $engine, $id, $label);
+		$I->waitForElementVisible($frame, 10);
+		$I->switchToIFrame($frame);
+		$I->waitForElementVisible('#etrigger-submit', 20);
+	}
+
+	/**
+	 * Insert $bbcode through Insert > e107 BBcode.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $engine
+	 * @param string $id the editor area's id
+	 * @param string $bbcode
+	 * @return void
+	 */
+	protected function insertBbcode(\WebDriverTester $I, $engine, $id, $bbcode)
+	{
+		$dialog = $this->editorDialog($engine);
+
+		$this->chooseFromEditorMenu($I, $engine, $id, 'Insert', 'e107 BBcode');
+		$I->waitForElementVisible($dialog.'//input', 10);
+		$I->fillField($dialog.'//input', $bbcode);
+		$I->click($dialog.'//button[normalize-space(.)="Ok"]');
+		$I->waitForElementNotVisible($dialog, 10);
+	}
+
+	/**
+	 * Has the media manager offer a video, and declares the request its video dialog's page has the server make.
+	 *
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	protected function haveVideoInTheMediaManager(\WebDriverTester $I)
+	{
+		$I->expectOutboundRequest('www.googleapis.com');
+		$I->haveMediaItem(array('media_type' => 'video/mp4', 'media_name' => 'Editor video', 'media_category' => 'news', 'media_url' => '{e_MEDIA}videos/editor-video.mp4'));
+	}
+
+	/**
+	 * Pick the first item the media-manager dialog offers and save it into the editor.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $engine
+	 * @param string $id the editor area's id
+	 * @param string $label the button's tooltip
+	 * @return void
+	 */
+	protected function pickFromMediaManager(\WebDriverTester $I, $engine, $id, $label)
+	{
+		$this->openMediaManager($I, $engine, $id, $label);
+		$I->click('.tab-pane.active .e-media-select');
+		$I->click('#etrigger-submit');
+		$I->switchToIFrame();
+		$I->waitForElementNotVisible($this->editorDialog($engine), 10);
+	}
+
+	/**
 	 * @param string $engine
 	 * @return string XPath to the dialog the editor has open
 	 */

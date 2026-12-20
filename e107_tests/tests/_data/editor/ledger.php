@@ -22,4 +22,59 @@ HUGERTE
 		'serialisation_only' => true,
 		'reason' => 'HugeRTE\'s sanitiser, which stays on, trims the blank the media manager leaves at the end of the class attribute (line 17468 of hugerte.js), so the element keeps the same class.',
 	),
+	'typed_before_a_one_letter_word' => array(
+		'hugerte' => "[html]<p>xA paragraph with\xC2\xA0<strong>red text</strong> in it.</p>[/html]",
+		'serialisation_only' => false,
+		'reason' => 'After a typed character whose next character but one is a blank, HugeRTE\'s input handler turns the blank that ends the text node typed into, before the strong element, into a no-break space (U+00A0, between "with" and "<strong>" here): lines 26584 to 26590 of hugerte.js call normalizeNbsps (lines 11987 to 12001), which leans one character right of the caret (lines 11918 to 11934) and then rewrites the node\'s last character (lines 11974 to 11985).',
+	),
+	'quoted_reply' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<blockquote>
+<p></p>
+<p>A paragraph with <font color="#ff0000" size="4">red text</font> in it.</p>
+<p></p>
+<small><cite title="admin">admin</cite></small></blockquote>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE parses with the browser\'s HTML parser (lines 18457 and 18464 of hugerte.js), which closes a paragraph opened inside a paragraph and makes a stray </p> a paragraph of its own, so two empty paragraphs stand where TinyMCE 4\'s own parser repaired the nesting silently; the nesting comes from the quote bbcode, which wraps the quoted post, itself a paragraph, in a paragraph (line 7 of e107_core/bbcodes/quote.bb). The empty paragraphs have no height of their own; on a forum page the quote is 10 pixels taller under the bundled bootstrap3 theme, whose paragraphs have a margin below only, and as tall as before under bootstrap5.',
+	),
+	'inserted_a_bbcode_that_renders_as_a_block' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p><x-bbcode alt="W2NlbnRlcl14Wy9jZW50ZXJd">x</x-bbcode>Before</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'Insert > e107 BBcode wraps the rendering of the bbcode, here [center]x[/center], in an element HugeRTE knows as a kind of span, and a span holds no div, so HugeRTE takes the div off the rendering as it inserts it (lines 12718 to 12730 of hugerte.js), where TinyMCE 4 keeps it and writes a line break on each side of it. Both keep the bbcode, which is what is stored. The rendering is saved a second time, beside the element, from the first edited save after reopening under HugeRTE and from the second under TinyMCE 4.',
+	),
+	'typed_beside_a_top_level_bbcode_that_renders_as_a_block' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>xElsewhere.</p>
+<div class="bbcode-center bbcode-center-news" style="text-align: center;">x</div>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE drops an inserted bbcode\'s element that stands outside any paragraph and whose rendering is a block, and keeps the rendering once: it takes the div out of the element, which may not hold one, and removes the element left empty (lines 12731 to 12795 of hugerte.js). TinyMCE 4 keeps the element and saves one more copy of the rendering beside it on every edited save. No e107 menu stores this shape, since Insert > e107 BBcode puts the element in a paragraph; it takes hand-written source. A form whose save keeps an untouched text keeps such an element until the text is edited; a form that draws an editor area of its own loses it on any save, with nothing touched. Letting the element hold blocks (custom_elements with the children "@flow") makes the menu\'s own insert save a second copy of the rendering at once.',
+	),
+	'pasted_an_address_over_a_word_as_text' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>https://example.test/ here</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'Where a paste is taken as text (the plugin\'s paste_as_text preference, Edit > Paste as text, or Ctrl+Shift+V), HugeRTE puts an address pasted over a selected word in the word\'s place, because a paste as text leaves out its smart paste (lines 27332 to 27338, 27367 to 27372 and 27495 of hugerte.js); TinyMCE 4 links the word to the address, because its paste as text goes through smart paste as any other (lines 751 to 757 and 1622 to 1626 of plugins/paste/plugin.js). An ordinary paste links the word under both.',
+	),
+	'media_manager_video' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<div class="video-responsive"><video width="320" height="240" controls="controls">
+			  <source src="/e107_media/000000test/videos/editor-video.mp4" type="video/mp4" data-mce-fragment="1">
+		
+			  Your browser does not support the video tag.
+			</video></div>
+<p>Before</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE marks every element it inserts with data-mce-fragment (lines 13083 to 13090 and 13223 of hugerte.js) and takes the mark off the elements in the document only (line 13274), so the source element its media plugin keeps inside the video placeholder\'s data-mce-html is saved with data-mce-fragment="1", an attribute that does nothing on the page.',
+	),
 );
