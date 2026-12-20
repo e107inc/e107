@@ -146,6 +146,30 @@ class adminUiFilterResponseColumnsTest extends \Test\Unit
 		$this->assertStringContainsString("u.user_name LIKE '%needle%'", $list->listQuery());
 	}
 
+	public function testAListWithoutASortOrSearchColumnDoesNotRaiseNullOffsetDeprecations()
+	{
+		$deprecations = array();
+		set_error_handler(function ($severity, $message) use (&$deprecations) {
+			if(strpos($message, 'Using null as an array offset') !== false)
+			{
+				$deprecations[] = $message;
+				return true;
+			}
+			return false;
+		}, E_DEPRECATED);
+
+		try
+		{
+			$this->listQuery('', 'bool__user_id__1');
+		}
+		finally
+		{
+			restore_error_handler();
+		}
+
+		$this->assertSame(array(), $deprecations);
+	}
+
 	public function testTheListDoesNotSortByAColumnDeclaringSearchFalse()
 	{
 		$list = new AdminUiFilterResponseProbeFixture($this->fields, '');
