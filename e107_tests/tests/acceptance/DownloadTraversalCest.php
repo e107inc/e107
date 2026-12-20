@@ -27,6 +27,13 @@ class DownloadTraversalCest
 	private $canaryUrl = '{e_FILE}public/ghsa87hm_canary.txt';
 	private $canaryBody = 'GHSA87HMCANARYBODY';
 
+	/** @var string[] the canaries a stored {e_XXX} address names, each under a root of its own */
+	private $storedCanaries = array(
+		'{e_LOG}'         => 'logs/',
+		'{e_UPLOAD}'      => 'temp/',
+		'{e_MEDIA_IMAGE}' => 'images/',
+	);
+
 	public function _before(AcceptanceTester $I)
 	{
 	}
@@ -38,6 +45,11 @@ class DownloadTraversalCest
 		// collapsed the old sandbox. A leftover copy quietly hides the
 		// vulnerability from anyone testing an unpatched tree.
 		$I->deleteAppFile($this->canaryPath);
+
+		foreach(array_keys($this->storedCanaries) as $placeholder)
+		{
+			$I->deleteAppFile($this->storedCanaryPath($placeholder));
+		}
 	}
 
 	public function refusesToTraverseOutOfTheDownloadsDirectory(AcceptanceTester $I)
@@ -91,7 +103,7 @@ class DownloadTraversalCest
 	{
 		$I->wantTo('keep serving a normal download by numeric id');
 
-		$id = $this->seedDownload($I);
+		$id = $this->seedDownload($I, $this->canaryPath, $this->canaryUrl);
 
 		$I->amOnPage('/e107_plugins/download/request.php?'.$id);
 		$I->seeResponseCodeIs(200);
@@ -102,7 +114,7 @@ class DownloadTraversalCest
 	{
 		$I->wantTo('keep serving a normal download by file name (legacy pretty link)');
 
-		$this->seedDownload($I);
+		$this->seedDownload($I, $this->canaryPath, $this->canaryUrl);
 
 		$I->amOnPage('/e107_plugins/download/request.php?'.basename($this->canaryPath));
 		$I->seeResponseCodeIs(200);
@@ -133,6 +145,53 @@ class DownloadTraversalCest
 		$I->seeResponseCodeIs(200);
 	}
 
+	public function refusesAStoredAddressInTheSystemFolderOutsideTheUploads(AcceptanceTester $I)
+	{
+		$I->wantTo('refuse a download whose stored address names a log file');
+
+		$I->amOnPage('/e107_plugins/download/request.php?'.$this->seedStoredCanary($I, '{e_LOG}'));
+		$I->dontSeeInSource($this->canaryBody);
+	}
+
+	public function stillServesAStoredAddressInTheUploads(AcceptanceTester $I)
+	{
+		$I->wantTo('keep serving a download whose stored address names an upload');
+
+		$I->amOnPage('/e107_plugins/download/request.php?'.$this->seedStoredCanary($I, '{e_UPLOAD}'));
+		$I->seeResponseCodeIs(200);
+		$I->seeInSource($this->canaryBody);
+	}
+
+	public function stillServesAStoredAddressInTheMediaFolder(AcceptanceTester $I)
+	{
+		$I->wantTo('keep serving a download whose stored address names a Media Manager image');
+
+		$I->amOnPage('/e107_plugins/download/request.php?'.$this->seedStoredCanary($I, '{e_MEDIA_IMAGE}'));
+		$I->seeResponseCodeIs(200);
+		$I->seeInSource($this->canaryBody);
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string           $placeholder a key of {@see DownloadTraversalCest::$storedCanaries}
+	 * @return int download id
+	 */
+	private function seedStoredCanary(AcceptanceTester $I, $placeholder)
+	{
+		return $this->seedDownload($I, $this->storedCanaryPath($placeholder), $placeholder.'stored_canary.txt');
+	}
+
+	/**
+	 * @param string $placeholder a key of {@see DownloadTraversalCest::$storedCanaries}
+	 * @return string the canary's path from the application root
+	 */
+	private function storedCanaryPath($placeholder)
+	{
+		$tree = ($placeholder === '{e_MEDIA_IMAGE}') ? 'e107_media/' : 'e107_system/';
+
+		return $tree.\Helper\Acceptance::INSTALL_SITE_PATH.'/'.$this->storedCanaries[$placeholder].'stored_canary.txt';
+	}
+
 	/**
 	 * Create a download row backed by a real file inside a permitted root.
 	 *
@@ -141,15 +200,17 @@ class DownloadTraversalCest
 	 * than merely tolerated.
 	 *
 	 * @param AcceptanceTester $I
+	 * @param string           $path    the file to create, from the application root
+	 * @param string           $address the download_url to store
 	 * @return int download id
 	 */
-	private function seedDownload(AcceptanceTester $I)
+	private function seedDownload(AcceptanceTester $I, $path, $address)
 	{
 		// A fresh install has core tables only; the download plugin is bundled
 		// but not installed, so bring its schema in before seeding a row.
 		$I->havePluginTables('download');
 
-		$I->writeAppFile($this->canaryPath, $this->canaryBody);
+		$I->writeAppFile($path, $this->canaryBody);
 
 		$categoryId = $I->haveInDatabase('e107_download_category', array(
 			'download_category_name'        => 'GHSA87HM',
@@ -163,7 +224,7 @@ class DownloadTraversalCest
 
 		return $I->haveInDatabase('e107_download', array(
 			'download_name'        => 'GHSA87HM canary '.uniqid('', false),
-			'download_url'         => $this->canaryUrl,
+			'download_url'         => $address,
 			'download_sef'         => '',
 			'download_author'      => '',
 			'download_description' => '',
