@@ -23,8 +23,8 @@ class wysiwygEngineTest extends \Test\Unit
 	/** @var callable */
 	private $restoreXmlFilter;
 
-	/** @var array tinymce4 preference => the value {@see wysiwygEngineTest::pin()} found */
-	private $found = array();
+	/** @var callable[] what puts back each tinymce4 preference {@see wysiwygEngineTest::pin()} set, the latest first */
+	private $unpin = array();
 
 	/** @var string[] options HugeRTE is not given */
 	private static $leftOut = array('language', 'language_url', 'theme', 'theme_url', 'skin', 'skin_url');
@@ -89,9 +89,9 @@ class wysiwygEngineTest extends \Test\Unit
 
 	protected function _after()
 	{
-		foreach($this->found as $name => $value)
+		foreach($this->unpin as $restore)
 		{
-			self::putCorePref(e107::getPlugConfig('tinymce4'), $name, $value);
+			$restore();
 		}
 
 		call_user_func($this->restoreCorePrefs);
@@ -607,14 +607,7 @@ class wysiwygEngineTest extends \Test\Unit
 	 */
 	private function pin($name, $value)
 	{
-		$config = e107::getPlugConfig('tinymce4');
-
-		if(!array_key_exists($name, $this->found))
-		{
-			$this->found[$name] = $config->get($name);
-		}
-
-		self::putCorePref($config, $name, $value);
+		array_unshift($this->unpin, $this->withConfigPrefs(e107::getPlugConfig('tinymce4'), array($name => $value)));
 	}
 
 	/**
