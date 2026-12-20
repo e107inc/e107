@@ -14,6 +14,8 @@ use e107\Database\SqlFragment;
  */
 class usersAdminEditFieldsTest extends \Test\Unit
 {
+	use \Test\ScriptClassPages;
+
 	/** @var int[] */
 	private $members = array();
 
@@ -179,6 +181,39 @@ class usersAdminEditFieldsTest extends \Test\Unit
 		$this->save($id, $this->untouchedSubmission($page, 'user_loginname'));
 
 		self::assertSame('^user_usaekeep^', $this->storedHiddenFields($id), 'an untouched save keeps the flag the box showed');
+	}
+
+	public function testTheEditFormStoresExtendedFieldsOnTheAccountItOpened()
+	{
+		$this->hideableField('usaeowner');
+		$admin = $this->member(array('user_admin' => 1, 'user_perms' => 'H'));
+		$this->storeExtended($admin, array('user_usaeowner' => 'usaeadminvalue', 'user_hidden_fields' => '^user_usaeowner^'));
+		$member = $this->member();
+
+		$form = $this->editForm($member);
+		$form['submit_value'] = $admin;
+		$form['ue'] = array('user_usaeowner' => 'usaewritten');
+		$this->save($member, $form, '4');
+
+		self::assertSame('usaeadminvalue', $this->storedExtended($admin, 'user_usaeowner'), 'a delegated administrator who may not edit an administrator wrote that administrator\'s extended field through a member\'s edit form');
+		self::assertSame('^user_usaeowner^', $this->storedHiddenFields($admin));
+		self::assertSame('usaewritten', $this->storedExtended($member, 'user_usaeowner'), 'the member\'s own edit form stores the member\'s field');
+	}
+
+	public function testAnInlineEditLeavesTheMembersExtendedFieldsAsStored()
+	{
+		$this->hideableField('usaeinline');
+		$id = $this->member();
+		$this->storeExtended($id, array('user_usaeinline' => 'usaeinlinekept', 'user_hidden_fields' => '^user_usaeinline^'));
+		e107::getDb()->createQueryBuilder()->delete('user_extended')->where('user_extended_id', 0)->execute();
+
+		$page = $this->openAsScriptClass(e_UC_NOBODY, 'e107_admin/users.php', 'mode=main&action=inline&ajax_used=1&id='.$id,
+			array('name' => 'user_customtitle', 'value' => 'usaeinlinetitle', 'pk' => $id), '', true);
+
+		self::assertSame('usaeinlinetitle', $this->stored($id, 'user_customtitle'), "the inline edit never saved:\n".$page);
+		self::assertSame('usaeinlinekept', $this->storedExtended($id, 'user_usaeinline'));
+		self::assertSame('^user_usaeinline^', $this->storedHiddenFields($id));
+		self::assertSame(0, (int) e107::getDb()->createQueryBuilder()->from('user_extended')->where('user_extended_id', 0)->count(), 'an inline edit stores no extended row for an account that does not exist');
 	}
 
 	public function testTheEditFormPutsAnExtendedFieldOnItsCategorysTab()
@@ -387,7 +422,17 @@ class usersAdminEditFieldsTest extends \Test\Unit
 	 */
 	private function storedHiddenFields($id)
 	{
-		return (string) e107::getDb()->createQueryBuilder()->select('user_hidden_fields')->from('user_extended')->where('user_extended_id', $id)->fetchOne();
+		return $this->storedExtended($id, 'user_hidden_fields');
+	}
+
+	/**
+	 * @param int $id
+	 * @param string $column
+	 * @return string
+	 */
+	private function storedExtended($id, $column)
+	{
+		return (string) e107::getDb()->createQueryBuilder()->select($column)->from('user_extended')->where('user_extended_id', $id)->fetchOne();
 	}
 
 	/**
@@ -396,6 +441,15 @@ class usersAdminEditFieldsTest extends \Test\Unit
 	 */
 	private function storeHiddenFields($id, $flags)
 	{
-		e107::getDb()->createQueryBuilder()->insert('user_extended')->values(array('user_extended_id' => $id, 'user_hidden_fields' => $flags))->execute();
+		$this->storeExtended($id, array('user_hidden_fields' => $flags));
+	}
+
+	/**
+	 * @param int $id
+	 * @param array $columns user_extended columns to store for account $id
+	 */
+	private function storeExtended($id, array $columns)
+	{
+		e107::getDb()->createQueryBuilder()->insert('user_extended')->values(array('user_extended_id' => $id) + $columns)->execute();
 	}
 }

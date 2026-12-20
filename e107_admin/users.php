@@ -859,19 +859,22 @@ class users_admin_ui extends e_admin_ui
 			{
 				$new_data['user_hidden_fields'] = $this->hiddenFieldsAfterForm(varset($old_data['user_hidden_fields'], ''), (array) varset($new_data['hide'], array()));
 			}
+
+			$this->writeExtended($new_data, $id);
 		}
 
-		// Handle the Extended Fields.
-		$this->saveExtended($new_data);
-
-		
-	
-		
 		return $new_data;
 	}
 	
 
+	/** Store the extended field values in $new_data on the account $new_data['submit_value'] names, which must be an id the caller chose, never a posted one. */
 	function saveExtended($new_data)
+	{
+		$this->writeExtended($new_data, varset($new_data['submit_value'], 0));
+	}
+
+	/** Store the extended field values and hidden-field flags in $new_data on the account $id. */
+	private function writeExtended($new_data, $id)
 	{
 		$update = array();
 		$fieldtype = array();
@@ -892,12 +895,12 @@ class users_admin_ui extends e_admin_ui
 			e107::getUserExt()->addFieldTypes($update);
 
 			$extCount = e107::getDb()->createQueryBuilder()->from('user_extended')
-				->where('user_extended_id', (int) $new_data['submit_value'])
+				->where('user_extended_id', (int) $id)
 				->count('user_extended_id');
 
 			if(!$extCount)
 			{
-				$update['data']['user_extended_id'] = intval($new_data['submit_value']);
+				$update['data']['user_extended_id'] = (int) $id;
 				if(self::builderInsertArrayForm(e107::getDb(), 'user_extended', $update))
 				{
 					// e107::getMessage()->addSuccess(LAN_UPDATED.': '.ADLAN_78); // not needed see pull/1816
@@ -916,7 +919,7 @@ class users_admin_ui extends e_admin_ui
 			}
 			else
 			{
-				if(self::builderUpdateArrayForm(e107::getDb(), 'user_extended', $update, 'user_extended_id', (int) $new_data['submit_value'])===false)
+				if(self::builderUpdateArrayForm(e107::getDb(), 'user_extended', $update, 'user_extended_id', (int) $id)===false)
 				{
 					e107::getMessage()->addError(LAN_UPDATED_FAILED.': '.ADLAN_78);
 					$error = e107::getDb()->getLastErrorText();
