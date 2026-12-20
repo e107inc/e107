@@ -15,6 +15,7 @@ use e107\Passkey\Passkeys;
 use e107\Security\Base64Url;
 use e107\Security\Random;
 use e107\User\AccountSession;
+use e107\WebAuthn\RelyingParty;
 use InvalidArgumentException;
 
 /**
@@ -129,6 +130,40 @@ trait PasskeyFixtures
 		$options = $ceremony->getOptions();
 
 		return $authenticator->create($options['rp']['id'], $origin, $options['challenge'], Base64Url::decode($options['user']['id']));
+	}
+
+	/**
+	 * The real service on the passkey handle, with example.org's relying party when $available and none otherwise; it mails nobody.
+	 *
+	 * @param bool $available
+	 * @param bool $switchedOn
+	 * @param string[] $told the obstacles it is told of
+	 * @return Passkeys
+	 */
+	protected function examplePasskeys($available, $switchedOn = true, array $told = array())
+	{
+		return new Passkeys(
+			\e107::getDb('passkey'),
+			\e107::getSealedToken('passkey'),
+			$switchedOn,
+			function () use ($told) { return $told; },
+			$available ? new RelyingParty('example.org', array('https://example.org')) : null,
+			'Example',
+			'time',
+			function () {}
+		);
+	}
+
+	/**
+	 * @return array[] {@see PasskeyFixtures::examplePasskeys()}'s availability and the obstacles it is told of, for each service that cannot use passkeys at the Site URL
+	 */
+	protected static function unavailableAtTheSiteUrl()
+	{
+		return array(
+			array(false, array()),
+			array(true, array(Passkeys::OBSTACLE_OPENSSL)),
+			array(true, array(Passkeys::OBSTACLE_OTHER_ADDRESS, Passkeys::OBSTACLE_OPENSSL)),
+		);
 	}
 
 	/**
