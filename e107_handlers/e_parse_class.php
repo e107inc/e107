@@ -1484,24 +1484,18 @@ class e_parse
 			return $truncated;
 		}
 
-		list($kept) = $this->splitAtLastSpace($cut);
-
-		return $kept . $ending;
+		return $this->cutAtLastSpace($cut) . $ending;
 	}
 
 	/**
 	 * @param string $text
-	 * @return array $text before and from its last space above position 0, or $text and '' when there is none.
+	 * @return string $text up to its last space above position 0, or all of $text when there is none.
 	 */
-	private function splitAtLastSpace($text)
+	private function cutAtLastSpace($text)
 	{
-		$spacepos = $this->ustrrpos($text, ' ');
-		if ($spacepos > 0)
-		{
-			return array($this->usubstr($text, 0, $spacepos), $this->usubstr($text, $spacepos));
-		}
+		$spacepos = strrpos($text, ' ');
 
-		return array($text, '');
+		return $spacepos > 0 ? (string) substr($text, 0, $spacepos) : $text;
 	}
 
 	/**

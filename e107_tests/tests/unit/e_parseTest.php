@@ -2447,6 +2447,27 @@ EXPECTED;
 		}
 	}
 
+	/**
+	 * A cut to a word boundary lands at the last space and keeps every byte before it, with multibyte handling on or off ({@see e_parse::truncate()}).
+	 *
+	 * @dataProvider textCutBackToASpace
+	 */
+	public function testTruncateCutsAtTheLastSpaceInEitherMultibyteMode($text, $expected)
+	{
+		$this->inEachMultibyteMode(function ($multibyte) use ($text, $expected)
+		{
+			self::assertSame($expected, $this->tp->truncate($text, 17, '...', false), $multibyte ? 'multibyte' : 'single-byte');
+		});
+	}
+
+	public function textCutBackToASpace()
+	{
+		return array(
+			'accented letters'         => array('café crème brûlée dessertdujour', 'café crème...'),
+			'bytes that are not UTF-8' => array("caf\xE9 cr\xE8me br\xFBl\xE9e dessertdujour", "caf\xE9 cr\xE8me..."),
+		);
+	}
+
 	public function testTruncateRefusesAFifthArgument()
 	{
 		$this->expectException('InvalidArgumentException');
