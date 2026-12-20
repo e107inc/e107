@@ -167,6 +167,23 @@ final class Rows
 	}
 
 	/**
+	 * @param array $columns the columns this news category is about
+	 * @return array an e107_news_category row, every other column empty or at its default
+	 */
+	public static function newsCategory(array $columns)
+	{
+		return array_merge(array(
+			'category_name'             => '',
+			'category_sef'              => '',
+			'category_meta_description' => '',
+			'category_meta_keywords'    => '',
+			'category_manager'          => 254,
+			'category_icon'             => '',
+			'category_order'            => 0,
+		), $columns);
+	}
+
+	/**
 	 * @param array $columns the columns this menu placement is about
 	 * @return array an e107_menus row, every other column empty or at its default
 	 */

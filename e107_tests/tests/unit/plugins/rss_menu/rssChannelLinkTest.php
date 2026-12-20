@@ -6,15 +6,24 @@
  * Released under the terms and conditions of the
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  *
- * The news feed names the site by its primary address in every format rss.php serves.
+ * What the feeds rss.php serves print: the site named by its primary address in every format, and an Atom category term that keeps the name as typed.
  *
  * @see https://github.com/e107inc/e107/issues/6639
+ * @see https://github.com/e107inc/e107/issues/6459
  */
 class rssChannelLinkTest extends \Test\Unit
 {
+	use \Test\NewsRows;
+
 	const OPEN = '@@SITEURL=';
 
 	const CLOSE = '@@';
+
+	protected function _after()
+	{
+		$this->removeNewsCategories();
+		$this->removeNewsItems();
+	}
 
 	public function testAHostLessSiteUrlGivesEveryFeedSiteurlInstead()
 	{
@@ -40,6 +49,21 @@ class rssChannelLinkTest extends \Test\Unit
 		$feed = $this->feed(4, 'https://example.test/');
 
 		self::assertSame('http://www.w3.org/2005/Atom', $feed['document']->documentElement->namespaceURI);
+	}
+
+	public function testAnAtomCategoryTermCarriesAnApostropheAndAnAmpersandAsTyped()
+	{
+		$title = 'rsschannellinktest';
+		$category = $this->haveNewsCategory(e107::getParser()->toDB("Editor's Q&A"));
+		$this->haveNewsItem($title, array('news_category' => $category, 'news_datestamp' => time() + 3600));
+
+		$feed = $this->feed(4, 'https://example.test/');
+		$xpath = new DOMXPath($feed['document']);
+		$xpath->registerNamespace('atom', 'http://www.w3.org/2005/Atom');
+		$terms = $xpath->query("/atom:feed/atom:entry[atom:title = '".$title."']/atom:category/@term");
+
+		self::assertSame(1, $terms->length, 'the planted item has no category term in the Atom feed');
+		self::assertSame("Editor's Q&A", $terms->item(0)->nodeValue);
 	}
 
 	/**
