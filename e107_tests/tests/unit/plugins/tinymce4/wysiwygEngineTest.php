@@ -11,7 +11,7 @@
  * @group plugins
  *
  * {@see wysiwyg::renderConfig()} gives TinyMCE 4 the text tests/_data/editor/tinymce4-config/ holds, which is what it returned before the plugin had an engine preference, its plugins' scripts now addressed with the site's script cache token.
- * It gives HugeRTE the same options, less what only TinyMCE 4 can take, with the toolbar's select boxes under HugeRTE's names, what holds pasted images to TinyMCE 4's default and keeps off a plugin the template did not load, and the settings e107 fixes for it.
+ * It gives HugeRTE the same options, less what only TinyMCE 4 can take, with the toolbar's select boxes under HugeRTE's names, what holds pasted images to TinyMCE 4's default, an Insert menu that lists e107's own item as TinyMCE 4's does and what keeps off a plugin the template did not load, and the settings e107 fixes for it.
  */
 class wysiwygEngineTest extends \Test\Unit
 {
@@ -44,7 +44,10 @@ class wysiwygEngineTest extends \Test\Unit
 	);
 
 	/** @var array option => how it is rendered for HugeRTE when the template names no value for it */
-	private static $defaults = array('paste_data_images' => 'false');
+	private static $defaults = array(
+		'paste_data_images' => 'false',
+		'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
+	);
 
 	/** @var array[] TinyMCE 4 plugin => the options rendered for HugeRTE when the template neither loads the plugin nor names a value for them */
 	private static $without = array(
@@ -416,7 +419,7 @@ class wysiwygEngineTest extends \Test\Unit
 	{
 		$class = array('noneditable_class' => '"tinymce4-noneditable-plugin-not-loaded"', 'editable_class' => '"tinymce4-noneditable-plugin-not-loaded"');
 		$paste = array('smart_paste' => 'false', 'paste_merge_formats' => 'false', 'paste_remove_styles_if_webkit' => 'false');
-		$every = array('paste_data_images' => 'false', 'text_patterns' => 'false') + $class + $paste;
+		$every = self::$defaults + array('text_patterns' => 'false') + $class + $paste;
 		$patterns = '[{"start": "*", "end": "*", "format": "italic"}]';
 		$each = function ($element) use ($every)
 		{
@@ -429,14 +432,15 @@ class wysiwygEngineTest extends \Test\Unit
 		return array(
 			'loads no plugin'               => array('', $every),
 			'does not load textpattern'     => array('<plugins>lists paste</plugins>', array_diff_key($every, $paste)),
-			'loads textpattern'             => array('<plugins>lists paste textpattern</plugins>', array('paste_data_images' => 'false') + $class),
+			'loads textpattern'             => array('<plugins>lists paste textpattern</plugins>', self::$defaults + $class),
 			'loads noneditable'             => array('<plugins>lists noneditable</plugins>', array_diff_key($every, $class)),
-			'loads all three'               => array('<plugins>noneditable paste textpattern</plugins>', array('paste_data_images' => 'false')),
-			'names paste_data_images'       => array('<plugins>lists paste</plugins><paste_data_images>true</paste_data_images>', array('paste_data_images' => 'true', 'text_patterns' => 'false') + $class),
-			'names text_patterns'           => array('<plugins>lists paste</plugins><text_patterns>'.$patterns.'</text_patterns>', array('paste_data_images' => 'false', 'text_patterns' => $patterns) + $class),
+			'loads all three'               => array('<plugins>noneditable paste textpattern</plugins>', self::$defaults),
+			'names paste_data_images'       => array('<plugins>lists paste</plugins><paste_data_images>true</paste_data_images>', array('paste_data_images' => 'true', 'text_patterns' => 'false') + self::$defaults + $class),
+			'names text_patterns'           => array('<plugins>lists paste</plugins><text_patterns>'.$patterns.'</text_patterns>', array('text_patterns' => $patterns) + self::$defaults + $class),
 			'names one class'               => array('<noneditable_class>locked</noneditable_class>', array('noneditable_class' => '"locked"') + $every),
 			'names the other class'         => array('<editable_class>open</editable_class>', array('editable_class' => '"open"') + $every),
 			'names one paste option'        => array('<smart_paste>true</smart_paste>', array('smart_paste' => 'true') + $every),
+			'names a menu'                  => array('<menu>{tools: {title: \'Tools\', items: \'code\'}}</menu>', array('menu' => "{tools: {title: 'Tools', items: 'code'}}") + $every),
 			'names the other paste options' => array('<paste_merge_formats>true</paste_merge_formats><paste_remove_styles_if_webkit>true</paste_remove_styles_if_webkit>', array('paste_merge_formats' => 'true', 'paste_remove_styles_if_webkit' => 'true') + $every),
 			'says 1 for each'               => array($each('<%1$s>1</%1$s>'), array_fill_keys(array_keys($every), '1')),
 			'says 0 for each'               => array($each('<%1$s>0</%1$s>'), $every),
@@ -451,9 +455,9 @@ class wysiwygEngineTest extends \Test\Unit
 			'leaves each element empty'     => array($each('<%1$s></%1$s>'), $every),
 			'closes each element at once'   => array($each('<%1$s/>'), $every),
 			'gives each an attribute alone' => array($each('<%1$s note="off"/>'), $every),
-			'parts the three by commas'     => array('<plugins>noneditable,paste, textpattern</plugins>', array('paste_data_images' => 'false')),
-			'ends each line with a comma'   => array("<plugins>\n\tnoneditable,\n\tpaste,\n\ttextpattern\n</plugins>", array('paste_data_images' => 'false')),
-			'loads the three as an array'   => array('<plugins>["noneditable", "paste", \'textpattern\']</plugins>', array('paste_data_images' => 'false')),
+			'parts the three by commas'     => array('<plugins>noneditable,paste, textpattern</plugins>', self::$defaults),
+			'ends each line with a comma'   => array("<plugins>\n\tnoneditable,\n\tpaste,\n\ttextpattern\n</plugins>", self::$defaults),
+			'loads the three as an array'   => array('<plugins>["noneditable", "paste", \'textpattern\']</plugins>', self::$defaults),
 			'parts the three by tabs alone' => array("<plugins>noneditable\tpaste\ttextpattern</plugins>", $every),
 		);
 	}
@@ -474,6 +478,16 @@ class wysiwygEngineTest extends \Test\Unit
 		}
 
 		$this->assertSame(self::sorted($given), self::sorted(array_intersect_key($hugerte['options'], $rows)));
+	}
+
+	public function testHugerteIsGivenItsOwnInsertMenuWithE107BbcodeAtItsEnd()
+	{
+		$menu = json_decode($this->hugerteOfATheme('')['options']['menu'], true);
+
+		$theme = file_get_contents(e_PLUGIN.'tinymce4/engines/hugerte/themes/silver/theme.min.js');
+
+		$this->assertSame(1, preg_match_all('/insert:\{title:"Insert",items:"([^"]+)"\}/', $theme, $own), 'precondition: the engine\'s theme names its own Insert menu once');
+		$this->assertSame(array('insert' => array('title' => 'Insert', 'items' => $own[1][0].' e107-bbcode')), $menu, 'it names no other menu, so each keeps its default');
 	}
 
 	/**

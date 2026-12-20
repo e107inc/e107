@@ -44,7 +44,7 @@ class wysiwyg
 	 * `plugins`: the plugins it is not asked to load.
 	 * `external_plugins`: the plugins of e107's own it is not asked to load.
 	 * `toolbar`: toolbar item => what it calls that item.
-	 * `defaults`: option => TinyMCE 4's default, given unless the template names a value.
+	 * `defaults`: option => the value under which it does what TinyMCE 4 does by default, given unless the template names a value.
 	 * `without`: TinyMCE 4 plugin it has made part of itself => the options that keep that part off, given while the template neither loads the plugin nor names a value.
 	 * For `defaults` and `without`, not for `set`, a template names no value by white space alone, by a number equal to zero or by an element that holds no text.
 	 * `set`: option => value, given whatever the template says.
@@ -62,6 +62,7 @@ class wysiwyg
 			),
 			'defaults'         => array(
 				'paste_data_images' => false,
+				'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
 			),
 			'without'          => array(
 				'noneditable' => array(
