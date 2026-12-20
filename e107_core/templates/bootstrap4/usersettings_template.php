@@ -44,6 +44,12 @@ $USERSETTINGS_WRAPPER['edit']['PASSWORD2'] =			"<div class='form-group row mb-3'
 														   </div>
 														";
 
+$USERSETTINGS_WRAPPER['edit']['PASSKEYS'] =			"<div class='form-group row mb-3'>
+															<label class='col-sm-3 col-form-label form-label'>{LAN=LAN_PASSKEY_CAPTION}</label>
+														       	<div class='col-sm-9'>{---}</div>
+														   </div>
+														";
+
 $USERSETTINGS_WRAPPER['edit']['REALNAME'] =			"<div class='form-group row mb-3'>
 															<label for='realname' class='col-sm-3 col-form-label form-label'>{LAN=USER_63}{REQUIRED=realname}</label>
 														       	<div class='col-sm-9'>{---}</div>
@@ -113,7 +119,7 @@ $USERSETTINGS_TEMPLATE['edit'] = "
 
 	{PASSWORD1}
 
-	{PASSWORD2}
+	{PASSWORD2}{PASSKEYS}
 
 
 	<div class='form-group row mb-3'>

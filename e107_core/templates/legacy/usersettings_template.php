@@ -21,6 +21,10 @@ $USERSETTINGS_WRAPPER['edit']['PASSWORD2'] = "<tr>
 											<td style='width:40%' class='forumheader3'>".LAN_USET_25."</td>
 											<td style='width:60%' class='forumheader2'>\n{---}</td></tr>\n";
 
+$USERSETTINGS_WRAPPER['edit']['PASSKEYS'] = "<tr>
+											<td style='width:40%' class='forumheader3'>{LAN=LAN_PASSKEY_CAPTION}</td>
+											<td style='width:60%' class='forumheader2'>\n{---}</td></tr>\n";
+
 $USERSETTINGS_WRAPPER['edit']['PASSWORD_LEN'] = "<br /><span class='smalltext'>  (".LAN_USER_78." {---} ".LAN_USER_79.")</span>";
 
 $USERSETTINGS_WRAPPER['edit']['USERCLASSES'] = "<tr>
@@ -90,7 +94,7 @@ $USERSETTINGS_TEMPLATE['edit'] = "
 
 	{PASSWORD1}
 	{PASSWORD_LEN}
-	{PASSWORD2}
+	{PASSWORD2}{PASSKEYS}
 
 
 	<tr>
