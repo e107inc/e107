@@ -610,8 +610,6 @@ class Acceptance extends E107Base
 			throw new \RuntimeException("No SQL file for plugin \"$plugin\" at $sqlFile");
 		}
 
-		$dbh = $this->getModule('\Helper\SiteDb')->_getDbh();
-
 		$tables = self::parseCreateTableStatements(file_get_contents($sqlFile));
 
 		if (!$tables)
@@ -619,12 +617,30 @@ class Acceptance extends E107Base
 			throw new \RuntimeException("No CREATE TABLE statements found in $sqlFile");
 		}
 
-		$available = $this->availableStorageEngines($dbh);
-		$limits    = $this->serverIndexLimits($dbh);
+		self::createTables($this->getModule('\Helper\SiteDb')->_getDbh(), $tables, $prefix);
+	}
+
+	/**
+	 * Create tables with the engine and character set e107 would give them; existing tables are left alone.
+	 *
+	 * @param \PDO   $dbh
+	 * @param array  $tables from {@see Acceptance::parseCreateTableStatements()}
+	 * @param string $prefix table prefix used by the site under test
+	 * @return string[] the names, without the prefix, of the tables this created
+	 */
+	public static function createTables(\PDO $dbh, array $tables, $prefix = 'e107_')
+	{
+		$available = self::availableStorageEngines($dbh);
+		$limits    = self::serverIndexLimits($dbh);
+		$exists    = $dbh->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+		$created   = array();
 
 		foreach ($tables as $table)
 		{
 			$name = $prefix.$table['name'];
+			$exists->execute(array($name));
+			$existed = (int) $exists->fetchColumn() > 0;
+			$exists->closeCursor();
 			$needsFulltext = (bool) preg_match('/\bFULLTEXT\b/i', $table['body']);
 
 			$engine = self::intendedStorageEngine(
@@ -646,7 +662,14 @@ class Acceptance extends E107Base
 
 			$dbh->exec("CREATE TABLE IF NOT EXISTS `$name` ({$table['body']}) "
 				."ENGINE=$engine DEFAULT CHARSET=$charset");
+
+			if (!$existed)
+			{
+				$created[] = $table['name'];
+			}
 		}
+
+		return $created;
 	}
 
 	/**
@@ -658,7 +681,7 @@ class Acceptance extends E107Base
 	 * @param \PDO $dbh
 	 * @return array{innodbFulltext:bool, innodbBytes:int, otherBytes:int}
 	 */
-	private function serverIndexLimits(\PDO $dbh)
+	private static function serverIndexLimits(\PDO $dbh)
 	{
 		$version = (string) $dbh->query('SELECT VERSION()')->fetchColumn();
 		$number  = preg_match('/^(\d+\.\d+(?:\.\d+)?)/', $version, $m) ? $m[1] : '';
@@ -939,7 +962,7 @@ PHP;
 	 * @param \PDO $dbh
 	 * @return array
 	 */
-	private function availableStorageEngines(\PDO $dbh)
+	private static function availableStorageEngines(\PDO $dbh)
 	{
 		$engines = array();
 
