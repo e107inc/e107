@@ -3406,7 +3406,7 @@ class media_admin_ui extends e_admin_ui
 			}
 				
 			$large = e107::getParser()->thumbUrl($f['path'].$f['fname'], 'w=800', true);
-			$checked = empty($_POST['batch_selected']) ? true : false;
+			$checked = empty($_POST['batch_import_selected']) && empty($_POST['batch_import_delete']);
 
 			$text .= "
 			
@@ -3554,9 +3554,26 @@ class media_admin_ui extends e_admin_ui
 		return in_array($name, array('.', '..'), true) ? '' : $name;
 	}
 
+	/**
+	 * The files ticked in the import list, or an empty array after asking on screen for one to be ticked.
+	 *
+	 * @return array<int|string, mixed> the posted batch_selected, keyed by each row's file hash
+	 */
+	private function tickedImportFiles()
+	{
+		if(!empty($_POST['batch_selected']) && is_array($_POST['batch_selected']))
+		{
+			return $_POST['batch_selected'];
+		}
+
+		e107::getMessage()->addError(IMALAN_126);
+
+		return array();
+	}
+
 	function batchDelete()
 	{
-		foreach($_POST['batch_selected'] as $key=>$file)
+		foreach($this->tickedImportFiles() as $key=>$file)
 		{
 			$file = $this->importFileName($file);
 
@@ -3584,23 +3601,23 @@ class media_admin_ui extends e_admin_ui
 		$mes = e107::getMessage();
 		$sql = e107::getDb();
 		$tp = e107::getParser();
-	
-		
-		if(!count($_POST['batch_selected']))
+
+		$selected = $this->tickedImportFiles();
+
+		if(!$selected)
 		{
-			$mes->addError(IMALAN_126);
 			return;
 		}
-		
+
 
 	
 	//	list($img_import_w,$img_import_h) = explode("x",e107::getPref('img_import_resize'));
 
 		// Disable resize-on-import and watermark for now. 
 		$img_import_w = 2816;
-		$img_import_h = 2112; 
-		
-		foreach($_POST['batch_selected'] as $key=>$file)
+		$img_import_h = 2112;
+
+		foreach($selected as $key=>$file)
 		{
 			$file = $this->importFileName($file);
 
