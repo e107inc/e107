@@ -66,7 +66,7 @@ class EditorPassThroughCest
 	 */
 	public function anUntouchedEditorIsListedAndItsTextIsStoredAsItWas(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$fixture = $this->haveFixture($I, $case['fixture']);
+		$fixture = $this->haveCorpusFixture($I, $case['fixture']);
 		$id = $this->haveNewsItem($I, $fixture['stored'], $fixture['stored']);
 		$this->openEditor($I, $id);
 		$I->seeEditorEngine($case['engine']);
@@ -112,7 +112,7 @@ class EditorPassThroughCest
 	 */
 	public function aTextShownAsSourceIsStoredAsItWasWhenNobodyChangesIt(\WebDriverTester $I)
 	{
-		$fixture = $this->haveFixture($I, 'script');
+		$fixture = $this->haveCorpusFixture($I, 'script');
 		$id = $this->haveNewsItem($I, $fixture['stored'], $fixture['stored']);
 		$I->amEditingNewsItem($id);
 		$body = $this->grabField($I);
@@ -128,7 +128,7 @@ class EditorPassThroughCest
 	 */
 	public function anEditorSavedUntouchedAndThenEditedIsNoLongerListed(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$fixture = $this->haveFixture($I, self::EDITED);
+		$fixture = $this->haveCorpusFixture($I, self::EDITED);
 		$id = $this->haveNewsItem($I, $fixture['stored'], $fixture['stored']);
 		$this->openEditor($I, $id);
 		$I->seeEditorEngine($case['engine']);
@@ -142,7 +142,7 @@ class EditorPassThroughCest
 	 */
 	public function anEditedEditorIsSavedThroughTheConversionAsBefore(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$fixture = $this->haveFixture($I, self::EDITED);
+		$fixture = $this->haveCorpusFixture($I, self::EDITED);
 		$id = $this->haveNewsItem($I, $fixture['stored'], $fixture['stored']);
 		$this->openEditor($I, $id);
 		$I->seeEditorEngine($case['engine']);
@@ -197,7 +197,7 @@ class EditorPassThroughCest
 	 */
 	public function anUntouchedEditorKeepsWhatWasStoredSinceItsFormWasDrawn(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$fixture = $this->haveFixture($I, self::EDITED);
+		$fixture = $this->haveCorpusFixture($I, self::EDITED);
 		$id = $this->haveNewsItem($I, $fixture['stored'], $fixture['stored']);
 		$this->openEditor($I, $id);
 		$I->seeEditorEngine($case['engine']);
@@ -215,7 +215,7 @@ class EditorPassThroughCest
 	 */
 	public function aTextAreaChangedBehindItsEditorIsNoLongerListedAsUntouched(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$fixture = $this->haveFixture($I, \Test\EditorCorpus::REWRITTEN);
+		$fixture = $this->haveCorpusFixture($I, \Test\EditorCorpus::REWRITTEN);
 		$this->openEditor($I, $this->haveNewsItem($I, $fixture['stored'], $fixture['stored']));
 		$I->seeEditorEngine($case['engine']);
 		$this->saveBothEditorsUntouched($I);
@@ -247,7 +247,7 @@ class EditorPassThroughCest
 	 */
 	public function anEditorOnATextAreaWithTheMarkAsksForItsContentOnceMoreWhileItStarts(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$fixture = $this->haveFixture($I, self::EDITED);
+		$fixture = $this->haveCorpusFixture($I, self::EDITED);
 		$this->openEditor($I, $this->haveNewsItem($I, $fixture['stored']));
 		$I->seeEditorEngine($case['engine']);
 		$I->assertTrue($this->grabField($I)['marked'], 'precondition: the save keeps this text');
@@ -281,7 +281,7 @@ class EditorPassThroughCest
 	 */
 	public function aFieldTheEngineWroteWhenThePageUnloadedIsSavedThroughTheConversion(\WebDriverTester $I, \Codeception\Example $case)
 	{
-		$fixture = $this->haveFixture($I, self::UNLOADED);
+		$fixture = $this->haveCorpusFixture($I, self::UNLOADED);
 		$id = $this->haveNewsItem($I, $fixture['stored']);
 		$this->openEditor($I, $id);
 		$I->seeEditorEngine($case['engine']);
@@ -313,30 +313,6 @@ class EditorPassThroughCest
 		}
 
 		return $cases;
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @param string $name
-	 * @return array the fixture, with the preferences it needs set for this test and the hosts its markup asks for declared
-	 */
-	private function haveFixture(\WebDriverTester $I, $name)
-	{
-		$corpus = \Test\EditorCorpus::fixtures();
-		$fixture = $corpus[$name];
-		$needs = isset($fixture['needs']) ? $fixture['needs'] : array();
-
-		foreach (isset($needs['prefs']) ? $needs['prefs'] : array() as $pref => $value)
-		{
-			$I->haveSitePrefUntilAfter($pref, $value);
-		}
-
-		foreach (isset($needs['outbound']) ? $needs['outbound'] : array() as $host)
-		{
-			$I->expectOutboundRequest($host);
-		}
-
-		return $fixture;
 	}
 
 	/**

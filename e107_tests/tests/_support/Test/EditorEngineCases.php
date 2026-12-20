@@ -75,13 +75,121 @@ trait EditorEngineCases
 	/**
 	 * Has the site run $engine from the next page on, until {@see \Helper\ForumFixture::restoreSitePrefs()}.
 	 *
-	 * @param \WebDriverTester $I
+	 * @param \WebDriverTester|\AcceptanceTester $I
 	 * @param string $engine a folder name under the plugin's engines/
 	 * @return void
 	 */
-	protected function haveEngine(\WebDriverTester $I, $engine)
+	protected function haveEngine($I, $engine)
 	{
 		$I->havePluginPrefUntilAfter('tinymce4', 'engine', $engine);
+	}
+
+	/**
+	 * Open a page under $engine and wait for the editor on it.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $engine a folder name under the plugin's engines/
+	 * @param string $address
+	 * @param string $id the editor area's id
+	 * @return void
+	 */
+	protected function openEditorUnder(\WebDriverTester $I, $engine, $address, $id)
+	{
+		$this->haveEngine($I, $engine);
+		$I->amOnPage($address);
+		$I->waitForEditor($id);
+		$I->seeEditorEngine($engine);
+	}
+
+	/**
+	 * @param \WebDriverTester $I
+	 * @param string $name a fixture of tests/_data/editor/corpus.php
+	 * @return array the fixture, with the preferences it needs set until {@see \Helper\ForumFixture::restoreSitePrefs()} and the hosts its markup asks for declared
+	 */
+	protected function haveCorpusFixture(\WebDriverTester $I, $name)
+	{
+		$corpus = EditorCorpus::fixtures();
+		$fixture = $corpus[$name];
+		$needs = isset($fixture['needs']) ? $fixture['needs'] : array();
+
+		foreach (isset($needs['prefs']) ? $needs['prefs'] : array() as $pref => $value)
+		{
+			$I->haveSitePrefUntilAfter($pref, $value);
+		}
+
+		foreach (isset($needs['outbound']) ? $needs['outbound'] : array() as $host)
+		{
+			$I->expectOutboundRequest($host);
+		}
+
+		return $fixture;
+	}
+
+	/**
+	 * See what each engine would save equal, or, where tests/_data/editor/ledger.php keeps an entry under $key, HugeRTE save exactly that entry and TinyMCE 4 something else.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $key a fixture of tests/_data/editor/corpus.php, or the name of an action
+	 * @param string[] $saved what each engine would save, by its folder name
+	 * @return void
+	 */
+	protected function seeTheEnginesSaveAlikeOrAsTheLedgerSays(\WebDriverTester $I, $key, array $saved)
+	{
+		$ledger = EditorCorpus::ledger();
+
+		if (!isset($ledger[$key]))
+		{
+			$I->assertSame($saved['tinymce4'], $saved['hugerte'], 'both engines would save the same for '.$key);
+			return;
+		}
+
+		$I->assertSame($ledger[$key]['hugerte'], $saved['hugerte'], 'HugeRTE would save what the ledger keeps for '.$key);
+		$I->assertNotSame($saved['tinymce4'], $saved['hugerte'], 'and the ledger keeps an entry only where the engines differ');
+		$I->assertSame($ledger[$key]['serialisation_only'], self::markupOf($saved['tinymce4']) === self::markupOf($saved['hugerte']), 'and says whether '.$key.' differs only in how the same markup is written');
+	}
+
+	/**
+	 * @param string $saved what an engine would save
+	 * @return string its elements and text, whatever the order of an element's attributes, the blanks at the ends of their values and the white space between elements
+	 */
+	private static function markupOf($saved)
+	{
+		$document = new \DOMDocument();
+		$reporting = libxml_use_internal_errors(true);
+		$document->loadHTML('<?xml encoding="utf-8"?><body>'.str_replace(array('[html]', '[/html]'), '', $saved).'</body>');
+		libxml_clear_errors();
+		libxml_use_internal_errors($reporting);
+
+		return self::markupOfNode($document->getElementsByTagName('body')->item(0));
+	}
+
+	/**
+	 * @param \DOMNode $node
+	 * @return string
+	 */
+	private static function markupOfNode(\DOMNode $node)
+	{
+		if (!$node instanceof \DOMElement)
+		{
+			return trim($node->nodeValue, " \t\r\n") === '' ? '' : $node->nodeValue;
+		}
+
+		$attributes = array();
+		$inside = '';
+
+		foreach ($node->attributes as $attribute)
+		{
+			$attributes[$attribute->nodeName] = trim($attribute->nodeValue);
+		}
+
+		foreach ($node->childNodes as $child)
+		{
+			$inside .= self::markupOfNode($child);
+		}
+
+		ksort($attributes);
+
+		return '<'.$node->nodeName.' '.json_encode($attributes).'>'.$inside.'</'.$node->nodeName.'>';
 	}
 
 	/**

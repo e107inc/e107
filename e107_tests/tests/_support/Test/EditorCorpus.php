@@ -26,6 +26,14 @@ final class EditorCorpus
 	}
 
 	/**
+	 * @return array[] every entry of tests/_data/editor/ledger.php, by the fixture or the action it is kept for
+	 */
+	public static function ledger()
+	{
+		return require codecept_data_dir('editor/ledger.php');
+	}
+
+	/**
 	 * @param callable|null $accepts given a fixture, whether it is a case; null for every fixture
 	 * @return array[] the name of each fixture as a data set of its own, by that name
 	 */
