@@ -2999,7 +2999,7 @@ class eUrlRule
 			{
 				foreach($this->params as $key=>$value)
 				{
-					if(!preg_match('/'.$value.'/'.$case,$params[$key]))
+					if(!preg_match('/^(?:'.$value.')\z/'.$case.'u',$params[$key]))
 						return false;
 				}
 			}
