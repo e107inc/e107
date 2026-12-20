@@ -63,12 +63,12 @@ class PasskeySettingsRouteTest extends \Test\Unit
 
 	public function testAWrongPasswordCountsAsAFailedSignIn()
 	{
-		$failures = $this->failedSignIns();
+		$failures = count(self::failedSignInNotes());
 
 		$page = $this->open(1, 'POST', array('passkey_action' => 'add', 'passkey_name' => 'Phone', 'passkey_password' => 'not the password'), $this->atTheSite());
 
 		self::assertStringContainsString('REDIRECTED TO '.e_HTTP.'index.php?passkeys', $page);
-		self::assertSame($failures + 1, $this->failedSignIns());
+		self::assertSame($failures + 1, count(self::failedSignInNotes()));
 	}
 
 	public function testAtATwinOfTheSiteUrlTheListLinksToThePageAtTheSiteUrl()
@@ -158,14 +158,14 @@ class PasskeySettingsRouteTest extends \Test\Unit
 
 	public function testTheRightPasswordOpensTheCreationView()
 	{
-		$failures = $this->failedSignIns();
+		$failures = count(self::failedSignInNotes());
 
 		$page = $this->open(1, 'POST', array('passkey_action' => 'add', 'passkey_name' => 'Phone', 'passkey_password' => self::PASSWORD), $this->atTheSite());
 
 		self::assertStringNotContainsString('REDIRECTED TO', $page);
 		self::assertStringContainsString("data-passkey-ceremony='create'", $page);
 		self::assertStringContainsString('js/core/passkey.js', $page);
-		self::assertSame($failures, $this->failedSignIns());
+		self::assertSame($failures, count(self::failedSignInNotes()));
 	}
 
 	/**
@@ -184,14 +184,6 @@ class PasskeySettingsRouteTest extends \Test\Unit
 		}
 
 		return $sites;
-	}
-
-	/**
-	 * @return int
-	 */
-	private function failedSignIns()
-	{
-		return (int) \e107::getDb()->createQueryBuilder()->selectCount()->from('generic')->where('gen_type', 'failed_login')->fetchOne();
 	}
 
 	/**

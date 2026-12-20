@@ -42,10 +42,20 @@ class Refusal extends \Exception
 	/**
 	 * Never give 'duplicate' a message of its own: it would tell a member that someone has that passkey stored.
 	 *
-	 * @return string 'unavailable' (passkeys cannot be used now), 'account' (no such account), 'ticket' (the ticket does not open for this account and session, or was spent), 'name', 'cap' (the account holds the most passkeys it may), 'response' (the browser's answer does not hold), 'duplicate' (that passkey is stored already) or 'storage' (the database or the random number generator failed)
+	 * @return string 'unavailable' (passkeys cannot be used now), 'account' (no such account, or not the one the passkey was made for), 'ticket' (the ticket does not open for this account and session, or was spent), 'name', 'cap' (the account holds the most passkeys it may), 'response' (the browser's answer does not hold), 'duplicate' (that passkey is stored already) or 'storage' (the database, a stored passkey or the random number generator failed)
 	 */
 	public function getReason()
 	{
 		return $this->reason;
+	}
+
+	/**
+	 * Call it to tell a form that only needs to be sent again from every other refusal.
+	 *
+	 * @return bool whether the ticket had expired, was spent already or was issued to another session or account
+	 */
+	public function isTicketFault()
+	{
+		return 'ticket' === $this->reason;
 	}
 }

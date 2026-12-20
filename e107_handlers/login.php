@@ -11,6 +11,8 @@
 */
 
 use e107\Database\QueryBuilder;
+use e107\Passkey\Passkey;
+use e107\Passkey\Refusal;
 use e107\SocialLogin\LinkedAccounts;
 
 if (!defined('e107_INIT')) { exit; }
@@ -35,6 +37,7 @@ define ('LOGIN_BANNED', -10);		// Banned user attempting login
 define ('LOGIN_CHAP_FAIL', -11);	// CHAP login failed
 define ('LOGIN_DB_ERROR', -12);		// Error adding user to main DB
 define ('LOGIN_OTHER_SITE', -13);	// Another website sent the sign-in
+define ('LOGIN_PASSKEY_REFUSED', -14);
 
 /**
  * TODO - use new user model, compact everything in max 2 classes
@@ -62,6 +65,8 @@ class userlogin
 	protected $failureNoteId = 0;	// generic table row this attempt recorded, if any
 	protected $banChecked = false;	// ban already decided for this attempt
 	protected $failureBanTime = 0;	// datestamp of the banlist row this attempt raised, if any
+	/** @var Passkey|null the passkey that answered, while {@see userlogin::loginPasskey()} signs its account in */
+	private $answeringPasskey;
 
 	public function __construct()
 	{
@@ -107,30 +112,28 @@ class userlogin
 		
 		$username = trim($username);
 		$userpass = trim($userpass);
-		$this->failureNoteId = 0;
-		$this->banChecked = false;
-		$this->failureBanTime = 0;
+		$this->beginAttempt();
 
 		if(!empty($_E107['cli']) && ($username == ''))
 		{
 			return FALSE;
 		}
 		
-		$forceLogin = $this->providerLogin ? 'provider' : ($autologin === 'signup');
+		$forceLogin = $this->preVerifiedWay() ?: ($autologin === 'signup');
 
 		if(!$forceLogin && e107::getSession()->sentByAnotherSite())
 		{
 			return $this->invalidLogin($username, LOGIN_OTHER_SITE);
 		}
 
-		if(empty($username) || (empty($userpass) && $forceLogin !== 'provider'))
+		if(empty($username) || (empty($userpass) && $forceLogin !== 'provider' && $forceLogin !== 'passkey'))
 		{	// Required fields blank
 			return $this->invalidLogin($username,LOGIN_BLANK_FIELD);
 		}
 
 //	    $this->e107->admin_log->addEvent(4,__FILE__."|".__FUNCTION__."@".__LINE__,"DBG","User login",'IP: '.$fip,FALSE,LOG_TO_ROLLING);
 //		$this->e107->check_ban("banlist_ip='{$this->userIP}' ",FALSE);			// This will exit if a ban is in force
-		e107::getIPHandler()->checkBan("banlist_ip='{$this->userIP}' ",FALSE);			// This will exit if a ban is in force
+		$this->exitIfBanned();
 		
 		// Check secure image
 		if (!$forceLogin && !empty($pref[$this->secImageType]) && extension_loaded('gd'))
@@ -291,6 +294,11 @@ class userlogin
 
 		// User login definitely accepted here
 
+		if($forceLogin === 'passkey')
+		{
+			e107::getPasskeys()->recordUse($this->answeringPasskey);
+		}
+
 		if($ret = $e_event->trigger("user_validlogin", $user_id))
 		{
 			return false;
@@ -411,6 +419,110 @@ class userlogin
 
 		return $result;
 	}
+
+	/**
+	 * Sign in the account of the stored passkey that answers, through the same account checks, events and landing page as a password sign-in.
+	 *
+	 * Check the form's token before calling it. A ticket that expired or was used already only asks the visitor to try again; every other refusal counts as a failed sign-in.
+	 * A refusal reaches the page through the message stack only; a login form on the same page shows none.
+	 *
+	 * @param string $response untrusted: the browser's answer, as {@see \e107\Passkey\Passkeys::verifySignIn()} takes it
+	 * @param string $ticket untrusted, from the sign-in page
+	 * @param bool $noredirect true to return on success, instead of sending the visitor where a password sign-in lands and exiting
+	 * @return bool
+	 * @throws \InvalidArgumentException when the answer or the ticket is not a string
+	 */
+	public function loginPasskey($response, $ticket, $noredirect = false)
+	{
+		$this->answeringPasskey = null;
+		$this->defineEmptyLoginMessage();
+		$this->beginAttempt();
+		$this->exitIfBanned();
+
+		try
+		{
+			$passkey = e107::getPasskeys()->verifySignIn($ticket, $response);
+		}
+		catch(Refusal $refusal)
+		{
+			if($refusal->isTicketFault())
+			{
+				e107::coreLan('passkey');
+				e107::getMessage()->reset()->addError(LAN_PASSKEY_FORM_EXPIRED);
+
+				return false;
+			}
+
+			return $this->invalidLogin('', LOGIN_PASSKEY_REFUSED, $refusal->getReason());
+		}
+
+		$this->userData = e107::getDb()->createQueryBuilder()->select('*')->from('user')->where('user_id', $passkey->getUserId())->fetchRow();
+
+		if(empty($this->userData))
+		{
+			return $this->invalidLogin('', LOGIN_PASSKEY_REFUSED, 'account');
+		}
+
+		$this->userData['user_perms'] = trim($this->userData['user_perms']);
+		$this->lookEmail = 0;
+		$this->passResult = false;
+		$this->answeringPasskey = $passkey;
+
+		try
+		{
+			return $this->login($this->userData['user_loginname'], '', 0, '', $noredirect);
+		}
+		finally
+		{
+			$this->answeringPasskey = null;
+		}
+	}
+
+
+	/**
+	 * @return void
+	 */
+	private function beginAttempt()
+	{
+		$this->failureNoteId = 0;
+		$this->banChecked = false;
+		$this->failureBanTime = 0;
+	}
+
+
+	/**
+	 * @return string 'provider' or 'passkey' while that way in runs, else ''
+	 */
+	private function preVerifiedWay()
+	{
+		if($this->providerLogin)
+		{
+			return 'provider';
+		}
+
+		return $this->answeringPasskey instanceof Passkey ? 'passkey' : '';
+	}
+
+
+	/**
+	 * Exits with the ban page when this address is banned.
+	 *
+	 * @return void
+	 */
+	private function exitIfBanned()
+	{
+		e107::getIPHandler()->checkBan("banlist_ip='{$this->userIP}' ", false);
+	}
+
+
+	/**
+	 * @return void
+	 */
+	private function defineEmptyLoginMessage()
+	{
+		defined('LOGINMESSAGE') or define('LOGINMESSAGE', '');
+	}
+
 
 	/**
 	 * @return array
@@ -564,6 +676,13 @@ class userlogin
 		$log = e107::getLog();
 		
 		if($forceLogin === 'provider') return true;
+
+		if($forceLogin === 'passkey')
+		{
+			$log->user_audit(USER_AUDIT_LOGIN, array('type' => 'passkey', 'login_name' => $this->userData['user_loginname']), $this->userData['user_id'], $this->userData['user_name']);
+
+			return true;
+		}
 		/*
 		if ($this->lookEmail && vartrue($pref['passwordEncoding']))
 		{
@@ -621,7 +740,7 @@ class userlogin
 	 */
 	public function noteFailedPassword($username)
 	{
-		defined('LOGINMESSAGE') or define('LOGINMESSAGE', '');
+		$this->defineEmptyLoginMessage();
 
 		$this->invalidLogin($username, LOGIN_BAD_PW);
 		e107::getMessage()->reset();
@@ -653,6 +772,7 @@ class userlogin
 			'LOGIN_CHAP_FAIL'=> -11,	// CHAP login failed
 			'LOGIN_DB_ERROR'=> -12,		// Error adding user to main DB
 			'LOGIN_OTHER_SITE'=> -13,	// Another website sent the sign-in
+			'LOGIN_PASSKEY_REFUSED'=> -14,
 		);
 
 		$ret = [];
@@ -758,6 +878,12 @@ class userlogin
 				$this->genNote($username, LAN_LOGIN_25);
 				$this->logNote('LAN_ROLL_LOG_09', $username);
 				break;
+			case LOGIN_PASSKEY_REFUSED :
+				$message = LAN_LOGIN_PASSKEY_REFUSED;
+				$this->genNote($username, str_replace('[x]', $extra_text, LAN_LOGIN_PASSKEY_NOTE));
+				$this->logNote('LAN_ROLL_LOG_PASSKEY_REFUSED', $extra_text);
+				$doCheck = true;
+				break;
 			default :        // Something's gone wrong!
 				$message = LAN_LOGIN_21;        // Just give 'incorrect login' message
 				$this->genNote($username, LAN_LOGIN_26);
@@ -808,7 +934,7 @@ class userlogin
 							'gen_datestamp' => $time,
 							'gen_user_id'   => 0,
 							'gen_ip'        => $this->userIP,
-							'gen_intdata'   => $extra_text,
+							'gen_intdata'   => (int) $extra_text,
 							'gen_chardata'  => LAN_LOGIN_20.": ".e107::getParser()->toDB($username).", ".LAN_LOGIN_17,
 						))->execute();
 						e107::getEvent()->trigger('user_ban_failed_login', array('time'=>$time, 'ip'=>$this->userIP, 'other'=>$extra_text));

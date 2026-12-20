@@ -347,19 +347,39 @@ class PasskeysTest extends \Test\Unit
 
 	public function testTwoRedemptionsOfOneTicketBothLose()
 	{
-		$passkeys = $this->passkeys();
-		$ceremony = $passkeys->beginRegistration($this->member, 'passkeys_member', 'Member', self::KEY, 'Phone');
+		$ceremony = $this->passkeys()->beginRegistration($this->member, 'passkeys_member', 'Member', self::KEY, 'Phone');
 		$claims = \e107::getSealedToken('passkey')->open($ceremony->getTicket());
-
-		\e107::getDb()->createQueryBuilder()->insert('tmp')->values(array('tmp_ip' => 'pk'.$claims['jti'], 'tmp_time' => $claims['exp'], 'tmp_info' => ''))->execute();
+		$passkeys = $this->passkeys(true, array(), false, null, 'Example & Co', new \Test\InterruptedConnection('tmp_ip', function () use ($claims)
+		{
+			\e107::getDb()->createQueryBuilder()->insert('tmp')->values(array('tmp_ip' => 'pk'.$claims['jti'], 'tmp_time' => $claims['exp'], 'tmp_info' => ''))->execute();
+		}));
 
 		$this->assertRefused('ticket', function () use ($passkeys, $ceremony)
 		{
 			$this->finish($passkeys, $ceremony, $this->member, new SoftwareAuthenticator(-7));
 		}, 'the redemption that marked the ticket after another did');
-		self::assertSame(2, (int) \e107::getDb()->createQueryBuilder()->from('tmp')->where('tmp_ip', 'pk'.$claims['jti'])->count());
+		self::assertSame(2, self::markersOf($claims));
 		self::assertSame((string) $claims['exp'], \e107::getDb()->createQueryBuilder()->select('tmp_time')->from('tmp')->where('tmp_ip', 'pk'.$claims['jti'])->fetchOne());
 		self::assertSame(array(), $passkeys->getPasskeysOf($this->member));
+	}
+
+	public function testAReplayedTicketWritesNothing()
+	{
+		$passkeys = $this->passkeys();
+		$ceremony = $passkeys->beginRegistration($this->member, 'passkeys_member', 'Member', self::KEY, 'Phone');
+		$claims = \e107::getSealedToken('passkey')->open($ceremony->getTicket());
+		$answer = $this->answer($ceremony, 'https://example.org', new SoftwareAuthenticator(-7));
+		$passkeys->finishRegistration($ceremony->getTicket(), $answer, $this->member, self::KEY);
+
+		for($replay = 1; $replay <= 3; $replay++)
+		{
+			$this->assertRefused('ticket', function () use ($passkeys, $ceremony, $answer)
+			{
+				$passkeys->finishRegistration($ceremony->getTicket(), $answer, $this->member, self::KEY);
+			}, 'replay '.$replay);
+		}
+
+		self::assertSame(1, self::markersOf($claims));
 	}
 
 	public function testTheCapCountsThePasskeysOfEveryAddress()
@@ -905,6 +925,356 @@ class PasskeysTest extends \Test\Unit
 		}
 	}
 
+	public function testTheSignInOptionsAskForAnyPasskeyOfTheSiteThatVerifiesItsUser()
+	{
+		$ceremony = $this->passkeys()->beginSignIn();
+		$options = $ceremony->getOptions();
+		$claims = \e107::getSealedToken('passkey')->open($ceremony->getTicket());
+
+		self::assertSame(array('rpId', 'challenge', 'timeout', 'allowCredentials', 'userVerification'), array_keys($options));
+		self::assertSame('example.org', $options['rpId']);
+		self::assertSame(32, strlen(Base64Url::decode($options['challenge'])));
+		self::assertSame(300000, $options['timeout']);
+		self::assertSame('[]', json_encode($options['allowCredentials']));
+		self::assertSame('required', $options['userVerification']);
+		self::assertSame(array('signin', $options['challenge'], 600), array($claims['p'], $claims['c'], $claims['exp'] - $claims['iat']));
+	}
+
+	public function testEverySignInHasItsOwnChallenge()
+	{
+		$passkeys = $this->passkeys();
+
+		self::assertNotSame($passkeys->beginSignIn()->getOptions()['challenge'], $passkeys->beginSignIn()->getOptions()['challenge']);
+	}
+
+	public function testAnEs256PasskeySignsInTheAccountItIsStoredFor()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+
+		self::assertSame(self::described($passkey), self::described($this->signIn($this->passkeys(), $authenticator)));
+	}
+
+	public function testAnRs256PasskeySignsInTheAccountItIsStoredFor()
+	{
+		$authenticator = new SoftwareAuthenticator(-257);
+		$passkey = $this->enrol($this->passkeys(), $this->other, $authenticator, 'Laptop');
+
+		self::assertSame(self::described($passkey), self::described($this->signIn($this->passkeys(), $authenticator)));
+	}
+
+	public function testAnAnswerCarryingAnotherMembersHandleIsRefused()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		$othersHandle = Base64Url::decode(self::passkeyRow($this->enrol($this->passkeys(), $this->other, new SoftwareAuthenticator(-7), 'Phone')->getId())['passkey_user_handle']);
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array('userHandle' => $othersHandle));
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array('userHandle' => null), 'https://example.org', 'no handle at all');
+	}
+
+	public function testAPasskeyNobodyStoredIsRefused()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$authenticator->create('example.org', 'https://example.org', Base64Url::encode(Random::bytes(32)), Random::bytes(32));
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response');
+	}
+
+	public function testAPasskeyStoredForAnotherAddressIsRefused()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		\e107::getDb()->createQueryBuilder()->update('passkey')->set('passkey_rp_id', 'www.example.org')->where('passkey_id', $passkey->getId())->execute();
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response');
+	}
+
+	public function testTwoStoredIdsThatDifferOnlyInLetterCaseAreToldApart()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$id = Base64Url::encode($authenticator->getCredentialId());
+		$letter = strcspn($id, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
+		self::assertLessThan(strlen($id) - 1, $letter, 'the fixture ID has a letter before its last character');
+		$twin = substr_replace($id, ctype_upper($id[$letter]) ? strtolower($id[$letter]) : strtoupper($id[$letter]), $letter, 1);
+		self::assertSame(16, strlen(Base64Url::decode($twin)));
+		$this->plantPasskey($this->other, self::JOINED + 1, array('passkey_credential_hash' => hash('sha256', Base64Url::decode($twin)), 'passkey_credential_id' => $twin));
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+
+		self::assertSame(self::described($passkey), self::described($this->signIn($this->passkeys(), $authenticator)));
+	}
+
+	public function testAnAnswerFromAnotherOriginIsRefusedAtSignIn()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array(), 'https://www.example.org');
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array(), 'https://example.org:8443');
+	}
+
+	public function testATamperedSignatureIsRefused()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array('signature' => Random::bytes(70)));
+	}
+
+	public function testAnAnswerThatDoesNotParseIsRefused()
+	{
+		$passkeys = $this->passkeys();
+
+		foreach(array('', 'null', '{"not":"an answer"}', '[') as $response)
+		{
+			$ceremony = $passkeys->beginSignIn();
+
+			$this->assertRefused('response', function () use ($passkeys, $ceremony, $response)
+			{
+				$passkeys->verifySignIn($ceremony->getTicket(), $response);
+			}, var_export($response, true));
+		}
+	}
+
+	public function testAnOversizedSignInAnswerIsRefusedBeforeItIsParsed()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		$passkeys = $this->passkeys();
+		$ceremony = $passkeys->beginSignIn();
+		$response = self::answerToSignIn($ceremony, $authenticator);
+		json_decode('[]');
+
+		$this->assertRefused('response', function () use ($passkeys, $ceremony, $response)
+		{
+			$passkeys->verifySignIn($ceremony->getTicket(), str_pad($response, 65537));
+		});
+		self::assertSame(JSON_ERROR_NONE, json_last_error(), 'the answer was refused before it was parsed');
+		self::assertSame($this->member, $passkeys->verifySignIn($ceremony->getTicket(), str_pad($response, 65536))->getUserId());
+	}
+
+	public function testATicketThatDoesNotOpenForASignInIsRefused()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		$passkeys = $this->passkeys();
+		$ceremony = $passkeys->beginSignIn();
+		$ticket = $ceremony->getTicket();
+		$tickets = array(
+			'expired'      => $this->reseal($ceremony, array(), -1),
+			'for adding'   => $this->reseal($ceremony, array('p' => 'register')),
+			'tampered'     => substr($ticket, 0, -2).('A' === substr($ticket, -2, 1) ? 'B' : 'A').substr($ticket, -1),
+			'no challenge' => $this->reseal($ceremony, array('c' => null)),
+			'empty'        => '',
+		);
+
+		foreach($tickets as $fault => $refused)
+		{
+			$this->assertRefused('ticket', function () use ($passkeys, $refused, $ceremony, $authenticator)
+			{
+				$passkeys->verifySignIn($refused, self::answerToSignIn($ceremony, $authenticator));
+			}, $fault);
+		}
+
+		self::assertSame($this->member, $passkeys->verifySignIn($ticket, self::answerToSignIn($ceremony, $authenticator))->getUserId());
+	}
+
+	public function testASignInTicketDoesNotFinishAddingAPasskey()
+	{
+		$passkeys = $this->passkeys();
+		$adding = $passkeys->beginRegistration($this->member, 'passkeys_member', 'Member', self::KEY, 'Phone');
+		$signIn = $passkeys->beginSignIn();
+
+		$this->assertRefused('ticket', function () use ($passkeys, $signIn, $adding)
+		{
+			$this->finishWithTicket($passkeys, $signIn->getTicket(), $adding, $this->member, new SoftwareAuthenticator(-7));
+		});
+	}
+
+	public function testTheSamePostSentTwiceIsRefusedTheSecondTimeForASyncedPasskey()
+	{
+		$authenticator = new SoftwareAuthenticator(-7, array('backupEligible' => true, 'backedUp' => true));
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		$passkeys = $this->passkeys();
+		$ceremony = $passkeys->beginSignIn();
+		$response = self::answerToSignIn($ceremony, $authenticator);
+
+		self::assertSame($this->member, $passkeys->verifySignIn($ceremony->getTicket(), $response)->getUserId());
+		$this->assertRefused('ticket', function () use ($passkeys, $ceremony, $response)
+		{
+			$passkeys->verifySignIn($ceremony->getTicket(), $response);
+		});
+	}
+
+	public function testARefusedSignInStillSpendsTheTicket()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		$passkeys = $this->passkeys();
+		$ceremony = $passkeys->beginSignIn();
+
+		$this->assertRefused('response', function () use ($passkeys, $ceremony, $authenticator)
+		{
+			$passkeys->verifySignIn($ceremony->getTicket(), self::answerToSignIn($ceremony, $authenticator, array('signature' => 'x')));
+		});
+		$this->assertRefused('ticket', function () use ($passkeys, $ceremony, $authenticator)
+		{
+			$passkeys->verifySignIn($ceremony->getTicket(), self::answerToSignIn($ceremony, $authenticator));
+		});
+	}
+
+	public function testACountedPasskeyClaimsEachNewCount()
+	{
+		$authenticator = new SoftwareAuthenticator(-7, array('signCount' => 5));
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Key');
+
+		$this->signIn($this->passkeys(), $authenticator);
+		self::assertSame('6', self::passkeyRow($passkey->getId())['passkey_sign_count']);
+		$this->signIn($this->passkeys(), $authenticator);
+		self::assertSame('7', self::passkeyRow($passkey->getId())['passkey_sign_count']);
+	}
+
+	public function testACountThatDoesNotAdvanceIsRefusedForAPasskeyThatIsNotSynced()
+	{
+		$authenticator = new SoftwareAuthenticator(-7, array('signCount' => 5));
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Key');
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array('signCount' => 5));
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array('signCount' => 4));
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'response', array('signCount' => 0));
+		self::assertSame('5', self::passkeyRow($passkey->getId())['passkey_sign_count']);
+	}
+
+	public function testOfTwoAnswersVerifiedAgainstTheSameCountOnlyOneSignsIn()
+	{
+		$authenticator = new SoftwareAuthenticator(-7, array('signCount' => 5));
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Key');
+		$first = $this->passkeys();
+		$firstCeremony = $first->beginSignIn();
+		$firstResponse = self::answerToSignIn($firstCeremony, $authenticator);
+		$firstSignedIn = null;
+		$second = $this->passkeys(true, array(), false, null, 'Example & Co', new \Test\InterruptedConnection('passkey_credential_hash', function () use ($first, $firstCeremony, $firstResponse, &$firstSignedIn)
+		{
+			$firstSignedIn = $first->verifySignIn($firstCeremony->getTicket(), $firstResponse);
+		}));
+		$secondCeremony = $second->beginSignIn();
+		$secondResponse = self::answerToSignIn($secondCeremony, $authenticator);
+
+		$this->assertRefused('response', function () use ($second, $secondCeremony, $secondResponse)
+		{
+			$second->verifySignIn($secondCeremony->getTicket(), $secondResponse);
+		}, 'the answer read the count the other then claimed');
+		self::assertInstanceOf('e107\Passkey\Passkey', $firstSignedIn, 'the other answer ran in between');
+		self::assertSame($passkey->getId(), $firstSignedIn->getId());
+		self::assertSame('6', self::passkeyRow($passkey->getId())['passkey_sign_count']);
+	}
+
+	public function testAPasskeyWithoutACounterSignsInTwiceInARow()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Key');
+
+		self::assertSame($passkey->getId(), $this->signIn($this->passkeys(), $authenticator)->getId());
+		self::assertSame($passkey->getId(), $this->signIn($this->passkeys(), $authenticator)->getId());
+		self::assertSame('0', self::passkeyRow($passkey->getId())['passkey_sign_count']);
+	}
+
+	public function testASyncedPasskeysCountIsNeitherCheckedNorClaimed()
+	{
+		$authenticator = new SoftwareAuthenticator(-7, array('signCount' => 5, 'backupEligible' => true));
+		$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Key');
+
+		self::assertSame($passkey->getId(), $this->signIn($this->passkeys(), $authenticator, array('signCount' => 3))->getId());
+		self::assertSame($passkey->getId(), $this->signIn($this->passkeys(), $authenticator)->getId());
+		self::assertSame('5', self::passkeyRow($passkey->getId())['passkey_sign_count']);
+	}
+
+	public function testAPasskeyOfAnAccountThatJoinedLaterUnderTheSameIdIsRefused()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		\e107::getDb()->createQueryBuilder()->update('user')->set('user_join', self::JOINED + 500)->where('user_id', $this->member)->execute();
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'account');
+	}
+
+	public function testAPasskeyOfAnAccountThatIsGoneIsRefused()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		\e107::getDb()->createQueryBuilder()->delete('user')->where('user_id', $this->member)->execute();
+
+		$this->assertSignInRefused($this->passkeys(), $authenticator, 'account');
+	}
+
+	public function testAnAccountWithNoJoinTimeIsSignedInByItsIdAlone()
+	{
+		\e107::getDb()->createQueryBuilder()->update('user')->set('user_join', 0)->where('user_id', $this->member)->execute();
+		$authenticator = new SoftwareAuthenticator(-7);
+		$this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+
+		self::assertSame($this->member, $this->signIn($this->passkeys(), $authenticator)->getUserId());
+	}
+
+	public function testAStoredPasskeyThatCannotBeReadIsRefused()
+	{
+		$corruptions = array(
+			'storage'  => array(
+				array('passkey_user_handle' => ''),
+				array('passkey_user_handle' => '%% not a handle %%'),
+				array('passkey_public_key' => ''),
+				array('passkey_public_key' => '%% not a key %%'),
+				array('passkey_algorithm' => -8),
+				array('passkey_backup_eligible' => 2),
+			),
+			'response' => array(
+				array('passkey_public_key' => Base64Url::encode('not a COSE key')),
+				array('passkey_algorithm' => -257),
+				array('passkey_backup_eligible' => 1),
+			),
+		);
+
+		foreach($corruptions as $reason => $changes)
+		{
+			foreach($changes as $columns)
+			{
+				$authenticator = new SoftwareAuthenticator(-7);
+				$passkey = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+				\e107::getDb()->createQueryBuilder()->update('passkey')->values($columns)->where('passkey_id', $passkey->getId())->execute();
+
+				$this->assertSignInRefused($this->passkeys(), $authenticator, $reason, array(), 'https://example.org', var_export($columns, true));
+				$this->passkeys()->forgetAccount($this->member);
+			}
+		}
+	}
+
+	public function testRecordUseStoresTheTimeOfThatPasskeyAlone()
+	{
+		$authenticator = new SoftwareAuthenticator(-7);
+		$used = $this->enrol($this->passkeys(), $this->member, $authenticator, 'Phone');
+		$unused = $this->enrol($this->passkeys(), $this->member, new SoftwareAuthenticator(-7), 'Laptop');
+		$passkeys = $this->passkeys();
+
+		$passkeys->recordUse($this->signIn($passkeys, $authenticator));
+
+		self::assertSame(array(self::NOW, 0), array_map(function (Passkey $passkey)
+		{
+			return $passkey->getLastUsed();
+		}, $passkeys->getPasskeysOf($this->member)));
+		self::assertSame(array($used->getId(), $unused->getId()), array_map(function (Passkey $passkey)
+		{
+			return $passkey->getId();
+		}, $passkeys->getPasskeysOf($this->member)));
+	}
+
+	public function testOnlyARefusedTicketIsATicketFault()
+	{
+		foreach(array('unavailable', 'account', 'ticket', 'name', 'cap', 'response', 'duplicate', 'storage') as $reason)
+		{
+			self::assertSame('ticket' === $reason, (new Refusal($reason))->isTicketFault(), $reason);
+		}
+	}
+
 	public function testAWronglyTypedArgumentIsRefused()
 	{
 		$passkeys = $this->passkeys();
@@ -916,6 +1286,8 @@ class PasskeysTest extends \Test\Unit
 			function () use ($passkeys) { $passkeys->beginRegistration($this->member, 'passkeys_member', 'Member', self::KEY, array('Phone')); },
 			function () use ($passkeys) { $passkeys->finishRegistration(array(), '{}', $this->member, self::KEY); },
 			function () use ($passkeys) { $passkeys->finishRegistration('ticket', array('{}'), $this->member, self::KEY); },
+			function () use ($passkeys) { $passkeys->verifySignIn(array(), '{}'); },
+			function () use ($passkeys) { $passkeys->verifySignIn('ticket', null); },
 			function () use ($passkeys) { $passkeys->rename($this->member, '1', 'Phone'); },
 			function () use ($passkeys) { $passkeys->remove($this->member, 1.0); },
 			function () use ($passkeys) { $passkeys->forgetAccount(-1); },
@@ -936,12 +1308,13 @@ class PasskeysTest extends \Test\Unit
 	 * @param RelyingParty|null|false $relyingParty false for example.org's
 	 * @param callable|null $announce null to record each announcement
 	 * @param string $siteName
+	 * @param \e107\Database\ConnectionInterface|null $db null for the default connection
 	 * @return Passkeys
 	 */
-	private function passkeys($switchedOn = true, array $obstacles = array(), $relyingParty = false, $announce = null, $siteName = 'Example & Co')
+	private function passkeys($switchedOn = true, array $obstacles = array(), $relyingParty = false, $announce = null, $siteName = 'Example & Co', $db = null)
 	{
 		return new Passkeys(
-			\e107::getDb(),
+			null === $db ? \e107::getDb() : $db,
 			\e107::getSealedToken('passkey'),
 			$switchedOn,
 			function () use ($obstacles)
@@ -961,6 +1334,15 @@ class PasskeysTest extends \Test\Unit
 				$this->announced[] = array($event, $accountId, $passkey);
 			}
 		);
+	}
+
+	/**
+	 * @param array<string, mixed> $claims a ticket's
+	 * @return int how many times the ticket is marked spent
+	 */
+	private static function markersOf(array $claims)
+	{
+		return (int) \e107::getDb()->createQueryBuilder()->from('tmp')->where('tmp_ip', 'pk'.$claims['jti'])->count();
 	}
 
 	/**
@@ -986,6 +1368,37 @@ class PasskeysTest extends \Test\Unit
 	private function finishWithTicket(Passkeys $passkeys, $ticket, Ceremony $ceremony, $userId, SoftwareAuthenticator $authenticator)
 	{
 		return $this->finishWithAnswer($passkeys, $ticket, $ceremony, $userId, self::KEY, $authenticator);
+	}
+
+	/**
+	 * @param Passkeys $passkeys
+	 * @param SoftwareAuthenticator $authenticator
+	 * @param array $tamper as {@see SoftwareAuthenticator::get()} takes it
+	 * @param string $origin where the browser says it was
+	 * @return Passkey
+	 */
+	private function signIn(Passkeys $passkeys, SoftwareAuthenticator $authenticator, array $tamper = array(), $origin = 'https://example.org')
+	{
+		$ceremony = $passkeys->beginSignIn();
+
+		return $passkeys->verifySignIn($ceremony->getTicket(), self::answerToSignIn($ceremony, $authenticator, $tamper, $origin));
+	}
+
+	/**
+	 * @param Passkeys $passkeys
+	 * @param SoftwareAuthenticator $authenticator
+	 * @param string $reason
+	 * @param array $tamper
+	 * @param string $origin
+	 * @param string $message
+	 * @return void
+	 */
+	private function assertSignInRefused(Passkeys $passkeys, SoftwareAuthenticator $authenticator, $reason, array $tamper = array(), $origin = 'https://example.org', $message = '')
+	{
+		$this->assertRefused($reason, function () use ($passkeys, $authenticator, $tamper, $origin)
+		{
+			$this->signIn($passkeys, $authenticator, $tamper, $origin);
+		}, $message);
 	}
 
 	/**
@@ -1026,6 +1439,16 @@ class PasskeysTest extends \Test\Unit
 		$this->assertRefused('unavailable', function () use ($passkeys)
 		{
 			$passkeys->finishRegistration('a ticket', '{}', $this->member, self::KEY);
+		});
+
+		$this->assertRefused('unavailable', function () use ($passkeys)
+		{
+			$passkeys->beginSignIn();
+		});
+
+		$this->assertRefused('unavailable', function () use ($passkeys)
+		{
+			$passkeys->verifySignIn('a ticket', '{}');
 		});
 	}
 

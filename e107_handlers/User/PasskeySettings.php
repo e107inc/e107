@@ -278,7 +278,7 @@ final class PasskeySettings implements RequestHandlerInterface
 		}
 		catch(Refusal $refusal)
 		{
-			return $this->refuse('ticket' === $refusal->getReason() ? 'too_slow' : $this->addingRefused($refusal->getReason()));
+			return $this->refuse($refusal->isTicketFault() ? 'too_slow' : $this->addingRefused($refusal->getReason()));
 		}
 
 		return $this->succeed('added', $passkey->getName());

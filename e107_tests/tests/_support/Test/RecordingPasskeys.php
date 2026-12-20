@@ -79,6 +79,21 @@ final class RecordingPasskeys extends Passkeys
 		return $this->call(__FUNCTION__, func_get_args());
 	}
 
+	public function beginSignIn()
+	{
+		return $this->call(__FUNCTION__, func_get_args());
+	}
+
+	public function verifySignIn($ticket, $response)
+	{
+		return $this->call(__FUNCTION__, func_get_args());
+	}
+
+	public function recordUse(Passkey $passkey)
+	{
+		return $this->call(__FUNCTION__, func_get_args());
+	}
+
 	public function rename($userId, $passkeyId, $name)
 	{
 		return $this->call(__FUNCTION__, func_get_args());
