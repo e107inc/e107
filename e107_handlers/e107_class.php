@@ -2088,7 +2088,6 @@ class e107
 			function ($event, $accountId, $passkey) use ($db, $siteName)
 			{
 				self::coreLan('passkey');
-				$key = self::getPref('cookie_name');
 				$announce = new \e107\Passkey\Announcer(
 					$db,
 					function ($address, $name, array $mail)
@@ -2096,7 +2095,7 @@ class e107
 						return e107::getEmail()->sendEmail($address, $name, $mail);
 					},
 					self::getSession()->getAccountSessions(),
-					\e107\User\SignInToken::parse(isset($_SESSION[$key]) && is_string($_SESSION[$key]) ? $_SESSION[$key] : ''),
+					self::getSession()->getSignInToken(),
 					array(
 						'added_subject'   => LAN_PASSKEY_MAIL_ADDED_SUBJECT,
 						'added_body'      => LAN_PASSKEY_MAIL_ADDED_BODY,
