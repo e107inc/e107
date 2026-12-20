@@ -23,6 +23,9 @@ class Editor extends Module
 
 	const CONTENT = 'return '.self::ENGINE.'.get(arguments[0]).getContent();';
 
+	/** For executeJS with a text area's id and an option's name: the option, read where its engine keeps the options of an editor. */
+	const OPTION = 'var editor = '.self::ENGINE.'.get(arguments[0]); return editor.options ? editor.options.get(arguments[1]) : editor.settings[arguments[1]];';
+
 	const FOCUS = self::ENGINE.'.get(arguments[0]).focus();';
 
 	const FRAME_SUFFIX = '_ifr';
@@ -92,8 +95,8 @@ JS;
 	/** For executeJS: the names the page's forms list as untouched. */
 	const LISTED = 'return Array.prototype.map.call(document.querySelectorAll("input[type=hidden][name=\'e-untouched[]\']"), function (input) { return input.value; });';
 
-	/** @var string[] the script element that loads each engine, by the engine's folder name */
-	private static $engineScripts = array(
+	/** The script element that loads each engine, by the engine's folder name. */
+	const ENGINE_SCRIPTS = array(
 		'tinymce4' => self::ENGINE_SCRIPT,
 		'hugerte'  => 'script[src*="/e107_plugins/tinymce4/engines/hugerte/hugerte.min.js"]',
 	);
@@ -144,14 +147,26 @@ JS;
 	}
 
 	/**
-	 * Assert the page loaded the named engine's script.
+	 * Assert the page loaded the named engine's script and no other engine's.
 	 *
 	 * @param string $engine the engine's folder name under the plugin's engines/
 	 * @return void
 	 */
 	public function seeEditorEngine($engine)
 	{
-		$this->getModule('WebDriver')->seeElementInDOM(self::$engineScripts[$engine]);
+		$browser = $this->getModule('WebDriver');
+
+		foreach (self::ENGINE_SCRIPTS as $name => $script)
+		{
+			if ($name === $engine)
+			{
+				$browser->seeElementInDOM($script);
+			}
+			else
+			{
+				$browser->dontSeeElementInDOM($script);
+			}
+		}
 	}
 
 	/**
@@ -180,6 +195,16 @@ JS;
 	public function grabEditorNotices($id)
 	{
 		return $this->getModule('WebDriver')->executeJS(self::NOTICES, array($id));
+	}
+
+	/**
+	 * @param string $id the textarea's id attribute
+	 * @param string $option an option of the editor's configuration
+	 * @return mixed what the editor on #$id was given for it, as its engine holds it
+	 */
+	public function grabEditorOption($id, $option)
+	{
+		return $this->getModule('WebDriver')->executeJS(self::OPTION, array($id, $option));
 	}
 
 	/**

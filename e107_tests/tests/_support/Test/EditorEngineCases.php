@@ -25,11 +25,11 @@ trait EditorEngineCases
 	/**
 	 * Has the site run the engine the running case names until {@see \Helper\ForumFixture::restoreSitePrefs()}; call it from a Cest's _before(), before a page loads.
 	 *
-	 * @param \WebDriverTester $I
+	 * @param \WebDriverTester|\AcceptanceTester $I
 	 * @param \Codeception\Scenario $scenario
 	 * @return void
 	 */
-	protected function haveTheCasesEngine(\WebDriverTester $I, \Codeception\Scenario $scenario)
+	protected function haveTheCasesEngine($I, \Codeception\Scenario $scenario)
 	{
 		$case = $scenario->current('example');
 		$I->assertTrue(isset($case['engine']), 'every case of this Cest names its engine');
