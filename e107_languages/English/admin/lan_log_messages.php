@@ -63,6 +63,7 @@ return [
     'LAN_AL_USET_13' => "Bounced emails deleted",
     'LAN_AL_USET_14' => "Class membership updated",
     'LAN_AL_USET_15' => "Signup refused",
+    'LAN_AL_USET_PASSKEYS_REMOVED' => "User's passkeys removed",
     'LAN_AL_UCLASS_00' => "Unknown userclass-related event",
     'LAN_AL_UCLASS_01' => "Userclass created",
     'LAN_AL_UCLASS_02' => "Userclass deleted",

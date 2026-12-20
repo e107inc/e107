@@ -27,6 +27,7 @@ modules:
         - \Helper\SitelinkFixture:
         - \Helper\ThemeFixture:
         - \Helper\Probe:
+        - \Helper\MailLog:
         - \Helper\MemberFixture:
         - \Helper\MediaFixture:
         - \Helper\SocialLoginFixture:

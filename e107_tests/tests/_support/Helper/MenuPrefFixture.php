@@ -31,9 +31,6 @@ class MenuPrefFixture extends AppFixture
 	/** Where the stash lives, which is the row it is a stash of. */
 	const BACKUP_KEY = 'e107_tests_menu_prefs_backup';
 
-	/** @var bool */
-	private $probeWritten = false;
-
 	/**
 	 * Stash the named preferences, clear them, then write $seed over them.
 	 *
@@ -84,13 +81,7 @@ class MenuPrefFixture extends AppFixture
 	 */
 	public function dropMenuPrefProbe()
 	{
-		if (!$this->probeWritten)
-		{
-			return;
-		}
-
-		$this->app()->deleteAppFile(self::PROBE_FILE);
-		$this->probeWritten = false;
+		$this->deleteOwnProbe(self::PROBE_FILE);
 	}
 
 	// -----------------------------------------------------------------
@@ -104,13 +95,7 @@ class MenuPrefFixture extends AppFixture
 	 */
 	private function probe($act, array $payload = array())
 	{
-		if (!$this->probeWritten || AppFileRegistry::wasReaped(self::PROBE_FILE))
-		{
-			$this->app()->writeAppFile(self::PROBE_FILE, $this->probeSource());
-			$this->probeWritten = true;
-		}
-
-		return $this->getModule('\Helper\Probe')->_probe(self::PROBE_FILE, 'act='.$act.'&payload='.urlencode(json_encode($payload)));
+		return $this->runOwnProbe(self::PROBE_FILE, $this->probeSource(), 'act='.$act.'&payload='.urlencode(json_encode($payload)));
 	}
 
 	/**
