@@ -7,6 +7,7 @@ use e107\Reflection\ReflectionMethod;
  */
 class e_pluginbuilderTest extends \Test\Unit
 {
+	use \Test\HtmlAttributes;
 
 	/** @var e_pluginbuilder */
 	protected $pb;
@@ -489,6 +490,67 @@ class e_pluginbuilderTest extends \Test\Unit
 
 		$this->assertSame('Summary text beside a lan attribute', $summary);
 		$this->assertSame('Description text beside a lan attribute', $description);
+	}
+
+	/**
+	 * @param string|null $from the directory to run it from, where a relative e_PLUGIN then points; null runs it where it is
+	 * @return string[] the add-ons {@see e_pluginbuilder::addons()} offers a box for, in order, with the warning stack emptied first
+	 */
+	protected function offeredAddons($from = null)
+	{
+		e107::getPlugin();
+		e107::getForm();
+		e107::getMessage()->reset('warning');
+		$addons = new ReflectionMethod('e_pluginbuilder', 'addons');
+		$cwd = getcwd();
+
+		try
+		{
+			chdir($from === null ? $cwd : $from);
+			$html = $addons->invoke($this->pb);
+		}
+		finally
+		{
+			chdir($cwd);
+		}
+
+		return $this->attributesOf($html, "//input[@name='addons[]']/@value");
+	}
+
+	public function testAddonsOffersOnlyTheGeneratedFilesAndWarnsWhenTheBlankPluginIsMissing()
+	{
+		$this->assertStringStartsWith('./', e_PLUGIN,
+			'This test hides _blank by moving the working directory, which needs e_PLUGIN to be relative to it.');
+
+		$root = sys_get_temp_dir().'/e107pbtest'.bin2hex(random_bytes(4));
+		$plugins = $root.'/'.basename(e_PLUGIN);
+		mkdir($plugins, 0700, true);
+
+		try
+		{
+			$offered = $this->offeredAddons($root);
+		}
+		finally
+		{
+			rmdir($plugins);
+			rmdir($root);
+		}
+
+		$warnings = (array) e107::getMessage()->get('warning', 'default', true);
+
+		$this->assertSame(array('_blank_template', '_blank_shortcodes'), $offered);
+		$this->assertCount(1, $warnings);
+		$this->assertStringContainsString('_blank', (string) reset($warnings));
+	}
+
+	public function testAddonsOffersTheBlankPluginsAddonsWhenItIsThere()
+	{
+		$offered = $this->offeredAddons();
+
+		$this->assertContains('_blank_setup', $offered);
+		$this->assertContains('_blank_menu', $offered);
+		$this->assertContains('_blank_template', $offered);
+		$this->assertEmpty(e107::getMessage()->get('warning', 'default', true));
 	}
 
 	public function testBuildAdminUI()
