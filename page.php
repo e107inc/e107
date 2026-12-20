@@ -386,7 +386,7 @@ class pageClass
 			$brow = $this->emptyChapter();
 		}
 
-		$layout = $brow['chapter_template'];
+		$layout = vartrue($brow['chapter_template'], 'default');
 
 
 		
