@@ -271,4 +271,5 @@ return [
     'EPL_ADLAN_DELETE_FILES_REFUSED_NO_FOLDER' => "Nothing was deleted, because the plugin's folder was not found.",
     'EPL_ADLAN_DELETE_FILES_REFUSED_INSTALLED' => "Nothing was deleted, because the plugin is installed. Uninstall it first; the uninstall screen can delete its files as well.",
     'EPL_ADLAN_DELETE_FILES_PARTLY_LEFT' => "Some files in [x] could not be deleted. Check the permissions of that folder and of what is left in it.",
+    'EPL_ADLAN_BUILDER_SKELETON_MISSING' => "The [x] plugin folder is missing, so only the template and shortcode add-ons are offered and the new plugin gets no default icons. Restore the folder from the e107 download to offer the rest.",
 ];
