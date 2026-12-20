@@ -758,8 +758,8 @@ $content .= '}';
 					"main-lang"					=> varset($p['@attributes']['lan']),
 					"author-name"				=> varset($p['author']['@attributes']['name']),
 					"author-url"				=> varset($p['author']['@attributes']['url']),
-					"description-description"	=> varset($p['description']['@value']),
-					"summary-summary"			=> varset($p['summary'], $p['summary']['@value']),
+					"description-description"	=> $this->xmlText(varset($p['description'])),
+					"summary-summary"			=> $this->xmlText(varset($p['summary'])),
 					"category-category"			=> varset($p['category']),
 					"copyright-copyright"			=> varset($p['copyright']),
 					"keywords-one"				=> varset($p['keywords']['word'][0]),
@@ -798,6 +798,20 @@ $content .= '}';
 			$text .= "</table>";
 
 			return $text;
+		}
+
+		/**
+		 * @param array|string|null $element an element as the advanced XML parser returns it, which is an array only when it carries attributes
+		 * @return string
+		 */
+		private function xmlText($element)
+		{
+			if(is_array($element))
+			{
+				return isset($element['@value']) ? (string) $element['@value'] : '';
+			}
+
+			return (string) $element;
 		}
 
 
