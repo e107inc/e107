@@ -16,6 +16,12 @@ if (!defined('e107_INIT')) { exit; }
  */
 class secure_image
 {
+	const SPENT_DIRECTORY = 'captcha-spent/';
+	const SPENT_SUFFIX = '.spent';
+	const DEFAULT_TTL = 86400;
+	const SWEEP_STAMP = 'last-sweep';
+	const SWEEP_INTERVAL = 60;
+
 	public $random_number;
 	protected $HANDLERS_DIRECTORY;
 	protected $IMAGES_DIRECTORY;
@@ -115,6 +121,7 @@ class secure_image
 	 * @param integer $recnum The public code - returned by create_code()
 	 * @param string $checkstr - code entered by the user.
 	 * @return bool|mixed
+	 * @throws RuntimeException when the answer is right but its claim cannot be recorded
 	 */
 	public function verify_code($recnum, $checkstr)
 	{
@@ -126,25 +133,99 @@ class secure_image
 		$tmp = e107::getSession('secureImage')->get('secret');
 		$secret = varset($tmp[$recnum]);
 
-		if(!empty($secret) && ($secret === $checkstr))
-		{
-			e107::getSession('secureImage')->clear();
-
-			return true;
-		}
-		else
+		if(empty($secret) || ($secret !== $checkstr))
 		{
 			return false;
 		}
 
+		e107::getSession('secureImage')->clear('secret/'.$recnum);
+
+		return !$this->hasExpired($recnum) && $this->spend($recnum.'|'.$secret);
 	}
-	
+
+
+	/**
+	 * Whether a challenge was issued longer ago than its claim is kept.
+	 * @param string $recnum
+	 * @return bool
+	 */
+	private function hasExpired($recnum)
+	{
+		$recnum = (string) $recnum;
+
+		return preg_match('/^\d{11,}$/', $recnum) === 1 && time() - (int) substr($recnum, 0, 10) > self::DEFAULT_TTL;
+	}
+
+
+	/**
+	 * Claim an answered challenge for this request; false when another request claimed it first.
+	 * @param string $challenge
+	 * @return bool
+	 * @throws RuntimeException when no claim can be recorded
+	 */
+	private function spend($challenge)
+	{
+		$directory = e_CACHE_CONTENT.self::SPENT_DIRECTORY;
+
+		if(!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory))
+		{
+			throw new RuntimeException('CAPTCHA answers cannot be accepted: the content cache folder has no '.rtrim(self::SPENT_DIRECTORY, '/').' folder and one could not be created');
+		}
+
+		$this->sweep($directory);
+
+		$marker = $directory.hash('sha256', $challenge).self::SPENT_SUFFIX;
+		$handle = @fopen($marker, 'xb');
+
+		if($handle !== false)
+		{
+			fclose($handle);
+
+			return true;
+		}
+
+		if(file_exists($marker))
+		{
+			return false;
+		}
+
+		throw new RuntimeException('CAPTCHA answers cannot be accepted: the '.rtrim(self::SPENT_DIRECTORY, '/').' folder in the content cache is not writable');
+	}
+
+
+	/**
+	 * Delete claims on challenges {@see secure_image::hasExpired()} already refuses, at most once a minute.
+	 * @param string $directory
+	 * @return void
+	 */
+	private function sweep($directory)
+	{
+		$now = time();
+		$last = @filemtime($directory.self::SWEEP_STAMP);
+
+		if(($last !== false && $now - $last < self::SWEEP_INTERVAL) || @touch($directory.self::SWEEP_STAMP) === false)
+		{
+			return;
+		}
+
+		foreach(glob($directory.'*'.self::SPENT_SUFFIX) ?: array() as $file)
+		{
+			$mtime = @filemtime($file);
+
+			if($mtime !== false && $now - $mtime > self::DEFAULT_TTL)
+			{
+				@unlink($file);
+			}
+		}
+	}
+
 
 	/**
 	 * Returns an Error message (true) if check fails, otherwise return false.
 	 * @param $rec_num
 	 * @param $checkstr
 	 * @return bool
+	 * @throws RuntimeException when the answer is right but its claim cannot be recorded
 	 */
 	function invalidCode($rec_num=null, $checkstr=null)
 	{

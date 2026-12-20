@@ -206,6 +206,46 @@
 			$this->assertFalse($lg->login('xupmagic', '0e0', 'signup', '', true));
 		}
 
+		public function testACaptchaAnswerThatCannotBeClaimedFailsTheLogin()
+		{
+			$config = e107::getConfig();
+			$logcode = $config->get('logcode');
+			$directory = e_CACHE_CONTENT.rtrim(secure_image::SPENT_DIRECTORY, '/');
+			$aside = $directory.'-'.uniqid();
+
+			if(is_dir($directory))
+			{
+				rename($directory, $aside);
+			}
+
+			touch($directory);
+
+			try
+			{
+				$config->set('logcode', 1);
+				$captcha = e107::getSecureImg();
+				$_POST['rand_num'] = $captcha->createCode();
+				$_POST['code_verify'] = $captcha->getSecret();
+				$this->lg->test();
+
+				$result = $this->lg->login('e107', 'e107', 0, '', true);
+
+				$this->assertStringContainsString(rtrim(secure_image::SPENT_DIRECTORY, '/'), (string) $result);
+			}
+			finally
+			{
+				unlink($directory);
+
+				if(is_dir($aside))
+				{
+					rename($aside, $directory);
+				}
+
+				unset($_POST['rand_num'], $_POST['code_verify']);
+				$config->set('logcode', $logcode);
+			}
+		}
+
 		/**
 		 * @param string $name
 		 * @param string $xup
