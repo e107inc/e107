@@ -12,24 +12,43 @@ class Editor extends Module
 {
 	const ENGINE_SCRIPT = 'script[src*="/e107_plugins/tinymce4/engines/tinymce4/tinymce.min.js"]';
 
-	const INITIALISED = 'var editor = window.tinymce && window.tinymce.get(arguments[0]); return !!(editor && editor.initialized);';
+	/** For a script: the engine running the page's editors, by the global its own script sets. */
+	const ENGINE = '(window.hugerte || window.tinymce)';
 
-	const FORGET_CHANGES = 'window.tinymce && window.tinymce.editors.forEach(function (editor) { if (editor.plugins.autosave) { editor.plugins.autosave.removeDraft(false); } editor.setDirty(false); });';
+	const INITIALISED = 'var engine = '.self::ENGINE.'; var editor = engine && engine.get(arguments[0]); return !!(editor && editor.initialized);';
 
-	const SAVE_ALL = 'window.tinymce.triggerSave();';
+	const FORGET_CHANGES = 'var engine = '.self::ENGINE.'; engine && engine.get().forEach(function (editor) { if (editor.plugins.autosave) { editor.plugins.autosave.removeDraft(false); } editor.setDirty(false); });';
 
-	const CONTENT = 'return window.tinymce.get(arguments[0]).getContent();';
+	const SAVE_ALL = self::ENGINE.'.triggerSave();';
 
-	const FOCUS = 'window.tinymce.get(arguments[0]).focus();';
+	const CONTENT = 'return '.self::ENGINE.'.get(arguments[0]).getContent();';
+
+	const FOCUS = self::ENGINE.'.get(arguments[0]).focus();';
 
 	const FRAME_SUFFIX = '_ifr';
 
-	const RESTART = <<<'JS'
+	const RESTART = 'var engine = '.self::ENGINE.";\n".<<<'JS'
 var id = arguments[0];
 var draft = arguments[1];
 var field = document.getElementById(id);
-var editor = window.tinymce.get(id);
-var settings = window.tinymce.extend({}, editor.settings, {selector: '#' + id, autosave_restore_when_empty: draft !== null});
+var editor = engine.get(id);
+var request = new XMLHttpRequest();
+var init = engine.init;
+var given = null;
+
+request.open('GET', document.querySelector('script[src*="/e107_plugins/tinymce4/wysiwyg.php"]').src, false);
+request.send();
+engine.init = function (options) {
+	given = options;
+};
+
+try {
+	(0, eval)(request.responseText);
+} finally {
+	engine.init = init;
+}
+
+var settings = engine.extend({}, given, {selector: '#' + id, autosave_restore_when_empty: draft !== null});
 var key = settings.autosave_prefix.replace(/\{path\}/g, document.location.pathname).replace(/\{query\}/g, document.location.search).replace(/\{id\}/g, id);
 var unloaded = null;
 
@@ -49,23 +68,23 @@ field.value = (unloaded === null) ? field.defaultValue : unloaded;
 
 if (arguments[3]) {
 	window.e107EditorEvents = [];
-	window.tinymce.once('AddEditor', function (added) {
+	engine.once('AddEditor', function (added) {
 		added.editor.on('BeforeSetContent SetContent LoadContent BeforeGetContent GetContent PostProcess', function (e) {
 			window.e107EditorEvents.push(e.type);
 		});
 	});
 }
 
-window.tinymce.init(settings);
+engine.init(settings);
 JS;
 
 	const EVENTS = 'return window.e107EditorEvents;';
 
 	const RENDERED = 'document.getElementById(arguments[0]).defaultValue = arguments[1];';
 
-	const NOTICES = 'return window.tinymce.get(arguments[0]).notificationManager.getNotifications().map(function (notice) { return notice.getEl().textContent; }).join(" ");';
+	const NOTICES = 'return '.self::ENGINE.'.get(arguments[0]).notificationManager.getNotifications().map(function (notice) { return notice.getEl().textContent; }).join(" ");';
 
-	const REMOVE = 'window.tinymce.get(arguments[0]).remove();';
+	const REMOVE = self::ENGINE.'.get(arguments[0]).remove();';
 
 	/** For executeJS with a text area's id: its value, the text the page rendered into it and whether it says its save keeps an untouched text, keyed value, shown and marked. */
 	const FIELD = 'var field = document.getElementById(arguments[0]); return {value: field.value, shown: field.defaultValue, marked: field.hasAttribute("data-keeps-untouched")};';
@@ -76,6 +95,7 @@ JS;
 	/** @var string[] the script element that loads each engine, by the engine's folder name */
 	private static $engineScripts = array(
 		'tinymce4' => self::ENGINE_SCRIPT,
+		'hugerte'  => 'script[src*="/e107_plugins/tinymce4/engines/hugerte/hugerte.min.js"]',
 	);
 
 	/**

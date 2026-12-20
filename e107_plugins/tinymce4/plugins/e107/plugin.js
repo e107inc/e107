@@ -41,11 +41,128 @@
 		register(hugerte);
 	}
 }(function(tinymce, answerWord, heldPrefix, heldValuePrefix) {
+	function registryOf(editor) {
+		return editor.ui && editor.ui.registry;
+	}
+
+	function option(editor, name) {
+		return editor.options ? editor.options.get(name) : editor.settings[name];
+	}
+
+	function addButton(editor, name, title, icons, action) {
+		var registry = registryOf(editor);
+
+		if (registry) {
+			registry.addButton(name, {tooltip: title, icon: icons.registered, onAction: action});
+			return;
+		}
+
+		editor.addButton(name, {text: '', title: title, icon: icons.tinymce4, onclick: action});
+	}
+
+	function addMediaManagerButton(editor, url, name, title, icons, query, height) {
+		addButton(editor, name, title, icons, function () {
+			var dialog = {
+				title: 'Media Manager',
+				url: url + '/mediamanager.php?' + query,
+				width: 1050,
+				height: height
+			};
+
+			if (registryOf(editor)) {
+				editor.windowManager.openUrl(dialog);
+				return;
+			}
+
+			dialog.id = 'media-manager';
+			editor.windowManager.open(dialog);
+		});
+	}
+
+	function insertBbcode(editor, url, code) {
+		var s = code.trim();
+
+		var html = $.ajax({
+			type: 'POST',
+			url: url +'/parser.php',
+			data: { content: s, mode: 'tohtml' },
+			async       : false,
+
+			dataType: 'html',
+			error: function (request, status, error) {
+				console.log(request.responseText);
+			}
+		}).responseText;
+
+		editor.insertContent('<x-bbcode alt="' + btoa(s) + '">' + html + '</x-bbcode>   ');
+	}
+
+	function openBbcodeDialog(editor, url) {
+		if (registryOf(editor)) {
+			editor.windowManager.open({
+				title: 'Insert e107 BBcode',
+				body: {
+					type: 'panel',
+					items: [
+						{type: 'input', name: 'code', label: 'BbCode', placeholder: 'eg. [b]bold[/b]'}
+					]
+				},
+				buttons: [
+					{type: 'cancel', text: 'Cancel'},
+					{type: 'submit', text: 'Ok', primary: true}
+				],
+				onSubmit: function (api) {
+					insertBbcode(editor, url, api.getData().code);
+					api.close();
+				}
+			});
+			return;
+		}
+
+		editor.windowManager.open({
+			title: 'Insert e107 BBcode',
+			body: [
+				{type: 'textbox', name: 'code', label: 'BbCode', text: 'widget', size: 80, tooltip: 'eg. [b]bold[/b]', autofocus: true}
+			],
+			onsubmit: function (e) {
+				insertBbcode(editor, url, e.data.code);
+			}
+		});
+	}
+
+	function addAnimationMenu(editor, name, text, icons, toggles) {
+		var registry = registryOf(editor);
+		var items = [];
+		var i;
+
+		function toggle(format) {
+			return function () {
+				tinymce.activeEditor.formatter.toggle(format);
+			};
+		}
+
+		for (i = 0; i < toggles.length; i++) {
+			items.push(registry
+				? {type: 'menuitem', text: toggles[i][0], onAction: toggle(toggles[i][1])}
+				: {text: toggles[i][0], onclick: toggle(toggles[i][1])});
+		}
+
+		if (registry) {
+			registry.addMenuButton(name, {text: text, icon: icons.registered, fetch: function (callback) {
+				callback(items);
+			}});
+			return;
+		}
+
+		editor.addButton(name, {type: 'menubutton', text: text, icon: icons.tinymce4, menu: items});
+	}
+
 	return {
 		
 		init : function(ed,url) {
 
 			var t = this;
+			var registry = registryOf(ed);
 			var getContent = ed.getContent;
 			var save = ed.save;
 			var isKept = false;
@@ -55,8 +172,18 @@
 			var unlist = function() {
 				t['_e107_list'](ed, false);
 			};
+			var openDialog = function() {
+				openBbcodeDialog(ed, url);
+			};
 
             console.log('Initializing e107 TinyMce Plugin');
+
+			if (ed.options)
+			{
+				tinymce.each(['e107_not_read', 'e107_not_converted', 'e107_not_saved', 'e107_not_kept', 'e107_not_kept_once_changed', 'e107_left_out', 'e107_as_source'], function(name) {
+					ed.options.register(name, {processor: 'string[]'});
+				});
+			}
 
 			ed.on('beforeSetContent', function(e)
 			{
@@ -167,7 +294,7 @@
 				{
 					if (error !== t['_e107_stopped'] && !(args && args.no_events))
 					{
-						t['_e107_stop'](ed, {}, ed.settings.e107_not_read[0]);
+						t['_e107_stop'](ed, {}, option(ed, 'e107_not_read')[0]);
 					}
 
 					throw error;
@@ -256,138 +383,26 @@
 			});
 			
 
-		// Emoticons 
-		//	ed.addButton('e107-bbcode', {
-				ed.addMenuItem('e107-bbcode', {
-				text: 'e107 BBcode',
-				context: 'insert',
-				icon: 'code',
-				onclick: function() {
-					// Open window
-										
-					ed.windowManager.open({
-						title: 'Insert e107 BBcode',
-						body: [
-							{type: 'textbox', name: 'code', label: 'BbCode', text: 'widget', size: 80, tooltip: 'eg. [b]bold[/b]', autofocus: true} //,
-                        //    {type: 'textbox', name: 'parm', label: 'Parameters'}
-						],
-						onsubmit: function(e) {
+			if (registry)
+			{
+				registry.addMenuItem('e107-bbcode', {text: 'e107 BBcode', icon: 'sourcecode', onAction: openDialog});
+			}
+			else
+			{
+				ed.addMenuItem('e107-bbcode', {text: 'e107 BBcode', context: 'insert', icon: 'code', onclick: openDialog});
+			}
 
-							s = e.data.code;
-							s = s.trim(s);
+			addMediaManagerButton(ed, url, 'e107-image', 'Insert Media-Manager Image', {tinymce4: 'image', registered: 'image'}, 'image', 680);
+			addMediaManagerButton(ed, url, 'e107-video', 'Insert Media-Manager Video', {tinymce4: 'media', registered: 'embed'}, 'video', 650);
+			addMediaManagerButton(ed, url, 'e107-glyph', 'Insert Media-Manager Glyph', {tinymce4: 'charmap', registered: 'insert-character'}, 'glyph', 650);
 
-							var html = $.ajax({
-								type: 'POST',
-								url: url +'/parser.php',
-								data: { content: s, mode: 'tohtml' },
-								async       : false,
-
-								dataType: 'html',
-								success: function(html) {
-								  return html;
-								},
-								error: function (request, status, error) {
-                                    console.log(request.responseText);
-                                }
-							}).responseText;
-
-							html = '<x-bbcode alt=\"'+btoa(s)+'\">' + html + '</x-bbcode>   ' ;
-
-
-
-							
-
-							// Insert content when the window form is submitted
-					//		console.log(url);
-					//		console.log(html);
-							ed.insertContent(html);
-						}
-					});
-				}
-			});
-			
-
-			// Media Manager Button 
-			ed.addButton('e107-image', {
-				text: '',
-				title: 'Insert Media-Manager Image',
-				icon: 'image',
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?image',
-						width: 1050,
-						height: 680,
-						id: 'media-manager'
-					});
-				}
-			});
-			
-					// Media Manager Button 
-			ed.addButton('e107-video', {
-				text: '',
-				title: 'Insert Media-Manager Video',
-				icon: 'media',
-				resizable : 'no',
-                inline : 'yes',
-                close_previous : 'no',
-                
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?video',
-						width: 1050,
-						height: 650,
-						id: 'media-manager'
-					});
-				}
-			});
-			
-			ed.addButton('e107-glyph', {
-				text: '',
-				title: 'Insert Media-Manager Glyph',
-				icon: 'charmap',
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?glyph',
-						width: 1050,
-						height: 650,
-						id: 'media-manager'
-
-					});
-				}
-			});
-
-
-		// TODO place animate.css options in here --------------
-  		ed.addButton('e107-animate', { //TODO  MUST added 'e107-animate' button to templates/mainadmin.xml
-
-            type: 'menubutton',
-
-            text: 'todo',
-
-           icon: 'charmap',
-
-            menu: [
-
-                { text: 'fadeIn', onclick: function() {tinymce.activeEditor.formatter.toggle('alignleft');}}, // TODO get this working to toggle css classes.
-
-                { text: 'fadeInDown', onclick: function() {tinymce.activeEditor.formatter.toggle('aligncenter');}},
-
-                { text: 'fadeInDownBig', onclick: function() {tinymce.activeEditor.formatter.toggle('alignright');}},
-
-                { text: 'fadeInLeft', onclick: function() {tinymce.activeEditor.formatter.toggle('alignjustify');}},
-
-            ]
-
-        });
-
-		// -------------------
-			
+			// TODO place animate.css options in here, get this working to toggle css classes, and add the 'e107-animate' button to templates/mainadmin.xml
+			addAnimationMenu(ed, 'e107-animate', 'todo', {tinymce4: 'charmap', registered: 'insert-character'}, [
+				['fadeIn', 'alignleft'],
+				['fadeInDown', 'aligncenter'],
+				['fadeInDownBig', 'alignright'],
+				['fadeInLeft', 'alignjustify']
+			]);
 		},
 
 		getInfo: function() {
@@ -586,7 +601,7 @@
 
 				if (answer.failed)
 				{
-					ed.windowManager.alert(ed.settings.e107_not_converted[0]);
+					ed.windowManager.alert(option(ed, 'e107_not_converted')[0]);
 
 					return;
 				}
@@ -604,7 +619,7 @@
 			ed.remove();
 
 			note.className = 'alert alert-warning';
-			note.textContent = ed.settings.e107_as_source[0];
+			note.textContent = option(ed, 'e107_as_source')[0];
 			box.parentNode.insertBefore(note, box);
 			box.value = text.indexOf('[html]') === -1 ? '[html]' + text + '[/html]' : text;
 			box.focus();
@@ -687,13 +702,13 @@
 					return s;
 				}
 
-				this['_e107_stop'](ed, e, ed.settings.e107_not_converted[0]);
+				this['_e107_stop'](ed, e, option(ed, 'e107_not_converted')[0]);
 			}
 
 			if (answer.leftOut && isNew && e.save && !this['_e107_listing'])
 			{
 				this['_e107_told'] = told + ' ' + answer.leftOut;
-				this['_e107_stop'](ed, e, this['_e107_naming'](ed.settings.e107_not_saved, answer.leftOut));
+				this['_e107_stop'](ed, e, this['_e107_naming'](option(ed, 'e107_not_saved'), answer.leftOut));
 			}
 
 			return answer.text;
@@ -715,9 +730,9 @@
 
 			if (answer.leftOut)
 			{
-				var ifSaved = isKeptUntouched ? ed.settings.e107_not_kept_once_changed : ed.settings.e107_not_kept;
+				var ifSaved = isKeptUntouched ? option(ed, 'e107_not_kept_once_changed') : option(ed, 'e107_not_kept');
 
-				this['_e107_tellLeftOut'](ed, isHtml ? ed.settings.e107_left_out : ifSaved, answer.leftOut);
+				this['_e107_tellLeftOut'](ed, isHtml ? option(ed, 'e107_left_out') : ifSaved, answer.leftOut);
 			}
 
 			if (answer.leftOut && isHtml)
