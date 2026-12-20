@@ -119,19 +119,36 @@ class drupalAvatarTest extends \Test\Unit
 	 */
 	public function testARefusedAvatarIsReported()
 	{
+		list($path, $warnings) = $this->refuse('sites/default/files/picture.gif');
+
+		self::assertSame('', $path);
+		self::assertStringContainsString('drupal.example.net/sites/default/files/picture.gif', $warnings,
+			'A refused avatar must leave a warning behind');
+	}
+
+	public function testTheRefusalCarriesTheSourceAddressAsText()
+	{
+		list(, $warnings) = $this->refuse('files/<img src=x onerror=alert(1)>.gif');
+
+		self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $warnings);
+		self::assertStringNotContainsString('<img', $warnings,
+			'The source site chooses the address, so the admin page must show it as text');
+	}
+
+	/**
+	 * Save an avatar the source site answers with nothing for.
+	 *
+	 * @param string $picture the member row's picture path
+	 * @return array the returned path, and every warning left behind joined into one string
+	 */
+	private function refuse($picture)
+	{
 		e107::getMessage()->reset();
 
 		$this->drupal->bytes = '';
 
-		self::assertSame('', $this->drupal->fileSaveAvatar(array(
-			'uid'     => 12,
-			'picture' => 'sites/default/files/picture.gif',
-		)));
+		$path = $this->drupal->fileSaveAvatar(array('uid' => 12, 'picture' => $picture));
 
-		$warnings = e107::getMessage()->get(E_MESSAGE_WARNING, 'default', true);
-
-		self::assertNotEmpty($warnings, 'A refused avatar must leave a warning behind');
-		self::assertStringContainsString('drupal.example.net/sites/default/files/picture.gif',
-			implode(' ', (array) $warnings));
+		return array($path, implode(' ', (array) e107::getMessage()->get(E_MESSAGE_WARNING, 'default', true)));
 	}
 }

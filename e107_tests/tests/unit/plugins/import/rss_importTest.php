@@ -104,14 +104,7 @@ class rss_importTest extends \Test\Unit
 	 */
 	public function testTheNewsRouteStillImportsWhenAskedTo()
 	{
-		require_once(__DIR__.'/import_remote_image_double.php');
-
-		$_POST['rss_feed'] = $this->feed;
-		$_POST['rss_saveimages'] = 1;
-
-		$rss = new import_remote_image_double();
-		$rss->init();
-		$rss->bytes = base64_decode(self::PNG);
+		$rss = $this->importerAskedForImages(base64_decode(self::PNG));
 
 		$target = array();
 		$source = array(
@@ -131,6 +124,41 @@ class rss_importTest extends \Test\Unit
 			'news_thumbnail must name the image that was stored');
 		self::assertStringNotContainsString('http://127.0.0.1/logo.png', $target['news_body'],
 			'The body must be rewritten to the local copy');
+	}
+
+	public function testAFeedAddressInADebugLineIsText()
+	{
+		e107::getMessage()->reset();
+
+		$rss = $this->importerAskedForImages('');
+
+		$rss->saveImages('<p><img src="http://feed.example.net/&lt;img src=x onerror=alert(1)&gt;.png" alt="x" /></p>', 'news');
+
+		$debug = implode(' ', (array) e107::getMessage()->get(E_MESSAGE_DEBUG, 'default', true));
+
+		self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $debug);
+		self::assertStringNotContainsString('<img', $debug,
+			'The feed chooses the address, so the debug line must show it as text');
+	}
+
+	/**
+	 * An importer for this feed with image saving on, whose remote host answers every image with $bytes.
+	 *
+	 * @param string $bytes
+	 * @return import_remote_image_double
+	 */
+	private function importerAskedForImages($bytes)
+	{
+		require_once(__DIR__.'/import_remote_image_double.php');
+
+		$_POST['rss_feed'] = $this->feed;
+		$_POST['rss_saveimages'] = 1;
+
+		$rss = new import_remote_image_double();
+		$rss->init();
+		$rss->bytes = $bytes;
+
+		return $rss;
 	}
 
 	/**

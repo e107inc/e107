@@ -370,7 +370,7 @@ class rss_import extends base_import_class
 
 			if($filename === false)
 			{
-				$mes->addDebug("Not an image, or could not be fetched: ".$att['src']);
+				$mes->addDebug("Not an image, or could not be fetched: ".htmlspecialchars($att['src'], ENT_QUOTES, 'UTF-8'));
 				continue;
 			}
 

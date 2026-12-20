@@ -386,7 +386,7 @@ class drupal_import extends base_import_class
 			// e_file::isUrlSafe() refuses private addresses unless
 			// e_REMOTE_FILE_ALLOW_PRIVATE is defined. Say so rather than
 			// finishing with every avatar quietly missing.
-			e107::getMessage()->addWarning("Avatar not imported: " . $src_pth);
+			e107::getMessage()->addWarning("Avatar not imported: " . htmlspecialchars($src_pth, ENT_QUOTES, 'UTF-8'));
 
 			return $local_path;
 		}
