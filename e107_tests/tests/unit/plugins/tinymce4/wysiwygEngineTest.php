@@ -33,7 +33,7 @@ class wysiwygEngineTest extends \Test\Unit
 	private static $gonePlugins = array('bbcode', 'colorpicker', 'contextmenu', 'emoticons', 'fullpage', 'hr', 'imagetools', 'legacyoutput', 'noneditable', 'paste', 'print', 'spellchecker', 'tabfocus', 'textcolor', 'textpattern', 'toc');
 
 	/** @var string[] plugins of e107's own that HugeRTE is not asked to load */
-	private static $goneExternalPlugins = array('compat3x', 'example', 'smileys');
+	private static $goneExternalPlugins = array('compat3x', 'example');
 
 	/** @var array<string, string> toolbar item => what HugeRTE calls it */
 	private static $toolbarItems = array(

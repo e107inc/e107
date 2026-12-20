@@ -7,7 +7,8 @@ class EditorPluginRegistrationCest
 {
 	/** @var string[] by the name each registers under, the plugin's file as the site serves it */
 	private static $plugins = array(
-		'e107' => '/e107_plugins/tinymce4/plugins/e107/plugin.js',
+		'e107'    => '/e107_plugins/tinymce4/plugins/e107/plugin.js',
+		'smileys' => '/e107_plugins/tinymce4/plugins/smileys/plugin.js',
 	);
 
 	const REGISTER = <<<'JS'

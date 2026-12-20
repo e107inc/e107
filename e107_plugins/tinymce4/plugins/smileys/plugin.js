@@ -1,4 +1,15 @@
-tinymce.PluginManager.add('smileys', function (editor, url) {
+(function (plugin) {
+    var tinymce = window.tinymce;
+    var hugerte = window.hugerte;
+
+    if (tinymce && typeof tinymce.init === 'function' && tinymce.PluginManager) {
+        tinymce.PluginManager.add('smileys', plugin);
+    }
+
+    if (hugerte && typeof hugerte.init === 'function' && hugerte !== tinymce) {
+        hugerte.PluginManager.add('smileys', plugin);
+    }
+}(function (editor, url) {
     /*var defaultSmileys = [
                         [
                             { shortcut: '(^^^)', url: url + '/img/shark.gif', title: 'shark' },
@@ -31,17 +42,30 @@ tinymce.PluginManager.add('smileys', function (editor, url) {
 
     var defaultSmileys = [];
 
-    var smileys = editor.settings.smileys || defaultSmileys, fullSmileysList = editor.settings.extended_smileys ? smileys.concat(editor.settings.extended_smileys) : smileys;
+    var registry = editor.ui && editor.ui.registry;
+    var each = editor.editorManager.each;
+
+    function option(name) {
+        return editor.options ? editor.options.get(name) : editor.settings[name];
+    }
+
+    if (editor.options) {
+        each(['smileys', 'extended_smileys', 'auto_convert_smileys'], function (name) {
+            editor.options.register(name, {processor: function () { return true; }});
+        });
+    }
+
+    var smileys = option('smileys') || defaultSmileys, fullSmileysList = option('extended_smileys') ? smileys.concat(option('extended_smileys')) : smileys;
 
     function getHtml() {
         var smileysHtml;
 
         smileysHtml = '<table role="presentation" class="mce-grid">';
 
-        tinymce.each(fullSmileysList, function (row) {
+        each(fullSmileysList, function (row) {
             smileysHtml += '<tr>';
 
-            tinymce.each(row, function (icon) {
+            each(row, function (icon) {
                 smileysHtml += '<td><a href="#" data-mce-url="' + icon.url + '" tabindex="-1" title="' + icon.title + '"><img src="' +
                     icon.url + '" style="width: 16px; height: 16px"></a></td>';
             });
@@ -55,7 +79,7 @@ tinymce.PluginManager.add('smileys', function (editor, url) {
     }
 
     function concatArray(array) {
-        var each = tinymce.each, result = [];
+        var result = [];
         each(array, function (item) {
             result = result.concat(item);
         });
@@ -68,8 +92,8 @@ tinymce.PluginManager.add('smileys', function (editor, url) {
 
         doc = node.ownerDocument;
         blockElementsMap = schema.getBlockElements(); // H1-H6, P, TD etc
-        hiddenTextElementsMap = schema.getWhiteSpaceElements(); // TEXTAREA, PRE, STYLE, SCRIPT
-        shortEndedElementsMap = schema.getShortEndedElements(); // BR, IMG, INPUT
+        hiddenTextElementsMap = schema.getWhiteSpaceElements ? schema.getWhiteSpaceElements() : schema.getWhitespaceElements(); // TEXTAREA, PRE, STYLE, SCRIPT
+        shortEndedElementsMap = schema.getShortEndedElements ? schema.getShortEndedElements() : schema.getVoidElements(); // BR, IMG, INPUT
 
         function getMatchIndexes(m, captureGroup) {
             captureGroup = captureGroup || 0;
@@ -253,7 +277,7 @@ tinymce.PluginManager.add('smileys', function (editor, url) {
     }
 
     function replaceAllMatches(smiley) {
-        var each = tinymce.each, node = editor.selection.getNode(), marker, text;
+        var node = editor.selection.getNode(), marker, text;
         if (typeof (smiley.shortcut) === 'string') {
             text = smiley.shortcut.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, "\\$&");
 
@@ -272,8 +296,8 @@ tinymce.PluginManager.add('smileys', function (editor, url) {
     }
 
     editor.on("keyup", function (e) {
-        if (!!editor.settings.auto_convert_smileys) {
-            var each = tinymce.each, selection = editor.selection, node = selection.getNode();
+        if (!!option('auto_convert_smileys')) {
+            var selection = editor.selection, node = selection.getNode();
             if (node) {
                 each(concatArray(fullSmileysList), function (smiley) {
                     replaceAllMatches(smiley);
@@ -282,21 +306,48 @@ tinymce.PluginManager.add('smileys', function (editor, url) {
         }
     });
 
-    editor.addButton('smileys', {
-        type: 'panelbutton',
-        icon: 'emoticons',
-        panel: {
-            autohide: true,
-            html: getHtml,
-            onclick: function (e) {
-                var linkElm = editor.dom.getParent(e.target, 'a');
+    function insertSmiley(url, title) {
+        editor.insertContent('<img src="' + url + '" title="' + title + '" />');
+    }
 
-                if (linkElm) {
-                    editor.insertContent('<img src="' + linkElm.getAttribute('data-mce-url') + '" title="' + linkElm.getAttribute('title') + '" />');
-                    this.hide();
+    function openSmileysDialog() {
+        var listed = concatArray(fullSmileysList);
+
+        editor.windowManager.open({
+            title: 'Smileys',
+            body: {type: 'panel', items: [{type: 'collection', name: 'smileys'}]},
+            initialData: {smileys: listed.map(function (icon, index) {
+                return {value: String(index), text: editor.dom.encode(icon.title), icon: '<img src="' + editor.dom.encode(icon.url) + '" style="width: 16px; height: 16px">'};
+            })},
+            buttons: [{type: 'cancel', text: 'Close'}],
+            onAction: function (api, details) {
+                if (details.name === 'smileys') {
+                    insertSmiley(listed[details.value].url, listed[details.value].title);
+                    api.close();
                 }
             }
-        },
-        tooltip: 'Smileys'
-    });
-});
+        });
+    }
+
+    if (registry) {
+        registry.addButton('smileys', {icon: 'emoji', tooltip: 'Smileys', onAction: openSmileysDialog});
+    } else {
+        editor.addButton('smileys', {
+            type: 'panelbutton',
+            icon: 'emoticons',
+            panel: {
+                autohide: true,
+                html: getHtml,
+                onclick: function (e) {
+                    var linkElm = editor.dom.getParent(e.target, 'a');
+
+                    if (linkElm) {
+                        insertSmiley(linkElm.getAttribute('data-mce-url'), linkElm.getAttribute('title'));
+                        this.hide();
+                    }
+                }
+            },
+            tooltip: 'Smileys'
+        });
+    }
+}));

@@ -11,6 +11,14 @@ class EditorGlueCest
 
 	const TYPED_BBCODE = '[b]glue[/b]';
 
+	const IMAGE = 'var image = '.\Helper\Editor::ENGINE.'.get(arguments[0]).getBody().querySelector("img"); return image ? [image.getAttribute("src"), image.getAttribute("title")] : null;';
+
+	/** @var string[] by engine, XPath to the first smiley in the open smileys panel or dialog */
+	private static $firstSmiley = array(
+		'tinymce4' => '(//div[contains(@class,"mce-floatpanel")]//a[@data-mce-url])[1]',
+		'hugerte'  => '//div[contains(@class,"tox-dialog")]//div[@data-collection-item-value="0"]',
+	);
+
 	public function _before(\WebDriverTester $I, \Codeception\Scenario $scenario)
 	{
 		$this->haveTheCasesEngine($I, $scenario);
@@ -71,6 +79,39 @@ class EditorGlueCest
 		$saved = $I->grabNewsBody($id);
 		$I->assertNotSame(false, strpos($saved, self::MARKER), 'precondition: the edit was saved');
 		$I->assertSame($stored, preg_replace('/(<x-bbcode [^>]*>).*?(<\/x-bbcode>)/s', '$1$2', str_replace(self::MARKER, '', $saved)), 'and nothing else changed but the rendering each element holds');
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function aSmileyPickedFromItsButtonLandsAsTheImageItNames(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$I->haveSitePrefUntilAfter('smiley_activate', 1);
+		$this->openNewNewsItem($I, \Test\EditorFixtures::PARAGRAPH);
+
+		$this->pressEditorButton($I, $case['engine'], \Helper\NewsForm::BODY, 'Smileys');
+		$I->waitForElementVisible(self::$firstSmiley[$case['engine']], 10);
+		$I->click(self::$firstSmiley[$case['engine']]);
+		$I->waitForElementNotVisible(self::$firstSmiley[$case['engine']], 10);
+
+		$rows = $I->grabEditorOption(\Helper\NewsForm::BODY, 'extended_smileys');
+		$I->assertSame(array($rows[0][0]['url'], $rows[0][0]['title']), $I->executeJS(self::IMAGE, array(\Helper\NewsForm::BODY)));
+	}
+
+	/**
+	 * @example { "engine": "hugerte" }
+	 */
+	public function theSmileysDialogNamesASmileyAsItsTitleIsWritten(\WebDriverTester $I)
+	{
+		$title = 'Fish &amp; <b>chips</b>';
+		$I->haveSitePrefUntilAfter('smiley_activate', 1);
+		$this->openNewNewsItem($I, \Test\EditorFixtures::PARAGRAPH);
+		$I->executeJS('window.hugerte.get(arguments[0]).options.get("extended_smileys")[0][0].title = arguments[1];', array(\Helper\NewsForm::BODY, $title));
+
+		$this->pressEditorButton($I, 'hugerte', \Helper\NewsForm::BODY, 'Smileys');
+		$I->waitForElementVisible(self::$firstSmiley['hugerte'], 10);
+
+		$I->assertSame($title, $I->grabAttributeFrom(self::$firstSmiley['hugerte'], 'aria-label'));
 	}
 
 	/**

@@ -53,7 +53,7 @@ class wysiwyg
 		'hugerte' => array(
 			'options'          => array('language', 'language_url', 'theme', 'theme_url', 'skin', 'skin_url'),
 			'plugins'          => array('bbcode', 'colorpicker', 'contextmenu', 'emoticons', 'fullpage', 'hr', 'imagetools', 'legacyoutput', 'noneditable', 'paste', 'print', 'spellchecker', 'tabfocus', 'textcolor', 'textpattern', 'toc'),
-			'external_plugins' => array('compat3x', 'example', 'smileys'),
+			'external_plugins' => array('compat3x', 'example'),
 			'toolbar'          => array(
 				'styleselect'    => 'styles',
 				'formatselect'   => 'blocks',
