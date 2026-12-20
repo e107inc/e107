@@ -1181,6 +1181,7 @@ class usersettings_front // Begin Usersettings rewrite.
 
 		$sql->gen($qry); // Re-read the user data into curVal (ready for display)
 		$curVal=$sql->fetch();
+		$curVal['user_baseclasslist'] = $curVal['user_class'];
 		$curVal['user_class'] = varset($changedUserData['user_class'], $curVal['user_class']);
 		$curVal['userclass_list'] = $userMethods->addCommonClasses($curVal, FALSE);
 
