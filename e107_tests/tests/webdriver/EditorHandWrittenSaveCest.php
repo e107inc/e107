@@ -25,6 +25,10 @@ class EditorHandWrittenSaveCest
 
 	const ABOUT = 'ue-user-k4w2about';
 
+	const PAGE_EDITOR = '/e107_admin/cpage.php?mode=page&action=edit&id=';
+
+	const CUSTOM_BOX = 'page-fields--box';
+
 	const LEAVING = 'window.e107PageBeforeSave = true;';
 
 	const ARRIVED = 'return window.e107PageBeforeSave !== true && document.readyState === "complete";';
@@ -185,6 +189,43 @@ class EditorHandWrittenSaveCest
 		$this->submit($I, '#etrigger-submit');
 
 		$I->assertSame(\Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN), $I->grabFromDatabase('e107_user_extended', \Test\EditorFixtures::EXTENDED_COLUMN, array('user_extended_id' => $member)));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function aCustomRichTextFieldSavedUntouchedFromThePageFormIsStoredAsItWas(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$I->haveCurrentDatabaseStructure();
+		$chapter = $I->haveInDatabase('e107_page_chapters', \Test\Rows::chapter(array(
+			'chapter_parent' => 1,
+			'chapter_name'   => 'k4w2 custom fields',
+			'chapter_sef'    => 'k4w2-custom-fields',
+			'chapter_fields' => json_encode(array('box' => array('title' => 'Box', 'type' => 'bbarea', 'writeParms' => '', 'help' => ''))),
+		)));
+		$stored = array('box' => \Test\EditorCorpus::stored(\Test\EditorCorpus::REWRITTEN), '__trust__' => array('box' => 1));
+		$page = $I->haveInDatabase('e107_page', \Test\Rows::page(array(
+			'page_title'     => 'k4w2 custom fields',
+			'page_sef'       => 'k4w2-custom-fields',
+			'page_chapter'   => $chapter,
+			'page_text'      => 'Text',
+			'page_author'    => 1,
+			'page_datestamp' => time(),
+			'page_fields'    => json_encode($stored),
+		)));
+		$I->amOnPage(self::PAGE_EDITOR.$page);
+		$I->waitForEditor(self::CUSTOM_BOX);
+		$I->seeEditorEngine($case['engine']);
+		$field = $I->executeJS(\Helper\Editor::FIELD, array(self::CUSTOM_BOX));
+		$I->assertTrue($field['marked'], 'precondition: the text area says its save keeps an untouched text');
+
+		$this->saveTheEditorUntouched($I, self::CUSTOM_BOX);
+		$I->assertContains('page_fields__box', $I->executeJS(\Helper\Editor::LISTED), 'and the form lists it as untouched');
+
+		$this->submit($I, '#etrigger-submit');
+
+		$saved = json_decode($I->grabFromDatabase('e107_page', 'page_fields', array('page_id' => $page)), true);
+		$I->assertSame(array($stored['box'], 1), array($saved['box'], $saved['__trust__']['box']), 'saved untouched, the field is stored as it was, with its level');
 	}
 
 	/**
