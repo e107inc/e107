@@ -20,9 +20,6 @@ class NewsListersTest extends \Codeception\Test\Unit
 	/** @var int[] news_id by current, scheduled, ended and noone */
 	private $ids;
 
-	/** @var int */
-	private $category = 0;
-
 	protected function _before()
 	{
 		$this->marker = uniqid('NewsListersTest', false);
@@ -33,14 +30,9 @@ class NewsListersTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->clearMenuCaches();
-
-		if($this->category)
-		{
-			e107::getDb()->delete('news_category', 'category_id = '.(int) $this->category);
-			$this->category = 0;
-		}
+		$this->removeNewsCategories();
+		$this->removeNewsItems();
 	}
 
 	public function testTheNewsSearchFindsOnlyTheItemsANewsPageShows()
@@ -103,12 +95,13 @@ class NewsListersTest extends \Codeception\Test\Unit
 
 	public function testTheActiveCategoriesCountOnlyTheItemsANewsPageShows()
 	{
-		$this->haveNewsItemsAroundTheirDates($this->marker.'-in', array('news_category' => $this->haveCategory()));
+		$category = $this->haveCategory();
+		$this->haveNewsItemsAroundTheirDates($this->marker.'-in', array('news_category' => $category));
 
 		$tree = new e_news_category_tree();
 		$counts = array_column($tree->loadActive(true)->toArray(), 'category_news_count', 'category_id');
 
-		$this->assertSame(1, (int) $counts[$this->category]);
+		$this->assertSame(1, (int) $counts[$category]);
 	}
 
 	public function testTheNewsCategoriesListShowsOnlyTheItemsANewsPageShows()
@@ -220,14 +213,7 @@ class NewsListersTest extends \Codeception\Test\Unit
 	 */
 	private function haveCategory()
 	{
-		$this->category = (int) e107::getDb()->insert('news_category', array(
-			'category_name'             => $this->marker,
-			'category_sef'              => strtolower($this->marker),
-			'category_meta_description' => '',
-		));
-		$this->assertNotEmpty($this->category, 'could not plant the news category this test needs');
-
-		return $this->category;
+		return $this->haveNewsCategory($this->marker, array('category_sef' => strtolower($this->marker)));
 	}
 
 	/**

@@ -922,7 +922,7 @@ class rssCreate
 						// Optional
 						if(!empty($value['category_name']))
 						{
-							echo "<category term='".$tp->toRssForAuthor($value['category_name'], 0)."'/>\n";
+							echo "<category term='".$tp->attributeValue($tp->toRssForAuthor($value['category_name'], 0))."'/>\n";
 						}
 						//<contributor>
 						//	<name>Jane Doe</name>
