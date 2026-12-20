@@ -96,6 +96,8 @@ class core_news_url extends eUrlConfig
 		}
 		
 	//	return print_a($route,true);
+		$categoryId = vartrue($params['category_id'], varset($params['id']));
+
 		## news are passing array as it is retrieved from the DB, map vars to proper values
 		if(isset($params['news_id']) && !empty($params['news_id'])) $params['id'] = $params['news_id'];
 		//if(isset($params['news_sef']) && !empty($params['news_sef'])) $params['id'] = $params['news_sef'];
@@ -129,13 +131,13 @@ class core_news_url extends eUrlConfig
 				break;
 				
 				case 'category':
-					if(!vartrue($params['category_id']))
+					if(!$categoryId)
 					{
 						 $url .= 'default.0.'.$page;
 					}
 					else 
 					{
-						$url .= 'list.'.$params['category_id'].'.'.$page;
+						$url .= 'list.'.$categoryId.'.'.$page;
 					}
 				break;
 					
