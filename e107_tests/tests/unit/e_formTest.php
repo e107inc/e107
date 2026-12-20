@@ -402,8 +402,7 @@ class e_formTest extends \Codeception\Test\Unit
 	 */
 	public function testAnEditorBoxGivesTheRichTextEditorTheTextAsStored()
 	{
-		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => true, 'wysiwyg_list' => array('tinymce4' => 'TinyMce4'), 'post_html' => e_UC_PUBLIC));
-		$editor = e107::wysiwyg(null, true);
+		$restore = $this->withRichTextEditor(array('post_html' => e_UC_PUBLIC));
 
 		try
 		{
@@ -433,8 +432,7 @@ class e_formTest extends \Codeception\Test\Unit
 		}
 		finally
 		{
-			e107::wysiwyg($editor);
-			$restorePrefs();
+			$restore();
 		}
 	}
 
