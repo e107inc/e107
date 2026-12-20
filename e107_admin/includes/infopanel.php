@@ -35,7 +35,42 @@ class adminstyle_infopanel
 			return;
 		}
 
+		$updateChecks = e107::getUser()->isMainAdmin() ? $this->updateChecks() : '';
 
+		$code = "
+		jQuery(function($){
+  			$('#e-adminfeed').load('".e_ADMIN."admin.php?mode=core&type=feed&e-token=".defset('e_TOKEN')."');
+  		    $('#e-adminfeed-plugin').load('".e_ADMIN."admin.php?mode=addons&type=plugin&e-token=".defset('e_TOKEN')."');
+  		    $('#e-adminfeed-theme').load('".e_ADMIN."admin.php?mode=addons&type=theme&e-token=".defset('e_TOKEN')."');
+
+  		    ".$updateChecks."
+
+		});
+		";
+
+
+
+
+
+
+
+
+		e107::js('inline',$code,'jquery');
+
+		if (isset($_POST['submit-mye107']) || varset($_POST['submit-mymenus']))
+		{
+			$this->savePref('core-infopanel-mye107', $_POST['e-mye107']);
+			$this->savePref('core-infopanel-menus', $_POST['e-mymenus']);
+		}
+
+		$this->iconlist = e107::getNav()->adminLinks();
+	}
+
+	/**
+	 * @return string the dashboard script asking whether the core or the add-ons need updating, which boot.php answers for the main admin alone
+	 */
+	private function updateChecks()
+	{
 		$coreUpdateCheck = '';
 		$addonUpdateCheck = '';
 
@@ -78,36 +113,7 @@ class adminstyle_infopanel
 
 		}
 
-
-
-		$code = "
-		jQuery(function($){
-  			$('#e-adminfeed').load('".e_ADMIN."admin.php?mode=core&type=feed&e-token=".defset('e_TOKEN')."');
-  		    $('#e-adminfeed-plugin').load('".e_ADMIN."admin.php?mode=addons&type=plugin&e-token=".defset('e_TOKEN')."');
-  		    $('#e-adminfeed-theme').load('".e_ADMIN."admin.php?mode=addons&type=theme&e-token=".defset('e_TOKEN')."');
-
-  		    ".$coreUpdateCheck."
-  		    ".$addonUpdateCheck."
-
-		});
-		";
-
-
-
-
-
-
-
-
-		e107::js('inline',$code,'jquery');
-
-		if (isset($_POST['submit-mye107']) || varset($_POST['submit-mymenus']))
-		{
-			$this->savePref('core-infopanel-mye107', $_POST['e-mye107']);
-			$this->savePref('core-infopanel-menus', $_POST['e-mymenus']);
-		}
-
-		$this->iconlist = e107::getNav()->adminLinks();
+		return $coreUpdateCheck.$addonUpdateCheck;
 	}
 
 	/**
