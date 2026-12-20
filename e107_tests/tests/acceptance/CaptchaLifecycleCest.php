@@ -40,6 +40,7 @@ class CaptchaLifecycleCest
 	public function _after(AcceptanceTester $I)
 	{
 		$I->amOnProbe('act=teardown');
+		$I->clearMailLog();
 	}
 
 	/**
@@ -94,11 +95,11 @@ class CaptchaLifecycleCest
 	{
 		$I->wantTo('deliver a contact message that answers the CAPTCHA as rendered');
 
-		$I->probe('act=clearmaillog');
+		$I->clearMailLog();
 
 		$I->sendPostRequest('/contact.php', $this->answeredSubmission($I));
 
-		$I->assertStringContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringContainsString('Mail-ID=', $I->grabMailLog(),
 			'a correct answer must be accepted');
 	}
 
@@ -106,14 +107,14 @@ class CaptchaLifecycleCest
 	{
 		$I->wantTo('refuse a contact message that answers the CAPTCHA wrongly');
 
-		$I->probe('act=clearmaillog');
+		$I->clearMailLog();
 
 		$post = $this->answeredSubmission($I);
 		$post['code_verify'] = 'not-the-answer';
 
 		$I->sendPostRequest('/contact.php', $post);
 
-		$I->assertStringNotContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringNotContainsString('Mail-ID=', $I->grabMailLog(),
 			'a wrong answer must be refused');
 	}
 
@@ -128,7 +129,7 @@ class CaptchaLifecycleCest
 	{
 		$I->wantTo('refuse a second attempt at a challenge that was already answered wrongly');
 
-		$I->probe('act=clearmaillog');
+		$I->clearMailLog();
 
 		$post = $this->answeredSubmission($I);
 		$right = $post['code_verify'];
@@ -136,13 +137,13 @@ class CaptchaLifecycleCest
 		$post['code_verify'] = 'not-the-answer';
 		$I->sendPostRequest('/contact.php', $post);
 
-		$I->assertStringNotContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringNotContainsString('Mail-ID=', $I->grabMailLog(),
 			'the wrong answer must be refused before the replay is tested');
 
 		$post['code_verify'] = $right;
 		$I->sendPostRequest('/contact.php', $post);
 
-		$I->assertStringNotContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringNotContainsString('Mail-ID=', $I->grabMailLog(),
 			'a challenge already answered wrongly must not accept the right answer afterwards');
 	}
 
@@ -150,18 +151,18 @@ class CaptchaLifecycleCest
 	{
 		$I->wantTo('refuse a solved challenge that is submitted a second time');
 
-		$I->probe('act=clearmaillog');
+		$I->clearMailLog();
 
 		$post = $this->answeredSubmission($I);
 		$I->sendPostRequest('/contact.php', $post);
 
-		$I->assertStringContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringContainsString('Mail-ID=', $I->grabMailLog(),
 			'the first submission must be accepted before the replay is tested');
 
-		$I->probe('act=clearmaillog');
+		$I->clearMailLog();
 		$I->sendPostRequest('/contact.php', $post);
 
-		$I->assertStringNotContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringNotContainsString('Mail-ID=', $I->grabMailLog(),
 			'a solved challenge must not be spendable twice');
 	}
 
@@ -177,7 +178,7 @@ class CaptchaLifecycleCest
 	{
 		$I->wantTo('refuse a challenge that was issued for a different form');
 
-		$I->probe('act=clearmaillog');
+		$I->clearMailLog();
 
 		$I->amOnPage('/fpw.php');
 		$foreign = $this->tokenFromSource($I, $I->grabPageSource());
@@ -193,7 +194,7 @@ class CaptchaLifecycleCest
 
 		$I->sendPostRequest('/contact.php', $post);
 
-		$I->assertStringNotContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringNotContainsString('Mail-ID=', $I->grabMailLog(),
 			'a challenge issued for the password reset form must not be answerable on the contact form');
 	}
 
@@ -256,9 +257,9 @@ class CaptchaLifecycleCest
 
 		// The control. An answered challenge does write, and the instrument
 		// above has to be able to see it.
-		$I->probe('act=clearmaillog');
+		$I->clearMailLog();
 		$I->sendPostRequest('/contact.php', $this->answeredSubmission($I));
-		$I->assertStringContainsString('Mail-ID=', $this->mailLog($I),
+		$I->assertStringContainsString('Mail-ID=', $I->grabMailLog(),
 			'the control submission must be accepted, or it wrote no marker to find');
 
 		$spent = $this->snapshot($I);
@@ -487,15 +488,6 @@ class CaptchaLifecycleCest
 	}
 
 	/**
-	 * @param AcceptanceTester $I
-	 * @return string mail log contents
-	 */
-	private function mailLog(AcceptanceTester $I)
-	{
-		return $I->grabProbe('act=maillog');
-	}
-
-	/**
 	 * @return string
 	 */
 	private function probeSource()
@@ -515,7 +507,6 @@ e107::getDb()->delete('banlist', 'banlist_bantype IN (2, -2)');
 
 $act = isset($_GET['act']) ? $_GET['act'] : '';
 $config = e107::getConfig('core');
-$logFile = e_LOG.'mailoutlog.log';
 
 /**
  * Where PHP is keeping its session files, whatever the site asked for.
@@ -577,7 +568,6 @@ switch($act)
 		$config->remove('e107_tests_captcha_contacts_backup');
 		$config->remove('e107_tests_captcha_fpwcode_backup');
 		$config->save(false, true, false);
-		@unlink($logFile);
 		echo "PROBE_OK\n";
 		break;
 
@@ -614,17 +604,6 @@ switch($act)
 		echo 'SESSIONROWS='.$sessionRows."\n";
 		echo 'CACHEFILES='.e107_test_count(e_CACHE_CONTENT.'*')."\n";
 		echo 'SPENT='.e107_test_count(e_CACHE_CONTENT.secure_image::SPENT_DIRECTORY.'*'.secure_image::SPENT_SUFFIX)."\n";
-		break;
-
-	case 'clearmaillog':
-		@unlink($logFile);
-		echo "PROBE_OK\n";
-		break;
-
-	case 'maillog':
-		clearstatcache();
-		echo "PROBE_OK\n";
-		echo is_readable($logFile) ? file_get_contents($logFile) : '';
 		break;
 
 	default:

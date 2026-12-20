@@ -161,7 +161,7 @@ class AccountSessionsCest
 		$I->haveSitePrefUntilAfter('disallowMultiLogin', 1);
 		$I->haveSitePrefUntilAfter('roll_log_active', 1);
 		$userId = $I->haveMember('sessionslive', self::PASSWORD);
-		$other = $this->haveSessionOf($I, $userId, 'a', time());
+		$other = $I->haveAccountSession($userId, 'a', time(), time());
 		$lastLog = $this->lastLogId($I);
 
 		$I->loginAsMember('sessionslive', self::PASSWORD);
@@ -178,7 +178,7 @@ class AccountSessionsCest
 		$I->haveSitePrefUntilAfter('disallowMultiLogin', 1);
 		$I->haveSitePrefUntilAfter('roll_log_active', 1);
 		$userId = $I->haveMember('sessionsidle', self::PASSWORD);
-		$this->haveSessionOf($I, $userId, 'b', 1);
+		$I->haveAccountSession($userId, 'b', 1, 1);
 		$lastLog = $this->lastLogId($I);
 
 		$I->loginAsMember('sessionsidle', self::PASSWORD);
@@ -212,14 +212,7 @@ class AccountSessionsCest
 		$userId = $I->haveMember('sessionssibling', self::PASSWORD);
 		$I->loginAsMember('sessionssibling', self::PASSWORD);
 		$I->probe('act=unrecord');
-		$I->haveInDatabase(self::TABLE, array(
-			'user_session_handle'  => str_repeat('c', 32),
-			'user_session_user'    => $userId,
-			'user_session_started' => 0,
-			'user_session_seen'    => time(),
-			'user_session_ip'      => '',
-			'user_session_agent'   => '',
-		));
+		$I->haveAccountSession($userId, 'c', 0, time());
 
 		$I->assertSame((string) $userId, $this->probe($I)['USER_ID']);
 	}
@@ -288,29 +281,6 @@ class AccountSessionsCest
 
 		$this->returnAs($I, $second);
 		$I->assertSame((string) $userId, $this->probe($I)['USER_ID'], 'the second browser stays signed in');
-	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @param int $userId
-	 * @param string $fill the character the handle repeats
-	 * @param int $seen
-	 * @return string the handle
-	 */
-	private function haveSessionOf(AcceptanceTester $I, $userId, $fill, $seen)
-	{
-		$handle = str_repeat($fill, 32);
-
-		$I->haveInDatabase(self::TABLE, array(
-			'user_session_handle'  => $handle,
-			'user_session_user'    => $userId,
-			'user_session_started' => $seen,
-			'user_session_seen'    => $seen,
-			'user_session_ip'      => '',
-			'user_session_agent'   => '',
-		));
-
-		return $handle;
 	}
 
 	/**
