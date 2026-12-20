@@ -40,7 +40,7 @@ class forum_classCountersTest extends \Test\Unit
 	public function testDeletingAThreadCountsItOffAForumWhoseReplyCountIsAlreadyLower()
 	{
 		$forumId = $this->haveForum('e107help probe forum', $this->categoryId);
-		$threadId = $this->haveThreadWithReplies($forumId, 2);
+		list($threadId) = $this->haveForumThreadWithReplies($forumId, 2, 0, self::GUEST);
 		$this->haveForumCounts($forumId, 3, 1);
 
 		$this->forum->threadDelete($threadId);
@@ -52,7 +52,7 @@ class forum_classCountersTest extends \Test\Unit
 	{
 		$fromId = $this->haveForum('e107help probe forum left', $this->categoryId);
 		$toId = $this->haveForum('e107help probe forum joined', $this->categoryId);
-		$threadId = $this->haveThreadWithReplies($fromId, 2);
+		list($threadId) = $this->haveForumThreadWithReplies($fromId, 2, 0, self::GUEST);
 		$this->haveForumCounts($fromId, 3, 0);
 
 		$this->forum->threadMove($threadId, $toId);
@@ -64,7 +64,7 @@ class forum_classCountersTest extends \Test\Unit
 	public function testRecountingEveryForumKeepsTheRequestsLongerTimeLimit()
 	{
 		$forumId = $this->haveForum('e107help probe forum', $this->categoryId);
-		$this->haveThreadWithReplies($forumId, 1);
+		$this->haveForumThreadWithReplies($forumId, 1, 0, self::GUEST);
 
 		self::assertSame('600', self::executionLimitAfter(600, function ()
 		{
@@ -75,52 +75,5 @@ class forum_classCountersTest extends \Test\Unit
 		{
 			$this->forum->forumUpdateLastpost('forum', 'all', true);
 		}), 'finding the last post of every forum and thread');
-	}
-
-	/**
-	 * @param int $forumId
-	 * @param int $replies
-	 * @return int the thread id, its opening post and $replies replies planted
-	 */
-	private function haveThreadWithReplies($forumId, $replies)
-	{
-		$threadId = $this->haveForumThread('e107help probe thread', $forumId, 0, self::GUEST);
-
-		for($post = 0; $post <= $replies; $post++)
-		{
-			$this->haveForumPost('e107help probe post '.$post, $threadId, $forumId, 0);
-		}
-
-		e107::getDb()->createQueryBuilder()->update('forum_thread')
-			->set('thread_total_replies', $replies)
-			->where('thread_id', $threadId)->execute();
-
-		return $threadId;
-	}
-
-	/**
-	 * @param int $forumId
-	 * @param int $threads
-	 * @param int $replies
-	 * @return void
-	 */
-	private function haveForumCounts($forumId, $threads, $replies)
-	{
-		e107::getDb()->createQueryBuilder()->update('forum')
-			->set('forum_threads', $threads)->set('forum_replies', $replies)
-			->where('forum_id', $forumId)->execute();
-	}
-
-	/**
-	 * @param int $forumId
-	 * @return int[] forum_threads and forum_replies
-	 */
-	private function forumCounts($forumId)
-	{
-		$row = e107::getDb()->createQueryBuilder()
-			->select('forum_threads', 'forum_replies')->from('forum')
-			->where('forum_id', $forumId)->fetchRow();
-
-		return array((int) $row['forum_threads'], (int) $row['forum_replies']);
 	}
 }
