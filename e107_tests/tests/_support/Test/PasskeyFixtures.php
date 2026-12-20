@@ -14,6 +14,7 @@ use e107\Passkey\Passkey;
 use e107\Passkey\Passkeys;
 use e107\Security\Base64Url;
 use e107\Security\Random;
+use e107\User\AccountSession;
 use InvalidArgumentException;
 
 /**
@@ -22,15 +23,18 @@ use InvalidArgumentException;
 trait PasskeyFixtures
 {
 	/**
+	 * Creates the passkey table, and has the passkey service's own database handle look for it afresh.
+	 *
 	 * @return void
 	 */
 	protected function havePasskeyTable()
 	{
 		CoreTable::create('passkey');
+		\e107::getDb('passkey')->resetTableList();
 	}
 
 	/**
-	 * Takes away the passkey table and every spent ticket's marker.
+	 * Takes away the passkey table and every spent ticket's marker, and has the passkey service's own database handle look for the table afresh.
 	 *
 	 * @return void
 	 */
@@ -38,6 +42,7 @@ trait PasskeyFixtures
 	{
 		\e107::getDb()->createQueryBuilder()->delete('tmp')->whereLike('tmp_ip', 'pk%')->execute();
 		CoreTable::drop('passkey');
+		\e107::getDb('passkey')->resetTableList();
 	}
 
 	/**
@@ -191,5 +196,17 @@ trait PasskeyFixtures
 				self::assertNotSame('', $expected->getMessage());
 			}
 		}
+	}
+
+	/**
+	 * @param AccountSession[] $sessions
+	 * @return string[] their handles, in the same order
+	 */
+	protected static function handles(array $sessions)
+	{
+		return array_map(function (AccountSession $session)
+		{
+			return $session->handle();
+		}, $sessions);
 	}
 }
