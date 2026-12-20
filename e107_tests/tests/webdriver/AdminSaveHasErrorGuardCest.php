@@ -14,7 +14,8 @@ class AdminSaveHasErrorGuardCest
 
 	const PREFS = '/e107_admin/prefs.php';
 	const SITE_URL = 'input#siteurl';
-	const EMAIL_PANEL = "a.e-nav-pane[href='#core-prefs-email']";
+	const EMAIL_LINK = "a.e-nav-pane[href='#core-prefs-email']";
+	const EMAIL_PANEL = '#core-prefs-email';
 	const EMAIL_SAVE = '#updateprefs-email';
 	const FAILED_LOGIN_LIMIT = "input[name='failed_login_limit']";
 
@@ -101,8 +102,7 @@ class AdminSaveHasErrorGuardCest
 		$I->waitForElementVisible(self::SITE_URL, self::TIMEOUT);
 
 		$I->fillField(self::SITE_URL, 'foo');
-		$I->click(self::EMAIL_PANEL);
-		$I->waitForElementVisible(self::EMAIL_SAVE, self::TIMEOUT);
+		$this->openTheEmailPanel($I);
 		$I->waitForElementNotVisible(self::SITE_URL, self::TIMEOUT);
 		$I->seeElementInDOM(self::SITE_URL.'.has-error');
 		$this->recordWhatTheSubmitDoes($I);
@@ -121,8 +121,7 @@ class AdminSaveHasErrorGuardCest
 		$I->wantTo('save the Email panel while a number stored in another panel is past its maximum');
 		$I->haveSitePrefUntilAfter('failed_login_limit', 20);
 		$I->amOnPage(self::PREFS);
-		$I->click(self::EMAIL_PANEL);
-		$I->waitForElementVisible(self::EMAIL_SAVE, self::TIMEOUT);
+		$this->openTheEmailPanel($I);
 		$I->seeElementInDOM(self::FAILED_LOGIN_LIMIT.':invalid');
 		$I->executeJS('document.querySelector("'.self::EMAIL_SAVE.'").form.action = "/index.php";');
 		$this->recordWhatTheSubmitDoes($I);
@@ -186,6 +185,16 @@ class AdminSaveHasErrorGuardCest
 	{
 		$I->amEditingNewsItem($id);
 		$I->waitForElement($readyWhen, self::TIMEOUT);
+	}
+
+	/**
+	 * Returns once the Email panel has finished sliding in.
+	 */
+	private function openTheEmailPanel(\WebDriverTester $I)
+	{
+		$I->click(self::EMAIL_LINK);
+		$I->waitForElementVisible(self::EMAIL_SAVE, self::TIMEOUT);
+		$I->waitForEffectsEnded(self::EMAIL_PANEL, self::TIMEOUT);
 	}
 
 	/**
