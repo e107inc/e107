@@ -2679,7 +2679,9 @@ class e_form
 				{
 					$hookObj = e107::getAddon($plugin, 'e_parse');
 
-					if($tmp = e107::callMethod($hookObj, 'toWYSIWYG', $value, $opts))
+					$tmp = e107::callMethod($hookObj, 'toWYSIWYG', $value, $opts);
+
+					if(is_string($tmp))
 					{
 						$value = $tmp;
 					}
