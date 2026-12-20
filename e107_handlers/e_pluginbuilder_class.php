@@ -15,6 +15,7 @@ class e_pluginbuilder
 		var $tableList = array();
 		var $createFiles = false;
 		private $buildTable = false;
+		private $skeletonFolder = e_PLUGIN.'_blank/';
 
 
 		function __construct()
@@ -536,7 +537,7 @@ $content .= '}';
 			{
 				$addon     = e107::getParser()->filter($addon, 'file');
 				$addonDest = str_replace("_blank",$this->pluginName,$addon);
-				$source         = e_PLUGIN."_blank/".$addon.".php";
+				$source         = $this->skeletonFolder.$addon.".php";
 				$destination    = e_PLUGIN.$this->pluginName. "/".$addonDest.".php";
 
 				if(file_exists($destination) && empty($this->createFiles))
@@ -603,8 +604,13 @@ $content .= '}';
 
 			array_unshift($list,'_blank', '_blank_setup', '_blank_menu', '_blank_template', '_blank_shortcodes');
 
-			$templateFiles = scandir(e_PLUGIN."_blank");
+			$templateFiles = is_dir($this->skeletonFolder) ? scandir($this->skeletonFolder) : false;
 
+			if($templateFiles === false)
+			{
+				e107::getMessage()->addWarning(e107::getParser()->lanVars(EPL_ADLAN_BUILDER_SKELETON_MISSING, basename($this->skeletonFolder)));
+				$templateFiles = array();
+			}
 
 
 	//print_a($list);
@@ -1660,7 +1666,7 @@ TEMPLATE;
 				$icons = [16,32,128];
 				foreach($icons as $size)
 				{
-					@copy(e_PLUGIN.'_blank/images/icon_'.$size.'.png', $imgDir.'/icon_'.$size.'.png');
+					@copy($this->skeletonFolder.'images/icon_'.$size.'.png', $imgDir.'/icon_'.$size.'.png');
 				}
 			}
 
