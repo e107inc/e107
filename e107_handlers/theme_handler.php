@@ -1620,10 +1620,20 @@ class themeHandler
 		if(isset($_POST['submit_style']))
 		{
 			$siteTheme = e107::getConfig()->get('sitetheme');
+			$postedLayouts = isset($_POST['custompages']) && is_array($_POST['custompages']) ? array_keys($_POST['custompages']) : array();
+
+			if(!empty($_POST['layout_default']))
+			{
+				$postedLayouts[] = $_POST['layout_default'];
+			}
 
 			if(varset($_POST['curTheme']) !== $siteTheme)
 			{
 				$mes->addError(defset('TPVLAN_REFUSED_NOT_SITE_THEME', 'Not the site theme'));
+			}
+			elseif(!$this->declaresLayouts($siteTheme, $postedLayouts))
+			{
+				$mes->addError(TPVLAN_REFUSED_LAYOUT_NOT_DECLARED);
 			}
 			else
 			{
@@ -2977,15 +2987,20 @@ class themeHandler
 
 
 	/**
-	 * Find the default layout as marked in theme.xml
+	 * Find the default layout: the posted one where the theme declares it, else the one marked in theme.xml.
 	 * @param $theme
-	 * @return int|string
+	 * @return int|string|null null where the theme declares layouts and marks none of them default
 	 */
 	function findDefault($theme)
 	{
 		if(!empty($_POST['layout_default']))
 		{
-			return e107::getParser()->filter($_POST['layout_default'], 'w');
+			$posted = e107::getParser()->filter($_POST['layout_default'], 'w');
+
+			if($this->declaresLayouts($theme, array($posted)))
+			{
+				return $posted;
+			}
 		}
 
 	//	$l = $this->themeArray[$theme];
@@ -3010,6 +3025,28 @@ class themeHandler
 		{
 			return "";
 		}
+
+		return null;
+	}
+
+	/**
+	 * @param string $theme theme folder
+	 * @param array $layouts layout names as posted
+	 * @return bool whether $theme declares every one of $layouts
+	 */
+	private function declaresLayouts($theme, $layouts)
+	{
+		$declared = e107::getTheme($theme)->get('layouts');
+
+		foreach($layouts as $layout)
+		{
+			if(is_array($layout) || !isset($declared[$layout]))
+			{
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -3049,9 +3086,9 @@ class themeHandler
 		$mes            = e107::getMessage();
 
 		$themeCSS       = vartrue($_POST['themecss'],'style.css');
-		$themeLayout    = vartrue($_POST['layout_default'], 'default');
+		$themeLayout    = !empty($_POST['layout_default']) ? $_POST['layout_default'] : $this->findDefault($this->id);
 
-		e107::getConfig()->setPosted('themecss',$themeCSS)->setPosted('sitetheme_deflayout', $themeLayout);
+		e107::getConfig()->setPosted('themecss',$themeCSS)->setPosted('sitetheme_deflayout', vartrue($themeLayout, 'default'));
 
 		$msg = $this->setThemeConfig();
 
