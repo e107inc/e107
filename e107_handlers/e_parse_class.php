@@ -1530,11 +1530,13 @@ class e_parse
 		$totalLength = 0;
 		$openTags = array();
 		$truncate = '';
+		$lastSpace = 0;
+		$openAtLastSpace = array();
 		preg_match_all('/(<\/?([\w+]+)[^>]*>)?([^<>]*)/', $text, $tags, PREG_SET_ORDER);
 
 		foreach ($tags as $tag)
 		{
-			if (!$tag[2] || !preg_match('/img|br|input|hr|area|base|basefont|col|frame|isindex|link|meta|param/i', $tag[2]))
+			if (!$tag[2] || !preg_match('/^(?:img|br|wbr|input|hr|area|base|basefont|col|frame|isindex|link|meta|param)$/i', $tag[2]))
 			{
 				if (preg_match('/<[\w]+[^>]*>/', $tag[0]))
 				{
@@ -1542,7 +1544,7 @@ class e_parse
 				}
 				elseif (preg_match('/<\/([\w]+)[^>]*>/', $tag[0], $closeTag))
 				{
-					$pos = array_search($closeTag[1], $openTags);
+					$pos = array_search(strtolower($closeTag[1]), array_map('strtolower', $openTags));
 					if ($pos !== false)
 					{
 						array_splice($openTags, $pos, 1);
@@ -1552,34 +1554,31 @@ class e_parse
 			$truncate .= $tag[1];
 			$units = $this->visibleUnits($tag[3], (int) (float) $length - $totalLength + 1);
 			$contentLength = count($units);
+			$cut = $contentLength + $totalLength > $length;
+			$kept = $cut ? implode('', array_slice($units, 0, max(0, $length - $totalLength))) : $tag[3];
 
-			if ($contentLength + $totalLength > $length)
+			$space = strrpos($kept, ' ');
+			if ($space !== false)
 			{
-				$truncate .= implode('', array_slice($units, 0, max(0, $length - $totalLength)));
+				$lastSpace = strlen($truncate) + $space;
+				$openAtLastSpace = $openTags;
+			}
+			$truncate .= $kept;
+
+			if ($cut)
+			{
 				break;
 			}
-
-			$truncate .= $tag[3];
 			$totalLength += $contentLength;
 			if ($totalLength >= $length)
 			{
 				break;
 			}
 		}
-		if (!$exact)
+		if (!$exact && $lastSpace > 0)
 		{
-			list($truncate, $bits) = $this->splitAtLastSpace($truncate);
-			preg_match_all('/<\/([a-z]+)>/i', $bits, $droppedTags, PREG_SET_ORDER);
-			if (!empty($droppedTags))
-			{
-				foreach ($droppedTags as $closingTag)
-				{
-					if (!in_array($closingTag[1], $openTags))
-					{
-						array_unshift($openTags, $closingTag[1]);
-					}
-				}
-			}
+			$truncate = (string) substr($truncate, 0, $lastSpace);
+			$openTags = $openAtLastSpace;
 		}
 		$truncate .= $ending;
 		foreach ($openTags as $tag)
