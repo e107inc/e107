@@ -357,7 +357,7 @@ class e_search
 				{
 					$matches = $qb->getPlatform()->getRegexpOperator().' '.$qb->createNamedParameter($regexp);
 					$field_condition = $qb->raw(e107::getBB()->comparisonOfReadableTextSql($field, $hideOpen[$field_key], $matches, $findsTextBeforeHide));
-					$field_conditions[] = $negate ? $expr->not($field_condition) : $field_condition;
+					$field_conditions[] = $negate ? $expr->anyOf($qb->raw($field.' IS NULL'), $expr->not($field_condition)) : $field_condition;
 				}
 
 				$key_group = ($key_operator == 'OR ') ? $expr->anyOf(...$field_conditions) : $expr->allOf(...$field_conditions);
