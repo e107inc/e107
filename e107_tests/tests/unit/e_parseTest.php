@@ -3932,6 +3932,37 @@ EXPECTED;
 	}
 
 	/**
+	 * @return array<string, array{string, string}> a file name, then the pattern of the encoded URL {@see e_parse::thumbUrl()} gives for it
+	 */
+	public function encodedThumbnailsUnderSefMediaUrls()
+	{
+		$sef = '#/media/img/[-A-Za-z0-9+/]*={0,3}\.%s$#';
+		$plain = '#/thumb\.php\?id=[-A-Za-z0-9+/]*={0,3}$#';
+
+		return array(
+			'a png'                        => array('2_photo.png', sprintf($sef, 'png')),
+			'a jpeg in capitals'           => array('2_photo.JPEG', sprintf($sef, 'jpg')),
+			'no extension, as phpBB names' => array('2_5f1e0c9a', $plain),
+			'an extension the rule skips'  => array('2_photo.webp', $plain),
+			'markup after the last dot'    => array("2_photo.png' autofocus onfocus='alert(1)", $plain),
+		);
+	}
+
+	/**
+	 * @dataProvider encodedThumbnailsUnderSefMediaUrls
+	 * @param string $file
+	 * @param string $pattern
+	 */
+	public function testAnEncodedThumbnailUrlIsOneTheRewriteRuleServes($file, $pattern)
+	{
+		$this->tp->setmodRewriteMedia(true);
+
+		$url = $this->tp->thumbUrl(e_MEDIA.'plugins/forum/attachments/user_000002/'.$file, 'w=0&x=1', true);
+
+		self::assertMatchesRegularExpression($pattern, $url);
+	}
+
+	/**
 	 * @return array[] the name of {@see e_parse::toImage()} or {@see e_parse::toIcon()}, then a file and the parameters to call it with
 	 */
 	public function picturesGivenAReferrerPolicy()
