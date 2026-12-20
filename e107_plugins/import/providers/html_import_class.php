@@ -243,17 +243,17 @@ class html_import extends base_import_class
 		{
 			$text .= "<tr>
 				
-			<td>".$data['title']."</td>\n
+			<td>".$tp->toAttribute($data['title'], true)."</td>\n
 			<td>".$tp->text_truncate($data['body'],150)."</td>\n
 			<td>
-			 		<a class='e-dialog' href='".$this->localPath.$key."'>".$key."</a>
+			 		<a class='e-dialog' href='".$tp->toAttribute($this->localPath.$key, true)."'>".$tp->toAttribute($key, true)."</a>
 			 	</td>
 			
 			";
 
 			$text .= "
 			 	<td>
-			 		".$frm->select('add__'.$key,array('news'=>'News','page'=>'Page','0'=>'Ignore'))."
+			 		".$frm->select('add__'.$tp->toAttribute($key, true),array('news'=>'News','page'=>'Page','0'=>'Ignore'))."
 			 	</td>
 			 </tr>";
 		}
