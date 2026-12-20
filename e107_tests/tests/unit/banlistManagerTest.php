@@ -248,13 +248,21 @@ class banlistManagerTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @return string path of the IP ban file eIPHandler reads on every request
+	 */
+	private function banFile()
+	{
+		return e107::getIPHandler()->getConfigDir().eIPHandler::BAN_FILE_IP_NAME.eIPHandler::BAN_FILE_EXTENSION;
+	}
+
+	/**
 	 * The match tokens of the generated IP ban file, in the order written.
 	 *
 	 * @return array
 	 */
 	private function banFileTokens()
 	{
-		$file = e107::getIPHandler()->getConfigDir().eIPHandler::BAN_FILE_IP_NAME.eIPHandler::BAN_FILE_EXTENSION;
+		$file = $this->banFile();
 		self::assertFileExists($file, 'writeBanListFiles() wrote no IP ban file');
 
 		$tokens = array();
@@ -352,6 +360,71 @@ class banlistManagerTest extends \Codeception\Test\Unit
 		{
 			self::assertNotSame(0, strpos($visitor, $token),
 				'no entry may match an address nobody banned, and this one does: '.$token);
+		}
+	}
+
+	/**
+	 * A second rewrite of the ban files, under way when the first one publishes, must not cost the published IP file any entry.
+	 */
+	public function testARewriteStillUnderWayDoesNotCostAFinishedOneItsEntries()
+	{
+		$this->haveBan(self::IP_TRIGGERED);
+		$this->haveBan(self::IP_UNTOUCHED);
+		$this->mgr->writeBanListFiles('ip');
+		$published = file_get_contents($this->banFile());
+
+		require_once(__DIR__.'/fixtures/BanlistRewriteOvertakenFixture.php');
+		$config = e107::getMySQLConfig();
+		$reader = new BanlistRewriteOvertaken();
+		self::assertTrue($reader->connect($config['mySQLserver'], $config['mySQLuser'], $config['mySQLpassword'], true)
+			&& $reader->database($config['mySQLdefaultdb'], $config['mySQLprefix']), 'the stand-in needs a session of its own');
+
+		$stalled = 0;
+		$reader->onLastRow = function () use (&$stalled)
+		{
+			try
+			{
+				self::onConnection(new BanlistRewriteStalled(), function ()
+				{
+					(new banlistManager())->writeBanListFiles('ip');
+				});
+			}
+			catch(RuntimeException $e)
+			{
+				$stalled++;
+			}
+		};
+
+		$mgr = $this->mgr;
+		self::onConnection($reader, function () use ($mgr)
+		{
+			$mgr->writeBanListFiles('ip');
+		});
+
+		self::assertSame(1, $stalled, 'the second rewrite has to have started and stopped at its read');
+		self::assertSame($published, file_get_contents($this->banFile()),
+			'the rewrite that finished has to leave the file eIPHandler reads exactly as it wrote it');
+	}
+
+	/**
+	 * Run $run with $db as {@see e107::getDb()}, putting the connection found there back afterwards, whatever $run does.
+	 *
+	 * @param e_db $db
+	 * @param callable $run
+	 * @return void
+	 */
+	private static function onConnection($db, $run)
+	{
+		$found = e107::getRegistry('core/e107/singleton/db');
+		e107::setRegistry('core/e107/singleton/db', $db);
+
+		try
+		{
+			call_user_func($run);
+		}
+		finally
+		{
+			e107::setRegistry('core/e107/singleton/db', $found);
 		}
 	}
 }

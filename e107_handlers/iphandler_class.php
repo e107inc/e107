@@ -1373,44 +1373,27 @@ class banlistManager
 	 *		BAN_FILE_CSV_NAME
 	 *		BAN_FILE_EXTENSION		File extension to append
 	 *
-	 */ 
+	 *	@return bool whether every requested file was written
+	 */
 	public function writeBanListFiles($options = 'ip', $typeList = '')
 	{
 		e107::getMessage()->addDebug("Writing new Banlist files.");
 		$sql = e107::getDb();
 		$ipManager = e107::getIPHandler();
 
-		$optList = explode(',',$options);
-		$fileList = array();				// Array of file handles once we start
-
 		$fileNameList = array('ip' => eIPHandler::BAN_FILE_IP_NAME, 'htaccess' => eIPHandler::BAN_FILE_HTACCESS, 'csv' => eIPHandler::BAN_FILE_CSV_NAME);
+		$optList = array_unique(array_intersect(explode(',', $options), array_keys($fileNameList)));
+
+		if (empty($optList))
+		{
+			return false;
+		}
+
+		$text = array_fill_keys($optList, "<?php\n; die();\n");
 
 		$qry = 'SELECT * FROM `#banlist` ';
 		if ($typeList != '') $qry .= " WHERE`banlist_bantype` IN ({$typeList})";
 		$qry .= ' ORDER BY `banlist_bantype` DESC';			// Order ensures whitelisted addresses appear first
-
-		// Create a temporary file for each type as demanded. Vet the options array on this pass, as well
-		foreach($optList as $k => $opt)
-		{
-			if (isset($fileNameList[$opt]))
-			{
-				if ($tmp = fopen($this->ourConfigDir.$fileNameList[$opt].'_tmp'.eIPHandler::BAN_FILE_EXTENSION, 'w'))
-				{
-					$fileList[$opt] = $tmp;			// Save file handle
-					fwrite($fileList[$opt], "<?php\n; die();\n");
-					//echo "Open File for write: ".$this->ourConfigDir.$fileNameList[$opt].'_tmp'.eIPHandler::BAN_FILE_EXTENSION.'<br />';
-				}
-				else
-				{
-					unset($optList[$k]);
-					/// @todo - flag error?
-				}
-			}
-			else
-			{
-				unset($optList[$k]);
-			}
-		}
 
 		if ($sql->gen($qry))
 		{
@@ -1439,27 +1422,32 @@ class banlistManager
 							$line .= $row['banlist_bantype'].',"'.$row['banlist_reason'].'","'.$row['banlist_notes'].'"'."\n";
 							break;
 					}
-					fwrite($fileList[$opt], $line);
+					$text[$opt] .= $line;
 				}
 			}
 		}
-		
-		// Now close each file
+
+		$written = true;
+
 		foreach ($optList as $opt)
 		{
-			fclose($fileList[$opt]);
+			$written = $this->replaceFile($this->ourConfigDir.$fileNameList[$opt].eIPHandler::BAN_FILE_EXTENSION, $text[$opt]) && $written;
 		}
-		
-		// Finally, delete the working file, rename the temporary one
-		// Docs suggest that 'newname' is auto-deleted if it exists (as it usually should) 
-		//		- but didn't appear to work, hence copy then delete
-		foreach ($optList as $opt)
-		{
-			$oldName = $this->ourConfigDir.$fileNameList[$opt].'_tmp'.eIPHandler::BAN_FILE_EXTENSION;
-			$newName = $this->ourConfigDir.$fileNameList[$opt].eIPHandler::BAN_FILE_EXTENSION;
-			copy($oldName, $newName);
-			unlink($oldName);
-		}
+
+		return $written;
+	}
+
+
+	/**
+	 * Replace a file eIPHandler reads in one step, keeping the mode the file already has.
+	 *
+	 * @param string $fileName
+	 * @param string $content
+	 * @return bool whether the file was written
+	 */
+	private function replaceFile($fileName, $content)
+	{
+		return e107::writeFileAtomic($fileName, $content, is_file($fileName) ? fileperms($fileName) & 0777 : null);
 	}
 
 
