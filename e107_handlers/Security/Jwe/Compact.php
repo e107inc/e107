@@ -10,7 +10,10 @@
 
 namespace e107\Security\Jwe;
 
+use e107\Security\Base64Url;
+
 require_once(__DIR__ . '/AesCbcHmacSha2.php');
+require_once(__DIR__ . '/../Base64Url.php');
 
 /**
  * JWE compact serialisation, RFC 7516 sections 7.1 and 5.2.
@@ -148,29 +151,18 @@ class Compact
 	}
 
 	/**
-	 * Base64url without padding, RFC 7515 appendix C.
+	 * Base64url without padding, RFC 7515 appendix C, by {@see Base64Url::encode()}.
 	 *
 	 * @param string $raw
 	 * @return string
 	 */
 	public static function base64UrlEncode($raw)
 	{
-		return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+		return Base64Url::encode($raw);
 	}
 
 	/**
-	 * Strict base64url decode.
-	 *
-	 * PHP's own strict mode still skips whitespace, so the alphabet is
-	 * checked here first. Padding characters are rejected outright because
-	 * this encoding has none, and the result is re-encoded and compared so
-	 * that a non-canonical final character, one carrying bits that decode to
-	 * nothing, cannot give two spellings of the same token.
-	 *
-	 * preg_match() answers int for a decision and false for a PCRE engine
-	 * failure, which a bare truthiness test reads as "no character outside
-	 * the alphabet was found". A caller can provoke that failure, so the two
-	 * are told apart and only a hard zero counts as clean.
+	 * Strict base64url decode by {@see Base64Url::decode()}, except that the empty string is refused.
 	 *
 	 * @param string $text
 	 * @return string|false
@@ -182,27 +174,7 @@ class Compact
 			return false;
 		}
 
-		if(preg_match('/[^A-Za-z0-9\-_]/', $text) !== 0)
-		{
-			return false;
-		}
-
-		$remainder = strlen($text) % 4;
-
-		if($remainder === 1)
-		{
-			return false;
-		}
-
-		$padded = $remainder === 0 ? $text : $text . str_repeat('=', 4 - $remainder);
-		$raw = base64_decode(strtr($padded, '-_', '+/'), true);
-
-		if($raw === false || self::base64UrlEncode($raw) !== $text)
-		{
-			return false;
-		}
-
-		return $raw;
+		return Base64Url::decode($text);
 	}
 
 	/**
