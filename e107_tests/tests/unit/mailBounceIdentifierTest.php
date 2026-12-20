@@ -26,6 +26,7 @@ class mailBounceIdentifierTest extends \Test\Unit
 	protected function _before()
 	{
 		require_once(e_HANDLER . 'mail_manager_class.php');
+		require_once(e_HANDLER . 'user_handler.php');
 
 		$this->userId = (int) e107::getDb()->createQueryBuilder()->insert('user')->insertGetId(array(
 			'user_name'      => self::NAME,
@@ -67,6 +68,7 @@ class mailBounceIdentifierTest extends \Test\Unit
 
 	protected function _after()
 	{
+		e107::getDb()->createQueryBuilder()->delete('audit_log')->where('dblog_user_id', $this->userId)->execute();
 		e107::getDb()->createQueryBuilder()->delete('user')->where('user_id', $this->userId)->execute();
 		e107::getDb()->createQueryBuilder()->delete('mail_content')->where('mail_source_id', self::SOURCE)->execute();
 		e107::getDb()->createQueryBuilder()->delete('mail_recipients')->where('mail_target_id', 'IN', array(self::TARGET, self::GUEST_TARGET))->execute();
@@ -121,6 +123,56 @@ class mailBounceIdentifierTest extends \Test\Unit
 		$manager->markBounce($this->signed($copy['e107_header']));
 
 		self::assertSame(array('user_ban' => (string) USER_EMAIL_BOUNCED, 'user_email' => ''), $this->account());
+	}
+
+	/**
+	 * @dataProvider statusesABounceLeavesAlone
+	 * @param string $statusName
+	 */
+	public function testABounceLeavesAnAccountThatIsNotValidatedAsItWas($statusName)
+	{
+		$status = constant($statusName);
+		$this->setStatus($status);
+
+		(new e107MailManager())->markBounce($this->signed((string) $this->userId));
+
+		self::assertSame(array('user_ban' => (string) $status, 'user_email' => self::NAME . '@example.com'), $this->account());
+	}
+
+	/**
+	 * @return array the names of every account status other than validated and bounced
+	 */
+	public function statusesABounceLeavesAlone()
+	{
+		return array(
+			'banned'           => array('USER_BANNED'),
+			'unactivated'      => array('USER_REGISTERED_NOT_VALIDATED'),
+			'deleted in Users' => array('USER_BOUNCED_RESET'),
+			'temporary'        => array('USER_TEMPORARY_ACCOUNT'),
+		);
+	}
+
+	public function testOnlyABounceThatMarksTheAccountIsAudited()
+	{
+		e107::getLog();
+		$restore = $this->withCorePrefs(array('user_audit_opts' => array(USER_AUDIT_MAIL_BOUNCE => 1)));
+
+		try
+		{
+			$this->setStatus(USER_BANNED);
+			(new e107MailManager())->markBounce($this->signed((string) $this->userId));
+			$whileBanned = $this->bounceAuditCount();
+
+			$this->setStatus(USER_VALIDATED);
+			(new e107MailManager())->markBounce($this->signed((string) $this->userId));
+			$afterMarking = $this->bounceAuditCount();
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame(array(0, 1), array($whileBanned, $afterMarking));
 	}
 
 	public function testAMailoutBounceForNoAccountMarksNoAccount()
@@ -202,6 +254,26 @@ class mailBounceIdentifierTest extends \Test\Unit
 		return e107::getDb()->createQueryBuilder()->select('user_id', 'user_ban', 'user_email')->from('user')
 			->orderBy('user_id')
 			->fetchAll();
+	}
+
+	/**
+	 * @param int $status
+	 * @return void
+	 */
+	private function setStatus($status)
+	{
+		e107::getDb()->createQueryBuilder()->update('user')->set('user_ban', $status)->where('user_id', $this->userId)->execute();
+	}
+
+	/**
+	 * @return int how many mail bounce entries the user audit log holds for the account
+	 */
+	private function bounceAuditCount()
+	{
+		return (int) e107::getDb()->createQueryBuilder()->from('audit_log')
+			->where('dblog_user_id', $this->userId)
+			->where('dblog_eventcode', 'USER_' . USER_AUDIT_MAIL_BOUNCE)
+			->count();
 	}
 
 	/**
