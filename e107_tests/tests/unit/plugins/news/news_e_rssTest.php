@@ -35,6 +35,28 @@ class news_e_rssTest extends \Test\Unit
 	}
 
 	/**
+	 * rss_menu prints an item's category element only when the item carries this link as well as the name.
+	 */
+	public function testAnItemCarriesItsCategoryLink()
+	{
+		$this->haveNewsItem($this->marker.'-filed', array('news_category' => 1));
+
+		$restore = $this->withUrlConfig(array('news' => 'core'));
+
+		try
+		{
+			$item = $this->feedItem('filed', array('rss_othernews' => 0));
+		}
+		finally
+		{
+			$restore();
+		}
+
+		$this->assertArrayHasKey('category_link', $item, 'The item carries no category link, so the feed prints no category for it.');
+		$this->assertSame(SITEURL.'news.php?list.1.0', $item['category_link']);
+	}
+
+	/**
 	 * comment.php sends a request for a closed item's comments to the front page, so a link to it leads nowhere.
 	 */
 	public function testAnItemClosedToCommentsCarriesNoCommentsLink()
