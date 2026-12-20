@@ -28,7 +28,7 @@ class notifyTest extends \Codeception\Test\Unit
 
 	function _after()
 	{
-		e107::getPlugin()->uninstall('_blank');
+		e107::getPlugin()->uninstall('_blank', array('delete_xfields' => true));
 	}
 
 	/**

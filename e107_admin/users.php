@@ -437,7 +437,7 @@ class users_admin_ui extends e_admin_ui
 				if((int) $row['user_extended_struct_type'] === 12) // EUF_ADDON
 				{
 					$attrib = e107::unserialize($row['user_extended_struct_values']);
-					if(!empty($attrib['nolist']))
+					if(!empty($attrib['nolist']) || e107::getUserExt()->getFieldType('user_'.$row['user_extended_struct_name']) === false)
 					{
 						continue;
 					}

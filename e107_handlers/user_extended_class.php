@@ -139,6 +139,8 @@ class e107_user_extended
 		// Read in all the field and category fields
 		// At present we load all fields into common array - may want to split system and non-system
 		$this->catDefinitions = array();		// Categories array
+		$this->fieldDefinitions = array();
+		$this->fieldAttributes = array();
 		$this->nameIndex = array();				// Index of names => field IDs
 		$this->systemCount = 0;
 		$this->userCount = 0;
@@ -158,6 +160,10 @@ class e107_user_extended
 						'write'         => (int) $row['user_extended_struct_write'],
 						'applicable'    => (int) $row['user_extended_struct_applicable'],
 					);
+				}
+				elseif($this->isLeftByItsPlugin($row))
+				{
+					continue;
 				}
 				else
 				{	// Its a field definition
@@ -746,6 +752,21 @@ class e107_user_extended
 		return $ret;*/
 	}
 
+
+	/**
+	 * Whether the row is a field a plugin's e_user.php added, kept when that plugin was uninstalled.
+	 * @param array $row user_extended_struct row
+	 * @return bool
+	 */
+	private function isLeftByItsPlugin(array $row)
+	{
+		$folder = (string) $row['user_extended_struct_parms'];
+
+		return (int) $row['user_extended_struct_type'] === EUF_ADDON
+			&& $folder !== ''
+			&& strpos($row['user_extended_struct_name'], 'plugin_'.$folder.'_') === 0
+			&& !e107::isInstalled($folder);
+	}
 
 	/**
 	 * Return the list of user_extended fields. 
