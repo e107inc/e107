@@ -6,7 +6,7 @@
  * Released under the terms and conditions of the
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  *
- * A member's passkeys pages and the texts they show; e107\User\PasskeyPages wraps each form body in the form, its hidden fields and the creation options.
+ * The passkey pages and the texts they show; e107\User\PasskeyPages wraps each form body in the form, its hidden fields and the ceremony's options.
  * The texts are HTML, except never, which is drawn as plain text.
  *
 */
@@ -147,3 +147,25 @@ $PASSKEY_TEMPLATE['remove']['body'] = "
 	<button type='submit' class='btn btn-danger button'>{LAN=LAN_PASSKEY_REMOVE_BUTTON}</button>
 	<a class='btn btn-default btn-secondary button' href='{PASSKEY_CANCEL_URL}'>{LAN=LAN_CANCEL}</a>
 ";
+
+
+$PASSKEY_TEMPLATE['signin']['caption'] = LAN_PASSKEY_SIGN_IN;
+
+$PASSKEY_TEMPLATE['signin']['header'] = "
+	<div id='login-template'>
+		<div class='center'>
+			{LOGO: login}
+		</div>";
+
+$PASSKEY_TEMPLATE['signin']['body'] = "
+	{PASSKEY_MESSAGES}
+	<p>{LAN=LAN_PASSKEY_SIGNIN_INTRO}</p>
+	<noscript><div class='alert alert-warning'>{LAN=LAN_PASSKEY_BROWSER_CANNOT}</div></noscript>
+	<div class='alert alert-warning' data-passkey-unsupported='' hidden='hidden'>{LAN=LAN_PASSKEY_BROWSER_CANNOT}</div>
+	<div class='alert alert-danger' data-passkey-failed='' hidden='hidden'>{LAN=LAN_PASSKEY_SIGNIN_TRY_AGAIN}</div>
+	<button type='button' class='btn btn-primary btn-block w-100 button' data-passkey-start=''>{LAN=LAN_PASSKEY_SIGN_IN}</button>
+	<a class='btn btn-default btn-secondary btn-block w-100 mt-2 button' href='{PASSKEY_LOGIN_URL}'>{LAN=LAN_PASSKEY_SIGNIN_WITH_PASSWORD}</a>
+";
+
+$PASSKEY_TEMPLATE['signin']['footer'] = "
+	</div>";

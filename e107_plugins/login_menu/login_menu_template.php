@@ -71,7 +71,7 @@ if ( ! isset($LOGIN_MENU_FORM))
             {LM_PASSWORD_LABEL}<br />
             {LM_PASSWORD_INPUT}<br />
             {LM_IMAGECODE_NUMBER}{LM_IMAGECODE_BOX}
-            {LM_LOGINBUTTON}
+            {LM_LOGINBUTTON}{PASSKEY_SIGNIN: class=d-block mt-2}
             {LM_SIGNUP_LINK}
             {LM_FPW_LINK}
             {LM_RESEND_LINK}

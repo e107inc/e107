@@ -9,6 +9,8 @@
  */
 class PasskeysEnrolCest
 {
+	use \Test\PasskeyBrowser;
+
 	const PROBE = 'e107_tests_passkeys_enrol_probe.php';
 
 	const MEMBER = 'passkeyenrolmember';
@@ -19,16 +21,12 @@ class PasskeysEnrolCest
 
 	const PAGE = '/index.php?passkeys';
 
-	/** @var string[] the tables this test made */
-	private $made = array();
-
 	/** @var int|null */
 	private $member;
 
 	public function _before(\WebDriverTester $I)
 	{
-		$I->haveProbe(self::PROBE, $this->probeSource());
-		$this->made = $I->haveCoreTables(array('passkey', 'user_session'));
+		$this->haveThePasskeyTables($I, self::PROBE);
 		$this->member = null;
 	}
 
@@ -39,7 +37,7 @@ class PasskeysEnrolCest
 			$I->probe('act=forget&user='.$this->member);
 		}
 
-		$I->dropCoreTables($this->made);
+		$this->dropThePasskeyTables($I);
 		$I->restoreSitePrefs();
 	}
 
@@ -58,12 +56,12 @@ class PasskeysEnrolCest
 		$I->waitForElementVisible('#passkey-add', 10);
 		$I->seeInCurrentUrl(self::PAGE);
 
-		$this->add($I, self::NAME, 'not the password');
+		$this->addAPasskeyNamed($I, self::NAME, 'not the password');
 		$I->waitForText('That is not your current password.', 10);
 		$I->assertSame(array(), $I->grabVirtualCredentials());
 		$I->dontSeeElement('form[data-passkey-ceremony]');
 
-		$this->add($I, self::NAME, \Helper\ForumFixture::MEMBER_PASS);
+		$this->addAPasskeyNamed($I, self::NAME, \Helper\ForumFixture::MEMBER_PASS);
 		$I->waitForElement('.alert-success', 15);
 		$I->see('Passkey '.self::NAME.' added.', '.alert-success');
 
@@ -90,7 +88,7 @@ class PasskeysEnrolCest
 		$I->click('#passkey-remove button[type=submit]');
 		$I->waitForText('Passkey Laptop '.self::NAME.' removed.', 10);
 		$I->see('You have no passkeys yet.');
-		$I->assertSame('0', $this->passkeysOf($I));
+		$I->assertSame(0, $this->probedCount($I, 'count', $this->member));
 
 		$I->amOnPage(self::SETTINGS);
 		$I->see('None yet', '.passkey-count');
@@ -132,7 +130,7 @@ class PasskeysEnrolCest
 
 		$I->amOnPage(self::PAGE);
 		$I->waitForElementVisible('#passkey-add', 10);
-		$this->add($I, 'Laptop', \Helper\ForumFixture::MEMBER_PASS);
+		$this->addAPasskeyNamed($I, 'Laptop', \Helper\ForumFixture::MEMBER_PASS);
 		$I->waitForElement('.alert-success', 15);
 		$I->see('Passkey Laptop added.', '.alert-success');
 
@@ -183,6 +181,23 @@ class PasskeysEnrolCest
 		$I->dontSeeElement('#passkey-add');
 		$I->dontSee('Add a passkey');
 		$I->dontSeeElement('[data-passkey-insecure]');
+	}
+
+	/**
+	 * @env tls
+	 */
+	public function theListShowsItsOwnNoteAndHidesItsOwnFormWhateverElseThePageCarries(\WebDriverTester $I)
+	{
+		$this->haveASiteThatCanUsePasskeys($I);
+		$this->amSignedInAsAMember($I);
+		$I->haveABrowserWithoutWebAuthn();
+		$I->haveEveryPageStartWith("<div id='elsewhere'><div data-passkey-insecure='' hidden='hidden'>Not the list's</div><div data-passkey-unsupported='' hidden='hidden'>Not the list's</div><div data-passkey-add=''>Kept</div></div>");
+
+		$I->amOnPage(self::PAGE);
+		$I->waitForElementVisible('[data-passkey-offer] > [data-passkey-unsupported]', 10);
+		$I->dontSeeElement('#passkey-add');
+		$I->see('Kept', '#elsewhere');
+		$I->dontSee("Not the list's");
 	}
 
 	/**
@@ -268,95 +283,11 @@ class PasskeysEnrolCest
 
 	/**
 	 * @param \WebDriverTester $I
-	 * @param string $name
-	 * @param string $password
-	 * @return void
-	 */
-	private function add(\WebDriverTester $I, $name, $password)
-	{
-		$I->fillField('#passkey-add input[name=passkey_name]', $name);
-		$I->fillField('#passkey-add input[name=passkey_password]', $password);
-		$I->click('#passkey-add button[type=submit]');
-	}
-
-	/**
-	 * Switches passkeys on, with the address the browser is on as the Site URL until the test ends.
-	 *
-	 * @param \WebDriverTester $I
-	 * @return void
-	 */
-	private function haveASiteThatCanUsePasskeys(\WebDriverTester $I)
-	{
-		$I->amOnPage('/');
-		$I->haveSitePrefUntilAfter('siteurl', $this->origin($I).'/');
-		$I->haveSitePrefUntilAfter('passkeys', 1);
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @return string scheme, host and port of the page the browser is on
-	 */
-	private function origin(\WebDriverTester $I)
-	{
-		return (string) $I->executeJS('return location.origin;');
-	}
-
-	/**
-	 * @param \WebDriverTester $I
 	 * @return void
 	 */
 	private function amSignedInAsAMember(\WebDriverTester $I)
 	{
 		$this->member = (int) $I->haveForumMember(self::MEMBER);
 		$I->amSignedInAs(self::MEMBER);
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @return string how many passkeys the member holds, as the database counts them
-	 */
-	private function passkeysOf(\WebDriverTester $I)
-	{
-		if(!preg_match('/^PROBE_OK count (\d+)$/m', $I->probe('act=count&user='.$this->member), $count))
-		{
-			throw new RuntimeException('The probe did not count the passkeys.');
-		}
-
-		return $count[1];
-	}
-
-	/**
-	 * @return string
-	 */
-	private function probeSource()
-	{
-		return <<<'PHP'
-<?php
-// Fixture for PasskeysEnrolCest.
-$_E107['allow_guest'] = true;
-require_once(__DIR__.'/class2.php');
-{{E107_TEST_PROBE_GUARD}}
-header('Content-Type: text/plain');
-
-$db = e107::getDb();
-
-switch(isset($_GET['act']) ? $_GET['act'] : '')
-{
-	case 'forget':
-		if($db->isTable('passkey'))
-		{
-			$db->createQueryBuilder()->delete('passkey')->where('passkey_user_id', (int) $_GET['user'])->execute();
-		}
-		echo "PROBE_OK forget\n";
-		break;
-
-	case 'count':
-		echo "PROBE_OK count ", (int) $db->createQueryBuilder()->selectCount()->from('passkey')->where('passkey_user_id', (int) $_GET['user'])->fetchOne(), "\n";
-		break;
-
-	default:
-		echo "unknown action\n";
-}
-PHP;
 	}
 }

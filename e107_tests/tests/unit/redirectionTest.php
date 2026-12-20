@@ -242,6 +242,27 @@ class redirectionTest extends \Test\Unit
 		}
 	}
 
+	public function testIsCapturableRefusesThePasskeySignInButNotThePasskeysPage()
+	{
+		$rd = new redirection();
+		$serverBackup = $_SERVER;
+
+		try
+		{
+			unset($_SERVER['HTTP_SEC_FETCH_DEST']);
+
+			$_SERVER['QUERY_STRING'] = 'passkey';
+			self::assertFalse($rd->isCapturable('/index.php?passkey'), 'the passkey sign-in is never where a sign-in returns to');
+
+			$_SERVER['QUERY_STRING'] = 'passkeys';
+			self::assertTrue($rd->isCapturable('/index.php?passkeys'), 'the page listing a member\'s passkeys still is');
+		}
+		finally
+		{
+			$_SERVER = $serverBackup;
+		}
+	}
+
 	public function testIsCapturableRejectsEmbeddedRequests()
 	{
 		// A page rendered inside an <iframe> or modal (e.g. the menu manager's
