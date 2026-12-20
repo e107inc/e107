@@ -20,6 +20,7 @@ class FpwResetCodeCest
 	const LIVE_CODE = 'AbCdEfGhIjKl';
 	const EXPIRED_CODE = 'MnPqRsTuVwXy';
 	const REPLAY_CODE = 'ZaBcDeFgHiJk';
+	const PASSKEYS_CODE = 'PkQrStUvWxYz';
 
 	public function _before(AcceptanceTester $I)
 	{
@@ -27,6 +28,7 @@ class FpwResetCodeCest
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->restoreSitePrefs();
 	}
 
 	public function anExpiredCodeDoesNotResetThePassword(AcceptanceTester $I)
@@ -74,6 +76,47 @@ class FpwResetCodeCest
 			'user_id'       => $userId,
 			'user_password' => $before,
 		));
+	}
+
+	public function theNewPasswordComesWithWhereToReviewTheAccountsPasskeys(AcceptanceTester $I)
+	{
+		$userId = $this->haveProbeUser($I, 'fpwpasskeys');
+		$join = (int) $I->grabFromDatabase('e107_user', 'user_join', array('user_id' => $userId));
+		$I->haveInDatabase('e107_passkey', \Test\Rows::passkey($userId, $join, 'Phone'));
+		$I->haveInDatabase('e107_passkey', \Test\Rows::passkey($userId, $join, 'Laptop'));
+		$I->haveSitePrefUntilAfter('passkeys', 1);
+
+		$I->haveInDatabase('e107_tmp', array(
+			'tmp_ip'   => 'pwreset',
+			'tmp_time' => time() + 600,
+			'tmp_info' => $userId . '#fpwpasskeys#' . self::PASSKEYS_CODE,
+		));
+
+		$I->amOnPage('/fpw.php?' . self::PASSKEYS_CODE);
+
+		$I->see('Your account also has 2 passkeys. If you changed your password because someone else may have got in, review them:', '.passkey-password-notice');
+		$I->stopFollowingRedirects();
+		$I->click('Manage passkeys', '.passkey-password-notice');
+		$I->seeCurrentSiteUrlEquals('/index.php?passkeys');
+	}
+
+	public function aLiveCodeSaysNothingOfPasskeysWhileTheyAreSwitchedOff(AcceptanceTester $I)
+	{
+		$userId = $this->haveProbeUser($I, 'fpwpasskeysoff');
+		$I->haveInDatabase('e107_passkey', \Test\Rows::passkey($userId, (int) $I->grabFromDatabase('e107_user', 'user_join', array('user_id' => $userId)), 'Phone'));
+		$I->haveSitePrefUntilAfter('passkeys', 0);
+
+		$I->haveInDatabase('e107_tmp', array(
+			'tmp_ip'   => 'pwreset',
+			'tmp_time' => time() + 600,
+			'tmp_info' => $userId . '#fpwpasskeysoff#' . self::PASSKEYS_CODE,
+		));
+
+		$I->amOnPage('/fpw.php?' . self::PASSKEYS_CODE);
+
+		$I->see('fpwpasskeysoff');
+		$I->dontSeeElement('.passkey-password-notice');
+		$I->dontSee('Your account also has');
 	}
 
 	/**

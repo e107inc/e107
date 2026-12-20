@@ -282,6 +282,8 @@ if(e_QUERY)
 		<tr><td>".LAN_FPW9."</td><td style='font-weight:bold'> {$newpw}</td></tr>
 		</table>
 		<br /><br />".LAN_FPW10." <a href='".e_LOGIN."'>".LAN_LOGIN."</a>. "; // .LAN_FPW12;
+		e107::coreLan('passkey');
+		$txt .= (new \e107\User\PasswordChangeNotice(e107::getPasskeys(), e107::getCoreTemplate('passkey', 'password_changed', true, true)))->render((int) $uid, e_HTTP.\e107\User\PasskeySettings::RELATIVE_URL);
 		
 		e107::getMessage()->addSuccess($txt);
 		e107::getRender()->tablerender(LAN_03, e107::getMessage()->render());
