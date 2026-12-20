@@ -32,9 +32,11 @@ class admin_shortcodes extends e_shortcode
 			$installUrl = '#'; // TODO
 		
 		
+            $version = e107::getParser()->attributeValue($cacheData);
+
             if($parm === 'alert')
             {	//TODO LANVARS
-				$text = ADLAN_122.'  v'.$cacheData.'</a>.
+				$text = ADLAN_122.'  v'.$version.'</a>.
 					<a class="btn btn-success" href="'.$installUrl.'">'.ADLAN_121.'</a>'; //Install
 
 				$mes->addInfo($text);
@@ -51,7 +53,7 @@ class admin_shortcodes extends e_shortcode
 						</a> 
 						<ul class="dropdown-menu" role="menu">
 						<li class="nav-header dropdown-header navbar-header">'.LAN_UPDATE_AVAILABLE.'</li>
-						<li><a href="'.$installUrl.'">e107 v'.$cacheData.'</a></li>
+						<li><a href="'.$installUrl.'">e107 v'.$version.'</a></li>
 						</ul>
 						</li>
 						</ul>

@@ -189,4 +189,16 @@ class admin_shortcodesNavbarDropdownTest extends \Test\Unit
 		$this->assertStringContainsString('href="https://e107.org/download"', $dropdown, 'The notice did not render, so the assertion below proves nothing.');
 		$this->assertStringNotContainsString('javascript:', $dropdown);
 	}
+
+	public function testTheCoreUpdateShortcodeEncodesTheVersionTheFeedSent()
+	{
+		$icon = (string) $this->sc->cronUpdateRender('icon', '2.4.0<b>');
+		$this->sc->cronUpdateRender('alert', '2.4.0<b>');
+		$alert = e107::getMessage()->render();
+
+		foreach(array('icon' => $icon, 'alert' => $alert) as $form => $markup)
+		{
+			$this->assertStringContainsString('v2.4.0&lt;b&gt;', $markup, 'The '.$form.' form wrote the version as markup.');
+		}
+	}
 }
