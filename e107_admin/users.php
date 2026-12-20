@@ -659,17 +659,23 @@ class users_admin_ui extends e_admin_ui
 			? e107::getUserPerms()->serializeDefinedPerms((array) $new_data['perms'], e107::getUser()->isMainAdmin(), e107::getParser())
 			: varset($old_data['user_perms'], '');
 
-		// Handle the Extended Fields.
-		$this->saveExtended($new_data);
+		if($this->getAction() === 'edit')
+		{
+			$this->writeExtended($new_data, $id);
+		}
 
-		
-	
-		
 		return $new_data;
 	}
 	
 
+	/** Store the extended field values in $new_data on the account $new_data['submit_value'] names, which must be an id the caller chose, never a posted one. */
 	function saveExtended($new_data)
+	{
+		$this->writeExtended($new_data, varset($new_data['submit_value'], 0));
+	}
+
+	/** Store the extended field values in $new_data on the account $id. */
+	private function writeExtended($new_data, $id)
 	{
 		$update = array();
 		$fieldtype = array();
@@ -684,9 +690,9 @@ class users_admin_ui extends e_admin_ui
 		{
 			e107::getUserExt()->addFieldTypes($update);
 
-			if(!e107::getDb()->count('user_extended', '(user_extended_id)', "user_extended_id=".intval($new_data['submit_value'])))
+			if(!e107::getDb()->count('user_extended', '(user_extended_id)', "user_extended_id=".(int) $id))
 			{
-				$update['data']['user_extended_id'] = intval($new_data['submit_value']);
+				$update['data']['user_extended_id'] = (int) $id;
 				if(e107::getDb()->insert('user_extended', $update))
 				{
 					// e107::getMessage()->addSuccess(LAN_UPDATED.': '.ADLAN_78); // not needed see pull/1816
@@ -705,7 +711,7 @@ class users_admin_ui extends e_admin_ui
 			}
 			else
 			{
-				$update['WHERE'] = 'user_extended_id='. intval($new_data['submit_value']);
+				$update['WHERE'] = 'user_extended_id='.(int) $id;
 
 				if(e107::getDb()->update('user_extended',$update)===false)
 				{

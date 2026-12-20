@@ -1,7 +1,7 @@
 <?php
 
 /**
- * A member's extended field text stays text in the box Users > Manage builds for it.
+ * A member's extended field text stays text in the box Users > Manage builds for it, and is stored on the account the editor was opened on.
  */
 class AdminUsersExtendedFieldTextCest
 {
@@ -15,6 +15,8 @@ class AdminUsersExtendedFieldTextCest
 	const ESCAPED = 'Look %3C/textarea%3E%3Cimg id=r7xpct src=x onerror=alert(1)%3E here';
 
 	const COLUMN = 'user_r7xbox';
+
+	const EDIT = '/e107_admin/users.php?mode=main&action=edit&id=';
 
 	public function _after(AcceptanceTester $I)
 	{
@@ -32,7 +34,7 @@ class AdminUsersExtendedFieldTextCest
 		$member = $this->haveMemberWithField($I, 1, self::LINE);
 
 		$I->loginAsAdmin();
-		$I->amOnPage('/e107_admin/users.php?mode=main&action=edit&id='.$member);
+		$I->amOnPage(self::EDIT.$member);
 		$I->seeInSource("value='".self::LINE."'");
 		$I->dontSeeElement('input[name="ue['.self::COLUMN.']"][onfocus]');
 	}
@@ -43,7 +45,7 @@ class AdminUsersExtendedFieldTextCest
 		$member = $this->haveMemberWithField($I, 14, self::STORED);
 
 		$I->loginAsAdmin();
-		$I->amOnPage('/e107_admin/users.php?mode=main&action=edit&id='.$member);
+		$I->amOnPage(self::EDIT.$member);
 		$I->seeInSource('>'.self::STORED.'</textarea>');
 		$I->dontSeeElement('#r7xbox');
 	}
@@ -53,7 +55,7 @@ class AdminUsersExtendedFieldTextCest
 		$member = $this->haveMemberWithField($I, 5, self::ESCAPED);
 
 		$I->loginAsAdmin();
-		$I->amOnPage('/e107_admin/users.php?mode=main&action=edit&id='.$member);
+		$I->amOnPage(self::EDIT.$member);
 		$I->seeInSource('>'.self::ESCAPED.'</textarea>');
 		$I->dontSeeElement('#r7xpct');
 	}
@@ -63,8 +65,61 @@ class AdminUsersExtendedFieldTextCest
 		$member = $this->haveMemberWithField($I, 5, self::STORED);
 
 		$I->loginAsAdmin();
-		$I->amOnPage('/e107_admin/users.php?mode=main&action=edit&id='.$member);
+		$I->amOnPage(self::EDIT.$member);
 		$I->seeInSource('>'.self::STORED.'</textarea>');
+	}
+
+	public function aDelegatedAdministratorEditingAMemberWritesNoAdministratorsExtendedField(AcceptanceTester $I)
+	{
+		$this->haveField($I, 1);
+		$admin = $this->haveAccountWithField($I, 'r7xboxadmin', 'r7xadminvalue', array('user_admin' => 1, 'user_perms' => 'H', 'user_class' => ''));
+		$member = $this->haveAccountWithField($I, 'r7xboxmember', 'r7xmembervalue');
+
+		$I->loginAsDelegatedAdmin('r7xbox4admin', '4');
+		$I->amOnPage(self::EDIT.$member);
+
+		$I->sendPostRequest(self::EDIT.$member, array(
+			'etrigger_submit'       => 'update',
+			'submit_value'          => $admin,
+			'__after_submit_action' => 'list',
+			'user_name'             => 'r7xboxmember',
+			'user_loginname'        => 'r7xboxmember',
+			'user_email'            => 'r7xboxmember@example.com',
+			'user_login'            => '',
+			'user_customtitle'      => '',
+			'user_signature'        => '',
+			'user_image'            => '',
+			'user_hideemail'        => 1,
+			'user_ban'              => 0,
+			'ue'                    => array(self::COLUMN => 'r7xwritten'),
+			'e-token'               => $I->grabToken(),
+		));
+
+		$I->assertSame('r7xadminvalue', (string) $I->grabFromDatabase('e107_user_extended', self::COLUMN, array('user_extended_id' => $admin)),
+			'A delegated administrator who may not edit an administrator wrote that administrator\'s extended field through a member\'s edit form.');
+		$I->assertSame('r7xwritten', (string) $I->grabFromDatabase('e107_user_extended', self::COLUMN, array('user_extended_id' => $member)),
+			'The member\'s own edit form stores the member\'s field.');
+	}
+
+	public function anInlineEditLeavesTheMembersExtendedFieldsAsStored(AcceptanceTester $I)
+	{
+		$member = $this->haveMemberWithField($I, 1, 'r7xinlinekept');
+		$I->getDbModule()->_getDbh()->exec('DELETE FROM e107_user_extended WHERE user_extended_id = 0');
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_admin/users.php?mode=main&action=list');
+
+		$I->sendPostRequest('/e107_admin/users.php?mode=main&action=inline&ajax_used=1&id='.$member, array(
+			'name'    => 'user_customtitle',
+			'value'   => 'r7xinlinetitle',
+			'pk'      => $member,
+			'token'   => $I->grabInlineToken(),
+			'e-token' => $I->grabToken(),
+		));
+
+		$I->seeInDatabase('e107_user', array('user_id' => $member, 'user_customtitle' => 'r7xinlinetitle'));
+		$I->seeInDatabase('e107_user_extended', array('user_extended_id' => $member, self::COLUMN => 'r7xinlinekept'));
+		$I->dontSeeInDatabase('e107_user_extended', array('user_extended_id' => 0));
 	}
 
 	/**
@@ -75,6 +130,17 @@ class AdminUsersExtendedFieldTextCest
 	 */
 	private function haveMemberWithField(AcceptanceTester $I, $type, $stored)
 	{
+		$this->haveField($I, $type);
+
+		return $this->haveAccountWithField($I, 'r7xboxmember', $stored);
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param int $type the EUF_* type of the field self::COLUMN
+	 */
+	private function haveField(AcceptanceTester $I, $type)
+	{
 		$I->getDbModule()->_getDbh()->exec('ALTER TABLE e107_user_extended ADD '.self::COLUMN.' TEXT');
 
 		$I->haveInDatabase('e107_user_extended_struct', \Test\Rows::userExtendedStruct(array(
@@ -84,10 +150,20 @@ class AdminUsersExtendedFieldTextCest
 			'user_extended_struct_write'      => 253,
 			'user_extended_struct_applicable' => 253,
 		)));
+	}
 
-		$member = $I->haveMember('r7xboxmember', 'R7xboxMemberPass');
-		$I->haveInDatabase('e107_user_extended', array('user_extended_id' => $member, self::COLUMN => $stored));
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string $name login name of the account to seed
+	 * @param string $stored the account's self::COLUMN value as stored
+	 * @param array $row user columns to set differently
+	 * @return int user_id
+	 */
+	private function haveAccountWithField(AcceptanceTester $I, $name, $stored, array $row = array())
+	{
+		$id = $I->haveMember($name, $name.'Pass', $row);
+		$I->haveInDatabase('e107_user_extended', array('user_extended_id' => $id, self::COLUMN => $stored));
 
-		return $member;
+		return $id;
 	}
 }
