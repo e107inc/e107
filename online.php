@@ -157,7 +157,7 @@
 				$online_location_page = FAQ;
 				break;
 			default :
-				$online_location_page = OTHER . ' ' . $online_location_page;
+				$online_location_page = OTHER . ' ' . $tp->attributeValue($online_location_page);
 		}
 
 		/*
@@ -347,7 +347,7 @@
 
 		$scArray['ONLINE_TABLE_ICON'] = (vartrue($pref['plug_installed']['pm']) && $oid != USERID ? $tp->parseTemplate("{SENDPM={$oid}}", 'sendpm.sc') : "<img src='" . e_PLUGIN . "online_extended_menu/images/user.png' alt='' style='vertical-align:middle' />");
 		$scArray['ONLINE_TABLE_USERNAME'] = "<a href='" . $link . "'>" . e107::getParser()->attributeValue($oname) . "</a>";
-		$scArray['ONLINE_TABLE_LOCATION'] = ($class_check ? "<a href='{$online_location}'>{$online_location_page}</a>" : $online_location_page);
+		$scArray['ONLINE_TABLE_LOCATION'] = ($class_check ? "<a href='" . $tp->toUrlAttribute($online_location) . "'>{$online_location_page}</a>" : $online_location_page);
 
 
 		$textstring .= $tp->parseTemplate($ONLINE_TABLE, true, $scArray); // preg_replace("/\{(.*?)\}/e", '$\1', $ONLINE_TABLE);

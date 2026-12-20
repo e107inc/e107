@@ -162,4 +162,25 @@ class onlinePageTest extends \Test\Unit
 		self::assertStringContainsString('@@GUESTS_TOKEN='.ONLINE_EL1.' '.$counts[2].'@@', $out,
 			"ONLINE_TABLE_GUESTS_ONLINE has to carry the guest label and the guest count.\n".$out);
 	}
+
+	/**
+	 * A member's stored location is the address their own request named, so the page prints it as a link with no script and as text with no markup.
+	 */
+	public function testAMembersLocationLinksToNoScriptAndPrintsNoMarkup()
+	{
+		$this->seedMembersOnline(array('javascript:document.title=7331//news', '/page/<b>onlinePageTest'));
+
+		$out = $this->renderOnlinePage();
+
+		self::assertStringContainsString('>'.NEWS.'</a>', $out,
+			"The member at the script address never reached the page, so nothing below proves anything.\n".$out);
+		self::assertDoesNotMatchRegularExpression('/href\s*=\s*([\'"])\s*javascript:/i', $out,
+			"A member's location must not link to a script address.\n".$out);
+		self::assertStringNotContainsString('<b>onlinePageTest', $out,
+			"A member's location must not print as markup.\n".$out);
+		self::assertStringContainsString("href='/page/&lt;b&gt;onlinePageTest'", $out,
+			"A member's location must still link, encoded once.\n".$out);
+		self::assertStringContainsString("'>".OTHER.' &lt;b&gt;onlinePageTest</a>', $out,
+			"A member's location must still print, as text.\n".$out);
+	}
 }
