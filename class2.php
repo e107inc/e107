@@ -2060,6 +2060,7 @@ function force_userupdate($currentUser)
 			$user_extended_struct_name = "user_{$row['user_extended_struct_name']}";
 			if (!isset($currentUser[$user_extended_struct_name]))
 			{
+				if (((int) $row['user_extended_struct_type'] === defset('EUF_ADDON', 12)) && (e107::getUserExt()->getFieldType($user_extended_struct_name) === false)) { continue; }
 				//e107::admin_log->addEvent(4, __FILE__."|".__FUNCTION__."@".__LINE__, 'FORCE', 'Force User update', 'Trigger field: '.$user_extended_struct_name, false, LOG_TO_ROLLING);
 				return true;
 			}

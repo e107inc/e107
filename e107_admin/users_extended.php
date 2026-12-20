@@ -948,7 +948,7 @@ e107::js('footer-inline', js());
 
 				$name = $this->getController()->getListModel()->get('user_extended_struct_name');
 
-				if(strpos($name, 'plugin_') === 0)
+				if(strpos($name, 'plugin_') === 0 && !$this->isLeftByItsPlugin($this->getController()->getListModel()->getData()))
 				{
 					$attributes['readParms']['deleteClass'] = e_UC_NOBODY;
 				}
@@ -962,6 +962,17 @@ e107::js('footer-inline', js());
 		}
 
 
+		/**
+		 * Whether the field is one {@see e107_user_extended::init()} leaves out because the plugin whose e_user.php added it is not installed.
+		 * @param array $field user_extended_struct row
+		 * @return bool
+		 */
+		private function isLeftByItsPlugin($field)
+		{
+			return e107::getUserExt()->getFieldType('user_'.$field['user_extended_struct_name']) === false
+				&& (int) $field['user_extended_struct_type'] === EUF_ADDON;
+		}
+
 
 		// Custom Method/Function
 		function user_extended_struct_type($curVal,$mode)
@@ -972,6 +983,11 @@ e107::js('footer-inline', js());
 				case 'read': // List Page
 					$ext = $this->getController()->getListModel()->getData();
 				//	return print_a($ext,true);
+					if($this->isLeftByItsPlugin($ext))
+					{
+						e107::coreLan('plugin', true);
+						return EPL_ADLAN_70.' '.$ext['user_extended_struct_parms'];
+					}
 					$ext['user_extended_struct_required'] = 0; // so the form can be posted.
 					return e107::getUserExt()->renderElement($ext,$ext['user_extended_struct_default']);
 				//	reutrn e107::getParser()>toHTML(deftrue($ext['user_extended_struct_text'], $ext['user_extended_struct_text']), FALSE, "defs")
