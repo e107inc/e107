@@ -864,6 +864,23 @@ class PasskeysTest extends \Test\Unit
 		self::assertSame(array(), $this->announced);
 	}
 
+	public function testForgetDeletedAccountsRemovesThePasskeysOfAccountsThatAreGone()
+	{
+		$live = $this->plantPasskey($this->member, self::JOINED);
+		$theirs = $this->plantPasskey($this->other, self::JOINED + 1);
+		$this->plantPasskey($this->member, self::JOINED - 1);
+		$this->plantPasskey($this->other + 1000, self::JOINED);
+		$passkeys = $this->passkeys();
+
+		self::assertSame(2, $passkeys->forgetDeletedAccounts());
+		self::assertSame(array((int) $live['passkey_id'], (int) $theirs['passkey_id']), array_map('intval', \e107::getDb()->createQueryBuilder()->select('passkey_id')->from('passkey')->orderBy('passkey_id', 'ASC')->fetchColumn()));
+		self::assertSame(array(), $this->announced);
+
+		\Test\CoreTable::drop('passkey');
+
+		self::assertSame(0, $this->passkeys()->forgetDeletedAccounts());
+	}
+
 	public function testAnAnnouncementThatThrowsUndoesNothing()
 	{
 		$failures = array(new \RuntimeException('mail is down'));
