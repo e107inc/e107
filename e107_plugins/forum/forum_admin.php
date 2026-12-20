@@ -516,7 +516,7 @@ e107::css('inline',"
 			{
 				e107::getDb()->createQueryBuilder()->update('generic')->updateOrInsert(
 					array('gen_type' => $type),
-					array('gen_chardata' => $tp->toDB($_POST[$box.'rules']), 'gen_intdata' => (int) $_POST[$box.'_active'])
+					array('gen_chardata' => $tp->toDB($_POST[$box.'rules']), 'gen_intdata' => (int) varset($_POST[$box.'_active']))
 				);
 			}
 

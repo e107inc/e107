@@ -81,6 +81,18 @@ class forum_adminRulesTest extends \Test\Unit
 		self::assertSame(array('guestrules' => array(array(self::CHANGED, 1)), 'memberrules' => array(array(self::PLAIN, 1)), 'adminrules' => array(array(self::PLAIN, 0))), $this->rows());
 	}
 
+	public function testAnUntickedBoxTurnsItsRuleOffWithoutAWarning()
+	{
+		$this->haveRules(self::PLAIN, self::PLAIN, self::PLAIN);
+		$form = $this->form();
+		unset($form['guest_active']);
+
+		$page = $this->save($form);
+
+		self::assertReadNoMissingKey('guest_active', $page, 'the save read the box nobody ticked');
+		self::assertSame(array('guestrules' => array(array(self::PLAIN, 0)), 'memberrules' => array(array(self::PLAIN, 1)), 'adminrules' => array(array(self::PLAIN, 1))), $this->rows());
+	}
+
 	/**
 	 * @param string|null $guests null for no row
 	 * @param string|null $members null for no row
