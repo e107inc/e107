@@ -125,6 +125,13 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 
 					e.preventDefault();
 
+					if ($this.hasClass('disabled'))
+					{
+						e.stopImmediatePropagation();
+
+						return false;
+					}
+
 					var thread = $this.attr('data-forum-thread');
 					var post = $this.attr('data-forum-post');
 
@@ -166,10 +173,16 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 						return false;
 					}
 
+					$this.addClass('disabled').prop('disabled', true);
+
 					$.ajax({
 						type: "POST",
 						url: script,
 						data: {thread: thread, action: action, post: post, text: text, insert: insert, e_token: token},
+						complete: function ()
+						{
+							$this.removeClass('disabled').prop('disabled', false);
+						},
 						error: function (xhr, status, error)
 						{
 							// Without this a refused or broken request produced

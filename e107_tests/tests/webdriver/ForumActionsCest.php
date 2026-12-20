@@ -38,8 +38,11 @@ class ForumActionsCest
 	const COUNT_AJAX = <<<'JS'
 window.__forumAjax = 0;
 var original = jQuery.ajax;
-jQuery.ajax = function () { window.__forumAjax++; return original.apply(this, arguments); };
+jQuery.ajax = function () { window.__forumAjax++; return window.__forumAjaxHeld ? jQuery.Deferred().promise() : original.apply(this, arguments); };
 JS;
+
+	/** Leaves every request COUNT_AJAX counts pending, never sent and never answered. */
+	const HOLD_REQUESTS = 'window.__forumAjaxHeld = true;';
 
 	const CAPTURE_ERRORS = <<<'JS'
 window.__forumErrors = [];
@@ -126,8 +129,7 @@ JS;
 	 */
 	public function reattachingBehavioursDoesNotDoubleTheRequest(WebDriverTester $I)
 	{
-		$I->amSignedInAs('wdalice');
-		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$this->openThreadAsMember($I);
 		$I->seeElement('#forum-track-button');
 
 		$I->executeJS('e107.attachBehaviors();');
@@ -149,8 +151,7 @@ JS;
 	 */
 	public function anActionStillFiresWhenTinymceHasNoQuickReplyEditor(WebDriverTester $I)
 	{
-		$I->amSignedInAs('wdalice');
-		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$this->openThreadAsMember($I);
 
 		$I->executeJS('window.tinymce = { get: function () { return null; } };');
 		$I->executeJS(self::COUNT_AJAX);
@@ -163,22 +164,63 @@ JS;
 	}
 
 	/**
-	 * A request that fails has to say so somewhere.
+	 * A request that fails has to say so somewhere, and leave its control usable for another try.
 	 */
-	public function aFailedRequestLeavesATrace(WebDriverTester $I)
+	public function aFailedRequestLeavesATraceAndTheControlWorksAgain(WebDriverTester $I)
 	{
-		$I->amSignedInAs('wdalice');
-		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$this->openThreadAsMember($I);
 
 		// The handler posts to whatever the element's src names, so pointing it
 		// at nothing is the shortest honest failure.
 		$I->executeJS("document.getElementById('forum-track-button')"
 			." .setAttribute('src', '/e107_tests_no_such_endpoint.php');");
 		$I->executeJS(self::CAPTURE_ERRORS);
+		$I->executeJS(self::COUNT_AJAX);
 
 		$I->click('#forum-track-button');
 
 		$I->waitForJS('return window.__forumErrors.length > 0;', 10);
+
+		$I->click('#forum-track-button');
+
+		$I->waitForJS('return window.__forumAjax >= 2;', 10);
+	}
+
+	/**
+	 * Quick Reply is an input, so once it is disabled the browser itself refuses the second click.
+	 */
+	public function aSecondClickWhileTheQuickReplyIsPendingSendsNothing(WebDriverTester $I)
+	{
+		$selector = "input[data-forum-action='quickreply']";
+
+		$this->openThreadAsMember($I);
+		$I->fillField('#forum-quickreply-text', 'sent once');
+		$I->executeJS(self::COUNT_AJAX);
+		$I->executeJS(self::HOLD_REQUESTS);
+
+		$this->clickThroughDom($I, $selector);
+		$I->assertTrue($I->executeJS('return document.querySelector("'.$selector.'").disabled;'),
+			'Quick Reply should be disabled while its request is pending');
+		$this->clickThroughDom($I, $selector);
+
+		$I->assertEquals(1, $I->executeJS('return window.__forumAjax;'),
+			'a second click on Quick Reply while the first is pending should send nothing');
+	}
+
+	/**
+	 * A link cannot be disabled, so the handler itself has to refuse the second click.
+	 */
+	public function aSecondClickWhileTheTrackIsPendingSendsNothing(WebDriverTester $I)
+	{
+		$this->openThreadAsMember($I);
+		$I->executeJS(self::COUNT_AJAX);
+		$I->executeJS(self::HOLD_REQUESTS);
+
+		$this->clickThroughDom($I, '#forum-track-button');
+		$this->clickThroughDom($I, '#forum-track-button');
+
+		$I->assertEquals(1, $I->executeJS('return window.__forumAjax;'),
+			'a second click on the track button while the first is pending should send nothing');
 	}
 
 	/**
@@ -197,8 +239,7 @@ JS;
 
 		$I->haveForumCsrfMode('default');
 
-		$I->amSignedInAs('wdalice');
-		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$this->openThreadAsMember($I);
 
 		$I->fillField('#forum-quickreply-text', $typed);
 		$this->clickPostReply($I);
@@ -213,8 +254,7 @@ JS;
 	 */
 	public function postReplyWithAnEmptyQuickReplyIsPlainNavigation(WebDriverTester $I)
 	{
-		$I->amSignedInAs('wdalice');
-		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$this->openThreadAsMember($I);
 
 		$this->clickPostReply($I);
 
@@ -225,12 +265,18 @@ JS;
 	/**
 	 * @param WebDriverTester $I
 	 */
+	private function openThreadAsMember(WebDriverTester $I)
+	{
+		$I->amSignedInAs('wdalice');
+		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+	}
+
+	/**
+	 * @param WebDriverTester $I
+	 */
 	private function clickPostReply(WebDriverTester $I)
 	{
-		$selector = "a[data-forum-action='postreply']";
-
-		$I->seeElementInDOM($selector);
-		$I->executeJS("document.querySelector(\"".$selector."\").click();");
+		$this->clickThroughDom($I, "a[data-forum-action='postreply']");
 		\Test\Poll::until(function () use ($I)
 		{
 			return strpos($I->grabFromCurrentUrl(), 'f=rp') !== false;
@@ -247,12 +293,19 @@ JS;
 	 */
 	private function clickDeleteLink(WebDriverTester $I, $threadId)
 	{
-		$selector = "a[data-forum-action='delete'][data-forum-thread='".(int) $threadId."']";
-
 		// Localise a miss: on the forum page at all, seeing the thread, and
 		// seeing it as someone who may moderate it.
 		$I->see('Fixture Forum A');
 		$I->see('Fixture Thread A');
+		$this->clickThroughDom($I, "a[data-forum-action='delete'][data-forum-thread='".(int) $threadId."']");
+	}
+
+	/**
+	 * @param WebDriverTester $I
+	 * @param string $selector a CSS selector written without double quotes
+	 */
+	private function clickThroughDom(WebDriverTester $I, $selector)
+	{
 		$I->seeElementInDOM($selector);
 		$I->executeJS("document.querySelector(\"".$selector."\").click();");
 	}
