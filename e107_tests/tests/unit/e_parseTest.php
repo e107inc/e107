@@ -4036,15 +4036,17 @@ Your browser does not support the audio tag.
 		self::assertSame('<p>x</p><!-- a < b -->', $this->tp->cleanHtml('<p>x</p><!-- a < b -->'));
 	}
 
-	public function testCleanHtmlWritesTheAngleBracketsOfAnAttributeValueAsEntitiesWhateverLibxmlDoes()
+	public function testCleanHtmlWritesTheAmpersandsAndAngleBracketsOfAnAttributeValueAsEntitiesWhateverLibxmlDoes()
 	{
 		$this->tp->setScriptAccess(e_UC_NOBODY);
 		$cases = array(
-			'<a href="<!--<b>-->">x</a>'                          => '<a href="&lt;!--&lt;b&gt;--&gt;">x</a>',
-			'<span title="<!--<b>-->">x</span>'                   => '<span title="&lt;!--&lt;b&gt;--&gt;">x</span>',
-			'<noscript><a href="</noscript><b>">x</a></noscript>' => '<noscript><a href="&lt;/noscript&gt;&lt;b&gt;">x</a></noscript>',
-			'<img src="x<script/x>" alt="a<b>">'                 => '<img src="x&lt;script/x&gt;" alt="a&lt;b&gt;">',
-			'<a href="/a.php?b=<i>" title="t">l</a>'               => '<a href="/a.php?b=&lt;i&gt;" title="t">l</a>',
+			'<a href="<!--<b>-->">x</a>'                                => '<a href="&lt;!--&lt;b&gt;--&gt;">x</a>',
+			'<span title="<!--<b>-->">x</span>'                         => '<span title="&lt;!--&lt;b&gt;--&gt;">x</span>',
+			'<noscript><a href="</noscript><b>">x</a></noscript>'       => '<noscript><a href="&lt;/noscript&gt;&lt;b&gt;">x</a></noscript>',
+			'<img src="x<script/x>" alt="a<b>">'                       => '<img src="x&lt;script/x&gt;" alt="a&lt;b&gt;">',
+			'<a href="/a.php?b=<i>" title="t">l</a>'                     => '<a href="/a.php?b=&lt;i&gt;" title="t">l</a>',
+			'<span title="&amp;&#123;x&#125;">s</span>'                  => '<span title="&amp;{x}">s</span>',
+			'<span title="&amp;&#123;&amp;#039;&#125; a&amp;b">s</span>' => '<span title="&amp;{&amp;#039;} a&amp;b">s</span>',
 		);
 
 		foreach ($cases as $html => $cleaned)
@@ -4053,6 +4055,8 @@ Your browser does not support the audio tag.
 		}
 
 		self::assertStringNotContainsString('<b>', $this->tp->cleanHtml('<span title="&amp;&#123;<b>&#125;">x</span>'));
+		self::assertStringNotContainsString('&#39;', $this->tp->cleanHtml('<a href="/a.php?b=1&amp;c=&amp;&#123;&amp;#39;&#125;">l</a>'));
+		self::assertStringContainsString('&amp;{&#039;} class=q', $this->tp->toHTML($this->tp->toDBWithoutScript('<span title=\'"&amp;&#123;&amp;#039;&#125; class=q\'>s</span>'), false, 'USER_BODY'));
 	}
 
 	public function testCleanHtmlRemovesAnAttributeOffItsListWhateverTheAttributeIsNamed()
@@ -4071,11 +4075,12 @@ Your browser does not support the audio tag.
 		self::assertSame(1, substr_count($cleaned, 'xml:lang'));
 	}
 
-	public function testCleanHtmlWritesTheAngleBracketsOfAPreOrCodeAttributeValueAsEntities()
+	public function testCleanHtmlWritesTheAmpersandsAndAngleBracketsOfAPreOrCodeAttributeValueAsEntities()
 	{
 		self::assertStringStartsWith('<pre class="&lt;!--&lt;b&gt;--&gt;">', $this->tp->cleanHtml('<pre class="<!--<b>-->">x</pre>'));
 		self::assertStringStartsWith('<p><code style="&lt;!--&lt;b&gt;--&gt;">', $this->tp->cleanHtml('<p><code style="<!--<b>-->">x</code></p>'));
 		self::assertStringNotContainsString('<b>', $this->tp->cleanHtml('<pre class="&amp;&#123;<b>&#125;">x</pre>'));
+		self::assertStringStartsWith('<pre class="&amp;{&amp;#039;}">', $this->tp->cleanHtml('<pre class="&amp;&#123;&amp;#039;&#125;">x</pre>'));
 	}
 
 	public function testCleanHtmlSanitisesAScriptAddressSplitByALineBreak()
