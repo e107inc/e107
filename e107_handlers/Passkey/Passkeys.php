@@ -603,7 +603,7 @@ class Passkeys
 	 * For an account that is being deleted: removes the passkeys stored under its id, whoever held the id before, and announces nothing.
 	 *
 	 * @param int $userId
-	 * @return int how many were removed
+	 * @return int|false how many were removed; false when they could not be, and every one is still stored
 	 */
 	public function forgetAccount($userId)
 	{
@@ -614,7 +614,9 @@ class Passkeys
 			return 0;
 		}
 
-		return (int) $this->db->createQueryBuilder()->delete(self::$table)->where('passkey_user_id', $userId)->execute();
+		$removed = $this->db->createQueryBuilder()->delete(self::$table)->where('passkey_user_id', $userId)->execute();
+
+		return false === $removed ? false : (int) $removed;
 	}
 
 	/**

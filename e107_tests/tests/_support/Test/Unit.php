@@ -42,6 +42,9 @@ class Unit extends \Codeception\Test\Unit
 	/** A child's php arguments that hold its output back, so the notices its boot prints send no headers and its session settings stay changeable. */
 	const BUFFERED = '-d output_buffering=On';
 
+	/** MySQL's ER_BINLOG_CREATE_ROUTINE_NEED_SUPER: while binary logging is on, it refuses CREATE TRIGGER to an account without SUPER. */
+	const ER_BINLOG_CREATE_ROUTINE_NEED_SUPER = 1419;
+
 	/** The constants of a visitor who is not signed in, for $constants of {@see Unit::runInBootedCliDefining()}, defined before the child's boot could define the CLI's administrator. */
 	const VISITOR = array('USER' => false, 'USERID' => 0, 'ADMIN' => false, 'ADMINPERMS' => '', 'GUEST' => true, 'USERCLASS_LIST' => '252,251,0');
 
@@ -1158,6 +1161,23 @@ class Unit extends \Codeception\Test\Unit
 	protected static function assertNoRowLeft($table, $key, array $values, $output)
 	{
 		self::assertSame(0, (int) \e107::getDb()->createQueryBuilder()->from($table)->whereIn($key, $values)->count(), 'a row of '.$table." was left:\n".$output);
+	}
+
+	/**
+	 * Creates the trigger $ddl declares, or skips the test where the server refuses it with {@see Unit::ER_BINLOG_CREATE_ROUTINE_NEED_SUPER}; any other refusal fails the test. Drop the trigger in a finally block, and leave what the test seeded to _after(), which a skip still runs.
+	 *
+	 * @param string $ddl a CREATE TRIGGER statement
+	 * @return void
+	 */
+	protected function createTriggerOrSkip($ddl)
+	{
+		$sql = \e107::getDb();
+
+		if($sql->execute($ddl) === false)
+		{
+			self::assertSame(self::ER_BINLOG_CREATE_ROUTINE_NEED_SUPER, (int) $sql->getLastErrorNumber(), $sql->getLastErrorText());
+			$this->markTestSkipped('MySQL refuses CREATE TRIGGER to an account without SUPER while binary logging is on.');
+		}
 	}
 
 	/**
