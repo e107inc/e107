@@ -48,15 +48,16 @@ if(!empty($_GET['file'])) // eg. request.php?file=1
 	}
 
 	$sql = e107::getDb();
+	$path = false;
 	if ($sql->select('core_media', 'media_url', $query . " AND media_userclass IN (".USERCLASS_LIST.") LIMIT 1 "))
 	{
 		$row = $sql->fetch();
-		// $file = $tp->replaceConstants($row['media_url'],'rel');
-		// Registered media may sit anywhere inside the installation: plugin and
-		// theme installs both write {e_PLUGIN} / {e_THEME} rows. The row itself
-		// is the gate, matched exactly above and filtered by media_userclass.
-		$roots = array_merge(array(e_ROOT), e107::getFile()->getSendRoots());
-		e107::getFile()->send($row['media_url'], array('roots' => $roots));
+		$path = e_media::resolveRequestPath(e107::getFile(), e107::getParser()->replaceConstants($row['media_url']));
+	}
+
+	if($path !== false)
+	{
+		e107::getFile()->send($path, array('roots' => e_media::getRequestRoots()));
 	}
 	else
 	{

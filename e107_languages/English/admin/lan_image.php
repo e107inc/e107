@@ -18,6 +18,7 @@ define("LAN_IMA_003", "Rotated");
 define("LAN_IMA_004", "Resizing");
 define("LAN_IMA_FILE_KEPT_OUTSIDE_MEDIA", "[x] lies outside the media folder, so it was kept.");
 define("LAN_IMA_FILE_KEPT_OUTSIDE_AVATARS", "[x] lies outside the avatars folder, so it was kept.");
+define("LAN_IMA_FILE_NOT_SENT", "The site does not send [x] as a media file, so the item was not saved.");
 // Options
 
 // define("LAN_IMA_O_001", "News Images");

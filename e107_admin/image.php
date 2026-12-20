@@ -3042,8 +3042,43 @@ class media_admin_ui extends e_admin_ui
 		// return data to be merged with posted model data
 	//	$new_data['media_category'] = implode(",",$new_data['media_category']);
 		$this->fields['media_category']['data'] = 'str'; //XXX Quick fix for 'comma' incompatibility in Db-Update routines. 
+
+		$changed = isset($new_data['media_url']) && $new_data['media_url'] !== varset($old_data['media_url']);
+
+		if($changed && $this->refusesUnsentFile($new_data['media_url']))
+		{
+			return false;
+		}
+
 		return $new_data;
 	//	return $this->observeUploaded($new_data);
+	}
+
+	/**
+	 * Say so and return true when request.php would not send the file a media address names; a web address is let through, a bare relative one refused.
+	 *
+	 * @param mixed $url the address as posted
+	 * @return bool
+	 */
+	private function refusesUnsentFile($url)
+	{
+		$url = is_string($url) ? $url : '';
+
+		if(preg_match('#^https?://#i', $url))
+		{
+			return false;
+		}
+
+		$path = e107::getParser()->replaceConstants($url);
+
+		if((strpos($url, '{') === 0 || e_file::isAbsolutePath($path)) && e_media::resolveRequestPath(e107::getFile(), $path) !== false)
+		{
+			return false;
+		}
+
+		e107::getMessage()->addError(e107::getParser()->lanVars(LAN_IMA_FILE_NOT_SENT, htmlspecialchars($url, ENT_QUOTES, 'UTF-8'), true));
+
+		return true;
 	}
 
 	public function mediaData($sc_path)
@@ -3144,6 +3179,10 @@ class media_admin_ui extends e_admin_ui
 				}
 
 				$new_data['media_url'] = '{e_IMPORT}'.$fname;
+			}
+			elseif($this->refusesUnsentFile($new_data['media_url']))
+			{
+				return false;
 			}
 
 			$img_data = $this->mediaData($new_data['media_url']);

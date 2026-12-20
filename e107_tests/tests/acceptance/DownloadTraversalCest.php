@@ -126,8 +126,7 @@ class DownloadTraversalCest
 		$I->wantTo('keep serving a registered {e_PLUGIN} media row (BC for importIcons rows)');
 
 		// Every plugin install writes rows of this shape via importIcons(), and
-		// they are public. They only stay reachable because request.php widens
-		// the permitted roots to e_ROOT for rows that are in the media table.
+		// they are public.
 		// A Cest that installed the download plugin before this one has left
 		// exactly this row, and media_url is unique, so seed it only when none did.
 		$url = '{e_PLUGIN}download/images/downloads_32.png';

@@ -200,6 +200,26 @@ class e_fileTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testFindSendRootNamesTheDeepestRootThatHoldsTheFile()
+	{
+		$outer = $this->makeScratchDir('send_root');
+		$inner = $this->makeScratchDir('inner', $outer);
+		$file = $this->writeScratchFile($inner.'file.txt', 'x');
+		$deepest = realpath($inner).DIRECTORY_SEPARATOR;
+
+		self::assertSame($deepest, $this->fl->findSendRoot($file, array($outer, $inner)));
+		self::assertSame($deepest, $this->fl->findSendRoot($file, array($inner, $outer)));
+	}
+
+	public function testFindSendRootRefusesAPathThatClimbsOutOfEveryRoot()
+	{
+		$outer = $this->makeScratchDir('send_root');
+		$inner = $this->makeScratchDir('inner', $outer);
+		$this->writeScratchFile($outer.'outside.txt', 'x');
+
+		self::assertFalse($this->fl->findSendRoot($inner.'../outside.txt', array($inner)));
+	}
+
 	/**
 	 * Files that exist but sit outside every permitted root.
 	 *
