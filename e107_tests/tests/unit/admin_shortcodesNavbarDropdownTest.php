@@ -11,7 +11,8 @@
  * The admin navbar hangs {ADMIN_UPDATE} and {ADMIN_NOTIFICATIONS} off a cloud
  * icon and a bell. Both arrive shut, and the bootstrap3 admin theme paints an
  * open navbar dropdown as a full-height sheet below 768px, so neither may ship
- * the open class or claim to be expanded.
+ * the open class or claim to be expanded. The core-update notice is built from
+ * the release feed, so what the feed sent reaches either copy only encoded.
  */
 class admin_shortcodesNavbarDropdownTest extends \Test\Unit
 {
@@ -38,11 +39,11 @@ class admin_shortcodesNavbarDropdownTest extends \Test\Unit
 		$this->savedCheckUpdates = e107::getConfig()->get('check_updates');
 
 		e107::getConfig()->set('check_updates', 1);
-		e107::setRegistry('core/e107/singleton/ecache', $this->cacheReturning(array(
+		$this->feedSends(array(
 			'version' => '2.4.0',
 			'url'     => 'https://e107.org/download',
 			'infourl' => 'https://e107.org/release-notes',
-		)));
+		));
 	}
 
 	protected function _after()
@@ -58,22 +59,21 @@ class admin_shortcodesNavbarDropdownTest extends \Test\Unit
 	}
 
 	/**
-	 * A cache whose Update_core entry is the given payload, so the shortcode
-	 * never reaches the network. A 'status' key would make it return null.
+	 * Installs a cache whose Update_core entry is the given feed row, so the shortcode never reaches the network; a 'status' key makes it return null.
 	 *
 	 * @param array $status
-	 * @return ecache
+	 * @return void
 	 */
-	private function cacheReturning(array $status)
+	private function feedSends(array $status)
 	{
 		$cached = e107::serialize($status, 'json');
 
-		return $this->make('ecache', array(
+		e107::setRegistry('core/e107/singleton/ecache', $this->make('ecache', array(
 			'retrieve' => function($CacheTag, $MaximumAge = false, $ForcedCheck = false, $syscache = false) use ($cached)
 			{
 				return ($CacheTag === 'Update_core') ? $cached : false;
 			},
-		));
+		)));
 	}
 
 	/**
@@ -107,17 +107,26 @@ class admin_shortcodesNavbarDropdownTest extends \Test\Unit
 	}
 
 	/**
-	 * A feed row with no download url leaves nothing to offer, so the notice
-	 * renders nothing and takes any earlier notice off the bell with it.
+	 * @return array feed rows that leave nothing to offer, the second because a scheme that runs script is no download address
 	 */
-	public function testACoreUpdateWithNoDownloadUrlRendersNothingAndClearsTheBell()
+	public function feedRowsWithNoDownloadAddress()
+	{
+		return array(
+			'no download address'       => array(array('version' => '2.4.0', 'infourl' => 'https://e107.org/release-notes')),
+			'a script download address' => array(array('version' => '2.4.0', 'url' => 'javascript:alert(1)', 'infourl' => 'https://e107.org/release-notes')),
+		);
+	}
+
+	/**
+	 * A feed row with no download address renders nothing and takes any earlier notice off the bell with it.
+	 *
+	 * @dataProvider feedRowsWithNoDownloadAddress
+	 */
+	public function testACoreUpdateWithNoDownloadAddressRendersNothingAndClearsTheBell(array $row)
 	{
 		eHelper::addSystemNotification('sc_admin_update', 'A notice from an earlier request.');
 
-		e107::setRegistry('core/e107/singleton/ecache', $this->cacheReturning(array(
-			'version' => '2.4.0',
-			'infourl' => 'https://e107.org/release-notes',
-		)));
+		$this->feedSends($row);
 
 		$this->assertNull($this->sc->sc_admin_update());
 		$this->assertArrayNotHasKey('sc_admin_update', eHelper::getSystemNotification(),
@@ -143,5 +152,41 @@ class admin_shortcodesNavbarDropdownTest extends \Test\Unit
 		$this->assertArrayHasKey('sc_admin_update', $notifications,
 			'The notice rendered but never reached the bell, which is the copy that survives the request.');
 		$this->assertStringContainsString('2.4.0', $notifications['sc_admin_update']['message']);
+	}
+
+	public function testTheCoreUpdateNoticeEncodesWhatTheReleaseFeedSent()
+	{
+		$this->feedSends(array(
+			'version' => '2.4.0<b>',
+			'url'     => 'https://e107.org/download?a="b\'c',
+			'infourl' => 'https://e107.org/release-notes?a="b\'c',
+		));
+
+		$dropdown = (string) $this->sc->sc_admin_update();
+		$notifications = eHelper::getSystemNotification();
+
+		$this->assertArrayHasKey('sc_admin_update', $notifications, 'The notice never reached the bell.');
+
+		foreach(array('dropdown' => $dropdown, 'bell' => $notifications['sc_admin_update']['message']) as $copy => $markup)
+		{
+			$this->assertStringContainsString('2.4.0&lt;b&gt;', $markup, 'The '.$copy.' wrote the version as markup.');
+			$this->assertStringContainsString('https://e107.org/download?a=&quot;b&#039;c', $markup, 'The '.$copy.' let the download address close its attribute.');
+		}
+
+		$this->assertStringContainsString('https://e107.org/release-notes?a=&quot;b&#039;c', $dropdown, 'The dropdown let the release notes address close its attribute.');
+	}
+
+	public function testTheCoreUpdateNoticeLinksNoScriptReleaseNotesAddress()
+	{
+		$this->feedSends(array(
+			'version' => '2.4.0',
+			'url'     => 'https://e107.org/download',
+			'infourl' => 'javascript:alert(2)',
+		));
+
+		$dropdown = (string) $this->sc->sc_admin_update();
+
+		$this->assertStringContainsString('href="https://e107.org/download"', $dropdown, 'The notice did not render, so the assertion below proves nothing.');
+		$this->assertStringNotContainsString('javascript:', $dropdown);
 	}
 }
