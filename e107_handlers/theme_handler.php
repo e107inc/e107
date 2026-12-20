@@ -1523,8 +1523,15 @@ class themeHandler
 
 		if(isset($_POST['submit_adminstyle']))
 		{
-			$this->id = $this->curTheme;
-			$this->setAdminStyle(); // this redirects.
+			if(!empty($_POST['admincss']) && !$this->declaresAdminStylesheet($_POST['admincss']))
+			{
+				$mes->addError(TPVLAN_REFUSED_ADMINCSS_NOT_DECLARED);
+			}
+			else
+			{
+				$this->id = $this->curTheme;
+				$this->setAdminStyle(); // this redirects.
+			}
 			/*if($this->setAdminStyle())
 			{
 				eMessage::getInstance()->add(TPVLAN_43, E_MESSAGE_SUCCESS);
@@ -1535,10 +1542,20 @@ class themeHandler
 		if(isset($_POST['submit_style']))
 		{
 			$siteTheme = e107::getConfig()->get('sitetheme');
+			$postedLayouts = isset($_POST['custompages']) && is_array($_POST['custompages']) ? array_keys($_POST['custompages']) : array();
+
+			if(!empty($_POST['layout_default']))
+			{
+				$postedLayouts[] = $_POST['layout_default'];
+			}
 
 			if(varset($_POST['curTheme']) !== $siteTheme)
 			{
 				$mes->addError(defset('TPVLAN_REFUSED_NOT_SITE_THEME', 'Not the site theme'));
+			}
+			elseif(!$this->declaresLayouts($siteTheme, $postedLayouts))
+			{
+				$mes->addError(TPVLAN_REFUSED_LAYOUT_NOT_DECLARED);
 			}
 			else
 			{
@@ -2169,16 +2186,13 @@ class themeHandler
 
 		if($mode === self::RENDER_ADMINPREFS)
 		{
-			foreach($theme['css'] as $val)
-			{
-				if(($pref['admincss'] === $val['name']) && !empty($val['thumbnail']) )
-				{
-					$thumbPath = e_THEME.$theme['path'] ."/".$val['thumbnail'];
-					$previewPath = $thumbPath;
-					$class = 'admin-theme-preview';
-					break;
-				}
+			$skins = self::skins($theme);
 
+			if(isset($skins[$pref['admincss']]))
+			{
+				$thumbPath = e_THEME.$theme['path'] ."/".$skins[$pref['admincss']]['thumbnail'];
+				$previewPath = $thumbPath;
+				$class = 'admin-theme-preview';
 			}
 
 		}
@@ -2879,15 +2893,20 @@ class themeHandler
 
 
 	/**
-	 * Find the default layout as marked in theme.xml
+	 * Find the default layout: the posted one where the theme declares it, else the one marked in theme.xml.
 	 * @param $theme
-	 * @return int|string
+	 * @return int|string|null null where the theme declares layouts and marks none of them default
 	 */
 	function findDefault($theme)
 	{
 		if(!empty($_POST['layout_default']))
 		{
-			return e107::getParser()->filter($_POST['layout_default'], 'w');
+			$posted = e107::getParser()->filter($_POST['layout_default'], 'w');
+
+			if($this->declaresLayouts($theme, array($posted)))
+			{
+				return $posted;
+			}
 		}
 
 	//	$l = $this->themeArray[$theme];
@@ -2912,6 +2931,58 @@ class themeHandler
 		{
 			return "";
 		}
+
+		return null;
+	}
+
+	/**
+	 * @param string $theme theme folder
+	 * @param array $layouts layout names as posted
+	 * @return bool whether $theme declares every one of $layouts
+	 */
+	private function declaresLayouts($theme, $layouts)
+	{
+		$declared = e107::getTheme($theme)->get('layouts');
+
+		foreach($layouts as $layout)
+		{
+			if(is_array($layout) || !isset($declared[$layout]))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * @param mixed $css a stylesheet name as posted
+	 * @return bool whether $css is one of the admin theme's skins, the stylesheets the Theme Manager offers for the admin area
+	 */
+	private function declaresAdminStylesheet($css)
+	{
+		$skins = self::skins(array('css' => $this->filterStylesheets(self::RENDER_ADMINPREFS, array())));
+
+		return is_string($css) && isset($skins[$css]);
+	}
+
+	/**
+	 * @param array $theme theme info whose css {@see themeHandler::filterStylesheets()} has already narrowed to one area
+	 * @return array the theme's stylesheets that carry a thumbnail, which the Theme Manager offers as skins, keyed by name
+	 */
+	private static function skins($theme)
+	{
+		$skins = array();
+
+		foreach((isset($theme['css']) && is_array($theme['css'])) ? $theme['css'] : array() as $val)
+		{
+			if(!empty($val['thumbnail']))
+			{
+				$skins[$val['name']] = $val;
+			}
+		}
+
+		return $skins;
 	}
 
 	/**
@@ -2951,9 +3022,9 @@ class themeHandler
 		$mes            = e107::getMessage();
 
 		$themeCSS       = vartrue($_POST['themecss'],'style.css');
-		$themeLayout    = vartrue($_POST['layout_default'], 'default');
+		$themeLayout    = !empty($_POST['layout_default']) ? $_POST['layout_default'] : $this->findDefault($this->id);
 
-		e107::getConfig()->setPosted('themecss',$themeCSS)->setPosted('sitetheme_deflayout', $themeLayout);
+		e107::getConfig()->setPosted('themecss',$themeCSS)->setPosted('sitetheme_deflayout', vartrue($themeLayout, 'default'));
 
 		$msg = $this->setThemeConfig();
 
@@ -3069,14 +3140,8 @@ class themeHandler
 		$parms['path'] = e_THEME . $theme['path'] . '/';
 		$parms['block-class'] = 'admin-css-selector col-md-3';
 
-		foreach($theme['css'] as $val)
+		foreach(self::skins($theme) as $kid => $val)
 		{
-			if(empty($val['thumbnail']))
-			{
-				continue;
-			}
-
-			$kid = $val['name'];
 			// $val['description'];
 			$parms['optArray'][$kid] = array(
 				'thumbnail' => $val['thumbnail'],
