@@ -87,7 +87,7 @@ class Passkeys
 	 * @param RelyingParty|null $relyingParty the site's, from {@see Address::relyingParty()}; null when its address cannot use passkeys
 	 * @param string $siteName plain text
 	 * @param callable $clock returns the unix time
-	 * @param callable $announce given 'added' or 'removed', the account id and the {@see Passkey}, or 'removed_by_admin', the account id and null; whatever it throws is ignored
+	 * @param callable $announce given 'added' or 'removed', the account id and the {@see Passkey}, or 'removed_by_admin', 'required' or 'not_required', the account id and null; whatever it throws is ignored
 	 */
 	public function __construct(ConnectionInterface $db, SealedToken $sealed, $switchedOn, callable $tell, $relyingParty, $siteName, callable $clock, callable $announce)
 	{
@@ -281,6 +281,166 @@ class Passkeys
 	}
 
 	/**
+	 * Call it before signing an account in any way but with a passkey; it costs one indexed read, and none once the table is known to be missing.
+	 * It is the account's choice alone: it looks at neither the site's switch nor another sign-in plugin, and a plugin that signs a member in calls {@see \e_user::login()}, which looks at all three.
+	 *
+	 * @param int $userId
+	 * @return bool whether the account always asks for a passkey; false when the database update has not made the table or its column yet
+	 * @throws Refusal 'storage' when it cannot be read for any other reason, which leaves unknown whether the account asks
+	 */
+	public function isRequiredFor($userId)
+	{
+		self::requireId($userId);
+
+		if(false === $this->hasTable)
+		{
+			return false;
+		}
+
+		$query = $this->db->createQueryBuilder();
+		$query->select('passkey_id')
+			->from(self::$table)
+			->where('passkey_user_id', $userId)
+			->where('passkey_required', 1)
+			->whereExists(self::holdingAccount($query))
+			->limit(1);
+
+		try
+		{
+			return array() !== $this->read($query);
+		}
+		catch(Refusal $refusal)
+		{
+			if($this->awaitsTheUpdate())
+			{
+				return false;
+			}
+
+			throw $refusal;
+		}
+	}
+
+	/**
+	 * Call it only once the member has confirmed their current password; unless the account already asks, it ends the account's other sessions and mails the member.
+	 *
+	 * @param int $userId
+	 * @return void
+	 * @throws Refusal 'unavailable', 'account', 'required' (the account has no passkey made for the site's address) or 'storage'
+	 */
+	public function requireFor($userId)
+	{
+		self::requireId($userId);
+
+		if(!$this->isAvailable())
+		{
+			throw new Refusal('unavailable');
+		}
+
+		$join = $this->joinOf($userId);
+		$rows = $this->rowsOf($userId, $join);
+
+		if($this->isRequiredForThisSiteIn($rows))
+		{
+			return;
+		}
+
+		$query = $this->db->createQueryBuilder();
+		$written = $query->update(self::$table)
+			->set('passkey_required', 1)
+			->where('passkey_user_id', $userId)
+			->where('passkey_user_join', $join)
+			->whereExists(self::anyOf($query, self::passkeysOf($query, $userId, $join)->where('passkey_rp_id', $this->relyingParty->getId())))
+			->execute();
+
+		if(false === $written)
+		{
+			throw new Refusal($this->awaitsTheUpdate() ? 'unavailable' : 'storage');
+		}
+
+		if(0 === (int) $written)
+		{
+			if($this->isRequiredForThisSiteIn($this->rowsOf($userId, $join)))
+			{
+				return;
+			}
+
+			throw new Refusal('required');
+		}
+
+		$this->announce('required', $userId);
+	}
+
+	/**
+	 * Call it only once the member has confirmed their current password; works whether or not passkeys are available, and unless the account did not ask, mails the member.
+	 *
+	 * @param int $userId
+	 * @return void
+	 * @throws Refusal 'storage'
+	 */
+	public function stopRequiringFor($userId)
+	{
+		self::requireId($userId);
+
+		if(!$this->hasTable())
+		{
+			return;
+		}
+
+		$query = $this->db->createQueryBuilder();
+		$stopped = $query->update(self::$table)
+			->set('passkey_required', 0)
+			->where('passkey_user_id', $userId)
+			->where('passkey_required', 1)
+			->whereExists(self::holdingAccount($query))
+			->execute();
+
+		if(false === $stopped)
+		{
+			if($this->awaitsTheUpdate())
+			{
+				return;
+			}
+
+			throw new Refusal('storage');
+		}
+
+		if($stopped > 0)
+		{
+			$this->announce('not_required', $userId);
+		}
+	}
+
+	/**
+	 * Call it to tell an administrator how many accounts depend on the site's address, whether or not passkeys are available.
+	 *
+	 * @return int how many accounts always ask for a passkey; 0 when that cannot be read
+	 */
+	public function countAccountsRequiringPasskeys()
+	{
+		if(!$this->hasTable())
+		{
+			return 0;
+		}
+
+		$query = $this->db->createQueryBuilder();
+		$query->selectRaw('COUNT(DISTINCT passkey_user_id) AS accounts')
+			->from(self::$table)
+			->where('passkey_required', 1)
+			->whereExists(self::holdingAccount($query));
+
+		try
+		{
+			$rows = $this->read($query);
+
+			return (int) $rows[0]['accounts'];
+		}
+		catch(Refusal $refusal)
+		{
+			return 0;
+		}
+	}
+
+	/**
 	 * Call it only once the member has confirmed their current password.
 	 *
 	 * @param int $userId
@@ -407,7 +567,9 @@ class Passkeys
 			throw new Refusal('ticket');
 		}
 
-		if(count($this->rowsOf($userId, $join)) >= self::MOST_PER_ACCOUNT)
+		$rows = $this->rowsOf($userId, $join);
+
+		if(count($rows) >= self::MOST_PER_ACCOUNT)
 		{
 			throw new Refusal('cap');
 		}
@@ -433,7 +595,7 @@ class Passkeys
 		$created = (int) call_user_func($this->clock);
 		$signCount = $credential->getSignCount();
 
-		$stored = $this->db->createQueryBuilder()->insert(self::$table)->values(array(
+		$stored = $this->store($userId, $join, array(
 			'passkey_user_id'         => $userId,
 			'passkey_user_join'       => $join,
 			'passkey_credential_hash' => hash('sha256', $credential->getId()),
@@ -448,7 +610,7 @@ class Passkeys
 			'passkey_name'            => $claims['n'],
 			'passkey_created'         => $created,
 			'passkey_last_used'       => 0,
-		))->execute();
+		));
 
 		if(1 !== $stored)
 		{
@@ -608,6 +770,7 @@ class Passkeys
 	 * @param int $userId
 	 * @param int $passkeyId
 	 * @return bool false when the passkey is not that account's or could not be removed
+	 * @throws Refusal 'required' when the account always asks for a passkey and this is its last made for the site's address
 	 */
 	public function remove($userId, $passkeyId)
 	{
@@ -616,7 +779,26 @@ class Passkeys
 
 		$row = $this->ownedRow($userId, $passkeyId);
 
-		if($row === null || !$this->deleteRow($row))
+		if($row === null)
+		{
+			return false;
+		}
+
+		if(!isset($row['passkey_required']) || !$this->isForThisSite($this->toPasskey($row)))
+		{
+			$deleted = $this->deleteRow($row);
+		}
+		elseif(!$deleted = $this->deleteUnlessLastRequired($row))
+		{
+			$rows = $this->readableRowsOf($userId);
+
+			if(null !== $this->ownedRow($userId, $passkeyId) && self::isRequiredIn($rows) && 1 === $this->countForThisSite($rows))
+			{
+				throw new Refusal('required');
+			}
+		}
+
+		if(!$deleted)
 		{
 			return false;
 		}
@@ -702,6 +884,92 @@ class Passkeys
 			->from('user')
 			->whereColumn('user_id', 'passkey_user_id')
 			->whereColumn('user_join', 'passkey_user_join');
+	}
+
+	/**
+	 * @param QueryBuilder $query the query it goes into
+	 * @param int $userId
+	 * @param string $join
+	 * @return QueryBuilder a subquery for the account's passkeys, to narrow and hand to {@see Passkeys::anyOf()}
+	 */
+	private static function passkeysOf(QueryBuilder $query, $userId, $join)
+	{
+		return $query->newSubQuery()
+			->select('passkey_id')
+			->from(self::$table)
+			->where('passkey_user_id', $userId)
+			->where('passkey_user_join', $join);
+	}
+
+	/**
+	 * @param QueryBuilder $query the UPDATE or DELETE of the passkey table it goes into
+	 * @param QueryBuilder $passkeys from {@see Passkeys::passkeysOf()}
+	 * @return QueryBuilder a subquery with a row when there is any of them
+	 */
+	private static function anyOf(QueryBuilder $query, QueryBuilder $passkeys)
+	{
+		return $query->newSubQuery()->select('passkey_id')->fromSub($passkeys->limit(1), 'own_passkey');
+	}
+
+	/**
+	 * @param array[] $rows an account's
+	 * @return bool whether one made for the site's address asks for a passkey every time
+	 */
+	private function isRequiredForThisSiteIn(array $rows)
+	{
+		foreach($rows as $row)
+		{
+			if(!empty($row['passkey_required']) && $this->isForThisSite($this->toPasskey($row)))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @param array[] $rows an account's
+	 * @return bool whether any of them asks for a passkey every time
+	 */
+	private static function isRequiredIn(array $rows)
+	{
+		foreach($rows as $row)
+		{
+			if(!empty($row['passkey_required']))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @param array[] $rows an account's
+	 * @return int how many of them were made for the site's address
+	 */
+	private function countForThisSite(array $rows)
+	{
+		$count = 0;
+
+		foreach($rows as $row)
+		{
+			if($this->isForThisSite($this->toPasskey($row)))
+			{
+				$count++;
+			}
+		}
+
+		return $count;
+	}
+
+	/**
+	 * @return bool whether the last statement failed for want of the table or a column the database update makes
+	 */
+	private function awaitsTheUpdate()
+	{
+		return in_array((int) $this->db->getLastErrorNumber(), array(1054, 1146), true);
 	}
 
 	/**
@@ -807,11 +1075,58 @@ class Passkeys
 	 */
 	private function deleteRow(array $row)
 	{
-		return 1 === $this->db->createQueryBuilder()->delete(self::$table)
+		return 1 === $this->deletionOf($row)->execute();
+	}
+
+	/**
+	 * @param array $row as read from the table, made for the site's address
+	 * @return bool whether this call deleted it; false too when the account always asks for a passkey and has no other made for the site's address
+	 */
+	private function deleteUnlessLastRequired(array $row)
+	{
+		$query = $this->deletionOf($row);
+		$own = function () use ($query, $row) { return self::passkeysOf($query, (int) $row['passkey_user_id'], $row['passkey_user_join']); };
+
+		return 1 === $query->where(function (QueryBuilder $where) use ($query, $own, $row)
+		{
+			$where->whereNotExists(self::anyOf($query, $own()->where('passkey_required', 1)))
+				->orWhereExists(self::anyOf($query, $own()->where('passkey_rp_id', $row['passkey_rp_id'])->where('passkey_id', '!=', (int) $row['passkey_id'])));
+		})->execute();
+	}
+
+	/**
+	 * @param array $row as read from the table
+	 * @return QueryBuilder the statement that deletes it
+	 */
+	private function deletionOf(array $row)
+	{
+		return $this->db->createQueryBuilder()->delete(self::$table)
 			->where('passkey_id', (int) $row['passkey_id'])
 			->where('passkey_user_id', (int) $row['passkey_user_id'])
-			->where('passkey_user_join', $row['passkey_user_join'])
-			->execute();
+			->where('passkey_user_join', $row['passkey_user_join']);
+	}
+
+	/**
+	 * Stores a passkey that asks when the account's others do, as they stand when it is stored; without the setting where the database update has not made its column yet.
+	 *
+	 * @param int $userId
+	 * @param string $join
+	 * @param array<string, mixed> $values
+	 * @return int|bool how many rows were stored; false when it failed
+	 */
+	private function store($userId, $join, array $values)
+	{
+		$query = $this->db->createQueryBuilder();
+		$source = $query->newSubQuery()->selectRaw('COALESCE(MAX(passkey_required), 0)')->from(self::$table)->where('passkey_user_id', $userId)->where('passkey_user_join', $join);
+
+		foreach($values as $column => $value)
+		{
+			$source->selectLiteral($value, $column);
+		}
+
+		$stored = $query->insert(self::$table)->insertUsing(array_merge(array('passkey_required'), array_keys($values)), $source)->execute();
+
+		return false === $stored && $this->awaitsTheUpdate() ? $this->db->createQueryBuilder()->insert(self::$table)->values($values)->execute() : $stored;
 	}
 
 	/**

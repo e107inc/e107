@@ -434,6 +434,35 @@ class PasskeySettingsTest extends \Test\Unit
 		self::assertSame(array(array('success', 'Passkey <bdi>&lt;b&gt;x&lt;/b&gt;[b]y[/b] &#123;SITENAME}</bdi> removed.')), $this->queued);
 	}
 
+	public function testARemovalTheServiceRefusesKeepsThePasskey()
+	{
+		$passkey = $this->enrolled('Phone');
+		$this->refusals = array('remove' => new Refusal('storage'));
+
+		$response = $this->respond(array(), array('passkey_action' => 'remove', 'passkey_id' => (string) $passkey->getId(), 'passkey_password' => self::PASSWORD));
+
+		$this->assertRedirect(self::PAGE, $response);
+		self::assertSame(array('Phone'), $this->namesOf($this->member));
+		self::assertSame(array(array('error', LAN_PASSKEY_NOT_REMOVED)), $this->queued);
+	}
+
+	public function testAChangeThatCouldNotBeStoredTellsTheMemberToTryAgain()
+	{
+		$passkey = $this->enrolled('Phone');
+		$begun = $this->begin('Laptop');
+		$this->refusals = array_fill_keys(array('beginRegistration', 'finishRegistration', 'remove'), new Refusal('storage'));
+
+		$this->respond(array(), array('passkey_action' => 'add', 'passkey_name' => 'Laptop', 'passkey_password' => self::PASSWORD));
+		$this->finish($begun, new SoftwareAuthenticator(-7));
+		$this->respond(array(), array('passkey_action' => 'remove', 'passkey_id' => (string) $passkey->getId(), 'passkey_password' => self::PASSWORD));
+
+		self::assertSame(array(
+			array('error', 'The passkey could not be added. Try again.'),
+			array('error', 'The passkey could not be added. Try again.'),
+			array('error', 'The passkey could not be removed. Try again.'),
+		), $this->queued);
+	}
+
 	public function testTheRemovalConfirmationNamesThePasskeyAsTyped()
 	{
 		$passkey = $this->enrolled(self::MARKUP);
