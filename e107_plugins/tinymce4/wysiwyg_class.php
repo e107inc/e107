@@ -8,10 +8,33 @@ class wysiwyg
 	private $configName;
 	private $bootstrapVersion;
 
-	/** @var array<string, string> engine => the function that starts it */
-	private static $init = array(
-		'tinymce4' => 'tinymce.init',
-		'hugerte'  => 'hugerte.init',
+	/** @var string the engine a site uses while the plugin's `engine` preference names none it can load */
+	private static $defaultEngine = 'tinymce4';
+
+	/**
+	 * @var array<string, array{script: string, global: string, preInit: string, aliases: string[], insertCommand: string}> engine, its folder under `engines/` => what a page needs to run it
+	 *
+	 * `script`: the file in its folder that a page loads.
+	 * `global`: what the script names itself, and whose init() starts it.
+	 * `preInit`: the global the script reads its base and suffix from.
+	 * `aliases`: the globals callers name an engine by, set to this one unless an engine already holds them.
+	 * `insertCommand`: the editor command that inserts HTML a dialog hands over.
+	 */
+	private static $engines = array(
+		'tinymce4' => array(
+			'script'        => 'tinymce.min.js',
+			'global'        => 'tinymce',
+			'preInit'       => 'tinyMCEPreInit',
+			'aliases'       => array(),
+			'insertCommand' => 'mceInsertRawHTML',
+		),
+		'hugerte'  => array(
+			'script'        => 'hugerte.min.js',
+			'global'        => 'hugerte',
+			'preInit'       => 'hugerte',
+			'aliases'       => array('tinymce', 'tinyMCE'),
+			'insertCommand' => 'mceInsertContent',
+		),
 	);
 
 	/**
@@ -81,8 +104,15 @@ class wysiwyg
 	function renderConfig($config='')
 	{
 		$this->getConfig($config);
+		$engine = self::$engines[$this->getEngine()['name']];
 		$text = "\n /* TinyMce Config: ".$this->configName." */\n\n";
-		$text .= self::$init[$this->engine()]."({\n";
+
+		foreach($engine['aliases'] as $alias)
+		{
+			$text .= 'if(!window.'.$alias.' || typeof window.'.$alias.'.init !== "function") { window.'.$alias.' = '.$engine['global']."; }\n";
+		}
+
+		$text .= $engine['global'].".init({\n";
 /*
 		$text .= "save_onsavecallback: function() {console.log('Save'); },\n";
 
@@ -247,13 +277,37 @@ class wysiwyg
 	}
 
 	/**
-	 * @return string the engine the plugin's `engine` preference names, 'tinymce4' while it names none the plugin has
+	 * The editor engine this site uses, for a page that loads the engine's script itself: the one the plugin's `engine` preference names while that engine's script is readable, the default otherwise.
+	 *
+	 * @return array{name: string, base: string, script: string, preInit: string, insertCommand: string} `name`: its folder under `engines/`; `base`: that folder's address on the site; `script`: the file in it that a page loads; `preInit`: the global the script reads its base and suffix from; `insertCommand`: the editor command that inserts HTML a dialog hands over
 	 */
-	private function engine()
+	public function getEngine()
 	{
-		$engine = e107::pref('tinymce4', 'engine');
+		$name = e107::pref('tinymce4', 'engine');
 
-		return is_string($engine) && isset(self::$init[$engine]) ? $engine : 'tinymce4';
+		if(!is_string($name) || !isset(self::$engines[$name]) || !is_readable(e_PLUGIN.self::engineFolder($name).'/'.self::$engines[$name]['script']))
+		{
+			$name = self::$defaultEngine;
+		}
+
+		$engine = self::$engines[$name];
+
+		return array(
+			'name'          => $name,
+			'base'          => e_PLUGIN_ABS.self::engineFolder($name),
+			'script'        => $engine['script'],
+			'preInit'       => $engine['preInit'],
+			'insertCommand' => $engine['insertCommand'],
+		);
+	}
+
+	/**
+	 * @param string $name
+	 * @return string the engine's folder, from the plugins' folder
+	 */
+	private static function engineFolder($name)
+	{
+		return 'tinymce4/engines/'.$name;
 	}
 
 	/**
@@ -262,7 +316,7 @@ class wysiwyg
 	 */
 	private function forEngine(array $options)
 	{
-		$engine = $this->engine();
+		$engine = $this->getEngine()['name'];
 
 		if(!isset(self::$dialects[$engine]))
 		{

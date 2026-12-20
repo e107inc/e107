@@ -398,6 +398,17 @@ class wysiwygEngineTest extends \Test\Unit
 		$this->assertSame(self::sorted(array_diff_key($from, $translated) + $given), self::sorted(array_diff_key($to, $translated)));
 	}
 
+	public function testHugerteAnswersToTheNamesCallersGiveTinyMce4WhereNoEngineHoldsThem()
+	{
+		$this->pin('engine', 'hugerte');
+		$hugerte = $this->initCall($this->rendered('public', false));
+
+		$this->assertSame(array(
+			'if(!window.tinymce || typeof window.tinymce.init !== "function") { window.tinymce = hugerte; }',
+			'if(!window.tinyMCE || typeof window.tinyMCE.init !== "function") { window.tinyMCE = hugerte; }',
+		), $hugerte['statements']);
+	}
+
 	/**
 	 * @return array[] what a theme's own template says, and how HugeRTE is then given the options of {@see wysiwygEngineTest::$defaults} and {@see wysiwygEngineTest::$without}
 	 */

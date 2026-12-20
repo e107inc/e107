@@ -15,6 +15,9 @@ $pref = e107::getPref();
 
 if((e107::wysiwyg(null, true) === 'tinymce4' && check_class($pref['post_html'])) || strpos(e_SELF,"tinymce4/admin_config.php") )
 {
+	require_once(__DIR__.'/wysiwyg_class.php');
+	$mceEngine = (new wysiwyg())->getEngine();
+
 	if(e_PAGE != 'image.php')
 	{
 	//	e107::js('footer', "https://tinymce.cachefly.net/4.3/tinymce.min.js");
@@ -31,9 +34,8 @@ if((e107::wysiwyg(null, true) === 'tinymce4' && check_class($pref['post_html']))
 		 * Issue #3136
 		 */
 	//	e107::js('footer', 'https://cdnjs.cloudflare.com/ajax/libs/tinymce/4.7.9/tinymce.min.js');
-		$mceEngine = e_PLUGIN_ABS.'tinymce4/engines/tinymce4';
-		e107::js('footer', $mceEngine.'/tinymce.min.js', null, null,
-			'<script>var tinymce, tinyMCE;</script><script>window.tinyMCEPreInit = '.e107::getParser()->toJSON(array('base' => $mceEngine, 'suffix' => '.min')).';</script>');
+		e107::js('footer', $mceEngine['base'].'/'.$mceEngine['script'], null, null,
+			'<script>var tinymce, tinyMCE;</script><script>window.'.$mceEngine['preInit'].' = '.e107::getParser()->toJSON(array('base' => $mceEngine['base'], 'suffix' => '.min')).';</script>');
 
 
 	//	e107::js('footer', "//cdn.tinymce.com/4/tinymce.min.js");
@@ -168,7 +170,7 @@ if((e107::wysiwyg(null, true) === 'tinymce4' && check_class($pref['post_html']))
 				}
 
 			//	tinyMCE.execCommand('mceInsertContent',false,html);
-				top.tinymce.activeEditor.execCommand('mceInsertRawHTML',false,html);
+				top.tinymce.activeEditor.execCommand('".$mceEngine['insertCommand']."',false,html);
 				top.tinymce.activeEditor.windowManager.close();
 
 			});
