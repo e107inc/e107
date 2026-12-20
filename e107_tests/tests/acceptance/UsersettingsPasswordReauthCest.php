@@ -30,6 +30,11 @@ class UsersettingsPasswordReauthCest
 		$I->resetAllCookies();
 	}
 
+	public function _after(AcceptanceTester $I)
+	{
+		$I->restoreSitePrefs();
+	}
+
 	/**
 	 * The finding itself.
 	 */
@@ -127,6 +132,42 @@ class UsersettingsPasswordReauthCest
 			'the new password is the stored credential');
 
 		$I->loginAsMember('confirmed', self::NEW_PASS);
+	}
+
+	public function aConfirmedPasswordChangeTellsTheMemberWhereToReviewTheirPasskeys(AcceptanceTester $I)
+	{
+		$userId = $this->haveMember($I, 'withpasskeys');
+		$join = (int) $I->grabFromDatabase('e107_user', 'user_join', array('user_id' => $userId));
+		$I->haveInDatabase('e107_passkey', \Test\Rows::passkey($userId, $join, 'Phone'));
+		$I->haveInDatabase('e107_passkey', \Test\Rows::passkey($userId, $join, 'Laptop'));
+		$I->haveSitePrefUntilAfter('passkeys', 1);
+		$I->loginAsMember('withpasskeys', self::MEMBER_PASS);
+
+		$this->postSettings($I, 'withpasskeys', array(
+			'password1' => self::NEW_PASS,
+			'password2' => self::NEW_PASS,
+		));
+		$this->confirmWith($I, self::MEMBER_PASS);
+
+		$body = $I->grabResponseBody();
+		$I->assertStringContainsString(self::SAVED_MARKER, $body);
+		$I->amOnPage('/index.php?passkeys');
+		$I->seeCurrentSiteUrlEquals('/index.php?passkeys');
+		$I->assertStringContainsString("<div class='passkey-password-notice'>Your account also has 2 passkeys. If you changed your password because someone else may have got in, review them: <a href='".$I->grabFromCurrentUrl()."'>Manage passkeys</a></div>", $body);
+	}
+
+	public function aSettingsChangeThatLeavesThePasswordSaysNothingOfPasskeys(AcceptanceTester $I)
+	{
+		$userId = $this->haveMember($I, 'keptpassword');
+		$I->haveInDatabase('e107_passkey', \Test\Rows::passkey($userId, (int) $I->grabFromDatabase('e107_user', 'user_join', array('user_id' => $userId)), 'Phone'));
+		$I->haveSitePrefUntilAfter('passkeys', 1);
+		$I->loginAsMember('keptpassword', self::MEMBER_PASS);
+
+		$this->postSettings($I, 'keptpassword', array('signature' => 'a new signature'));
+
+		$body = $I->grabResponseBody();
+		$I->assertStringContainsString(self::SAVED_MARKER, $body);
+		$I->assertStringNotContainsString('passkey-password-notice', $body);
 	}
 
 	/**

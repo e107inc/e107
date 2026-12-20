@@ -185,6 +185,29 @@ final class Rows
 	}
 
 	/**
+	 * @param int $userId
+	 * @param int $join the account's user_join, which a passkey is stored under
+	 * @param string $name what tells it apart from the account's others
+	 * @return array an e107_passkey row that no browser can answer for
+	 */
+	public static function passkey($userId, $join, $name)
+	{
+		return array(
+			'passkey_user_id'         => $userId,
+			'passkey_user_join'       => $join,
+			'passkey_credential_hash' => hash('sha256', $userId.'.'.$name),
+			'passkey_credential_id'   => rtrim(strtr(base64_encode(hash('sha256', $userId.'.'.$name, true)), '+/', '-_'), '='),
+			'passkey_public_key'      => 'Y29zZQ',
+			'passkey_algorithm'       => -7,
+			'passkey_user_handle'     => rtrim(strtr(base64_encode(hash('sha256', 'handle.'.$userId, true)), '+/', '-_'), '='),
+			'passkey_rp_id'           => 'example.org',
+			'passkey_transports'      => '',
+			'passkey_name'            => $name,
+			'passkey_created'         => 100,
+		);
+	}
+
+	/**
 	 * @param array $columns the columns this page is about
 	 * @return array an e107_page row, every other column empty or at its default
 	 */

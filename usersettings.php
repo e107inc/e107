@@ -822,6 +822,8 @@ class usersettings_front // Begin Usersettings rewrite.
 					{
 						//	echo "Make new cookie<br />";
 						$userMethods->makeUserCookie(array('user_id' => $udata['user_id'],'user_password' => $changedUserData['user_password']), FALSE);		// Can't handle autologin ATM
+						e107::coreLan('passkey');
+						$message .= (new \e107\User\PasswordChangeNotice(e107::getPasskeys(), e107::getCoreTemplate('passkey', 'password_changed', true, true)))->render($memberId, e_HTTP.\e107\User\PasskeySettings::RELATIVE_URL);
 					}
 				}
 			}

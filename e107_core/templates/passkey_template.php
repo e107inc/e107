@@ -6,7 +6,7 @@
  * Released under the terms and conditions of the
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  *
- * The passkey pages and the texts they show; e107\User\PasskeyPages wraps each form body in the form, its hidden fields and the ceremony's options.
+ * The passkey pages and the texts they show, and the notice shown once a password has changed; e107\User\PasskeyPages wraps each form body in the form, its hidden fields and the ceremony's options.
  * The texts are HTML, except never, which is drawn as plain text.
  *
 */
@@ -169,3 +169,11 @@ $PASSKEY_TEMPLATE['signin']['body'] = "
 
 $PASSKEY_TEMPLATE['signin']['footer'] = "
 	</div>";
+
+
+$PASSKEY_TEMPLATE['password_changed'] = array(
+	'one'     => LAN_PASSKEY_PASSWORD_CHANGED_ONE,
+	'many'    => LAN_PASSKEY_PASSWORD_CHANGED_MANY,
+	'link'    => LAN_PASSKEY_MANAGE,
+	'wrapper' => "<div class='passkey-password-notice'>{---}</div>",
+);
