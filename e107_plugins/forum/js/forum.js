@@ -125,7 +125,9 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 
 					e.preventDefault();
 
-					if ($this.hasClass('disabled'))
+					var secondClickOfADoubleClick = e.originalEvent && e.originalEvent.detail > 1;
+
+					if ($this.hasClass('disabled') || secondClickOfADoubleClick)
 					{
 						e.stopImmediatePropagation();
 

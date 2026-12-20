@@ -38,11 +38,19 @@ class ForumActionsCest
 	const COUNT_AJAX = <<<'JS'
 window.__forumAjax = 0;
 var original = jQuery.ajax;
-jQuery.ajax = function () { window.__forumAjax++; return window.__forumAjaxHeld ? jQuery.Deferred().promise() : original.apply(this, arguments); };
+jQuery.ajax = function (options) {
+	window.__forumAjax++;
+	if (window.__forumAjaxHeld) { return jQuery.Deferred().promise(); }
+	if (window.__forumAjaxAnswered) { options.complete(); return jQuery.Deferred().resolve().promise(); }
+	return original.apply(this, arguments);
+};
 JS;
 
 	/** Leaves every request COUNT_AJAX counts pending, never sent and never answered. */
 	const HOLD_REQUESTS = 'window.__forumAjaxHeld = true;';
+
+	/** Completes every request COUNT_AJAX counts inside the click that sent it, unsent and unanswered, like a site that answers faster than a double click. */
+	const COMPLETE_REQUESTS_AT_ONCE = 'window.__forumAjaxAnswered = true;';
 
 	const CAPTURE_ERRORS = <<<'JS'
 window.__forumErrors = [];
@@ -221,6 +229,21 @@ JS;
 
 		$I->assertEquals(1, $I->executeJS('return window.__forumAjax;'),
 			'a second click on the track button while the first is pending should send nothing');
+	}
+
+	/**
+	 * A double click is one click, even where the first click's request is over before the second click lands.
+	 */
+	public function aDoubleClickOnTheTrackSendsOneRequest(WebDriverTester $I)
+	{
+		$this->openThreadAsMember($I);
+		$I->executeJS(self::COUNT_AJAX);
+		$I->executeJS(self::COMPLETE_REQUESTS_AT_ONCE);
+
+		$I->doubleClick('#forum-track-button');
+
+		$I->assertEquals(1, $I->executeJS('return window.__forumAjax;'),
+			'a double click on the track button should send one request, not one per click');
 	}
 
 	/**
