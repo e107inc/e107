@@ -59,6 +59,45 @@ trait CorePrefs
 	}
 
 	/**
+	 * Routes a request under $urlConfig and hands back what reached $_GET, with the request's own parameters copied in as index.php copies them.
+	 *
+	 * @param array $urlConfig module => config location
+	 * @param array $query what $_GET holds when routing starts
+	 * @param callable $prepare given the request and the router before routing
+	 * @param callable|null $dispatch given the request once it is routed, before its parameters are copied into $_GET
+	 * @return array whether it routed, the request, $_GET afterwards, and what $prepare returned
+	 */
+	protected function routeWith(array $urlConfig, array $query, $prepare, $dispatch = null)
+	{
+		$restoreUrlConfig = $this->withUrlConfig($urlConfig);
+		$before = $_GET;
+		$legacy = \eFront::isLegacy();
+		$_GET = $query;
+
+		try
+		{
+			$request = new \eRequest();
+			$router = \e107::getUrl()->front()->getRouter();
+			$prepared = $prepare($request, $router);
+			$routed = $router->route($request);
+			if($dispatch !== null)
+			{
+				$dispatch($request);
+			}
+			$request->populateRequestParams();
+			$get = $_GET;
+		}
+		finally
+		{
+			$_GET = $before;
+			\eFront::isLegacy($legacy);
+			$restoreUrlConfig();
+		}
+
+		return array($routed, $request, $get, $prepared);
+	}
+
+	/**
 	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns in _after().
 	 *
 	 * @return callable puts the stored row back as it was found, clears the preference cache and reads the row back into the core preferences
