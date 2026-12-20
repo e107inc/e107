@@ -699,6 +699,39 @@ class usersettings_shortcodes extends e_shortcode
 
 	}
 
+	/**
+	 * How many passkeys the member holds and the way to their passkeys page; nothing while the site's switch is off, on another member's settings or while logged in as the member.
+	 *
+	 * @return string
+	 */
+	function sc_passkeys($parm = null)
+	{
+		$user = e107::getUser();
+
+		if(!$user->isUser() || $user->getParentId() || (int) varset($this->var['user_id']) !== (int) $user->getId())
+		{
+			return '';
+		}
+
+		$passkeys = e107::getPasskeys();
+
+		if(!$passkeys->isSwitchedOn())
+		{
+			return '';
+		}
+
+		$count = count($passkeys->getPasskeysOf((int) $user->getId()));
+
+		if(0 === $count && !$passkeys->isAvailableAtSiteUrl())
+		{
+			return '';
+		}
+
+		e107::coreLan('passkey');
+
+		return "<span class='passkey-count'>".(0 === $count ? LAN_PASSKEY_NONE_YET : $count)."</span> <a class='btn btn-default btn-secondary btn-sm' href='".e_HTTP.\e107\User\PasskeySettings::RELATIVE_URL."'>".LAN_PASSKEY_MANAGE."</a>";
+	}
+
 	function sc_deleteaccountbutton($parm = array())
 	{
 
