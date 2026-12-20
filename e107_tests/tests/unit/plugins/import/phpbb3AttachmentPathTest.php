@@ -9,7 +9,7 @@
  */
 
 /**
- * Where the phpBB3 provider moves an attachment, named by the imported database, when the administrator names the folder phpBB's files were copied into.
+ * Where the phpBB3 provider moves an attachment, named by the imported database, when the administrator names the folder phpBB's files were copied into, and how it reports the move.
  */
 class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 {
@@ -128,5 +128,43 @@ class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 		self::assertSame('second', file_get_contents($folder.'12345'));
 		self::assertSame(array('2_5f1e0c9a'), $stored['img']);
 		self::assertEquals(array('12345'), $stored['file']);
+	}
+
+	public function testAMoveThatFailsReportsTheNameAsText()
+	{
+		set_error_handler(function () { return true; }, E_WARNING);
+
+		try
+		{
+			$this->convert(array('<img src=x onerror=alert(1)>' => 'notes.txt'));
+		}
+		finally
+		{
+			restore_error_handler();
+		}
+
+		$errors = $this->messages(E_MESSAGE_ERROR);
+		self::assertStringContainsString('/&lt;img src=x onerror=alert(1)&gt;</b>', $errors);
+		self::assertStringNotContainsString('<img', $errors);
+	}
+
+	public function testAMoveThatSucceedsReportsTheNameAsText()
+	{
+		file_put_contents($this->root.'files/<i>moved', 'bytes');
+
+		$this->convert(array('<i>moved' => 'notes.txt'));
+
+		$debug = $this->messages(E_MESSAGE_DEBUG);
+		self::assertStringContainsString('/&lt;i&gt;moved</b>', $debug);
+		self::assertStringNotContainsString('<i>', $debug);
+	}
+
+	/**
+	 * @param string $type
+	 * @return string every message of that type the import left, joined
+	 */
+	private function messages($type)
+	{
+		return implode(' ', (array) e107::getMessage()->get($type, 'default', true));
 	}
 }

@@ -384,7 +384,7 @@ class phpbb3_import extends base_import_class
 
 			if(!forum_attachments::protectPath($folder))
 			{
-				e107::getMessage()->addError("Couldn't create or protect the attachment folder for user-id: ".$row['poster_id'] );
+				e107::getMessage()->addError("Couldn't create or protect the attachment folder for user-id: ".(int) $row['poster_id'] );
 
 				return;
 			}
@@ -413,15 +413,17 @@ class phpbb3_import extends base_import_class
 				{
 					$oldpath = e_BASE.$this->forum_attachment_path."/".$file;
 					$newpath = $folder.$file;
+					$from = htmlspecialchars($oldpath, ENT_QUOTES, 'UTF-8');
+					$to = htmlspecialchars($newpath, ENT_QUOTES, 'UTF-8');
 
 					if(rename($oldpath,$newpath))
 					{
-						e107::getMessage()->addDebug("Renamed file from <b>{$oldpath}</b> to <b>{$newpath}</b>" );	
+						e107::getMessage()->addDebug("Renamed file from <b>{$from}</b> to <b>{$to}</b>" );
 					}
 					else
 					{
-						e107::getMessage()->addError("Couldn't rename file from <b>{$oldpath}</b> to <b>{$newpath}</b>" );	
-					}	
+						e107::getMessage()->addError("Couldn't rename file from <b>{$from}</b> to <b>{$to}</b>" );
+					}
 
 				}
 
