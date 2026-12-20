@@ -753,6 +753,22 @@
 		}
 
 		/**
+		 * @see https://github.com/e107inc/e107/issues/6559
+		 */
+		public function testPhpSortSearchKeepsARowWhoseWeightedColumnIsNullUnderAMinusKeyword()
+		{
+			self::assertStringContainsString('Third entry', $this->searchProbe('wibbleZwobble', 0, 1),
+				'The row holding NULL in a weighted column matches its keyword on its own.');
+			self::assertStringContainsString('Third entry', $this->searchProbe('wibbleZwobble -zzzzabsent', 0, 1),
+				'A NULL column holds no excluded word, so excluding one leaves the row in.');
+			$text = $this->searchProbe('entry -wibbleZwobble', 0, 1);
+			self::assertStringContainsString('Second', $text,
+				'A row holding the keyword and not the excluded word still comes back.');
+			self::assertStringNotContainsString('Third', $text,
+				'Excluding a word its other column holds still drops the row.');
+		}
+
+		/**
 		 * @see https://github.com/e107inc/e107/issues/6359
 		 */
 		public function testPhpSortSearchExcludesAMinusKeyword()
