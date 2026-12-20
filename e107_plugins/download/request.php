@@ -322,7 +322,7 @@ class download_request
 						}
 						elseif(file_exists($row['download_url']))
 						{
-							e107::getFile()->send($row['download_url']);
+							e107::getFile()->send($row['download_url'], array('roots' => array(e_DOWNLOAD, e_UPLOAD, e_MEDIA, e_FILE.'public/')));
 							exit();
 						}
 						elseif(file_exists(e_UPLOAD . $row['download_url']))
