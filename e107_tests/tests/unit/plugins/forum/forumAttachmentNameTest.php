@@ -108,6 +108,48 @@ class forumAttachmentNameTest extends \Codeception\Test\Unit
 		}
 	}
 
+	/**
+	 * @return array<string, array{string, string}> an address {@see e_parse::thumbUrl()} hands back, then how the topic page prints it
+	 */
+	public function imageAddresses()
+	{
+		return array(
+			'a SEF address holding the stored name' => array(
+				"/theme/img/a100xa100/e_SYSTEM/photo.jpg' data-probe='forumAttachmentName",
+				'/theme/img/a100xa100/e_SYSTEM/photo.jpg&#039; data-probe=&#039;forumAttachmentName',
+			),
+			'a thumb.php address, already encoded'  => array(
+				'/thumb.php?src=e_SYSTEM%2Fphoto.jpg&amp;w=0&amp;h=0',
+				'/thumb.php?src=e_SYSTEM%2Fphoto.jpg&amp;w=0&amp;h=0',
+			),
+		);
+	}
+
+	/**
+	 * With SEF media URLs on, {@see e_parse::thumbUrl()} can hand back an image's stored name inside the address as it was.
+	 *
+	 * @dataProvider imageAddresses
+	 * @param string $address
+	 * @param string $printed
+	 */
+	public function testTheImageLinkAndThumbnailPrintTheirAddressAsText($address, $printed)
+	{
+		$parser = e107::getRegistry('core/e107/singleton/e_parse');
+		e107::setRegistry('core/e107/singleton/e_parse', $this->construct('e_parse', array(), array('thumbUrl' => $address)));
+
+		try
+		{
+			$page = $this->renderAttachments(array('img' => array('photo.jpg')));
+		}
+		finally
+		{
+			e107::setRegistry('core/e107/singleton/e_parse', $parser);
+		}
+
+		self::assertStringContainsString("href='" . $printed . "'", $page);
+		self::assertStringContainsString("src='" . $printed . "'", $page);
+	}
+
 	public function testTheMissingFileNoticePrintsTheStoredNameAsText()
 	{
 		self::assertTrue(ADMIN, 'the notice is printed to administrators only');
