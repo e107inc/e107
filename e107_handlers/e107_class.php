@@ -2119,6 +2119,29 @@ class e107
 	}
 
 	/**
+	 * Builds, on each call, what draws the passkey pages at $pageUrl from the passkey template with the theme's changes merged in; call it where a passkey page is composed, once the session and the theme are ready.
+	 *
+	 * @internal {@see \e107\User\PasskeySettings}, {@see \e107\User\PasskeySignIn} and the admin login draw their pages with it.
+	 * @param string $pageUrl the address of the page, with its query word
+	 * @return \e107\User\PasskeyPages what draws each passkey page: the list, adding, renaming and removing a passkey, and signing in
+	 */
+	public static function getPasskeyPages($pageUrl)
+	{
+		$date = self::getDate();
+		$siteUrl = self::getPref('siteurl');
+
+		return new \e107\User\PasskeyPages(
+			array_replace_recursive(self::getCoreTemplate('passkey', null, false), self::getCoreTemplate('passkey', null, true, true)),
+			$pageUrl,
+			is_string($siteUrl) ? $siteUrl : '',
+			self::getSession()->getFormToken(),
+			function ($markup, array $vars) { return e107::getParser()->parseTemplate($markup, true, null, new e_vars($vars)); },
+			function ($time) use ($date) { return $date->convert_date($time, 'short'); },
+			function () { e107::js('footer', '{e_WEB}js/core/passkey.js'); }
+		);
+	}
+
+	/**
 	 * Write $data to $file so that a concurrent reader gets the old file or
 	 * the new one, never a partial one.
 	 *
