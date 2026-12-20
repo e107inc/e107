@@ -194,8 +194,11 @@ and every command except `up` rediscovers its env from those labels via
 `docker compose -p <project>`. Practical consequences:
 
 - `e107-tests list` sees every env on the machine, from any worktree.
-- `e107-tests --env <project> <cmd>` drives any env from anywhere, including
-  tearing down a stack whose worktree you're not in.
+- `e107-tests --env <project> <cmd>` reaches any env from anywhere. `urls`,
+  `status` and `logs` read another worktree's env as given; a command that
+  writes to it or runs tests in it refuses, naming the worktree it belongs to,
+  unless `--force` comes before the command. `--worktree <that worktree>`
+  drives it without one.
 - The only per-worktree file is `config.docker.yml`, which Codeception needs
   anyway; its `Generated for project:` header marks the worktree's active env.
 - `e107-tests gc` removes the volumes of envs that no longer have containers

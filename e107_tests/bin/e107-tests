@@ -270,23 +270,30 @@ find_project() {
     return 1
 }
 
-# Hard resolver: errs with guidance instead of returning.
+# Hard resolver: errs with guidance instead of returning. Given an action, the
+# env must also be this worktree's (see assert_env_is_ours).
 resolve_env() {
     require_docker
     find_project || err "no active env for this worktree. Run 'e107-tests up', or pass --env <project> (see: e107-tests list)"
+    [ $# -eq 0 ] || assert_env_is_ours "$1"
     load_env_from_labels
 }
 
-# `up` and `down` pair up within a worktree on their own, through the marker
-# find_project() reads. `--env` is the way out of that, which is useful and is
-# also how you destroy someone else's stack by accident, so anything
-# irreversible checks whose worktree the env belongs to before doing it.
-assert_env_is_ours() {
-    local action=$1 force=$2 owner
+# Whether the env in PROJECT belongs to this worktree, or names no worktree.
+env_is_ours() {
+    local owner
     owner=$(project_label "$PROJECT" app-path)
-    [ -n "$owner" ] && [ "$owner" != "$APP_PATH" ] || return 0
-    [ "$force" = yes ] || err "refusing to $action $PROJECT: it belongs to $owner, not $APP_PATH.
-       Use --worktree $owner, or pass --force if you mean it."
+    [ -z "$owner" ] || [ "$owner" = "$APP_PATH" ]
+}
+
+# Errs, unless --force was given, when the env in PROJECT belongs to another
+# worktree; the action names what the caller was about to do to it.
+assert_env_is_ours() {
+    local action=$1 owner
+    ! env_is_ours || return 0
+    owner=$(project_label "$PROJECT" app-path)
+    [ "$FORCE" = yes ] || err "refusing to $action $PROJECT: it belongs to $owner, not $APP_PATH.
+       Use --worktree $owner, or pass --force before '$CMD' if you mean it."
     warn "$action $PROJECT, which belongs to $owner"
 }
 
@@ -821,16 +828,15 @@ cmd_up() {
 }
 
 cmd_down() {
-    local remove_volumes= force=no
+    local remove_volumes=
     while [ $# -gt 0 ]; do
         case $1 in
             --volumes|-v) remove_volumes=--volumes; shift ;;
-            --force|-f) force=yes; shift ;;
+            --force|-f) FORCE=yes; shift ;;
             *) err "unknown flag: $1" ;;
         esac
     done
-    resolve_env
-    assert_env_is_ours "tear down" "$force"
+    resolve_env "tear down"
     if [ -n "$remove_volumes" ]; then
         note ">> Tearing down: $PROJECT (with volumes: its database and caches go too)"
     else
@@ -846,7 +852,7 @@ cmd_down() {
 }
 
 cmd_install() {
-    resolve_env
+    resolve_env "install dependencies into"
     ensure_web_exec
     deps_install
 }
@@ -874,6 +880,7 @@ cmd_relock() {
             cat composer.lock
         ' sh "$lock" > "$TESTS_DIR/$lock.new"
         mv -f "$TESTS_DIR/$lock.new" "$TESTS_DIR/$lock"
+        EXPLICIT_PROJECT=$PROJECT
         [ "$had_env" = yes ] || cmd_down
     done
     if [ -n "$marker" ]; then
@@ -942,7 +949,7 @@ cmd_logs() {
 }
 
 cmd_exec() {
-    resolve_env
+    resolve_env "run a command in"
     if [ $# -eq 0 ]; then
         err "usage: e107-tests exec <command>..."
     fi
@@ -951,7 +958,7 @@ cmd_exec() {
 }
 
 cmd_shell() {
-    resolve_env
+    resolve_env "open a shell in"
     ensure_web_exec
     compose_p exec -w "$WEB_APP_DIR" web bash
 }
@@ -960,7 +967,7 @@ cmd_shell() {
 # ones demand TLS by default, which the test server doesn't speak); old
 # mysql-image clients have no such flag and never try TLS.
 cmd_db_shell() {
-    resolve_env
+    resolve_env "open a database shell on"
     ensure_web_exec
     compose_p exec db sh -c '
         if command -v mariadb >/dev/null 2>&1; then
@@ -973,7 +980,7 @@ cmd_db_shell() {
 
 # One-shot SQL: statement as args, or a script on stdin.
 cmd_sql() {
-    resolve_env
+    resolve_env "run SQL on"
     ensure_web_exec
     local runner='
         if command -v mariadb >/dev/null 2>&1; then
@@ -1015,7 +1022,7 @@ set_coverage_exec_env() {
 # test file, or for the unit suite each batch of files, gets an overlay of the
 # worktree and a database of its own, so the worktree is never written to.
 cmd_run() {
-    resolve_env
+    resolve_env "run tests in"
     ensure_web_exec
     deps_ensure
     # Build: run.php <suite> [--jobs N] [user args...], once per suite.
@@ -1056,7 +1063,7 @@ cmd_run() {
 # Replay CI's unit run exactly (test-unit.yml), so base-image drift like a
 # changed default memory_limit reproduces on demand.
 cmd_ci_unit() {
-    resolve_env
+    resolve_env "run tests in"
     ensure_web_exec
     deps_ensure
     compose_p exec -w "$WEB_TESTS_DIR" web \
@@ -1064,15 +1071,13 @@ cmd_ci_unit() {
 }
 
 cmd_reset() {
-    local force=no
     while [ $# -gt 0 ]; do
         case $1 in
-            --force|-f) force=yes; shift ;;
+            --force|-f) FORCE=yes; shift ;;
             *) err "unknown flag: $1" ;;
         esac
     done
-    resolve_env
-    assert_env_is_ours reset "$force"
+    resolve_env reset
     ensure_web_exec
     note ">> Resetting database for $PROJECT"
     compose_exec_nostdin db sh -c '
@@ -1115,9 +1120,9 @@ cmd_clean() {
     cd -- "$APP_PATH" || err "cannot cd to $APP_PATH"
 
     # Pick a remover. Prefer container-side rm if a web container is up
-    # for the active env (most permissions-clean).
+    # for this worktree's env (most permissions-clean).
     local remover='host'
-    if find_project 2>/dev/null \
+    if find_project 2>/dev/null && env_is_ours \
        && compose_p ps --services --status running 2>/dev/null | grep -qx web; then
         remover='container'
     elif have podman; then
@@ -1246,10 +1251,10 @@ cmd_gc() {
 
 # Copy the harness into a worktree that predates it (old release tags).
 cmd_graft() {
-    local force=no target= arg=
+    local target= arg=
     while [ $# -gt 0 ]; do
         case $1 in
-            --force) force=yes; shift ;;
+            --force) FORCE=yes; shift ;;
             -h|--help) cmd_help; exit 0 ;;
             -*) err "unknown flag: $1" ;;
             *)
@@ -1286,7 +1291,7 @@ cmd_graft() {
     [ -d "$target/e107_admin" ] || err "target does not look like an e107 checkout: $target"
     [ "$target" != "$APP_PATH" ] || err "refusing to graft a worktree onto itself"
 
-    if [ -e "$target/e107_tests/bin" ] && [ "$force" != yes ]; then
+    if [ -e "$target/e107_tests/bin" ] && [ "$FORCE" != yes ]; then
         err "$target/e107_tests/bin already exists (use --force to overwrite)"
     fi
     # lib/config.php rides along because old trees' copies predate the
@@ -1320,6 +1325,11 @@ USAGE:
   directory is, so invoking a worktree's harness by its path always drives
   that worktree. --worktree <path> picks a different one and hands over to
   the harness shipped in it.
+
+  --env reaches any worktree's env. urls, status and logs read another
+  worktree's env as given; a command that writes to it or runs tests in it
+  refuses unless --force comes before the command. --worktree <its worktree>
+  needs no --force.
 
 LIFECYCLE:
   up [--php X] [--db Y] [--xdebug] [--install-site] [--rebuild]
@@ -1417,7 +1427,7 @@ STATE:
   files. Each worktree+PHP+DB combo is its own compose project with its own
   per-env vendor volume, so parallel envs never share dependencies and the
   repo's lock files are only ever rewritten by `relock`. `list` sees every
-  worktree; use --env <project> to drive any env from anywhere.
+  worktree; use --env <project> to reach any env from anywhere.
 EOF
 }
 
@@ -1426,6 +1436,7 @@ EOF
 # ---------------------------------------------------------------------------
 
 EXPLICIT_PROJECT=
+FORCE=no
 WITH_XDEBUG=no
 TARGET_WORKTREE=
 # Docroot install and the full stack unless `up` is told otherwise. Only `up`
@@ -1442,6 +1453,7 @@ HANDOVER_ARGS=()
 while [ $# -gt 0 ]; do
     case ${1:-} in
         --env) EXPLICIT_PROJECT=$2; HANDOVER_ARGS+=("$1" "$2"); shift 2 ;;
+        --force) FORCE=yes; HANDOVER_ARGS+=("$1"); shift ;;
         --worktree) TARGET_WORKTREE=${2:-}; shift 2 ;;
         --help|-h|help|'') cmd_help; exit 0 ;;
         *) break ;;
