@@ -35,11 +35,6 @@ e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/lan_'.e_PAGE);
 if(e_AJAX_REQUEST) // TODO improve security
 {
 
-	if(!ANON && !USER)
-	{
-		exit;
-	}
-
 	$ret = array();
 
 	// No token check here. class2.php has already refused anything that could
@@ -52,7 +47,7 @@ if(e_AJAX_REQUEST) // TODO improve security
 	{
 		$clean_type = preg_replace("/[^\w\d]/","",$_GET['type']);
 
-		if(!e107::getComment()->canReadComments($clean_type, intval($_GET['id'])))
+		if(e107::getComment()->getCommentPermissions() === false || !e107::getComment()->canReadComments($clean_type, intval($_GET['id'])))
 		{
 			exit;
 		}
@@ -62,6 +57,10 @@ if(e_AJAX_REQUEST) // TODO improve security
 		exit;
 	}
 
+	if(!ANON && !USER)
+	{
+		exit;
+	}
 
 	if(varset($_GET['mode']) == 'reply' && vartrue($_POST['itemid']))
 	{
