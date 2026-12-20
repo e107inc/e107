@@ -54,6 +54,44 @@ class PageTest extends \Test\Unit
 		self::assertSame('default', $this->page()->withCaption('Caption')->getMode());
 	}
 
+	public function testAPageIsDrawnInTheLayoutUnlessToldOtherwise()
+	{
+		self::assertNull($this->page()->getFrame());
+		self::assertNull($this->page()->withCaption('Caption')->getFrame());
+	}
+
+	public function testAFrameComesOnACopyAndLeavesTheOriginalInTheLayout()
+	{
+		$page = $this->page()->withCaption('Caption', 'login_page');
+
+		$bare = $page->withoutLayout("<div id='frame'>", '</div>');
+
+		self::assertNotSame($page, $bare);
+		self::assertSame(array('header' => "<div id='frame'>", 'footer' => '</div>'), $bare->getFrame());
+		self::assertSame('Title', $bare->getTitle());
+		self::assertSame('Caption', $bare->getCaption());
+		self::assertSame('login_page', $bare->getMode());
+		self::assertSame('body', $bare->render());
+		self::assertSame($bare->getFrame(), $bare->withCaption('Other')->getFrame());
+		self::assertNull($page->getFrame());
+	}
+
+	public function testAFrameIsMadeOfStrings()
+	{
+		foreach(array(array(null, ''), array('', array()), array(1, '')) as $frame)
+		{
+			try
+			{
+				$this->page()->withoutLayout($frame[0], $frame[1]);
+				self::fail('A frame of '.var_export($frame, true).' was taken.');
+			}
+			catch(\InvalidArgumentException $refused)
+			{
+				self::assertNotSame('', $refused->getMessage());
+			}
+		}
+	}
+
 	/**
 	 * @return Page
 	 */

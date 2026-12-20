@@ -6,7 +6,7 @@ use Codeception\TestInterface;
 use Facebook\WebDriver\Chrome\ChromeDevToolsDriver;
 
 /**
- * A WebAuthn authenticator in the test's browser tab, or PublicKeyCredential taken away from the tab's pages, driven over the DevTools protocol and undone after every test, failed or not.
+ * A WebAuthn authenticator in the test's browser tab, PublicKeyCredential taken away from the tab's pages, or markup put into them, driven over the DevTools protocol and undone after every test, failed or not.
  */
 class VirtualAuthenticator extends Module
 {
@@ -94,6 +94,19 @@ class VirtualAuthenticator extends Module
 	public function haveABrowserWithoutWebAuthn()
 	{
 		$answer = $this->devTools()->execute('Page.addScriptToEvaluateOnNewDocument', array('source' => 'delete window.PublicKeyCredential;'));
+		$this->scriptIds[] = $answer['identifier'];
+	}
+
+	/**
+	 * Put $html at the start of the body of every page the tab opens from now on, before the page's own scripts look for anything; it goes after the test.
+	 *
+	 * @param string $html
+	 * @return void
+	 */
+	public function haveEveryPageStartWith($html)
+	{
+		$source = 'document.addEventListener("DOMContentLoaded", function () { document.body.insertAdjacentHTML("afterbegin", '.json_encode((string) $html).'); });';
+		$answer = $this->devTools()->execute('Page.addScriptToEvaluateOnNewDocument', array('source' => $source));
 		$this->scriptIds[] = $answer['identifier'];
 	}
 

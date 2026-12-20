@@ -34,7 +34,7 @@ class PasskeySettingsRouteTest extends \Test\Unit
 
 	protected function _after()
 	{
-		\e107::getDb()->createQueryBuilder()->delete('generic')->where('gen_type', 'failed_login')->where('gen_datestamp', '>=', $this->since)->execute();
+		self::forgetFailedSignInNotesSince($this->since);
 		$this->dropPasskeyTable();
 		call_user_func($this->restorePrefs);
 	}
@@ -218,17 +218,8 @@ class PasskeySettingsRouteTest extends \Test\Unit
 		$setup = "e107::getConfig()->set('passkeys', ".$switch."); ";
 		$setup .= "e107::getUser()->setData(array('user_password' => ".var_export(\Test\Password::hash(self::PASSWORD), true).") + e107::getUser()->getData()); ";
 		$setup .= "\$_SESSION[e107::getPref('cookie_name')] = USERID.'.0123456789abcdef0123456789abcdef.handle'; ";
-		$setup .= "\$_SERVER['REQUEST_METHOD'] = ".var_export($method, true)."; \$_SERVER['QUERY_STRING'] = 'passkeys'; ";
-		$setup .= "\$_POST = ".var_export($form, true)."; ";
-
-		if(array() !== $form)
-		{
-			$setup .= "\$_POST['e-token'] = e107::getSession()->getFormToken(); ";
-		}
-
-		$setup .= 'e107::getRedirect(); ';
-		$setup .= 'class PasskeySettingsRouteTestRedirect extends redirection { public function go($url = "", $replace = true, $http_response_code = null, $preventCache = true, $allowOffsite = false) { echo "REDIRECTED TO ".$url."\n"; } } ';
-		$setup .= "e107::setRegistry('core/e107/singleton/redirection', new PasskeySettingsRouteTestRedirect()); ";
+		$setup .= self::seededRequest($method, 'passkeys', $form);
+		$setup .= self::printedRedirects();
 
 		return $this->openAdminPage('index.php', 'passkeys', '0', $setup.$seed, array('e_ADMIN_AREA' => false));
 	}

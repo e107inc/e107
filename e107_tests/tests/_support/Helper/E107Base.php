@@ -59,6 +59,41 @@ abstract class E107Base extends Base
     }
 
     /**
+     * Create the core tables named that the site's database lacks, as e107_core/sql/core_sql.php declares them.
+     *
+     * @param string[] $names without the table prefix
+     * @return string[] the ones this created, for {@see E107Base::dropCoreTables()}
+     */
+    public function haveCoreTables(array $names)
+    {
+        $tables = array_values(array_filter(
+            Acceptance::parseCreateTableStatements(file_get_contents(APP_PATH.'/e107_core/sql/core_sql.php')),
+            function ($table) use ($names) { return in_array($table['name'], $names, true); }
+        ));
+
+        if (count($tables) !== count($names))
+        {
+            throw new \RuntimeException('core_sql.php does not declare each of '.implode(', ', $names));
+        }
+
+        return Acceptance::createTables($this->getDbModule()->_getDbh(), $tables, self::E107_MYSQL_PREFIX);
+    }
+
+    /**
+     * @param string[] $names core tables, without the table prefix
+     * @return void
+     */
+    public function dropCoreTables(array $names)
+    {
+        $dbh = $this->getDbModule()->_getDbh();
+
+        foreach ($names as $name)
+        {
+            $dbh->exec('DROP TABLE IF EXISTS `'.self::E107_MYSQL_PREFIX.$name.'`');
+        }
+    }
+
+    /**
      * Empty the tables e107 counts requests in and records an auto-ban in.
      *
      * @return void

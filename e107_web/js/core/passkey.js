@@ -5,8 +5,9 @@
  * Released under the terms and conditions of the
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  *
- * Runs the passkey ceremony of every form[data-passkey-ceremony] on the page and sends the browser's answer back with the form;
- * on the list, puts a note in place of the form to add one where this page or this browser cannot make a passkey.
+ * Runs the passkey ceremony of every form[data-passkey-ceremony] on the page and sends the browser's answer back with the form,
+ * at once unless the form carries data-passkey-wait, then on its button; on the list, puts a note in place of the form to add one
+ * where this page or this browser cannot make a passkey.
  */
 (function (window, document) {
     'use strict';
@@ -201,17 +202,32 @@
             button.addEventListener('click', run);
         }
 
-        run();
+        if (!form.hasAttribute('data-passkey-wait')) {
+            run();
+        }
     }
 
-    function offerAddingWhereItCanWork() {
-        var add = document.querySelector('[data-passkey-add]');
+    function childWith(container, attribute) {
+        var children = container.children;
+        var i;
+
+        for (i = 0; i < children.length; i++) {
+            if (children[i].hasAttribute(attribute)) {
+                return children[i];
+            }
+        }
+
+        return null;
+    }
+
+    function offerAddingWhereItCanWork(offer) {
+        var add = childWith(offer, 'data-passkey-add');
         var note = null;
 
         if (window.isSecureContext === false) {
-            note = document.querySelector('[data-passkey-insecure]');
+            note = childWith(offer, 'data-passkey-insecure');
         } else if (!window.PublicKeyCredential || !window.navigator.credentials) {
-            note = document.querySelector('[data-passkey-unsupported]');
+            note = childWith(offer, 'data-passkey-unsupported');
         }
 
         if (add && note) {
@@ -221,10 +237,13 @@
     }
 
     function attachAll() {
+        var offers = document.querySelectorAll('[data-passkey-offer]');
         var forms = document.querySelectorAll('form[data-passkey-ceremony]');
         var i;
 
-        offerAddingWhereItCanWork();
+        for (i = 0; i < offers.length; i++) {
+            offerAddingWhereItCanWork(offers[i]);
+        }
 
         for (i = 0; i < forms.length; i++) {
             attach(forms[i]);

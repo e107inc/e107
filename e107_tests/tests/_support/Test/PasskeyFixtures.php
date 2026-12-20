@@ -147,6 +147,15 @@ trait PasskeyFixtures
 	}
 
 	/**
+	 * @param int $since a time
+	 * @return void
+	 */
+	protected static function forgetFailedSignInNotesSince($since)
+	{
+		\e107::getDb()->createQueryBuilder()->delete('generic')->where('gen_type', 'failed_login')->where('gen_datestamp', '>=', $since)->execute();
+	}
+
+	/**
 	 * @param string|null $address only those noted against it; null for every address
 	 * @return string[] the failed sign-in notes, oldest first
 	 */

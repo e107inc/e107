@@ -25,7 +25,7 @@ $SIGNIN_TEMPLATE['signin'] = '
 					{SIGNIN_IMAGECODE_BOX}
 					
 					<div class="d-grid gap-2" style="padding-bottom:15px">
-					<input class="btn btn-primary btn-block" type="submit" name="userlogin" id="bs3-userlogin" value="{LAN=LAN_SIGNIN_SIGNIN}">			
+					<input class="btn btn-primary btn-block" type="submit" name="userlogin" id="bs3-userlogin" value="{LAN=LAN_SIGNIN_SIGNIN}">{PASSKEY_SIGNIN: class=btn btn-default btn-secondary btn-block}			
 					<a href="{SIGNIN_FPW_HREF}" class="btn btn-default btn-secondary btn-sm  btn-block">{LAN=LAN_SIGNIN_FPW}</a>
 					{SIGNIN_RESEND_HREF}
 					</div>

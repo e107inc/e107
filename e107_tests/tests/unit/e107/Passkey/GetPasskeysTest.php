@@ -351,29 +351,4 @@ class GetPasskeysTest extends \Test\Unit
 	{
 		return \e107::getDb()->createQueryBuilder()->select('dblog_type', 'dblog_title', 'dblog_remarks')->from('admin_log')->where('dblog_eventcode', 'PASSKEY')->orderBy('dblog_id', 'ASC')->fetchAll();
 	}
-
-	/**
-	 * @param array|null $superglobal $_SERVER or $_SESSION
-	 * @param string $key
-	 * @param mixed $value
-	 * @return callable puts back what the key held, or takes it out when it held nothing
-	 */
-	private static function withSuperglobal(&$superglobal, $key, $value)
-	{
-		$had = is_array($superglobal) && array_key_exists($key, $superglobal);
-		$saved = $had ? $superglobal[$key] : null;
-		$superglobal[$key] = $value;
-
-		return static function () use (&$superglobal, $key, $had, $saved)
-		{
-			if($had)
-			{
-				$superglobal[$key] = $saved;
-			}
-			else
-			{
-				unset($superglobal[$key]);
-			}
-		};
-	}
 }
