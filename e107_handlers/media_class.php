@@ -23,6 +23,9 @@ use Intervention\Image\ImageManagerStatic as Intervension;
  */
 class e_media
 {
+	/** @var string names {@see e_media::resolveRequestPath()} refuses for the file or any folder below the permitted one: server-side scripts, and dot names such as .htaccess or .git */
+	const UNSENT_NAME = '/^\.|\.(?:phar|php\d?|phps|phtml|pht|shtml|cgi)$/i';
+
 	protected $imagelist = array();
 	
 	protected $logging = false; 
@@ -63,6 +66,55 @@ class e_media
 		}
 
 		e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/admin/lan_image.php');
+	}
+
+	/**
+	 * The folders request.php sends a media item's file from.
+	 *
+	 * @return string[]
+	 */
+	public static function getRequestRoots()
+	{
+		return array(
+			e_MEDIA,
+			e_DOWNLOAD,
+			e_FILE.'public/',
+			e_FILE.'downloadimages/',
+			e_FILE.'downloadthumbs/',
+			e_IMAGE,
+			e_PLUGIN,
+			e_THEME,
+		);
+	}
+
+	/**
+	 * The canonical path of the file request.php sends for a media address, or false when it sends none.
+	 *
+	 * @param e_file $file
+	 * @param string $path the address with its constants expanded
+	 * @return string|false
+	 */
+	public static function resolveRequestPath(e_file $file, $path)
+	{
+		$roots = self::getRequestRoots();
+		$real = $file->resolveSendPath($path, $roots);
+
+		if($real === false || !is_file($real))
+		{
+			return false;
+		}
+
+		$below = (string) substr($real, strlen($file->findSendRoot($real, $roots)));
+
+		foreach(preg_split('#[\\\\/]#', $below) as $name)
+		{
+			if(preg_match(self::UNSENT_NAME, $name))
+			{
+				return false;
+			}
+		}
+
+		return $real;
 	}
 
 

@@ -53,14 +53,11 @@ if(!empty($_GET['file'])) // eg. request.php?file=1
 	$qb->where(\e107\Userclass\Membership::current()->predicateOrBlank('media_userclass'))->setMaxResults(1);
 
 	$row = $qb->fetchRow();
-	if (!empty($row))
+	$path = empty($row) ? false : e_media::resolveRequestPath(e107::getFile(), e107::getParser()->replaceConstants($row['media_url']));
+
+	if($path !== false)
 	{
-		// $file = $tp->replaceConstants($row['media_url'],'rel');
-		// Registered media may sit anywhere inside the installation: plugin and
-		// theme installs both write {e_PLUGIN} / {e_THEME} rows. The row itself
-		// is the gate, matched exactly above and filtered by media_userclass.
-		$roots = array_merge(array(e_ROOT), e107::getFile()->getSendRoots());
-		e107::getFile()->send($row['media_url'], array('roots' => $roots));
+		e107::getFile()->send($path, array('roots' => e_media::getRequestRoots()));
 	}
 	else
 	{

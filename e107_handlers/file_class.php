@@ -1040,11 +1040,26 @@ class e_file
 
 
 	/**
+	 * The deepest folder among $roots, canonical and with a trailing separator, that holds the file at $filename, or false.
+	 *
+	 * @param string     $filename path with {e_XXX} constants already expanded
+	 * @param array|null $roots    allowed directories, null for getSendRoots()
+	 * @return string|false
+	 */
+	public function findSendRoot($filename, $roots = null)
+	{
+		$path = $this->resolveSendPath($filename, $roots);
+
+		return $path === false ? false : $this->matchSendRoot($path, $roots, $filename);
+	}
+
+
+	/**
 	 * @param string     $path     canonical path, with a trailing separator when
 	 *                             a root is to count as holding itself
 	 * @param array|null $roots    allowed directories, null for getSendRoots()
 	 * @param string     $filename the name the caller asked about, for the log
-	 * @return string|false
+	 * @return string|false the deepest root that holds $path
 	 */
 	private function matchSendRoot($path, $roots, $filename)
 	{
@@ -1055,6 +1070,7 @@ class e_file
 
 		$windows = (DIRECTORY_SEPARATOR === '\\');
 		$resolved = 0;
+		$match = false;
 
 		foreach((array) $roots as $root)
 		{
@@ -1073,10 +1089,17 @@ class e_file
 			$dir = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR;
 			$len = strlen($dir);
 
-			if($windows ? (strncasecmp($path, $dir, $len) === 0) : (strncmp($path, $dir, $len) === 0))
+			$holds = $windows ? (strncasecmp($path, $dir, $len) === 0) : (strncmp($path, $dir, $len) === 0);
+
+			if($holds && ($match === false || $len > strlen($match)))
 			{
-				return $dir;
+				$match = $dir;
 			}
+		}
+
+		if($match !== false)
+		{
+			return $match;
 		}
 
 		// deftrue() rather than the constant: thumb.php bootstraps e107_class.php
