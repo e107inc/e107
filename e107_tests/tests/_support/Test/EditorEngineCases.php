@@ -19,6 +19,32 @@ trait EditorEngineCases
 	 */
 	protected function engines()
 	{
-		return array(array('engine' => 'tinymce4'));
+		return array(array('engine' => 'tinymce4'), array('engine' => 'hugerte'));
+	}
+
+	/**
+	 * Has the site run the engine the running case names until {@see \Helper\ForumFixture::restoreSitePrefs()}; call it from a Cest's _before(), before a page loads.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param \Codeception\Scenario $scenario
+	 * @return void
+	 */
+	protected function haveTheCasesEngine(\WebDriverTester $I, \Codeception\Scenario $scenario)
+	{
+		$case = $scenario->current('example');
+		$I->assertTrue(isset($case['engine']), 'every case of this Cest names its engine');
+		$this->haveEngine($I, $case['engine']);
+	}
+
+	/**
+	 * Has the site run $engine from the next page on, until {@see \Helper\ForumFixture::restoreSitePrefs()}.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $engine a folder name under the plugin's engines/
+	 * @return void
+	 */
+	protected function haveEngine(\WebDriverTester $I, $engine)
+	{
+		$I->havePluginPrefUntilAfter('tinymce4', 'engine', $engine);
 	}
 }

@@ -36,18 +36,21 @@ class EditorHandWrittenSaveCest
 	/** @var string[] what an edited maintenance text was stored as before the save kept an untouched one, by engine */
 	private static $editedMaintenanceTextAsBefore = array(
 		'tinymce4' => '[html]<p>handwrittenmarkerA paragraph with red text in it.</p>[/html]',
+		'hugerte'  => "[html]<p>handwrittenmarkerA paragraph with\xC2\xA0red text in it.</p>[/html]",
 	);
 
 	/** @var string[] what an untouched reply quoting the corpus's font body was stored as before the edit form kept an untouched post, by engine */
 	private static $quoteReplyAsBefore = array(
 		'tinymce4' => "[html]<blockquote>\n<p>A paragraph with red text in it.</p>\n<small><cite title=&quot;admin&quot;>admin</cite></small></blockquote>[/html]",
+		'hugerte'  => "[html]<blockquote>\n<p></p>\n<p>A paragraph with red text in it.</p>\n<p></p>\n<small><cite title=&quot;admin&quot;>admin</cite></small></blockquote>[/html]",
 	);
 
 	/** @var string|null the administrator's signature before a case changed it */
 	private $signatureWas;
 
-	public function _before(\WebDriverTester $I)
+	public function _before(\WebDriverTester $I, \Codeception\Scenario $scenario)
 	{
+		$this->haveTheCasesEngine($I, $scenario);
 		$I->amSignedInAs();
 	}
 

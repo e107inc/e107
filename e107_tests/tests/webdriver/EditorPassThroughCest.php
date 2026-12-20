@@ -34,20 +34,24 @@ class EditorPassThroughCest
 	/** @var string[] by engine, what a save stores for the body of {@see EditorPassThroughCest::EDITED} after the marker is typed where it begins; recorded with the plugin as it was before it listed an untouched editor */
 	private static $editedAsBefore = array(
 		'tinymce4' => "[html]<p>passthroughmarkerPage one</p>\n<p>[newpage]Page two</p>[/html]",
+		'hugerte'  => "[html]<p>passthroughmarkerPage one</p>\n<p>[newpage]Page two</p>[/html]",
 	);
 
 	/** @var string[][] by engine, the content events an editor fires while it starts over {@see EditorPassThroughCest::SUBMITTED} on the create form; recorded the same way */
 	private static $startUpAsBefore = array(
 		'tinymce4' => array('beforesetcontent', 'setcontent', 'loadcontent', 'beforegetcontent', 'getcontent'),
+		'hugerte'  => array('beforesetcontent', 'setcontent', 'loadcontent', 'beforegetcontent', 'getcontent'),
 	);
 
 	/** @var string[] by engine, what the editor writes back for {@see EditorPassThroughCest::SUBMITTED} on the create form; recorded the same way */
 	private static $submittedAsBefore = array(
 		'tinymce4' => '[html]<p>A line somebody submitted.<br>And a second line.<br>[<strong class="bbcode bold bbcode-b">Submitted by somebody</strong>]</p>[/html]',
+		'hugerte'  => '[html]<p>A line somebody submitted.<br>And a second line.<br>[<strong class="bbcode bold bbcode-b">Submitted by somebody</strong>]</p>[/html]',
 	);
 
-	public function _before(\WebDriverTester $I)
+	public function _before(\WebDriverTester $I, \Codeception\Scenario $scenario)
 	{
+		$this->haveTheCasesEngine($I, $scenario);
 		$I->amSignedInAs();
 		$I->haveCurrentDatabaseStructure();
 	}
@@ -103,6 +107,9 @@ class EditorPassThroughCest
 		$I->assertSame(array('news_extended'), $I->executeJS(\Helper\Editor::LISTED));
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function aTextShownAsSourceIsStoredAsItWasWhenNobodyChangesIt(\WebDriverTester $I)
 	{
 		$fixture = $this->haveFixture($I, 'script');
