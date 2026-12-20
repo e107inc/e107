@@ -12,12 +12,32 @@ namespace Test;
 use e107;
 
 /**
- * Custom Pages chapters a unit test plants, each giving its pages one custom field, and takes away again.
+ * Custom Pages chapters a unit test plants, and takes away again.
  */
 trait PageChapters
 {
 	/** @var int[] every chapter planted */
 	private $plantedChapters = array();
+
+	/**
+	 * @param string $name
+	 * @param array $columns page_chapters columns that differ from a chapter of book 1 that everybody may see
+	 * @return int the new chapter's id
+	 */
+	protected function haveChapter($name, array $columns = array())
+	{
+		$id = (int) e107::getDb()->insert('page_chapters', Rows::chapter(array_merge(array(
+			'chapter_parent' => 1,
+			'chapter_name'   => $name,
+			'chapter_sef'    => strtolower($name),
+		), $columns)));
+
+		self::assertGreaterThan(0, $id, 'the chapter was not seeded');
+
+		$this->plantedChapters[] = $id;
+
+		return $id;
+	}
 
 	/**
 	 * @param string $name
@@ -27,19 +47,9 @@ trait PageChapters
 	 */
 	protected function haveChapterWithField($name, $field, $type)
 	{
-		$id = (int) e107::getDb()->insert('page_chapters', array(
-			'chapter_parent'           => 1,
-			'chapter_name'             => $name,
-			'chapter_sef'              => strtolower($name),
-			'chapter_meta_description' => '',
-			'chapter_fields'           => e107::serialize(array($field => array('title' => ucfirst($field), 'type' => $type, 'writeParms' => '', 'help' => '')), 'json'),
+		return $this->haveChapter($name, array(
+			'chapter_fields' => e107::serialize(array($field => array('title' => ucfirst($field), 'type' => $type, 'writeParms' => '', 'help' => '')), 'json'),
 		));
-
-		self::assertGreaterThan(0, $id, 'the chapter was not seeded');
-
-		$this->plantedChapters[] = $id;
-
-		return $id;
 	}
 
 	/**
