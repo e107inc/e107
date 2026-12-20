@@ -15,6 +15,7 @@
 class banlistManagerTest extends \Codeception\Test\Unit
 {
 	use \Test\BanlistRows;
+	use \Test\CorePrefs;
 
 	/** @var banlistManager */
 	private $mgr;
@@ -404,6 +405,44 @@ class banlistManagerTest extends \Codeception\Test\Unit
 		self::assertSame(1, $stalled, 'the second rewrite has to have started and stopped at its read');
 		self::assertSame($published, file_get_contents($this->banFile()),
 			'the rewrite that finished has to leave the file eIPHandler reads exactly as it wrote it');
+	}
+
+	/**
+	 * The ban messages are written through a temporary file of their own, so whatever holds another writer's temporary name cannot stop them.
+	 */
+	public function testBanMessagesAreWrittenWhateverHoldsTheOldSharedTemporaryName()
+	{
+		$dir = e107::getIPHandler()->getConfigDir();
+		$file = $dir.eIPHandler::BAN_FILE_ACTION_NAME.eIPHandler::BAN_FILE_EXTENSION;
+		$shared = $dir.eIPHandler::BAN_FILE_ACTION_NAME.'_tmp'.eIPHandler::BAN_FILE_EXTENSION;
+		$found = file_exists($file) ? file_get_contents($file) : null;
+		$messages = (array) e107::getConfig()->get('ban_messages');
+		$messages[eIPHandler::BAN_TYPE_MANUAL] = self::REASON;
+		self::assertTrue(mkdir($shared), 'the probe needs the old temporary name taken');
+		$restorePrefs = $this->withCorePrefs(array('ban_messages' => $messages));
+
+		try
+		{
+			$this->mgr->writeBanMessageFile();
+			$written = file_exists($file) ? (string) file_get_contents($file) : '';
+		}
+		finally
+		{
+			rmdir($shared);
+			$restorePrefs();
+
+			if($found !== null)
+			{
+				file_put_contents($file, $found);
+			}
+			elseif(file_exists($file))
+			{
+				unlink($file);
+			}
+		}
+
+		self::assertContains('['.eIPHandler::BAN_TYPE_MANUAL.']'.self::REASON, explode("\n", $written),
+			'the new message has to reach the file eIPHandler reads');
 	}
 
 	/**

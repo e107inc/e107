@@ -2195,20 +2195,14 @@ class banlistManager
 	public function writeBanMessageFile()
 	{
 		$pref['ban_messages'] = e107::getPref('ban_messages');
-		
-		$oldName = $this->ourConfigDir.eIPHandler::BAN_FILE_ACTION_NAME.'_tmp'.eIPHandler::BAN_FILE_EXTENSION;
-		if ($tmp = fopen($oldName, 'w'))
+		$content = "<?php\n; die();\n";
+
+		foreach ($this->getValidReasonList() as $type)
 		{
-			fwrite($tmp, "<?php\n; die();\n");
-			foreach ($this->getValidReasonList() as $type)
-			{
-				fwrite($tmp,'['.$type.']'.$pref['ban_messages'][$type]."\n");
-			}
-			fclose($tmp);
-			$newName = $this->ourConfigDir.eIPHandler::BAN_FILE_ACTION_NAME.eIPHandler::BAN_FILE_EXTENSION;
-			copy($oldName, $newName);
-			unlink($oldName);
+			$content .= '['.$type.']'.varset($pref['ban_messages'][$type], '')."\n";
 		}
+
+		$this->replaceFile($this->ourConfigDir.eIPHandler::BAN_FILE_ACTION_NAME.eIPHandler::BAN_FILE_EXTENSION, $content);
 	}
 
 
