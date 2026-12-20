@@ -110,6 +110,23 @@ class PluginNewsTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @see https://github.com/e107inc/e107/issues/5291
+	 */
+	public function testNewsCategoryUrlFromTheDocumentedId()
+	{
+		$this->testNewsFrontCategoryUrlSef(array('id' => 7, 'name' => 'seven'), "core", "/news.php?list.7.0");
+		$this->testNewsFrontCategoryUrlSef(array('id' => 7, 'page' => '--FROM--'), "core", "/news.php?list.7.--FROM--");
+	}
+
+	/**
+	 * @see https://github.com/e107inc/e107/issues/4982
+	 */
+	public function testNewsCategoryUrlOfANewsRowWithNoCategoryIsTheFrontList()
+	{
+		$this->testNewsFrontCategoryUrlSef(array('news_id' => 12, 'category_id' => null), "core", "/news.php?default.0.0");
+	}
+
+	/**
 	 * @see https://github.com/e107inc/e107/issues/6156
 	 */
 	public function testTheDefaultNewsPageDoesNotWarnWhenTheThemeSetsNewsstyle()
