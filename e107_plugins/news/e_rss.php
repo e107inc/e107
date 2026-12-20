@@ -108,6 +108,7 @@ class news_rss // plugin-folder + '_rss'
 				$opts = array('full' => 1);
 				$url = e107::getUrl()->create('news/list/category', $category, $opts);
 			}
+			$rss[$i]['category_link']   = $url;
 			$rss[$i]['datestamp']         = $value['news_datestamp'];
 			$rss[$i]['description']     = $this->getDescription($value);
 
