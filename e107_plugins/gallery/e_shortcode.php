@@ -29,8 +29,8 @@ class gallery_shortcodes extends e_shortcode
 
 	function init()
 	{
-		$prefW = e107::getPlugPref('gallery', 'pop_w');
-		$prefH = e107::getPlugPref('gallery', 'pop_h');
+		$prefW = e107::getPlugPref('gallery', 'popup_w');
+		$prefH = e107::getPlugPref('gallery', 'popup_h');
 		$pop_w = vartrue($prefW, 1024);
 		$pop_h = vartrue($prefH, 768);
 		$this->attFull = array('w' => $pop_w, 'h' => $pop_h, 'x' => 1, 'crop' => 0); // 'w='.$pop_w.'&h='.$pop_h.'&x=1';
