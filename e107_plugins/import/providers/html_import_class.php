@@ -180,7 +180,6 @@ class html_import extends base_import_class
 	{
 		$frm = e107::getForm();
 		$ns = e107::getRender();
-		$tp = e107::getParser();
 		
 		$content = $this->getAll();	
 		
@@ -207,24 +206,7 @@ class html_import extends base_import_class
 			<tbody>\n";
 
 
-        foreach($content as $key=>$data)
-		{
-          	$text .= "<tr>
-				
-			<td>".$data['title']."</td>\n
-			<td>".$tp->text_truncate($data['body'],150)."</td>\n
-			<td>
-			 		<a class='e-dialog' href='".$this->localPath.$key."'>".$key."</a>
-			 	</td>
-			
-			";
-
-             $text .= "
-			 	<td>
-			 		".$frm->select('add__'.$key,array('news'=>'News','page'=>'Page','0'=>'Ignore'))."
-			 	</td>
-			 </tr>";
-		}
+		$text .= $this->previewRows($content);
 
 		$text .= "
 				</tbody>
@@ -244,6 +226,40 @@ class html_import extends base_import_class
 		$ns->tablerender(LAN_PLUGIN_IMPORT_NAME.SEP.$this->feedUrl,$text);
 	
 	}		
+
+	/**
+	 * The preview's rows, one per linked page, printing what the imported site wrote as text.
+	 *
+	 * @param array $content page name => array('title' => link text, 'body' => page text)
+	 * @return string
+	 */
+	private function previewRows(array $content)
+	{
+		$frm = e107::getForm();
+		$tp = e107::getParser();
+		$text = '';
+
+		foreach($content as $key=>$data)
+		{
+			$text .= "<tr>
+				
+			<td>".$data['title']."</td>\n
+			<td>".$tp->text_truncate($data['body'],150)."</td>\n
+			<td>
+			 		<a class='e-dialog' href='".$this->localPath.$key."'>".$key."</a>
+			 	</td>
+			
+			";
+
+			$text .= "
+			 	<td>
+			 		".$frm->select('add__'.$key,array('news'=>'News','page'=>'Page','0'=>'Ignore'))."
+			 	</td>
+			 </tr>";
+		}
+
+		return $text;
+	}
 		
 
 	private function getRawHtml($file='')
