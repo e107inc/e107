@@ -8,12 +8,15 @@
  */
 
 /**
- * PHP's file wrapper, standing in until e107_config.php is opened, which it serves with a UTF-8 BOM in front, as an editor that writes one would have saved it; PHP's own wrapper then takes over again.
+ * PHP's file wrapper, standing in until e107_config.php is opened, which it serves as the text {@see thumb_config_double::serve()} was given; PHP's own wrapper then takes over again.
  */
-class thumb_config_bom_double
+class thumb_config_double
 {
 	/** @var resource|null */
 	public $context;
+
+	/** @var string */
+	private static $config = '';
 
 	/** @var string */
 	private $data = '';
@@ -22,9 +25,19 @@ class thumb_config_bom_double
 	private $read = 0;
 
 	/**
+	 * @param string $config the text to serve in place of e107_config.php
 	 * @return void
 	 */
-	public static function wrap()
+	public static function serve($config)
+	{
+		self::$config = $config;
+		self::wrap();
+	}
+
+	/**
+	 * @return void
+	 */
+	private static function wrap()
 	{
 		stream_wrapper_unregister('file');
 		stream_wrapper_register('file', __CLASS__);
@@ -41,14 +54,13 @@ class thumb_config_bom_double
 	{
 		stream_wrapper_restore('file');
 
-		$this->data = (string) file_get_contents($path);
-
 		if(basename($path) === 'e107_config.php')
 		{
-			$this->data = "\xEF\xBB\xBF".$this->data;
+			$this->data = self::$config;
 		}
 		else
 		{
+			$this->data = (string) file_get_contents($path);
 			self::wrap();
 		}
 

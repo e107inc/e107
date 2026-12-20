@@ -158,6 +158,11 @@ class e_thumbpage
 			}
 
 			$legacy_sql_info = compact('mySQLserver', 'mySQLuser', 'mySQLpassword', 'mySQLdefaultdb', 'mySQLprefix');
+			if(isset($mySQLport))
+			{
+				$legacy_sql_info['mySQLport'] = $mySQLport;
+			}
+
 			$sql_info = array_combine(array_map(function($k) {
 				return str_replace('mySQL', '', $k);
 				}, array_keys($legacy_sql_info)),
