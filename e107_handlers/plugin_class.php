@@ -171,8 +171,14 @@ class e_plugin
 		e107::setRegistry('core/e107/addons/e_url');
 		e107\Language\GlobalLanguageList::invalidate();
 
-		$this->_init(true);
+		$scanned = $this->_init(true) !== false;
 		$this->_initIDs();
+
+		if($scanned)
+		{
+			$this->forgetInstallsWithoutAFolder();
+		}
+
 		return $this;
 	}
 
@@ -732,6 +738,31 @@ class e_plugin
 		}
 
 
+	}
+
+	/**
+	 * Drops each plug_installed entry whose plugin folder is gone.
+	 *
+	 * @return void
+	 */
+	private function forgetInstallsWithoutAFolder()
+	{
+		$cfg = e107::getConfig();
+		$forgotten = false;
+
+		foreach(array_keys((array) $cfg->get('plug_installed')) as $path)
+		{
+			if(!is_dir(e_PLUGIN.$path))
+			{
+				$cfg->removePref('plug_installed/'.$path);
+				$forgotten = true;
+			}
+		}
+
+		if($forgotten)
+		{
+			$cfg->save(false, true, false);
+		}
 	}
 
 	/**

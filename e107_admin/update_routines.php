@@ -1924,7 +1924,7 @@ function update_706_to_800($type='')
 	
 	// -------------------------------
 
-	if (!e107::isInstalled('download') && $sql->createQueryBuilder()->select('*')->from('links')->whereLike('link_url', 'download.php%')->where('link_class', '!=', e_UC_NOBODY)->setMaxResults(1)->fetchRow())
+	if (!e107::isInstalled('download') && is_dir(e_PLUGIN.'download') && $sql->createQueryBuilder()->select('*')->from('links')->whereLike('link_url', 'download.php%')->where('link_class', '!=', e_UC_NOBODY)->setMaxResults(1)->fetchRow())
 	{
 		if ($just_check) return update_needed('Download Plugin needs to be installed.');
 	//	e107::getSingleton('e107plugin')->install('download',array('nolinks'=>true));
@@ -1933,7 +1933,7 @@ function update_706_to_800($type='')
 
 
 
-	if (!e107::isInstalled('banner') && $sql->isTable('banner'))
+	if (!e107::isInstalled('banner') && is_dir(e_PLUGIN.'banner') && $sql->isTable('banner'))
 	{
 		if ($just_check) return update_needed('Banner Table found, but plugin not installed. Needs to be refreshed.');	
 		e107::getSingleton('e107plugin')->refresh('banner');
