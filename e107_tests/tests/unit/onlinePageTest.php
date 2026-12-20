@@ -21,6 +21,8 @@ class onlinePageTest extends \Codeception\Test\Unit
 
 	protected function _before()
 	{
+		e107::coreLan('online');
+
 		$config = e107::getConfig();
 		$current = $config->getPref();
 
@@ -49,23 +51,31 @@ class onlinePageTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Puts more members in the online table than the rendering child leaves guests, so each count is a number of its own.
+	 * Puts one member in the online table at each location given, by default more members than the rendering child leaves guests, so each count is a number of its own.
+	 *
+	 * @param string[]|null $locations
 	 */
-	private function seedMembersOnline()
+	private function seedMembersOnline($locations = null)
 	{
 		$sql = e107::getDb();
 		$ip = e107::getIPHandler();
 
 		$sql->truncate('online');
 
-		for($i = 1; $i <= self::SEEDED_MEMBERS; $i++)
+		if($locations === null)
 		{
+			$locations = array_fill(0, self::SEEDED_MEMBERS, 'online.php');
+		}
+
+		foreach(array_values($locations) as $index => $location)
+		{
+			$i = $index + 1;
 			$sql->insert('online', array(
 				'online_timestamp' => time(),
 				'online_flag'      => 0,
 				'online_user_id'   => $i.'.member'.$i,
 				'online_ip'        => $ip->ipEncode('203.0.113.'.$i),
-				'online_location'  => 'online.php',
+				'online_location'  => $location,
 				'online_pagecount' => 1,
 				'online_active'    => 1,
 				'online_agent'     => 'onlinePageTest',
@@ -75,11 +85,11 @@ class onlinePageTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Renders online.php in a subprocess against a known site history, running $before at global scope ahead of the page and $after behind it.
+	 * Renders online.php in a subprocess against a known site history, running $before at global scope ahead of the page and $after behind it, and fails the test unless the child exits cleanly.
 	 *
 	 * @param string $before
 	 * @param string $after
-	 * @return array the rendered page under 'out', the child's exit status under 'exit'
+	 * @return string the rendered page
 	 */
 	private function renderOnlinePage($before = '', $after = '')
 	{
@@ -92,8 +102,11 @@ class onlinePageTest extends \Codeception\Test\Unit
 		$php .= $after;
 
 		list($output, $status) = $this->runInBootedCli($php);
+		$out = implode("\n", $output);
 
-		return array('out' => implode("\n", $output), 'exit' => $status);
+		self::assertSame(0, $status, "The page must run to the end.\n".$out);
+
+		return $out;
 	}
 
 	/**
@@ -103,18 +116,13 @@ class onlinePageTest extends \Codeception\Test\Unit
 	 */
 	public function testTheMemberAndGuestTokensCarryTheirOwnFigures()
 	{
-		e107::coreLan('online');
 		$this->seedMembersOnline();
 
 		$probe = "@@MEMBERS_TOKEN={ONLINE_TABLE_MEMBERS_ONLINE}@@\n@@GUESTS_TOKEN={ONLINE_TABLE_GUESTS_ONLINE}@@";
 
-		$result = $this->renderOnlinePage(
+		$out = $this->renderOnlinePage(
 			'$ONLINE_TABLE_MISC = '.var_export($probe, true).'; ',
 			'echo "\n@@COUNTS=", MEMBERS_ONLINE, "/", GUESTS_ONLINE, "@@\n"; ');
-
-		$out = $result['out'];
-
-		self::assertSame(0, $result['exit'], $out);
 
 		$counts = array();
 		self::assertSame(1, preg_match('/@@COUNTS=(\d+)\/(\d+)@@/', $out, $counts),
