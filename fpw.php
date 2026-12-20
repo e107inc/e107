@@ -66,12 +66,33 @@ function fpw_error($txt)
 	if(deftrue('BOOTSTRAP'))
 	{
 		e107::getMessage()->addError($txt);
-		e107::getRender()->tablerender(LAN_03, e107::getMessage()->render());
-		require_once(FOOTERF);
-		exit;
+		fpw_render_messages();
 	}
 
 	e107::getRender()->tablerender(LAN_03, "<div class='fpw-page'>".$txt."</div>", 'fpw');
+	require_once(FOOTERF);
+	exit;
+}
+
+/**
+ * Ends a reset request with the one answer every request gets, whatever became of it.
+ *
+ * @return void
+ */
+function fpw_answered()
+{
+	e107::getMessage()->reset()->addInfo(LAN_FPW6);
+	fpw_render_messages();
+}
+
+/**
+ * Ends the request with the message stack as the page.
+ *
+ * @return void
+ */
+function fpw_render_messages()
+{
+	e107::getRender()->tablerender(LAN_03, e107::getMessage()->render());
 	require_once(FOOTERF);
 	exit;
 }
@@ -198,9 +219,7 @@ if(e_QUERY)
 		<br /><br />".LAN_FPW10." <a href='".e_LOGIN."'>".LAN_LOGIN."</a>. "; // .LAN_FPW12;
 		
 		e107::getMessage()->addSuccess($txt);
-		e107::getRender()->tablerender(LAN_03, e107::getMessage()->render());
-		require_once(FOOTERF);
-		exit;
+		fpw_render_messages();
 	}
 	// The password reset code was not found
 	else
@@ -229,7 +248,7 @@ if (!empty($_POST['pwsubmit']))
 
 	if(empty($clean_email))
 	{
-		fpw_error(LAN_213);
+		fpw_answered();
 	}
  	
  	$query = "`user_email`='{$clean_email}' ";
@@ -241,27 +260,25 @@ if (!empty($_POST['pwsubmit']))
 		// Found user in DB
 		$row = $sql->fetch();
 
-		// Main admin expected to be competent enough to never forget password! (And its a security check - so warn them)
-		// Sending email to admin alerting them of attempted admin password reset, and redirect user to homepage.
 		if(!getperms('0')) // disabled when testing as main-admin.
 		{
 			if (($row['user_admin'] == 1) && (($row['user_perms'] == '0')  OR ($row['user_perms'] == '0.')))
 			{
-				sendemail($pref['siteadminemail'], LAN_06, LAN_07.' ['.e107::getIPHandler()->getIP(FALSE).'] '.e107::getIPHandler()->getIP(TRUE).' '.LAN_08);
-				e107::getRedirect()->redirect(SITEURL);
+				$adminNoteGate = new \e107\Flood\SourceGate(e107::getDb(), true, 86400);
+
+				if(!$adminNoteGate->isClosedTo('fpwadmin', $row['user_id']))
+				{
+					$adminNoteGate->record('fpwadmin', $row['user_id']);
+					e107::getLog()->add('USET_16', array('user_id' => $row['user_id'], 'user_loginname' => $row['user_loginname']), E_LOG_WARNING);
+				}
+
+				fpw_answered();
 			}
 		}
-		// Banned user, or not validated
-		switch($row['user_ban'])
-		{	
-			case USER_BANNED:
-				e107::getRedirect()->redirect(SITEURL);
-				break;
-			case USER_VALIDATED:
-				break;
-			default:
-				fpw_error(LAN_02.':'.$row['user_ban']);		// Intentionally rather a vague message
-				exit;
+
+		if((int) $row['user_ban'] !== USER_VALIDATED)
+		{
+			fpw_answered();
 		}
 
 		$resetPrefix = $row['user_id'].FPW_SEPARATOR.$row['user_loginname'].FPW_SEPARATOR;
@@ -272,8 +289,7 @@ if (!empty($_POST['pwsubmit']))
 			'account' => $resetPrefix.'%',
 		)))
 		{
-			fpw_error(LAN_FPW4);
-			exit;
+			fpw_answered();
 		}
 
 		// Set unique reset code
@@ -314,35 +330,26 @@ if (!empty($_POST['pwsubmit']))
 			exit;
 		}
 
-		// Try to send the email 
-		if(sendemail($clean_email, "".LAN_09."".SITENAME, $message))
+		ob_start();
+		$sent = sendemail($clean_email, "".LAN_09."".SITENAME, $message);
+		ob_end_clean();
+
+		if($sent)
 		{
-			e107::getMessage()->addInfo(LAN_FPW6);
 			$do_log['password_result'] = LAN_FPW20;
 		}
 		else
 		{
-			//$text = "<div style='text-align:center'>".LAN_02."</div>";
 			$do_log['password_result'] = LAN_FPW19;
 			fpw_delete_code($insertQry['tmp_info']);
-		  	fpw_error(LAN_02); 
+			error_log('fpw.php: A password reset link could not be sent to user #'.$row['user_id'].'. Check the mail settings in Admin → Preferences.');
 		}
 
 		// Log to user audit log
 		e107::getLog()->user_audit(USER_AUDIT_PW_RES, $do_log, $row['user_id'], $row['user_name']);
+	}
 
-		$ns->tablerender(LAN_03, $text.e107::getMessage()->render());
-		require_once(FOOTERF);
-		exit;
-	}
-	else
-	{
-		//$text = LAN_213;
-		//$ns->tablerender(LAN_214, "<div style='text-align:center'>".$text."</div>");
-		//e107::getMessage()->addError(LAN_213); 
-		//$ns->tablerender(LAN_214, e107::getMessage()->render());
-		fpw_error(LAN_213);
-	}
+	fpw_answered();
 }
 
 

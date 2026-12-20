@@ -67,6 +67,7 @@ define("LAN_AL_USET_12", "Resend all validation emails");
 define("LAN_AL_USET_13", "Bounced emails deleted");
 define("LAN_AL_USET_14", "Class membership updated");
 define("LAN_AL_USET_15", "Signup refused");				// Too many users at same IP address
+define("LAN_AL_USET_16", "Password reset attempted for the main administrator account");
 
 // Userclass events
 //------------------

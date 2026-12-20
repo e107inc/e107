@@ -50,7 +50,7 @@ class fpwInvalidAddressTest extends \Codeception\Test\Unit
 
 		$page = $this->renderInBootedCli('fpw.php', $seed, '', array('USER' => false, 'ADMINPERMS' => ''));
 
-		$this->assertStringContainsString('was not found in database', $page);
+		$this->assertStringContainsString('If that address belongs to an account here', $page);
 		$this->assertEmpty(e107::getDb()->retrieve('tmp', 'tmp_info', "tmp_ip = 'pwreset' AND tmp_info LIKE '" . $this->userId . "#%'"));
 	}
 }

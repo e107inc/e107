@@ -30,7 +30,7 @@ define("LAN_FPW1", "Username");
 // define("LAN_FPW3", "Incorrect code entered");
 define("LAN_FPW4", "A request has already been sent to reset this password.  If you did not receive the email, please contact the site administrator for help.");
 define("LAN_FPW5", "A request to reset your password for");
-define("LAN_FPW6", "An email has been sent to you with a link that will allow you to reset your password.");
+define("LAN_FPW6", "If that address belongs to an account here, an email is on its way with a link that will allow you to reset your password.");
 define("LAN_FPW7", "This is not a valid link to reset your password.<br />Please contact the site administrator for more details.");
 define("LAN_FPW8", "Your password has been changed successfully.");
 define("LAN_FPW9", "The new password is:");
