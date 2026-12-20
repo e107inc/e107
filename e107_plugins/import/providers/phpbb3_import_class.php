@@ -396,6 +396,12 @@ class phpbb3_import extends base_import_class
 
 			foreach($this->forum_attachments[$id] as $file => $name)
 			{
+				if(!self::isPlainFileName((string) $file))
+				{
+					e107::getMessage()->addError("Skipped an attachment of post ".(int) $id." because its file name is not a plain file name");
+
+					continue;
+				}
 
 				if(preg_match('#.JPG|.jpg|.gif|.png|.PNG|.GIF|.jpeg|.JPEG$#',$name))
 				{
@@ -430,6 +436,18 @@ class phpbb3_import extends base_import_class
 		return e107::serialize($attach); // set attachments 	
 	}
 
+
+
+	/**
+	 * Whether $name is a plain file name, as phpBB stores physical_filename: no folder part and no leading dot.
+	 *
+	 * @param string $name
+	 * @return bool
+	 */
+	private static function isPlainFileName($name)
+	{
+		return e_file::isSafeRelativePath($name) && basename($name) === $name && $name[0] !== '.';
+	}
 
 
 	function convertText($text)
