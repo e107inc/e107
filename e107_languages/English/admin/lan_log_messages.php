@@ -255,4 +255,5 @@ return [
     'LAN_AL_USET_102' => "Admin started permission emulation of another user",
     'LAN_AL_USET_103' => "Admin stopped permission emulation of another user",
     'LAN_AL_CSRF_01' => "POST request carried no security token",
+    'LAN_AL_PASSKEY_STEP_FAILED' => "A step after a passkey change failed",
 ];

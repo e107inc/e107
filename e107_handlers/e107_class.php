@@ -2034,6 +2034,92 @@ class e107
 	}
 
 	/**
+	 * The passkeys of the site's members, as this request may use them: built for each call from the settings as they are then, on a database handle of their own, unless a test has registered one in its place.
+	 *
+	 * @return \e107\Passkey\Passkeys
+	 */
+	public static function getPasskeys()
+	{
+		$registered = self::getRegistry('core/e107/passkeys');
+
+		if($registered !== null)
+		{
+			return $registered;
+		}
+
+		$switch = self::getPref('passkeys');
+		$siteUrl = self::getPref('siteurl');
+		$siteUrl = is_string($siteUrl) ? $siteUrl : '';
+		$relyingParty = \e107\Passkey\Address::relyingParty($siteUrl);
+		$host = isset($_SERVER['HTTP_HOST']) && is_string($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+
+		$siteName = self::getPref('sitename');
+		$siteName = is_string($siteName) ? trim(html_entity_decode($siteName, ENT_QUOTES, 'UTF-8')) : '';
+		$db = self::getDb('passkey');
+
+		return new \e107\Passkey\Passkeys(
+			$db,
+			self::getSealedToken('passkey'),
+			is_scalar($switch) && '1' === (string) $switch,
+			function () use ($relyingParty, $host, $siteUrl)
+			{
+				$obstacles = array();
+
+				if($relyingParty !== null && !\e107\Passkey\Address::isRequestAt($host, $siteUrl))
+				{
+					$obstacles[] = \e107\Passkey\Passkeys::OBSTACLE_OTHER_ADDRESS;
+				}
+
+				if(!\e107\Passkey\SignatureSelfTest::passes())
+				{
+					$obstacles[] = \e107\Passkey\Passkeys::OBSTACLE_OPENSSL;
+				}
+
+				if(self::isInstalled('alt_auth'))
+				{
+					$obstacles[] = \e107\Passkey\Passkeys::OBSTACLE_OTHER_SIGN_IN;
+				}
+
+				return $obstacles;
+			},
+			$relyingParty,
+			$siteName,
+			'time',
+			function ($event, $accountId, $passkey) use ($db, $siteName)
+			{
+				self::coreLan('passkey');
+				$key = self::getPref('cookie_name');
+				$announce = new \e107\Passkey\Announcer(
+					$db,
+					function ($address, $name, array $mail)
+					{
+						return e107::getEmail()->sendEmail($address, $name, $mail);
+					},
+					self::getSession()->getAccountSessions(),
+					\e107\User\SignInToken::parse(isset($_SESSION[$key]) && is_string($_SESSION[$key]) ? $_SESSION[$key] : ''),
+					array(
+						'added_subject'   => LAN_PASSKEY_MAIL_ADDED_SUBJECT,
+						'added_body'      => LAN_PASSKEY_MAIL_ADDED_BODY,
+						'removed_subject' => LAN_PASSKEY_MAIL_REMOVED_SUBJECT,
+						'removed_body'    => LAN_PASSKEY_MAIL_REMOVED_BODY,
+						'not_you'         => LAN_PASSKEY_MAIL_NOT_YOU,
+					),
+					$siteName,
+					function ()
+					{
+						return e107::getDate()->convert_date(time(), 'long');
+					},
+					function ($accountId, $part)
+					{
+						e107::getLog()->add('LAN_AL_PASSKEY_STEP_FAILED', 'ACCOUNT: '.(int) $accountId."\nFAILED: ".$part, defset('E_LOG_WARNING', 2), 'PASSKEY');
+					}
+				);
+				$announce($event, $accountId, $passkey);
+			}
+		);
+	}
+
+	/**
 	 * Write $data to $file so that a concurrent reader gets the old file or
 	 * the new one, never a partial one.
 	 *
