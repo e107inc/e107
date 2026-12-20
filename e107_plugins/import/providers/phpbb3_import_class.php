@@ -93,7 +93,7 @@ class phpbb3_import extends base_import_class
 
 			case 'forumpost' :
 
-				if($this->ourDB->gen("SELECT * FROM {$this->DBPrefix}attachments"))
+				if($this->ourDB->gen("SELECT * FROM {$this->DBPrefix}attachments WHERE in_message = 0"))
 				{
 					while($row = $this->ourDB->fetch())
 					{

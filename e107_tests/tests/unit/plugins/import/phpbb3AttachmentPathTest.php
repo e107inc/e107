@@ -9,11 +9,15 @@
  */
 
 /**
- * Where the phpBB3 provider moves an attachment, named by the imported database, when the administrator names the folder phpBB's files were copied into, and how it reports the move.
+ * Which attachments the phpBB3 provider records on an imported post, where it moves each one, named by the imported database, when the administrator names the folder phpBB's files were copied into, and how it reports the move.
  */
 class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 {
 	const POST = 7;
+
+	const PREFIX = 'phpbb3probe_';
+
+	const SOURCE_DB = 'core/e107/singleton/dbourDB';
 
 	/** @var phpbb3_import */
 	private $phpbb;
@@ -21,10 +25,16 @@ class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 	/** @var string */
 	private $root;
 
+	/** @var e_db|null the registry's source connection before the test */
+	private $sourceDb;
+
 	protected function _before()
 	{
 		require_once(e_PLUGIN.'import/providers/phpbb3_import_class.php');
 		require_once(__DIR__.'/phpbb3_attachment_folder_double.php');
+
+		$this->sourceDb = e107::getRegistry(self::SOURCE_DB);
+		e107::setRegistry(self::SOURCE_DB, null);
 
 		self::assertSame(0, strncmp(e_TEMP, e_BASE, strlen(e_BASE)), 'the copied folder is named from e_BASE');
 
@@ -43,6 +53,12 @@ class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
+		$sql = e107::getDb();
+		$sql->dropTable(self::PREFIX.'attachments');
+		$sql->dropTable(self::PREFIX.'posts');
+
+		e107::setRegistry(self::SOURCE_DB, $this->sourceDb);
+
 		e107::getFile()->removeDir($this->root);
 		e107::getMessage()->reset();
 	}
@@ -56,6 +72,14 @@ class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 		$attachments = new \e107\Reflection\ReflectionProperty('phpbb3_import', 'forum_attachments');
 		$attachments->setValue($this->phpbb, array(self::POST => $files));
 
+		return $this->convertPost();
+	}
+
+	/**
+	 * @return array the post_attachments the provider stored for the post, decoded
+	 */
+	private function convertPost()
+	{
 		$stored = $this->phpbb->convertAttachment(array(
 			'post_attachment' => 1,
 			'post_id'         => self::POST,
@@ -128,6 +152,25 @@ class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 		self::assertSame('second', file_get_contents($folder.'12345'));
 		self::assertSame(array('2_5f1e0c9a'), $stored['img']);
 		self::assertEquals(array('12345'), $stored['file']);
+	}
+
+	public function testAPrivateMessageAttachmentIsNotTakenByThePostWithTheSameId()
+	{
+		$sql = e107::getDb();
+		$sql->gen('CREATE TABLE `'.MPREFIX.self::PREFIX.'attachments` (`post_msg_id` INT NOT NULL, `in_message` TINYINT NOT NULL, `physical_filename` VARCHAR(255) NOT NULL, `real_filename` VARCHAR(255) NOT NULL)');
+		$sql->gen('CREATE TABLE `'.MPREFIX.self::PREFIX.'posts` (`post_id` INT NOT NULL)');
+		$sql->gen('INSERT INTO `'.MPREFIX.self::PREFIX.'attachments` VALUES ('.self::POST.", 0, '2_postfile', 'diagram.png'), (".self::POST.", 1, '3_messagefile', 'scan.png')");
+		file_put_contents($this->root.'files/2_postfile', 'post');
+		file_put_contents($this->root.'files/3_messagefile', 'message');
+
+		$this->phpbb->database(e107::getMySQLConfig('defaultdb'), MPREFIX.self::PREFIX);
+		self::assertTrue($this->phpbb->setupQuery('forumpost'));
+
+		$stored = $this->convertPost();
+
+		self::assertSame(array('2_postfile'), $this->recordedNames($stored));
+		self::assertSame('message', file_get_contents($this->root.'files/3_messagefile'));
+		self::assertFalse(file_exists($this->phpbb->helperClass->getAttachmentPath(self::POST).'3_messagefile'));
 	}
 
 	public function testAMoveThatFailsReportsTheNameAsText()
