@@ -135,7 +135,7 @@ class download_search extends e_search // include plugin-folder in the name.
 		{
 			$authorId = $this->authorId($parm['author']);
 			$member = $authorId ? e107::user($authorId) : array();
-			$qry .= " (d.download_author = '".$tp -> toDB(isset($member['user_name']) ? $member['user_name'] : $parm['author'])."') AND";
+			$qry .= " (d.download_author = '".addcslashes((string) $tp -> toDB(isset($member['user_name']) ? $member['user_name'] : $parm['author']), '#')."') AND";
 		}
 		
 		return $qry;

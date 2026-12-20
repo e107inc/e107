@@ -81,7 +81,7 @@ class _blank_search extends e_search // include plugin-folder in the name.
 		if (vartrue($parm['author'])) 
 		{
 			$authorId = $this->authorId($parm['author']);
-			$qry .= $authorId ? " blank_nick LIKE '".$authorId.".%' AND" : " blank_nick LIKE '%".$tp -> toDB($parm['author'])."%' AND";
+			$qry .= $authorId ? " blank_nick LIKE '".$authorId.".%' AND" : " blank_nick LIKE '%".addcslashes((string) $tp -> toDB($parm['author']), '#')."%' AND";
 		}
 		
 		return $qry;

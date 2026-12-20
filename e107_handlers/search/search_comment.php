@@ -26,7 +26,7 @@ if (!defined('e_CLASS_REGEXP') || !defined('e_NOBODY_REGEXP'))
 // advanced 
 $advanced_where = "";
 if (isset($_GET['type']) && $_GET['type'] != 'all') {
-	$advanced_where .= " c.comment_type='".(str_replace('s_', '', $tp -> toDB($_GET['type'])))."' AND";
+	$advanced_where .= " c.comment_type='".addcslashes((string) str_replace('s_', '', $tp -> toDB($_GET['type'])), '#')."' AND";
 }
 
 if (isset($_GET['time']) && is_numeric($_GET['time'])) {
@@ -35,7 +35,7 @@ if (isset($_GET['time']) && is_numeric($_GET['time'])) {
 
 if (isset($_GET['author']) && $_GET['author'] != '') {
 	$authorId = $sch->authorId($_GET['author']);
-	$advanced_where .= $authorId ? " c.comment_author_id = ".$authorId." AND" : " c.comment_author_name LIKE '%".$tp -> toDB($_GET['author'])."%' AND";
+	$advanced_where .= $authorId ? " c.comment_author_id = ".$authorId." AND" : " c.comment_author_name LIKE '%".addcslashes((string) $tp -> toDB($_GET['author']), '#')."%' AND";
 }
 
 //basic
