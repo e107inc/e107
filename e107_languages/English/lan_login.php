@@ -42,4 +42,6 @@ return [
     'LAN_LOGIN_SENT_BY_ANOTHER_SITE' => "You have not been signed in, because another website sent that sign-in. Please use the sign-in form on this site.",
     'LAN_LOGIN_PASSKEY_REFUSED' => "You could not be signed in with that passkey.",
     'LAN_LOGIN_PASSKEY_NOTE' => "Passkey sign-in refused ([x])",
+    'LAN_LOGIN_PASSKEY_REQUIRED' => "This account always asks for a passkey.",
+    'LAN_LOGIN_TRY_AGAIN' => "You could not be signed in just now. Try again.",
 ];

@@ -81,7 +81,7 @@ class PasskeySettingsRouteTest extends \Test\Unit
 
 			self::assertStringNotContainsString('REDIRECTED TO', $page, $host);
 			self::assertStringContainsString("Passkeys on this site work at <a href='".$siteUrl."index.php?passkeys'>".$siteUrl."</a>. You can still remove the ones you have.", $page, $host);
-			self::assertStringNotContainsString('This site cannot use passkeys at the moment.', $page, $host);
+			self::assertStringNotContainsString(\Test\PasskeyText::UNAVAILABLE, $page, $host);
 			self::assertStringNotContainsString("id='passkey-add'", $page, $host);
 		}
 	}
@@ -115,7 +115,7 @@ class PasskeySettingsRouteTest extends \Test\Unit
 		{
 			$page = $this->open(1, 'GET', array(), $this->atTheSite($site[0], $site[1]));
 
-			self::assertStringContainsString('This site cannot use passkeys at the moment. You can still remove the ones you have.', $page, $site[0].' at '.$site[1]);
+			self::assertStringContainsString(\Test\PasskeyText::UNAVAILABLE.' You can still remove the ones you have.', $page, $site[0].' at '.$site[1]);
 			self::assertStringNotContainsString('Passkeys on this site work at', $page, $site[0].' at '.$site[1]);
 			self::assertStringNotContainsString('data-passkey-', $page, $site[0].' at '.$site[1]);
 		}
