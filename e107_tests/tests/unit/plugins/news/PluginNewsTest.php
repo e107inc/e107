@@ -125,6 +125,13 @@ class PluginNewsTest extends \Test\Unit
 		$this->testNewsFrontCategoryUrlSef(array('news_id' => 12, 'category_id' => null), "core", "/news.php?default.0.0");
 	}
 
+	public function testNewsShortCategoryUrlTakesTheCategory()
+	{
+		$this->testNewsFrontCategoryUrlSef(array('category_id' => 5, 'category_sef' => 'five'), "core", "/news.php?cat.5.0", 'news/list/short');
+		$this->testNewsFrontCategoryUrlSef(array('news_id' => 12, 'category_id' => 3), "core", "/news.php?cat.3.0", 'news/list/short');
+		$this->testNewsFrontCategoryUrlSef(array('id' => 7, 'page' => '--FROM--'), "core", "/news.php?cat.7.--FROM--", 'news/list/short');
+	}
+
 	/**
 	 * @see https://github.com/e107inc/e107/issues/6156
 	 */
@@ -260,14 +267,15 @@ class PluginNewsTest extends \Test\Unit
 	 * @param $payload  array
 	 * @param $sefType  string
 	 * @param $expected string
+	 * @param $route    string
 	 * @return void
 	 */
-	private function testNewsFrontCategoryUrlSef($payload, $sefType, $expected)
+	private function testNewsFrontCategoryUrlSef($payload, $sefType, $expected, $route = 'news/list/category')
 	{
 		$restore = $this->withUrlConfig(array('news' => $sefType));
 		try
 		{
-			$output = e107::getUrl()->create('news/list/category', $payload);
+			$output = e107::getUrl()->create($route, $payload);
 			$this->assertEquals($expected, $output);
 		}
 		finally
