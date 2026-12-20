@@ -1189,6 +1189,8 @@ e107::css('inline',"
 
 		protected $fieldpref = array('post_datestamp', 'post_entry', 'post_user', 'post_attachments');
 
+		/** @var e107forum|null */
+		private $forum;
 
 		// optional
 		public function init()
@@ -1208,9 +1210,63 @@ e107::css('inline',"
 			}
 		}
 
+		public function beforeDelete($data, $id)
+		{
+			if(!empty($data['post_attachments']))
+			{
+				$this->forum()->postDeleteAttachments('post', $id);
+			}
+
+			return true;
+		}
+
 		public function afterDelete($deleted_data, $id, $deleted_check)
 		{
-			//	$sql2->db_Delete('banlist', "banlist_ip='{$banIP}'");
+			if(!$deleted_check)
+			{
+				return true;
+			}
+
+			$forum = $this->forum();
+			$sql = e107::getDb();
+			$threadId = (int) $deleted_data['post_thread'];
+			$forumId = $deleted_data['post_forum'];
+
+			if(!empty($deleted_data['post_user']))
+			{
+				$sql->update('user_extended', 'user_plugin_forum_posts = CAST(GREATEST(CAST(user_plugin_forum_posts AS SIGNED) - 1, 0) AS UNSIGNED) WHERE user_extended_id = '.(int) $deleted_data['post_user']);
+			}
+
+			e107::getEvent()->trigger('user_forum_post_deleted', $deleted_data);
+
+			if($sql->count('forum_post', '(*)', 'WHERE post_thread = '.$threadId))
+			{
+				$forum->threadUpdateCounts($threadId);
+				$forum->forumUpdateLastpost('thread', $threadId);
+			}
+			else
+			{
+				$forum->threadDelete($threadId, false);
+			}
+
+			$forum->forumUpdateCounts($forumId);
+			$forum->forumUpdateLastpost('forum', $forumId);
+
+			return true;
+		}
+
+		/**
+		 * @return e107forum
+		 */
+		private function forum()
+		{
+			if($this->forum === null)
+			{
+				require_once(e_PLUGIN.'forum/forum_class.php');
+				$this->forum = new e107forum;
+			}
+
+			return $this->forum;
 		}
 	}
 
