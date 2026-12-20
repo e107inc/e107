@@ -90,10 +90,9 @@ class EExpandItTargetCest
 	 */
 	private function seeItStayOpen(\WebDriverTester $I, $box)
 	{
-		$box = json_encode($box);
-		$I->waitForJS('return jQuery('.$box.').queue().length === 0 && !jQuery('.$box.').is(":animated");', self::TIMEOUT);
+		$I->waitForEffectsEnded($box, self::TIMEOUT);
 
-		$I->assertTrue($I->executeJS('return jQuery('.$box.').is(":visible");'), 'one click on the link left what it opens shut');
+		$I->assertTrue($I->executeJS('return jQuery('.json_encode($box).').is(":visible");'), 'one click on the link left what it opens shut');
 	}
 
 	/**
