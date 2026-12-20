@@ -22,7 +22,7 @@ use InvalidArgumentException;
  */
 final class Announcer
 {
-	const PHRASES = array('added_subject', 'added_body', 'removed_subject', 'removed_body', 'not_you');
+	const PHRASES = array('added_subject', 'added_body', 'removed_subject', 'removed_body', 'not_you', 'removed_by_admin_subject', 'removed_by_admin_body', 'removed_by_admin_closing');
 
 	/** @var ConnectionInterface */
 	private $db;
@@ -53,7 +53,7 @@ final class Announcer
 	 * @param callable $send given the address, the recipient's name and an {@see \e107Email::sendEmail()} array; returns true once sent
 	 * @param AccountSessions $sessions
 	 * @param SignInToken $current what the request's own session holds, empty for none
-	 * @param string[] $phrases each of {@see Announcer::PHRASES}; in a body [x] is the passkey's name, [y] the site name and [z] the time
+	 * @param string[] $phrases each of {@see Announcer::PHRASES}; in added_body and removed_body [x] is the passkey's name; in every body [y] is the site name and [z] the time
 	 * @param string $siteName plain text
 	 * @param callable $now returns the current date and time as plain text
 	 * @param callable $report given the account id and 'sessions' or 'mail', the part of an announcement that failed
@@ -87,28 +87,35 @@ final class Announcer
 	 * Keeps the request's own session when it is the account's; ends them all when it is anyone else's.
 	 * A part that fails is reported, and what it threw is passed on once the mail has been tried.
 	 *
-	 * @param string $event 'added' or 'removed'
+	 * @param string $event 'added' or 'removed' by the member, or 'removed_by_admin'
 	 * @param int $accountId
-	 * @param Passkey $passkey
+	 * @param Passkey|null $passkey the one added or removed; null, and only null, for 'removed_by_admin'
 	 * @return void
 	 */
-	public function __invoke($event, $accountId, Passkey $passkey)
+	public function __invoke($event, $accountId, $passkey = null)
 	{
-		if(!in_array($event, array('added', 'removed'), true) || !is_int($accountId))
+		if(!in_array($event, array('added', 'removed', 'removed_by_admin'), true) || !is_int($accountId) || ('removed_by_admin' === $event ? null !== $passkey : !$passkey instanceof Passkey))
 		{
-			throw new InvalidArgumentException('An announcement is of a passkey added or removed, for an account id.');
+			throw new InvalidArgumentException('An announcement is of a passkey added or removed, or of passkeys an administrator removed, for an account id.');
 		}
 
 		try
 		{
-			if('removed' === $event)
+			if('added' !== $event)
 			{
 				$this->endOtherSessions($accountId);
 			}
 		}
 		finally
 		{
-			$this->mail($event, $accountId, $passkey);
+			if('removed_by_admin' === $event)
+			{
+				$this->mail($event, $accountId, '', 'removed_by_admin_closing');
+			}
+			else
+			{
+				$this->mail($event, $accountId, $passkey->getName(), 'not_you');
+			}
 		}
 	}
 
@@ -137,12 +144,13 @@ final class Announcer
 	}
 
 	/**
-	 * @param string $event
+	 * @param string $event what the subject and body keys start with
 	 * @param int $accountId
-	 * @param Passkey $passkey
+	 * @param string $name the body's [x]
+	 * @param string $closing the closing line's key
 	 * @return void
 	 */
-	private function mail($event, $accountId, Passkey $passkey)
+	private function mail($event, $accountId, $name, $closing)
 	{
 		$read = $this->db->createQueryBuilder()
 			->select('user_email', 'user_name')
@@ -164,7 +172,7 @@ final class Announcer
 		}
 
 		$body = strtr($this->phrases[$event.'_body'], array(
-			'[x]' => self::escape($passkey->getName()),
+			'[x]' => self::escape($name),
 			'[y]' => self::escape($this->siteName),
 			'[z]' => self::escape((string) call_user_func($this->now)),
 		));
@@ -174,7 +182,7 @@ final class Announcer
 			'html'     => true,
 			'priority' => 1,
 			'template' => 'default',
-			'body'     => '<p>'.$body.'</p><p>'.$this->phrases['not_you'].'</p>',
+			'body'     => '<p>'.$body.'</p><p>'.$this->phrases[$closing].'</p>',
 		);
 
 		if(true !== $this->reporting($accountId, 'mail', function () use ($account, $mail)

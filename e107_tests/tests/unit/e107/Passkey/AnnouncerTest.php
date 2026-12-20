@@ -19,11 +19,14 @@ class AnnouncerTest extends \Test\Unit
 	use \Test\PasskeyFixtures;
 
 	const PHRASES = array(
-		'added_subject'   => 'Added',
-		'added_body'      => 'Added [x] on [y] at [z].',
-		'removed_subject' => 'Removed',
-		'removed_body'    => 'Removed [x] on [y] at [z].',
-		'not_you'         => 'Not you? <a href="#">Tell us</a>.',
+		'added_subject'            => 'Added',
+		'added_body'               => 'Added [x] on [y] at [z].',
+		'removed_subject'          => 'Removed',
+		'removed_body'             => 'Removed [x] on [y] at [z].',
+		'not_you'                  => 'Not you? <a href="#">Tell us</a>.',
+		'removed_by_admin_subject' => 'Removed by an administrator',
+		'removed_by_admin_body'    => 'An administrator removed [x]passkeys on [y] at [z].',
+		'removed_by_admin_closing' => 'Did not ask? <a href="#">Tell us</a>.',
 	);
 
 	/** @var int */
@@ -84,6 +87,16 @@ class AnnouncerTest extends \Test\Unit
 		self::assertSame('<p>Removed Phone on Example &amp; &lt;Co&gt; at 20 December 2026 &lt;noon&gt;.</p><p>Not you? <a href="#">Tell us</a>.</p>', $this->sent[0][2]['body']);
 	}
 
+	public function testAnAdministratorsRemovalIsMailedWithItsOwnPhrasesAndNoName()
+	{
+		$this->announcer(new SignInToken($this->other, 'digest'))->__invoke('removed_by_admin', $this->member);
+
+		self::assertCount(1, $this->sent);
+		self::assertSame('Removed by an administrator', $this->sent[0][2]['subject']);
+		self::assertSame('<p>An administrator removed passkeys on Example &amp; &lt;Co&gt; at 20 December 2026 &lt;noon&gt;.</p><p>Did not ask? <a href="#">Tell us</a>.</p>', $this->sent[0][2]['body']);
+		self::assertSame(array(), $this->reported);
+	}
+
 	public function testARemovalEndsTheAccountsOtherSessionsAndKeepsTheCurrentOne()
 	{
 		$sessions = $this->sessions();
@@ -126,7 +139,7 @@ class AnnouncerTest extends \Test\Unit
 
 	public function testASessionLeftAliveIsReported()
 	{
-		$sessions = $this->construct(AccountSessions::class, array(\e107::getDb(), 3600, '203.0.113.9', 'Announcer test'), array('endOthers' => function ()
+		$sessions = $this->sessionsWith(array('endOthers' => function ()
 		{
 			return array();
 		}));
@@ -194,6 +207,12 @@ class AnnouncerTest extends \Test\Unit
 
 		self::assertSame(array(), $this->handlesOf($this->member));
 		self::assertSame(array($acting), $this->handlesOf($this->other));
+
+		$sessions->begin($this->member);
+		$this->announcer(new SignInToken($this->other, 'digest', $acting))->__invoke('removed_by_admin', $this->member);
+
+		self::assertSame(array(), $this->handlesOf($this->member));
+		self::assertSame(array($acting), $this->handlesOf($this->other));
 	}
 
 	public function testAnAdditionEndsNoSession()
@@ -243,6 +262,9 @@ class AnnouncerTest extends \Test\Unit
 			function () { new Announcer(\e107::getDb(), 'strlen', $this->sessions(), new SignInToken(0, ''), self::PHRASES, null, 'time', 'strlen'); },
 			function () { $this->announcer(new SignInToken(0, ''))->__invoke('renamed', $this->member, $this->passkey('Phone')); },
 			function () { $this->announcer(new SignInToken(0, ''))->__invoke('added', (string) $this->member, $this->passkey('Phone')); },
+			function () { $this->announcer(new SignInToken(0, ''))->__invoke('added', $this->member); },
+			function () { $this->announcer(new SignInToken(0, ''))->__invoke('removed', $this->member, 'Phone'); },
+			function () { $this->announcer(new SignInToken(0, ''))->__invoke('removed_by_admin', $this->member, $this->passkey('Phone')); },
 		));
 		self::assertSame(array(), $this->sent);
 	}
@@ -295,7 +317,16 @@ class AnnouncerTest extends \Test\Unit
 	 */
 	private function sessions()
 	{
-		return new AccountSessions(\e107::getDb(), 3600, '203.0.113.9', 'Announcer test');
+		return $this->sessionsWith(array());
+	}
+
+	/**
+	 * @param array $methods replaced, as {@see \Codeception\Test\Unit::construct()} takes them
+	 * @return AccountSessions
+	 */
+	private function sessionsWith(array $methods)
+	{
+		return $this->construct(AccountSessions::class, array(\e107::getDb(), 3600, '203.0.113.9', 'Announcer test'), $methods);
 	}
 
 	/**

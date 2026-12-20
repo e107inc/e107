@@ -87,7 +87,7 @@ class Passkeys
 	 * @param RelyingParty|null $relyingParty the site's, from {@see Address::relyingParty()}; null when its address cannot use passkeys
 	 * @param string $siteName plain text
 	 * @param callable $clock returns the unix time
-	 * @param callable $announce given 'added' or 'removed', the account id and the {@see Passkey}; whatever it throws is ignored
+	 * @param callable $announce given 'added' or 'removed', the account id and the {@see Passkey}, or 'removed_by_admin', the account id and null; whatever it throws is ignored
 	 */
 	public function __construct(ConnectionInterface $db, SealedToken $sealed, $switchedOn, callable $tell, $relyingParty, $siteName, callable $clock, callable $announce)
 	{
@@ -223,21 +223,52 @@ class Passkeys
 	{
 		self::requireId($userId);
 
-		if(!$this->hasTable())
+		return array_map(array($this, 'toPasskey'), $this->readableRowsOf($userId));
+	}
+
+	/**
+	 * Call it to learn which of a list of accounts hold a passkey, whether or not passkeys are available; one read answers for the whole list, after the look for the table that the service makes once.
+	 *
+	 * @param int[] $userIds
+	 * @return int[] those of the accounts that hold a passkey, in no particular order; empty when that cannot be read
+	 */
+	public function getAccountsWithPasskeys($userIds)
+	{
+		if(!is_array($userIds))
+		{
+			throw new InvalidArgumentException('The accounts are a list of ids.');
+		}
+
+		foreach($userIds as $userId)
+		{
+			self::requireId($userId);
+		}
+
+		if(array() === $userIds || !$this->hasTable())
 		{
 			return array();
 		}
 
+		$query = $this->db->createQueryBuilder();
+		$query->select('passkey_user_id')
+			->from(self::$table)
+			->whereIn('passkey_user_id', array_values(array_unique($userIds)))
+			->whereExists(self::holdingAccount($query))
+			->groupBy('passkey_user_id');
+
 		try
 		{
-			$rows = $this->rowsOf($userId, $this->joinOf($userId));
+			$rows = $this->read($query);
 		}
 		catch(Refusal $refusal)
 		{
 			return array();
 		}
 
-		return array_map(array($this, 'toPasskey'), $rows);
+		return array_map(function (array $row)
+		{
+			return (int) $row['passkey_user_id'];
+		}, $rows);
 	}
 
 	/**
@@ -585,11 +616,7 @@ class Passkeys
 
 		$row = $this->ownedRow($userId, $passkeyId);
 
-		if($row === null || 1 !== $this->db->createQueryBuilder()->delete(self::$table)
-			->where('passkey_id', $passkeyId)
-			->where('passkey_user_id', $userId)
-			->where('passkey_user_join', $row['passkey_user_join'])
-			->execute())
+		if($row === null || !$this->deleteRow($row))
 		{
 			return false;
 		}
@@ -597,6 +624,34 @@ class Passkeys
 		$this->announce('removed', $userId, $this->toPasskey($row));
 
 		return true;
+	}
+
+	/**
+	 * Call it for an administrator removing an account's passkeys, whether or not passkeys are available; the member is told an administrator removed them.
+	 *
+	 * @param int $userId
+	 * @return Passkey[] what this call removed, oldest first, which may not be all the account holds; empty when there was nothing, or nothing could be read or removed
+	 */
+	public function removeAllByAdmin($userId)
+	{
+		self::requireId($userId);
+
+		$removed = array();
+
+		foreach($this->readableRowsOf($userId) as $row)
+		{
+			if($this->deleteRow($row))
+			{
+				$removed[] = $this->toPasskey($row);
+			}
+		}
+
+		if(array() !== $removed)
+		{
+			$this->announce('removed_by_admin', $userId);
+		}
+
+		return $removed;
 	}
 
 	/**
@@ -633,12 +688,20 @@ class Passkeys
 
 		$query = $this->db->createQueryBuilder();
 
-		return (int) $query->delete(self::$table)->whereNotExists($query->newSubQuery()
+		return (int) $query->delete(self::$table)->whereNotExists(self::holdingAccount($query))->execute();
+	}
+
+	/**
+	 * @param QueryBuilder $query the query it goes into
+	 * @return QueryBuilder a subquery for the account that still holds the passkey's user id and user_join
+	 */
+	private static function holdingAccount(QueryBuilder $query)
+	{
+		return $query->newSubQuery()
 			->select('user_id')
 			->from('user')
 			->whereColumn('user_id', 'passkey_user_id')
-			->whereColumn('user_join', 'passkey_user_join')
-		)->execute();
+			->whereColumn('user_join', 'passkey_user_join');
 	}
 
 	/**
@@ -669,6 +732,27 @@ class Passkeys
 		}
 
 		return (string) $rows[0]['user_join'];
+	}
+
+	/**
+	 * @param int $userId
+	 * @return array[] the account's rows, oldest first; empty when there is no table, no account or no reading them
+	 */
+	private function readableRowsOf($userId)
+	{
+		if(!$this->hasTable())
+		{
+			return array();
+		}
+
+		try
+		{
+			return $this->rowsOf($userId, $this->joinOf($userId));
+		}
+		catch(Refusal $refusal)
+		{
+			return array();
+		}
 	}
 
 	/**
@@ -715,6 +799,19 @@ class Passkeys
 		}
 
 		return array() === $rows ? null : $rows[0];
+	}
+
+	/**
+	 * @param array $row as read from the table
+	 * @return bool whether this call deleted it
+	 */
+	private function deleteRow(array $row)
+	{
+		return 1 === $this->db->createQueryBuilder()->delete(self::$table)
+			->where('passkey_id', (int) $row['passkey_id'])
+			->where('passkey_user_id', (int) $row['passkey_user_id'])
+			->where('passkey_user_join', $row['passkey_user_join'])
+			->execute();
 	}
 
 	/**
@@ -843,10 +940,10 @@ class Passkeys
 	/**
 	 * @param string $event
 	 * @param int $userId
-	 * @param Passkey $passkey
+	 * @param Passkey|null $passkey
 	 * @return void
 	 */
-	private function announce($event, $userId, Passkey $passkey)
+	private function announce($event, $userId, $passkey = null)
 	{
 		try
 		{

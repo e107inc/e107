@@ -2085,7 +2085,7 @@ class e107
 			$relyingParty,
 			$siteName,
 			'time',
-			function ($event, $accountId, $passkey) use ($db, $siteName)
+			function ($event, $accountId, $passkey = null) use ($db, $siteName)
 			{
 				self::coreLan('passkey');
 				$announce = new \e107\Passkey\Announcer(
@@ -2097,11 +2097,14 @@ class e107
 					self::getSession()->getAccountSessions(),
 					self::getSession()->getSignInToken(),
 					array(
-						'added_subject'   => LAN_PASSKEY_MAIL_ADDED_SUBJECT,
-						'added_body'      => LAN_PASSKEY_MAIL_ADDED_BODY,
-						'removed_subject' => LAN_PASSKEY_MAIL_REMOVED_SUBJECT,
-						'removed_body'    => LAN_PASSKEY_MAIL_REMOVED_BODY,
-						'not_you'         => LAN_PASSKEY_MAIL_NOT_YOU,
+						'added_subject'            => LAN_PASSKEY_MAIL_ADDED_SUBJECT,
+						'added_body'               => LAN_PASSKEY_MAIL_ADDED_BODY,
+						'removed_subject'          => LAN_PASSKEY_MAIL_REMOVED_SUBJECT,
+						'removed_body'             => LAN_PASSKEY_MAIL_REMOVED_BODY,
+						'not_you'                  => LAN_PASSKEY_MAIL_NOT_YOU,
+						'removed_by_admin_subject' => LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_SUBJECT,
+						'removed_by_admin_body'    => LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_BODY,
+						'removed_by_admin_closing' => LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_CLOSING,
 					),
 					$siteName,
 					function ()
