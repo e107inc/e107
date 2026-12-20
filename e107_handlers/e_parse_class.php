@@ -384,8 +384,8 @@ class e_parse
 	/** @var string[] the tags {@see e_parse::init()} allows only an author with script access, and which {@see e_parse::cleanHtml()} removes from anyone else's */
 	private static $postScriptTags = array('script', 'applet', 'form', 'input', 'button', 'embed', 'object', 'ins', 'select', 'textarea');
 
-	/** @var string[] what {@see e_parse::cleanHtml()} writes for each angle bracket in an attribute value it keeps, and turns into an entity once the document is serialised, whatever libxml2 does with the bracket */
-	private static $attributeAngleBracketMarkers = array('<' => '__E_PARSER_CLEAN_HTML_LESS_THAN__', '>' => '__E_PARSER_CLEAN_HTML_GREATER_THAN__');
+	/** @var string[] what {@see e_parse::cleanHtml()} writes for each ampersand and angle bracket in an attribute value it keeps, and turns into an entity once the document is serialised, whatever libxml2 does with the character */
+	private static $keptAttributeMarkers = array('&' => '__E_PARSER_CLEAN_HTML_AMPERSAND__', '<' => '__E_PARSER_CLEAN_HTML_LESS_THAN__', '>' => '__E_PARSER_CLEAN_HTML_GREATER_THAN__');
 
 	private $scriptAttributes = array();
 
@@ -8398,8 +8398,8 @@ class e_parse
 		$cleaned = $this->stripVoidClosingTags($cleaned);
 
 		$cleaned = str_replace(
-			array("\n", self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '{{{', '}}}', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', self::$attributeAngleBracketMarkers['<'], self::$attributeAngleBracketMarkers['>'], '<body>', '</body>', '<html>', '</html>'),
-			array('', "\n", '&nbsp;', '&#123;', '&#125;', '{', '}', '&lt;', '&gt;', '', '', '', ''),
+			array("\n", self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '{{{', '}}}', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', self::$keptAttributeMarkers['&'], self::$keptAttributeMarkers['<'], self::$keptAttributeMarkers['>'], '<body>', '</body>', '<html>', '</html>'),
+			array('', "\n", '&nbsp;', '&#123;', '&#125;', '{', '}', '&amp;', '&lt;', '&gt;', '', '', '', ''),
 			$cleaned
 		); // filter out tags.
 
@@ -8489,7 +8489,7 @@ class e_parse
 	}
 
 	/**
-	 * Set an attribute {@see e_parse::cleanHtml()} keeps, with each angle bracket in its value marked to be written as an entity.
+	 * Set an attribute {@see e_parse::cleanHtml()} keeps, with each ampersand and angle bracket in its value marked to be written as an entity.
 	 *
 	 * @param DOMElement $node
 	 * @param string     $name
@@ -8498,7 +8498,7 @@ class e_parse
 	 */
 	private static function setKeptAttribute($node, $name, $value)
 	{
-		$node->setAttribute($name, strtr($value, self::$attributeAngleBracketMarkers));
+		$node->setAttribute($name, strtr($value, self::$keptAttributeMarkers));
 	}
 
 	/**
