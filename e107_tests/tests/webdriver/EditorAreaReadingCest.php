@@ -34,7 +34,7 @@ class EditorAreaReadingCest
 		$marked = (array) $I->executeJS(self::MARKED);
 		$expected = array_values(array_diff($drawn, self::unsure()));
 
-		$I->assertCount(54, $drawn, 'the probe draws the twenty corpus bodies and thirty-four contents of its own');
+		$I->assertCount(count(\Test\EditorCorpus::fixtures()) + 34, $drawn, 'the probe draws every corpus body and thirty-four contents of its own');
 		$I->assertSame(array(), array_values(array_diff(self::unsure(), $drawn)), 'every content listed as unsure is drawn');
 		$I->assertSame($expected, $marked, 'an editor area is marked unless a browser may read its content differently from PHP');
 

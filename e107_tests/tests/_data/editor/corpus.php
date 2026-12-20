@@ -262,4 +262,26 @@ STORED
 		'needs' => array('prefs' => array('post_script' => 250)),
 		'note' => 'A script element entered in the source view by an author who may post script.',
 	),
+	'event_handler' => array(
+		'stored' => <<<'STORED'
+[html]<p>Hover over <span onmouseover=&quot;this.title = this.textContent;&quot;>this text</span> to see it as a tooltip.</p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'source' => true,
+		'image' => false,
+		'needs' => array('prefs' => array('post_script' => 250)),
+		'note' => 'An element with an inline event handler entered in the source view by an author who may post script.',
+	),
+	'script_link' => array(
+		'stored' => <<<'STORED'
+[html]<p>A <a href=&quot;javascript:void(0);&quot;>link that does nothing</a> when clicked.</p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'needs' => array('prefs' => array('post_script' => 250)),
+		'note' => 'A link with a javascript: address in a row an older editor saved for an author who may post script; a save replaces the address, so this value is written by hand.',
+	),
 );
