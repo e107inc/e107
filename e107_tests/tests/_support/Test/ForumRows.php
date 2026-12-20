@@ -26,6 +26,9 @@ trait ForumRows
 	/** @var bool whether this test installed the forum plugin for its tables */
 	private $forumRowsInstalledPlugin = false;
 
+	/** @var string[] attachment files planted and the folders made for them, deepest first */
+	private $forumAttachmentFiles = array();
+
 	/**
 	 * Makes sure the forum tables are there, installing the plugin if another test dropped them.
 	 *
@@ -109,6 +112,96 @@ trait ForumRows
 	}
 
 	/**
+	 * A thread holding its opening post and $replies replies by one author, its reply count as posting them leaves it.
+	 *
+	 * @param int $forumId
+	 * @param int $replies
+	 * @param int $userId 0 for a guest, whose name is $anonName
+	 * @param string $anonName
+	 * @return int[] the thread id, then each post id, the opening post first
+	 */
+	protected function haveForumThreadWithReplies($forumId, $replies, $userId = 1, $anonName = '')
+	{
+		$threadId = $this->haveForumThread('e107help probe thread', $forumId, $userId, $anonName);
+		$ids = array($threadId);
+
+		for($post = 0; $post <= $replies; $post++)
+		{
+			$ids[] = $this->haveForumPost('e107help probe post '.$post, $threadId, $forumId, $userId);
+		}
+
+		e107::getDb()->createQueryBuilder()->update('forum_thread')
+			->set('thread_total_replies', $replies)
+			->where('thread_id', $threadId)->execute();
+
+		return $ids;
+	}
+
+	/**
+	 * @param int $forumId
+	 * @param int $threads
+	 * @param int $replies
+	 * @return void
+	 */
+	protected function haveForumCounts($forumId, $threads, $replies)
+	{
+		e107::getDb()->createQueryBuilder()->update('forum')
+			->set('forum_threads', $threads)->set('forum_replies', $replies)
+			->where('forum_id', $forumId)->execute();
+	}
+
+	/**
+	 * @param int $forumId
+	 * @return int[] forum_threads and forum_replies
+	 */
+	protected function forumCounts($forumId)
+	{
+		$row = e107::getDb()->createQueryBuilder()
+			->select('forum_threads', 'forum_replies')->from('forum')
+			->where('forum_id', $forumId)->fetchRow();
+
+		return array((int) $row['forum_threads'], (int) $row['forum_replies']);
+	}
+
+	/**
+	 * Attaches a new file to a post, in the folder the forum keeps its author's attachments in.
+	 *
+	 * @param int $postId
+	 * @param int $userId the post's author
+	 * @param string $kind the post_attachments key, 'img' or 'file'
+	 * @return string the file's path
+	 */
+	protected function haveForumAttachment($postId, $userId, $kind = 'img')
+	{
+		require_once(e_PLUGIN.'forum/forum_class.php');
+
+		$forum = new \e107forum(true);
+		$dir = $forum->getAttachmentPath($userId);
+		$missing = array();
+
+		for($path = rtrim($dir, '/'); !is_dir($path); $path = dirname($path))
+		{
+			array_unshift($missing, $path);
+		}
+
+		foreach($missing as $path)
+		{
+			mkdir($path, 0755);
+			array_unshift($this->forumAttachmentFiles, $path);
+		}
+
+		$name = 'e107help_probe_'.uniqid().'.png';
+		file_put_contents($dir.$name, 'probe');
+		array_unshift($this->forumAttachmentFiles, $dir.$name);
+
+		e107::getDb()->createQueryBuilder()->update('forum_post')
+			->set('post_attachments', e107::serialize(array($kind => array($name))))
+			->where('post_id', (int) $postId)->execute();
+
+		return $dir.$name;
+	}
+
+	/**
 	 * Two threads in a forum anyone may read and two in a forum nobody may, so a visitor's count of threads comes to two.
 	 *
 	 * @return void
@@ -175,6 +268,20 @@ trait ForumRows
 
 		$this->forumRows = array();
 		$this->forgetForumPerms();
+
+		foreach($this->forumAttachmentFiles as $path)
+		{
+			if(is_file($path))
+			{
+				unlink($path);
+			}
+			elseif(is_dir($path) && count(scandir($path)) === 2)
+			{
+				rmdir($path);
+			}
+		}
+
+		$this->forumAttachmentFiles = array();
 
 		if($this->forumRowsInstalledPlugin)
 		{
