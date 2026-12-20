@@ -28,6 +28,9 @@ final class PasskeySignIn implements RequestHandlerInterface
 	/** The page's address under the site's root, as in index.php?passkey. */
 	const RELATIVE_URL = 'index.php?'.self::QUERY_WORD;
 
+	/** The admin login's passkey step under the admin directory, as in e107_admin/admin.php?passkey. */
+	const ADMIN_RELATIVE_URL = 'admin.php?'.self::QUERY_WORD;
+
 	/** @var Passkeys */
 	private $passkeys;
 
@@ -56,7 +59,7 @@ final class PasskeySignIn implements RequestHandlerInterface
 	private $renderMessages;
 
 	/**
-	 * @internal {@see e107_core/routes.php} builds it.
+	 * @internal {@see e107_core/routes.php} and {@see e107_admin/auth.php} build it.
 	 * @param Passkeys $passkeys asked whether passkeys can be used here before anything else; while they cannot, the page leads to $loginUrl
 	 * @param bool $isSignedIn whether the visitor is signed in already; one who is goes on to $loginUrl, which sends a signed-in visitor where a sign-in lands
 	 * @param array $post the posted form

@@ -10,6 +10,8 @@
 
 namespace e107\Http;
 
+use InvalidArgumentException;
+
 /**
  * The parts of an HTTP request core reads; it grows only by immutable with*() methods named as in PSR-7, never by constructor arguments.
  */
@@ -79,6 +81,25 @@ final class Request
 	public static function getStringParam(array $params, $key)
 	{
 		return isset($params[$key]) && is_string($params[$key]) ? $params[$key] : '';
+	}
+
+	/**
+	 * For code that several scripts include and that acts for one of them only: tells whether this request is answered by the file at $path.
+	 * $path is compared as given and never resolved, so it must already be a real path such as __DIR__.DIRECTORY_SEPARATOR.'admin.php'; a relative one such as e_ADMIN.'admin.php' never matches.
+	 *
+	 * @param array $server normally $_SERVER
+	 * @param string $path the script's real path, as realpath() gives it
+	 * @return bool whether the script that answers this request, $server's SCRIPT_FILENAME, is the file at $path
+	 * @throws InvalidArgumentException when $path is not a string
+	 */
+	public static function isForScript(array $server, $path)
+	{
+		if(!is_string($path))
+		{
+			throw new InvalidArgumentException('The script\'s path is a string.');
+		}
+
+		return isset($server['SCRIPT_FILENAME']) && is_string($server['SCRIPT_FILENAME']) && realpath($server['SCRIPT_FILENAME']) === $path;
 	}
 
 	/**

@@ -36,6 +36,8 @@ class AdminLogin extends AppFixture
 	const INLINE_TOKEN_PATTERN = '/data-token=[\'"]([^\'"]+)[\'"]/';
 	const SIGN_IN_PROBE = 'e107_tests_sign_in_probe.php';
 	const SIGNED_IN_ADMIN = 'SIGNED_IN_ADMIN';
+	/** The rolling log's title for a sign-in the admin login refused, with the log active. */
+	const LOGIN_FAILED_TITLE = 'Admin login fail';
 
 	/**
 	 * Log into the admin area and assert the control-panel marker is shown, first storing a cheap hash of a matching password ({@see AdminLogin::cheapenStoredHash()}); in a browser it declares e107.org ({@see AdminLogin::expectAdminPagesToAskE107Org()}).
@@ -184,6 +186,14 @@ class AdminLogin extends AppFixture
 		{
 			$browser->see($marker);
 		}
+	}
+
+	/**
+	 * @return int the rows titled {@see AdminLogin::LOGIN_FAILED_TITLE} in the rolling log
+	 */
+	public function grabFailedAdminLoginCount()
+	{
+		return (int) $this->db()->grabNumRecords(E107Base::E107_MYSQL_PREFIX.'dblog', array('dblog_title' => self::LOGIN_FAILED_TITLE));
 	}
 
 	/**

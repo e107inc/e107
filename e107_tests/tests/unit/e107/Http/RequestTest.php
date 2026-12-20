@@ -123,6 +123,31 @@ class RequestTest extends \Test\Unit
 		self::assertSame('', Request::getStringParam($params, 'userid'));
 	}
 
+	public function testTheRequestIsForTheScriptWhoseRealPathIsGiven()
+	{
+		$server = array('SCRIPT_FILENAME' => __DIR__.'/../Http/'.basename(__FILE__));
+
+		self::assertTrue(Request::isForScript($server, __FILE__));
+		self::assertFalse(Request::isForScript($server, __DIR__.'/ResponseTest.php'));
+		self::assertFalse(Request::isForScript($server, $server['SCRIPT_FILENAME']));
+	}
+
+	public function testARequestWhoseScriptIsUnknownIsForNone()
+	{
+		foreach(array(array(), array('SCRIPT_FILENAME' => array(__FILE__)), array('SCRIPT_FILENAME' => __DIR__.'/missing.php')) as $server)
+		{
+			self::assertFalse(Request::isForScript($server, __FILE__));
+			self::assertFalse(Request::isForScript($server, ''));
+		}
+	}
+
+	public function testAPathThatIsNotAStringIsRefused()
+	{
+		$this->expectException(\InvalidArgumentException::class);
+
+		Request::isForScript(array('SCRIPT_FILENAME' => __FILE__), null);
+	}
+
 	public function testAHandlerReadsWhatTheRouteCapturedFromTheRequestAlone()
 	{
 		$request = new Request('GET', '');
