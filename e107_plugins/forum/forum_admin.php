@@ -511,23 +511,13 @@ e107::css('inline',"
 		function saveRules()
 		{
 			$tp = e107::getParser();
-			$sql = e107::getDb();
 
-			$guestrules 	= $tp->toDB($_POST['guestrules']);
-			$memberrules 	= $tp->toDB($_POST['memberrules']);
-			$adminrules 	= $tp->toDB($_POST['adminrules']);
-
-			if(!$sql->createQueryBuilder()->update('generic')->set('gen_chardata', $guestrules)->set('gen_intdata', (int) $_POST['guest_active'])->where('gen_type', 'forum_rules_guest')->execute())
+			foreach(array('forum_rules_guest' => 'guest', 'forum_rules_member' => 'member', 'forum_rules_admin' => 'admin') as $type => $box)
 			{
-				$sql->createQueryBuilder()->insert('generic')->values(array('gen_type' => 'forum_rules_guest', 'gen_datestamp' => time(), 'gen_user_id' => 0, 'gen_ip' => '', 'gen_intdata' => (int) $_POST['guest_active'], 'gen_chardata' => $guestrules))->execute();
-			}
-			if(!$sql->createQueryBuilder()->update('generic')->set('gen_chardata', $memberrules)->set('gen_intdata', (int) $_POST['member_active'])->where('gen_type', 'forum_rules_member')->execute())
-			{
-				$sql->createQueryBuilder()->insert('generic')->values(array('gen_type' => 'forum_rules_member', 'gen_datestamp' => time(), 'gen_user_id' => 0, 'gen_ip' => '', 'gen_intdata' => (int) $_POST['member_active'], 'gen_chardata' => $memberrules))->execute();
-			}
-			if(!$sql->createQueryBuilder()->update('generic')->set('gen_chardata', $adminrules)->set('gen_intdata', (int) $_POST['admin_active'])->where('gen_type', 'forum_rules_admin')->execute())
-			{
-				$sql->createQueryBuilder()->insert('generic')->values(array('gen_type' => 'forum_rules_admin', 'gen_datestamp' => time(), 'gen_user_id' => 0, 'gen_ip' => '', 'gen_intdata' => (int) $_POST['admin_active'], 'gen_chardata' => $adminrules))->execute();
+				e107::getDb()->createQueryBuilder()->update('generic')->updateOrInsert(
+					array('gen_type' => $type),
+					array('gen_chardata' => $tp->toDB($_POST[$box.'rules']), 'gen_intdata' => (int) $_POST[$box.'_active'])
+				);
 			}
 
 			e107::getMessage()->addSuccess(LAN_SAVED);
