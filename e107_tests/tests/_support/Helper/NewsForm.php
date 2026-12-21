@@ -22,6 +22,9 @@ class NewsForm extends AppFixture
 
 	const TABLE = E107Base::E107_MYSQL_PREFIX.'news';
 
+	/** Short enough that the meta title core builds from it stays within seo_title_limit, so the form opens unmarked. */
+	const SHORT_TITLE = 'A title short enough to leave the meta title unmarked';
+
 	/**
 	 * @param array $columns the columns this news item is about; {@see Rows::news()} fills in the rest
 	 * @return int the item's id
@@ -29,6 +32,22 @@ class NewsForm extends AppFixture
 	public function haveNewsItem(array $columns)
 	{
 		return (int) $this->db()->haveInDatabase(self::TABLE, Rows::news($columns));
+	}
+
+	/**
+	 * @param string $title
+	 * @param string $metaDescription
+	 * @return int the id of a published item the admin can edit, with an empty meta title
+	 */
+	public function haveEditableNewsItem($title = self::SHORT_TITLE, $metaDescription = '')
+	{
+		return $this->haveNewsItem(array(
+			'news_title'            => $title,
+			'news_body'             => 'fixture',
+			'news_meta_description' => $metaDescription,
+			'news_datestamp'        => time() - 3600,
+			'news_author'           => 1,
+		));
 	}
 
 	/**

@@ -804,7 +804,7 @@ class forum_post_handler
 		</tr>
 		</table>
 		<div class='center'>
-		<input class='btn btn-primary button' type='submit' name='split_thread' value=\"".LAN_FORUM_3052."\" />
+		<input class='btn btn-primary button' type='submit' name='split_thread' data-disable='true' value=\"".LAN_FORUM_3052."\" />
 		<a class='btn btn-default btn-secondary button'  href='".$this->backUrl()."' >".LAN_CANCEL."</a>
 		</div>
 
@@ -947,7 +947,7 @@ class forum_post_handler
 		</tr>
 		</table>
 		<div class='center'>
-		<input class='btn btn-primary button' type='submit' name='move_thread' value='".LAN_FORUM_5019."' />
+		<input class='btn btn-primary button' type='submit' name='move_thread' data-disable='true' value='".LAN_FORUM_5019."' />
 		<a class='btn btn-default btn-secondary button'  href='".$this->backUrl()."' >".LAN_CANCEL."</a>
 		</div>
 
