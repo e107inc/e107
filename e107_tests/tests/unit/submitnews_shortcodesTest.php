@@ -96,7 +96,7 @@ class submitnews_shortcodesTest extends \Test\Unit
 	{
 		$template = $this->formTemplate();
 
-		foreach(array('CATEGORY', 'TITLE', '135', 'SUBNEWSLAN_9', 'SUMMARY', 'META_DESCRIPTION', 'SUBNEWSLAN_13') as $label)
+		foreach(array('CATEGORY', 'TITLE', '135', 'SUBNEWSLAN_9', 'SUMMARY', 'SUBNEWSLAN_META_DESCRIPTION', 'SUBNEWSLAN_13') as $label)
 		{
 			self::assertStringContainsString('{LAN='.$label.'}', $template,
 				'a theme overriding only the template body has to keep this label');
@@ -122,7 +122,7 @@ class submitnews_shortcodesTest extends \Test\Unit
 		$rendered = $this->render();
 
 		$labels = array(LAN_NAME, LAN_EMAIL, LAN_CATEGORY, LAN_TITLE, LAN_135,
-			SUBNEWSLAN_9, LAN_SUMMARY, LAN_META_DESCRIPTION, SUBNEWSLAN_13);
+			SUBNEWSLAN_9, LAN_SUMMARY, SUBNEWSLAN_META_DESCRIPTION, SUBNEWSLAN_13);
 
 		foreach($labels as $label)
 		{
