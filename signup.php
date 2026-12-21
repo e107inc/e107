@@ -379,8 +379,6 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 		$u_key = e_user_model::randomKey();		// Key for signup completion
 		$allData['data']['user_sess'] = $u_key;	// Validation key
 
-		$userMethods->userClassUpdate($allData['data'], 'usersup');
-
 		if ($pref['user_reg_veri'])
 		{
 			$allData['data']['user_ban'] = USER_REGISTERED_NOT_VALIDATED;
@@ -425,6 +423,11 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 			$allData['data']['user_class'] = '';
 		}
 
+		if($initClasses = $userMethods->userClassUpdate($allData['data'], $pref['user_reg_veri'] ? 'userpartial' : 'userfull'))
+		{
+			$allData['data']['user_class'] = $initClasses;
+		}
+
 		$allData['data']['user_perms'] = '';
 		$allData['data']['user_prefs'] = '';
 		$allData['data']['user_realm'] = '';
@@ -446,6 +449,16 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 		// Match the legacy insert() return: the new user id on success, false on failure
 		// (lastInsertId() alone could report a stale id from a prior insert if this one failed).
 		$nid = ($inserted !== false) ? $sql->lastInsertId() : false;
+
+		if (!$nid)
+		{
+			require_once(HEADERF);
+			$message = e107::getMessage()->addError(LAN_SIGNUP_36)->render();
+			$ns->tablerender("", $message);
+
+			require_once(FOOTERF);
+			exit;
+		}
 
 		if (isset($eufVals['data']) && count($eufVals['data']))
 		{
@@ -474,14 +487,7 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 
 		$admin_log->user_audit(USER_AUDIT_SIGNUP,$signup_data);
 
-		if (!$nid)
-		{
-			require_once(HEADERF);
-			$message = e107::getMessage()->addError(LAN_SIGNUP_36)->render();
-			$ns->tablerender("", $message);
-
-			require_once(FOOTERF);
-		}
+		$allData['data']['user_id'] = $nid;
 
 		$adviseLoginName = '';
 		if (vartrue($pref['predefinedLoginName']) && (int) $pref['allowEmailLogin'] === 0)
@@ -495,7 +501,6 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 			// ========== Send Email =========>
 			if (((int) $pref['user_reg_veri'] !== 2) && $allData['data']['user_email'])		// Don't send if email address blank - means that its not compulsory
 			{
-				$allData['data']['user_id'] = $nid;					// User ID
 				// FIXME build while rendering - user::renderEmail()
 				$allData['data']['activation_url'] = e_user_model::activationUrl(SITEURL, $allData['data']['user_id'], $allData['data']['user_sess']);
 				// FIX missing user_name
@@ -573,22 +578,6 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 				require_once(FOOTERF);
 				exit;
 			}
-
-			// Set initial classes, and any which the user can opt to join
-			if ($init_class = $userMethods->userClassUpdate($row, 'userpartial'))
-			{
-				$allData['data']['user_class'] = $init_class;
-				$user_class_update = $sql->createQueryBuilder()->update('user')->set('user_class', $allData['data']['user_class'])->where('user_name', $allData['data']['user_name'])->limit(1)->execute();
-
-				if($user_class_update === FALSE)
-				{
-					//$admin_log->addEvent(10,debug_backtrace(),'USER','Userclass update fail',print_r($row,TRUE),FALSE,LOG_TO_ROLLING);
-					require_once(HEADERF);
-					$ns->tablerender(LAN_SIGNUP_75, LAN_SIGNUP_101);
-					require_once(FOOTERF);
-					exit;
-				}
-			}	
 
 			e107::getEvent()->trigger('usersup', $_POST);  // send everything in the template, including extended fields.
 			e107::getEvent()->trigger('userfull', array_merge($allData['data'], varset($eufVals['data'], array())));  // New trigger - send everything in the template, including extended fields.

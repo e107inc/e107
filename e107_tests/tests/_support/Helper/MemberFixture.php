@@ -57,6 +57,53 @@ class MemberFixture extends AppFixture
 	}
 
 	/**
+	 * Open signup to visitors for this test alone, with no flood or per-address limit and mail that goes nowhere; {@see ForumFixture::restoreSitePrefs()} puts the preferences back.
+	 *
+	 * @param int $verification user_reg_veri: 0 none, 1 by email, 2 by an admin
+	 * @return void
+	 */
+	public function haveSignupOpen($verification)
+	{
+		$this->app()->resetFloodProtection();
+		$prefs = $this->getModule('\Helper\ForumFixture');
+
+		foreach(array('antiflood1' => 0, 'user_reg' => 1, 'user_reg_veri' => $verification, 'signup_maxip' => 1000, 'mailer' => 'sendmail', 'sendmail' => '/bin/false', 'mail_log_options' => '0,0') as $name => $value)
+		{
+			$prefs->haveSitePrefUntilAfter($name, $value);
+		}
+	}
+
+	/**
+	 * Sign up through the front-end form as a visitor of age; remove the account with {@see MemberFixture::dropSignedUpMember()}.
+	 *
+	 * @param string $name login name and the local part of the address
+	 * @param string $password
+	 * @return void
+	 */
+	public function signUpAs($name, $password)
+	{
+		$browser = $this->browser();
+		$browser->amOnPage('/signup.php');
+		$browser->selectOption('coppa', '1');
+		$browser->click('newver');
+
+		$browser->fillField('loginname', $name);
+		$browser->fillField('email', $name.'@example.com');
+		$browser->fillField('password1', $password);
+		$browser->fillField('password2', $password);
+		$browser->click('register');
+	}
+
+	/**
+	 * @param string $name login name of an account {@see MemberFixture::signUpAs()} created
+	 * @return void
+	 */
+	public function dropSignedUpMember($name)
+	{
+		$this->db()->_getDriver()->deleteQueryByCriteria('e107_user', array('user_loginname' => $name));
+	}
+
+	/**
 	 * Log in through the front-end form from a fresh cookie jar, and prove it with {@see MemberFixture::seeSignedInAs()}.
 	 *
 	 * @param string $name login name
