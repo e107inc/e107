@@ -47,6 +47,21 @@ class cpageFailedSaveTest extends \Test\Unit
 		\Test\CoreTable::drop('admin_history');
 	}
 
+	public function testClearingTheChapterNameLeavesTheStoredNameIntact()
+	{
+		$query = 'mode=cat&action=edit&id='.$this->chapter;
+		$page = $this->open($query);
+		$shown = $this->untouchedSubmission($page, 'chapter_name');
+		self::assertSame(self::TITLE, $shown['chapter_name']);
+
+		$this->open($query, array('chapter_name' => '') + $shown);
+
+		$row = e107::getDb()->createQueryBuilder()->select('chapter_name')->from('page_chapters')
+			->where('chapter_id', $this->chapter)->fetchRow();
+		self::assertSame(self::TITLE, $row['chapter_name']);
+		self::assertSame(1, self::pageXPath($page)->query("//input[@name='chapter_name' and @required]")->length);
+	}
+
 	public function testAnUntouchedCustomFieldSurvivesARefusedSave()
 	{
 		$this->open('mode=page&action=create', array(
