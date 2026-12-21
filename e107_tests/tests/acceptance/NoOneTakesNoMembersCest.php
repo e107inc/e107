@@ -73,7 +73,7 @@ class NoOneTakesNoMembersCest
 
 		$this->postUserClasses($I, $memberId, array(self::NO_ONE));
 
-		$I->assertNotContains((string) self::NO_ONE, $this->classesOf($I, $memberId), 'The account was given No One.');
+		$I->assertNotContains((string) self::NO_ONE, $I->grabStoredClassesOf($memberId), 'The account was given No One.');
 	}
 
 	public function theUserClassPageStillGivesAnAccountARealClass(AcceptanceTester $I)
@@ -83,7 +83,7 @@ class NoOneTakesNoMembersCest
 
 		$this->postUserClasses($I, $memberId, array(self::REAL_CLASS));
 
-		$I->assertContains((string) self::REAL_CLASS, $this->classesOf($I, $memberId), 'The account was not given a real class.');
+		$I->assertContains((string) self::REAL_CLASS, $I->grabStoredClassesOf($memberId), 'The account was not given a real class.');
 	}
 
 	public function theBatchDoesNotGiveAnAccountNoOne(AcceptanceTester $I)
@@ -94,7 +94,7 @@ class NoOneTakesNoMembersCest
 		$this->sendBatch($I, self::ROUTE_LIST, 'ucadd__user_class__'.self::NO_ONE, $memberId);
 		$this->sendBatch($I, self::ROUTE_LIST, 'attach__user_class__'.self::NO_ONE, $memberId);
 
-		$I->assertNotContains((string) self::NO_ONE, $this->classesOf($I, $memberId), 'The batch gave the account No One.');
+		$I->assertNotContains((string) self::NO_ONE, $I->grabStoredClassesOf($memberId), 'The batch gave the account No One.');
 	}
 
 	public function theBatchStillTakesNoOneAwayFromAnAccountHoldingIt(AcceptanceTester $I)
@@ -104,7 +104,7 @@ class NoOneTakesNoMembersCest
 
 		$this->sendBatch($I, self::ROUTE_LIST, 'ucremove__user_class__'.self::NO_ONE, $memberId);
 
-		$I->assertNotContains((string) self::NO_ONE, $this->classesOf($I, $memberId), 'No One could not be taken away.');
+		$I->assertNotContains((string) self::NO_ONE, $I->grabStoredClassesOf($memberId), 'No One could not be taken away.');
 	}
 
 	protected function tokenFor(AcceptanceTester $I, $route)
@@ -128,16 +128,6 @@ class NoOneTakesNoMembersCest
 			'etrigger_updateclass'  => '1',
 			'e-token'               => $I->grabFreshAdminToken($route),
 		));
-	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @param int $memberId
-	 * @return string[]
-	 */
-	private function classesOf(AcceptanceTester $I, $memberId)
-	{
-		return explode(',', (string) $I->grabFromDatabase('e107_user', 'user_class', array('user_id' => $memberId)));
 	}
 
 	/**

@@ -1199,6 +1199,7 @@ class usersettings_front // Begin Usersettings rewrite.
 			->leftJoin('user_extended', 'ue', $qb->expr()->compareColumns('ue.user_extended_id', 'u.user_id'))
 			->where('u.user_id', (int) $uuid)
 			->fetchRow();
+		$curVal['user_baseclasslist'] = $curVal['user_class'];
 		$curVal['user_class'] = varset($changedUserData['user_class'], $curVal['user_class']);
 		$curVal['userclass_list'] = $userMethods->addCommonClasses($curVal, FALSE);
 
