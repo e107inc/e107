@@ -352,46 +352,32 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	/**
 	 * Behavior to initialize submit buttons.
 	 *
+	 * data-loading-icon on a <button> spins that icon while its form is sent. data-disable='true' on such a <button>, or on
+	 * an <input>, lets it send its form only once until the browser shows the page again; the form's other buttons still go.
+	 *
 	 * @type {{attach: e107.behaviors.buttonSubmit.attach}}
 	 */
 	e107.behaviors.buttonSubmit = {
 		attach: function (context, settings)
 		{
-			$(context).find('button[type=submit]').once('button-submit').each(function ()
+			$(context).find('button[type=submit], input[type=submit][data-disable="true"]').once('button-submit').each(function ()
 			{
 				$(this).on('click', function ()
 					{
 						var $button = $(this);
 						var $form = $button.closest('form');
-						var form_submited = false;
-						var type = $button.data('loading-icon');
 
-						if(type === undefined || $form.length === 0)
+						if(($button.is('button') && $button.data('loading-icon') === undefined) || $form.length === 0)
 						{
 							return true;
 						}
 
-						$form.submit(function ()
+						$form.data('button-submit-pressed', $button);
+
+						if(!$form.data('button-submit-bound'))
 						{
-							if ($form.find('input.has-error, select.has-error, textarea.has-error').length > 0) {
-								return false;
-							}
-
-							if (form_submited) {
-								return false;
-							}
-							
-							var caption = "<i class='fa fa-spin " + type + " fa-fw'></i>";
-							caption += "<span>" + $button.text() + "</span>";
-
-							$button.html(caption);
-
-							if($button.attr('data-disable') == 'true')
-							{
-								$button.addClass('disabled');
-								form_submited = true;
-							}
-						});
+							$form.data('button-submit-bound', true).on('submit', sendPressedButton);
+						}
 
 						return true;
 					}
@@ -399,6 +385,78 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 			});
 		}
 	};
+
+	/**
+	 * The submit handler {@see e107.behaviors.buttonSubmit} binds once per form; it acts for the button pressed last.
+	 */
+	function sendPressedButton(e)
+	{
+		var $form = $(this);
+		var $button = $form.data('button-submit-pressed');
+		var $sent = $form.data('button-submit-sent') || $();
+		var submitter = e.originalEvent && e.originalEvent.submitter;
+		var type = $button.data('loading-icon');
+
+		if ($form.find('input.has-error, select.has-error, textarea.has-error').length > 0) {
+			return false;
+		}
+
+		if (submitter ? $sent.is(submitter) : $sent.length > 0) {
+			return false;
+		}
+
+		if (e.isDefaultPrevented() || (submitter && submitter !== $button[0])) {
+			return;
+		}
+
+		if (type !== undefined && $button.is('button'))
+		{
+			var caption = "<i class='fa fa-spin " + type + " fa-fw'></i>";
+			caption += "<span>" + $button.text() + "</span>";
+
+			if ($button.data('button-submit-caption') === undefined)
+			{
+				$button.data('button-submit-caption', $button.html());
+			}
+
+			$button.html(caption);
+		}
+
+		if($button.attr('data-disable') == 'true')
+		{
+			$button.addClass('disabled');
+			$form.data('button-submit-sent', $sent.add($button));
+		}
+	}
+
+	$(window).on('pageshow', function (e)
+	{
+		if (!e.originalEvent || !e.originalEvent.persisted)
+		{
+			return;
+		}
+
+		$('button[type=submit]').each(function ()
+		{
+			var $button = $(this);
+
+			if ($button.data('button-submit-caption') !== undefined)
+			{
+				$button.html($button.data('button-submit-caption')).removeData('button-submit-caption');
+			}
+		});
+
+		$('form').each(function ()
+		{
+			var $sent = $(this).data('button-submit-sent');
+
+			if ($sent)
+			{
+				$sent.removeClass('disabled');
+				$(this).removeData('button-submit-sent');
+			}
+		});
+	});
 
 	/**
 	 * Check if the selector is valid.
