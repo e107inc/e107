@@ -249,6 +249,10 @@ class usersettings_shortcodes extends e_shortcode
 	}
 
 
+	/**
+	 * The member's editable userclasses as class[] checkboxes, led by an empty class[] while they hold one, so unticking every box still posts the list.
+	 * Boxes are ticked from user_class; what the member holds is read from user_baseclasslist, the stored list, where the caller sets it.
+	 */
 	function sc_userclasses($parm = null)
 	{
 
@@ -285,8 +289,13 @@ class usersettings_shortcodes extends e_shortcode
 
 		}
 		$inclass = implode(',', $is_checked);
+		$storedClasses = explode(',', varset($this->var['user_baseclasslist'], $this->var['user_class']));
 
 		//	  $ret = "<table style='width:95%;margin-left:0px'><tr><td class='defaulttext'>";
+		if(array_intersect($ucList, $storedClasses))
+		{
+			$ret .= e107::getForm()->hidden('class[]', '');
+		}
 		$ret .= $e_userclass->vetted_tree('class', array($e_userclass, 'checkbox_desc'), $inclass, 'editable, no-excludes');
 
 		//	  $ret .= "</td></tr></table>\n";
