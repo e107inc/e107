@@ -4671,7 +4671,7 @@ class e_admin_controller_ui extends e_admin_controller
 
 		$fields = $this->getFields();
 		$searched = ($this->getRequest()->canonicalizeAction($filter[0]) === 'searchfield') ? varset($filter[1]) : null;
-		if(isset($fields[$searched]) && $this->_refusesSearch($fields[$searched]))
+		if($searched !== null && isset($fields[$searched]) && $this->_refusesSearch($fields[$searched]))
 		{
 			return array();
 		}
@@ -5284,7 +5284,7 @@ class e_admin_controller_ui extends e_admin_controller
 		$tp = e107::getParser();
 
 		$sortField = $request->getQuery('field');
-		if(isset($this->fields[$sortField]) && $this->_refusesSearch($this->fields[$sortField]))
+		if($sortField !== null && isset($this->fields[$sortField]) && $this->_refusesSearch($this->fields[$sortField]))
 		{
 			$request->setQuery('field', null);
 		}
