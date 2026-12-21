@@ -360,7 +360,7 @@ class PhraseFileTest extends \Codeception\Test\Unit
 	public function testEveryShippedEnglishFileReadsAsPhpDefinesIt($file)
 	{
 		$path = APP_PATH.'/'.$file;
-		$read = $this->reader->read(file_get_contents($path));
+		$read = $this->readShipped($file);
 
 		self::assertSame(array(), $read['unsupported'], 'every shipped phrase is read without running the file');
 
@@ -405,6 +405,31 @@ class PhraseFileTest extends \Codeception\Test\Unit
 		self::assertSame(unserialize(base64_decode(implode("", $output))), $expected);
 	}
 
+	public function testNoShippedEnglishFileRepeatsAPhraseOfTheMainFile()
+	{
+		$main = 'e107_languages/English/English.php';
+		$mainPhrases = $this->readShipped($main);
+		$repeated = array();
+
+		foreach(array_keys($this->shippedEnglishFiles()) as $file)
+		{
+			if($file === $main)
+			{
+				continue;
+			}
+
+			$read = $this->readShipped($file);
+
+			foreach(array_keys(array_intersect_key($read['phrases'], $mainPhrases['phrases'])) as $name)
+			{
+				$repeated[] = $file.': '.$name;
+			}
+		}
+
+		self::assertSame(array(), $repeated,
+			'every page loads the main file first, so a pack written with define() defines these twice and PHP warns');
+	}
+
 	/**
 	 * @return array
 	 */
@@ -437,6 +462,15 @@ class PhraseFileTest extends \Codeception\Test\Unit
 		ksort($files);
 
 		return $files;
+	}
+
+	/**
+	 * @param string $file path under the app root
+	 * @return array
+	 */
+	private function readShipped($file)
+	{
+		return $this->reader->read(file_get_contents(APP_PATH.'/'.$file));
 	}
 
 	/**
