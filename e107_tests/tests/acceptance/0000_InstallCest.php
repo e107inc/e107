@@ -16,6 +16,7 @@ class InstallCest
 	const PRIVACY_TIERS = array(
 		'functional' => array('Functional', "e107 contacts e107.org and the e107 project's download sites when an administrator asks for something that needs them, and automatically for such things as update checks and news in the admin area. Each of those can be switched off on its own once the site is installed; Admin -> Settings -> Privacy shows where."),
 		'dark'       => array('Dark', "e107 never contacts e107.org or the e107 project's download sites, whatever an administrator asks for. Whatever needs them does not work, such as update checks and finding plugins, themes and language packs."),
+		'survey'     => array('Survey', "e107 does what it does in Functional. Each core update check also tells e107.org five facts about this site: its e107 version, its PHP version, the folder name of its theme, how many plugins are installed and its default language. This lets the e107 project see what e107 sites run. e107.org is not told this site's name or web address, anything about its administrators or members, or which plugins are installed. A new site has the core update check switched on, so it sends the five facts automatically from the first time an administrator opens the admin area. Admin -> Settings -> Privacy shows the values that are sent."),
 	);
 
 	public function _before(AcceptanceTester $I)
@@ -134,6 +135,29 @@ class InstallCest
 		$I->amOnPage(\Test\PrivacyJourney::FIND_PLUGINS);
 		$I->see('Find Plugins');
 		$I->see(\Test\PrivacyJourney::REFUSED);
+	}
+
+	public function installWithTheSurveyTierStoresSurveyAndChecksForUpdatesFromTheFirstAdminPage(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 in the Survey privacy tier and see the admin area make an update check when I first open it, as the installer said a new site does");
+		$I->expectOutboundRequest('e107.org');
+
+		$this->installe107($I, array('privacy_tier' => 'survey'));
+		$this->loginToAdmin($I);
+
+		$I->amOnPage(\Test\PrivacyJourney::DASHBOARD);
+		$I->seeInSource("'s Control Panel");
+
+		$I->amOnPage('/e107_admin/privacy.php');
+		$I->seeElement('input[name=privacy_tier][value=survey][checked]');
+		$I->seeNumberOfElements('#privacy-survey tbody tr', 5);
+
+		$I->amOnPage('/e107_admin/privacy.php?mode=main&action=contacts');
+		$attempts = array_combine(
+			$I->grabMultiple('table.adminlist tbody td:first-child strong'),
+			$I->grabMultiple('table.adminlist tbody td:nth-child(6)')
+		);
+		$I->assertStringNotContainsString('None recorded', $attempts['Core update check'], 'a new site has the update check on, so opening the admin area has to have made one');
 	}
 
 	public function installWithAPrivacyTierThatIsNotOfferedStoresFunctional(AcceptanceTester $I)

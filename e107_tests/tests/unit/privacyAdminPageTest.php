@@ -7,6 +7,7 @@
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  */
 
+use e107\Admin\Notices;
 use e107\Outbound\Endpoints;
 
 /**
@@ -167,14 +168,15 @@ class privacyAdminPageTest extends \Test\Unit
 
 	/**
 	 * @param string $page
-	 * @return string[] what each line of the connectivity panel says, by the line's label
+	 * @param string $id the id of a panel's table, the connectivity panel's unless named
+	 * @return string[] what each line of the panel says, by the line's label
 	 */
-	private static function panel($page)
+	private static function panel($page, $id = 'privacy-connectivity')
 	{
 		$path = self::pageXPath($page);
 		$lines = array();
 
-		foreach($path->query("//table[@id='privacy-connectivity']/tbody/tr") as $line)
+		foreach($path->query("//table[@id='".$id."']/tbody/tr") as $line)
 		{
 			$lines[self::text($path->query('td[1]', $line)->item(0))] = self::text($path->query('td[2]', $line)->item(0));
 		}
@@ -209,6 +211,40 @@ class privacyAdminPageTest extends \Test\Unit
 	}
 
 	/**
+	 * @return string[] the five facts of the site as it is stored, each under the query parameter it travels as, in the order they are sent
+	 */
+	private static function factsOfTheStoredSite()
+	{
+		$stored = self::stored();
+		preg_match('/^\d+\.\d+\.\d+/', PHP_VERSION, $php);
+
+		return array(
+			'version'     => $stored['version'],
+			'php_version' => $php[0],
+			'theme'       => $stored['sitetheme'],
+			'plugins'     => (string) count($stored['plug_installed']),
+			'language'    => $stored['sitelanguage'],
+		);
+	}
+
+	/**
+	 * @param string[] $facts by the query parameter each travels as
+	 * @return string[] the same values, by the label the survey panel gives each
+	 */
+	private static function labelled(array $facts)
+	{
+		$phrases = self::phrases();
+		$labelled = array();
+
+		foreach($facts as $name => $value)
+		{
+			$labelled[$phrases['LAN_PRIVACY_SURVEY_'.strtoupper($name)]] = $value;
+		}
+
+		return $labelled;
+	}
+
+	/**
 	 * @return array[] what is stored, then the tier and the switches the untouched form posts
 	 */
 	public function whatASiteStored()
@@ -224,7 +260,8 @@ class privacyAdminPageTest extends \Test\Unit
 		return array(
 			'nothing'                       => array(array(), $everythingOn),
 			'Dark in another case'          => array(array('privacy_tier' => ' DARK '), array('privacy_tier' => 'dark') + $everythingOn),
-			'a tier the page does not offer' => array(array('privacy_tier' => 'survey'), $everythingOn),
+			'Survey'                        => array(array('privacy_tier' => 'survey'), array('privacy_tier' => 'survey') + $everythingOn),
+			'Survey in another case'        => array(array('privacy_tier' => 'Survey '), array('privacy_tier' => 'survey') + $everythingOn),
 			'a tier nobody knows'           => array(array('privacy_tier' => 'p7rp'), $everythingOn),
 			'two switches off'              => array(
 				array('privacy_plugin_feed' => 0, 'privacy_addon_update_check' => ''),
@@ -253,9 +290,9 @@ class privacyAdminPageTest extends \Test\Unit
 		self::assertArrayNotHasKey('check_updates', $form, 'the update check is set in Preferences and has no second control here');
 	}
 
-	public function testTheFormOffersFunctionalAndDarkEachWithItsSentenceAndSaysWhatTheTierGoverns()
+	public function testTheFormOffersFunctionalDarkAndSurveyEachWithItsSentenceAndSaysWhatTheTierGoverns()
 	{
-		$this->store(array('privacy_tier' => 'survey', 'admin_helptip' => 1));
+		$this->store(array('privacy_tier' => 'p7rp', 'admin_helptip' => 1));
 		$phrases = self::phrases();
 
 		$path = self::pageXPath($this->open(self::SETTINGS));
@@ -271,9 +308,10 @@ class privacyAdminPageTest extends \Test\Unit
 		self::assertSame(array(
 			'functional' => $phrases['LAN_PRIVACY_TIER_FUNCTIONAL'].$phrases['LAN_PRIVACY_TIER_FUNCTIONAL_HELP'],
 			'dark'       => $phrases['LAN_PRIVACY_TIER_DARK'].$phrases['LAN_PRIVACY_TIER_DARK_HELP'],
+			'survey'     => $phrases['LAN_PRIVACY_TIER_SURVEY'].$phrases['LAN_PRIVACY_TIER_SURVEY_HELP'],
 		), $offered);
 		self::assertSame(
-			array('functional' => $phrases['LAN_PRIVACY_TIER_FUNCTIONAL'], 'dark' => $phrases['LAN_PRIVACY_TIER_DARK']),
+			array('functional' => $phrases['LAN_PRIVACY_TIER_FUNCTIONAL'], 'dark' => $phrases['LAN_PRIVACY_TIER_DARK'], 'survey' => $phrases['LAN_PRIVACY_TIER_SURVEY']),
 			$dimmedWhenNotChosen,
 			'the admin theme shows the span after a radio that is not chosen at half strength, so only the tier\'s name may be in it'
 		);
@@ -291,6 +329,7 @@ class privacyAdminPageTest extends \Test\Unit
 
 		self::assertStringContainsString($phrases['LAN_PRIVACY_TIER_FUNCTIONAL_HELP'], $page);
 		self::assertStringContainsString($phrases['LAN_PRIVACY_TIER_DARK_HELP'], $page);
+		self::assertStringContainsString($phrases['LAN_PRIVACY_TIER_SURVEY_HELP'], $page);
 	}
 
 	public function testEverySwitchHasARowSayingWhatItSwitchesOff()
@@ -388,9 +427,12 @@ class privacyAdminPageTest extends \Test\Unit
 	public function tiersThePageDoesNotOffer()
 	{
 		return array(
-			'Survey'               => array('survey'),
+			'Survey in capitals'   => array('SURVEY'),
+			'Survey and a space'   => array('Survey '),
+			'Survey and a letter'  => array('surveys'),
 			'Dark in another case' => array('Dark'),
 			'both at once'         => array('dark,functional'),
+			'all three at once'    => array('functional,dark,survey'),
 			'a list'               => array(array('dark')),
 			'an empty tier'        => array(''),
 			'no tier'              => array(null),
@@ -657,6 +699,106 @@ class privacyAdminPageTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] what is stored
+	 */
+	public function everyTier()
+	{
+		return array(
+			'nothing stored' => array(array()),
+			'Functional'     => array(array('privacy_tier' => 'functional')),
+			'Dark'           => array(array('privacy_tier' => 'dark')),
+			'Survey'         => array(array('privacy_tier' => 'survey')),
+		);
+	}
+
+	/**
+	 * @dataProvider everyTier
+	 * @param array $stored
+	 */
+	public function testTheSurveyPanelShowsTheFiveFactsOfThisSiteWhateverTheTierAndSendsNothing(array $stored)
+	{
+		$this->store($stored);
+		$phrases = self::phrases();
+		$facts = self::factsOfTheStoredSite();
+
+		$page = $this->open(self::SETTINGS, null, '0', array(), self::gateSeedAnswering(self::ANSWER));
+
+		self::assertNotContains('', $facts, 'the site this test runs on has to hold every fact for the panel to show it');
+		self::assertSame(self::labelled($facts), self::panel($page, 'privacy-survey'));
+		self::assertSame(1, substr_count($page, '<h4>'.$phrases['LAN_PRIVACY_SURVEY'].'</h4>'));
+		self::assertSame(1, substr_count($page, '<p>'.$phrases['LAN_PRIVACY_SURVEY_INTRO'].'</p>'));
+		self::assertSame(array(), self::gateSeedRequests($page), 'the panel shows what would be sent and sends nothing');
+	}
+
+	public function testTheSurveyPanelShowsExactlyWhatTestNowSendsFromASurveySite()
+	{
+		$this->store(array('privacy_tier' => 'survey', 'update_channel' => 'preview'));
+
+		$page = $this->pressTestNow(self::gateSeedAnswering(self::ANSWER));
+		$asked = self::gateSeedRequests($page);
+
+		self::assertCount(1, $asked);
+		self::assertStringStartsWith(self::PREVIEW_RELEASES.'&', $asked[0]);
+
+		parse_str((string) substr($asked[0], strlen(self::PREVIEW_RELEASES.'&')), $sent);
+
+		self::assertSame(array('version', 'php_version', 'theme', 'plugins', 'language'), array_keys($sent));
+		self::assertSame(self::panel($page, 'privacy-survey'), self::labelled($sent), 'the page has to show the administrator the very values the request carried');
+		self::assertSame(self::factsOfTheStoredSite(), $sent);
+	}
+
+	public function testTheSurveyPanelWritesAFactAsTextWhateverItHolds()
+	{
+		$this->store();
+		$theme = "<script>p7rp</script> & 'co'";
+
+		$page = $this->open(self::SETTINGS, null, '0', array(), self::gateSeedAnswering(self::ANSWER, 0, '', array('theme' => $theme)));
+
+		self::assertSame(self::labelled(array('theme' => $theme)), self::panel($page, 'privacy-survey'));
+		self::assertStringContainsString("<td>&lt;script&gt;p7rp&lt;/script&gt; &amp; 'co'</td>", $page);
+		self::assertStringNotContainsString('<script>p7rp', $page);
+	}
+
+	/**
+	 * @return array[] what is stored, then whether the survey panel says the facts go only with an update check somebody asks for
+	 */
+	public function whereTheSurveyIsSentOnlyWhenAsked()
+	{
+		return array(
+			'Survey, the update check off'             => array(array('privacy_tier' => 'survey', 'check_updates' => 0), true),
+			'Survey, the update check unstored'        => array(array('privacy_tier' => 'survey', 'check_updates' => null), true),
+			'Survey in another case, the check off'    => array(array('privacy_tier' => ' Survey ', 'check_updates' => 0), true),
+			'Survey, the update check on'              => array(array('privacy_tier' => 'survey', 'check_updates' => 1), false),
+			'Functional, the update check off'         => array(array('privacy_tier' => 'functional', 'check_updates' => 0), false),
+			'Dark, the update check off'               => array(array('privacy_tier' => 'dark', 'check_updates' => 0), false),
+			'nothing stored but the update check, off' => array(array('check_updates' => 0), false),
+		);
+	}
+
+	/**
+	 * @dataProvider whereTheSurveyIsSentOnlyWhenAsked
+	 * @param array $stored
+	 * @param bool $said
+	 */
+	public function testTheSurveyPanelSaysSoWhereASurveySiteSendsOnlyWithAnUpdateCheckSomebodyAsksFor(array $stored, $said)
+	{
+		$this->store($stored);
+		$phrases = self::phrases();
+
+		$path = self::pageXPath($this->open(self::SETTINGS, null, '0', array(), self::gateSeedAnswering(self::ANSWER)));
+		$paragraphs = $path->query("//p[contains(., ".var_export($phrases['LAN_PRIVACY_SURVEY_ONLY_WHEN_ASKED'], true).")]");
+
+		self::assertSame($said ? 1 : 0, $paragraphs->length);
+		self::assertSame(5, $path->query("//table[@id='privacy-survey']/tbody/tr")->length, 'the panel shows the facts whether or not it says this');
+
+		if($said)
+		{
+			self::assertSame($phrases['LAN_PRIVACY_SURVEY_ONLY_WHEN_ASKED'].' '.str_replace(array('[', ']'), '', $phrases['LAN_PRIVACY_SET_IN_PREFERENCES']), self::text($paragraphs->item(0)));
+			self::assertSame(e_ADMIN_ABS.'prefs.php#nav-core-prefs-advanced', $path->query('a', $paragraphs->item(0))->item(0)->getAttribute('href'));
+		}
+	}
+
+	/**
 	 * @return array[] what is stored, then whether the page offers to test the connection
 	 */
 	public function whereTestNowIsOffered()
@@ -664,7 +806,7 @@ class privacyAdminPageTest extends \Test\Unit
 		return array(
 			'nothing stored'                 => array(array(), true),
 			'Functional'                     => array(array('privacy_tier' => 'functional'), true),
-			'a tier the page does not offer' => array(array('privacy_tier' => 'survey'), true),
+			'Survey'                         => array(array('privacy_tier' => 'survey'), true),
 			'a tier nobody knows'            => array(array('privacy_tier' => 'p7rp'), true),
 			'the update check switched off'  => array(array('check_updates' => 0), true),
 			'Dark'                           => array(array('privacy_tier' => 'dark'), false),
@@ -805,7 +947,7 @@ class privacyAdminPageTest extends \Test\Unit
 			'from Dark, e107.org answering with an error' => array('dark', self::gateSeedAnswering(false, 0, 'HTTP 503 answer from: '.self::STABLE_RELEASES), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_HTTP', '503'),
 			'from Dark, e107.org answering with nothing'  => array('dark', self::gateSeedAnswering(false, 0, 'Empty answer from: '.self::STABLE_RELEASES), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_EMPTY', ''),
 			'from Dark, a failure nothing is known of'    => array('dark', self::gateSeedAnswering(false, 0, 'p7rp'), 'LAN_PRIVACY_CONNECTION_TEST_FAILED', 'LAN_PRIVACY_REASON_FAILED', ''),
-			'from a tier the page does not offer'         => array('survey', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS', ''),
+			'from Survey, e107.org out of reach'          => array('survey', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS', ''),
 		);
 	}
 
@@ -839,6 +981,157 @@ class privacyAdminPageTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] the tier stored before the save, null for none, then the seed of the child's gate, then the key of the sentence the save says of its test and the key of the reason that follows it, null for none
+	 */
+	public function savesOfSurveyInPlaceOfAnotherTier()
+	{
+		return array(
+			'over Functional, e107.org answering'   => array('functional', self::gateSeedAnswering(self::ANSWER), 'LAN_PRIVACY_CONNECTION_CONFIRMED', null),
+			'over nothing stored'                   => array(null, self::gateSeedAnswering(self::ANSWER), 'LAN_PRIVACY_CONNECTION_CONFIRMED', null),
+			'over Dark, e107.org out of reach'      => array('dark', self::gateFailing(), 'LAN_PRIVACY_CONNECTION_BLOCKED', 'LAN_PRIVACY_REASON_DNS'),
+		);
+	}
+
+	/**
+	 * @dataProvider savesOfSurveyInPlaceOfAnotherTier
+	 * @param string|null $before
+	 * @param string $gate
+	 * @param string $said
+	 * @param string|null $reason
+	 */
+	public function testSavingSurveyInPlaceOfAnotherTierStoresItAndMakesOneUpdateCheckThatCarriesTheFacts($before, $gate, $said, $reason)
+	{
+		$this->store(array('privacy_tier' => $before, 'update_channel' => 'stable', 'check_updates' => 0));
+		$phrases = self::phrases();
+
+		$page = $this->open(self::SETTINGS, array('privacy_tier' => 'survey'), '0', array(), $gate);
+		$asked = self::gateSeedRequests($page);
+
+		self::assertSame(array('privacy_tier' => 'survey'), array_intersect_key(self::stored(), array('privacy_tier' => '')));
+		self::assertSame(array(self::STABLE_RELEASES.'?'.http_build_query(self::factsOfTheStoredSite(), '', '&')), $asked);
+		self::assertSame(1, substr_count($page, $phrases[$said].(($reason === null) ? '' : ' '.$phrases[$reason])));
+		self::assertSame('survey', $this->untouchedSubmission($page, 'privacy_tier')['privacy_tier'], 'the page a save answers with has to show Survey chosen, so that saving it again keeps it');
+	}
+
+	/**
+	 * @return array the record of a run of failed update checks eight days long
+	 */
+	private static function aWeekOfFailures()
+	{
+		return self::gateRecord(time() - 60, 'dns', 0, time() - 8 * 86400);
+	}
+
+	/**
+	 * @param string $gate the seed of the child's gate
+	 * @param array|null $record what is on record of the update check, null for {@see privacyAdminPageTest::aWeekOfFailures()}
+	 * @return string PHP that also leaves the child the admin home's notice of a Survey outage and that record
+	 */
+	private static function withAnOutageNoticed($gate, $record = null)
+	{
+		return $gate
+			.self::gateSeedHolding(array('update-check' => ($record === null) ? self::aWeekOfFailures() : $record))
+			.'eHelper::addSystemNotification('.var_export(Notices::SURVEY_OUTAGE, true).', "p7rp-outage-noticed"); ';
+	}
+
+	/**
+	 * @return array[] the stored tier, then what is on record of the update check, then whether the page still shows the notice once opened
+	 */
+	public function sitesWhoseOutageWasNoticedBeforeThePageIsOpened()
+	{
+		return array(
+			'Survey, still failing'                  => array('survey', self::aWeekOfFailures(), true),
+			'Survey, the update check has succeeded' => array('survey', self::gateRecord(time() - 60), false),
+			'no longer Survey, still failing'        => array('functional', self::aWeekOfFailures(), false),
+		);
+	}
+
+	/**
+	 * @dataProvider sitesWhoseOutageWasNoticedBeforeThePageIsOpened
+	 * @param string $tier
+	 * @param array $record
+	 * @param bool $shown
+	 */
+	public function testOpeningThePageTakesBackAnOutageNoticeThatIsNoLongerTrue($tier, $record, $shown)
+	{
+		$this->store(array('privacy_tier' => $tier));
+
+		foreach(array(self::SETTINGS, self::CONTACTS) as $query)
+		{
+			$page = $this->open($query, null, '0', array(), self::withAnOutageNoticed(self::gateSeedAnswering(self::ANSWER), $record));
+
+			self::assertSame($shown, strpos($page, 'p7rp-outage-noticed') !== false, $query);
+			self::assertSame(array(), self::gateSeedRequests($page), 'opening the page asks e107.org nothing');
+		}
+	}
+
+	/**
+	 * @return array[] the tier the save posts, then the seed of the child's gate, then whether the page that answers still shows the notice
+	 */
+	public function savesOfASurveySiteWhoseOutageWasNoticed()
+	{
+		return array(
+			'Dark'                                 => array('dark', self::gateSeedAnswering(self::ANSWER), false),
+			'Functional, e107.org out of reach'    => array('functional', self::gateFailing(), false),
+			'Functional, e107.org answering'       => array('functional', self::gateSeedAnswering(self::ANSWER), false),
+			'Survey again, nothing changed'        => array('survey', self::gateSeedAnswering(self::ANSWER), true),
+		);
+	}
+
+	/**
+	 * @dataProvider savesOfASurveySiteWhoseOutageWasNoticed
+	 * @param string $saved
+	 * @param string $gate
+	 * @param bool $shown
+	 */
+	public function testASaveThatLeavesSurveyTakesTheOutageNoticeBack($saved, $gate, $shown)
+	{
+		$this->store(array('privacy_tier' => 'survey'));
+
+		$page = $this->open(self::SETTINGS, array('privacy_tier' => $saved), '0', array(), self::withAnOutageNoticed($gate));
+
+		self::assertSame($saved, self::stored()['privacy_tier']);
+		self::assertSame($shown, strpos($page, 'p7rp-outage-noticed') !== false);
+	}
+
+	/**
+	 * @return array[] the seed of the child's gate, then whether the page that answers Test Now still shows the notice
+	 */
+	public function pressesOfTestNowOnASurveySiteWhoseOutageWasNoticed()
+	{
+		return array(
+			'e107.org answering'    => array(self::gateSeedAnswering(self::ANSWER), false),
+			'e107.org out of reach' => array(self::gateFailing(), true),
+		);
+	}
+
+	/**
+	 * @dataProvider pressesOfTestNowOnASurveySiteWhoseOutageWasNoticed
+	 * @param string $gate
+	 * @param bool $shown
+	 */
+	public function testATestNowThatSucceedsTakesTheOutageNoticeBack($gate, $shown)
+	{
+		$this->store(array('privacy_tier' => 'survey'));
+
+		$page = $this->pressTestNow(self::withAnOutageNoticed($gate));
+
+		self::assertSame($shown, strpos($page, 'p7rp-outage-noticed') !== false);
+	}
+
+	public function testAnUntouchedSaveOfASurveySiteKeepsSurvey()
+	{
+		$this->store(array('privacy_tier' => 'survey'));
+
+		$form = $this->untouchedSubmission($this->open(self::SETTINGS), 'privacy_tier');
+		$page = $this->open(self::SETTINGS, array_diff_key($form, array('e-token' => '')), '0', array(), self::gateSeedAnswering(self::ANSWER));
+
+		self::assertSame('survey', $form['privacy_tier']);
+		self::assertSame('survey', self::stored()['privacy_tier']);
+		self::assertStringContainsString(self::englishPhrases('admin/lan_admin.php')['LAN_SETSAVED'], $page);
+		self::assertSame(array(), self::gateSeedRequests($page), 'a save that leaves the tier as it was tests nothing');
+	}
+
+	/**
 	 * @return array[] the tier stored before the save, null for none, then the tier the save posts
 	 */
 	public function savesThatTestNothing()
@@ -851,6 +1144,9 @@ class privacyAdminPageTest extends \Test\Unit
 			'Dark over nothing stored'             => array(null, 'dark'),
 			'Dark over Dark'                       => array('dark', 'dark'),
 			'Dark over Dark in another case'       => array(' DARK ', 'dark'),
+			'Dark over Survey'                     => array('survey', 'dark'),
+			'Survey over Survey'                   => array('survey', 'survey'),
+			'Survey over Survey in another case'   => array('Survey ', 'survey'),
 		);
 	}
 

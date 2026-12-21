@@ -2030,7 +2030,7 @@ class e107
 			$addresses[\e107\Outbound\Endpoints::THEME_FEED] = ADDONFEED;
 		}
 
-		return new \e107\Outbound\Gate(self::getConfig(), new \e107\Outbound\Endpoints($addresses), self::getFile(), new \e107\Outbound\Attempts(new \e107\Cache\Stamp(e_CACHE)));
+		return new \e107\Outbound\Gate(self::getConfig(), new \e107\Outbound\Endpoints($addresses), self::getFile(), new \e107\Outbound\Attempts(new \e107\Cache\Stamp(e_CACHE)), new \e107\Outbound\SurveyFacts(self::getConfig(), PHP_VERSION));
 	}
 
 	/**

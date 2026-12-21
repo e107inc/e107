@@ -12,7 +12,7 @@ class UnattendedInstallCest
 	const MYSQL_PREFIX   = \Helper\E107Base::E107_MYSQL_PREFIX;
 
 	/** What the unattended installer writes to the install log when it refuses a privacy tier. */
-	const PRIVACY_TIER_REFUSED = "\terror\tUnattended install refused: privacy_tier has to be one of functional,dark\n";
+	const PRIVACY_TIER_REFUSED = "\terror\tUnattended install refused: privacy_tier has to be one of functional,dark,survey\n";
 
 	public function _before(AcceptanceTester $I)
 	{
@@ -50,7 +50,7 @@ class UnattendedInstallCest
 		$I->haveE107ArrayConfig();
 		$refusals = $this->privacyTierRefusalsLogged();
 
-		foreach(array('everything', 'survey', 'Dark', '') as $tier)
+		foreach(array('everything', 'Survey ', 'SURVEY', 'surveys', 'Dark', '') as $tier)
 		{
 			$I->visitUnattendedInstall(array('privacy_tier' => $tier));
 
@@ -116,6 +116,13 @@ class UnattendedInstallCest
 		$I->wantTo("Install e107 unattended in the Dark privacy tier");
 
 		$this->installAndSeePrivacyTier($I, array('privacy_tier' => 'dark'), 'dark');
+	}
+
+	public function unattendedInstallStoresSurveyWhenItIsGiven(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 unattended in the Survey privacy tier");
+
+		$this->installAndSeePrivacyTier($I, array('privacy_tier' => 'survey'), 'survey');
 	}
 
 	/**

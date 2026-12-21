@@ -53,6 +53,34 @@ class TierTest extends \Test\Unit
 		self::assertSame($permitsContact, $tier->permitsContact());
 	}
 
+	/**
+	 * @return array[] what is stored, then whether the update check also sends the survey's facts
+	 */
+	public function tiersThatSendTheSurvey()
+	{
+		return array(
+			'survey'             => array('survey', true),
+			'survey, hand-typed' => array(" Survey\n", true),
+			'functional'         => array('functional', false),
+			'dark'               => array('dark', false),
+			'absent'             => array(null, false),
+			'a longer word'      => array('surveys', false),
+			'a flag'             => array(true, false),
+		);
+	}
+
+	/**
+	 * @dataProvider tiersThatSendTheSurvey
+	 * @param mixed $stored
+	 * @param bool $sendsSurvey
+	 */
+	public function testOnlySurveySendsTheSurvey($stored, $sendsSurvey)
+	{
+		$tier = new Tier($stored);
+
+		self::assertSame($sendsSurvey, $tier->sendsSurvey());
+	}
+
 	public function testTheNamesAndThePrefAreWhatASiteStores()
 	{
 		self::assertSame('dark', Tier::DARK);
@@ -61,9 +89,9 @@ class TierTest extends \Test\Unit
 		self::assertSame('privacy_tier', Tier::PREF);
 	}
 
-	public function testTheTiersOfferedAreFunctionalThenDarkEachUnderTheNameItIsStoredAs()
+	public function testTheTiersOfferedAreFunctionalThenDarkThenSurveyEachUnderTheNameItIsStoredAs()
 	{
-		self::assertSame('functional,dark', Tier::OFFERED);
+		self::assertSame('functional,dark,survey', Tier::OFFERED);
 
 		foreach(explode(',', Tier::OFFERED) as $name)
 		{
