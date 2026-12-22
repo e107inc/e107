@@ -227,6 +227,30 @@
 		};
 	}
 
+	function dropParagraphsTheParseMakesInAQuote(editor) {
+		var textHoldsNoEmptyOne = false;
+
+		editor.on('BeforeSetContent', function (e) {
+			textHoldsNoEmptyOne = e.format !== 'raw' && !/<p\b[^<>]*(?:\/>|>[ \t\r\n\f]*<(?:\/p|br)\b)/i.test(e.content);
+		});
+
+		editor.on('SetContent', function () {
+			textHoldsNoEmptyOne = false;
+		});
+
+		editor.on('PreInit', function () {
+			editor.parser.addNodeFilter('p', function (paragraphs) {
+				paragraphs.forEach(function (paragraph) {
+					var only = paragraph.firstChild;
+					var bare = paragraph.attributes.length === 0 && only === paragraph.lastChild && (!only || only.name === 'br');
+
+					if (textHoldsNoEmptyOne && bare && paragraph.parent && paragraph.parent.name === 'blockquote') {
+						paragraph.remove();
+					}
+				});
+			});
+		});
+	}
 
 	return {
 		
@@ -457,6 +481,11 @@
 
 			});
 			
+
+			if (!tinymce.html.SaxParser)
+			{
+				dropParagraphsTheParseMakesInAQuote(ed);
+			}
 
 			if (registry)
 			{

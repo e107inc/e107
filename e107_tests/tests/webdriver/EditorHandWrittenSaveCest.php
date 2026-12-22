@@ -42,7 +42,7 @@ class EditorHandWrittenSaveCest
 	/** @var string[] what an untouched reply quoting the corpus's font body was stored as before the edit form kept an untouched post, by engine */
 	private static $quoteReplyAsBefore = array(
 		'tinymce4' => "[html]<blockquote>\n<p>A paragraph with red text in it.</p>\n<small><cite title=&quot;admin&quot;>admin</cite></small></blockquote>[/html]",
-		'hugerte'  => "[html]<blockquote>\n<p></p>\n<p>A paragraph with red text in it.</p>\n<p></p>\n<small><cite title=&quot;admin&quot;>admin</cite></small></blockquote>[/html]",
+		'hugerte'  => "[html]<blockquote>\n<p>A paragraph with red text in it.</p>\n<small><cite title=&quot;admin&quot;>admin</cite></small></blockquote>[/html]",
 	);
 
 	/** @var string|null the administrator's signature before a case changed it */

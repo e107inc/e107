@@ -27,17 +27,19 @@ HUGERTE
 		'serialisation_only' => false,
 		'reason' => 'After a typed character whose next character but one is a blank, HugeRTE\'s input handler turns the blank that ends the text node typed into, before the strong element, into a no-break space (U+00A0, between "with" and "<strong>" here): lines 26584 to 26590 of hugerte.js call normalizeNbsps (lines 11987 to 12001), which leans one character right of the caret (lines 11918 to 11934) and then rewrites the node\'s last character (lines 11974 to 11985).',
 	),
-	'quoted_reply' => array(
+	'quoted_reply_of_a_post_with_an_empty_paragraph' => array(
 		'hugerte' => <<<'HUGERTE'
 [html]<blockquote>
 <p></p>
-<p>A paragraph with <font color="#ff0000" size="4">red text</font> in it.</p>
+<p>One.</p>
+<p></p>
+<p>Two.</p>
 <p></p>
 <small><cite title="admin">admin</cite></small></blockquote>[/html]
 HUGERTE
 		,
 		'serialisation_only' => false,
-		'reason' => 'HugeRTE parses with the browser\'s HTML parser (lines 18457 and 18464 of hugerte.js), which closes a paragraph opened inside a paragraph and makes a stray </p> a paragraph of its own, so two empty paragraphs stand where TinyMCE 4\'s own parser repaired the nesting silently; the nesting comes from the quote bbcode, which wraps the quoted post, itself a paragraph, in a paragraph (line 7 of e107_core/bbcodes/quote.bb). The empty paragraphs have no height of their own; on a forum page the quote is 10 pixels taller under the bundled bootstrap3 theme, whose paragraphs have a margin below only, and as tall as before under bootstrap5.',
+		'reason' => 'The quote bbcode wraps the quoted post in a paragraph (line 7 of e107_core/bbcodes/quote.bb), and HugeRTE, which parses with the browser\'s HTML parser (lines 18457 and 18464 of hugerte.js), makes an empty paragraph of each end of it, where TinyMCE 4\'s own parser repaired the nesting silently. The e107 plugin drops those two only while the text holds no empty paragraph of its own, because the parse pads them with the same <br> as an author\'s (lines 29872 to 29881 of hugerte.js); a blank line made with Enter is stored as one, so with it every empty paragraph stays.',
 	),
 	'inserted_a_bbcode_that_renders_as_a_block' => array(
 		'hugerte' => <<<'HUGERTE'
