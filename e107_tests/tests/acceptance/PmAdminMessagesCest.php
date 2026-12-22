@@ -75,7 +75,7 @@ class PmAdminMessagesCest
 	{
 		$I->loginAsAdmin();
 		$I->amOnPage(self::ADMIN.'?mode=outbox&action=create&to=1&subject='.base64_encode('Use &lt;b&gt;, 5 &lt; 6'));
-		$I->seeInField('input[name=pm_subject]', 'Re: Use &lt;b>, 5 < 6');
+		$I->seeInField('input[name=pm_subject]', 'Re: Use &lt;b>, 5 &lt; 6');
 	}
 
 	public function theInboxIsThatOfTheAdministratorAlone(AcceptanceTester $I)

@@ -85,7 +85,7 @@ class pm_shortcodesTest extends \Codeception\Test\Unit
 	{
 		$boxes = $this->quotedReplyBoxes('Bea &lt;b&gt;', 'Use &lt;b&gt;, 5 &lt; 6');
 
-		self::assertStringContainsString("=Bea &amp;lt;b&gt;]\nUse &amp;lt;b&gt;, 5 &lt; 6[/quote", $boxes[e_UC_PUBLIC], 'to somebody whose reply is saved as HTML');
+		self::assertStringContainsString("=Bea &amp;lt;b&gt;]\nUse &amp;lt;b&gt;, 5 &amp;lt; 6[/quote", $boxes[e_UC_PUBLIC], 'to somebody whose reply is saved as HTML');
 		self::assertStringContainsString("=Bea &lt;b&gt;]\nUse &lt;b&gt;, 5 &lt; 6[/quote", $boxes[e_UC_NOBODY], 'to anybody else');
 	}
 

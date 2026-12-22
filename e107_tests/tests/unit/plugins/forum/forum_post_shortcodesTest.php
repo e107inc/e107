@@ -51,7 +51,7 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 
 	public function testAPostThatNamesATagStaysATextWhenAnHtmlPosterQuotesOrEditsIt()
 	{
-		foreach(array(array(e_UC_PUBLIC, 'Use &amp;lt;b&gt;, 5 &lt; 6'), array(e_UC_NOBODY, 'Use &lt;b&gt;, 5 &lt; 6')) as $case)
+		foreach(array(array(e_UC_PUBLIC, '&amp;lt;', '[code]&amp;lt;b&gt;[/code]'), array(e_UC_NOBODY, '&lt;', '[code]&lt;b&gt;[/code]')) as $case)
 		{
 			$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));
 			$editor = e107::wysiwyg(null, true);
@@ -60,11 +60,12 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 			{
 				$boxes = $this->withPostClasses($case[0], e_UC_NOBODY, function ()
 				{
-					return array($this->quoteBox('Use &lt;b&gt;, 5 &lt; 6'), $this->postBox('edit', 'Use &lt;b&gt;, 5 &lt; 6'));
+					return array($this->quoteBox('Use &lt;b&gt;, 5 &lt; 6'), $this->quoteBox('[code]&lt;b&gt;[/code]'), $this->postBox('edit', 'Use &lt;b&gt;, 5 &lt; 6 [code]&lt;b&gt;[/code]'));
 				});
 
-				self::assertStringContainsString("[quote=admin]\n".$case[1]."\n[/quote]", $boxes[0]);
-				self::assertStringContainsString('>'.$case[1].'</textarea>', $boxes[1]);
+				self::assertStringContainsString("[quote=admin]\nUse ".$case[1].'b&gt;, 5 '.$case[1]." 6\n[/quote]", $boxes[0]);
+				self::assertStringContainsString("[quote=admin]\n".$case[2]."\n[/quote]", $boxes[1], 'a quoted sample');
+				self::assertStringContainsString('>Use '.$case[1].'b&gt;, 5 &lt; 6 [code]&lt;b&gt;[/code]</textarea>', $boxes[2]);
 			}
 			finally
 			{

@@ -157,6 +157,9 @@ class e_form
 	/** @var bool whether {@see e_form::createFieldValue()} is reading a field whose save stores what is posted */
 	private $savedAsPosted = false;
 
+	/** @var bool whether {@see e_form::createFieldValue()} is reading a field that is declared 'savedWhole' */
+	private $savedWhole = false;
+
 	public      $_snippets = false; // use snippets or not. - experimental, and may be removed -  use at own risk.
 	private     $_fontawesome = false;
 	private     $_bootstrap;
@@ -8417,13 +8420,14 @@ var_dump($select_options);*/
 	/**
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
-	 * @param array         $att  the field's declaration; a true 'savedAsPosted' says that the save stores what is posted, as it does without a 'validate' rule for the data type json, and for code where the current user may post HTML
+	 * @param array         $att  the field's declaration; a true 'savedAsPosted' says that the save stores what is posted, as it does without a 'validate' rule for the data type json, and for code where the current user may post HTML; 'savedWhole' as {@see e_form::plainTextValue()} takes it
 	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice, or a safestr one that isn't saved as posted, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
 	 */
 	protected function createFieldValue($model, $path, $att)
 	{
-		$outer = $this->savedAsPosted;
+		$outer = array($this->savedAsPosted, $this->savedWhole);
 		$data = empty($att['validate']) ? varset($att['data']) : null;
+		$this->savedWhole = !empty($att['savedWhole']);
 		$this->savedAsPosted = !empty($att['savedAsPosted']) || $data === 'json' || ($data === 'code' && check_class(e107::getPref('post_html')));
 
 		try
@@ -8432,7 +8436,7 @@ var_dump($select_options);*/
 		}
 		finally
 		{
-			$this->savedAsPosted = $outer;
+			list($this->savedAsPosted, $this->savedWhole) = $outer;
 		}
 	}
 
@@ -8511,7 +8515,7 @@ var_dump($select_options);*/
 
 	/**
 	 * @param mixed $stored
-	 * @return mixed a text encoded once more, so that a box nobody sees posts it as it is stored; one with a [code] block, where the save goes through {@see e_parse::toDB()}, which encodes the block again, as {@see e_form::plainTextValue()} gives it; any other value unchanged
+	 * @return mixed a text encoded once more, so that a box nobody sees posts it as it is stored; one with a [code] block in a field that is declared 'savedWhole', whose save encodes the block again, as {@see e_form::plainTextValue()} gives it; any other value unchanged
 	 */
 	private function keptText($stored)
 	{
@@ -8520,7 +8524,7 @@ var_dump($select_options);*/
 			return $stored;
 		}
 
-		return ($this->savedAsPosted || stripos($stored, '[code') === false) ? str_replace('&', '&amp;', $stored) : $this->plainTextValue($stored, true);
+		return (!$this->savedWhole || $this->savedAsPosted || stripos($stored, '[code') === false) ? str_replace('&', '&amp;', $stored) : $this->plainTextValue($stored, true, null, true);
 	}
 
 	/**
@@ -8559,7 +8563,7 @@ var_dump($select_options);*/
 		$holdsObject = strpos($packed, 'a:') === 0 && $this->serializedArrayValue($packed) === null;
 		$array = $holdsObject ? null : e107::unserialize($packed);
 
-		return (is_array($array) && $array) ? unserialize($this->serializedArrayValue(serialize($array))) : $this->textValue($stored, true, null, true);
+		return (is_array($array) && $array) ? unserialize($this->serializedArrayValue(serialize($array))) : $this->textValue($stored, true, null, false);
 	}
 
 	/**
@@ -8597,7 +8601,7 @@ var_dump($select_options);*/
 				}
 
 				$nested = $this->serializedArrayValue($text);
-				$text = ($nested === null) ? $this->textValue($text, true, null, true) : $nested;
+				$text = ($nested === null) ? $this->textValue($text, true, null, false) : $nested;
 				$token[0] = 's:'.strlen($text).':"'.$text.'";';
 			}
 
@@ -8626,14 +8630,14 @@ var_dump($select_options);*/
 
 		if (is_string($value))
 		{
-			return $this->plainTextValue($stored, true);
+			return $this->plainTextValue($stored, true, null, $this->savedWhole);
 		}
 
 		if ($eachText && is_array($value))
 		{
 			foreach ($value as $key => $text)
 			{
-				$value[$key] = is_array($stored) ? $this->plainTextValue($stored[$key], true) : $this->plainTextValue($text);
+				$value[$key] = is_array($stored) ? $this->plainTextValue($stored[$key], true, null, $this->savedWhole) : $this->plainTextValue($text, false, null, $this->savedWhole);
 			}
 		}
 
@@ -8705,26 +8709,27 @@ var_dump($select_options);*/
 	/**
 	 * A stored text for a box without the rich-text editor, so that saving the box as it stands keeps the text a text.
 	 *
-	 * @param mixed    $stored the text as saved
-	 * @param bool     $toForm whether the box gets the text through {@see e_parse::toForm()}, which is then done here
-	 * @param int|null $author the id of the user whose rights the text is saved with, 0 for a guest; null for the current user
-	 * @return mixed the text for the box, still encoded as it was; where the author or the current user may post HTML, a character reference that could begin a tag encoded once more, except where a [code] block keeps it
+	 * @param mixed    $stored     the text as saved
+	 * @param bool     $toForm     whether the box gets the text through {@see e_parse::toForm()}, which is then done here
+	 * @param int|null $author     the id of the user whose rights the text is saved with, 0 for a guest; null for the current user
+	 * @param bool     $savedWhole true only where nothing changes the text between here and the box, and the save gives everything the box posts, and nothing else, to one {@see e_parse::toDB()}: a "<" that a [code] block or the character after it keeps from beginning a tag then shows as it was written; false where the save splits, joins, trims or rewrites it, or where that isn't known
+	 * @return mixed the text for the box, still encoded as it was; where the author or the current user may post HTML, each character reference to "<" encoded once more
 	 */
-	public function plainTextValue($stored, $toForm = false, $author = null)
+	public function plainTextValue($stored, $toForm = false, $author = null, $savedWhole = false)
 	{
-		return $this->textValue($stored, $toForm, $author, false);
+		return $this->textValue($stored, $toForm, $author, $savedWhole);
 	}
 
 	/**
 	 * @param mixed    $stored
 	 * @param bool     $toForm
 	 * @param int|null $author
-	 * @param bool     $inParts whether the texts in it are saved one by one, so that a code block may begin in one and end in another
+	 * @param bool     $savedWhole
 	 * @return mixed as {@see e_form::plainTextValue()}; for a field saved as posted, whoever saves it, a code block included
 	 */
-	private function textValue($stored, $toForm, $author, $inParts)
+	private function textValue($stored, $toForm, $author, $savedWhole)
 	{
-		$inParts = $inParts || $this->savedAsPosted;
+		$savedWhole = $savedWhole && !$this->savedAsPosted;
 
 		if (!is_string($stored) || !($this->savedAsPosted || check_class(e107::getPref('post_html')) || ($author !== null && e107::getSystemUser((int) $author, false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false))))
 		{
@@ -8733,27 +8738,27 @@ var_dump($select_options);*/
 
 		if (!$toForm)
 		{
-			return $this->withTagStartsAsWritten($stored, $author, $inParts);
+			return $this->withTagStartsAsWritten($stored, $author, $savedWhole);
 		}
 
 		$mark = $this->markMissingFrom($stored.$this->tp->toForm($stored));
 		$text = str_replace($mark, '<', $this->tp->toForm(str_replace('<', $mark, $stored)));
 
-		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text, $author, $inParts));
+		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text, $author, $savedWhole));
 	}
 
 	/**
 	 * @param string   $text
 	 * @param int|null $author as {@see e_form::plainTextValue()} takes it
-	 * @param bool     $inParts as {@see e_form::textValue()} takes it; true makes no exception
-	 * @return string $text, each character reference in it that could begin a tag encoded once more, except in a [code] block that {@see e_parse::toDB()} would keep it in
+	 * @param bool     $savedWhole as {@see e_form::plainTextValue()} takes it
+	 * @return string $text, each character reference to "<" in it encoded once more, except, in a text saved whole, where what follows keeps it from beginning a tag or a [code] block does that {@see e_parse::toDB()} would keep it in
 	 */
-	private function withTagStartsAsWritten($text, $author, $inParts)
+	private function withTagStartsAsWritten($text, $author, $savedWhole)
 	{
-		$tagStart = '~&((?:lt|LT|#0*+60(?!\d)|#[xX]0*+3[cC](?![\da-fA-F]));?+)(?![ \t\d=]|\z)~';
+		$tagStart = '~&((?:lt|LT|#0*+60(?!\d)|#[xX]0*+3[cC](?![\da-fA-F]));?+)'.($savedWhole ? '(?![ \t\d=]|\z)' : '').'~';
 		$asWritten = preg_replace($tagStart, '&amp;$1', $text);
 
-		if ($inParts || $asWritten === $text || stripos($text, '[/code]') === false)
+		if (!$savedWhole || $asWritten === $text || stripos($text, '[/code]') === false)
 		{
 			return $asWritten;
 		}

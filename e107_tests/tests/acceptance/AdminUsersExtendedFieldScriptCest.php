@@ -52,15 +52,15 @@ class AdminUsersExtendedFieldScriptCest
 	 * @example { "type": 1 }
 	 * @example { "type": 5 }
 	 * @example { "type": 14 }
-	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6" }
-	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6" }
+	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 &lt; 6" }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "saved": "Use &lt;b>bold&lt;/b>, 5 &lt; 6" }
 	 * @example { "type": 12, "choices": "array ('type' => 'text', 'readonly' => true)" }
 	 * @example { "type": 12, "choices": "array ('type' => 'hidden', 'data' => 'json')", "stored": "a:1:{s:1:\"t\";s:35:\"Use &lt;b&gt;, &quot;5&quot; &lt; 6\";}", "saved": "{\n    \"t\": \"Use &lt;b&gt;, &quot;5&quot; &lt; 6\"\n}" }
-	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'array', 'multilan' => true)", "stored": "{\"English\": \"Use &lt;b&gt;, &quot;5&quot; &lt; 6\"}", "saved": "array (\n  'English' => 'Use &lt;b>, \"5\" < 6',\n)" }
-	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "stored": "[code]&lt;b&gt;, 5 &lt; 6[/code]", "saved": "[code]&lt;b>, 5 < 6[/code]" }
+	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'array', 'multilan' => true)", "stored": "{\"English\": \"Use &lt;b&gt;, &quot;5&quot; &lt; 6\"}", "saved": "array (\n  'English' => 'Use &lt;b>, \"5\" &lt; 6',\n)" }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "stored": "[code]&lt;b&gt;, 5 &lt; 6[/code]", "saved": "[code]&lt;b>, 5 &lt; 6[/code]" }
 	 * @example { "type": 12, "choices": "array ('type' => 'text', 'readonly' => 1)", "stored": "[code]&lt;b&gt;, 5 &lt; 6[/code]" }
-	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6", "perms": "4." }
-	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'safestr')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 &lt; 6", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'safestr')", "saved": "Use &lt;b>bold&lt;/b>, 5 &lt; 6", "perms": "4." }
 	 * @example { "type": 12, "choices": "array ('type' => 'textarea', 'readonly' => 2)", "perms": "4." }
 	 */
 	public function aTextStaysATextWhenTheUserEditorSavesItAsItStands(AcceptanceTester $I, \Codeception\Example $example)

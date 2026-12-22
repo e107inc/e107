@@ -116,6 +116,24 @@ class ForumEditStorageCest
 		$I->assertSame($stored, $I->grabFromDatabase('e107_forum_post', 'post_entry', array('post_id' => $post)));
 	}
 
+	public function anAdministratorsSavesKeepASampleAsTyped(AcceptanceTester $I)
+	{
+		$stored = 'Say [code]&lt;b id=feb6&gt;x&lt;/b&gt;, 5 &lt; 6[/code] end';
+		$typed = 'Say [code]<b id=feb6>x</b>, 5 < 6[/code] end';
+		$I->haveSitePrefUntilAfter('wysiwyg', '0');
+		$own = $I->haveForumPost($stored, $this->ids['threadA'], $this->ids['forumA'], 1);
+		$members = $I->haveForumPost($stored, $this->ids['threadA'], $this->ids['forumA'], $I->haveForumMember('tfeditor'));
+		$I->loginAsAdmin();
+
+		foreach(array($own, $members) as $post)
+		{
+			$I->assertSame($typed, $this->saveUnchanged($I, $post));
+			$I->assertSame($stored, $I->grabFromDatabase('e107_forum_post', 'post_entry', array('post_id' => $post)));
+			$this->edit($I, $post, $typed.' and more');
+			$I->assertSame($stored.' and more', $I->grabFromDatabase('e107_forum_post', 'post_entry', array('post_id' => $post)));
+		}
+	}
+
 	/**
 	 * Open the edit form for $post and submit what its box holds, as a browser would.
 	 *
