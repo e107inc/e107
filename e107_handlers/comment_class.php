@@ -406,7 +406,7 @@ class comment
 	/**
 	 * Call once the comments are drawn and before the page goes into the content cache.
 	 *
-	 * @return bool false when this instance showed the visitor a comment kept from others in their classes, true otherwise
+	 * @return bool false when this instance showed the visitor a comment, or an author's location, kept from others in their classes, true otherwise
 	 */
 	public function canCachePage()
 	{
@@ -505,6 +505,12 @@ class comment
 		$comment_shortcodes = e107::getScBatch('comment');
 		$comment_shortcodes->setVars($row);
 		$comment_shortcodes->wrapper('comment/item');
+
+		$fields = e107::getUserExt();
+		if(!empty($row['user_location']) && $fields->isKeptPrivate('user_location', $row) && $fields->isVisibleToViewer('user_location', $row))
+		{
+			$this->withheldShown = true;
+		}
 
 
 		$COMMENT_TEMPLATE 					= $this->template; 

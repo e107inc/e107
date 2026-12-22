@@ -12,7 +12,7 @@
  */
 class commentPageCacheTest extends \Codeception\Test\Unit
 {
-	use \Test\BootedCli;
+	use \Test\ExtendedFieldViewers;
 	use \Test\CorePrefs;
 
 	const AUTHOR = 'cmtcacheauthor';
@@ -61,6 +61,7 @@ class commentPageCacheTest extends \Codeception\Test\Unit
 		$db->delete('comments', "comment_type = '0' AND comment_item_id = ".(int) $this->news);
 		$db->delete('news', 'news_id = '.(int) $this->news);
 		$db->delete('user', 'user_id IN ('.implode(', ', array_map('intval', $this->members)).')');
+		$this->dropExtendedFields($this->members[self::AUTHOR]);
 		e107::getCache()->clear();
 		call_user_func($this->restorePrefs);
 	}
@@ -112,6 +113,22 @@ class commentPageCacheTest extends \Codeception\Test\Unit
 		self::assertStringContainsString('cmtcache awaiting approval', $authorPage, 'the author was not given their waiting comment to edit');
 		self::assertStringNotContainsString('cmtcache awaiting approval', $readerPage,
 			"a member was served another member's form for editing a comment awaiting approval");
+	}
+
+	public function testAnAuthorsHiddenLocationOnALockedItemIsNotServedToTheMembersSharingTheirClasses()
+	{
+		$this->haveExtendedField('location', 'text', e_UC_MEMBER, self::$mayHide);
+		$this->haveExtendedValue($this->members[self::AUTHOR], 'location', 'cmtcache hidden town', '^user_location^');
+		$this->seed('cmtcache by the author', $this->members[self::AUTHOR], self::AUTHOR, 2000, 0);
+		$this->lock();
+
+		$authorPage = $this->pageAs($this->member(self::AUTHOR));
+		$readerPage = $this->pageAs($this->member(self::READER));
+
+		self::assertStringContainsString('cmtcache hidden town', $authorPage, 'the author was not shown their own location');
+		self::assertStringContainsString('cmtcache by the author', $readerPage, 'the reader was not shown the item\'s comments');
+		self::assertStringNotContainsString('cmtcache hidden town', $readerPage,
+			"a member was served the author's own page, with the location the author hides");
 	}
 
 	public function testAPageWithNothingWithheldIsStillCached()
@@ -199,6 +216,8 @@ class commentPageCacheTest extends \Codeception\Test\Unit
 	 */
 	private function pageAs(array $constants)
 	{
-		return $this->renderInBootedCli('comment.php', '', self::buffered(), $constants);
+		$signIn = "e107::getUser()->setData(array('user_admin' => ".(int) $constants['ADMIN'].') + e107::user('.$constants['USERID'].')); ';
+
+		return $this->renderInBootedCli('comment.php', $signIn, self::buffered(), $constants);
 	}
 }
