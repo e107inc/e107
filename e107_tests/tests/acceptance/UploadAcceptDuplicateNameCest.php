@@ -8,7 +8,7 @@ class UploadAcceptDuplicateNameCest
 	public function theErrorNamesTheDownloadAsText(AcceptanceTester $I)
 	{
 		$I->havePluginInstalled('download');
-		$name = 'Dl '.uniqid().' <i title="a data-dl=1 b">x</i>';
+		$name = 'Dl '.uniqid().' <i title="mark">x</i>';
 		$category = $I->haveInDatabase('e107_download_category', \Test\Rows::downloadCategory(array('download_category_name' => 'Uploads', 'download_category_sef' => 'uploads-'.uniqid())));
 		$I->haveInDatabase('e107_download', \Test\Rows::download(array('download_name' => str_replace('"', '&quot;', $name), 'download_sef' => 'upload-'.uniqid(), 'download_category' => $category)));
 		$file = uniqid('upload').'.txt';
@@ -21,6 +21,6 @@ class UploadAcceptDuplicateNameCest
 
 		$I->see('Duplicate entry', '.s-message-item');
 		$I->see('<i title=', '.s-message-item');
-		$I->dontSeeElement('.s-message-item [data-dl]');
+		$I->dontSeeElement('.s-message-item i[title]');
 	}
 }
