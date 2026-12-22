@@ -711,7 +711,9 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_view_authoremail()
 	{
-		return !empty($this->var['download_author_email']) ? e107::getParser()->toHTML($this->var['download_author_email'], true, 'LINKTEXT') : "";
+		$tp = e107::getParser();
+
+		return !empty($this->var['download_author_email']) ? $tp->toHTML($tp->attributeValue($this->var['download_author_email']), true, 'LINKTEXT,scparse_off,defs_off') : "";
 	}
 
 	function sc_download_view_authorwebsite()
