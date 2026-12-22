@@ -133,6 +133,96 @@ HUGERTE
 		'serialisation_only' => false,
 		'reason' => 'HugeRTE drops an inserted bbcode\'s element that stands outside any paragraph and whose rendering is a block, and keeps the rendering once: it takes the div out of the element, which may not hold one, and removes the element left empty (lines 12731 to 12795 of hugerte.js). TinyMCE 4 keeps the element and saves one more copy of the rendering beside it on every edited save. No e107 menu stores this shape, since Insert > e107 BBcode puts the element in a paragraph; it takes hand-written source. A form whose save keeps an untouched text keeps such an element until the text is edited; a form that draws an editor area of its own loses it on any save, with nothing touched. Letting the element hold blocks (custom_elements with the children "@flow") makes the menu\'s own insert save a second copy of the rendering at once.',
 	),
+	'inserted_a_no_break_space' => array(
+		'hugerte' => "[html]<p>Word here<span class=\"mce-nbsp-wrap\">\xC2\xA0</span></p>[/html]",
+		'serialisation_only' => false,
+		'reason' => 'Insert > Nonbreaking space under HugeRTE puts the space into a span with the class mce-nbsp-wrap and contenteditable="false" while the visualchars plugin is loaded, as every bundled template loads it, whatever nonbreaking_wrap says (lines 57 to 63 of plugins/nonbreaking/plugin.js); e107 keeps the span and its class and drops contenteditable as it takes the text from the editor. Under TinyMCE 4 the same menu item leaves nothing in what it would save.',
+	),
+	'aligned_preformatted_text' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p style="text-align: center;">Word here</p>
+<pre style="text-align: center;">Code here</pre>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE\'s alignments take a pre element (lines 21369 to 21376 of hugerte.js); TinyMCE 4\'s do not (line 19368 of tinymce.js), so its button does nothing there.',
+	),
+	'pressed_the_colour_button_before_choosing_a_colour' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p><span style="color: #000000;">Word</span> here</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE\'s text colour button starts with black and applies it (color_default_foreground, lines 13124 and 13220 of themes/silver/theme.js); TinyMCE 4\'s removes the colour until one has been chosen (lines 236 to 239 of plugins/textcolor/plugin.js).',
+	),
+	'typed_at_the_end_of_a_link' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>See <a href="/news.php">this</a>x</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'End behind a link that closes a paragraph leaves HugeRTE\'s caret after the link and TinyMCE 4\'s inside it, so what is typed next lands beside the link and not in it. Both engines have the same boundary for links (inline_boundaries_selector); no option moves the caret.',
+	),
+	'linked_a_www_address' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p><a href="https://www.example.test">Word</a> here</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'Both link dialogs offer to complete an address that begins with www. HugeRTE offers https:// (link_default_protocol, lines 257 to 260 of plugins/link/plugin.js), TinyMCE 4 http:// (lines 508 to 510 of plugins/link/plugin.js). The option is left at HugeRTE\'s own value.',
+	),
+	'inserted_a_video_address' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>Word here<iframe width="560" height="314" src="https://www.youtube.com/embed/dQw4w9WgXcQ" allowfullscreen="allowfullscreen"></iframe></p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE\'s media dialog puts https:// before the address it embeds (lines 416 and 492 to 503 of plugins/media/plugin.js), where TinyMCE 4 left the scheme to the page (line 452 of plugins/media/plugin.js). The same video shows.',
+	),
+	'changed_the_border_of_a_table' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<table class="table table-striped table-bordered" style="border-collapse: collapse; border-width: 2px;" border="1">
+<tbody>
+<tr>
+<td style="border-width: 2px;">One</td>
+<td style="border-width: 2px;">Two</td>
+</tr>
+</tbody>
+</table>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'After any change in the Table properties dialog HugeRTE writes the template\'s default attributes for a table over the table\'s own (lines 2632 to 2639 of plugins/table/plugin.js), so the class the author gave it is replaced by the default class, and a border width goes on the table and on every cell as a style (lines 2594 to 2624), where TinyMCE 4 wrote a border attribute and kept the class. Submitted with nothing changed, the dialog changes nothing.',
+	),
+	'pasted_text_with_tabs' => array(
+		'hugerte' => "[html]<p>Word here</p>\n<p>a \xC2\xA0 \xC2\xA0b</p>\n<p>c</p>[/html]",
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE puts four spaces for a tab in pasted plain text and keeps them apart with no-break spaces (paste_tab_spaces, lines 7397 to 7400, and lines 27367 to 27369 of hugerte.js), where TinyMCE 4 passed the tab on (lines 1622 to 1625 of plugins/paste/plugin.js), which a page shows as one blank.',
+	),
+	'pasted_word_markup' => array(
+		'hugerte' => "[html]<p>Word here</p>\n<p class=\"MsoNormal\"><span lang=\"EN-GB\">Word text<p></p></span></p>\n<p class=\"MsoListParagraph\"><span>·\xC2\xA0\xC2\xA0 </span>Item</p>[/html]",
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE has no filter for what Word puts on the clipboard, which TinyMCE 4\'s paste plugin had (lines 348 and 700 to 703 of plugins/paste/plugin.js), so Word\'s classes stay, a list item stays a paragraph that starts with its bullet, and e107 makes empty paragraphs of the empty o:p elements as it takes the text from the editor. No text is lost. The case pastes such markup copied from a page, not from Word itself.',
+	),
+	'pasted_a_link_and_a_paragraph_inside_a_link' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>See <a href="#one">s</a></p>
+<p>a copied link</p>
+<p>Second</p>
+<p><a href="#one">tored</a> now</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'With the caret inside a link, HugeRTE parses what is pasted as if it stood in that link (lines 13206 to 13212 of hugerte.js), where a link inside a link is not valid (line 12843), so a link in a pasted paragraph loses its address and keeps its text. TinyMCE 4 splits the link around the pasted paragraphs and keeps both. Pasted as part of a line, or with the caret after the link, the link is kept by both.',
+	),
+	'pasted_a_link_at_the_end_of_a_link' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>See <a href="#one">stored</a><span>a </span><a href="https://example.test/">copied</a><span> link</span></p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'End behind a link that closes a paragraph leaves HugeRTE\'s caret after the link and TinyMCE 4\'s inside it, so HugeRTE pastes beside the link, where TinyMCE 4 pastes into it and makes the pasted words part of it.',
+	),
 	'pasted_an_address_over_a_word_as_text' => array(
 		'hugerte' => <<<'HUGERTE'
 [html]<p>https://example.test/ here</p>[/html]

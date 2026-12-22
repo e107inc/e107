@@ -22,7 +22,21 @@ class EditorEngineActionsCest
 	/** For executeJS with HTML: shows it over the page and selects it. */
 	const SHOW_SELECTED = 'var shown = document.createElement("div"); shown.style.cssText = "position: fixed; top: 0; left: 0; z-index: 99999; background: #fff;"; shown.innerHTML = arguments[0]; document.body.appendChild(shown); getSelection().selectAllChildren(shown);';
 
+	const LINK = '<p>a <a href="https://example.test/">copied</a> link</p>';
+
+	/** What Word puts on the clipboard for a paragraph and a list item, shortened. */
+	const WORD_MARKUP = '<p class="MsoNormal" style="mso-margin-top-alt:auto; line-height: 107%;"><span lang="EN-GB" style="font-family: Calibri; mso-ansi-language: EN-GB;">Word text<o:p></o:p></span></p><p class="MsoListParagraph" style="text-indent:-18.0pt;mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">&middot;<span style="font:7.0pt Arial">&nbsp;&nbsp; </span></span>Item</p>';
+
+	/** For executeJS with a text: shows it over the page in a text area and selects it. */
+	const SHOW_TEXT_SELECTED = 'var shown = document.createElement("textarea"); shown.id = "shown-text"; shown.style.cssText = "position: fixed; top: 0; left: 0; z-index: 99999;"; shown.value = arguments[0]; document.body.appendChild(shown); shown.focus(); shown.select();';
+
 	const SELECT_TABLE = 'var editor = '.\Helper\Editor::ENGINE.'.get(arguments[0]); editor.focus(); editor.selection.select(editor.getBody().querySelector("table"));';
+
+	/** @var string[] by engine, XPath to the field for the border in the Table properties dialog */
+	private static $border = array(
+		'tinymce4' => '//input[@id=//label[normalize-space(.)="Border"]/@for]',
+		'hugerte'  => '//input[@id=//label[normalize-space(.)="Border width"]/@for]',
+	);
 
 	/** @var string[] by engine, XPath to the cell of the Table menu's grid that inserts two rows of two */
 	private static $twoByTwo = array(
@@ -133,6 +147,19 @@ class EditorEngineActionsCest
 			array('action' => 'clear_formatting_of_struck_and_small_text', 'stored' => '[html]<p><s>Word</s> <small>here</small> <strong>now</strong></p>[/html]', 'does' => 'chooseAfterKeys', 'keys' => array(array('ctrl', 'a')), 'press' => 'Clear formatting', 'took' => '<small>here</small> now</p>'),
 			array('action' => 'align_a_table_right', 'stored' => "[html]<table class=&quot;table&quot;>\n<tbody>\n<tr>\n<td>One</td>\n<td>Two</td>\n</tr>\n</tbody>\n</table>[/html]", 'does' => 'alignTheTableRight', 'took' => 'float: right;'),
 			array('action' => 'inserted_a_table', 'stored' => self::WORD, 'does' => 'insertATable', 'took' => '<td style="width: 50%;">'),
+			array('action' => 'inserted_a_no_break_space', 'stored' => self::WORD, 'does' => 'chooseAfterKeys', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::END), 'choose' => array('Insert', array('tinymce4' => 'Non-breaking space', 'hugerte' => 'Nonbreaking space')), 'took' => '<p>Word here</p>'),
+			array('action' => 'aligned_preformatted_text', 'stored' => "[html]<p>Word here</p>\n<pre>Code here</pre>[/html]", 'does' => 'chooseAfterKeys', 'keys' => array(array('ctrl', 'a')), 'press' => 'Align center', 'took' => "center;\">Word here</p>\n<pre>Code here</pre>"),
+			array('action' => 'pressed_the_colour_button_before_choosing_a_colour', 'stored' => '[html]<p><span style=&quot;color: #ff0000;&quot;>Word</span> here</p>[/html]', 'does' => 'chooseAfterKeys', 'keys' => self::firstWord(), 'press' => array('tinymce4' => 'Text color', 'hugerte' => 'Text color Black'), 'took' => '<p>Word here</p>'),
+			array('action' => 'typed_at_the_end_of_a_link', 'stored' => '[html]<p>See <a href=&quot;/news.php&quot;>this</a></p>[/html]', 'does' => 'typeAtTheEnd', 'keys' => array(self::TYPED), 'took' => 'this'.self::TYPED.'</a>'),
+			array('action' => 'linked_a_www_address', 'stored' => self::WORD, 'does' => 'completeADialog', 'keys' => self::firstWord(), 'press' => 'Insert/edit link', 'fill' => 'www.example.test', 'confirm' => array('tinymce4' => 'Ok', 'hugerte' => 'Yes'), 'took' => '<a href="http://www.example.test">Word</a>'),
+			array('action' => 'inserted_a_video_address', 'stored' => self::WORD, 'does' => 'completeADialog', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::END), 'press' => 'Insert/edit media', 'fill' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'took' => 'src="//www.youtube.com/embed/dQw4w9WgXcQ"'),
+			array('action' => 'changed_the_border_of_a_table', 'stored' => "[html]<table class=&quot;mytable&quot;>\n<tbody>\n<tr>\n<td>One</td>\n<td>Two</td>\n</tr>\n</tbody>\n</table>[/html]", 'does' => 'changeTheBorderOfTheTable', 'took' => '<table class="mytable" border="2">'),
+			array('action' => 'pasted_text_with_tabs', 'stored' => self::WORD, 'does' => 'pasteWhatWasCopied', 'given' => 'haveCopiedTextWithTabs', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::END), 'took' => '<p>a b</p>'),
+			array('action' => 'pasted_word_markup', 'stored' => self::WORD, 'does' => 'pasteWhatWasCopied', 'given' => 'haveCopiedWordMarkup', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::END), 'took' => '<li style="font-weight: 400;">Item</li>'),
+			array('action' => 'pasted_a_link_and_a_paragraph_inside_a_link', 'stored' => '[html]<p>See <a href=&quot;#one&quot;>stored</a> now</p>[/html]', 'does' => 'pasteWhatWasCopied', 'given' => 'haveCopiedALinkAndAParagraph', 'keys' => self::insideTheLink(), 'took' => '<p>a <a href="'.self::ADDRESS.'">copied</a> link</p>'),
+			array('action' => 'pasted_a_link_and_a_paragraph_after_a_link', 'stored' => '[html]<p>See <a href=&quot;#one&quot;>stored</a> now</p>[/html]', 'does' => 'pasteWhatWasCopied', 'given' => 'haveCopiedALinkAndAParagraph', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::END), 'took' => '<p>a <a href="'.self::ADDRESS.'">copied</a> link</p>'),
+			array('action' => 'pasted_a_link_inside_a_link', 'stored' => '[html]<p>See <a href=&quot;#one&quot;>stored</a> now</p>[/html]', 'does' => 'pasteWhatWasCopied', 'given' => 'haveCopiedALink', 'keys' => self::insideTheLink(), 'took' => '<a href="'.self::ADDRESS.'">copied</a>'),
+			array('action' => 'pasted_a_link_at_the_end_of_a_link', 'stored' => '[html]<p>See <a href=&quot;#one&quot;>stored</a></p>[/html]', 'does' => 'pasteWhatWasCopied', 'given' => 'haveCopiedALink', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::END), 'took' => '<a href="'.self::ADDRESS.'">copied</a>'),
 			array('action' => 'quoted_reply', 'page' => 'aReplyQuotingAPost', 'quotes' => \Test\EditorCorpus::stored('font'), 'took' => '<blockquote>'),
 			array('action' => 'quoted_reply_answered', 'page' => 'aReplyQuotingAPost', 'quotes' => self::RED_TEXT, 'does' => 'typeAtTheEnd', 'keys' => array(array('ctrl', \Facebook\WebDriver\WebDriverKeys::END), 'Answer'), 'took' => 'Answer'),
 			array('action' => 'quoted_reply_edited_inside', 'page' => 'aReplyQuotingAPost', 'quotes' => self::RED_TEXT, 'does' => 'typeAtTheEnd', 'keys' => array(self::TYPED), 'took' => 'in it.'.self::TYPED.'</p>'),
@@ -205,11 +232,11 @@ class EditorEngineActionsCest
 
 		if (isset($case['press']))
 		{
-			$this->pressEditorButton($I, $engine, $id, $case['press']);
+			$this->pressEditorButton($I, $engine, $id, self::labelFor($engine, $case['press']));
 			return;
 		}
 
-		$this->chooseFromEditorMenu($I, $engine, $id, $case['choose'][0], is_array($case['choose'][1]) ? $case['choose'][1][$engine] : $case['choose'][1]);
+		$this->chooseFromEditorMenu($I, $engine, $id, $case['choose'][0], self::labelFor($engine, $case['choose'][1]));
 	}
 
 	private function alignTheTableRight(\WebDriverTester $I, $engine, $id)
@@ -235,7 +262,7 @@ class EditorEngineActionsCest
 	}
 
 	/**
-	 * Open a dialog as {@see EditorEngineActionsCest::chooseAfterKeys()} does, type what the case's fill holds into its first field and submit it.
+	 * Open a dialog as {@see EditorEngineActionsCest::chooseAfterKeys()} does, type what the case's fill holds into its first field and submit it, answering with the button the case's confirm names what the engine asks next.
 	 *
 	 * @param \WebDriverTester $I
 	 * @param string $engine
@@ -246,7 +273,7 @@ class EditorEngineActionsCest
 	private function completeADialog(\WebDriverTester $I, $engine, $id, \Codeception\Example $case)
 	{
 		$dialog = $this->editorDialog($engine);
-		$submit = $dialog.'//button[normalize-space(.)="'.self::$submits[$engine].'"]';
+		$submit = $this->dialogButton($engine, self::$submits[$engine]);
 
 		$this->chooseAfterKeys($I, $engine, $id, $case);
 		$I->waitForElementClickable($submit, 10);
@@ -257,7 +284,67 @@ class EditorEngineActionsCest
 		}
 
 		$I->click($submit);
+
+		if (isset($case['confirm']))
+		{
+			$confirm = $this->dialogButton($engine, $case['confirm'][$engine]);
+			$I->waitForElementClickable($confirm, 10);
+			$I->click($confirm);
+		}
+
 		$I->waitForElementNotVisible($dialog, 10);
+	}
+
+	/**
+	 * @param string $engine
+	 * @param string $label
+	 * @return string XPath to the button of the dialog the editor has open
+	 */
+	private function dialogButton($engine, $label)
+	{
+		return $this->editorDialog($engine).'//button[normalize-space(.)="'.$label.'"]';
+	}
+
+	private function changeTheBorderOfTheTable(\WebDriverTester $I, $engine, $id)
+	{
+		$dialog = $this->editorDialog($engine);
+
+		$this->pressKeysInTheFirst($I, $id, 'td', array(\Facebook\WebDriver\WebDriverKeys::END));
+		$this->chooseFromEditorMenu($I, $engine, $id, 'Table', 'Table properties');
+		$I->waitForElementVisible($dialog.self::$border[$engine], 10);
+		$I->fillField($dialog.self::$border[$engine], '2');
+		$I->click($this->dialogButton($engine, self::$submits[$engine]));
+		$I->waitForElementNotVisible($dialog, 10);
+	}
+
+	/**
+	 * @param string $engine
+	 * @param string|string[] $label one label, or one by engine
+	 * @return string
+	 */
+	private static function labelFor($engine, $label)
+	{
+		return is_array($label) ? $label[$engine] : $label;
+	}
+
+	private function haveCopiedALink(\WebDriverTester $I)
+	{
+		$this->copyFromAPage($I, self::LINK);
+	}
+
+	private function haveCopiedALinkAndAParagraph(\WebDriverTester $I)
+	{
+		$this->copyFromAPage($I, self::LINK.'<p>Second</p>');
+	}
+
+	private function haveCopiedWordMarkup(\WebDriverTester $I)
+	{
+		$this->copyFromAPage($I, self::WORD_MARKUP);
+	}
+
+	private function haveCopiedTextWithTabs(\WebDriverTester $I)
+	{
+		$this->copyFromAPage($I, "a\tb\n\nc", self::SHOW_TEXT_SELECTED, '#shown-text');
 	}
 
 	private function haveCopiedRichText(\WebDriverTester $I)
@@ -266,17 +353,19 @@ class EditorEngineActionsCest
 	}
 
 	/**
-	 * Copy rendered HTML from a page with Ctrl+C.
+	 * Copy from a page with Ctrl+C.
 	 *
 	 * @param \WebDriverTester $I
-	 * @param string $html
+	 * @param string $content
+	 * @param string $show the script that shows and selects it
+	 * @param string $from CSS selector of the element that has the focus then
 	 * @return void
 	 */
-	private function copyFromAPage(\WebDriverTester $I, $html)
+	private function copyFromAPage(\WebDriverTester $I, $content, $show = self::SHOW_SELECTED, $from = 'body')
 	{
 		$I->amOnPage(\Helper\NewsForm::PAGE.'list');
-		$I->executeJS(self::SHOW_SELECTED, array($html));
-		$I->pressKey('body', array('ctrl', 'c'));
+		$I->executeJS($show, array($content));
+		$I->pressKey($from, array('ctrl', 'c'));
 	}
 
 	private function pasteWhatWasCopied(\WebDriverTester $I, $engine, $id, \Codeception\Example $case)
@@ -331,6 +420,14 @@ class EditorEngineActionsCest
 	}
 
 	/**
+	 * @return array the keys that put the caret behind the first letter of the link in "See stored", where both engines have it inside the link
+	 */
+	private static function insideTheLink()
+	{
+		return array_merge(array(\Facebook\WebDriver\WebDriverKeys::HOME), array_fill(0, 6, \Facebook\WebDriver\WebDriverKeys::ARROW_RIGHT));
+	}
+
+	/**
 	 * @return array the keys that select the four letters a paragraph begins with
 	 */
 	private static function firstWord()
@@ -348,8 +445,20 @@ class EditorEngineActionsCest
 	 */
 	private function pressKeysInTheFirstParagraph(\WebDriverTester $I, $id, array $keys)
 	{
+		$this->pressKeysInTheFirst($I, $id, 'p', $keys);
+	}
+
+	/**
+	 * @param \WebDriverTester $I
+	 * @param string $id the editor area's id
+	 * @param string $element CSS selector of what to click first
+	 * @param array $keys as {@see EditorEngineActionsCest::pressKeysInTheFirstParagraph()} takes them
+	 * @return void
+	 */
+	private function pressKeysInTheFirst(\WebDriverTester $I, $id, $element, array $keys)
+	{
 		$I->switchToIFrame('#'.$id.\Helper\Editor::FRAME_SUFFIX);
-		$I->click('p');
+		$I->click($element);
 		call_user_func_array(array($I, 'pressKey'), array_merge(array('body'), $keys));
 		$I->switchToIFrame();
 	}
