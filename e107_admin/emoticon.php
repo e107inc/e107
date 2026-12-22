@@ -255,15 +255,13 @@ class emotec
 		global $e107, $sysprefs;
 		$frm = e107::getForm();
 		$tp = e107::getParser();
-		$fl = e107::getFile();
 		$ns = e107::getRender();
 
 		$packID = $tp->filter($packID);
 		$corea = "emote_" . $packID;
 
 		$emotecode = $sysprefs->getArray($corea);
-		$reject = '~^emoteconf|\.html$|\.php$|\.txt$|\.pak$|\.xml|\.phpBB';        // Files to exclude
-		$emoteArray = $fl->get_files(e_IMAGE . "emotes/" . $packID, $reject);
+		$emoteArray = $this->imageFiles($packID);
 
 		$eArray = array();
 		foreach ($emoteArray as $value)
@@ -345,7 +343,6 @@ class emotec
 
 		global $sysprefs;
 		$mes = e107::getMessage();
-		$fl = e107::getFile();
 		$tp = e107::getParser();
 
 		$packID = $tp->filter($packID);
@@ -356,8 +353,7 @@ class emotec
 		$corea = "emote_" . $packID;
 		$emotecode = $sysprefs->getArray($corea);
 
-		$reject = '~^emoteconf|\.html$|\.php$|\.txt$|\.pak$|\.xml|\.phpBB';        // Files to exclude
-		$emoteArray = $fl->get_files(e_IMAGE . "emotes/" . $packID, $reject);
+		$emoteArray = $this->imageFiles($packID);
 
 		$eArray = array();
 		foreach ($emoteArray as $value)
@@ -409,6 +405,38 @@ class emotec
 	}
 
 
+	/**
+	 * @param string $packID
+	 * @return array file details as {@see e_file::get_files()} gives them, without the pack's own definition files
+	 */
+	private function imageFiles($packID)
+	{
+		$reject = '~^emoteconf|\.html$|\.php$|\.txt$|\.pak$|\.xml|\.phpBB';
+
+		return e107::getFile()->get_files(e_IMAGE . "emotes/" . $packID, $reject);
+	}
+
+	/**
+	 * @param string $packID
+	 * @return array posted codes keyed by the pack's image names, as the configuration form names its fields
+	 */
+	private function postedCodes($packID)
+	{
+		$codes = array();
+
+		foreach ($this->imageFiles($packID) as $image)
+		{
+			$field = str_replace('.', '!', $image['fname']);
+
+			if (isset($_POST[$field]) && is_string($_POST[$field]))
+			{
+				$codes[$field] = $_POST[$field];
+			}
+		}
+
+		return $codes;
+	}
+
 	// Save configuration for an emote pack that's been edited
 	function saveConf()
 	{
@@ -418,8 +446,7 @@ class emotec
 
 
 		$packID = $_POST['packID'];
-		unset($_POST['sub_conf'], $_POST['packID']);
-		$encoded_emotes = $tp->toDB($_POST);
+		$encoded_emotes = $tp->toDB($this->postedCodes($packID));
 		//	$tmp = addslashes(serialize($encoded_emotes));
 		$tmp = e107::serialize($encoded_emotes, true);
 

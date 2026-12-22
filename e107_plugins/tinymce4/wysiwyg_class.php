@@ -808,7 +808,7 @@ class wysiwyg
 		if(e107::pref('core','smiley_activate',false))
 		{
 
-			$emo = e107::getConfig("emote")->getPref();
+			$emo = e107::getEmote()->getList();
 			$pack = e107::pref('core','emotepack');
 
 			$emotes = array();

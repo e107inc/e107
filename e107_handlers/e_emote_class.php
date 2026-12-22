@@ -25,7 +25,7 @@ class e_emote
 			e107::getConfig('core')->set('emotepack', 'default')->save(false, true, false);
 		}
 
-		$this->emotes = e107::getConfig('emote')->getPref();
+		$this->emotes = $this->imageCodes((array) e107::getConfig('emote')->getPref());
 
 		if(empty($this->emotes))
 		{
@@ -89,6 +89,32 @@ class e_emote
 		//	print_a($this->regSearch);
 		//	print_a($this->regReplace);
 
+	}
+
+	/**
+	 * @param array $stored
+	 * @return array the entries that pair the name of one image with its codes
+	 */
+	private function imageCodes($stored)
+	{
+		foreach($stored as $image => $codes)
+		{
+			if(!is_string($codes) || !preg_match('/[!_]\w{3,}$/', $image) || !$this->isPlainName($image))
+			{
+				unset($stored[$image]);
+			}
+		}
+
+		return $stored;
+	}
+
+	/**
+	 * @param string $name
+	 * @return bool whether the name is one file or folder, and still is when it is printed inside markup or a script
+	 */
+	private function isPlainName($name)
+	{
+		return strpbrk($name, '/\\\'"<>') === false;
 	}
 
 	/**
