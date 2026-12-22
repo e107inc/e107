@@ -47,7 +47,7 @@ class AdminSaveHasErrorGuardCest
 	public function theMetaTitleCoreMarksOnTheHiddenSeoTabDoesNotHoldTheSaveBack(\WebDriverTester $I)
 	{
 		$I->wantTo('save a news item whose meta title core marked on a tab I never opened');
-		$this->openNewsItem($I, $this->haveNewsItem($I, self::LONG_TITLE, ''));
+		$this->openNewsItem($I, $I->haveEditableNewsItem(self::LONG_TITLE));
 		$I->dontSeeElement(self::META_TITLE);
 		$this->recordWhatTheSubmitDoes($I);
 
@@ -59,7 +59,7 @@ class AdminSaveHasErrorGuardCest
 	public function aMetaDescriptionOverItsLimitHoldsTheSaveBackInFrontOfTheAdmin(\WebDriverTester $I)
 	{
 		$I->wantTo('see which field holds a news Save back when the server drew it marked on a hidden tab');
-		$this->openNewsItem($I, $this->haveNewsItem($I, self::LONG_TITLE, self::LONG_DESCRIPTION));
+		$this->openNewsItem($I, $I->haveEditableNewsItem(self::LONG_TITLE, self::LONG_DESCRIPTION));
 		$I->seeElementInDOM(self::META_DESCRIPTION.'.has-error');
 		$I->dontSeeElement(self::META_DESCRIPTION);
 		$this->recordWhatTheSubmitDoes($I);
@@ -74,7 +74,7 @@ class AdminSaveHasErrorGuardCest
 	public function marksOnTwoHiddenTabsAreShownOneSaveAtATime(\WebDriverTester $I)
 	{
 		$I->wantTo('clear the title, move to Advanced, and save with the title and the meta title both marked out of sight');
-		$this->openNewsItem($I, $this->haveNewsItem($I, self::LONG_TITLE, ''));
+		$this->openNewsItem($I, $I->haveEditableNewsItem(self::LONG_TITLE));
 		$I->fillField(self::TITLE, '');
 		$I->click(self::ADVANCED_TAB);
 		$I->waitForElementNotVisible(self::TITLE, self::TIMEOUT);
@@ -138,7 +138,7 @@ class AdminSaveHasErrorGuardCest
 	public function aMarkedFieldTheValidatorCannotSeeStillHoldsTheSaveBack(\WebDriverTester $I)
 	{
 		$I->wantTo('press Save while a hidden field of the form carries has-error');
-		$this->openNewsItem($I, $this->haveNewsItem($I, 'A title short enough to leave the meta title unmarked', ''), \Helper\NewsForm::SAVE);
+		$this->openNewsItem($I, $I->haveEditableNewsItem(), \Helper\NewsForm::SAVE);
 		$I->executeJS('document.querySelector("'.\Helper\NewsForm::SAVE.'").form.querySelector("input[type=hidden]").classList.add("has-error");');
 		$this->recordWhatTheSubmitDoes($I);
 
@@ -162,20 +162,6 @@ class AdminSaveHasErrorGuardCest
 		$I->click(self::BATCH_GO);
 
 		$this->seeTheSaveSent($I);
-	}
-
-	/**
-	 * @return int the news_id of an item the admin can edit, with an empty meta title
-	 */
-	private function haveNewsItem(\WebDriverTester $I, $title, $metaDescription)
-	{
-		return $I->haveNewsItem(array(
-			'news_title'            => $title,
-			'news_body'             => 'fixture',
-			'news_meta_description' => $metaDescription,
-			'news_datestamp'        => time() - 3600,
-			'news_author'           => 1,
-		));
 	}
 
 	/**
