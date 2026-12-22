@@ -802,29 +802,28 @@ class user_shortcodes extends e_shortcode
 				{
 					
 					$key = $f['user_extended_struct_name'];
+
+					if(strpbrk($key, '{}') !== false)
+					{
+						continue;
+					}
+
 					$field = 'user_'.$key; 
 								
 					if($ue->hasPermission($field) && $ue_name = $tp->parseTemplate("{USER_EXTENDED={$key}.text.{$this->var['user_id']}}", TRUE))
 					{
 
 						$extended_record = str_replace("EXTENDED_ICON","USER_EXTENDED={$key}.icon", $EXTENDED_CATEGORY_TABLE);
-					 	$extended_record = str_replace("{EXTENDED_NAME}", $tp->toHTML($ue_name,"","defs"), $extended_record);
+						$extended_name = new e_vars(array('EXTENDED_NAME' => $tp->toHTML($ue_name,"","defs")));
 						$extended_record = str_replace("EXTENDED_VALUE","USER_EXTENDED={$key}.value.{$this->var['user_id']}", $extended_record);
 						$extended_record = str_replace('{EXTENDED_ID}',$frm->name2id('user_'.$key), $extended_record);
 
-						if(defined('HIDE_EMPTY_FIELDS') && HIDE_EMPTY_FIELDS === TRUE)
+						if(defined('HIDE_EMPTY_FIELDS') && HIDE_EMPTY_FIELDS === TRUE && $tp->parseTemplate("{USER_EXTENDED={$key}.value.{$this->var['user_id']}}", TRUE) == "")
 						{
-							$this_value = $tp->parseTemplate("{USER_EXTENDED={$key}.value.{$this->var['user_id']}}", TRUE);
+							continue;
+						}
 
-							if($this_value != "")
-							{
-								$ret .= $tp->parseTemplate($extended_record, TRUE);
-							}
-						}
-						else
-						{
-							$ret .= $tp->parseTemplate($extended_record, TRUE);
-						}
+						$ret .= $tp->parseTemplate($extended_record, TRUE, null, $extended_name);
 					}
 				}
 			}
