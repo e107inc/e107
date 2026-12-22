@@ -12,6 +12,9 @@ class PmRecipientsCest
 	/** LAN_PM_114, which the send form shows for a recipient the class limits forbid. */
 	const FORBIDDEN = 'You do not have access to send to this user.';
 
+	/** LAN_PM_16, which a send to a class the form does not offer the sender is refused with. */
+	const NOT_THEIR_CLASS = 'Must be member of class';
+
 	/** LAN_PM_17, which a send naming nobody who exists is refused with. */
 	const NOT_FOUND = 'User not found';
 
@@ -23,6 +26,10 @@ class PmRecipientsCest
 	const CLASS_NOBODY = 255;
 
 	const CLASS_STAFF = 62;
+
+	/** A class alice is not in, and one she is. */
+	const CLASS_BOARD = 63;
+	const CLASS_CREW = 64;
 
 	/** @var int */
 	private $alice;
@@ -39,8 +46,10 @@ class PmRecipientsCest
 		$I->haveProbe(self::PROBE_FILE, $this->probeSource());
 
 		$I->haveUserClass(self::CLASS_STAFF, 'fixture_pm_staff');
+		$I->haveUserClass(self::CLASS_BOARD, 'fixture_pm_board');
+		$I->haveUserClass(self::CLASS_CREW, 'fixture_pm_crew');
 
-		$this->alice = $I->haveForumMember('pmrcptalice');
+		$this->alice = $I->haveForumMember('pmrcptalice', self::CLASS_MEMBER.','.self::CLASS_CREW);
 		$this->bob = $I->haveForumMember('pmrcptbob');
 		$this->carol = $I->haveForumMember('pmrcptcarol', self::CLASS_MEMBER.','.self::CLASS_STAFF);
 	}
@@ -134,7 +143,7 @@ class PmRecipientsCest
 
 	public function aSendToAClassLeavesOutTheVipsTheSenderMayNotWriteTo(AcceptanceTester $I)
 	{
-		$this->reset($I, array('vip_class' => self::CLASS_STAFF, 'multi_class' => self::CLASS_MEMBER, 'opt_userclass' => self::CLASS_MEMBER));
+		$this->reset($I, $this->classSends(array('sendall_class' => self::CLASS_MEMBER, 'vip_class' => self::CLASS_STAFF)));
 
 		$this->send($I, array('pm_to' => '', 'pm_userclass' => (string) self::CLASS_MEMBER));
 
@@ -169,7 +178,7 @@ class PmRecipientsCest
 
 	public function aBlockHoldsForASendToAClass(AcceptanceTester $I)
 	{
-		$this->reset($I, array('multi_class' => self::CLASS_MEMBER, 'opt_userclass' => self::CLASS_MEMBER));
+		$this->reset($I, $this->classSends(array('sendall_class' => self::CLASS_MEMBER)));
 		$I->haveInDatabase('e107_private_msg_block', $this->blockOfAliceBy($this->bob));
 
 		$this->send($I, array('pm_to' => '', 'pm_userclass' => (string) self::CLASS_MEMBER));
@@ -178,6 +187,80 @@ class PmRecipientsCest
 		$I->assertContains($this->carol, $delivered);
 		$I->assertNotContains($this->bob, $delivered);
 		$I->seeInDatabase('e107_private_msg_block', array('pm_block_to' => $this->bob, 'pm_block_count' => 1));
+	}
+
+	public function aMemberMayWriteToTheirOwnClass(AcceptanceTester $I)
+	{
+		$dave = $I->haveForumMember('pmrcptdave', self::CLASS_MEMBER.','.self::CLASS_CREW);
+		$this->reset($I, $this->classSends(array()));
+
+		$this->send($I, array('pm_to' => '', 'pm_userclass' => (string) self::CLASS_CREW));
+
+		$delivered = $this->delivered($I);
+		$I->assertContains($dave, $delivered);
+		$I->assertNotContains($this->bob, $delivered);
+	}
+
+	/**
+	 * @example {"class": "253"}
+	 * @example {"class": "63"}
+	 * @example {"class": "64,63"}
+	 * @example {"class": "64,253"}
+	 * @example {"class": "64|63"}
+	 */
+	public function aClassTheFormDoesNotOfferIsRefused(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$I->haveForumMember('pmrcpterin', self::CLASS_MEMBER.','.self::CLASS_BOARD);
+		$this->reset($I, $this->classSends(array()));
+
+		$this->send($I, array('pm_to' => '', 'pm_userclass' => $example['class']));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(0, $this->stored($I));
+		$I->assertStringContainsString(self::NOT_THEIR_CLASS, $page);
+	}
+
+	public function anAdministratorIsHeldToTheAllMembersSettingToo(AcceptanceTester $I)
+	{
+		$this->reset($I, $this->classSends(array()));
+		$I->resetAllCookies();
+		$I->loginAsDelegatedAdmin('pmrcptadmin', '4');
+
+		$this->send($I, array('pm_to' => '', 'pm_userclass' => (string) self::CLASS_MEMBER));
+
+		$I->assertSame(0, $this->stored($I));
+	}
+
+	public function anAdministratorMayWriteToAClassTheyAreNotIn(AcceptanceTester $I)
+	{
+		$this->reset($I, $this->classSends(array()));
+		$I->resetAllCookies();
+		$I->loginAsDelegatedAdmin('pmrcptadmin', '4');
+
+		$this->send($I, array('pm_to' => '', 'pm_userclass' => (string) self::CLASS_STAFF));
+
+		$I->assertSame(array($this->carol), $this->delivered($I));
+	}
+
+	public function theFormOffersNoClassToLeaveOut(AcceptanceTester $I)
+	{
+		$this->reset($I, $this->classSends(array()));
+
+		$I->amOnPage(self::PM.'?send');
+
+		$I->seeElement('select[name=pm_userclass] option[value="'.self::CLASS_CREW.'"]');
+		$I->dontSeeElement('select[name=pm_userclass] option[value="-'.self::CLASS_CREW.'"]');
+	}
+
+	/**
+	 * Sending to a class is open to every member, and to all members at once only where these limits say so.
+	 *
+	 * @param array $limits
+	 * @return array
+	 */
+	private function classSends(array $limits)
+	{
+		return $limits + array('multi_class' => self::CLASS_MEMBER, 'opt_userclass' => self::CLASS_MEMBER);
 	}
 
 	/**
@@ -208,6 +291,7 @@ class PmRecipientsCest
 			'vip_class' => self::CLASS_NOBODY,
 			'multi_class' => self::CLASS_NOBODY,
 			'opt_userclass' => self::CLASS_NOBODY,
+			'sendall_class' => self::CLASS_NOBODY,
 		);
 
 		$prefs['notify_class'] = self::CLASS_NOBODY;
