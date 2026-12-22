@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The download admin's edit form keeps a stored name or file size inside its value attribute.
+ * The download admin's edit form keeps a stored name, file size or author's details inside its value attribute.
  */
 class DownloadAdminNameAttributeCest
 {
@@ -39,6 +39,25 @@ class DownloadAdminNameAttributeCest
 
 		$I->dontSeeElement('input[data-dl]');
 		$I->seeInField('input[name=download_filesize_external]', $size);
+	}
+
+	public function theAuthorsDetailsStayInTheirFields(AcceptanceTester $I)
+	{
+		$author = array('download_author' => "O'Neill", 'download_author_email' => "o'neill@example.com", 'download_author_website' => "https://example.com/o'neill");
+
+		$this->openTheEditPage($I, $author);
+
+		foreach ($author as $field => $value)
+		{
+			$I->seeInField('input[name='.$field.']', $value);
+		}
+	}
+
+	public function anAuthorStoredEncodedReadsAsTyped(AcceptanceTester $I)
+	{
+		$this->openTheEditPage($I, array('download_author' => 'Tom &amp; Jo O&#039;Neill'));
+
+		$I->seeInField('input[name=download_author]', "Tom & Jo O'Neill");
 	}
 
 	/**

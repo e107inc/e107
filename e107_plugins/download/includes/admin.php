@@ -1432,19 +1432,19 @@ $columnInfo = array(
 	                  <tr>
 	                     <td style='width:20%'>".DOWLAN_15."</td>
 	                     <td style='width:80%'>
-	                        <input class='form-control' type='text' name='download_author' size='60' value='$download_author' maxlength='100'/>
+	                        <input class='form-control' type='text' name='download_author' size='60' value='".$tp->attributeValue($download_author)."' maxlength='100'/>
 	                     </td>
 	                  </tr>
 	                  <tr>
 	                     <td style='width:20%'>".DOWLAN_16."</td>
 	                     <td style='width:80%'>
-	                        <input class='form-control' type='text' name='download_author_email' size='60' value='$download_author_email' maxlength='100'/>
+	                        <input class='form-control' type='text' name='download_author_email' size='60' value='".$tp->attributeValue($download_author_email)."' maxlength='100'/>
 	                     </td>
 	                  </tr>
 	                  <tr>
 	                     <td style='width:20%'>".DOWLAN_17."</td>
 	                     <td style='width:80%'>
-	                        <input class='form-control' type='text' name='download_author_website' size='60' value='$download_author_website' maxlength='100'/>
+	                        <input class='form-control' type='text' name='download_author_website' size='60' value='".$tp->attributeValue($download_author_website)."' maxlength='100'/>
 	                     </td>
 	                  </tr>
 	                  <tr>
