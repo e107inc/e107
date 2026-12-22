@@ -5691,26 +5691,31 @@ class e_parse
 	}
 
 
-	//FIXME - $match not used?
-
 	/**
-	 * @param $text
-	 * @param $match
-	 * @return array|string|string[]|null
+	 * Marks nothing: the pattern holds the characters `$match`, not the words passed in.
+	 *
+	 * @param string $text
+	 * @param string $match
+	 * @return string
 	 */
 	public function e_highlight($text, $match)
 	{
+		$segments = $this->splitOnTags($text);
 
-		$tags = array();
-		preg_match_all('#<[^>]+>#', $text, $tags);
-		$text = preg_replace('#<[^>]+>#', '<|>', $text);
-		$text = preg_replace('#(\b".$match."\b)#i', '<span class="searchhighlight">\\1</span>', $text);
-		foreach ($tags[0] as $tag)
+		if ($segments === false)
 		{
-			$text = preg_replace('#<\|>#', $tag, $text, 1);
+			return $text;
 		}
 
-		return $text;
+		foreach ($segments as $i => $segment)
+		{
+			if ($i % 2 === 0)
+			{
+				$segments[$i] = preg_replace('#(\b".$match."\b)#i', '<span class="searchhighlight">\\1</span>', $segment);
+			}
+		}
+
+		return implode('', $segments);
 	}
 
 
