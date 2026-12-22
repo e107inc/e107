@@ -75,6 +75,36 @@ class rssChannelLinkTest extends \Test\Unit
 		return $named;
 	}
 
+	public function testAFeedNamesItsOwnAddressWhateverTheSiteCallsIt()
+	{
+		$rename = function($name)
+		{
+			e107::getDb()->createQueryBuilder()->update('rss')->set('rss_name', $name)->where('rss_url', 'news')->execute();
+		};
+		$name = e107::getDb()->createQueryBuilder()->select('rss_name')->from('rss')->where('rss_url', 'news')->fetchOne();
+		$rename('Actualites du site');
+
+		try
+		{
+			$self = array();
+
+			foreach(array(2, 4) as $type)
+			{
+				$feed = $this->feed($type, 'https://example.test/');
+				$self[$type] = (new DOMXPath($feed['document']))->query("//*[local-name()='link'][@rel='self']/@href")->item(0)->nodeValue;
+
+				self::assertStringContainsString('news', $self[$type], "feed type $type");
+				self::assertStringNotContainsString('Actualites', $self[$type], "feed type $type");
+			}
+
+			self::assertNotSame($self[2], $self[4], 'the RSS feed gives the address of the Atom feed');
+		}
+		finally
+		{
+			$rename($name);
+		}
+	}
+
 	/**
 	 * @param int $type the feed format, as rss.php's type parameter
 	 * @param string $siteUrl
