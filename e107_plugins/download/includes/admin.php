@@ -1439,25 +1439,25 @@ $columnInfo = array(
 	                  <tr>
 	                     <td >".DOWLAN_12."</td>
 	                     <td style='width:80%'>
-	                        <input class='form-control input-xxlarge' type='text' id='download-name' name='download_name' size='60' value=\"".str_replace('"', '&quot;', (string) $tp->toForm($download_name))."\" maxlength='200'/>
+	                        <input class='form-control input-xxlarge' type='text' id='download-name' name='download_name' size='60' value=\"".str_replace('"', '&quot;', (string) $frm->plainTextValue($download_name, true))."\" maxlength='200'/>
 	                     </td>
 	                  </tr>
 	                  <tr>
 	                     <td style='width:20%'>".DOWLAN_15."</td>
 	                     <td style='width:80%'>
-	                        <input class='form-control' type='text' name='download_author' size='60' value='".$tp->attributeValue($download_author)."' maxlength='100'/>
+	                        <input class='form-control' type='text' name='download_author' size='60' value='".$tp->attributeValue($frm->plainTextValue($download_author))."' maxlength='100'/>
 	                     </td>
 	                  </tr>
 	                  <tr>
 	                     <td style='width:20%'>".DOWLAN_16."</td>
 	                     <td style='width:80%'>
-	                        <input class='form-control' type='text' name='download_author_email' size='60' value='".$tp->attributeValue($download_author_email)."' maxlength='100'/>
+	                        <input class='form-control' type='text' name='download_author_email' size='60' value='".$tp->attributeValue($frm->plainTextValue($download_author_email))."' maxlength='100'/>
 	                     </td>
 	                  </tr>
 	                  <tr>
 	                     <td style='width:20%'>".DOWLAN_17."</td>
 	                     <td style='width:80%'>
-	                        <input class='form-control' type='text' name='download_author_website' size='60' value='".$tp->attributeValue($download_author_website)."' maxlength='100'/>
+	                        <input class='form-control' type='text' name='download_author_website' size='60' value='".$tp->attributeValue($frm->plainTextValue($download_author_website))."' maxlength='100'/>
 	                     </td>
 	                  </tr>
 	                  <tr>
@@ -1465,7 +1465,7 @@ $columnInfo = array(
 	                     <td style='width:80%'>
 	      ";
 	      $richText = $frm->richTextValue($download_description);
-	      $text .= $frm->bbarea('download_description', ($richText === null) ? $download_description : $richText);
+	      $text .= $frm->bbarea('download_description', ($richText === null) ? $frm->plainTextValue($download_description) : $richText);
 		  
 	      $text .= "     </td>
 	                  </tr>

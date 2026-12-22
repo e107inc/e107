@@ -45,6 +45,26 @@ class AdminUsersExtendedFieldScriptCest
 	}
 
 	/**
+	 * @example { "type": 1 }
+	 * @example { "type": 5 }
+	 * @example { "type": 14 }
+	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6" }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6" }
+	 */
+	public function aTextStaysATextWhenTheUserEditorSavesItAsItStands(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$text = 'Use &lt;b&gt;bold&lt;/b&gt;, 5 &lt; 6';
+		$member = $this->haveMemberWithField($I, $example['type'], isset($example['choices']) ? $example['choices'] : '', $text);
+
+		$I->loginAsAdmin();
+		$I->amOnPage(self::ROUTE_EDIT.$member);
+		$I->submitForm(array('xpath' => "//form[.//input[@name='user_loginname']]"), array('user_signature' => 'saved'), 'etrigger_submit');
+
+		$I->seeInDatabase('e107_user', array('user_id' => $member, 'user_signature' => 'saved'));
+		$I->seeInDatabase('e107_user_extended', array('user_extended_id' => $member, self::COLUMN => isset($example['saved']) ? $example['saved'] : $text));
+	}
+
+	/**
 	 * @example { "type": 2, "value": "one|" }
 	 * @example { "type": 3, "value": "" }
 	 * @example { "type": 10, "value": "" }
@@ -62,10 +82,11 @@ class AdminUsersExtendedFieldScriptCest
 	/**
 	 * @param AcceptanceTester $I
 	 * @param int $type the field's EUF_* type
-	 * @param string $choices the choices it offers, as stored
+	 * @param string $choices the choices it offers, or a plugin's declaration of it, as stored
+	 * @param string $value the member's own value, as stored
 	 * @return int user_id of a member with a field of $type
 	 */
-	private function haveMemberWithField(AcceptanceTester $I, $type, $choices = '')
+	private function haveMemberWithField(AcceptanceTester $I, $type, $choices = '', $value = '')
 	{
 		$I->getDbModule()->_getDbh()->exec('ALTER TABLE e107_user_extended ADD '.self::COLUMN.' TEXT');
 
@@ -79,7 +100,7 @@ class AdminUsersExtendedFieldScriptCest
 		)));
 
 		$member = $I->haveMember(self::MEMBER, self::MEMBER);
-		$I->haveInDatabase('e107_user_extended', array('user_extended_id' => $member));
+		$I->haveInDatabase('e107_user_extended', array('user_extended_id' => $member, self::COLUMN => $value));
 
 		return $member;
 	}

@@ -63,12 +63,22 @@ class DownloadAdminNameAttributeCest
 	public function savingADownloadNamesItAsTextInTheMessage(AcceptanceTester $I)
 	{
 		$name = 'Dl '.uniqid().' a & b <i data-dl="1">';
-		$this->openTheEditPage($I, array('download_name' => htmlspecialchars($name)));
+		$this->openTheEditPage($I, array());
 
-		$I->submitForm('#myform', array(), 'submit_download');
+		$I->submitForm('#myform', array('download_name' => $name), 'submit_download');
 
 		$I->see($name, '.s-message-item a');
 		$I->dontSeeElement('.s-message-item [data-dl]');
+	}
+
+	public function savingADownloadAsItStandsKeepsItsTextsTexts(AcceptanceTester $I)
+	{
+		$stored = array('download_name' => 'Dl '.uniqid().' &lt;i&gt;x&lt;/i&gt;', 'download_description' => 'Use &lt;i&gt;x&lt;/i&gt;', 'download_author' => 'Bea &lt;i&gt;x&lt;/i&gt;');
+		$this->openTheEditPage($I, $stored);
+
+		$I->submitForm('#myform', array(), 'submit_download');
+
+		$I->seeInDatabase('e107_download', $stored);
 	}
 
 	public function addingADownloadNamesItAsTextInTheMessage(AcceptanceTester $I)
@@ -87,11 +97,12 @@ class DownloadAdminNameAttributeCest
 	public function aNameAnotherDownloadHasIsTextInTheError(AcceptanceTester $I)
 	{
 		$name = 'Dl '.uniqid().' <i title="a data-dl=1 b">x</i>';
-		$this->openTheEditPage($I, array('download_name' => htmlspecialchars($name)));
-		$I->submitForm('#myform', array(), 'submit_download');
 
-		$this->openTheEditPage($I, array('download_name' => htmlspecialchars($name)));
-		$I->submitForm('#myform', array(), 'submit_download');
+		foreach (array(1, 2) as $download)
+		{
+			$this->openTheEditPage($I, array());
+			$I->submitForm('#myform', array('download_name' => $name), 'submit_download');
+		}
 
 		$I->see('Duplicate entry', '.s-message-item');
 		$I->see('<i title=', '.s-message-item');

@@ -80,6 +80,37 @@ class pm_shortcodesTest extends \Test\Unit
 		self::assertStringContainsString('>'.self::storedNameAsText().'</option>', $list);
 	}
 
+	public function testAQuotedReplyKeepsAMessageThatNamesATagAText()
+	{
+		$this->sc->setVars(array('pm_from' => 5, 'from_name' => 'Bea', 'pm_text' => 'Use &lt;b&gt;, 5 &lt; 6'));
+		$_POST['quote'] = 1;
+		$boxes = array();
+
+		try
+		{
+			foreach(array(e_UC_PUBLIC, e_UC_NOBODY) as $class)
+			{
+				$restorePrefs = $this->withCorePrefs(array('post_html' => $class));
+
+				try
+				{
+					$boxes[] = $this->sc->sc_pm_form_message();
+				}
+				finally
+				{
+					$restorePrefs();
+				}
+			}
+		}
+		finally
+		{
+			unset($_POST['quote']);
+		}
+
+		self::assertStringContainsString("=Bea]\nUse &amp;lt;b&gt;, 5 &lt; 6[/quote", $boxes[0], 'to somebody whose reply is saved as HTML');
+		self::assertStringContainsString("=Bea]\nUse &lt;b&gt;, 5 &lt; 6[/quote", $boxes[1], 'to anybody else');
+	}
+
 	public function testAQuotedReplyPrintsAStoredNameAsTextInTheMessageBox()
 	{
 		$this->sc->setVars(array('pm_from' => 5, 'from_name' => '</textarea>'.self::storedName(), 'pm_text' => 'the message'));

@@ -8472,22 +8472,41 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
 	 * @param array         $att  the field's declaration
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, an editor box as {@see e_form::bbareaValue()} gives it, any other value through {@see e_front_model::getIfPosted()}
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, an editor box as {@see e_form::bbareaValue()} gives it, a choice, a read-only or a safestr one through {@see e_front_model::getIfPosted()}, any other as {@see e_form::unlessPosted()} gives it
 	 */
-	private function createFieldValue($model, $path, $att)
+	protected function createFieldValue($model, $path, $att)
 	{
 		if (!empty($att['linkAddress']))
 		{
 			return $model->getPostedData($path, $model->getData($path));
 		}
 
-		return (varset($att['type']) === 'bbarea' && empty($att['readonly'])) ? $this->bbareaValue($model, $path) : $model->getIfPosted($path);
+		$type = varset($att['type']);
+
+		if (!empty($att['readonly']) || varset($att['data']) === 'safestr' || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
+		{
+			return $model->getIfPosted($path);
+		}
+
+		return ($type === 'bbarea') ? $this->bbareaValue($model, $path) : $this->unlessPosted($model, $path);
+	}
+
+	/**
+	 * @param e_front_model $model
+	 * @param string        $path
+	 * @return mixed the value through {@see e_front_model::getIfPosted()}, or, until the form is posted, a stored text through {@see e_form::plainTextValue()}
+	 */
+	private function unlessPosted($model, $path)
+	{
+		$value = $model->getIfPosted($path);
+
+		return (is_string($value) && $model->getPostedData($path) === null) ? $this->plainTextValue($model->getData($path), true) : $value;
 	}
 
 	/**
 	 * @param e_front_model $model
 	 * @param string        $path an editor box's data path
-	 * @return mixed the box's value through {@see e_front_model::getIfPosted()}, each stored text in it replaced by what {@see e_form::richTextValue()} gives for it, where that is not null, until the form is posted
+	 * @return mixed the box's value through {@see e_front_model::getIfPosted()}, each stored text in it replaced by what {@see e_form::richTextValue()} gives for it, or, where that is null, {@see e_form::unlessPosted()} for a single text, until the form is posted
 	 */
 	private function bbareaValue($model, $path)
 	{
@@ -8502,7 +8521,7 @@ var_dump($select_options);*/
 		{
 			$richText = $this->richTextValue($model->getData($path));
 
-			return ($richText === null) ? $value : $richText;
+			return ($richText === null) ? $this->unlessPosted($model, $path) : $richText;
 		}
 
 		$stored = $model->getData($path);
@@ -8544,6 +8563,108 @@ var_dump($select_options);*/
 		$text = (strpos($stored, '[html]') !== false) ? $this->tp->htmlAsWritten($stored) : $stored;
 
 		return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
+
+	/**
+	 * A stored text for a box without the rich-text editor, so that saving the box as it stands keeps the text a text.
+	 *
+	 * @param mixed $stored the text as saved
+	 * @param bool  $toForm whether the box gets the text through {@see e_parse::toForm()}, which is then done here
+	 * @return mixed the text for the box, still encoded as it was; for somebody who may post HTML, a character reference that could begin a tag encoded once more, except where a [code] block keeps it
+	 */
+	public function plainTextValue($stored, $toForm = false)
+	{
+		if (!is_string($stored) || !check_class(e107::getPref('post_html')))
+		{
+			return $toForm ? $this->tp->toForm($stored) : $stored;
+		}
+
+		if (!$toForm)
+		{
+			return $this->withTagStartsAsWritten($stored);
+		}
+
+		$mark = $this->markMissingFrom($stored.$this->tp->toForm($stored));
+		$text = str_replace($mark, '<', $this->tp->toForm(str_replace('<', $mark, $stored)));
+
+		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text));
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text, each character reference in it that could begin a tag encoded once more, except in a [code] block that {@see e_parse::toDB()} would keep it in
+	 */
+	private function withTagStartsAsWritten($text)
+	{
+		$tagStart = '~&((?:(?:lt|LT)(?![a-zA-Z]++;)|#0*+60(?!\d)|#[xX]0*+3[cC](?![\da-fA-F]));?+)(?![ \t\d=]|\z)~';
+		$asWritten = preg_replace($tagStart, '&amp;$1', $text);
+
+		if ($asWritten === $text || stripos($text, '[/code]') === false)
+		{
+			return $asWritten;
+		}
+
+		$mark = $this->markMissingFrom($text);
+		$marked = preg_replace_callback('~\[code(?:=\w*+)?\](?:[^\[]++|\[(?!/code\]))*+(?:\[/code\]|\z)~i', function ($block) use ($tagStart, $mark)
+		{
+			return preg_replace($tagStart, $mark, $block[0]);
+		}, $text);
+
+		if ($marked === null)
+		{
+			return $asWritten;
+		}
+
+		$marked = preg_replace($tagStart, '&amp;$1', $marked);
+
+		foreach (array("\r\n", '') as $lineBreak)
+		{
+			$posted = $this->asPosted($marked, $lineBreak);
+
+			if ($this->tp->toDB(str_replace($mark, '<', $posted)) !== str_replace($mark, '&lt;', $this->tp->toDB($posted)))
+			{
+				return $asWritten;
+			}
+		}
+
+		return str_replace($mark, '&lt;', $marked);
+	}
+
+	/**
+	 * @param string $text the content of a box, as the page holds it
+	 * @param string $lineBreak what the box makes of a line break: a pair in a text area, nothing in a one-line box
+	 * @return string what a browser posts for it
+	 */
+	private function asPosted($text, $lineBreak)
+	{
+		$text = preg_replace_callback('~&#(?:[xX]0*+([\da-fA-F]{1,2})(?![\da-fA-F])|0*+(\d{1,3})(?!\d));?~', function ($reference)
+		{
+			$code = isset($reference[2]) ? (int) $reference[2] : (int) hexdec($reference[1]);
+
+			if ($code === 38)
+			{
+				return '&amp;';
+			}
+
+			return ($code > 0 && $code < 128) ? chr($code) : $reference[0];
+		}, $text);
+
+		return preg_replace('~\r\n?|\n~', $lineBreak, html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+	}
+
+	/**
+	 * @param string $text
+	 * @return string a mark that $text does not hold
+	 */
+	private function markMissingFrom($text)
+	{
+		do
+		{
+			$mark = '^~'.mt_rand().'~|';
+		}
+		while (strpos($text, $mark) !== false);
+
+		return $mark;
 	}
 
 

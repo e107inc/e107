@@ -577,7 +577,7 @@ class private_msg_ui extends e_admin_ui
 
 				if(!empty($_GET['subject']))
 				{
-					$this->fields['pm_subject']['writeParms']['default'] = "Re: ". base64_decode($_GET['subject']);
+					$this->fields['pm_subject']['writeParms']['default'] = "Re: ". e107::getForm()->plainTextValue(base64_decode($_GET['subject']));
 				}
 
 

@@ -448,14 +448,14 @@ class e_formTest extends \Test\Unit
 	{
 		$editor = e107::wysiwyg(null, true);
 
-		foreach(array(array('wysiwyg' => true, 'post_html' => e_UC_NOBODY), array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC)) as $prefs)
+		foreach(array('a b <b>' => array('wysiwyg' => true, 'post_html' => e_UC_NOBODY), 'a b &lt;b>' => array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC)) as $shown => $prefs)
 		{
 			$restorePrefs = $this->withCorePrefs($prefs + array('wysiwyg_list' => array('tinymce4' => 'TinyMce4')));
 			e107::wysiwyg('bbcode');
 
 			try
 			{
-				self::assertSame('a b <b>', $this->editorBoxText(array('body' => 'a%20b &lt;b&gt;')), var_export($prefs, true));
+				self::assertSame($shown, $this->editorBoxText(array('body' => 'a%20b &lt;b&gt;')), var_export($prefs, true));
 				self::assertNull($this->_frm->richTextValue('a%20b &lt;b&gt;'), var_export($prefs, true));
 			}
 			finally
@@ -464,6 +464,167 @@ class e_formTest extends \Test\Unit
 				e107::wysiwyg($editor);
 			}
 		}
+	}
+
+	/**
+	 * Somebody who may post HTML can save a form as it stands without a text in it becoming markup, or markup becoming text.
+	 *
+	 * @dataProvider storedTexts
+	 * @param string $stored
+	 * @param string $shown the box's content as the browser reads it
+	 */
+	public function testAPlainBoxSavedAsItStandsKeepsATextAText($stored, $shown)
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			foreach(array('text', 'textarea', 'bbarea', 'hidden') as $type)
+			{
+				self::assertSame($shown, $this->shownInPlainBox($stored, $type), $type);
+			}
+
+			self::assertSame($shown, html_entity_decode($this->_frm->plainTextValue($stored), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'as a page outside the admin UI gives it');
+			self::assertSame($stored, e107::getParser()->toDB($shown), 'saved as it stands');
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	public static function storedTexts()
+	{
+		return array(
+			'a text that names a tag'          => array('Use &lt;b&gt; or &lt;/b&gt;', 'Use &lt;b> or &lt;/b>'),
+			'signs and quotes'                 => array('5 &lt; 6 &amp; &quot;7&quot; &gt; 6 &lt;', '5 < 6 & "7" > 6 <'),
+			'markup beside a text naming a tag' => array('<b>Bold</b> is &lt;b&gt;', '<b>Bold</b> is &lt;b>'),
+			'a code block'                     => array('[code]&lt;b&gt;x&lt;/b&gt;[/code] is &lt;b&gt;', '[code]<b>x</b>[/code] is &lt;b>'),
+			'a code block nothing closes'      => array('[code]&lt;b&gt; [b]x[/b]', '[code]&lt;b> [b]x[/b]'),
+			'a code block with another closer' => array('[code]a[0]&lt;b [/code2] &lt;b&gt;[/code]', '[code]a[0]<b [/code2] <b>[/code]'),
+		);
+	}
+
+	/**
+	 * A browser drops the line breaks of a one-line box, and saving drops control characters.
+	 *
+	 * @dataProvider textsWithCharactersThatGoMissing
+	 * @param string $stored
+	 */
+	public function testAPlainBoxKeepsATextATextWhateverIsDroppedOnTheWay($stored)
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			foreach(array('text', 'textarea', 'bbarea', 'hidden') as $type)
+			{
+				$shown = $this->shownInPlainBox($stored, $type);
+
+				self::assertStringNotContainsString('<', e107::getParser()->toDB($shown), $type);
+				self::assertStringNotContainsString('<', e107::getParser()->toDB(str_replace(array("\r", "\n"), '', $shown)), $type.', without its line breaks');
+			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	public static function textsWithCharactersThatGoMissing()
+	{
+		return array(
+			'a control character as a percent code' => array('Use %1Cb&gt; or %1%1CCb&gt;'),
+			'a line break after the sign'           => array("Use &lt;\nb&gt;"),
+			'a percent-coded line break'            => array('Use &lt;%0Ab&gt;'),
+			'a code block closed behind a bracket'  => array('[code][x [/code]&lt;b&gt;x&lt;/b&gt;[/code]'),
+			'a line break in a closing code'        => array('[code]x[/co%0Ade]&lt;b&gt;[/code]'),
+			'a numbered line break there'           => array('[code]x[/co&#13;de]&lt;b&gt;[/code]'),
+			'a control character there'             => array('[code]x[/co%01de]&lt;b&gt;[/code]'),
+		);
+	}
+
+	public function testAPlainBoxShowsATextAsEverToSomebodyWhoMayNotPostHtml()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_NOBODY));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			self::assertSame('Use <b>', $this->shownInPlainBox('Use &lt;b&gt;', 'text'));
+			self::assertSame('Use &lt;b&gt;', $this->_frm->plainTextValue('Use &lt;b&gt;'));
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	public function testAPlainBoxShowsAnHtmlTextAsItsSource()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			self::assertSame('[html]<p title="x">&lt;b&gt;</p>[/html]', $this->shownInPlainBox('[html]<p title=&quot;x&quot;>&lt;b&gt;</p>[/html]', 'textarea'));
+			self::assertSame('&lt;b>', $this->shownInPlainBox('%3Cb%3E', 'text'));
+			self::assertSame('Use <b>', $this->shownInPlainBox('Use &lt;b&gt;', 'text', 'safestr'), 'a field that is not saved as HTML');
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	public function testAChoiceStaysChosenWhateverItsKeySpells()
+	{
+		$restorePrefs = $this->withCorePrefs(array('post_html' => e_UC_PUBLIC));
+
+		try
+		{
+			foreach(array('dropdown' => ' selected=', 'radio' => ' checked=', 'checkboxes' => ' checked=') as $type => $chosen)
+			{
+				$model = new e_admin_model();
+				$model->setData(array('size' => 'a &lt;b'));
+				$fields = array('size' => array('title' => 'Size', 'type' => $type, 'data' => 'str', 'writeParms' => array('optArray' => array('a <b' => 'Small', 'b' => 'Large'), 'useKeyValues' => 1)));
+
+				self::assertSame(1, substr_count($this->_frm->renderCreateFieldset('choice', array('fields' => $fields), $model), $chosen), $type);
+			}
+		}
+		finally
+		{
+			$restorePrefs();
+		}
+	}
+
+	/**
+	 * @param string $stored
+	 * @param string $type the field's type
+	 * @param string $data the field's data type
+	 * @return string the field's value in a create form, as the browser reads it
+	 */
+	private function shownInPlainBox($stored, $type, $data = 'str')
+	{
+		$model = new e_admin_model();
+		$model->setData(array('body' => $stored));
+
+		$fields = array('body' => array('title' => 'Body', 'type' => $type, 'data' => $data));
+		$form = $this->_frm->renderCreateFieldset('plain-box', array('fields' => $fields), $model);
+
+		self::assertSame(1, preg_match("/<textarea name='body'[^>]*>([^<]*)<\/textarea>|<input type='(?:text|hidden)' name='body' value='([^']*)'/", $form, $match), "the form has no such box:\n".$form);
+
+		return html_entity_decode(end($match), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 
 	/**

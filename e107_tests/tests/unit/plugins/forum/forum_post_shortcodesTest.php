@@ -46,6 +46,26 @@ class forum_post_shortcodesTest extends \Test\Unit
 			$this->quoteBox('[html]<p>An <b>HTML</b> reply</p>[/html]'));
 	}
 
+	public function testAPostThatNamesATagStaysATextWhenAnHtmlPosterQuotesOrEditsIt()
+	{
+		foreach(array(array(e_UC_PUBLIC, 'Use &amp;lt;b&gt;, 5 &lt; 6'), array(e_UC_NOBODY, 'Use &lt;b&gt;, 5 &lt; 6')) as $case)
+		{
+			$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => $case[0]));
+			$editor = e107::wysiwyg(null, true);
+
+			try
+			{
+				self::assertStringContainsString("[quote=admin]\n".$case[1]."\n[/quote]", $this->quoteBox('Use &lt;b&gt;, 5 &lt; 6'));
+				self::assertStringContainsString('>'.$case[1].'</textarea>', $this->postBox('edit', 'Use &lt;b&gt;, 5 &lt; 6'));
+			}
+			finally
+			{
+				e107::wysiwyg($editor);
+				$restorePrefs();
+			}
+		}
+	}
+
 	/**
 	 * The rich-text editor reads a post holding the [html] marker anywhere as HTML, so its edit box hands the editor that HTML as its author wrote it.
 	 */

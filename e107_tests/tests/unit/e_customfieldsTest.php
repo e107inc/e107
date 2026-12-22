@@ -497,14 +497,15 @@
 				return $this->cf->loadData('')->processDataPost('page_fields', array('page_fields__a' => $typed.','.$typed,
 					'page_fields__a-' => 'x', 'page_fields__b' => $typed.' , '.$typed, 'page_fields__c' => '&lt;i onclick=cfq300()&gt;1+1&lt;/i&gt;%3Ci onclick=cfq300()%3E'));
 			});
-			$posted = $this->postedFromPageForm($config, $stored['page_fields']);
-
-			$this->assertNotSame(html_entity_decode($stored['page_fields']['b'], ENT_QUOTES), $posted['page_fields__b'], 'the browser posts b back as shown');
 
 			foreach(array(e_UC_PUBLIC, e_UC_NOBODY) as $saver)
 			{
-				$resaved = $this->withPostClasses($saver, $saver, function () use ($stored, $posted)
+				$resaved = $this->withPostClasses($saver, $saver, function () use ($config, $stored)
 				{
+					$posted = $this->postedFromPageForm($config, $stored['page_fields']);
+
+					$this->assertStringNotContainsString(' , ', $posted['page_fields__b'], 'the browser posts b back as shown');
+
 					return $this->cf->loadData(json_encode($stored['page_fields']))->processDataPost('page_fields', $posted);
 				});
 
@@ -893,10 +894,10 @@
 						'page_fields__tags' => '__proto__,'.$typed.','.$typed));
 				});
 
-				$posted = $this->postedBack($stored['page_fields']);
-
-				$resaved = $this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function () use ($stored, $posted)
+				$resaved = $this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function () use ($stored)
 				{
+					$posted = $this->postedBack($stored['page_fields']);
+
 					return $this->cf->loadData(json_encode($stored['page_fields']))->processDataPost('page_fields', $posted);
 				});
 
@@ -1309,7 +1310,7 @@
 				$type = isset($config[$key]['type']) ? $config[$key]['type'] : 'text';
 				$parms = isset($config[$key]['writeParms']) ? json_decode($config[$key]['writeParms'], true) : null;
 				$limit = !empty($parms['maxItems']) ? (int) $parms['maxItems'] : 7;
-				$posted[$name] = is_string($value) ? $this->asBrowserPosts(html_entity_decode($value, ENT_QUOTES), $type, $limit) : $value;
+				$posted[$name] = is_string($value) ? $this->asBrowserPosts(html_entity_decode(e107::getForm()->plainTextValue($value), ENT_QUOTES), $type, $limit) : $value;
 			}
 
 			return $posted;
@@ -1374,9 +1375,12 @@
 			$values = $this->formValues($stored);
 			$html = '';
 
+			$model = new e_admin_model();
+			$model->setData($values);
+
 			foreach($fields as $name => $field)
 			{
-				$html .= '<div>'.e107::getForm()->renderElement($name, e107::getParser()->toForm(isset($values[$name]) ? $values[$name] : null), $field).'</div>';
+				$html .= '<div>'.e107::getForm()->renderCreateFieldset($name, array('fields' => array($name => $field)), $model, varset($field['tab'], 0)).'</div>';
 			}
 
 			return array('fields' => $fields, 'xpath' => new DOMXPath($this->htmlDocument($html)));
