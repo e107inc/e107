@@ -194,10 +194,77 @@ TEMPL;
 
 	e107::getJs()->footerInline("
 		$(function() {
+			var failure = ".json_encode("<div class='alert alert-danger'>".MENLAN_48."</div>").";
+			var unanswered = 0;
+			var resend = null;
+			var load = null;
+
+			function save(target, data)
+			{
+				resend = unanswered ? function(){ save(target, data); } : null;
+				unanswered++;
+
+				$.post(target, data).always(function(){
+					unanswered--;
+					proceed();
+				}).done(function(ret){
+					if(ret == '')
+					{
+						return false;
+					}
+
+					var a = $.parseJSON(ret);
+
+					if(a.error)
+					{
+						alert(a.msg);
+					}
+				});
+			}
+
+			function proceed()
+			{
+				if(unanswered)
+				{
+					return;
+				}
+
+				if(resend)
+				{
+					resend();
+				}
+				else if(load)
+				{
+					load();
+					load = null;
+				}
+			}
+
+			function showForm(html)
+			{
+				var body = window.parent.$('#uiModal .modal-body').html(html);
+				var form = body.find('#e-save-form');
+				var rules = form.find('[name=listtype]');
+
+				form.find('[name=pagelist]').on('input', function(){
+					if(this.value.trim() !== '' && !rules.is(':checked'))
+					{
+						rules.filter('[value=1]').prop('checked', true);
+					}
+				});
+
+				body.find(':input').on('change', function(){
+					save(form.attr('action'), form.serialize());
+				});
+
+				// Attach all registered behaviors to the new content.
+				window.parent.e107.attachBehaviors();
+			}
+
 			// Visibility/Instance Options etc.
 			$('.e-menumanager-option').on('click', function(){
 				var link = $(this).attr('href');
-				var caption = $(this).attr('data-modal-caption');
+				var caption = $(this).attr('data-modal-caption') || '';
 				var address = document.createElement('a');
 
 				address.href = link;
@@ -207,34 +274,22 @@ TEMPL;
 					return false;
 				}
 
-				window.parent.$('#uiModal .modal-caption').text(caption);	
+				var title = window.parent.$('#uiModal .modal-caption').text(caption).append(' <i class=\"fa fa-spin fa-spinner\"></i>');
+				var placeholder = window.parent.$('<div></div>').appendTo(window.parent.$('#uiModal .modal-body').empty());
+				var fill = function(html){
+					if(placeholder.closest('#uiModal').length)
+					{
+						title.text(caption);
+						showForm(html.trim() || failure);
+					}
+				};
 
-				window.parent.$.ajax({url: link, dataType: 'html', sameOriginOnly: true, success: function(html){
-					window.parent.$('#uiModal .modal-body').html(html);
-
-					window.parent.$('.modal-body :input').on('change', function(){
-						var target 	= window.parent.$('#e-save-form').attr('action');
-						var data 	= window.parent.$('#e-save-form').serialize();
-		
-						$.post(target, data ,function(ret)
-						{
-							if(ret == '')
-							{
-								return false;
-							}
-		
-							var a = $.parseJSON(ret);
-		
-							if(a.error)
-							{
-								alert(a.msg);
-							}
-						});
-					});
-
-					// Attach all registered behaviors to the new content.
-					window.parent.e107.attachBehaviors();
-				}});
+				load = function(){
+					window.parent.$.ajax({url: link, dataType: 'html', sameOriginOnly: true, success: fill, complete: function(){
+						fill('');
+					}});
+				};
+				proceed();
 	
 				window.parent.$('#uiModal').modal('show');
 					

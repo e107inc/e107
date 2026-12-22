@@ -859,8 +859,7 @@ class e_menuManager
             return;
 		}
 
-		$listtype 	= substr($row['menu_pages'], 0, 1);
-		$menu_pages = (string) substr($row['menu_pages'], 2);
+		list($listtype, $menu_pages) = array_pad(explode('-', $row['menu_pages'], 2), 2, '');
 		$menu_pages = str_replace("|", "\n", $menu_pages);
 
 		$text = "<div>
