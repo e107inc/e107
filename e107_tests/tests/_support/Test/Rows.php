@@ -167,6 +167,30 @@ final class Rows
 	}
 
 	/**
+	 * @param array $columns the columns this news submission is about
+	 * @return array an e107_submitnews row waiting for approval, every other column empty or a member's
+	 */
+	public static function submittedNews(array $columns)
+	{
+		return array_merge(array(
+			'submitnews_name'        => 'member',
+			'submitnews_email'       => 'member@example.invalid',
+			'submitnews_user'        => 1,
+			'submitnews_title'       => '',
+			'submitnews_category'    => 1,
+			'submitnews_item'        => 'words',
+			'submitnews_datestamp'   => time(),
+			'submitnews_ip'          => '127.0.0.1',
+			'submitnews_auth'        => 0,
+			'submitnews_file'        => '',
+			'submitnews_keywords'    => '',
+			'submitnews_description' => '',
+			'submitnews_summary'     => '',
+			'submitnews_media'       => '',
+		), $columns);
+	}
+
+	/**
 	 * @param array $columns the columns this menu placement is about
 	 * @return array an e107_menus row, every other column empty or at its default
 	 */

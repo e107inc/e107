@@ -545,7 +545,7 @@ class news_admin_ui extends e_admin_ui
 	{
 		if(!empty($new_data['news_thumbnail']) && !empty($_GET['sub'])) // From SubmitNews.
 		{
-			$new_data['news_thumbnail'] = $this->processSubNewsImages($new_data['news_thumbnail']);
+			$new_data['news_thumbnail'] = $this->processSubNewsImages($new_data['news_thumbnail'], $_GET['sub']);
 		}
 
 
@@ -574,32 +574,36 @@ class news_admin_ui extends e_admin_ui
 		return $new_data;
 	}
 
-	private function processSubNewsImages($row)
+	/**
+	 * Moves the images of a news submission that the new item keeps into the media library.
+	 *
+	 * @param array $chosen image addresses as the form posts them
+	 * @param int $submission submitnews_id
+	 * @return string comma separated addresses; one that names no image of the submission stays as it was chosen
+	 */
+	private function processSubNewsImages($chosen, $submission)
 	{
+		$submitted = explode(',', (string) e107::getDb()->retrieve('submitnews', 'submitnews_file', 'submitnews_id = '.(int) $submission));
+
 		$new = array();
-		foreach($row as $k=>$v)
+		foreach(array_filter($chosen) as $address)
 		{
-			if(empty($v))
+			$file = str_replace('{e_UPLOAD}', '', $address);
+
+			if(in_array($file, $submitted, true))
 			{
-				continue;
+				$address = e107::getMedia()->importFile($file, 'news', e_UPLOAD.$file);
 			}
 
-			$f = str_replace('{e_UPLOAD}','',$v);
-
-			if($bbpath = e107::getMedia()->importFile($f,'news', e_UPLOAD.$f))
+			if($address)
 			{
-				$new[] = $bbpath;
+				$new[] = $address;
 			}
 		}
-
 
 		e107::getMessage()->addDebug("<h3>Processing/importing SubNews Images</h3>".print_a($new,true));
 
 		return implode(",",$new);
-
-
-
-
 	}
 
 
