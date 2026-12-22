@@ -120,5 +120,6 @@ return [
     'LAN_THEME_OPTIONS_NOT_SAVED' => "Theme options were not saved.",
     'TPVLAN_REFUSED_TOKEN_MISSING' => "The theme was not copied, because the link carried no security token. Start it from the Theme Manager's create form rather than from a bookmark or a link on another site.",
     'TPVLAN_REFUSED_NOT_SITE_THEME' => "The theme options were not saved, because the form named a theme that is not the site theme. Make it the site theme first, then save its options.",
+    'TPVLAN_REFUSED_LAYOUT_NOT_DECLARED' => "The theme options were not saved, because the form named a layout the site theme does not declare. Reload the Theme Manager and save its options again.",
     'TPVLAN_REFUSED_NOT_AN_ADMIN_THEME' => "The admin theme was not changed, because that theme can't be one. An admin theme needs an admin stylesheet in its theme.xml or an admin_theme.php, and a folder name made only of letters, digits, _ and -.",
 ];
