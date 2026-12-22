@@ -1170,4 +1170,60 @@ class Unit extends \Codeception\Test\Unit
 	{
 		return '/undefined constant ["\']?(?:'.$names.')(?!\w)/i';
 	}
+	/**
+	 * Registers a plugin's e_url.php as a plugin scan does, with its SEF URLs on or off, for one test; call what it returns in a finally block.
+	 *
+	 * @param string $plugin the plugin folder
+	 * @param bool $sef
+	 * @return callable puts the e_url_list preference and the URL registry {@see \e107::url()} reads back as they were found
+	 */
+	protected function withPluginUrls($plugin, $sef)
+	{
+		$registry = \e107::getRegistry('core/e107/addons/e_url');
+		$restorePrefs = $this->withCorePrefs(array('e_url_list' => array_merge((array) \e107::getPref('e_url_list'), array($plugin => $sef ? 1 : 0))));
+		\e107::setRegistry('core/e107/addons/e_url', null);
+
+		return static function () use ($restorePrefs, $registry)
+		{
+			\e107::setRegistry('core/e107/addons/e_url', $registry);
+			$restorePrefs();
+		};
+	}
+
+	/**
+	 * Sets globals for one test, a null value removing one; call what it returns in a finally block.
+	 *
+	 * @param array $globals name => value
+	 * @return callable puts every global named back as it was found, or removes it when there was none
+	 */
+	protected static function withGlobals(array $globals)
+	{
+		$put = static function ($name, $wrapped)
+		{
+			if($wrapped === null)
+			{
+				unset($GLOBALS[$name]);
+			}
+			else
+			{
+				$GLOBALS[$name] = $wrapped[0];
+			}
+		};
+
+		$found = array();
+
+		foreach($globals as $name => $value)
+		{
+			$found[$name] = array_key_exists($name, $GLOBALS) ? array($GLOBALS[$name]) : null;
+			$put($name, $value === null ? null : array($value));
+		}
+
+		return static function () use ($found, $put)
+		{
+			foreach($found as $name => $was)
+			{
+				$put($name, $was);
+			}
+		};
+	}
 }

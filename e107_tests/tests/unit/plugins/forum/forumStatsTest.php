@@ -32,34 +32,34 @@ class forumStatsTest extends \Test\Unit
 	/** @var forumStats */
 	private $stats;
 
+	/** @var callable puts the forum's URL registration back */
+	private $restoreUrls;
+
 	public function _after()
 	{
+		call_user_func($this->restoreUrls);
 		$this->dropForumRows();
 	}
 
 	public function _before()
 	{
-		$this->haveForumUrlConfig();
+		$this->restoreUrls = $this->withPluginUrls('forum', true);
 
 		if(!class_exists('forumStats', false))
 		{
-			e107::getConfig()->setPref('plug_installed/forum', '2.0');
+			$restoreInstalled = $this->withCorePrefs(array('plug_installed' => array_merge((array) e107::getPref('plug_installed'), array('forum' => '2.0'))));
 
-			$this->loadPageScript(e_PLUGIN.'forum/forum_stats.php');
+			try
+			{
+				$this->loadPageScript(e_PLUGIN.'forum/forum_stats.php');
+			}
+			finally
+			{
+				$restoreInstalled();
+			}
 		}
 
 		$this->stats = new forumStats();
-	}
-
-	/**
-	 * Registers the forum's e_url.php the way a plugin scan does, so the page's links have a configuration to assemble from.
-	 *
-	 * @return void
-	 */
-	private function haveForumUrlConfig()
-	{
-		e107::getConfig()->setPref('e_url_list/forum', 1);
-		e107::setRegistry('core/e107/addons/e_url', null);
 	}
 
 	/**
