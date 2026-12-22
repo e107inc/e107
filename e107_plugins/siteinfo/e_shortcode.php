@@ -36,7 +36,14 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 		}
 		else
 		{
-			$path = (strpos(SITEBUTTON, 'http:') !== false || strpos(SITEBUTTON, e_IMAGE_ABS) !== false ? SITEBUTTON : e_IMAGE.SITEBUTTON);
+			$path = (string) e107::getConfig()->get('sitebutton');
+
+			if($path !== '' && strpos($path, '{') === false && strpos($path, '://') === false && strpos($path, e_IMAGE_ABS) === false)
+			{
+				$path = '{e_IMAGE}'.$path;
+			}
+
+			$path = e107::getParser()->replaceConstants($path, 'abs');
 		}
 
 		if(varset($parm['type']) == 'url')

@@ -493,7 +493,6 @@ class rssCreate
 			break;
 
 			case 2:	// RSS 2.0
-				$sitebutton = (strpos(SITEBUTTON, "http:") !== false ? SITEBUTTON : SITEURL.str_replace("../", "", SITEBUTTON));
 				echo "<?xml version=\"1.0\" encoding=\"utf-8\"?".">
 				<!-- generator=\"e107\" -->
 				<!-- content type=\"".$this->contentType."\" -->
@@ -719,8 +718,13 @@ class rssCreate
 					</contributor>\n
 					<generator uri='https://e107.org/' version='".defset('e_VERSION')."'>e107</generator>\n";
 					//<icon>/icon.jpg</icon>\n
+					if(!empty($pref['sitebutton']))
+					{
+						$logo = $tp->replaceConstants($pref['sitebutton'], 'full');
+						echo "
+					<logo>".(strpos($logo, '://') !== false ? $logo : SITEURL.str_replace('../', '', $logo))."</logo>\n";
+					}
 					echo "
-					<logo>".(strpos(SITEBUTTON, "http:") !== false ? SITEBUTTON : SITEURL.str_replace("../", "", SITEBUTTON))."</logo>\n
 					<rights type='html'>".$pref['siteadmin']." - ".$this->nospam($pref['siteadminemail'])."</rights>\n";
 					if($pref['sitedescription']){
 					echo "
