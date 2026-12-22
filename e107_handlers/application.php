@@ -2142,7 +2142,7 @@ class eRouter
 						{
 							$obj = eDispatcher::getConfigObject($module, $config['location']);
 							// eUrlConfig::legacyQueryString set as legacy string by default in eUrlConfig::legacy() method
-							$vars = new e_vars($request->getRequestParams());
+							$vars = new e_vars(self::legacyQueryValues($request->getRequestParams()));
 							$vars->module = $module;
 							$vars->controller = $request->getController();
 							$vars->action = $request->getAction();
@@ -2244,6 +2244,29 @@ class eRouter
 	}
 
 	/**
+	 * @param array $params a route's parameters
+	 * @return array the parameters, each string with '=' and every query separator PHP reads percent-encoded, so it fills a legacy query template as one value
+	 */
+	private static function legacyQueryValues(array $params)
+	{
+		$encoded = array();
+		foreach(str_split('&='.ini_get('arg_separator.input')) as $character)
+		{
+			$encoded[$character] = rawurlencode($character);
+		}
+
+		foreach($params as $name => $value)
+		{
+			if(is_string($value))
+			{
+				$params[$name] = strtr($value, $encoded);
+			}
+		}
+
+		return $params;
+	}
+
+	/**
 	 * And more BC
 	 * Checks and does some addtional logic if registered module is of type legacy
 	 * @param eRequest $request
@@ -2261,7 +2284,8 @@ class eRouter
 			$url = $this->assemble($request->getRoute(), $request->getRequestParams());
 			$request->setRequestInfo($url)->setPathInfo(null)->setRoute(null);
 
-			$_GET = $request->getRequestParams();
+			$_GET = array_intersect_key($_GET, array('e-token' => true));
+			$request->populateRequestParams();
 			$_SERVER['QUERY_STRING'] = http_build_query($request->getRequestParams(), '', '&');
 			
 			// Infinite loop impossible, as dispatcher will break because of the registered legacy path
@@ -4229,25 +4253,39 @@ class eRequest
 	 */
 	public function populateRequestParams()
 	{
-		$rp = $this->getRequestParams();
-		
-		foreach ($rp as $key => $value) 
-		{
-			$_GET[$key] = $value;
-		}
+		self::copyIntoGet($this->getRequestParams());
 		return $this;
+	}
+
+	/**
+	 * Copies what a route hands the page into $_GET, all but an e-token, which only the request itself may carry.
+	 *
+	 * @param array $pairs
+	 * @return void
+	 */
+	private static function copyIntoGet(array $pairs)
+	{
+		foreach($pairs as $key => $value)
+		{
+			if($key !== 'e-token')
+			{
+				$_GET[$key] = $value;
+			}
+		}
 	}
 	
 	/**
 	 * More BC
-	 * @param string|null $qstring the query string a route hands the page, null for the request's own; e_QUERY holds it as {@see e107::encodeRequestUrl()} leaves it, $_GET the pairs parse_str() reads from it as given
+	 * @param string|null $qstring the query string a route hands the page, null for the request's own; e_QUERY holds it as {@see e107::encodeRequestUrl()} leaves it, and $_GET gains the pairs parse_str() reads from a route's, the request's own being there already
 	 * @return eRequest
 	 */
 	public function setLegacyQstring($qstring = null)
 	{
 		if(defined('e_QUERY')) return $this;
 		
-		if(null === $qstring)
+		$fromRoute = null !== $qstring;
+
+		if(!$fromRoute)
 		{
 			$qstring = self::getQueryString();
 		}
@@ -4264,13 +4302,10 @@ class eRequest
 
 		$_SERVER['QUERY_STRING'] = e_QUERY;	
 		
-		if(strpos(e_QUERY,"=")!==false ) // Fix for legacyQuery using $_GET ie. ?x=y&z=1 etc. 
+		if($fromRoute && strpos(e_QUERY,"=")!==false ) // Fix for legacyQuery using $_GET ie. ?x=y&z=1 etc. 
 		{
 			parse_str(str_replace(array('&amp;'), array('&'), e_QUERY),$tmp);
-			foreach($tmp as $key=>$value)
-			{
-				$_GET[$key] = $value;	
-			}
+			self::copyIntoGet($tmp);
 		}
 		
 		return $this;
