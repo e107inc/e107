@@ -1099,6 +1099,22 @@ class e_formTest extends \Codeception\Test\Unit
 
 	}
 
+	public function testAListCellReadsAStoredTextAsAWhole()
+	{
+		$text = array('type' => 'text', 'title' => 'Title');
+		$tests = array(
+			'a comment in an address'  => array('A <a href=&quot;#<!--&quot;><i onload=bad()>-->&quot;>y</a>', 'A <a href="#&lt;!--"><i>--&#62;&quot;&#62;y</i></a>'),
+			'a comment in a title'     => array('A <b title=&quot;<!-- it&#039;s &amp;quot;x&amp;quot; -->&quot;>y</b>', 'A <b title="&lt;!-- it\'s &#x22;x&#x22; --&#62;">y</b>'),
+			'a frame'                  => array('A <iframe src=&quot;/x&quot;><b title=&quot;t&quot;>y</b></iframe> B', 'A <iframe src="/x">&lt;b title=&amp;quot;t&amp;quot;&#62;y&lt;/b&#62;</iframe> B'),
+			'a comment, a line, signs' => array("<!-- c -->A &quot;q&quot; &gt; &amp;\n<b title=&quot;t&quot;>{SITENAME} [b]y[/b]</b>", "<!-- c -->A &quot;q&quot; &gt; &amp;\n<b title=\"t\">{SITENAME} [b]y[/b]</b>"),
+		);
+
+		foreach($tests as $name => $test)
+		{
+			self::assertSame($test[1], $this->_frm->renderValue('page_title', $test[0], $text, 5), $name);
+		}
+	}
+
 	/**
 	 * A list cell prints an HTML author's stored text with each attribute value quoted.
 	 */

@@ -1987,10 +1987,7 @@ class e_parse
 			return $text;
 		}
 
-		if (strpos($text, '<!--') !== false || stripos($text, '<iframe') !== false)
-		{
-			$text = $this->inertHiddenText($text);
-		}
+		$text = $this->inOneReading($text);
 
 		if (empty($this->pref)) // cache the prefs.
 		{
@@ -3542,6 +3539,54 @@ class e_parse
 	}
 
 	/**
+	 * @param string $html
+	 * @param int    $lt where a < stands outside any tag
+	 * @return int|false the offset just past the one tag or other markup that begins there, not past what it encloses, or $lt + 1 when none does; false for a tag that is never closed
+	 */
+	private function pastTag($html, $lt)
+	{
+		if (!preg_match('#\G</?[a-z]#i', $html, $found, 0, $lt))
+		{
+			return $this->markupEnd($html, $lt, true);
+		}
+
+		$places = array();
+		$end = $this->tagEnd($html, $this->readUntil($html, $lt + 1, " \t\n\f\r/", true), true, $places);
+
+		return (end($places) === 0) ? $end : false;
+	}
+
+	/**
+	 * @param string $html
+	 * @param int    $offset just past the start tag of an iframe
+	 * @return int where its end tag begins, or the end of $html when it has none or when another follows and the first may be part of a tag or comment
+	 */
+	private function iframeClose($html, $offset)
+	{
+		$first = $this->rawTextClose($html, $offset - 1, 'iframe');
+
+		if ($first === strlen($html))
+		{
+			return $first;
+		}
+
+		$text = (string) substr($html, $offset, $first - $offset);
+		$lastComment = strrpos($text, '<!--');
+		$inDoubt = ($lastComment !== false) && (strpos($text, '-->', $lastComment + 4) === false);
+		$at = strpos($text, '<');
+
+		while (!$inDoubt && $at !== false)
+		{
+			$isComment = ((string) substr($text, $at, 4) === '<!--');
+			$past = $isComment ? $offset + strpos($text, '-->', $at + 4) + 3 : $this->pastTag($html, $offset + $at);
+			$inDoubt = ($past === false) || ($past > $first);
+			$at = $inDoubt ? false : strpos($text, '<', $past - $offset);
+		}
+
+		return ($inDoubt && $this->rawTextClose($html, $first, 'iframe') < strlen($html)) ? strlen($html) : $first;
+	}
+
+	/**
 	 * @param string $text
 	 * @return string $text with & < > [ { encoded, so that nothing later reads markup, a bbcode or a shortcode in it
 	 */
@@ -3552,7 +3597,7 @@ class e_parse
 
 	/**
 	 * @param string $text stored HTML
-	 * @return string $text with the text of each comment and each iframe encoded, as hiddenText() does; script and style blocks unchanged
+	 * @return string|false $text with the text of each comment and each iframe a browser reads in it encoded, as hiddenText() does; tags, script and style blocks unchanged; false if {@see e_parse::readsTwoWays()} finds a tag
 	 */
 	private function inertHiddenText($text)
 	{
@@ -3560,6 +3605,8 @@ class e_parse
 		$copied = 0;
 		$pos = 0;
 		$iframeClose = null;
+		$unclosed = false;
+		$hasNoscript = (stripos($text, '<noscript') !== false);
 
 		while (true)
 		{
@@ -3567,7 +3614,7 @@ class e_parse
 
 			if ($iframeClose !== null && ($lt === false || $lt >= $iframeClose))
 			{
-				$out .= $this->hiddenText((string) substr($text, $copied, $iframeClose - $copied));
+				$out .= $this->hiddenText((string) substr($text, $copied, $iframeClose - $copied)) . (($iframeClose === strlen($text)) ? '</iframe></noscript>' : '');
 				$copied = $pos = $iframeClose;
 				$iframeClose = null;
 				continue;
@@ -3581,39 +3628,123 @@ class e_parse
 			if ((string) substr($text, $lt, 4) === '<!--')
 			{
 				$close = strpos($text, '-->', $lt + 4);
-				$innerEnd = ($close === false) ? strlen($text) : $close;
+				$end = ($iframeClose === null) ? strlen($text) : $iframeClose;
+				$closed = ($close !== false) && ($close + 3 <= $end);
+				$innerEnd = $closed ? $close : $end;
 				$before = (string) substr($text, $copied, $lt - $copied);
 
 				$out .= (($iframeClose === null) ? $before : $this->hiddenText($before))
 					. '<!--' . $this->hiddenText((string) substr($text, $lt + 4, $innerEnd - $lt - 4)) . '-->';
-				$copied = $pos = ($close === false) ? strlen($text) : $close + 3;
-
-				if ($iframeClose !== null && $pos > $iframeClose)
-				{
-					$iframeClose = $this->rawTextClose($text, $pos - 1, 'iframe');
-				}
+				$copied = $pos = $closed ? $close + 3 : $end;
 				continue;
 			}
 
 			$tag = ($iframeClose === null) ? $this->rawTextStartTag($text, $lt, array('script', 'style', 'iframe')) : false;
 
+			$past = ($iframeClose === null && !$unclosed && $tag !== 'script' && $tag !== 'style') ? $this->pastTag($text, $lt) : $lt + 1;
+
+			if ($past !== $lt + 1 && $this->readsTwoWays($text, $lt, ($past === false) ? strlen($text) : $past, $hasNoscript))
+			{
+				return false;
+			}
+
+			if ($past === false)
+			{
+				$unclosed = true;
+				$past = $lt + 1;
+			}
+
 			if ($tag === 'iframe')
 			{
-				$gt = strpos($text, '>', $lt);
-				if ($gt === false)
+				if ($unclosed)
 				{
-					break;
+					$gt = strpos($text, '>', $lt);
+					if ($gt === false)
+					{
+						break;
+					}
+					$past = $gt + 1;
 				}
-				$out .= substr($text, $copied, $gt + 1 - $copied);
-				$copied = $pos = $gt + 1;
-				$iframeClose = max($pos, $this->rawTextClose($text, $lt, 'iframe'));
+				$out .= substr($text, $copied, $past - $copied);
+				$copied = $pos = $past;
+				$iframeClose = $this->iframeClose($text, $past);
 				continue;
 			}
 
-			$pos = ($tag === false) ? $lt + 1 : $this->rawTextEnd($text, $lt, $tag);
+			$pos = ($tag === false) ? $past : $this->rawTextEnd($text, $lt, $tag);
 		}
 
 		return $out . substr($text, $copied);
+	}
+
+	/**
+	 * @param string $text
+	 * @param int    $lt   where a tag begins
+	 * @param int    $past the offset just past the tag
+	 * @param bool   $hasNoscript whether $text has a noscript
+	 * @return bool whether the tag holds what may be the end tag of a noscript once toHTML() has replaced codes and line breaks, or a comment whose text, up to its --> or the end of $text, {@see e_parse::hiddenText()} would change
+	 */
+	private function readsTwoWays($text, $lt, $past, $hasNoscript)
+	{
+		$tag = (string) substr($text, $lt + 1, $past - $lt - 1);
+
+		if ($hasNoscript && preg_match('#<[/{[\x00-\x1f]#', $tag))
+		{
+			return true;
+		}
+
+		for ($at = strpos($tag, '<!--'); $at !== false; $at = strpos($tag, '<!--', $at + 4))
+		{
+			$from = $lt + 1 + $at + 4;
+			$close = strpos($text, '-->', $from);
+			$comment = (string) substr($text, $from, (($close === false) ? strlen($text) : $close) - $from);
+
+			if ($this->hiddenText($comment) !== $comment)
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * toHTML() does this first; a caller that shows a stored text in parts has to do it on the whole of it.
+	 *
+	 * @param string $text stored HTML
+	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when {@see e_parse::readsTwoWays()} finds a tag, the same of $text saved again, or all of it as text if one is still found
+	 */
+	public function inOneReading($text)
+	{
+		if (!preg_match('#<(?:!--|iframe|noscript)#i', $text))
+		{
+			return $text;
+		}
+
+		$inert = $this->inertHiddenText($text);
+
+		if ($inert === false)
+		{
+			$inert = $this->inertHiddenText($this->savedAgain($text));
+		}
+
+		return ($inert === false) ? $this->hiddenText($text) : $inert;
+	}
+
+	/**
+	 * @param string $text stored HTML
+	 * @return string $text cleaned and stored as {@see e_parse::toDB()} does it now for an author who may post HTML but not script, but always as HTML, without running the bbcodes' own toDB(), with each reference to { } [ or ] as it was, and with the > and the " of a value written as &#62; and &#x22;, which nothing that shows the text decodes
+	 */
+	private function savedAgain($text)
+	{
+		$bracket = '(?=\#0*(?:91|93|123|125)(?!\d)|\#x0*(?:5b|5d|7b|7d)(?![\da-f])|[lr](?:brace|cub|brack|sqb);)';
+		$written = preg_replace('/(?:&|amp;)' . $bracket . '/i', '$0amp;', $this->htmlAsWritten($text));
+		$errors = libxml_use_internal_errors(true);
+		$html = preg_replace('#^\[html\]#', '', $this->cleanHtmlWithoutScript('<body>[html]' . $written . '</body>', true));
+		libxml_use_internal_errors($errors);
+		$html = preg_replace('/amp;' . $bracket . '/i', '', $html);
+
+		return str_replace(array('&quot;', '&gt;', '$', '"', "'", '\\', '<?'), array('&#x22;', '&#62;', '&#036;', '&quot;', '&#039;', '&#092;', '&lt;?'), $html);
 	}
 
 	/**
