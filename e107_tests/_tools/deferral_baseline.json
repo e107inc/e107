@@ -244,7 +244,7 @@
             "file": "e107_plugins/import/providers/e107_import_class.php",
             "method": "execute",
             "sql_excerpt": "{$query}",
-            "count": 3
+            "count": 4
         },
         {
             "file": "e107_plugins/import/providers/ikonboard_import_class.php",
@@ -267,7 +267,7 @@
         {
             "file": "e107_plugins/import/providers/phpbb3_import_class.php",
             "method": "gen",
-            "sql_excerpt": "SELECT * FROM {expr}attachments",
+            "sql_excerpt": "SELECT * FROM {expr}attachments WHERE in_message = 0",
             "count": 1
         },
         {
