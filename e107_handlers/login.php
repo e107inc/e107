@@ -210,8 +210,8 @@ class userlogin
 			}
 			catch(RuntimeException $e)
 			{
-				$secImgResult = $e->getMessage();
-				e107::getLog()->add('CAPTCHA unavailable', $secImgResult, E_LOG_WARNING, 'SECIMG');
+				$secImgResult = ($this->secImageType === 'admincode') ? false : $e->getMessage();
+				e107::getLog()->add('CAPTCHA unavailable', $e->getMessage(), E_LOG_WARNING, 'SECIMG');
 			}
 
 			if ($secImgResult) // Invalid code

@@ -208,8 +208,33 @@
 
 		public function testACaptchaAnswerThatCannotBeClaimedFailsTheLogin()
 		{
+			$result = $this->loginWithAnUnclaimableCaptcha('login', 'logcode', true);
+
+			$this->assertStringContainsString(rtrim(secure_image::SPENT_DIRECTORY, '/'), (string) $result);
+		}
+
+		public function testACaptchaAnswerThatCannotBeClaimedOpensTheAdminArea()
+		{
+			$this->assertTrue($this->loginWithAnUnclaimableCaptcha('admin', 'admincode', true));
+		}
+
+		public function testAWrongCaptchaAnswerFailsTheAdminLoginWhereNoneCanBeClaimed()
+		{
+			$this->assertNotTrue($this->loginWithAnUnclaimableCaptcha('admin', 'admincode', false));
+		}
+
+		/**
+		 * Signs in with a CAPTCHA while the folder that records used answers cannot be created.
+		 *
+		 * @param string $area for {@see userlogin::setSecureImageMode()}
+		 * @param string $pref the setting that puts a CAPTCHA on that area's form
+		 * @param bool $right whether the answer typed is the right one
+		 * @return bool|string what {@see userlogin::login()} returned
+		 */
+		private function loginWithAnUnclaimableCaptcha($area, $pref, $right)
+		{
 			$config = e107::getConfig();
-			$logcode = $config->get('logcode');
+			$before = $config->get($pref);
 			$directory = e_CACHE_CONTENT.rtrim(secure_image::SPENT_DIRECTORY, '/');
 			$aside = $directory.'-'.uniqid();
 
@@ -222,15 +247,14 @@
 
 			try
 			{
-				$config->set('logcode', 1);
+				$config->set($pref, 1);
 				$captcha = e107::getSecureImg();
 				$_POST['rand_num'] = $captcha->createCode();
-				$_POST['code_verify'] = $captcha->getSecret();
+				$_POST['code_verify'] = $captcha->getSecret().($right ? '' : 'x');
+				$this->lg->setSecureImageMode($area);
 				$this->lg->test();
 
-				$result = $this->lg->login('e107', 'e107', 0, '', true);
-
-				$this->assertStringContainsString(rtrim(secure_image::SPENT_DIRECTORY, '/'), (string) $result);
+				return $this->lg->login('e107', 'e107', 0, '', true);
 			}
 			finally
 			{
@@ -242,7 +266,7 @@
 				}
 
 				unset($_POST['rand_num'], $_POST['code_verify']);
-				$config->set('logcode', $logcode);
+				$config->set($pref, $before);
 			}
 		}
 
