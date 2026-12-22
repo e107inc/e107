@@ -75,11 +75,15 @@
 
 	//	e107::coreLan('user');
 
+		if($type !== 'icon' && $ue->isHiddenFromViewer('user_' . $fieldname, $udata))
+		{
+			return false;
+		}
+
 		if(($type !== 'icon') && ($ue->getCategoryAttribute($fieldname, 'read') === false))
 		{
 			$fkeyApplic = $ue->getFieldAttribute('user_' . $fieldname, 'applicable');
 			$fkeyRead   = $ue->getFieldAttribute('user_' . $fieldname, 'read');
-			$fkeyStruct = $ue->getFieldAttribute('user_' . $fieldname, 'parms');
 
 			$ret_cause = 0;
 
@@ -98,11 +102,6 @@
 				$ret_cause = 3;
 			}
 
-			if((!ADMIN && substr($fkeyStruct, -1) == 1	&& strpos($udata['user_hidden_fields'], '^user_' . $fieldname . '^') !== false && $uid != USERID))
-			{
-				$ret_cause = 4;
-			}
-			
 			if(!empty($ret_cause))
 			{
 				return false;

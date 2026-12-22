@@ -222,6 +222,35 @@ class e107_user_extended
 	}
 
 
+	/**
+	 * Whether the field's "Allow user to hide" option is on.
+	 *
+	 * @param string $field eg. user_something
+	 * @return bool
+	 */
+	public function canBeHidden($field)
+	{
+		$parms = explode('^,^', (string) $this->getFieldAttribute($field, 'parms'));
+
+		return !empty($parms[3]);
+	}
+
+	/**
+	 * Whether the member a value belongs to chose to hide it from the current viewer; the member and administrators always see it.
+	 *
+	 * @param string $field eg. user_something
+	 * @param array $owner that member's row, as {@see e107::user()} returns it
+	 * @return bool
+	 */
+	public function isHiddenFromViewer($field, $owner)
+	{
+		$viewer = e107::getUser();
+
+		return !$viewer->isAdmin() && $viewer->getId() !== (int) varset($owner['user_id']) && $this->canBeHidden($field)
+			&& strpos((string) varset($owner['user_hidden_fields']), '^'.$field.'^') !== false;
+	}
+
+
 
 	/**
 	 *	Check for reserved field names.
@@ -456,6 +485,7 @@ class e107_user_extended
 	 * @param array $inArray is the input data (usually from $_POST or $_POST['ue'], although doesn't have to be) - may have 'surplus' values
 	 * @param array $hideArray is a set of possible 'hide' flags
 	 * @param boolean $isSignup TRUE causes required fields to be specifically checked, else only data passed is checked
+	 * @param string $hiddenBefore the member's stored user_hidden_fields; a field that $inArray leaves out, or that the user may not update, keeps its flag
 	 *
 	 *	@return array with three potential subkeys:
 	 *		'data' - valid data values (key is field name)
@@ -463,15 +493,14 @@ class e107_user_extended
 	 *		'errors' - data values in error
 	 *		'errortext' - error message corresponding to erroneous value
 	 *
-	 *	@todo - does $hidden_fields need to be merged with values for fields not processed? (Probably not - should only relate to fields current user can see)
 	 *	@todo - make sure admin can edit fields of other users
 	 */
-	public function userExtendedValidateAll($inArray, $hideArray, $isSignup=FALSE)
+	public function userExtendedValidateAll($inArray, $hideArray, $isSignup=FALSE, $hiddenBefore='')
 	{
 		$tp = e107::getParser();
 		
 		$eufVals = array();		// 'Answer' array
-		$hideFlags = array();
+		$hideFlags = array_fill_keys(array_filter(explode('^', (string) $hiddenBefore)), true);
 		
 		foreach ($this->fieldDefinitions as $k => $defs)
 		{
@@ -500,15 +529,16 @@ class e107_user_extended
 						{
 							$eufVals['data'][$f] = $tp->toDB($val);
 						}
+						unset($hideFlags[$f]);
 						if (isset($hideArray[$f]))
 						{
-							$hideFlags[] = $f;
+							$hideFlags[$f] = true;
 						}
 					}
 				}
 			}
 		}
-		$hidden_fields = implode('^', $hideFlags);
+		$hidden_fields = implode('^', array_keys($hideFlags));
 		if ($hidden_fields != '')
 		{
 			$hidden_fields = '^'.$hidden_fields.'^';
