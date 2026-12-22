@@ -179,4 +179,24 @@ trait CorePrefs
 			$config->set($key, $value);
 		}
 	}
+
+	/**
+	 * Registers a plugin's e_url.php as a plugin scan does, with its SEF URLs on or off, for one test; call what it returns in a finally block.
+	 *
+	 * @param string $plugin the plugin folder
+	 * @param bool $sef
+	 * @return callable puts the e_url_list preference and the URL registry {@see \e107::url()} reads back as they were found
+	 */
+	protected function withPluginUrls($plugin, $sef)
+	{
+		$registry = \e107::getRegistry('core/e107/addons/e_url');
+		$restorePrefs = $this->withCorePrefs(array('e_url_list' => array_merge((array) \e107::getPref('e_url_list'), array($plugin => $sef ? 1 : 0))));
+		\e107::setRegistry('core/e107/addons/e_url', null);
+
+		return static function () use ($restorePrefs, $registry)
+		{
+			\e107::setRegistry('core/e107/addons/e_url', $registry);
+			$restorePrefs();
+		};
+	}
 }
