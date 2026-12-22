@@ -895,7 +895,7 @@ class e_menuManager
 
 				<textarea name='pagelist' class='e-save span3 tbox' cols='60' rows='8'>" . $menu_pages . "</textarea>
 			</div>
-			<div class='  span4 col-md-4'><small>".MENLAN_28."</small></div>
+			<div class='  span4 col-md-4'><small>".$tp->toHTML(MENLAN_28, true)."</small></div>
 		</div></td></tr>
 		</table>";
 

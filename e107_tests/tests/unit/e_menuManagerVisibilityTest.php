@@ -35,6 +35,14 @@ class e_menuManagerVisibilityTest extends \Test\Unit
 		self::assertSame($rule, $this->attributesOf($form, '//input[@name="listtype"][@checked]/@value'), 'the ticked option');
 	}
 
+	public function testTheVisibilityFormsHintPrintsItsExampleInBold()
+	{
+		$form = $this->visibilityFormFor('');
+
+		self::assertSame(array('page.php?1!'), $this->attributesOf($form, '//small/strong'));
+		self::assertStringNotContainsString('[b]', $form);
+	}
+
 	/**
 	 * @return array[]
 	 */
