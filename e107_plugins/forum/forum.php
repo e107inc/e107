@@ -271,6 +271,7 @@ class forum_front
 			$newThreadList = $forum->threadGetNew(10);
 			foreach($newThreadList as $thread)
 			{
+				$thread['thread_sef'] = $forum->getThreadSef($thread);
 				$this->sc->setVars($thread);
 				$forum_newstring .= $tp->parseTemplate($FORUM_NEWPOSTS_MAIN, true, $this->sc);
 			}
