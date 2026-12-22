@@ -5495,9 +5495,13 @@ var_dump($select_options);*/
 		}
 
 		$tp = $this->tp;
+		$value = $tp->inOneReading($value);
 		$html = preg_replace_callback('#<[a-z](?:[^<>"\'&]++|&quot;(?:[^"\'&]++|&(?!quot;))*+&quot;|&\#039;(?:[^"\'&]++|&(?!\#039;))*+&\#039;|&(?!quot;|\#039;))*+>#i', function ($tag) use ($tp)
 		{
-			return $tp->toHTML($tag[0], false, 'defaults_off,scripts_on,nobreak,retain_nl');
+			$end = (stripos($tag[0], '<iframe') === 0) ? '</iframe>' : '';
+			$shown = $tp->toHTML($tag[0] . $end, false, 'defaults_off,scripts_on,nobreak,retain_nl');
+
+			return ($end === '') ? $shown : (string) substr($shown, 0, -strlen($end));
 		}, $value);
 
 		return ($html === null) ? htmlspecialchars($value, ENT_QUOTES, 'UTF-8') : $html;

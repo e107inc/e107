@@ -356,6 +356,161 @@ EXPECTED;
 	}
 
 	/**
+	 * A comment, an iframe or a script begins only where a browser reads one, not in an attribute value.
+	 */
+	public function testToHTMLReadsNoCommentInsideATag()
+	{
+		$tests = array(
+			'opened in a stored value'                 => array(
+				'<p title=&quot;&{<!--}&quot;>a</p><!----><img title=&quot; onclick=bad() &quot;>',
+				'<p title="&amp;{&lt;!--}">a</p><!----><img title=" onclick&#61;bad() ">',
+				'<p title="&{<!--}">a</p><!----><img title=" onclick=bad() ">',
+			),
+			'opened in noscript text'                  => array(
+				'<noscript><b title=&quot;&{<!--}&quot;>a</b></noscript><p>x</p><!----><b title=&quot; onclick=bad() &quot;>y</b>',
+				'<noscript><b title="&amp;{&lt;!--}">a</b></noscript><p>x</p><!----><b title=" onclick&#61;bad() ">y</b>',
+				'<noscript><b title="&{<!--}">a</b></noscript><p>x</p><!----><b title=" onclick=bad() ">y</b>',
+			),
+			'a style named in noscript text'           => array(
+				'<noscript><b title=&quot;&{<style >}&quot;>a</b></noscript><!-- --&gt;<i lang=x>i</i> -->',
+				'<noscript><b title="&{&lt;style >}">a</b></noscript><!-- --&amp;gt;&lt;i lang=x&#62;i&lt;/i&#62; -->',
+			),
+			'noscript text with an end tag in a value' => array(
+				'<noscript><b title=&quot;&{</noscript>}&quot; lang=&quot;&{<!--}&quot;>a</b></noscript><!----><b title=&quot; onclick=bad() &quot;>b</b>',
+				'<noscript><b title="&amp;{&lt;/noscript&#62;}" lang="&amp;{&lt;!--}">a</b></noscript><!----><b title=" onclick&#61;bad() ">b</b>',
+				'<noscript><b title="&{</noscript>}" lang="&{<!--}">a</b></noscript><!----><b title=" onclick=bad() ">b</b>',
+			),
+			'an iframe with a comment in its title'    => array(
+				'<iframe src=&quot;/x&quot; title=&quot;<!---->&quot;>[b]a[/b]</iframe><img title=&quot; onclick=bad() &quot;>',
+				'<iframe src="/x" title="<!---->">&#91;b]a&#91;/b]</iframe><img title=" onclick=bad() ">',
+			),
+			'after an iframe with no text'             => array(
+				'<iframe src=&quot;/x&quot;></iframe><p>a</p><b title=&quot;&{</iframe><img src=x onclick=bad()>}&quot;>b</b>',
+				'<iframe src="/x"></iframe><p>a</p><b title="&{</iframe><img src=x onclick=bad()>}">b</b>',
+			),
+			'an iframe with its end tag in a comment'  => array(
+				'<iframe src=&quot;/x&quot;><!-- </iframe> --><b title=&quot;&{</iframe><img src=x onclick=bad()>}&quot;>b</b></iframe><p>a</p>',
+				'<iframe src="/x"><!-- &lt;/iframe&#62; -->&lt;b title=&quot;&amp;&#123;&lt;/iframe&#62;&lt;img src=x onclick=bad()&#62;}&quot;&#62;b&lt;/b&#62;&lt;/iframe&#62;&lt;p&#62;a&lt;/p&#62;</iframe></noscript>',
+			),
+			'an iframe after a tag never closed'       => array(
+				'<iframe><b title=&#039;&{&#039; a=&quot;}&#039;>x</b></iframe><iframe><!-- </iframe><img src=x onclick=bad()> --></iframe>',
+				'<iframe>&lt;b title=&#039;&amp;&#123;&#039; a=&quot;}&#039;&#62;x&lt;/b&#62;&lt;/iframe&#62;&lt;iframe&#62;<!-- &lt;/iframe&#62;&lt;img src=x onclick=bad()&#62; -->&lt;/iframe&#62;</iframe></noscript>',
+			),
+			'an iframe and a comment never closed'     => array(
+				'<p>a</p><iframe src=&quot;/x&quot;><!-- b',
+				'<p>a</p><iframe src="/x"><!-- b--></iframe></noscript>',
+			),
+			'an iframe and a tag never closed'         => array(
+				'<p>a</p><iframe src=&quot;/x&quot;><b title=&quot;x',
+				'<p>a</p><iframe src="/x">&lt;b title=&quot;x</iframe></noscript>',
+			),
+			'a comment after a tag'                    => array(
+				'<b title=&quot;x&quot;>b</b><!-- --&gt;<img src=x onclick=bad()> -->',
+				'<b title="x">b</b><!-- --&amp;gt;&lt;img src=x onclick=bad()&#62; -->',
+			),
+		);
+
+		foreach ($tests as $name => $test)
+		{
+			self::assertSame($test[1], $this->tp->toHTML($test[0], false, 'USER_BODY'), $name);
+
+			if (isset($test[2]))
+			{
+				self::assertSame($this->elementsRead($test[2]), $this->elementsRead($test[1]), $name . ': the same to a reader in either spelling');
+			}
+		}
+	}
+
+	/**
+	 * A stored text shows its own elements and attributes only, wherever a comment in one of its tags is taken to end.
+	 */
+	public function testToHTMLShowsATagHoldingACommentAsItIsSavedNow()
+	{
+		$tests = array(
+			'an address'                    => array('<p><a href=&quot;#<!--&quot;><img src=&quot;a&quot; onload=bad()>-->&quot;>y</a></p>', array('p', 'a href', 'img src')),
+			'an address, one tag'           => array('<p><a href=&quot;#<!--&quot;/onload=bad()/x=&quot;-->&quot;>y</a></p>', array('p', 'a href')),
+			'an address, never closed'      => array('<p><a href=&quot;#<!--&quot;><img src=&quot;a&quot; onload=bad()>&quot;>y</a></p>', array('p', 'a href', 'img src')),
+			'after the comment'             => array('<p><a href=&quot;#<!--&quot;>-->&{<i onload=bad()>}&quot;>y</a></p>', array('p', 'a href', 'i')),
+			'an end tag of a template'      => array('<a href=&quot;<!--</template>&quot; onload=bad() x=&quot;-->&quot;>y</a>', array('a href')),
+			'a title in a noscript'         => array('<noscript><a title=&quot;<!--</noscript><svg/onload=bad()>-->&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
+			'a language in a noscript'      => array('<noscript><a xml:lang=&quot;<!--</noscript><svg/onload=bad()>-->&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
+			'a namespace in a noscript'     => array('<noscript><a xmlns=&quot;<!--</noscript><svg/onload=bad()>-->&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
+			'a frame address in a noscript' => array('<noscript><iframe src=&quot;</noscript><i/onload=bad()>&quot;>y</iframe></noscript><p>z</p>', array('noscript', 'p')),
+			'a line break in a noscript'    => array("<noscript><iframe title=&quot;&{<\x02/noscript><i/onload=bad()>}&quot;>y</iframe></noscript><p>z</p>", array('noscript', 'p')),
+			'a constant in a noscript'      => array('<noscript><a title=&quot;&{</no{e_BASE}script><i/onload=bad()>}&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
+		);
+
+		foreach ($tests as $name => $test)
+		{
+			foreach (array('', 'BODY', 'USER_BODY', 'TITLE', 'E_BODY') as $modifiers)
+			{
+				foreach (array(true, false) as $parseBB)
+				{
+					$html = $this->tp->toHTML($test[0], $parseBB, $modifiers);
+					$read = array_keys($this->elementsRead(preg_replace('#<noscript>.*?</noscript#is', '<noscript></noscript', $html)));
+					self::assertSame($test[1], $read, $name . ', ' . $modifiers . ': ' . $html);
+				}
+			}
+		}
+	}
+
+	/**
+	 * What a text holds besides such a tag is shown as it always is.
+	 */
+	public function testToHTMLKeepsTheRestOfATextHoldingACommentInATag()
+	{
+		$tag = '<b title=&quot;<!-- it&#039;s &amp;quot;x&amp;quot; -->&quot;>t</b>';
+		$rest = array(
+			'a bbcode'          => '<p>[b]b[/b] [link=/x]y[/link]</p>',
+			'a shortcode'       => '<p>{SITENAME} <a href=&quot;{e_BASE}x.php?a=1&amp;b=2&quot;>y</a></p>',
+			'a code block'      => '[code]&lt;b title=&quot;x&quot;&gt;{SITENAME}[/code]',
+			'preformatted text' => '<pre class=&quot;c&quot;>&#123;SITENAME&#125; &lt;b</pre>',
+			'signs'             => '<p>&#036;5 &amp;lt; 6, it&#039;s a &#092;n &nbsp;&quot;q&quot;</p>',
+			'a comment'         => '<!-- <i>x</i> --><p>c</p>',
+			'an html block'     => '[html]<p title=&quot;x&quot;>[i]c[/i] {SITENAME}</p>[/html]',
+			'written brackets'  => '<p title=&quot;&#123;SITENAME&#125; &#x7b;SITENAME&#x7D; &#91;b&#93;&quot;>&#123;SITENAME&#125; &#x7b;SITENAME&#x7D; &#0123;e_BASE&#0125; &lbrace;SITENAME&rbrace;</p>',
+			'written bbcodes'   => '<p>&#91;b&#93;x&#91;/b&#93; &#x5B;b&#x5d;x&#x5B;/b&#x5d; &#91;html] &amp;#123;SITENAME&amp;#125; &amp;amp;#91;b]</p>',
+			'a body'            => '<div><!-- <body class=&quot;x&quot;> --><p>c</p></div>',
+			'written in code'   => '<code>&#123;SITENAME&#125; &#91;b]</code><pre>&#x7b;SITENAME&#x7d;</pre>',
+		);
+
+		foreach ($rest as $name => $text)
+		{
+			$expected = $this->tp->toHTML($text, true, 'BODY');
+			self::assertNotEmpty($expected, $name);
+			self::assertSame('<b title="&lt;!-- it\'s &#x22;x&#x22; --&#62;">t</b>' . $expected, $this->tp->toHTML($tag . $text, true, 'BODY'), $name);
+		}
+	}
+
+	/**
+	 * @param string $html
+	 * @return string[] the attribute values an HTML parser reads in $html, by element and attribute; an element without attributes by its name alone
+	 */
+	private function elementsRead($html)
+	{
+		$document = new DOMDocument();
+		$errors = libxml_use_internal_errors(true);
+		$document->loadHTML('<html><body>' . $html . '</body></html>');
+		libxml_clear_errors();
+		libxml_use_internal_errors($errors);
+		$read = array();
+
+		foreach ($document->getElementsByTagName('body')->item(0)->getElementsByTagName('*') as $element)
+		{
+			$names = array();
+
+			foreach ($element->attributes as $attribute)
+			{
+				$names[$element->nodeName . ' ' . $attribute->nodeName] = $attribute->nodeValue;
+			}
+
+			$read += $names ? $names : array($element->nodeName => '');
+		}
+
+		return $read;
+	}
+
+	/**
 	 * Stripping a script must never join the markup on either side of it into a tag, nor move where an attribute value ends.
 	 */
 	public function testToHTMLNeverJoinsMarkupAcrossAScriptItStrips()
