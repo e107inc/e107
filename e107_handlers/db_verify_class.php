@@ -35,6 +35,8 @@ class db_verify
 	var $fixList = array();
 	private $currentTable = null;
 	private $internalError = false;
+	/** @var array[] by table name, what {@see db_verify::columnsWithTextToLose()} found */
+	private $textToLose = array();
 	
 	var $fieldTypes = array('time','timestamp','datetime','year','tinyblob','blob',
 							'mediumblob','longblob','tinytext','mediumtext','longtext','text','date', 'json');
@@ -869,6 +871,129 @@ class db_verify
 
 
 	/**
+	 * Runs one statement that creates or changes a table, and logs what came of it. Where the server would cut text while it copies the rows, it refuses the statement instead and the table stays as it was.
+	 *
+	 * @param string $table name without the prefix
+	 * @param string $query
+	 * @return bool
+	 */
+	public function alterWithoutCuttingText($table, $query)
+	{
+		$sql = e107::getDb();
+		$log = e107::getLog();
+		$strict = $this->wouldCutText($table, $query);
+
+		if($strict)
+		{
+			$sql->gen("SET @e107_sql_mode = @@SESSION.sql_mode, SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_ALL_TABLES')");
+		}
+
+		$done = ($sql->gen($query) !== false);
+
+		if($done)
+		{
+			$log->addDebug(defset('LAN_UPDATED', 'Updated').'  ['.$query.']');
+		}
+		else
+		{
+			$log->addWarning(defset('LAN_UPDATED_FAILED', 'Update Failed').'  ['.$query.']');
+			$log->addWarning($sql->getLastErrorText()); // PDO compatible.
+		}
+
+		if($strict)
+		{
+			$sql->gen('SET SESSION sql_mode = @e107_sql_mode');
+		}
+
+		return $done;
+	}
+
+
+	/**
+	 * Whether the server would cut text of the table while it runs the statement. It reads a char or varchar column again whenever it copies the rows, and any other one only when the statement changes that column.
+	 *
+	 * @param string $table name without the prefix
+	 * @param string $query
+	 * @return bool
+	 */
+	private function wouldCutText($table, $query)
+	{
+		foreach($this->columnsWithTextToLose($table) as $column => $loses)
+		{
+			if($loses['copied'] || ($loses['changed'] && preg_match('/`'.preg_quote($column, '/').'` \w*(?:char|text|json)/i', $query)))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+
+	/**
+	 * Which UTF-8 and binary columns lose text when the server reads them again, as after an upgrade in place from MySQL 5.7 to 8.0, or gives them the character set of the table. A check the server refuses counts as a loss.
+	 *
+	 * @param string $table name without the prefix
+	 * @return array[] column name => ['copied' => bool, 'changed' => bool]
+	 */
+	private function columnsWithTextToLose($table)
+	{
+		if(isset($this->textToLose[$table]))
+		{
+			return $this->textToLose[$table];
+		}
+
+		$sql = e107::getDb();
+		$name = "'".$sql->escape(MPREFIX.$table)."'";
+		$checks = $columns = $rows = array();
+		$refused = $sql->gen("SELECT c.COLUMN_NAME AS text_column, c.DATA_TYPE AS text_type, c.CHARACTER_SET_NAME AS text_charset, SUBSTRING_INDEX(t.TABLE_COLLATION, '_', 1) AS table_charset
+			FROM information_schema.COLUMNS c
+			JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = DATABASE() AND t.TABLE_NAME = ".$name."
+			WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME = ".$name." AND (c.CHARACTER_SET_NAME LIKE 'utf8%' OR c.DATA_TYPE LIKE '%binary' OR c.DATA_TYPE LIKE '%blob')") === false;
+
+		if(!$refused)
+		{
+			$rows = $sql->rows();
+		}
+
+		foreach($rows as $n => $row)
+		{
+			$column = '`'.str_replace('`', '``', $row['text_column']).'`';
+			$bytes = 'CAST('.$column.' AS BINARY)';
+			$unreadable = 'NOT (CAST(CONVERT('.$bytes.' USING utf8mb4) AS BINARY) <=> '.$bytes.')';
+			$checks[] = 'MAX('.$unreadable.') AS copied_'.$n;
+			$checks[] = 'MAX('.($row['text_charset']
+				? $unreadable.' OR NOT (CAST(CONVERT(CONVERT('.$column.' USING '.$row['table_charset'].') USING utf8mb4) AS BINARY) <=> CAST(CONVERT('.$column.' USING utf8mb4) AS BINARY))'
+				: 'NOT (CAST(CONVERT('.$bytes.' USING '.$row['table_charset'].') AS BINARY) <=> '.$bytes.')').') AS changed_'.$n;
+		}
+
+		$refused = $refused || ($checks && $sql->gen('SELECT '.implode(', ', $checks).' FROM `'.MPREFIX.$table.'`') === false);
+
+		if($refused)
+		{
+			e107::getLog()->addWarning('The table '.MPREFIX.$table.' could not be checked for text that a change would cut, so it is changed in strict mode: '.$sql->getLastErrorText());
+			$columns[''] = array('copied' => true, 'changed' => true);
+		}
+		elseif($checks)
+		{
+			$found = $sql->fetch();
+
+			foreach($rows as $n => $row)
+			{
+				$columns[$row['text_column']] = array(
+					'copied'  => $found['copied_'.$n] && in_array(strtolower($row['text_type']), array('char', 'varchar'), true),
+					'changed' => (bool) $found['changed_'.$n],
+				);
+			}
+		}
+
+		$this->textToLose[$table] = $columns;
+
+		return $columns;
+	}
+
+
+	/**
 	 * Fix tables
 	 * FixArray eg. [core][table][field] = alter|create|index| etc. 
 	 */
@@ -912,23 +1037,9 @@ class db_verify
 						$query = $this->getFixQuery($mode,$table,$field,$this->sqlFileTables[$j]['data'][$id],$this->sqlFileTables[$j]['engine'][$id]);
 
 
-						// $mes->addDebug("Query: ".$query);		
-						// continue;	
-
-
-						if(e107::getDb()->gen($query) !== false)
+						if($this->alterWithoutCuttingText($table, $query))
 						{
-							$log->addDebug(defset('LAN_UPDATED', 'Updated').'  ['.$query.']');
 							$toFix--;
-						} 
-						else 
-						{
-							$log->addWarning(defset('LAN_UPDATED_FAILED', 'Update Failed').'  ['.$query.']');
-							$log->addWarning(e107::getDb()->getLastErrorText()); // PDO compatible.
-							/*if(mysql_errno())
-							{
-								$log->addWarning('SQL #'.mysql_errno().': '.mysql_error());
-							}*/
 						}
 					}	
 				}
