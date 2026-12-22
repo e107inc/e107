@@ -1040,6 +1040,31 @@ class e107forum
 	}
 
 	/**
+	 * Find the forums a friendly address leads to: the one it names and the one its topic is in.
+	 *
+	 * @param string $path from {@see e_online::getFriendlyPath()}
+	 * @param e_db $sql
+	 * @return int[] 0 for a forum or a topic that is not there
+	 */
+	public static function findForumsInPath($path, $sql)
+	{
+		$parts = explode('/', $path);
+		$forums = array();
+
+		if(isset($parts[1]) && $parts[1] !== '')
+		{
+			$forums[] = $sql->retrieve('forum', 'forum_id', "forum_sef = '".e107::getParser()->toDB(rawurldecode($parts[1]))."'");
+		}
+
+		if(isset($parts[2]))
+		{
+			$forums[] = $sql->retrieve('forum_thread', 'thread_forum_id', 'thread_id = '.(int) $parts[2]);
+		}
+
+		return array_map('intval', $forums);
+	}
+
+	/**
 	 * A post's text without the [hide] blocks {@see e_bbcode::hideBlocks()} finds, each left as a space, for a rendering that cannot decide who may read one.
 	 *
 	 * @param string $text

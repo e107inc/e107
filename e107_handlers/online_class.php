@@ -455,6 +455,35 @@ class e_online
 
 
 	/**
+	 * Get the path of a friendly address, which can spell out the name of what it leads to.
+	 *
+	 * @param string $location as {@see goOnline()} records it
+	 * @return string without the site's base, index.php and the query; '' for the front page and for a script the site has
+	 */
+	public static function getFriendlyPath($location)
+	{
+		$path = explode('?', e107::stripBasePath($location, e_HTTP));
+
+		if(preg_match('#^(.+?\.php)(?:\..*)?$#', $path[0], $script) && is_file(e_ROOT.$script[1]))
+		{
+			return '';
+		}
+
+		return trim(e107::stripBasePath($path[0], 'index.php/'), '/');
+	}
+
+	/**
+	 * Tell whether a friendly path is the forum's, on a site that has the forum.
+	 *
+	 * @param string $path from {@see getFriendlyPath()}
+	 * @return bool
+	 */
+	public static function isForumPath($path)
+	{
+		return strtok($path, '/') === 'forum' && e107::isInstalled('forum') && is_readable(e_PLUGIN.'forum/forum_class.php');
+	}
+
+	/**
 	 * @param $debug
 	 * @return array|string
 	 */

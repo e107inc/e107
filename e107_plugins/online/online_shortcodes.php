@@ -244,7 +244,7 @@ class online_shortcodes extends e_shortcode
 						$pinfo = 'download.php';
 						$online_location_page = 'download';
 					}
-					elseif (strpos($online_location_page, 'forum') !== false)
+					elseif (strpos($online_location_page, 'forum') !== false || e_online::isForumPath(e_online::getFriendlyPath($pinfo)))
 					{
 						$pinfo = e_PLUGIN.'forum/forum.php';
 						$online_location_page = 'forum';
