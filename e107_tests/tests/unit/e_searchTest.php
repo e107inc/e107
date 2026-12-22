@@ -1054,9 +1054,9 @@
 			return array(
 				'_blank' => array(
 					'blank_id' => 1,
-					'blank_nick' => '1.Ahsanul',
-					'blank_message' => 'A message',
-					'blank_datestamp' => $datestamp,
+					'blank_name' => 'A name',
+					'blank_folder' => 'opt1',
+					'blank_date' => $datestamp,
 				),
 				'chatbox_menu' => array(
 					'cb_id' => 1,
@@ -1342,6 +1342,30 @@
 		}
 
 		/**
+		 * The scaffold plugin authors copy has to search columns its own table has.
+		 */
+		public function testTheBlankPluginSearchesColumnsItsTableDeclares()
+		{
+			e107::coreLan('search');
+			require_once(e_HANDLER.'db_verify_class.php');
+			require_once(e_PLUGIN.'_blank/e_search.php');
+
+			$dbv = new db_verify();
+			$file = $dbv->getSqlFileTables(file_get_contents(e_PLUGIN.'_blank/_blank_sql.php'));
+			$declared = array_keys($dbv->getFields($file['data'][0]."\n"));
+
+			$addon = new _blank_search('');
+			$config = $addon->config();
+			$where = $addon->where(array('time' => 60, 'on' => 'new', 'author' => '1')).$addon->where(array('author' => 'Somebody'));
+			preg_match_all('/\bblank_\w+/', $where, $filtered);
+
+			$used = array_merge($config['return_fields'], array_keys($config['search_fields']), array_keys($config['order']), $filtered[0]);
+
+			self::assertSame(array('blank_date', 'blank_author', 'blank_author'), $filtered[0]);
+			self::assertSame(array(), array_values(array_diff($used, $declared)));
+		}
+
+		/**
 		 * search_class.php joins pre_title straight onto the title, so the separator can only come from the addon.
 		 *
 		 * @see https://github.com/e107inc/e107/issues/6298
@@ -1350,7 +1374,7 @@
 		{
 			e107::coreLan('search');
 
-			$emptyForThisRow = array('forum', 'page');
+			$emptyForThisRow = array('_blank', 'forum', 'page');
 
 			foreach($this->searchAddonRows() as $plugin => $row)
 			{

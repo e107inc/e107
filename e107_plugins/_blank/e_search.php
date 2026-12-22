@@ -29,11 +29,11 @@ class _blank_search extends e_search // include plugin-folder in the name.
 								'author'=> array('type'	=> 'author',	'text' => LAN_SEARCH_61)
 							),
 							
-			'return_fields'	=> array('blank_id', 'blank_nick', 'blank_message', 'blank_datestamp'),
-			'search_fields'	=> array('blank_nick' => '1', 'blank_message' => '1'), // fields and weights.
+			'return_fields'	=> array('blank_id', 'blank_name', 'blank_folder', 'blank_date'),
+			'search_fields'	=> array('blank_name' => '1', 'blank_folder' => '1'), // fields and weights.
 			
-			'order'			=> array('blank_datestamp' => 'DESC'),
-			'refpage'		=> 'chat.php'
+			'order'			=> array('blank_date' => 'DESC'),
+			'refpage'		=> '_blank.php'
 		);
 
 
@@ -47,15 +47,13 @@ class _blank_search extends e_search // include plugin-folder in the name.
 	{
 		$tp = e107::getParser();
 
-		preg_match("/([0-9]+)\.(.*)/", $row['blank_nick'], $user);
-
 		$res = array();
 	
-		$res['link'] 		= e_PLUGIN."blank_menu/_blank.php?".$row['blank_id'].".fs";
-		$res['pre_title'] 	= LAN_SEARCH_7." ";
-		$res['title'] 		= $user[2];
-		$res['summary'] 	= $row['blank_message'];
-		$res['detail'] 		= $tp->toDate($row['blank_datestamp'], "long");
+		$res['link'] 		= e_PLUGIN."_blank/_blank.php?".$row['blank_id'].".fs";
+		$res['pre_title'] 	= "";
+		$res['title'] 		= $row['blank_name'];
+		$res['summary'] 	= $row['blank_folder'];
+		$res['detail'] 		= $tp->toDate($row['blank_date'], "long");
 
 		return $res;
 		
@@ -75,13 +73,13 @@ class _blank_search extends e_search // include plugin-folder in the name.
 		
 		if (vartrue($parm['time']) && is_numeric($parm['time'])) 
 		{
-			$qry .= " blank_datestamp ".($parm['on'] == 'new' ? '>=' : '<=')." '".(time() - $parm['time'])."' AND";
+			$qry .= " blank_date ".($parm['on'] == 'new' ? '>=' : '<=')." '".(time() - $parm['time'])."' AND";
 		}
 
 		if (vartrue($parm['author'])) 
 		{
 			$authorId = $this->authorId($parm['author']);
-			$qry .= $authorId ? " blank_nick LIKE '".$authorId.".%' AND" : " blank_nick LIKE '%".$tp -> toDB($parm['author'])."%' AND";
+			$qry .= $authorId ? " blank_author = '".$authorId."' AND" : " blank_author IN (SELECT user_id FROM ".MPREFIX."user WHERE user_name LIKE '%".$tp -> toDB($parm['author'])."%') AND";
 		}
 		
 		return $qry;
