@@ -83,9 +83,11 @@ class social_admin
 		if($action === 'create' || $action === 'edit')
 		{
 			$data['news_id'] = $id;
+			$title = $tp->toHTML($ui->getModel()->getData('news_title'), true);
+			$description = $tp->toHTML($ui->getModel()->getData('news_meta_description'), true);
 
 			$shareData = array(
-				'title'     => $tp->post_toHTML($data['news_title']),
+				'title'     => $title,
 				'url'       => e107::getUrl()->create('news/view/item', $data, 'full=1'),
 				'hashtags'  => $data['news_meta_keywords']
 			);
@@ -96,8 +98,8 @@ class social_admin
 						<div class="media">
 							<div class="media-left"><a target="_blank" href="'.$shareData['url'].'" title="'.LAN_EFORM_010.'">'.$tp->toImage($data['news_thumbnail'][0], array('w'=>100, 'h'=>100, 'crop'=>1, 'class'=>'media-object')).'</a></div>
 							<div class="media-body">
-								<h4 class="media-header">'.$tp->post_toHTML($data['news_title']).'</h4>
-								<p><small>'.$tp->post_toHTML($data['news_meta_description'])."</small></p>".$this->share($shareData).'
+								<h4 class="media-header">'.$title.'</h4>
+								<p><small>'.$description."</small></p>".$this->share($shareData).'
 							</div>	
 						</div>
 					</div>
