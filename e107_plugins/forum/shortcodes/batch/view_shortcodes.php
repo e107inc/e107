@@ -939,7 +939,13 @@ class plugin_forum_view_shortcodes extends e_shortcode
     		<ul class="dropdown-menu dropdown-menu-right dropdown-menu-end text-right text-end">';
 
 
-		$text .= "<li class='text-right text-end'><a class='dropdown-item' href='" . e_HTTP . "email.php?plugin:forum." . $threadID . "'>" . LAN_FORUM_2044 . " " . $tp->toGlyph('fa-envelope') . "</a></li>";
+		$email = $tp->parseTemplate("{EMAIL_ITEM=" . LAN_FORUM_2044 . "^plugin:forum." . $threadID . "^dropdown-item}");
+
+		if($email !== '')
+		{
+			$text .= "<li class='text-right text-end'>" . $email . "</li>";
+		}
+
 		$text .= "<li class='text-right text-end'><a class='dropdown-item' href='" . e_HTTP . "print.php?plugin:forum." . $threadID . "'>" . LAN_FORUM_2045 . " " . $tp->toGlyph('fa-print') . "</a></li>"; // FIXME
 
 		if(USER) // Report
