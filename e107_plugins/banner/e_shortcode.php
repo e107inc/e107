@@ -65,6 +65,8 @@ class banner_shortcodes extends e_shortcode
 		$tp = e107::getParser();
 		if(!$row['banner_image'])
 		{
+			e107::lan('banner');
+
 			return "<a href='" . e_HTTP . 'banner.php?' . $row['banner_id'] . "' rel='external'>" . BANNERLAN_39 . "</a>";
 		}
 
