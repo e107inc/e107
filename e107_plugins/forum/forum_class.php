@@ -2940,9 +2940,10 @@ class e107forum
 		*/
 
 		//  issue #3337 fixed usage of old v1 table names
-		$qry = "SELECT t.*, u.user_name
+		$qry = "SELECT t.*, u.user_name, f.forum_sef
 		FROM `#forum_thread` AS t
 		LEFT JOIN `#user` AS u ON u.user_id = t.thread_lastuser
+		LEFT JOIN `#forum` AS f ON f.forum_id = t.thread_forum_id
 		WHERE t.thread_lastpost > ".(int) defset('USERLV', 0)."
 		AND t.thread_forum_id IN (".implode(',', array_map('intval', $visible)).")
 		{$viewed}
