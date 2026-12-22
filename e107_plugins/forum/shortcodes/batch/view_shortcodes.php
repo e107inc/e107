@@ -12,16 +12,15 @@ if(!defined('e107_INIT'))
 }
 
 
+/**
+ * @property array|null $param the New Forum Posts menu's settings, keyed nfp_*, handed over by {@see e_shortcode::setScVar()}, which a declared property would hide
+ */
 class plugin_forum_view_shortcodes extends e_shortcode
 {
 
 	protected $e107;
 	protected $defaultImgAttachSize = false;
 	public $pref;
-	public $param;
-
-
-	// $param is sent from nfp menu.
 
 	function __construct()
 	{
@@ -79,10 +78,9 @@ class plugin_forum_view_shortcodes extends e_shortcode
 		$pref = e107::getPref();
 		$post = strip_tags($tp->toHTML(e107forum::withoutHiddenBlocks($this->var['post_entry']), true, 'emotes_off, no_make_clickable', '', $pref['menu_wordwrap']));
 
-		// A template parm wins over the menu preference, which newforumposts_menu
-		// always fills in, so testing the preference first would never reach it.
-		$length = !empty($parm['truncate']) ? (int) $parm['truncate'] : (int) varset($this->param['nfp_characters'], 120);
-		$postfix = !empty($parm['postfix']) ? $parm['postfix'] : varset($this->param['nfp_postfix'], '...');
+		$menu = $this->param;
+		$length = !empty($parm['truncate']) ? (int) $parm['truncate'] : (int) varset($menu['nfp_characters'], 120);
+		$postfix = !empty($parm['postfix']) ? $parm['postfix'] : varset($menu['nfp_postfix'], '...');
 
 		return $tp->truncate($post, $length, $postfix);
 	}
