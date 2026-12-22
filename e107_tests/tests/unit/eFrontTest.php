@@ -329,6 +329,33 @@ class eFrontTest extends \Test\Unit
 		self::assertSame('target reached', $front->getResponse()->getBody());
 	}
 
+	public function testAControllerRefusesAResponseThatIsNotOne()
+	{
+		$this->expectException('InvalidArgumentException');
+
+		new core_frontfixture_lifecycle_controller(new eRequest('frontfixture/lifecycle/index'), new stdClass());
+	}
+
+	/**
+	 * @dataProvider argumentsRunRefuses
+	 */
+	public function testAControllerRefusesToRunOnTheWrongObjects($request, $response)
+	{
+		$controller = new core_frontfixture_lifecycle_controller(new eRequest('frontfixture/lifecycle/index'), new eResponse());
+
+		$this->expectException('InvalidArgumentException');
+
+		$controller->run($request, $response);
+	}
+
+	public static function argumentsRunRefuses()
+	{
+		return array(
+			'a request that is not one'  => array(new stdClass(), null),
+			'a response that is not one' => array(null, new stdClass()),
+		);
+	}
+
 	public function testAControllerRunsOnItsOwnAndHandsBackItsResponse()
 	{
 		$response = new eResponse();
