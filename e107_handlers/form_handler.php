@@ -1513,7 +1513,7 @@ class e_form
 			$parms['media'] = '_common';
 		}
 
-		$title = !empty($parms['help']) ? "title='".$parms['help']."'" : '';
+		$title = !empty($parms['help']) ? "title='".$this->tp->attributeValue($parms['help'])."'" : '';
 
 		if(!isset($parms['w']))
 		{
@@ -3811,7 +3811,7 @@ var_dump($select_options);*/
 	public function optgroup_open($label, $disabled = false, $options = null)
 	{
 		$unique = 'optgroup-'.$this->name2id($label);
-		return "<optgroup class='optgroup $unique ".varset($options['class'])."' label='{$label}'".($disabled ? " disabled='disabled'" : '').">\n";
+		return "<optgroup class='optgroup $unique ".varset($options['class'])."' label='".$this->tp->attributeValue($label)."'".($disabled ? " disabled='disabled'" : '').">\n";
 	}
 
 	/**
@@ -5827,7 +5827,7 @@ var_dump($select_options);*/
 
 			case 'ip':
 				//$e107 = e107::getInstance();
-				$value = "<span title='".$value."'>".e107::getIPHandler()->ipDecode($value).'</span>';
+				$value = "<span title='".$tp->attributeValue($value)."'>".e107::getIPHandler()->ipDecode($value).'</span>';
 				// else same
 			break;
 

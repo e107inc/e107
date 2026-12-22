@@ -1038,7 +1038,7 @@ class plugin_form_ui extends e_admin_form_ui
 		{
 
 			$conf_title = !empty($var['plugin_admin_caption']) ? $var['plugin_admin_caption'] : LAN_CONFIGURE . ' ' . $tp->toHTML($var['plugin_name'], "", "defs,emotes_off, no_make_clickable");
-			$plugin_config_icon = "<a class='btn btn-default' title='{$conf_title}' href='" . $var['plugin_admin_url'] . "' >" . ADMIN_CONFIGURE_ICON . "</a>";
+			$plugin_config_icon = "<a class='btn btn-default' title='" . $tp->attributeValue($conf_title) . "' href='" . $var['plugin_admin_url'] . "' >" . ADMIN_CONFIGURE_ICON . "</a>";
 		}
 
 		$text = "<div class='btn-group'>";
