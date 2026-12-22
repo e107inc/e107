@@ -683,7 +683,7 @@ class newsletter
 					<tr>
 						<td>".$val."</td>
 						<td>".$userlink."</td>
-						<td>".$nl_row['user_email']."</td>
+						<td>".e107::getParser()->attributeValue($nl_row['user_email'])."</td>
 						<td><a href='".e_SELF."?remove.{$p_id}.{$val}&amp;e-token=".defset('e_TOKEN')."'>".ADMIN_DELETE_ICON."</a>".(($nl_row['user_ban'] > 0) ? NLLAN_62 : "")."</td>
 					</tr>";
 				}

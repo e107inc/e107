@@ -55,11 +55,12 @@ class SocialLoginFixture extends AppFixture
 	 * @param string $provider
 	 * @param string $identifier what the provider calls the member
 	 * @param string $displayName
+	 * @param string $email
 	 * @return void
 	 */
-	public function haveProviderConnected($provider, $identifier, $displayName)
+	public function haveProviderConnected($provider, $identifier, $displayName, $email = '')
 	{
-		$this->probe('connect', array('provider' => $provider, 'identifier' => $identifier, 'name' => $displayName));
+		$this->probe('connect', array('provider' => $provider, 'identifier' => $identifier, 'name' => $displayName, 'email' => $email));
 	}
 
 	/**
@@ -232,6 +233,7 @@ switch($act)
 		$profile = new Hybridauth\User\Profile();
 		$profile->identifier = $payload['identifier'];
 		$profile->displayName = $payload['name'];
+		$profile->email = $payload['email'];
 		$_SESSION['HYBRIDAUTH::STORAGE'][strtolower($payload['provider'].'.user')] = $profile;
 		echo "PROBE_OK connect\n";
 		break;
