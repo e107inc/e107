@@ -8208,8 +8208,6 @@ class e_parse
 		//  Part 1 of 2
 		// clean out windows line-breaks.
 		$html = str_replace(array('&nbsp;', "\r", "\n", '{', '}'), array('__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '', self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__'), $html);
-		$html = str_replace('<?', '&lt;?', $html);
-
 
 		if (strpos($html, '<body') === false) // HTML Fragment
 		{
@@ -8238,6 +8236,7 @@ class e_parse
 
 		libxml_use_internal_errors(true);
 		$html = mb_encode_numericentity($html, [0x80, 0xffff, 0, 0xffff], 'UTF-8');
+		$html = str_replace('<?', '&lt;?', $html);
 
 		//	$fragment = $doc->createDocumentFragment();
 		//	$fragment->appendXML($html);
@@ -8478,6 +8477,12 @@ class e_parse
 			if ($node->nodeType === XML_ELEMENT_NODE)
 			{
 				$this->removeTextThatEndsEarly($doc, $node, $rawText);
+				continue;
+			}
+
+			if ($node->nodeType === XML_PI_NODE)
+			{
+				$parent->removeChild($node);
 				continue;
 			}
 
