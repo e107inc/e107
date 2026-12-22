@@ -14,6 +14,11 @@ class AdminFormStoredTextCest
 	/** As a plain box holds the start of STORED for somebody whose text is saved as HTML. */
 	const PLAIN_BOX = 'Look &amp;lt;/textarea&gt;&amp;lt;img id=n2q7c';
 
+	public function _after(AcceptanceTester $I)
+	{
+		$I->restoreSitePrefs();
+	}
+
 	public function aMembersCommentStaysTextInTheCommentsManager(AcceptanceTester $I)
 	{
 		$author = $I->haveMember('n2q7cmember', 'N2q7cMemberPass');
@@ -48,6 +53,26 @@ class AdminFormStoredTextCest
 		$I->amOnPage('/e107_admin/newspost.php?mode=main&action=edit&id='.$news);
 		$I->seeInSource(self::EDITOR_BOX);
 		$I->dontSeeElement('#n2q7c');
+	}
+
+	public function aNewsItemSavedFromPlainBoxesKeepsItsTexts(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('wysiwyg', '0');
+		$texts = array('news_body' => 'Body '.self::STORED, 'news_extended' => 'More '.self::STORED);
+		$news = $I->haveInDatabase('e107_news', \Test\Rows::news($texts + array(
+			'news_title'     => 'Stored text n2q7c',
+			'news_sef'       => 'stored-text-n2q7c',
+			'news_datestamp' => time() - 3600,
+			'news_author'    => 1,
+			'news_category'  => 1,
+		)));
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_admin/newspost.php?mode=main&action=edit&id='.$news);
+		$I->seeInSource('More '.self::PLAIN_BOX);
+		$I->submitForm('form[id$=-form]', array(), 'etrigger_submit');
+
+		$I->seeInDatabase('e107_news', array('news_id' => $news) + $texts);
 	}
 
 	public function aPageBodyStaysTextInThePageForm(AcceptanceTester $I)

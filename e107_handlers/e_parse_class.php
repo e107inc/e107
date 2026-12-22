@@ -875,6 +875,28 @@ class e_parse
 		}
 	}
 
+	/**
+	 * What {@see e_parse::toDB()} would store for a text, asked before anything is saved: nobody is warned that they may not post script.
+	 *
+	 * @param string   $data
+	 * @param int|null $author the id of the author whose rights decide, 0 for a guest; null for the current user
+	 * @return string
+	 */
+	public function toDBWithoutWarning($data, $author = null)
+	{
+		$warn = $this->warnAboutScript;
+		$this->warnAboutScript = false;
+
+		try
+		{
+			return $this->toDB($data, false, false, false, $author);
+		}
+		finally
+		{
+			$this->warnAboutScript = $warn;
+		}
+	}
+
 
 	/**
 	 *    Check for umatched 'dangerous' HTML tags
