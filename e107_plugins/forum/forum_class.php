@@ -2535,6 +2535,8 @@ class e107forum
 	 * exists names nobody, and under the LEFT JOIN this replaced it arrived as a
 	 * recipient with a NULL address.
 	 *
+	 * An account that is banned, not activated or deleted (user_ban 1, 2, 4 or 5) is left out.
+	 *
 	 * @param int $threadId
 	 * @return array user rows, each with user_id, user_name, user_email and
 	 *               user_lastvisit
@@ -2553,7 +2555,7 @@ class e107forum
 		$qry = "SELECT u.user_id, u.user_name, u.user_email, u.user_lastvisit
 			FROM `#forum_track` AS t
 			INNER JOIN `#user` AS u ON t.track_userid = u.user_id
-			WHERE t.track_thread = ".intval($threadId);
+			WHERE u.user_ban NOT IN (1, 2, 4, 5) AND t.track_thread = ".intval($threadId);
 
 		foreach($classes as $classId)
 		{
