@@ -126,18 +126,30 @@ if(e_AJAX_REQUEST )
 		
 		$newFile = eHelper::title2sef(SITENAME)."_".date("Y-m-d-H-i-s");
 			
-		$zip = e107::getFile()->zip($data, e_BACKUP.$newFile.".zip");	
+		$archiver = e107::getFile();
+		$zip = $archiver->zip($data, e_BACKUP.$newFile.".zip");
+		$unread = $archiver->getErrorMessage();
 			
-		echo DBLAN_60." <small>(".$zip.")</small><br />";
+		echo ($zip ? DBLAN_60." <small>(".$zip.")</small> " : "").htmlspecialchars($unread, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."<br />";
 		
 		echo DBLAN_61."<br />";
 
 		$dbfile = e107::getDb()->backup('*', $newFile.".sql", array('nologs'=>1, 'droptable'=>1));
 		
-		echo DBLAN_62." <small>(".$dbfile.")</small>";
+		$undumped = $dbfile ? '' : e107::getDb()->getLastErrorText();
 
-		e107::getLog()->addSuccess($zip." ".$dbfile, false)->save(DBLAN_63);
-		
+		echo $dbfile ? DBLAN_62." <small>(".$dbfile.")</small>" : htmlspecialchars($undumped, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+		$outcome = implode(' ', array_filter(array($zip, $dbfile, $unread, $undumped)));
+
+		if($zip && $dbfile)
+		{
+			e107::getLog()->addSuccess($outcome, false)->save(DBLAN_63);
+		}
+		else
+		{
+			e107::getLog()->addError($outcome, false)->save(DBLAN_68, E_LOG_WARNING);
+		}
 	}
 	
 	exit;
@@ -2469,6 +2481,11 @@ function table_list()
 
 	foreach($tables as $e107tab)
 	{
+		if(e107::getDb()->resolveTableName($e107tab) === false)
+		{
+			continue;
+		}
+
 		$count = (int) e107::getDb()->createQueryBuilder()->from($e107tab)->count();
 
 		if(!empty($count))

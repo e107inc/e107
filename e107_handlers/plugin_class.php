@@ -1153,15 +1153,7 @@ class e_plugin
 	 */
 	private function _detectLanGlobal($pluginDir)
 	{
-		$path_a = e_PLUGIN.$pluginDir."/languages/English_global.php"; // always check for English so we have a fall-back
-		$path_b = e_PLUGIN.$pluginDir."/languages/English/English_global.php";
-
-		if(file_exists($path_a) || file_exists($path_b))
-		{
-			return $pluginDir;
-		}
-
-		return false;
+		return e107\Language\GlobalLanguageList::ships($pluginDir) ? $pluginDir : false;
 	}
 
 
@@ -3967,10 +3959,7 @@ class e107plugin
 			e107::lan($this->plugFolder,'install',true);	
 		}
 			
-		$path_a = e_PLUGIN.$this->plugFolder."/languages/English_global.php"; // always check for English so we have a fall-back
-		$path_b = e_PLUGIN.$this->plugFolder."/languages/English/English_global.php";		
-		
-		if(file_exists($path_a) || file_exists($path_b))
+		if(e107\Language\GlobalLanguageList::ships($this->plugFolder))
 		{
 			switch ($function)
 			{

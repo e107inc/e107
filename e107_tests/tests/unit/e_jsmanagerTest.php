@@ -215,6 +215,20 @@ class e_jsmanagerTest extends \Test\Unit
 		self::assertStringNotContainsString('window.onload', $page);
 	}
 
+	public function testASiteWithoutTheLibraryPreferenceStillLoadsJquery()
+	{
+		$page = $this->outputOfBootedCli("e107::getConfig()->removePref('e_jslib_core'); "
+			."\$js = (new ReflectionClass('e_jsmanager'))->newInstanceWithoutConstructor(); "
+			."\$init = new ReflectionMethod('e_jsmanager', '_init'); "
+			."\$init->setAccessible(true); "
+			."\$init->invoke(\$js); "
+			."\$js->setDependency('jquery'); "
+			."\$js->footerFile('{e_WEB_JS}core/all.jquery.js', 5); "
+			."echo \$js->renderJs('footer', 5, true, true); ");
+
+		self::assertStringContainsString('core/all.jquery.js', $page);
+	}
+
 	public function testAddLink()
 	{
 		$tests = array(

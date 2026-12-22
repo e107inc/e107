@@ -703,6 +703,87 @@ class e_fileTest extends \Test\Unit
 	}
 
 
+	public function testZipThatCannotBeWrittenIsAFailure()
+	{
+		$destinationPath = e_TEMP."no-such-folder/testZip.zip";
+
+		self::assertFalse(@$this->fl->zip([e_IMAGE.'logo.png'], $destinationPath, ['remove_path'=>e_IMAGE]));
+		self::assertFalse(file_exists($destinationPath));
+		self::assertStringContainsString($destinationPath, $this->fl->getErrorMessage());
+	}
+
+	public function testZipOfNothingThatExistsIsAFailure()
+	{
+		self::assertFalse($this->fl->zip([e_IMAGE.'no-such-picture.png'], e_TEMP."testZipNothing.zip", ['remove_path'=>e_IMAGE]));
+	}
+
+	public function testZipIsNotWrittenWithoutAFileThatCannotBeRead()
+	{
+		$zipped = $this->zipWithClosed('b.txt', 0);
+
+		self::assertFalse($zipped['result']);
+		self::assertFalse($zipped['names']);
+		self::assertStringEndsWith('/b.txt', $zipped['error']);
+	}
+
+	/**
+	 * @dataProvider closedFolders
+	 * @param int $mode
+	 * @param string[] $unread what the message has to name
+	 */
+	public function testZipLeavesOutAFolderThatCannotBeRead($mode, array $unread)
+	{
+		$zipped = $this->zipWithClosed('closed', $mode);
+
+		self::assertNotFalse($zipped['result']);
+		self::assertSame(array('a.txt', 'b.txt', 'closed/'), $zipped['names']);
+
+		foreach($unread as $path)
+		{
+			self::assertStringContainsString($path, $zipped['error']);
+		}
+	}
+
+	public function closedFolders()
+	{
+		return array(
+			'one that cannot be opened'   => array(0, array('/closed')),
+			'one that can only be listed' => array(0444, array('/closed/c.txt', '/closed/d.txt')),
+		);
+	}
+
+	/**
+	 * Zips three entries of a folder in a child that has given up root, which reads everything.
+	 *
+	 * @param string $closed the entry whose mode changes
+	 * @param int $mode
+	 * @return array what zip() answered, the names in the archive and the error
+	 */
+	private function zipWithClosed($closed, $mode)
+	{
+		$folder = $this->makeScratchDir('zip', e_TEMP);
+		mkdir($folder.'closed');
+		mkdir($folder.'out');
+		chmod($folder, 0755);
+		chmod($folder.'out', 0777);
+
+		foreach(['a.txt', 'b.txt', 'closed/c.txt', 'closed/d.txt'] as $file)
+		{
+			file_put_contents($folder.$file, $file);
+		}
+
+		chmod($folder.$closed, $mode);
+
+		list($output,) = $this->runInBootedCli('if(posix_getuid() === 0) { posix_setuid(65534); } $file = e107::getFile(); $folder = '.var_export($folder, true).'; '
+			.'$result = $file->zip(array($folder."a.txt", $folder."b.txt", $folder."closed"), $folder."out/made.zip", array("remove_path" => $folder)); '
+			.'echo PHP_EOL."ZIPPED:".json_encode(array("result" => $result, "error" => $file->getErrorMessage())).PHP_EOL;');
+		chmod($folder.$closed, 0777);
+
+		$names = file_exists($folder.'out/made.zip') ? self::readZipFile($folder.'out/made.zip') : false;
+
+		return array('names' => $names) + self::reportedAfter($output, 'ZIPPED:', 'the child');
+	}
+
 	public function testGetFileInfo()
 	{
 		$tests = array(

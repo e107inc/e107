@@ -58,7 +58,7 @@ class adminstyle_infopanel
   		    		$('#e-admin-core-update').parent().hide();
 		";
 
-		if( e107::getSession()->get('core-update-checked') !== true)
+		if(e107::getSession()->get('core-update-checked') !== e_VERSION)
 		{
 			$coreUpdateCheck = "
 				$('#e-admin-core-update').html('<i title=\"".LAN_CHECKING_FOR_UPDATES."\" class=\"fa fa-spinner fa-spin\"></i>');

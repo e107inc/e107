@@ -2939,32 +2939,55 @@ class e_file
 
 	private function addToZip(ZipArchive $zip, $src, $localname)
 	{
-
 		if(is_dir($src))
 		{
-			$dir = opendir($src);
-
 			// add empty directories
 			$zip->addEmptyDir($localname);
+			$entries = @scandir($src);
 
-			while(false !== ($file = readdir($dir)))
+			if($entries === false)
 			{
-				if(($file != '.') && ($file != '..'))
+				$this->leaveOutOfZip($src);
+
+				return true;
+			}
+
+			foreach(array_diff($entries, array('.', '..')) as $file)
+			{
+				if(!file_exists($src . '/' . $file))
 				{
-					$this->addToZip($zip, $src . '/' . $file, $localname . '/' . $file);
+					$this->leaveOutOfZip($src . '/' . $file);
+				}
+				elseif(!$this->addToZip($zip, $src . '/' . $file, $localname . '/' . $file))
+				{
+					return false;
 				}
 			}
 
-			closedir($dir);
+			return true;
 		}
-		elseif(is_file($src))
+
+		if(is_file($src) && (!is_readable($src) || !$zip->addFile($src, $localname)))
 		{
-			if(!$zip->addFile($src, $localname))
-			{
-				$this->error = "Could not add file: $src";
-				e107::getLog()->addError($this->error)->save('FILE', E_LOG_NOTICE);
-			}
+			$this->error = "Could not add file: $src";
+			e107::getLog()->addError($this->error)->save('FILE', E_LOG_NOTICE);
+
+			return false;
 		}
+
+		return true;
+	}
+
+
+	/**
+	 * @param string $path what the archive goes without
+	 * @return void
+	 */
+	private function leaveOutOfZip($path)
+	{
+		$reason = 'Left out, because it could not be read: ';
+		$this->error .= ($this->error === '' ? $reason : ', ').$path;
+		e107::getLog()->addError($reason.$path)->save('FILE', E_LOG_NOTICE);
 	}
 
 
@@ -2974,7 +2997,7 @@ class e_file
 	 * @param array  $filePaths
 	 * @param string $newFile
 	 * @param array  $options
-	 * @return bool|string
+	 * @return bool|string the archive's path, or false when none was written; {@see e_file::getErrorMessage()} has the reason, or what was left out
 	 */
 	 public function zip($filePaths = null, $newFile = '', $options = array())
 	{
@@ -2988,6 +3011,7 @@ class e_file
 			return "No file-paths set!";
 		}
 
+		$this->error = '';
 		$zip = new ZipArchive();
 
 		if($zip->open($newFile, ZipArchive::CREATE) !== true)
@@ -3003,10 +3027,23 @@ class e_file
 		foreach($filePaths as $file)
 		{
 			$localname = str_replace($removePath, '', $file);
-			$this->addToZip($zip, $file, rtrim($localname, '/'));
+
+			if(!$this->addToZip($zip, $file, rtrim($localname, '/')))
+			{
+				$zip->unchangeAll();
+				$zip->close();
+
+				return false;
+			}
 		}
 
-		$zip->close();
+		if(!$zip->close() || !is_file($newFile))
+		{
+			$this->error = "Could not write $newFile";
+			e107::getLog()->addError($this->error)->save('FILE', E_LOG_NOTICE);
+
+			return false;
+		}
 
 		return $newFile;
 	}
