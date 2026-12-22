@@ -8,6 +8,7 @@
 class EExpandItTargetCest
 {
 	use \Test\MarkupPages;
+	use \Test\MarkupProbe;
 
 	const EXPANDER = '<a id="eexp" class="e-expandit" href="#eexpbox">more</a><div id="eexpbox" style="display:none">More text.</div>';
 	const ANSWER = 'eexp-answer.json';
@@ -95,14 +96,9 @@ class EExpandItTargetCest
 		$I->assertTrue($I->executeJS('return jQuery('.json_encode($box).').is(":visible");'), 'one click on the link left what it opens shut');
 	}
 
-	/**
-	 * Waits for an image with the payload's address to fail after the click, so the payload's own image has had its chance.
-	 */
 	private function assertNothingRan(\WebDriverTester $I)
 	{
-		$I->executeJS('window.__eexpSentinel = false; var img = new Image();'
-			.' img.onerror = function () { window.__eexpSentinel = true; }; img.src = "x";');
-		$I->waitForJS('return window.__eexpSentinel === true;', self::TIMEOUT);
+		$this->waitForAPayloadToRun($I);
 
 		$I->assertSame('SAFE', $I->executeJS('return window.__eexp === 1 ? "RAN" : "SAFE";'),
 			'The link\'s target was built into an element and ran its handler.');
