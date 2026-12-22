@@ -155,12 +155,7 @@ class eurl_admin_ui extends e_admin_controller_ui
 			return;
 		}
 
-		// $table, $primary, $input and $output are SQL identifiers taken from request input.
-		// escape() does not protect identifier positions, so validate against a strict allowlist.
-		if(!preg_match('/^[A-Za-z0-9_]+$/', (string) $table)
-			|| !preg_match('/^[A-Za-z0-9_]+$/', (string) $primary)
-			|| !preg_match('/^[A-Za-z0-9_]+$/', (string) $input)
-			|| !preg_match('/^[A-Za-z0-9_]+$/', (string) $output))
+		if(!in_array(array($table, $primary, $input, $output), $this->registeredGenerators(), true))
 		{
 			e107::getMessage()->addError("Invalid Generator data");
 			return;
@@ -202,10 +197,57 @@ class eurl_admin_ui extends e_admin_controller_ui
 		
 		
 	}
-	
-	
-	
-	
+
+	/**
+	 * Every generator the site's URL configs register: plugin e_url.php $generate properties ({@see e107::getUrlConfig()}) and the 'generate' entry of each url profile's admin().
+	 *
+	 * @return array<int, array> each one table, primary, input, output
+	 */
+	private function registeredGenerators()
+	{
+		$generators = $this->generatorsIn(e107::getUrlConfig('generate'));
+
+		foreach(eRouter::adminBuildLocations(eRouter::adminReadModules()) as $module => $locations)
+		{
+			foreach($locations as $location)
+			{
+				$config = eDispatcher::getConfigObject($module, $location);
+				$admin = (is_object($config) && method_exists($config, 'admin')) ? $config->admin() : array();
+				$generators = array_merge($generators, $this->generatorsIn(varset($admin['generate'])));
+			}
+		}
+
+		return $generators;
+	}
+
+	/**
+	 * The complete generators in a config node, which is one table, primary, input and output array or a list of them.
+	 *
+	 * @param mixed $node
+	 * @return array<int, array> each one table, primary, input, output
+	 */
+	private function generatorsIn($node)
+	{
+		if(!is_array($node))
+		{
+			return array();
+		}
+
+		if(isset($node['table'], $node['primary'], $node['input'], $node['output']))
+		{
+			return array(array($node['table'], $node['primary'], $node['input'], $node['output']));
+		}
+
+		$generators = array();
+
+		foreach($node as $child)
+		{
+			$generators = array_merge($generators, $this->generatorsIn($child));
+		}
+
+		return $generators;
+	}
+
 	public function HelpObserver()
 	{
 		
