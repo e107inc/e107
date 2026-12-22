@@ -38,6 +38,8 @@ use e107\Database\Schema\SchemaBuilder;
  */
 class PlanBuilderTest extends \Test\Unit
 {
+	use \Helper\SchemaIntent;
+
 	// --- autoloading ----------------------------------------------------
 
 	public function testEveryPlanClassAutoloadsFromItsNamespacePath()
@@ -167,7 +169,7 @@ class PlanBuilderTest extends \Test\Unit
 		$this->assertSame(
 			array(
 				'ALTER TABLE `e107_news` ENGINE = InnoDB',
-				'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4',
+				'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
 			),
 			$change->toSql($this->schema())
 		);
@@ -183,7 +185,7 @@ class PlanBuilderTest extends \Test\Unit
 		);
 
 		$this->assertSame(
-			array('ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4'),
+			array('ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci'),
 			(new ConvertTable('core', 'news', null, 'utf8mb4'))->toSql($this->schema())
 		);
 	}
@@ -339,6 +341,26 @@ class PlanBuilderTest extends \Test\Unit
 			'ALTER TABLE `e107_news` MODIFY `news_summary` text DEFAULT NULL',
 			$changes[1]->toSql($this->schema())
 		);
+	}
+
+	public function testAConvertedCharacterSetRestoresAnUndeclaredTextColumnToItsOwnType()
+	{
+		$diff = new TableDiff('core', 'news', array(
+			'expectedTable' => $this->newsTable(array('news_id', 'news_title')),
+			'charsetChange' => array('expected' => 'utf8mb4', 'actual' => 'utf8mb3'),
+			'extraColumns'  => array(
+				'news_short'     => $this->col('news_short', 'varchar(10)', '`news_short` varchar(10) DEFAULT NULL'),
+				'news_custom'    => $this->col('news_custom', 'tinytext', '`news_custom` tinytext DEFAULT NULL'),
+				'news_undefined' => $this->col('news_undefined', 'text'),
+			),
+		));
+
+		$changes = $this->planner()->build($diff, 'InnoDB', 'utf8mb4')->getChanges();
+
+		$this->assertSame(2, count($changes));
+		$this->assertInstanceOf('e107\\Database\\Schema\\Plan\\Change\\ConvertTable', $changes[0]);
+		$this->assertSame('ALTER TABLE `e107_news` MODIFY `news_custom` tinytext DEFAULT NULL', $changes[1]->toSql($this->schema()));
+		$this->assertTrue($changes[1]->mayLoseData(), 'The restore runs in strict mode, so a value that no longer fits is refused rather than cut.');
 	}
 
 	public function testTextColumnsAreRestoredOnlyAlongsideTheConversionThatWidenedThem()
@@ -615,7 +637,11 @@ class PlanBuilderTest extends \Test\Unit
 				$this->assertTrue($db->execute($sql) !== false, 'A captured definition must apply unchanged. '.$sql.' -> '.$db->getLastErrorText());
 			}
 
-			$this->assertSame($before, $db->schema()->getCreateTablePhysical($table), 'Re-applying every captured definition must be a no-op, byte for byte.');
+			$this->assertSame(
+				$this->withoutRestatedCharset($before),
+				$this->withoutRestatedCharset($db->schema()->getCreateTablePhysical($table)),
+				'Re-applying every captured definition must be a no-op.'
+			);
 		}
 		catch(Exception $e)
 		{

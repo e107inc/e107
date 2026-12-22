@@ -558,7 +558,7 @@ class SchemaBuilder
 
 		if(isset($options['charset']))
 		{
-			$parts[] = 'DEFAULT CHARSET = '.$this->validateCharset($options['charset']);
+			$parts[] = 'DEFAULT CHARSET = '.$this->platform->compileCharsetAndCollation($this->validateCharset($options['charset']));
 		}
 
 		return (count($parts) > 0) ? ' '.implode(' ', $parts) : '';
