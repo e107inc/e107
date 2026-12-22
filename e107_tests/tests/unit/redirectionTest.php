@@ -732,6 +732,42 @@ class redirectionTest extends \Test\Unit
 	}
 
 	/**
+	 * The router takes the front of an address off by its length, so an exception found there would open the page named behind it.
+	 *
+	 * @dataProvider requestsForAnExceptionServedByIndexPhp
+	 * @param int $friendly whether addresses leave index.php out
+	 * @param string $asked
+	 * @param bool $open
+	 */
+	public function testAMembersOnlySiteOpensAnExceptionServedByIndexPhpAtAnAddressTheRouterReadsWhole($friendly, $asked, $open)
+	{
+		$php = "e_sealed_token::provision(); e107::getConfig()->set('membersonly_enabled', 1)->set('membersonly_exceptions', array('guide', 'faqs', 'index.php'))"
+			."->set('e_url_list', array('faqs' => 'faqs'))->set('url_disable_pathinfo', ".$friendly."); fwrite(STDERR, '@@asked@@'); e107::getRedirect()->checkMembersOnly(); fwrite(STDERR, '@@open@@');";
+
+		list($output) = $this->runInBootedCliDefining(array('USER' => false, 'USERID' => 0, 'e_SINGLE_ENTRY' => true), $php, '-d output_buffering=On', array('REQUEST_URI' => $asked));
+		preg_match_all('/@@(asked|open)@@/', implode("\n", $output), $marks);
+
+		self::assertSame($open ? array('asked', 'open') : array('asked'), $marks[1], implode("\n", $output));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function requestsForAnExceptionServedByIndexPhp()
+	{
+		return array(
+			'a friendly address'                       => array(1, '/guide', true),
+			'an address behind index.php'              => array(0, '/index.php/guide', true),
+			'an address behind INDEX.PHP'              => array(0, '/INDEX.PHP/guide', true),
+			'index.php itself'                         => array(0, '/index.php', true),
+			'a plugin page beside index.php'           => array(0, '/faqs/tag/anything', true),
+			'an exception in place of index.php'       => array(0, '/guide-textnews', false),
+			'a plugin\'s name in place of index.php'   => array(0, '/faqs-textsnews', false),
+			'an exception shorter than index.php'      => array(0, '/guide', false),
+		);
+	}
+
+	/**
 	 * Clears the session's copy of a remembered address for one test; call what it returns in a finally block.
 	 *
 	 * @param string $name a name stored with {@see redirection::setCookie()}

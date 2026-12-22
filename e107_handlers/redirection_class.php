@@ -386,8 +386,39 @@ class redirection
 			return false;
 		}
 
-		return !deftrue('e_SINGLE_ENTRY') || !isset($_GET['route'])
-			|| in_array(e_SELF, array(SITEURL, SITEURL.'index.php', SITEURL.'index.php/'));
+		if(!deftrue('e_SINGLE_ENTRY'))
+		{
+			return true;
+		}
+
+		return $this->hasAddressReadWhole()
+			&& (!isset($_GET['route']) || in_array(e_SELF, array(SITEURL, SITEURL.'index.php', SITEURL.'index.php/')));
+	}
+
+	/**
+	 * @return bool whether index.php reads all of this request's address: {@see eRequest::getPathInfo()} takes the front off by its length alone, while a plugin's e_url.php address only has to start with the site's folder
+	 */
+	private function hasAddressReadWhole()
+	{
+		$request = new eRequest();
+
+		if($this->hasAddressStartingWith($request->getBasePath()))
+		{
+			return true;
+		}
+
+		$plugins = new e_url();
+
+		return $this->hasAddressStartingWith(e_HTTP) && $plugins->matchRoute() !== null;
+	}
+
+	/**
+	 * @param string $base a web path; an address shorter than it only has to start like it
+	 * @return bool
+	 */
+	private function hasAddressStartingWith($base)
+	{
+		return strncasecmp(e_REQUEST_HTTP, $base, min(strlen(e_REQUEST_HTTP), strlen($base))) === 0;
 	}
 
 	/**
