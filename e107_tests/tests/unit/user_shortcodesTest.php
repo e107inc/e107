@@ -14,6 +14,7 @@
 
 class user_shortcodesTest extends \Codeception\Test\Unit
 {
+	use \Test\BootedCli;
 	use \Test\MemberRows;
 
 	/** @var user_shortcodes */
@@ -407,5 +408,18 @@ class user_shortcodesTest extends \Codeception\Test\Unit
 
 			$this->assertSame($address, $this->sc->sc_user_email_link());
 		}
+	}
+
+	/**
+	 * {USER_ADDONS} loads the Bootstrap 4 user template on any page, and only user.php defines USER_WIDTH first.
+	 */
+	public function testTheBootstrapUserTemplateLoadsOnAPageThatDefinesNoUserWidth()
+	{
+		$php = "echo '@@'.basename(dirname(e107::coreTemplatePath('user'))).'@@'.e107::getCoreTemplate('user', 'addon'); ";
+
+		$printed = $this->outputOfBootedCli($php, '', array('BOOTSTRAP' => 5));
+
+		self::assertStringContainsString('@@bootstrap4@@', $printed, 'the child resolved another user template');
+		self::assertStringContainsString('{USER_ADDON_LABEL}', $printed, 'the template did not load');
 	}
 }
