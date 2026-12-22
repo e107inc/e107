@@ -252,6 +252,21 @@
 		});
 	}
 
+	function readStrikesAsStyledSpans(editor) {
+		editor.on('PreInit', function () {
+			editor.parser.removeNodeFilter('strike');
+			editor.parser.addNodeFilter('strike', function (strikes) {
+				strikes.forEach(function (strike) {
+					var style = editor.dom.parseStyle(strike.attr('style') || '');
+
+					style['text-decoration'] = 'line-through';
+					strike.name = 'span';
+					strike.attr('style', editor.dom.serializeStyle(style));
+				});
+			});
+		});
+	}
+
 	return {
 		
 		init : function(ed,url) {
@@ -485,6 +500,7 @@
 			if (!tinymce.html.SaxParser)
 			{
 				dropParagraphsTheParseMakesInAQuote(ed);
+				readStrikesAsStyledSpans(ed);
 			}
 
 			if (registry)

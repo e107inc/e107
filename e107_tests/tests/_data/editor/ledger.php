@@ -22,14 +22,6 @@ HUGERTE
 		'serialisation_only' => true,
 		'reason' => 'HugeRTE\'s sanitiser, which stays on, trims the blank the media manager leaves at the end of the class attribute (line 17468 of hugerte.js), so the element keeps the same class.',
 	),
-	'struck_text' => array(
-		'hugerte' => <<<'HUGERTE'
-[html]<p>Some <s>struck</s> text.</p>[/html]
-HUGERTE
-		,
-		'serialisation_only' => false,
-		'reason' => 'HugeRTE reads a strike element as s (lines 14919 to 14923 of hugerte.js), and e107\'s save takes an s element out and keeps its text, so once the text is edited the words are no longer struck through. TinyMCE 4 made it a span with text-decoration: line-through (lines 20176 to 20181 of tinymce.js), which the save keeps. Saved untouched, the text keeps its strike, and the Strikethrough button writes the span under both engines (the formats HugeRTE is given).',
-	),
 	'misnested_inline' => array(
 		'hugerte' => <<<'HUGERTE'
 [html]<p>One <b>bold <i>both</i></b><i> italic</i> two.</p>[/html]
