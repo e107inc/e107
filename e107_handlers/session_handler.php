@@ -1694,6 +1694,33 @@ class e_core_session extends e_session
 	}
 
 	/**
+	 * Does the browser say another website sent this request?
+	 *
+	 * For a handler {@see e_core_session::check()} does not cover because it admits a request without cookies: one where the sender supplies all the request needs, as a sign-in's name and password are.
+	 *
+	 * Unlike check(), it reads what the browser says in the token-only mode too. A valid token counts only where the browser sends no Sec-Fetch-Site.
+	 *
+	 * @return bool false when the client says nothing about it, as a script does, and where the site admits requests without proof
+	 */
+	public function sentByAnotherSite()
+	{
+		$mode = self::tokenCheckMode();
+
+		if(e_SECURITY_LEVEL < e_session::SECURITY_LEVEL_LOW || $mode === self::TOKEN_CHECK_OFF || $mode === self::TOKEN_CHECK_LOG)
+		{
+			return false;
+		}
+
+		if(self::fetchMetadata('FETCH_SITE') !== '')
+		{
+			return self::browserNamesAnotherSite($mode);
+		}
+
+		return !empty($_SERVER['HTTP_ORIGIN']) && !self::originIsKnownHost()
+			&& !(self::modeUsesToken($mode) && $this->submittedTokenIsValid());
+	}
+
+	/**
 	 * Every token the request submitted has to validate, not merely one of them,
 	 * so that a good token in one place cannot cover a forged one in another.
 	 *
@@ -1803,12 +1830,18 @@ class e_core_session extends e_session
 	 */
 	private static function fetchMetadataDisavows($mode)
 	{
-		if(!self::modeUsesFetchMetadata($mode) || in_array(self::fetchMetadata('FETCH_SITE'), array('', 'none'), true))
-		{
-			return false;
-		}
+		return self::modeUsesFetchMetadata($mode) && self::browserNamesAnotherSite($mode);
+	}
 
-		return !self::fetchMetadataVouches($mode);
+	/**
+	 * {@see e_core_session::fetchMetadataDisavows()} whether or not $mode asks the browser.
+	 *
+	 * @param int $mode
+	 * @return bool
+	 */
+	private static function browserNamesAnotherSite($mode)
+	{
+		return !in_array(self::fetchMetadata('FETCH_SITE'), array('', 'none'), true) && !self::fetchMetadataVouches($mode);
 	}
 
 	/**
