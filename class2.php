@@ -1185,7 +1185,7 @@ if(deftrue('USER') && !e107::isCli())
 {
 	if (check_class(varset($pref['user_audit_class']))) // Need to note in user audit trail
 	{
-		e107::getLog()->user_audit(USER_AUDIT_NAVIGATION, e107::getRedirect()->stripToken(e_REQUEST_URI), USERID, USERNAME);
+		e107::getLog()->user_audit(USER_AUDIT_NAVIGATION, e107::getRedirect()->stripSecrets(e_REQUEST_URI), USERID, USERNAME);
 	}
 }
 
