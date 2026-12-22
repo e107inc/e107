@@ -2831,13 +2831,14 @@ class e107
 
 			case 'core':
 				// data is e.g. 'core/tabs.js'
+				$jshandler->set('_lib_options', (array) $parm);
 				if($zone !== null)
 				{
-					$jshandler->requireCoreLib($data, $zone, $parm);
+					$jshandler->requireCoreLib($data, $zone);
 				}
 				else
 				{
-					$jshandler->requireCoreLib($data, 2, $parm);
+					$jshandler->requireCoreLib($data);
 				}
 
 			break;
@@ -2921,17 +2922,19 @@ class e107
 				{
 					return;
 				}
+				$jshandler->set('_lib_options', (array) $parm);
 				if($zone !== null)
 				{
-					$jshandler->requirePluginLib($type, $data, $zone, $parm);
+					$jshandler->requirePluginLib($type, $data, $zone);
 				}
 				else
 				{
-					$jshandler->requirePluginLib($type, $data, 5, $parm);
+					$jshandler->requirePluginLib($type, $data);
 				}
 			break;
 		}
 
+		$jshandler->set('_lib_options', array());
 		$jshandler->resetDependency();
 	}
 

@@ -317,6 +317,16 @@ class e_jsmanagerTest extends \Test\Unit
 	}
 
 
+	public function testLoadOptionsReachTheLibraryFileTheyAreGivenWithAndNoOther()
+	{
+		$header = $this->outputOfBootedCli("e107::js('core', 'e107help/deferred.js', array('defer' => true)); e107::js('core', 'e107help/plain.js'); "
+			."e107::getJs()->requireCoreLib('e107help/direct.js'); echo e107::getJs()->renderJs('header', 2, true, true);");
+
+		self::assertMatchesRegularExpression('#<script src="[^"]*e107help/deferred\.js[^"]*" defer></script>#', $header);
+		self::assertMatchesRegularExpression('#<script src="[^"]*e107help/plain\.js[^"]*"></script>#', $header);
+		self::assertMatchesRegularExpression('#<script src="[^"]*e107help/direct\.js[^"]*"></script>#', $header);
+	}
+
 	function testRenderFavicon()
 	{
 		$file = e_PLUGIN."gsitemap/images/icon.png";
