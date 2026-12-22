@@ -116,7 +116,9 @@
                     $(event.target).parents('li').removeClass('active');
                 }
 
-                var option = $('option[value="' + $(event.target).val() + '"]', this.select);
+                var option = $('option', this.select).filter(function() {
+                    return this.value === event.target.value;
+                });
 
                 if (checked) {
                     option.attr('selected', 'selected');

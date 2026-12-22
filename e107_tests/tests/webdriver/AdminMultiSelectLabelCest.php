@@ -65,6 +65,12 @@ class AdminMultiSelectLabelCest
 			'var group = document.querySelector("#ms-own + .btn-group");'
 			.' return [group.querySelector("button").textContent.trim(), group.querySelector("li input").value,'
 			.' group.querySelector("li label").getAttribute("title")];'));
+
+		$I->executeJS('document.querySelector("#ms-own + .btn-group li input").click();');
+		$I->assertEmpty($I->executeJS('return jQuery("#ms-own").val();'));
+
+		$I->executeJS('document.querySelector("#ms-own + .btn-group li input").click();');
+		$I->assertSame(array('"'.self::LABEL), $I->executeJS('return jQuery("#ms-own").val();'));
 	}
 
 	/**
