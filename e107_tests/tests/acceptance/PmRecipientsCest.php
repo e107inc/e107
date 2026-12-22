@@ -141,6 +141,45 @@ class PmRecipientsCest
 		$I->assertStringContainsString(self::NOT_FOUND, $page);
 	}
 
+	public function aTypedNameReachesThatMemberAndNobodyWithANameLikeIt(AcceptanceTester $I)
+	{
+		$I->haveForumMember('pmrcpt1dave');
+		$dave = $I->haveForumMember('pmrcpt_dave');
+		$this->reset($I, array());
+
+		$this->send($I, array('pm_to' => 'pmrcpt_dave'));
+
+		$I->assertSame(array($dave), $this->delivered($I));
+	}
+
+	public function aTypedNameInASendToSeveralReachesThatMemberAndNobodyWithANameLikeIt(AcceptanceTester $I)
+	{
+		$I->haveForumMember('pmrcpt1dave');
+		$dave = $I->haveForumMember('pmrcpt_dave');
+		$this->reset($I, array('multi_class' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => 'pmrcpt_dave, pmrcptbob'));
+
+		$delivered = $this->delivered($I);
+		sort($delivered);
+		$I->assertSame(array($this->bob, $dave), $delivered);
+	}
+
+	/**
+	 * @example {"name": "pmrcptbo%"}
+	 * @example {"name": "pmrcptbo_"}
+	 */
+	public function aTypedNameNobodyHasIsNotFound(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$this->reset($I, array());
+
+		$this->send($I, array('pm_to' => $example['name']));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(0, $this->stored($I));
+		$I->assertStringContainsString(self::NOT_FOUND, $page);
+	}
+
 	public function aSendToAClassLeavesOutTheVipsTheSenderMayNotWriteTo(AcceptanceTester $I)
 	{
 		$this->reset($I, $this->classSends(array('sendall_class' => self::CLASS_MEMBER, 'vip_class' => self::CLASS_STAFF)));

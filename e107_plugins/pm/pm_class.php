@@ -1015,7 +1015,7 @@ class private_message
 		{
 		//	$var = strip_if_magic($var);
 			$var = str_replace("'", '&#039;', trim($var));		// Display name uses entities for apostrophe
-			$qb->where($qb->expr()->like('user_name', $var));
+			$qb->where('user_name', $var);
 		}
 
 		$row = $qb->fetchRow();
