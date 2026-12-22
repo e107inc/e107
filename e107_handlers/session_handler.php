@@ -1174,7 +1174,7 @@ public function getData($key = null, $clear = false)
 
         session_regenerate_id(true);
         $params = session_get_cookie_params();
-        $this->expireDomainWideSessionCookie($params['path']);
+        $this->sendSessionCookie(session_id(), $params['lifetime'] ? time() + $params['lifetime'] : 0);
 
         return $this;
     }
@@ -1300,7 +1300,7 @@ public function getData($key = null, $clear = false)
     }
 
     /**
-     * Expires the session cookie's domain-wide copy, then sends the cookie with $value until $expires and every other parameter PHP sends it with, read back from {@see session_get_cookie_params()}; does nothing once output has started.
+     * Expires the session cookie's domain-wide copy, then sends the cookie with $value until $expires and every other parameter PHP sends it with, read back from {@see session_get_cookie_params()}; does nothing once output has started. setcookie() refuses an expiry past the year 9999, which PHP's own session cookie may have.
      *
      * @param string $value
      * @param int $expires
@@ -1317,12 +1317,13 @@ public function getData($key = null, $clear = false)
         $this->expireDomainWideSessionCookie($options['path']);
 
         unset($options['lifetime']);
-        $options['expires'] = $expires;
+        $endOfYear9999 = 253402300799;
+        $options['expires'] = min($expires, $endOfYear9999);
         eShims::setcookie(session_name(), $value, $options);
     }
 
     /**
-     * Expires the session cookie at $path in the domain-wide form {@see cookie()} gives it, which earlier releases wrote and a browser sends ahead of a newer cookie, unless that form is the cookie PHP sends.
+     * Expires the session cookie at $path in the domain-wide form {@see cookie()} gives it, which earlier releases wrote and a browser sends ahead of a newer cookie, unless that form is the cookie PHP sends. A browser that takes the domain for the host itself drops the current cookie with it, so send that one afterwards.
      *
      * @param string $path
      * @return void
