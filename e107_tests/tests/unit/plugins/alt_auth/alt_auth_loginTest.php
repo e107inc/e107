@@ -10,7 +10,7 @@
 /**
  * @group plugins
  *
- * The classes alt_auth stores for an account it signs in against another database: the e107db and otherdb methods read this site's own database under another table prefix, and copy the account's classes from it.
+ * Which account alt_auth signs in against another database, and the classes it stores for it: the e107db and otherdb methods read this site's own database under another table prefix, and copy the account's classes from it.
  * Every alt_auth method file declares a class named auth_login, so the sign-in runs in a child process of its own.
  */
 class alt_auth_loginTest extends \Codeception\Test\Unit
@@ -22,6 +22,8 @@ class alt_auth_loginTest extends \Codeception\Test\Unit
 	const LOGIN = 'p7aamember';
 
 	const PASSWORD = 'p7aa-secret';
+
+	const LOCAL_PASSWORD = 'p7aa-local';
 
 	/** The initial classes a site set before No One, Admin and Main Admin were refused. */
 	const INITIAL_CLASSES = '3,250,254,255';
@@ -130,17 +132,177 @@ class alt_auth_loginTest extends \Codeception\Test\Unit
 		)));
 	}
 
-	private function addLocalAccount()
+	/**
+	 * A name the other database accepted, and the local account the lookup finds for it, as array(name, login name, email address).
+	 *
+	 * @return array<string, array{string, string, string}>
+	 */
+	public function namesThatOnlyResembleAnAccounts()
 	{
-		self::assertNotEmpty(e107::getDb()->insert('user', array(
+		$longest = str_pad(self::LOGIN, 30, 'x');
+
+		return array(
+			'an equals sign more'          => array('p7aa=member', self::LOGIN, 'p7aa@example.com'),
+			'a number sign more'           => array('p7aamember#', self::LOGIN, 'p7aa@example.com'),
+			'the word OR more'             => array('p7aa OR member', self::LOGIN, 'p7aa@example.com'),
+			'an accent more'               => array("p7a\xC3\xA1member", self::LOGIN, 'p7aa@example.com'),
+			'longer than a login name'     => array($longest.'y', $longest, 'p7aa@example.com'),
+			'longer, by spaces and a word' => array(str_pad(self::LOGIN, 30).'y', self::LOGIN, 'p7aa@example.com'),
+			'the email address'            => array('p7aa@example.com', self::LOGIN, 'p7aa@example.com'),
+		);
+	}
+
+	/**
+	 * @dataProvider namesThatOnlyResembleAnAccounts
+	 * @param string $name
+	 * @param string $loginName
+	 * @param string $email
+	 */
+	public function testANameThatOnlyResemblesAnAccountsIsRefusedAndChangesNothing($name, $loginName, $email)
+	{
+		$this->renameRemoteAccount($name);
+		$id = $this->addLocalAccount(array('user_loginname' => $loginName, 'user_email' => $email));
+
+		self::assertSame('-1', $this->signInAs($name, 'otherdb', array()));
+		self::assertSame(md5(self::LOCAL_PASSWORD), $this->storedPassword($id));
+	}
+
+	/**
+	 * @return array<string, string[]>
+	 */
+	public function databaseMethods()
+	{
+		return array('otherdb' => array('otherdb'), 'e107db' => array('e107db'));
+	}
+
+	/**
+	 * @dataProvider databaseMethods
+	 * @param string $method
+	 */
+	public function testANameTheOtherDatabaseOnlyMatchedToAnotherIsRefusedAndChangesNothing($method)
+	{
+		$this->renameRemoteAccount("p7a\xC3\xA1member");
+		$id = $this->addLocalAccount();
+
+		self::assertNotSame('accepted', $this->signInAs(self::LOGIN, $method, array()));
+		self::assertSame(md5(self::LOCAL_PASSWORD), $this->storedPassword($id));
+	}
+
+	public function testAnAddressTheOtherDatabaseContradictsIsRefusedAndLogged()
+	{
+		$this->renameRemoteAccount('p7aa@example.com', 'p7aa-theirs@example.com');
+		$id = $this->addLocalAccount(array('user_email' => 'p7aa@example.com'));
+		$logged = $this->refusalsLogged();
+
+		self::assertSame('-1', $this->signInAs('p7aa@example.com', 'otherdb', array('otherdb_xf_user_email' => 'user_email'), 1));
+		self::assertSame(md5(self::LOCAL_PASSWORD), $this->storedPassword($id));
+		self::assertSame($logged + 1, $this->refusalsLogged());
+	}
+
+	/**
+	 * @return int
+	 */
+	private function refusalsLogged()
+	{
+		return (int) e107::getDb()->count('admin_log', '(*)', "dblog_title = 'LAN_AL_AUTH_04' AND dblog_eventcode = 'AUTH_04'");
+	}
+
+	/**
+	 * As array(name, login name, email address, extra otherdb settings, the way members sign in).
+	 *
+	 * @return array<string, array{string, string, string, string[], int}>
+	 */
+	public function namesThatAreAnAccounts()
+	{
+		$copyEmail = array('otherdb_xf_user_email' => 'user_email');
+
+		return array(
+			'the login name'                            => array(self::LOGIN, self::LOGIN, 'p7aa@example.com', array(), 2),
+			'in capital letters'                        => array('P7AAMEMBER', self::LOGIN, 'p7aa@example.com', array(), 2),
+			'the address the other database also gives' => array('p7aa@example.com', self::LOGIN, 'p7aa@example.com', $copyEmail, 2),
+			'the address, where nothing else signs in'  => array('p7aa@example.com', self::LOGIN, 'p7aa@example.com', array(), 1),
+		);
+	}
+
+	/**
+	 * @dataProvider namesThatAreAnAccounts
+	 * @param string $name
+	 * @param string $loginName
+	 * @param string $email
+	 * @param string[] $settings
+	 * @param int $signInWith allowEmailLogin
+	 */
+	public function testANameThatIsAnAccountsSignsItInWithTheNewPassword($name, $loginName, $email, array $settings, $signInWith)
+	{
+		$this->renameRemoteAccount($name, $email);
+		$id = $this->addLocalAccount(array('user_loginname' => $loginName, 'user_email' => $email));
+
+		self::assertSame('accepted', $this->signInAs($name, 'otherdb', $settings, $signInWith));
+		self::assertNotSame(md5(self::LOCAL_PASSWORD), $this->storedPassword($id));
+	}
+
+	public function testAShortenedNameStillSignsInWithThePasswordTheAccountAlreadyHas()
+	{
+		$name = str_pad(self::LOGIN, 40, 'x');
+		$this->renameRemoteAccount($name);
+		$this->addLocalAccount(array('user_loginname' => substr($name, 0, 30), 'user_password' => md5(self::PASSWORD)));
+
+		self::assertSame('accepted', $this->signInAs($name, 'otherdb', array()));
+	}
+
+	/**
+	 * With an extended field to copy, the account is read through a different query.
+	 */
+	public function testTheCheckHoldsWhenAnExtendedFieldIsCopied()
+	{
+		self::assertNotFalse(e107::getDb()->gen("ALTER TABLE `".MPREFIX."user_extended` ADD `user_p7aafield` varchar(20) NOT NULL default ''"));
+		$this->renameRemoteAccount('p7aa=member');
+		$id = $this->addLocalAccount();
+
+		$result = $this->signInAs('p7aa=member', 'otherdb', array('otherdb_xf_x_p7aafield' => 'user_name'));
+		e107::getDb()->gen("ALTER TABLE `".MPREFIX."user_extended` DROP `user_p7aafield`");
+
+		self::assertSame('-1', $result);
+		self::assertSame(md5(self::LOCAL_PASSWORD), $this->storedPassword($id));
+	}
+
+	/**
+	 * @param string $name
+	 * @param string $email
+	 */
+	private function renameRemoteAccount($name, $email = 'p7aa-elsewhere@example.com')
+	{
+		$sql = e107::getDb();
+		self::assertNotFalse($sql->gen("UPDATE `".self::PREFIX."user` SET `user_loginname` = '".$sql->escape($name)."', `user_email` = '".$sql->escape($email)."'"));
+	}
+
+	/**
+	 * @param int $id
+	 * @return string
+	 */
+	private function storedPassword($id)
+	{
+		return e107::getDb()->retrieve('user', 'user_password', 'user_id = '.(int) $id);
+	}
+
+	/**
+	 * @param array $fields columns that differ from {@see alt_auth_loginTest::LOGIN}'s usual account
+	 * @return int user_id
+	 */
+	private function addLocalAccount(array $fields = array())
+	{
+		$id = e107::getDb()->insert('user', $fields + array(
 			'user_name'      => self::LOGIN,
 			'user_loginname' => self::LOGIN,
 			'user_email'     => self::LOGIN.'@example.com',
-			'user_password'  => md5('p7aa-local'),
+			'user_password'  => md5(self::LOCAL_PASSWORD),
 			'user_join'      => time(),
 			'user_ban'       => 0,
 			'user_class'     => '',
-		)));
+		));
+		self::assertNotEmpty($id);
+
+		return (int) $id;
 	}
 
 	/**
@@ -152,27 +314,42 @@ class alt_auth_loginTest extends \Codeception\Test\Unit
 	 */
 	private function signIn($method, array $settings)
 	{
+		self::assertSame('accepted', $this->signInAs(self::LOGIN, $method, $settings, 2, $classes));
+
+		return $classes;
+	}
+
+	/**
+	 * @param string $name as typed, with {@see alt_auth_loginTest::PASSWORD}
+	 * @param string $method
+	 * @param string[] $settings setting value by setting name
+	 * @param int $signInWith allowEmailLogin: 0 for the login name, 1 for the email address, 2 for either
+	 * @param string|null $classes set to the user_class stored afterwards, as var_export() prints it
+	 * @return string 'accepted', or the refusal as var_export() prints it
+	 */
+	private function signInAs($name, $method, array $settings, $signInWith = 2, &$classes = null)
+	{
 		$this->saveSettings($method, $settings);
 
 		$php = <<<'PHP'
-e107::getConfig()->set('initial_user_classes', '%s');
+e107::getConfig()->set('initial_user_classes', '%s')->set('allowEmailLogin', %d);
 require_once(e_HANDLER.'login.php');
 require_once(e_PLUGIN.'alt_auth/alt_auth_login_class.php');
-$username = '%s';
+$username = %s;
 $password = '%s';
 $login = new alt_login('%s', $username, $password);
-$stored = e107::getDb()->retrieve('user', 'user_class', "user_loginname = '".$username."'");
+$stored = e107::getDb()->retrieve('user', 'user_class', "user_loginname = '".e107::getDb()->escape($username)."'");
 echo "\n@@RESULT=", ($login->loginResult === LOGIN_CONTINUE ? 'accepted' : var_export($login->loginResult, true)), "@@CLASSES=", var_export($stored, true), "@@\n";
 PHP;
 
-		list($output, $status) = $this->runInBootedCli(sprintf($php, self::INITIAL_CLASSES, self::LOGIN, self::PASSWORD, $method));
+		list($output, $status) = $this->runInBootedCli(sprintf($php, self::INITIAL_CLASSES, $signInWith, var_export($name, true), self::PASSWORD, $method));
 		$printed = implode("\n", $output);
 
 		self::assertSame(0, $status, "the sign-in never returned:\n".$printed);
 		self::assertSame(1, preg_match('/@@RESULT=(.*)@@CLASSES=(.*)@@/', $printed, $match), "the child reported nothing:\n".$printed);
-		self::assertSame('accepted', $match[1], "alt_auth did not accept the account:\n".$printed);
+		$classes = $match[2];
 
-		return $match[2];
+		return $match[1];
 	}
 
 	/**
@@ -192,6 +369,6 @@ PHP;
 	private function forget()
 	{
 		e107::getDb()->gen('DROP TABLE IF EXISTS `'.self::PREFIX.'user`');
-		e107::getDb()->delete('user', "user_loginname = '".self::LOGIN."'");
+		e107::getDb()->delete('user', "user_name = '".self::LOGIN."'");
 	}
 }

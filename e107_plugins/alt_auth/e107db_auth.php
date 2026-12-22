@@ -140,7 +140,7 @@ class auth_login_e107db extends alt_auth_base
 		}
 
 		//Get record containing supplied login name
-		$qry = 'SELECT '.implode(',',$sel_fields)." FROM ".$this->conf['e107db_prefix']."user WHERE {$user_field} = ".$quotedUname." AND `user_ban` = 0";
+		$qry = 'SELECT '.implode(',',$sel_fields).", {$user_field} AS alt_auth_name FROM ".$this->conf['e107db_prefix']."user WHERE {$user_field} = ".$quotedUname." AND `user_ban` = 0";
 //	  echo "Query: {$qry}<br />";
 		if(!$r1 = $dbh->query($qry))
 		{
@@ -148,7 +148,7 @@ class auth_login_e107db extends alt_auth_base
 			return AUTH_NOCONNECT;
 		}
 
-		if (!$row = $r1->fetch(PDO::FETCH_BOTH))
+		if (!$row = $this->rowNamed($r1->fetchAll(PDO::FETCH_BOTH), $uname))
 		{
 			$this->makeErrorText('User not found');
 			return AUTH_NOUSER;

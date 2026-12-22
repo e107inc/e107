@@ -19,6 +19,7 @@
 define("LAN_AL_AUTH_01","Alt auth Settings changed");
 define("LAN_AL_AUTH_02","Alt auth extended user classes changed");
 define("LAN_AL_AUTH_03","Alt auth method settings changed");
+define("LAN_AL_AUTH_04","Alt auth sign-in refused: the account found belongs to another name");
 
 
 

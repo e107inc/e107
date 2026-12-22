@@ -138,7 +138,7 @@ class auth_login_otherdb extends alt_auth_base
 		}
 
 		//Get record containing supplied login name
-		$qry = "SELECT ".implode(',',$sel_fields)." FROM {$this->conf['otherdb_table']} WHERE {$user_field} = ".$quotedUname;
+		$qry = "SELECT ".implode(',',$sel_fields).", {$user_field} AS alt_auth_name FROM {$this->conf['otherdb_table']} WHERE {$user_field} = ".$quotedUname;
 //	  echo "Query: {$qry}<br />";
 
 		/* Begin - Deltik's PDO Workaround (part 2/2) */
@@ -147,7 +147,7 @@ class auth_login_otherdb extends alt_auth_base
 			$this->makeErrorText('Lookup query failed');
 			return AUTH_NOCONNECT;
 		}
-		if (!$row = $r1->fetch(PDO::FETCH_BOTH))
+		if (!$row = $this->rowNamed($r1->fetchAll(PDO::FETCH_BOTH), $uname))
 		{
 			$this->makeErrorText('User not found');
 			return AUTH_NOUSER;

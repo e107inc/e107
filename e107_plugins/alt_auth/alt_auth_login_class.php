@@ -90,6 +90,40 @@ class alt_auth_base
 
 		return class_exists($class, false) ? $class : 'auth_login';
 	}
+
+	/**
+	 * Whether two names are the same, apart from capital letters.
+	 *
+	 * @param string $one
+	 * @param string $other
+	 * @return bool
+	 */
+	protected function isSameName($one, $other)
+	{
+		$tp = e107::getParser();
+
+		return $tp->ustrtolower($one) === $tp->ustrtolower($other) && $tp->ustrtoupper($one) === $tp->ustrtoupper($other);
+	}
+
+	/**
+	 * Picks the account a name belongs to from those another program's database matched, which can include names with other accents or trailing spaces.
+	 *
+	 * @param array[] $rows each with its account's name as alt_auth_name
+	 * @param string $name
+	 * @return array|null null when none has exactly this name, apart from capital letters
+	 */
+	protected function rowNamed(array $rows, $name)
+	{
+		foreach ($rows as $row)
+		{
+			if ($this->isSameName((string) $row['alt_auth_name'], $name))
+			{
+				return $row;
+			}
+		}
+
+		return null;
+	}
 }
 
 
@@ -125,6 +159,7 @@ class alt_login extends alt_auth_base
 			require_once (e_HANDLER.'user_handler.php');
 			require_once(e_HANDLER.'validator_class.php');
 
+			$acceptedName = $username;
 			if (MAGIC_QUOTES_GPC == FALSE)
 			{
 				$username = e107::getParser()->toDB($username);
@@ -175,8 +210,8 @@ class alt_login extends alt_auth_base
 			{	// We're going to have to do something with extended fields as well - make sure there's an object
 				require_once (e_HANDLER.'user_extended_class.php');
 				$ue = new e107_user_extended;
-				$q = 
-				$qry = "SELECT u.user_id,u.".implode(',u.',array_keys($db_vals)).", ue.user_extended_id, ue.".implode(',ue.',array_keys($xFields))." FROM `#user` AS u
+				$columns = array_unique(array_merge(array('user_loginname', 'user_email'), array_keys($db_vals)));
+				$qry = "SELECT u.user_id,u.".implode(',u.',$columns).", ue.user_extended_id, ue.".implode(',ue.',array_keys($xFields))." FROM `#user` AS u
 						LEFT JOIN `#user_extended` AS ue ON ue.user_extended_id = u.user_id
 						WHERE ".$ulogin->getLookupQuery($username, FALSE, 'u.');
 				if (AA_DEBUG) $this->e107->admin_log->addEvent(10,debug_backtrace(),"DEBUG","Alt auth login","Query: {$qry}[!br!]".print_r($xFields,TRUE),FALSE,LOG_TO_ROLLING);
@@ -188,6 +223,13 @@ class alt_login extends alt_auth_base
 			if($aa_sql->gen($qry))
 			{ // Existing user - get current data, see if any changes
 				$row = $aa_sql->fetch();
+				if (!$this->isTheirAccount($row, $acceptedName, isset($db_vals['user_email']) ? $db_vals['user_email'] : '', $userpass))
+				{
+					e107::getLog()->add('AUTH_04', array('accepted' => $acceptedName, 'user_id' => $row['user_id'], 'user_loginname' => $row['user_loginname']), E_LOG_WARNING);
+					$username = $acceptedName;
+					$this->loginResult = LOGIN_ABORT;
+					return;
+				}
 				foreach ($db_vals as $k => $v)
 				{
 					if ($row[$k] == $v) unset($db_vals[$k]);
@@ -298,6 +340,47 @@ class alt_login extends alt_auth_base
 		}
 		$this->loginResult = LOGIN_ABORT;			// catch-all just in case
 		return;
+	}
+
+
+	/**
+	 * Whether the local account found for a name an external source accepted belongs to that person, rather than having a name or an address that only resembles theirs.
+	 *
+	 * @param array $account its user_loginname, user_email and user_password as stored
+	 * @param string $name as the source accepted it
+	 * @param string $email the address the source gave for that person, '' when it gave none
+	 * @param string $password the one the source accepted
+	 * @return bool
+	 */
+	private function isTheirAccount(array $account, $name, $email, $password)
+	{
+		if ($this->isStoredFormOf($account['user_loginname'], $name))
+		{
+			return true;
+		}
+
+		$ownsAddress = ($email === '') ? (int) e107::getPref('allowEmailLogin') === 1 : $this->isStoredFormOf($email, $name);
+		if ($ownsAddress && $this->isStoredFormOf($account['user_email'], $name))
+		{
+			return true;
+		}
+
+		return e107::getUserSession()->CheckPassword($password, $account['user_loginname'], $account['user_password']) !== PASSWORD_INVALID;
+	}
+
+
+	/**
+	 * Whether a stored name or address is the typed one, apart from capital letters.
+	 *
+	 * @param string $stored as {@see e_parse::toDB()} encoded it, or with the number sign of an entity taken out as login names have it
+	 * @param string $typed
+	 * @return bool
+	 */
+	private function isStoredFormOf($stored, $typed)
+	{
+		$decoded = html_entity_decode(preg_replace('/&(?=\d+;)/', '&#', (string) $stored), ENT_QUOTES, 'UTF-8');
+
+		return $this->isSameName($decoded, $typed);
 	}
 
 
