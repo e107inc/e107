@@ -75,6 +75,7 @@ class userExtendedFieldLabelTest extends \Codeception\Test\Unit
 	public function testANameInCurlyBracketsIsLeftOut()
 	{
 		$this->addField('Home town');
+		$withoutTheName = $this->profileFields();
 
 		$field = e107::getUserExt()->user_extended_get_fieldList('', 'user_extended_struct_name');
 		$field = $field[self::FIELD];
@@ -85,7 +86,7 @@ class userExtendedFieldLabelTest extends \Codeception\Test\Unit
 
 		$text = $this->profileFields();
 
-		self::assertStringNotContainsString(SITENAME, $text);
+		self::assertSame($withoutTheName, $text);
 		self::assertStringContainsString('>Home town</div>', $text);
 	}
 
