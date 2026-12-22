@@ -1596,6 +1596,48 @@ class e_formTest extends \Codeception\Test\Unit
 		self::assertStringContainsString('related_date_probe_page', $text);
 	}
 
+	public function testTheBreadcrumbsHomeIconBringsItsOwnWidthAndColourWithoutFontAwesome()
+	{
+		$link = $this->breadcrumbHomeLink(array(array('text' => 'News', 'url' => 'news.php')));
+		$icon = $link->getElementsByTagName('svg')->item(0);
+
+		self::assertNotNull($icon, 'precondition: no Font Awesome, so the icon is the inline one');
+		self::assertSame('1em', $icon->getAttribute('width'));
+		self::assertSame('currentColor', $icon->getAttribute('fill'));
+	}
+
+	public function testAThemesOwnHomeIconReplacesTheBreadcrumbs()
+	{
+		$link = $this->breadcrumbHomeLink(array('home' => array('icon' => 'Home'), array('text' => 'News', 'url' => 'news.php')));
+
+		self::assertSame('Home', $link->textContent);
+		self::assertSame(0, $link->getElementsByTagName('svg')->length);
+	}
+
+	/**
+	 * @param array $crumbs
+	 * @return DOMElement the breadcrumb's first link, printed as on a theme without Font Awesome
+	 */
+	private function breadcrumbHomeLink(array $crumbs)
+	{
+		$breadcrumb = Closure::bind(function (array $crumbs)
+		{
+			$fontAwesome = $this->_fontawesome;
+			$this->_fontawesome = false;
+
+			try
+			{
+				return $this->breadcrumb($crumbs, true);
+			}
+			finally
+			{
+				$this->_fontawesome = $fontAwesome;
+			}
+		}, $this->_frm, e_form::class);
+
+		return $this->parsedCell($breadcrumb($crumbs))->getElementsByTagName('a')->item(0);
+	}
+
 	/**
 	 * Loads snipper from e107_themes/bootstrap/snippets/form_checkbox.html
 	 */
