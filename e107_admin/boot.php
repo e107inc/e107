@@ -160,6 +160,8 @@ if(ADMIN && (e_AJAX_REQUEST || deftrue('e_DEBUG_FEEDS')) && varset($_GET['mode']
 }
 
 
+require_once(e_ADMIN.'language_permission.php');
+
 ### Language files
 e107::coreLan('header', true);
 e107::coreLan('footer', true);

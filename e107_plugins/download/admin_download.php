@@ -24,6 +24,8 @@ if (!getperms("P") || !e107::isInstalled('download'))
 	exit() ;
 }
 
+require_once(e_ADMIN.'language_permission.php');
+
 
 e107::lan('download','download'); // e_PLUGIN.'download/languages/'.e_LANGUAGE.'/download.php'
 e107::lan('download', 'admin', true); // e_PLUGIN.'download/languages/'.e_LANGUAGE.'/admin_download.php'

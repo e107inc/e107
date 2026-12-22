@@ -790,6 +790,35 @@ class e_user_model extends e_admin_model
 	}
 
 	/**
+	 * Check if this user may administer content in the given language of a multi-language site.
+	 *
+	 * @param string $language
+	 * @return bool false only when the user's admin permissions name languages and this is not one of them.
+	 */
+	final public function checkLanguageAdminPerms($language)
+	{
+		return !e107::getPref('multilanguage') || $this->checkAdminPerms($language) || !$this->getAdminLanguages();
+	}
+
+	/**
+	 * @return string[] the languages this user's admin permissions name, none for an administrator who is not limited to any.
+	 */
+	final public function getAdminLanguages()
+	{
+		$languages = array();
+
+		foreach(explode('.', (string) $this->getAdminPerms()) as $code)
+		{
+			if(strlen($code) > 2 && !preg_match('/\d/', $code) && e107::getLanguage()->isValid($code))
+			{
+				$languages[] = $code;
+			}
+		}
+
+		return $languages;
+	}
+
+	/**
 	 * @param $class
 	 * @return bool
 	 */

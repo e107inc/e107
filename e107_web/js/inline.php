@@ -29,7 +29,7 @@ class e107InlineEdit
 		$perms = isset($editable['perms']) ? trim((string) $editable['perms']) : '';
 		$where = isset($editable['where']) ? $editable['where'] : array();
 
-		if(!ADMIN || !e_AJAX_REQUEST || empty($editable) || $perms === '' || !getperms($perms) || !is_array($where))
+		if(!ADMIN || !e_AJAX_REQUEST || empty($editable) || $perms === '' || !getperms($perms) || !e107::getUser()->checkLanguageAdminPerms(e_LANGUAGE) || !is_array($where))
 		{
 			$ret['msg'] = "Access Denied";
 			$ret['status'] = 'error';

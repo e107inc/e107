@@ -130,6 +130,8 @@ if (!getperms("2"))
 	exit;
 }
 
+require_once(e_ADMIN.'language_permission.php');
+
 
 e107::coreLan('menus', true);
 e107::coreLan('admin', true);

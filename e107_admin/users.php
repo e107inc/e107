@@ -15,18 +15,22 @@ if (!defined('e107_INIT'))
 	require_once(__DIR__.'/../class2.php');
 }
 
-if (!getperms('4|U0|U1|U2|U3'))
+$stopsEmulation = varset($_GET['action']) === 'emulatestop' && null !== e107::getUser()->getEmulatedUser();
+
+if ($stopsEmulation)
+{
+	$_E107['no_language_perm_check'] = true;
+}
+
+if (!$stopsEmulation && !getperms('4|U0|U1|U2|U3'))
 {
 	// Permission-emulation escape hatch (#5745): the real main admin must
 	// always be able to reach the emulation-stop route, even when the
 	// emulated permissions deny access to this page. getEmulatedUser() is
 	// non-null only if this request's re-verification confirmed the real
 	// user is a main admin.
-	if(varset($_GET['action']) !== 'emulatestop' || null === e107::getUser()->getEmulatedUser())
-	{
-		e107::redirect('admin');
-		exit;
-	}
+	e107::redirect('admin');
+	exit;
 }
 
 e107::coreLan('user');

@@ -24,30 +24,7 @@ e107::getDebug()->logTime('(Start auth.php)');
 
 define('e_CAPTCHA_FONTCOLOR','#F9A533');
 
-// Check Admin-Perms for current language and redirect if necessary. 
-if(USER && !getperms('0') && vartrue($pref['multilanguage']) && !getperms(e_LANGUAGE) && empty($_E107['no_language_perm_check']))
-{
-	$lng = e107::getLanguage();
-
-	$tmp = explode(".",ADMINPERMS);
-
-	foreach($tmp as $ln)
-	{
-
-		if(strlen($ln) < 3 || preg_match('/\d/', $ln)) // Skip if less than 2 chars or contains a number
-	    {
-	        continue;
-	    }
-
-		if($lng->isValid($ln))
-		{
-			$redirect = deftrue("MULTILANG_SUBDOMAIN") ? $lng->subdomainUrl($ln) : e_SELF."?elan=".$ln;
-			//		echo "redirect to: ".$redirect;
-			e107::getRedirect()->go($redirect);
-		//	break;
-		}	
-	}
-}
+require_once(e_ADMIN.'language_permission.php');
 
 
 /* done in class2
