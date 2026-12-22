@@ -120,7 +120,8 @@ class forum_search extends e_search // include plugin-folder in the name.
 
 		if (!empty($parm['author']))
 		{
-			$qry .= " (u.user_id = '".$tp -> toDB($parm['author'])."' OR u.user_name = '".$tp -> toDB($parm['author'])."') AND";
+			$author = addcslashes((string) $tp -> toDB($parm['author']), '#');
+			$qry .= " (u.user_id = '".$author."' OR u.user_name = '".$author."') AND";
 		}
 
 		return $qry;
