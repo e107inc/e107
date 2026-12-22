@@ -725,6 +725,91 @@ class e_formTest extends \Test\Unit
 		}
 	}
 
+	/**
+	 * The data types code and json are saved in ways of their own, which a validation rule changes again.
+	 */
+	public function testACodeOrJsonFieldKeepsItsTextWhoeverSavesTheForm()
+	{
+		$texts = array('Use &lt;b&gt;x&lt;/b&gt;', 'R&amp;D, 5 &lt; 6', '[code]&lt;b&gt;x[/code]', '[code]x[/code] &lt;i&gt; %26lt;u&gt;');
+		$fields = array(
+			'code'             => array('data' => 'code'),
+			'code with a rule' => array('data' => 'code', 'validate' => true),
+			'json'             => array('data' => 'json', 'multilan' => true),
+		);
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			foreach(array('may post HTML' => e_UC_PUBLIC, 'may not post HTML' => e_UC_NOBODY) as $who => $class)
+			{
+				$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => $class));
+
+				try
+				{
+					foreach($fields as $kind => $field)
+					{
+						foreach($texts as $stored)
+						{
+							foreach(array(false, 1) as $readonly)
+							{
+								$rows = $this->rowsOfUnchangedSaves($stored, $field + array('type' => 'text', 'readonly' => $readonly));
+								$case = $who.', '.$kind.($readonly ? ', read-only' : '').': '.$stored;
+
+								self::assertSame($rows[1], $rows[2], $case);
+								self::assertSame(0, preg_match('/<[a-z]/', $rows[2]), $case);
+
+								if($readonly && ($kind === 'json' || ($kind === 'code' && $class === e_UC_PUBLIC)))
+								{
+									self::assertSame($stored, $rows[2], $case);
+								}
+							}
+						}
+					}
+				}
+				finally
+				{
+					$restorePrefs();
+				}
+			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+		}
+	}
+
+	/**
+	 * @param string $stored
+	 * @param array  $field the field's declaration
+	 * @return string[] what is stored after each of three saves that change nothing
+	 */
+	private function rowsOfUnchangedSaves($stored, array $field)
+	{
+		$rows = array();
+		$language = empty($field['multilan']) ? '' : '['.e_LANGUAGE.']';
+
+		for($save = 0; $save < 3; $save++)
+		{
+			$form = $this->fieldsetOf($language ? array(e_LANGUAGE => $stored) : $stored, $field);
+			$boxes = $this->attributesOf($form, '//input[@name="body'.$language.'"]/@value');
+			self::assertCount(1, $boxes, $form);
+
+			$model = new e_admin_model();
+			$model->setDataFields(array('body' => $field['data']));
+			$model->setValidationRules(empty($field['validate']) ? array() : array('body' => array('str', '1:', 'Body', '')));
+			$model->setPostedData('body', $language ? array(e_LANGUAGE => $boxes[0]) : $boxes[0]);
+			$model->mergePostedData(false, true, true);
+
+			$row = $model->getData('body');
+			$stored = $language ? e107::unserialize($row) : $row;
+			$stored = $language ? $stored[e_LANGUAGE] : $stored;
+			$rows[] = $stored;
+		}
+
+		return $rows;
+	}
+
 	public function testAReadOnlyFieldInModeThreeIsShownAndNotPosted()
 	{
 		foreach(array('text', 'textarea', 'hidden', 'email') as $type)

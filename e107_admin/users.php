@@ -3427,7 +3427,7 @@ class users_admin_form_ui extends e_admin_form_ui
 			elseif($type === EUF_ADDON)
 			{
 				$attributes = (array) e107::unserialize($extData[$field]['user_extended_struct_values']);
-				$value = $this->createFieldValue($model, $field, $attributes);
+				$value = $this->createFieldValue($model, $field, array('savedAsPosted' => true) + $attributes);
 				$opts = array_intersect_key($this->withShownValue($model, $field, $attributes), array('shown' => true));
 			}
 
