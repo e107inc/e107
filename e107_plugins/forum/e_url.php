@@ -47,7 +47,7 @@ class forum_url // plugin-folder + '_url'
 		);
 
 		$config['markread']  = array(
-			'sef'           => '^forum/markread/{forum_id}',
+			'sef'           => 'forum/markread/{forum_id}',
 			'regex'			=> 'forum/markread/([\d]*)',
 			'redirect'      => '{e_PLUGIN}forum/forum.php?f=mfar&id=$1',
 			'legacy'        => '{e_PLUGIN}forum/forum.php?f=mfar&id={forum_id}'
