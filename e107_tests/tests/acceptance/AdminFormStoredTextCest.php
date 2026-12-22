@@ -123,6 +123,29 @@ class AdminFormStoredTextCest
 		$I->seeInDatabase('e107_user_extended_struct', array('user_extended_struct_id' => $field, 'user_extended_struct_text' => 'Field n2q7c again') + $stored);
 	}
 
+	public function textsAProfileFieldKeepsInOneColumnStayTextsEachOnItsOwn(AcceptanceTester $I)
+	{
+		$text = '&lt;b id=n2q7c&gt;x&lt;/b&gt;';
+		$field = $I->haveInDatabase('e107_user_extended_struct', \Test\Rows::userExtendedStruct(array(
+			'user_extended_struct_name' => 'n2q7c', 'user_extended_struct_text' => 'Field n2q7c', 'user_extended_struct_type' => 2,
+			'user_extended_struct_values' => 'One [b,[code]'.$text.'[/code]',
+			'user_extended_struct_parms'  => '^,^One [b^,^[code]'.$text.'[/code]^,^0^,^One [b^,^[code]'.$text.'[/code]',
+		)));
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_admin/users_extended.php?mode=main&action=edit&id='.$field);
+		$I->submitForm('form[id$=-form]', array('user_extended_struct_text' => 'Field n2q7c again'), 'etrigger_submit');
+
+		$I->seeInDatabase('e107_user_extended_struct', array('user_extended_struct_id' => $field, 'user_extended_struct_text' => 'Field n2q7c again'));
+
+		foreach(array('user_extended_struct_values', 'user_extended_struct_parms') as $column)
+		{
+			$saved = $I->grabFromDatabase('e107_user_extended_struct', $column, array('user_extended_struct_id' => $field));
+			$I->assertStringContainsString('b id=n2q7c', $saved);
+			$I->assertStringNotContainsString('<', $saved);
+		}
+	}
+
 	public function aPageBodyStaysTextInThePageForm(AcceptanceTester $I)
 	{
 		$page = $I->haveInDatabase('e107_page', array(

@@ -1742,6 +1742,15 @@ class news_form_ui extends e_admin_form_ui
 
 
 
+	/**
+	 * @param string|null $text a news text
+	 * @return string $text; unless it has a picture with a full address, "../" is gone from the start of each picture's
+	 */
+	private function withNearImages($text)
+	{
+		return (strpos((string) $text, '[img]http') !== false) ? $text : str_replace('[img]../', '[img]', (string) $text);
+	}
+
 	function news_body($curVal,$mode)
 	{
 		$frm = e107::getForm();
@@ -1754,11 +1763,18 @@ class news_form_ui extends e_admin_form_ui
 
 
 		$model = $this->getController()->getModel();
-		$richTextBody = ($model->getPostedData('news_body') === null) ? $this->richTextValue($model->get('news_body')) : null;
-		$curVal = ($richTextBody === null) ? $curVal : html_entity_decode($richTextBody, ENT_QUOTES);
-		$curValExt = $model->get('news_extended');
-		$richTextExt = $this->richTextValue($curValExt);
-		$curValExt = ($richTextExt === null) ? $this->plainTextValue($curValExt) : $richTextExt;
+		$val = $this->withNearImages($curVal);
+
+		if($model->getPostedData('news_body') === null)
+		{
+			$stored = $this->withNearImages($model->get('news_body'));
+			$richTextBody = $this->richTextValue($stored);
+			$val = html_entity_decode(($richTextBody === null) ? $this->plainTextValue($stored, true, null, true) : $richTextBody, ENT_QUOTES);
+		}
+
+		$valExt = $this->withNearImages($model->get('news_extended'));
+		$richTextExt = $this->richTextValue($valExt);
+		$valExt = ($richTextExt === null) ? $this->plainTextValue($valExt, false, null, true) : $richTextExt;
 
 
 		$text = '<ul class="nav nav-tabs">
@@ -1768,14 +1784,12 @@ class news_form_ui extends e_admin_form_ui
 		  <div class="tab-content">';
 
 
-		$val = strpos($curVal, "[img]http") !== false ? $curVal : str_replace("[img]../", "[img]", $curVal);
 		$text .= "<div id='news-body-container' class='tab-pane active'>";
 		$text .= $frm->bbarea('news_body', $this->asElementContent($val), 'news', 'news');
 		$text .= "</div>";
 		$text .= "<div id='news-extended-container' class='tab-pane'>";
 
-		$val = (strpos($curValExt, "[img]http") !== false ? $curValExt : str_replace("[img]../", "[img]",$curValExt));
-		$text .= $frm->bbarea('news_extended', $val, 'extended', 'news');
+		$text .= $frm->bbarea('news_extended', $valExt, 'extended', 'news');
 
 		$text .= "</div>
 			</div>";

@@ -166,6 +166,7 @@ class plugin_blank_admin_ui extends e_admin_ui
 		 *    Default is 'str'
 		 *    Used only if $dataFields is not set
 		 *  	full/most recent reference list - e_admin_model::sanitize(), db::_getFieldValue()
+		 *  - savedWhole (boolean) edit table - true only for a text that is saved as one value, exactly as the box posts it: a "<" in a [code] block then shows in a plain box as it was written
 		 *  - dataPath (string) - xpath like path to the model/posted value. Example: 'dataPath' => 'prefix/mykey' will result in $_POST['prefix']['mykey']
 		 *  - primary (boolean) primary field (obsolete, $pid is now used)
 		 *

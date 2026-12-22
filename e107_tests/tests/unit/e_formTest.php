@@ -469,7 +469,7 @@ class e_formTest extends \Test\Unit
 	}
 
 	/**
-	 * Somebody who may post HTML can save a form as it stands without a text in it becoming markup, or markup becoming text.
+	 * Somebody who may post HTML can save a form as it stands without a text in it becoming markup, or markup becoming text, a sample in a code block included.
 	 *
 	 * @dataProvider storedTexts
 	 * @param string $stored
@@ -485,10 +485,10 @@ class e_formTest extends \Test\Unit
 		{
 			foreach(array('text', 'textarea', 'bbarea', 'hidden') as $type)
 			{
-				self::assertSame($shown, $this->shownInPlainBox($stored, $type), $type);
+				self::assertSame($shown, $this->shownInPlainBox($stored, $type, 'str', true), $type);
 			}
 
-			self::assertSame($shown, html_entity_decode($this->_frm->plainTextValue($stored), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'as a page outside the admin UI gives it');
+			self::assertSame($shown, html_entity_decode($this->_frm->plainTextValue($stored, false, null, true), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'as a page outside the admin UI gives it');
 			self::assertSame($stored, e107::getParser()->toDB($shown), 'saved as it stands');
 		}
 		finally
@@ -525,23 +525,27 @@ class e_formTest extends \Test\Unit
 		try
 		{
 			$tp = e107::getParser();
-			$text = $this->_frm->plainTextValue($stored);
-			$boxes = array('a box that prints it as it is' => $text, 'a box that prints it as an attribute value' => $tp->attributeValue($text), 'a box filled through toForm()' => $this->_frm->plainTextValue($stored, true));
 
-			foreach($boxes as $box => $printed)
+			foreach(array('any box' => false, 'a box saved whole' => true) as $kind => $savedWhole)
 			{
-				$boxes[$box] = html_entity_decode($printed, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-			}
+				$text = $this->_frm->plainTextValue($stored, false, null, $savedWhole);
+				$boxes = array('a box that prints it as it is' => $text, 'a box that prints it as an attribute value' => $tp->attributeValue($text), 'a box filled through toForm()' => $this->_frm->plainTextValue($stored, true, null, $savedWhole));
 
-			foreach(array('text', 'textarea', 'bbarea', 'hidden') as $type)
-			{
-				$boxes[$type] = $this->shownInPlainBox($stored, $type);
-			}
+				foreach($boxes as $box => $printed)
+				{
+					$boxes[$box] = html_entity_decode($printed, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				}
 
-			foreach($boxes as $box => $shown)
-			{
-				self::assertStringNotContainsString('<', $tp->toDB($shown), $box);
-				self::assertStringNotContainsString('<', $tp->toDB(str_replace(array("\r", "\n"), '', $shown)), $box.', without its line breaks');
+				foreach(array('text', 'textarea', 'bbarea', 'hidden') as $type)
+				{
+					$boxes[$type] = $this->shownInPlainBox($stored, $type, 'str', $savedWhole);
+				}
+
+				foreach($boxes as $box => $shown)
+				{
+					self::assertStringNotContainsString('<', $tp->toDB($shown), $kind.', '.$box);
+					self::assertStringNotContainsString('<', $tp->toDB(str_replace(array("\r", "\n"), '', $shown)), $kind.', '.$box.', without its line breaks');
+				}
 			}
 		}
 		finally
@@ -568,6 +572,63 @@ class e_formTest extends \Test\Unit
 			'a named bracket before the tag'        => array('[code]x&lsqb;/code]&lt;b&gt;[/code]'),
 			'the same as a percent code'            => array('[code]x%26lsqb;/code]&lt;b&gt;[/code]'),
 			'and a numbered control character'      => array('[code]x[/co&#1;de] [code]&lt;b&gt;&lsqb;/code]'),
+		);
+	}
+
+	/**
+	 * A save may split what a box holds, join it to another text or leave characters out, and a plugin's form need not say so.
+	 *
+	 * @dataProvider textsASaveCuts
+	 * @param string $stored
+	 */
+	public function testAPlainBoxKeepsATextATextHoweverItsSaveCutsIt($stored)
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			$tp = e107::getParser();
+			$boxes = array('a box that prints it as it is' => $this->_frm->plainTextValue($stored), 'a box filled through toForm()' => $this->_frm->plainTextValue($stored, true));
+
+			foreach($boxes as $box => $printed)
+			{
+				$boxes[$box] = html_entity_decode($printed, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			}
+
+			foreach(array('text', 'textarea', 'bbarea', 'hidden', 'tags') as $type)
+			{
+				$boxes[$type] = $this->shownInPlainBox($stored, $type);
+			}
+
+			foreach($boxes as $box => $shown)
+			{
+				$saves = explode('^', $shown);
+				$saves[] = $shown.'b>';
+				$saves[] = '[/code]'.$shown;
+				$saves[] = str_replace(' ', '', $shown);
+				$saves[] = str_replace('[/code]', '', $shown);
+
+				foreach($saves as $posted)
+				{
+					self::assertStringNotContainsString('<', $tp->toDB($posted), $box.': '.$posted);
+				}
+			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	public static function textsASaveCuts()
+	{
+		return array(
+			'a code block' => array('[code]&lt;b&gt;x&lt;/b&gt;^[/code]'),
+			'a comparison' => array('a &lt; b&gt; c'),
+			'a last sign'  => array('b&gt; &lt;'),
 		);
 	}
 
@@ -702,7 +763,8 @@ class e_formTest extends \Test\Unit
 			{
 				foreach(array('Use &lt;b&gt;, &quot;5&quot; &lt; 6 &amp;amp; 7', '[code]&lt;b&gt;[/code] &lt;i&gt;', '[html]<p>Use &lt;b&gt;</p>[/html]') as $stored)
 				{
-					self::assertSame($stored, e107::getParser()->toDB($this->postedWhereOnlyShown($stored, $field)), $kind);
+					self::assertSame($stored, $this->postedWhereOnlyShown($stored, $field), $kind);
+					self::assertSame($stored, e107::getParser()->toDB($this->postedWhereOnlyShown($stored, $field + array('savedWhole' => true))), $kind.', saved whole');
 				}
 			}
 
@@ -753,7 +815,7 @@ class e_formTest extends \Test\Unit
 						{
 							foreach(array(false, 1) as $readonly)
 							{
-								$rows = $this->rowsOfUnchangedSaves($stored, $field + array('type' => 'text', 'readonly' => $readonly));
+								$rows = $this->rowsOfUnchangedSaves($stored, $field + array('type' => 'text', 'readonly' => $readonly, 'savedWhole' => true));
 								$case = $who.', '.$kind.($readonly ? ', read-only' : '').': '.$stored;
 
 								self::assertSame($rows[1], $rows[2], $case);
@@ -883,7 +945,7 @@ class e_formTest extends \Test\Unit
 			e107::getMessage()->reset('warning', 'default', true);
 			$stored = '<script>a()</script> [code]&lt;b&gt;[/code]';
 
-			self::assertSame('<script>a()</script> [code]<b>[/code]', $this->shownInPlainBox($stored, 'textarea'));
+			self::assertSame('<script>a()</script> [code]<b>[/code]', $this->shownInPlainBox($stored, 'textarea', 'str', true));
 			self::assertEmpty(e107::getMessage()->get('warning', 'default', true));
 
 			e107::getParser()->toDB($stored);
@@ -942,14 +1004,15 @@ class e_formTest extends \Test\Unit
 	 * @param string $stored
 	 * @param string $type the field's type
 	 * @param string $data the field's data type
+	 * @param bool   $savedWhole as the field declares it
 	 * @return string the field's value in a create form, as the browser reads it
 	 */
-	private function shownInPlainBox($stored, $type, $data = 'str')
+	private function shownInPlainBox($stored, $type, $data = 'str', $savedWhole = false)
 	{
 		$model = new e_admin_model();
 		$model->setData(array('body' => $stored));
 
-		$fields = array('body' => array('title' => 'Body', 'type' => $type, 'data' => $data, 'method' => 'ArrayFieldProbe::draw'));
+		$fields = array('body' => array('title' => 'Body', 'type' => $type, 'data' => $data, 'savedWhole' => $savedWhole, 'method' => 'ArrayFieldProbe::draw'));
 		$form = $this->_frm->renderCreateFieldset('plain-box', array('fields' => $fields), $model);
 
 		self::assertSame(1, preg_match("/<textarea name='body'[^>]*>([^<]*)<\/textarea>|<input type='(?:text|hidden)' name='body' value='([^']*)'/", $form, $match), "the form has no such box:\n".$form);

@@ -1465,7 +1465,7 @@ $columnInfo = array(
 	                     <td style='width:80%'>
 	      ";
 	      $richText = $frm->richTextValue($download_description);
-	      $text .= $frm->bbarea('download_description', ($richText === null) ? $frm->plainTextValue($download_description) : $richText);
+	      $text .= $frm->bbarea('download_description', ($richText === null) ? $frm->plainTextValue($download_description, false, null, true) : $richText);
 		  
 	      $text .= "     </td>
 	                  </tr>
