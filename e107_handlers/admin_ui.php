@@ -1816,7 +1816,7 @@ class e_admin_dispatcher
 				continue;
 			}
 
-			$tmp = array_pad(explode('/', trim($key, '/'), 3), 2, null);
+			$tmp = array_pad(explode('/', trim(e107::encodeRequestUrl($key, false), '/'), 3), 2, null);
 
 			// custom 'selected' check
 			if(isset($val['selected']) && $val['selected'])
