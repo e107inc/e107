@@ -1349,6 +1349,8 @@ class e107Test extends \Codeception\Test\Unit
 					'[debug=counts!]mode=pref_editor&type=vstore'   => 'mode=pref_editor&amp;type=vstore',
 					'searchquery=šýá&mode=main'                     => 'searchquery=šýá&amp;mode=main',
 					'mode=main&action=custom&other[key]=1'         => 'mode=main&amp;action=custom&amp;other[key]=1',
+					'mode=main&from=%7B%257bx%257Dy%7d'            => 'mode=main&amp;from=xy',
+					'mode=main&from=%7%257DBx%7%257dDy'            => 'mode=main&amp;from=7Bx7Dy',
 				);
 
 				foreach($tests as $input => $expected)

@@ -1597,6 +1597,60 @@ class e_formTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * The offset a list is asked for reaches its page links as a number, whatever the address held.
+	 *
+	 * @see e_form::renderListForm()
+	 */
+	public function testAListGivesItsPageLinksANumberAsOffset()
+	{
+		$tree = new e_tree_model();
+		$tree->setNode(1, new e_model(array('probe_id' => 1)))->setTotal(30);
+
+		$html = $this->_frm->renderListForm(array('core-probe' => array(
+			'id'         => 'core-probe',
+			'pid'        => 'probe_id',
+			'legend'     => 'Probe',
+			'fields'     => array('probe_id' => array('title' => 'ID', 'type' => 'number', 'data' => 'int')),
+			'perPage'    => 10,
+			'from'       => '10}<b>OFFSET</b>{X',
+			'head_query' => 'mode=main&action=list&field=[FIELD]&asc=[ASC]&from=[FROM]',
+			'np_query'   => 'mode=main&action=list',
+		)), array('core-probe' => $tree));
+
+		self::assertStringNotContainsString('<b>OFFSET</b>', $html);
+		self::assertStringContainsString('nextprev', $html, 'the list still draws its page links');
+	}
+
+	/**
+	 * The offset a grid is asked for reaches its page links as a number, whatever the address held.
+	 *
+	 * @see e_form::renderGridForm()
+	 */
+	public function testAGridGivesItsPageLinksANumberAsOffset()
+	{
+		$tree = new e_tree_model();
+		$tree->setNode(1, new e_model(array('probe_id' => 1, 'options' => '-')))->setTotal(30);
+
+		$html = $this->_frm->renderGridForm(array('core-probe' => array(
+			'id'       => 'core-probe',
+			'pid'      => 'probe_id',
+			'legend'   => 'Probe',
+			'fields'   => array(
+				'checkboxes' => array('title' => '', 'type' => null),
+				'probe_id'   => array('title' => 'ID', 'type' => 'number', 'data' => 'int'),
+				'options'    => array('title' => '', 'type' => null),
+			),
+			'grid'     => array('title' => 'probe_id', 'image' => 'probe_id', 'perPage' => 10, 'carousel' => false),
+			'perPage'  => 10,
+			'from'     => '10}<b>OFFSET</b>{X',
+			'np_query' => 'mode=main&action=grid',
+		)), array('core-probe' => $tree));
+
+		self::assertStringNotContainsString('<b>OFFSET</b>', $html);
+		self::assertStringContainsString('nextprev', $html, 'the grid still draws its page links');
+	}
+
+	/**
 	 * Loads snipper from e107_themes/bootstrap/snippets/form_checkbox.html
 	 */
 
