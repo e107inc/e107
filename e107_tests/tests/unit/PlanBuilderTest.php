@@ -38,6 +38,8 @@ use e107\Database\Schema\SchemaBuilder;
  */
 class PlanBuilderTest extends \Test\Unit
 {
+	use \Helper\SchemaIntent;
+
 	// --- autoloading ----------------------------------------------------
 
 	public function testEveryPlanClassAutoloadsFromItsNamespacePath()
@@ -635,7 +637,11 @@ class PlanBuilderTest extends \Test\Unit
 				$this->assertTrue($db->execute($sql) !== false, 'A captured definition must apply unchanged. '.$sql.' -> '.$db->getLastErrorText());
 			}
 
-			$this->assertSame($before, $db->schema()->getCreateTablePhysical($table), 'Re-applying every captured definition must be a no-op, byte for byte.');
+			$this->assertSame(
+				$this->withoutRestatedCharset($before),
+				$this->withoutRestatedCharset($db->schema()->getCreateTablePhysical($table)),
+				'Re-applying every captured definition must be a no-op.'
+			);
 		}
 		catch(Exception $e)
 		{

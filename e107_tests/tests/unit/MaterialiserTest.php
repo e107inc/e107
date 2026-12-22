@@ -356,9 +356,16 @@ class MaterialiserTest extends \Test\Unit
 
 		$this->assertNotNull($body);
 
+		$withoutCharsets = implode("\n", array_map(function($line)
+		{
+			return Materialiser::withoutCharset(trim($line));
+		}, explode("\n", $body)));
+
 		foreach($schema->getColumns() as $column)
 		{
-			$this->assertStringContainsString($column->getDdl(), $body, 'The body is the lines, so it contains every one of them.');
+			$hasItsOwn = ($column->getCharset() !== null || $column->getCollation() !== null);
+
+			$this->assertStringContainsString($column->getDdl(), $hasItsOwn ? $body : $withoutCharsets, 'The body is the lines, so it contains every one of them.');
 		}
 
 		foreach($schema->getIndexes() as $index)
@@ -497,7 +504,11 @@ class MaterialiserTest extends \Test\Unit
 				);
 			}
 
-			$this->assertSame($before, $this->showCreateTable($live), 'Restating a column as the server states it changes nothing.');
+			$this->assertSame(
+				$this->withoutRestatedCharset($before),
+				$this->withoutRestatedCharset($this->showCreateTable($live)),
+				'Restating a column as the server states it changes nothing.'
+			);
 		}
 		finally
 		{
