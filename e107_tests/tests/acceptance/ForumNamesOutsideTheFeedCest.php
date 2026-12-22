@@ -22,6 +22,8 @@
  */
 class ForumNamesOutsideTheFeedCest
 {
+	use \Test\WhoIsOnline;
+
 	/** The class Fixture Category E and Fixture Forum D are closed to. */
 	const CLASS_STAFF = 202;
 
@@ -79,6 +81,7 @@ class ForumNamesOutsideTheFeedCest
 		$I->deleteAppFile(self::TEMPLATE_FILE);
 		$I->dropForumProbe();
 		$I->dropPluginProbe();
+		$I->removeAppPath($this->onlineMenuProbe);
 	}
 
 	/**
@@ -141,7 +144,77 @@ class ForumNamesOutsideTheFeedCest
 		$I->dontSee('Fixture Thread D');
 	}
 
+	/**
+	 * A friendly address spells out the forum and the topic, so the page links it only for somebody who may view what it leads to.
+	 */
+	public function theOnlinePageLinksAFriendlyAddressOnlyForThoseWhoMayOpenIt(AcceptanceTester $I)
+	{
+		$public = '/forum/fixture-forum-a/'.$this->ids['threadA'].'/fixture-thread-a/';
+		$this->haveWatcherAt($I, $public);
+		$this->fetchOnlinePage($I);
+		$I->seeInSource("href='".$public."'>Forum</a>");
+
+		$unknown = array(
+			'/forum/fixture-thread-as-a-forum-name/',
+			'/forum/a-name-it-had-before/'.$this->threadE.'/fixture-thread-e/',
+			'/forum/fixture-forum-a/999999/fixture-thread-deleted/',
+			'/forum/fixture-forum-a.php',
+		);
+
+		foreach(array_merge($this->friendlyAddressesOfRestrictedForums(), $unknown) as $address)
+		{
+			$this->haveWatcherAt($I, $address);
+			$this->fetchOnlinePage($I);
+			$I->see('onlinewatcher');
+			$I->dontSeeInSource($address);
+			$I->dontSeeInSource('fixture-thread-');
+		}
+
+		$I->haveForumMember('onlinestaff', '253,'.self::CLASS_STAFF);
+		$I->loginToForum('onlinestaff');
+
+		foreach($this->friendlyAddressesOfRestrictedForums() as $address)
+		{
+			$this->haveWatcherAt($I, $address);
+			$I->amOnPage('/online.php');
+			$I->seeInSource("href='".$address."'");
+		}
+	}
+
+	/**
+	 * The online menu's extended list links every forum address to the forum's index.
+	 */
+	public function theOnlineMenuDoesNotLinkAFriendlyForumAddress(AcceptanceTester $I)
+	{
+		$this->haveOnlineMenuProbe($I);
+
+		foreach($this->friendlyAddressesOfRestrictedForums() as $address)
+		{
+			$this->haveWatcherAt($I, $address);
+			$I->resetAllCookies();
+			$I->amOnProbe();
+			$I->see('onlinewatcher');
+			$I->seeInSource("forum/forum.php'>forum</a>");
+			$I->dontSeeInSource($address);
+		}
+	}
+
 	// -----------------------------------------------------------------
+
+	/**
+	 * @return string[]
+	 */
+	private function friendlyAddressesOfRestrictedForums()
+	{
+		return array(
+			'/forum/fixture-forum-d/',
+			'/forum/fixture-forum-d/'.$this->threadD.'/fixture-thread-d/',
+			'/forum/fixture-forum-d/'.$this->threadD.'/?p=2',
+			'/forum/fixture-forum-d/'.$this->threadD.'/how_to_post/',
+			'/forum/fixture-forum-e/'.$this->threadE.'/fixture-thread-e/',
+			'/forum//'.$this->threadE.'/fixture-thread-e/',
+		);
+	}
 
 	/**
 	 * Put the member on a page, the way goOnline() records it.
@@ -153,23 +226,11 @@ class ForumNamesOutsideTheFeedCest
 	 * reaches $listuserson.
 	 *
 	 * @param AcceptanceTester $I
-	 * @param string $page the tail of online_location, e.g. forum_viewtopic.php.7.0
+	 * @param string $page the tail of online_location, e.g. forum_viewtopic.php.7.0, or a whole one that starts with a slash
 	 */
 	private function haveWatcherAt(AcceptanceTester $I, $page)
 	{
-		$I->resetFloodProtection();
-
-		$I->haveInDatabase('e107_online', array(
-			'online_timestamp' => time(),
-			'online_flag'      => 0,
-			'online_user_id'   => $this->watcher.'.onlinewatcher',
-			'online_ip'        => '203.0.113.9',
-			'online_location'  => '/e107_plugins/forum/'.$page,
-			'online_pagecount' => 3,
-			'online_active'    => time(),
-			'online_agent'     => 'fixture',
-			'online_language'  => '',
-		));
+		$this->haveMemberOnlineAt($I, $this->watcher, 'onlinewatcher', ($page[0] === '/') ? $page : '/e107_plugins/forum/'.$page);
 	}
 
 	/**

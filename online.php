@@ -70,6 +70,8 @@
 			$online_location_page = str_replace(".php", "", (string) substr(strrchr($online_location, "/"), 1));
 		}
 
+		$friendly = e_online::getFriendlyPath($online_location);
+
 		switch($online_location_page)
 		{
 			case 'log' :
@@ -263,6 +265,8 @@
 			}
 		}
 
+		$inForum = e_online::isForumPath($friendly);
+
 		if(strpos($online_location, "forum") !== false)
 		{
 			// A forum is readable when its own class admits the caller AND the
@@ -278,7 +282,26 @@
 			}
 
 			$tmp = explode(".", (string) substr(strrchr($online_location, "php."), 2));
-			if(strpos($online_location, "_viewtopic") !== false)
+			if($inForum)
+			{
+				$forums = e107forum::findForumsInPath($friendly, $sql);
+
+				if(in_array(0, $forums, true))
+				{
+					$online_location = e107::url('forum', 'index');
+					$online_location_page = FORUM;
+				}
+				elseif(array_diff($forums, $visibleForums))
+				{
+					$class_check = false;
+					$online_location_page = ONLINE_EL13 . ": \"" . CLASSRESTRICTED . "\"";
+				}
+				elseif($forums)
+				{
+					$online_location_page = ONLINE_EL13;
+				}
+			}
+			elseif(strpos($online_location, "_viewtopic") !== false)
 			{
 				if($tmp[2])
 				{
