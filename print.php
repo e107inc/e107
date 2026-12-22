@@ -27,10 +27,10 @@ $CSS = <<<CSS
 
 	body { background: #fff !important; color: #000 !important }
 	a { color: #000 !important } 
-	.hidden-print { display: none !important } 
 
 @media print {
 
+	.hidden-print { display: none !important }
 	img {
         display: block;
     }
@@ -99,13 +99,21 @@ else // @todo move to e107_plugins/news/e_print.php
     e107::title('[print] '. $title);
     e107::meta('robots', 'noindex');
 
+	$heading = '';
+
+	if(!empty($row) && !empty($tmp['caption']))
+	{
+		$captionShortcodes = e107::getScBatch('news')->setScVar('news_item', $row);
+		$heading = '<h2>'.e107::getParser()->parseTemplate($tmp['caption'], true, $captionShortcodes).'</h2>';
+	}
+
 	$template = $tmp['item'];
 	unset($tmp);
 //	ob_start();
 	require_once(e_HANDLER."news_class.php");
 	$ix = new news;
 
-	$print_text = $ix->render_newsitem($row, 'extend', '', $template, array('return' => true, 'current_action' => 'extend'));
+	$print_text = $heading.$ix->render_newsitem($row, 'extend', '', $template, array('return' => true, 'current_action' => 'extend'));
 	//$print_text = ob_get_flush();
 
 	$print_text .= "<br /><br /><hr />".
