@@ -92,6 +92,27 @@ class XupRefusedSignInCest
 		$I->assertNotFalse(strpos($messages, self::NOT_CONNECTED), $messages);
 	}
 
+	public function anIdentityThatResemblesTheLinkedOneIsNotConnected(AcceptanceTester $I)
+	{
+		$this->haveLinkedMember($I, self::PROVIDER_NAME, 'Steam', 0);
+
+		$messages = $this->signInThrough($I, 'Steam', '#'.self::IDENTIFIER);
+
+		$I->assertSame(0, $this->signedInId($I));
+		$I->assertNotFalse(strpos($messages, self::NOT_CONNECTED), $messages);
+	}
+
+	public function anIdentityThatResemblesALinkedOneMaySignUpAsItself(AcceptanceTester $I)
+	{
+		$id = $this->haveLinkedMember($I, 'xupresembled', 'Steam', 0);
+
+		$this->signInThrough($I, 'Steam', strtoupper(self::IDENTIFIER), self::OTHER_PROVIDER_NAME);
+
+		$member = $I->grabSignedInMember();
+		$I->assertSame(self::OTHER_PROVIDER_NAME, $member['name']);
+		$I->assertNotSame($id, $member['id']);
+	}
+
 	public function anotherConnectedProviderNeitherSignsInNorUpdatesItsAccount(AcceptanceTester $I)
 	{
 		$otherId = $this->haveLinkedMember($I, 'xupotherbanned', 'Steam', 1);
@@ -124,11 +145,13 @@ class XupRefusedSignInCest
 	 *
 	 * @param AcceptanceTester $I
 	 * @param string $provider
+	 * @param string $identifier
+	 * @param string $displayName
 	 * @return string the messages the sign-in left for that page
 	 */
-	private function signInThrough(AcceptanceTester $I, $provider)
+	private function signInThrough(AcceptanceTester $I, $provider, $identifier = self::IDENTIFIER, $displayName = self::PROVIDER_NAME)
 	{
-		$I->haveProviderConnected($provider, self::IDENTIFIER, self::PROVIDER_NAME);
+		$I->haveProviderConnected($provider, $identifier, $displayName);
 		$I->stopFollowingRedirects();
 		$I->amOnPage(self::ROUTE.$provider.'&back='.rawurlencode($this->back));
 		$I->startFollowingRedirects();

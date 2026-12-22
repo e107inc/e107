@@ -121,6 +121,59 @@
 		}
 
 		/**
+		 * As array(the linked member's name, which their identity ends with, the identity that is not theirs).
+		 *
+		 * @return array<string, string[]>
+		 */
+		public function identitiesThatResembleAnother()
+		{
+			return array(
+				'a number sign more'     => array('xupresembled1', 'OpenID_https://id.e107help.test#/xupresembled1'),
+				'an equals sign more'    => array('xupresembled2', 'OpenID_https://id.e107help.test/=xupresembled2'),
+				'the word OR more'       => array('xupresembled3', 'OpenID_https://id.e107help.test OR /xupresembled3'),
+				'an accent more'         => array('xupresembled4', "OpenID_https://id.e107h\xC3\xA9lp.test/xupresembled4"),
+				'capital letters'        => array('xupresembled5', 'OpenID_https://id.e107help.test/XUPRESEMBLED5'),
+			);
+		}
+
+		/**
+		 * @dataProvider identitiesThatResembleAnother
+		 * @param string $name
+		 * @param string $xup
+		 */
+		public function testLoginProviderRefusesAnIdentityThatOnlyResemblesTheLinkedOne($name, $xup)
+		{
+			$this->haveProviderUser($name, 'OpenID_https://id.e107help.test/'.$name);
+
+			$lg = new userlogin();
+
+			$this->assertFalse($lg->loginProvider($xup));
+			$this->assertSame(array(), $lg->getUserData());
+		}
+
+		public function testLoginProviderAdmitsAnIdentityWithSignsALoginNameMayNotHold()
+		{
+			$xup = 'OpenID_https://id.e107help.test/?user=member#2026';
+			$id = $this->haveProviderUser('xupsigns', $xup);
+
+			$lg = new userlogin();
+
+			$this->assertTrue($lg->loginProvider($xup));
+
+			$data = $lg->getUserData();
+			$this->assertSame($id, (int) $data['user_id']);
+		}
+
+		public function testLoginProviderAdmitsTheProvidersNameInAnotherLetterCase()
+		{
+			$this->haveProviderUser('xupcase', 'Facebook_100000000000004');
+
+			$lg = new userlogin();
+
+			$this->assertTrue($lg->loginProvider('facebook_100000000000004'));
+		}
+
+		/**
 		 * The flag the mode now travels on must not survive the call that set it,
 		 * or the next login on the same instance inherits a password-free session.
 		 */

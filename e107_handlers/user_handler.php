@@ -1703,7 +1703,7 @@ class e_user_provider
 			$userdata['user_image'] = $profile->photoURL; // avatar
 			$userdata['user_signature'] = ''; // not used
 			$userdata['user_hideemail'] = 1; // hide it by default
-			$userdata['user_xup'] = $sql->escape($this->userId());
+			$userdata['user_xup'] = $this->userId();
 
 			$pref = e107::pref('core');
 
@@ -1724,16 +1724,19 @@ class e_user_provider
 
 
 			// user_name, user_xup, user_email and user_loginname shouldn't match
-			$insert = (!empty($userdata['user_email'])) ? "OR user_email='" . $userdata['user_email'] . "' " : "";
+			$linkedAccounts = new \e107\SocialLogin\LinkedAccounts($sql);
+			$linked = $linkedAccounts->rowsFor($this->userId());
 
-			if ($uid = $sql->retrieve("user", "user_id", "user_xup='" . $sql->escape($this->userId()) . "' " . $insert . " OR user_loginname='{$userdata['user_loginname']}' OR user_name='{$userdata['user_name']}'"))
+			$insert = (!empty($userdata['user_email'])) ? " OR user_email='" . $userdata['user_email'] . "'" : "";
+
+			if ($linked || $sql->retrieve("user", "user_id", "user_loginname='{$userdata['user_loginname']}' OR user_name='{$userdata['user_name']}'" . $insert))
 			{
 				// $this->login($redirectUrl); // auto-login
 				if (e107::getUser()->loginProvider($this->userId()))
 				{
 					$this->updateXupProfile($profile);
 				}
-				elseif (!$sql->count('user', '(*)', "user_xup='" . $userdata['user_xup'] . "'"))
+				elseif (!$linked)
 				{
 					e107::getMessage()->addError("User already exists but is not connected through this social login provider");
 				}

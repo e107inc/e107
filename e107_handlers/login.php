@@ -11,6 +11,8 @@
 */
 
 
+use e107\SocialLogin\LinkedAccounts;
+
 if (!defined('e107_INIT')) { exit; }
 
 
@@ -194,7 +196,10 @@ class userlogin
 			}
 		}
 
-		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
+		if ($forceLogin !== 'provider')
+		{
+			$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
+		}
 
 		// Check secure image
 		if (!$forceLogin && !empty($pref[$this->secImageType]) && extension_loaded('gd'))
@@ -443,7 +448,17 @@ class userlogin
 
 		$query = $this->getLookupQuery($username, $forceLogin);
 
-		if (e107::getDb()->select('user', '*', $query) !== 1) 	// Handle duplicate emails as well // Invalid user
+		if ($forceLogin === 'provider')
+		{
+			$linkedAccounts = new LinkedAccounts(e107::getDb());
+			$rows = $linkedAccounts->rowsFor($username);
+		}
+		else
+		{
+			$rows = e107::getDb()->retrieve('user', '*', $query, true);
+		}
+
+		if (count($rows) !== 1) 	// Handle duplicate emails as well // Invalid user
 		{
 			$auditLog = array('reason'=>'query failed to return a result', 'query'=>$query, 'username'=>$username);
 			$log->user_audit(USER_AUDIT_LOGIN, $auditLog, 0, $username);
@@ -451,7 +466,7 @@ class userlogin
 		}
 
 		// User is in DB here
-		$this->userData = e107::getDb()->fetch();		// Get user info
+		$this->userData = $rows[0];		// Get user info
 		$this->userData['user_perms'] = trim($this->userData['user_perms']);
 		$this->lookEmail = ($username == $this->userData['user_email']) ? 1 : 0;		// Know whether login name or email address used now
 		
@@ -468,12 +483,12 @@ class userlogin
 		$pref = e107::getPref();
 		$tp = e107::getParser();
 
-		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
-		
 		if($forceLogin === 'provider')
 		{
 			return "{$dbAlias}`user_xup`='".$tp->toDB($username)."'";
 		}
+
+		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
 
         $qry[0] = "{$dbAlias}`user_loginname`= '".$tp->toDB($username)."'";  // username only  (default)
 		$qry[1] = "{$dbAlias}`user_email` = '".$tp->toDB($username)."'";   // email only
