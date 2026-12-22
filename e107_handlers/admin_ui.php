@@ -1070,7 +1070,7 @@ class e_admin_dispatcher
 	 * Format: 'mode/action' => array('caption' => 'Link title'[, 'perm' => '0', 'url' => '{e_PLUGIN}plugname/admin_config.php'], ...);
 	 * Note that 'perm' and 'userclass' restrictions are inherited from the $modes, $access and $perm, so you don't have to set that vars if 
 	 * you don't need any additional 'visual' control.
-	 * All valid key-value pair (see e107::getNav()->admin function) are accepted.
+	 * All valid key-value pair (see e107::getNav()->admin function) are accepted. An item's own 'sub' array is shown with the entries whose 'perm' and 'userclass' the administrator holds.
 	 * @var array
 	 */
 	protected $adminMenu = array();
@@ -1968,7 +1968,7 @@ class e_admin_dispatcher
 		// Second loop: Handle links and collapse attributes without permissions checks
 		foreach($var as $key => &$item)
 		{
-			if(!empty($item['sub']))
+			if(!empty($item['sub']) && empty($adminMenu[$key]['sub']))
 			{
 				$item['link'] = '#';
 				$item['link_caret'] = true;
@@ -2055,6 +2055,19 @@ class e_admin_dispatcher
 				$parentKey = $key;
 				foreach($item['sub'] as $subKey => &$subItem)
 				{
+					if(isset($val['sub'][$subKey]))
+					{
+						if($this->opensOwnMenuEntry($subItem))
+						{
+							$hasValidSubItems = true;
+						}
+						else
+						{
+							unset($item['sub'][$subKey]);
+						}
+						continue;
+					}
+
 					$subVal = isset($adminMenu[$subKey]) ? $adminMenu[$subKey] : [];
 					// Log permissions check for sub-item only when removed
 					if(!isset($subVal['group']) || $subVal['group'] !== $parentKey)
@@ -2082,6 +2095,22 @@ class e_admin_dispatcher
 		}
 
 		return $var;
+	}
+
+	/**
+	 * Whether the administrator holds the perm and the userclass that an entry in a menu item's own 'sub' array names, which {@see e_navigation::admin()} draws it by.
+	 *
+	 * @param array $entry
+	 * @return bool
+	 */
+	private function opensOwnMenuEntry($entry)
+	{
+		if(isset($entry['perm']) && $entry['perm'] !== false && !$this->hasPerms($entry['perm']))
+		{
+			return false;
+		}
+
+		return !isset($entry['userclass']) || e107::getUser()->checkClass($entry['userclass'], false);
 	}
 
 	/**
