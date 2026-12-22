@@ -33,6 +33,10 @@ class user_user // plugin-folder + '_user'
 			'user_ip'           => '',
 			'user_lastvisit'    => time(),
 			'user_password'     => $us->HashPassword($us->generateRandomString("#??????????#"), 'Deleted-Login-'.$uid),
+			'user_xup'          => '',
+			'user_class'        => '',
+			'user_admin'        => 0,
+			'user_perms'        => '',
 			'user_ban'          => 5, // 'deleted' status'
 			// etc.
 			'WHERE'             => 'user_id = '.$uid,

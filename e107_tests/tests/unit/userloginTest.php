@@ -121,6 +121,43 @@
 		}
 
 		/**
+		 * Accounts deleted before the user plugin cleared user_xup still carry it.
+		 */
+		public function testAnAccountItsOwnerDeletedDoesNotSignInThroughItsProvider()
+		{
+			$xup = 'Facebook_100000000000004';
+			$id = $this->haveProviderUser('xupdeleted', $xup);
+			e107::getDb()->update('user', 'user_ban=5 WHERE user_id='.$id);
+
+			$lg = new userlogin();
+
+			$this->assertFalse($lg->loginProvider($xup));
+			$this->assertSame(array(), $lg->getUserData());
+		}
+
+		public function testUpgradingTheUserPluginClearsAccountsDeletedBefore()
+		{
+			$xup = 'Facebook_100000000000005';
+			$deleted = $this->haveProviderUser('Deleted-Login-0', $xup);
+			$member = $this->haveProviderUser('xupkept', 'Facebook_100000000000006');
+			$sql = e107::getDb();
+			$sql->update('user', "user_ban=5, user_class='3', user_admin=1, user_perms='4' WHERE user_id=".$deleted);
+			$sql->update('user', "user_class='3' WHERE user_id=".$member);
+
+			require_once(e_PLUGIN.'user/user_setup.php');
+			$setup = new user_setup();
+			$this->assertTrue($setup->upgrade_required());
+			$setup->upgrade_post();
+			$this->assertFalse($setup->upgrade_required());
+
+			$columns = 'user_xup, user_class, user_admin, user_perms';
+			$row = $sql->retrieve('user', $columns, 'user_id='.$deleted);
+			$this->assertSame('||0|', implode('|', $row));
+			$row = $sql->retrieve('user', $columns, 'user_id='.$member);
+			$this->assertSame('Facebook_100000000000006|3|0|', implode('|', $row));
+		}
+
+		/**
 		 * As array(the linked member's name, which their identity ends with, the identity that is not theirs).
 		 *
 		 * @return array<string, string[]>
