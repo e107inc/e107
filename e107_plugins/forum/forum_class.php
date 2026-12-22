@@ -3225,6 +3225,7 @@ class e107forum
 
 		if(is_array($FORUM_CRUMB))
 		{
+			$FORUM_CRUMB = $this->withQuotedAddresses($FORUM_CRUMB);
 
 			$search 	= array('{SITENAME}', '{SITENAME_HREF}');
 			$replace 	= array(SITENAME, e107::getUrl()->create('/'));
@@ -3267,7 +3268,7 @@ class e107forum
 
 			$FORUM_CRUMB['fieldlist'] = 'sitename,forums,parent,subparent,forum,thread';
 
-			$BREADCRUMB = $tp->parseTemplate('{BREADCRUMB=FORUM_CRUMB}', false); // must stay as 'false' to prevent sending to theme shortcodes.
+			$BREADCRUMB = $this->templateTrail($FORUM_CRUMB);
 		}
 		else
 		{
@@ -3358,6 +3359,42 @@ class e107forum
 //---- echo "<hr>";
 		$templateVar['breadcrumb'] = $BREADCRUMB;
 		$templateVar['forum_crumb'] = $FORUM_CRUMB;
+	}
+
+	/**
+	 * @param array $crumb $FORUM_CRUMB, whose {..._HREF} stands for the whole href attribute in a template from v1 and for the address in one from v2
+	 * @return array the same, with every {..._HREF} standing for the address
+	 */
+	private function withQuotedAddresses(array $crumb)
+	{
+		foreach($crumb as $field => $part)
+		{
+			if(isset($part['value']))
+			{
+				$crumb[$field]['value'] = preg_replace('/(?<=\s)\{[A-Z]+_HREF\}/', "href='$0'", $part['value']);
+			}
+		}
+
+		return $crumb;
+	}
+
+	/**
+	 * @param array $crumb $FORUM_CRUMB as a v1 forum template fills it: the order in 'fieldlist', and a 'value' and 'sep' for each field
+	 * @return string
+	 */
+	private function templateTrail(array $crumb)
+	{
+		$trail = '';
+
+		foreach(explode(',', $crumb['fieldlist']) as $field)
+		{
+			if(!empty($crumb[$field]['value']))
+			{
+				$trail .= $crumb[$field]['value'].varset($crumb[$field]['sep'], '');
+			}
+		}
+
+		return $trail;
 	}
 
 

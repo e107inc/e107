@@ -195,6 +195,24 @@ class forum_view_shortcodesTest extends \Test\Unit
 	}
 
 	/**
+	 * {BREADCRUMB} and {BACKLINK} print the trail the page built, which on a theme without Bootstrap is a line of links.
+	 */
+	public function testTheTrailIsTheOneThePageBuilt()
+	{
+		$trail = "<a class='forumlink' href='/'>Site</a> :: <a class='forumlink' href='/forum/'>Forum</a> :: Name";
+
+		require_once(e_PLUGIN . 'forum/shortcodes/batch/viewforum_shortcodes.php');
+
+		foreach(array($this->sc, $this->make('plugin_forum_viewforum_shortcodes')) as $sc)
+		{
+			$sc->setVars(array('breadcrumb' => $trail));
+
+			self::assertSame($trail, $sc->sc_breadcrumb());
+			self::assertSame($trail, $sc->sc_backlink());
+		}
+	}
+
+	/**
 	 * A theme that passes {QR_SBUTTON: value=...} still names the button.
 	 */
 	public function testTemplateSuppliedLabelStillWins()
