@@ -212,10 +212,10 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 		}
 
 
-		// Use LoginName for DisplayName if restricted
-		if (!check_class($pref['displayname_class'],e_UC_PUBLIC.','.e_UC_MEMBER))
+		// Use LoginName for DisplayName if restricted, or if none was sent
+		if (!isset($_POST['username']) || !check_class($pref['displayname_class'],e_UC_PUBLIC.','.e_UC_MEMBER))
 		{
-			$_POST['username'] = $_POST['loginname'];
+			$_POST['username'] = varset($_POST['loginname']);
 		}
 
 		// generate password if passwords are disabled and email validation is enabled.
