@@ -184,4 +184,13 @@ class ForumNewListingCest
 		// {NEWSPOSTNAME} links the thread; the forum template had no such link.
 		$I->seeElement('#forum-newposts a');
 	}
+
+	public function aTopicOnTheNewListingOpensThatTopic(AcceptanceTester $I)
+	{
+		$I->amOnPage(self::NEW_LISTING);
+		$I->click('Fixture Thread A', '#forum-newposts');
+
+		$I->seeResponseCodeIs(200);
+		$I->see('Opening post in A');
+	}
 }

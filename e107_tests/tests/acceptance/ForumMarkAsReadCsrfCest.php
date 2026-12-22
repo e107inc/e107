@@ -137,6 +137,20 @@ class ForumMarkAsReadCsrfCest
 		));
 	}
 
+	public function followingTheForumsOwnNewPostsMarkerClearsThem(AcceptanceTester $I)
+	{
+		$I->wantTo('follow the new-posts marker as the page links it');
+
+		$I->amOnPage(self::VIEWFORUM.'?id='.$this->parentId);
+		$I->click(array('css' => "a[href*='markread/".$this->forumId."'], a[href*='f=mfar']"));
+
+		$I->seeResponseCodeIs(200);
+		$I->seeInDatabase('e107_user_extended', array(
+			'user_extended_id' => $this->memberId,
+			'user_plugin_forum_viewed' => (string) $this->threadId,
+		));
+	}
+
 	/**
 	 * @param string $name
 	 * @param string $sef must be unique; forum_sef carries a unique key
