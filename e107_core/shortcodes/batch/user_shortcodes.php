@@ -291,7 +291,7 @@ class user_shortcodes extends e_shortcode
 			}
 			else
 			{
-				return $this->var['user_email'];
+				return $tp->attributeValue($this->var['user_email']);
 			}
 		}
 	}
