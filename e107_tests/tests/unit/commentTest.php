@@ -3,6 +3,7 @@
 
 	class commentTest extends \Codeception\Test\Unit
 	{
+		use \Test\HtmlAttributes;
 
 		/** @var comment */
 		protected $cm;
@@ -58,6 +59,29 @@
 
 			$this->assertStringContainsString('e-comment-form',$result);
 
+		}
+
+		/**
+		 * @dataProvider commentedTitles
+		 * @param string $title   as stored
+		 * @param string $written the hidden field's value as the form writes it
+		 * @param string $read    that value as a browser reads and posts it
+		 */
+		public function testFormHoldsTheWholeTitle($title, $written, $read)
+		{
+			$form = $this->cm->form_comment('comment', '_blank', 3, $title, false, true);
+
+			$this->assertStringContainsString("<input type='hidden' name='subject' value='".$written."'  />", $form);
+			$this->assertSame(array($read), $this->attributesOf($form, "//input[@type='hidden'][@name='subject']/@value"));
+		}
+
+		public static function commentedTitles()
+		{
+			return array(
+				'a title as the news form stores it' => array('It&#039;s &quot;The&quot; Best &amp; more', 'It&#039;s "The" Best &amp; more', 'It\'s "The" Best & more'),
+				'a name from a social login'         => array("Miles O'Neill", 'Miles O&#039;Neill', "Miles O'Neill"),
+				'a title written as HTML'            => array('[html]It&#039;s here[/html]', '[html]It&#039;s here[/html]', "[html]It's here[/html]"),
+			);
 		}
 
 		public function testLoadNested()
