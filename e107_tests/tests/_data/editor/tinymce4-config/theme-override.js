@@ -26,6 +26,7 @@ autosave_retention: "30m",
 autosave_interval: "3s",
 autosave_prefix: "tinymce-autosave-{path}{query}-{id}-",
 verify_html: false,
+content_security_policy: "script-src 'none'",
 style_formats: [
                 {title: 'Headers', items: [
                     {title: 'Heading 1', block: 'h1'},

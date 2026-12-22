@@ -35,6 +35,17 @@
 
 			});
 
+			ed.on('BeforeSetContent', function(e) {
+				if (e.paste && ed.dom.getParent(ed.selection.getStart(), 'td,th') && !t['_e107_isPlainTable'](e.content))
+				{
+					e.paste = false;
+				}
+			}, true);
+
+			ed.on('ResolveName', function(e) {
+				e.name = ed.dom.encode(e.name);
+			});
+
 			ed.on('SetContent undo redo', function() {
 				t['_e107_breakMarks'](ed);
 			});
@@ -265,6 +276,15 @@
 					respell(node, node.nodeType === 8 || !!unescaped[node.parentNode.nodeName.toLowerCase()]);
 				}
 			}
+		},
+
+		/**
+		 * The table plugin merges a table pasted into a cell only when it holds nothing but text, tables, pictures, BBCode and simple formatting; any other goes into the cell as it is.
+		 */
+		_e107_isPlainTable : function(html) {
+			var plainTag = /<\/?(?:table|caption|colgroup|col|thead|tbody|tfoot|tr|th|td|p|div|span|font|a|b|strong|i|em|u|s|strike|del|ins|mark|sub|sup|small|big|center|abbr|cite|q|time|code|kbd|samp|var|tt|pre|blockquote|h[1-6]|ul|ol|li|dl|dt|dd|hr|br|wbr|figure|figcaption|label|img|x-bbcode)(?:[ \t\r\n]+(?!on)[a-z][\w:.-]*(?:="[^"<>]*"|=[\w%#.-]+)?)*[ \t\r\n]*\/?>/gi;
+
+			return html.replace(plainTag, '').indexOf('<') === -1;
 		},
 
 		// HTML -> BBCode in PunBB dialect

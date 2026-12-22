@@ -497,6 +497,7 @@ class wysiwyg
 		$ret['autosave_interval']          = "3s";
 		$ret['autosave_prefix']            = "tinymce-autosave-{path}{query}-{id}-";
 		$ret['verify_html']                 = false;
+		$ret['content_security_policy']     = "script-src 'none'";
 
 
 		// plugins: "visualblocks",
