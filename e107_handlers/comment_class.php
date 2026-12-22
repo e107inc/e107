@@ -157,7 +157,7 @@ class comment
 
 			if($this->canReadComments($row['comment_type'], $row['comment_item_id']))
 			{
-				return $this->form_comment('reply', $row['comment_type'], $row['comment_item_id'], $row['comment_subject'], false, true,false,false,$id);
+				return $this->form_comment('reply', $row['comment_type'], $row['comment_item_id'], $row['comment_subject'], false, true,false,false,(int) $id);
 			}
 
 		}			
