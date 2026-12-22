@@ -56,6 +56,33 @@ class forum_viewtopicMarkupTest extends \Test\Unit
 		self::assertStringContainsString("id='forum-quickreply-text'", $page);
 	}
 
+	public function testAV1ThemeGetsTheWholeTrailBackToTheForum()
+	{
+		$page = $this->topicPage(array('THEME_LEGACY' => true, 'BOOTSTRAP' => false));
+
+		self::assertMatchesRegularExpression("#(<a class='forumlink' href='[^']*'>[^<]+</a> :: ){3}<a class='forumlink' href='[^']*'>e107help probe forum</a>#", $page);
+	}
+
+	public function testATemplateFromV1GetsLinksInItsTrail()
+	{
+		$template = <<<'PHP'
+$FORUM_CRUMB = array(
+	'sitename'  => array('value' => "<a class='forumlink' {SITENAME_HREF}>{SITENAME}</a>", 'sep' => ' :: '),
+	'forums'    => array('value' => "<a class='forumlink' {FORUMS_HREF}>{FORUMS_TITLE}</a>", 'sep' => ' :: '),
+	'parent'    => array('value' => '{PARENT_TITLE}', 'sep' => ' :: '),
+	'subparent' => array('value' => "<a class='forumlink' {SUBPARENT_HREF}>{SUBPARENT_TITLE}</a>", 'sep' => ' :: '),
+	'forum'     => array('value' => "<a class='forumlink' {FORUM_HREF}>{FORUM_TITLE}</a>"),
+);
+$FORUMSTART = '{BACKLINK}';
+$FORUMTHREADSTYLE = 'POST';
+$FORUMEND = 'END';
+PHP;
+
+		$page = $this->topicPage(array('THEME_LEGACY' => true, 'BOOTSTRAP' => false), $template);
+
+		self::assertMatchesRegularExpression("#(<a class='forumlink' href='[^']*'>[^<]+</a> :: ){2}e107help probe category :: <a class='forumlink' href='[^']*'>e107help probe forum</a>#", $page);
+	}
+
 	public function testAThemesOwnQuickReplyBlockIsUsed()
 	{
 		$this->writeAppFile(ltrim(THEME, './').'templates/forum/forum_viewtopic_template.php', "<?php include(e_PLUGIN.'forum/templates/forum_viewtopic_template.php'); "
