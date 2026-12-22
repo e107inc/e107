@@ -2255,6 +2255,7 @@ class e_media
 
 
 		$filePath = $targetDir .  $fileName;
+		$partPath = $targetDir . 'upload-' . sha1($filePath) . '.part';
 
 		// Create target dir
 		if(!file_exists($targetDir))
@@ -2270,7 +2271,7 @@ class e_media
 				$tmpfilePath = $targetDir .  $file;
 
 				// Remove temp file if it is older than the max age and is not the current file
-				if(preg_match('/\.part$/', $file) && (filemtime($tmpfilePath) < time() - $maxFileAge) && ($tmpfilePath != "{$filePath}.part"))
+				if(preg_match('/\.part$/', $file) && ($tmpfilePath != $partPath) && (filemtime($tmpfilePath) < time() - $maxFileAge))
 				{
 					@unlink($tmpfilePath);
 				}
@@ -2304,7 +2305,7 @@ class e_media
 			if(isset($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name']))
 			{
 				// Open temp file
-				$out = fopen("{$filePath}.part", $chunk == 0 ? "wb" : "ab");
+				$out = fopen($partPath, $chunk == 0 ? "wb" : "ab");
 
 				if($out)
 				{
@@ -2358,7 +2359,7 @@ class e_media
 		else
 		{
 			// Open temp file
-			$out = fopen("{$filePath}.part", $chunk == 0 ? "wb" : "ab");
+			$out = fopen($partPath, $chunk == 0 ? "wb" : "ab");
 			if($out)
 			{
 				// Read binary input stream and append it to temp file
@@ -2390,8 +2391,14 @@ class e_media
 		// Check if file has been uploaded
 		if(!$chunks || $chunk == $chunks - 1)
 		{
-			// Strip the temp .part suffix off
-			rename("{$filePath}.part", $filePath);
+			$refusal = $this->refuseUpload($partPath, $filePath);
+
+			if($refusal !== null)
+			{
+				return $refusal;
+			}
+
+			rename($partPath, $filePath);
 		}
 
 
@@ -2422,18 +2429,11 @@ class e_media
 
 		foreach(array_unique(array($filePath, $storedPath)) as $targetFile)
 		{
-			if(e107::getFile()->isAllowedType($filePath, $targetFile) !== true)
-			{
-				$this->ajaxUploadLog($filePath, $fileName, filesize($filePath), false, "Unapproved file-type. (".__METHOD__.")");
-				@unlink($filePath);
-				return '{"jsonrpc" : "2.0", "error" : {"code": 120, "message": "Unapproved file-type detected. '.$filePath.'"}, "id" : "id"}';
-			}
+			$refusal = $this->refuseUpload($filePath, $targetFile);
 
-			if(e107::getFile()->isClean($filePath, $targetFile) !== true)
+			if($refusal !== null)
 			{
-				$this->ajaxUploadLog($filePath, $fileName, filesize($filePath), false, "File detected as not clean. (".__METHOD__.")");
-				@unlink($filePath);
-				return '{"jsonrpc" : "2.0", "error" : {"code": 104, "message": "Bad File Detected. '.$filePath.'"}, "id" : "id"}';
+				return $refusal;
 			}
 		}
 
@@ -2479,7 +2479,7 @@ class e_media
 		{
 			if(!rename($filePath, $storedPath))
 			{
-				return '{"jsonrpc" : "2.0", "error" : {"code": 105, "message": "Unable to rename '.$filePath.' to '.$storedPath.'"}, "id" : "id"}';
+				return $this->uploadError(105, 'Unable to rename '.$filePath.' to '.$storedPath);
 			}
 			$fileName = basename($storedPath);
 		}
@@ -2523,6 +2523,52 @@ class e_media
 		return json_encode($array);
 	
 	
+	}
+
+	/**
+	 * Deletes and logs an upload that may not be stored as $targetFile.
+	 * @param string $file where the upload is now
+	 * @param string $targetFile
+	 * @return string|null the JSON reply to an upload it refused, or null for one that may be stored
+	 */
+	private function refuseUpload($file, $targetFile)
+	{
+		if(e107::getFile()->isAllowedType($file, $targetFile) !== true)
+		{
+			$code = 120;
+			$reason = 'Unapproved file-type';
+			$message = 'Unapproved file-type detected.';
+		}
+		elseif(e107::getFile()->isClean($file, $targetFile) !== true)
+		{
+			$code = 104;
+			$reason = 'File detected as not clean';
+			$message = 'Bad File Detected.';
+		}
+		else
+		{
+			return null;
+		}
+
+		$fileSize = filesize($file);
+		@unlink($file);
+		$this->ajaxUploadLog($targetFile, basename($targetFile), $fileSize, false, $reason.'. ('.__METHOD__.')');
+
+		return $this->uploadError($code, $message.' '.$targetFile);
+	}
+
+	/**
+	 * @param int $code
+	 * @param string $message
+	 * @return string the JSON reply the uploader shows as an error
+	 */
+	private function uploadError($code, $message)
+	{
+		return json_encode(array(
+			'jsonrpc' => '2.0',
+			'error'   => array('code' => $code, 'message' => $message),
+			'id'      => 'id',
+		), JSON_HEX_TAG | JSON_PARTIAL_OUTPUT_ON_ERROR);
 	}
 
 	/**

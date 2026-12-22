@@ -189,6 +189,78 @@
 			$this->assertSame(array(true, false), $left, 'the upload was not kept under its own name');
 		}
 
+		public function testProcessAjaxUploadKeepsAnUnfinishedUploadOutOfThePostedName()
+		{
+			$result = $this->upload(array('name' => 'media_upload_test.php', 'chunk' => 0, 'chunks' => 2));
+
+			$this->assertSame(110, $result['error']['code']);
+			$this->assertSame(array(), $this->stagedAs('media_upload_test.php'));
+		}
+
+		public function testProcessAjaxUploadNeverStoresARefusedUploadUnderThePostedName()
+		{
+			$log = e107::getRegistry('core/e107/singleton/e_admin_log');
+			$stood = array();
+
+			e107::setRegistry('core/e107/singleton/e_admin_log', $this->make('e_admin_log', array('add' => function() use (&$stood)
+			{
+				$stood[] = $this->stagedAs('.media_upload_test');
+			})));
+
+			try
+			{
+				$result = $this->upload(array('name' => '.media_upload_test'));
+			}
+			finally
+			{
+				e107::setRegistry('core/e107/singleton/e_admin_log', $log);
+			}
+
+			$this->assertSame(120, $result['error']['code']);
+			$this->assertSame(array(array()), $stood, 'a file of the posted name stood in the import folder while its refusal was logged');
+			$this->assertSame(array(), $this->stagedAs('.media_upload_test'));
+		}
+
+		public function testProcessAjaxUploadStoresAnUploadOfAnAllowedType()
+		{
+			$result = $this->upload(array('name' => 'media_upload_test.zip'));
+
+			$this->assertArrayNotHasKey('error', $result);
+			$this->assertSame(array('media_upload_test.zip'), $this->stagedAs('media_upload_test'));
+		}
+
+		/**
+		 * @param array $request what the uploader posts beside an empty body
+		 * @return array the decoded reply
+		 */
+		private function upload(array $request)
+		{
+			$before = array($_REQUEST, isset($_SERVER['CONTENT_TYPE']) ? $_SERVER['CONTENT_TYPE'] : null);
+			$_REQUEST = $request;
+			$_SERVER['CONTENT_TYPE'] = 'application/octet-stream';
+
+			try
+			{
+				return json_decode($this->md->processAjaxUpload(), true);
+			}
+			finally
+			{
+				list($_REQUEST, $_SERVER['CONTENT_TYPE']) = $before;
+			}
+		}
+
+		/**
+		 * @param string $name
+		 * @return string[] the files in the import folder whose name holds $name
+		 */
+		private function stagedAs($name)
+		{
+			return array_values(array_filter(scandir(e_IMPORT), function($file) use ($name)
+			{
+				return strpos($file, $name) !== false;
+			}));
+		}
+
 		/**
 		 * @param mixed $rename what processAjaxImport() is asked to rename an uploaded JPEG to
 		 * @return array the decoded reply, and whether a file is left under the upload's own name and under self::REFUSED
