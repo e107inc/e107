@@ -7807,7 +7807,7 @@ class e_admin_ui extends e_admin_controller_ui
 	 * User defined before pref saving logic
 	 * @param $new_data
 	 * @param $old_data
-	 * @return null
+	 * @return array|null a non-empty array of the options to save in place of the posted ones; any other return saves them as posted
 	 */
 	public function beforePrefsSave($new_data, $old_data)
 	{
@@ -7893,9 +7893,13 @@ class e_admin_ui extends e_admin_controller_ui
 
 		$tmp = $this->beforePrefsSave($beforePref, $this->getConfig()->getPref());
 
-		if(!empty($tmp))
+		if(is_array($tmp) && !empty($tmp))
 		{
 			$data = $tmp;
+		}
+		elseif(!empty($tmp))
+		{
+			e107::getMessage()->addDebug(get_class($this).'::beforePrefsSave() returned a value of type '.gettype($tmp).', not an array of options, so the posted options are saved as they are.');
 		}
 
 		foreach($this->getPrefs() as $k=>$v) // fix for empty checkboxes - need to save a value.
