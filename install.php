@@ -2417,13 +2417,34 @@ return [
 
 		$hash = $us->HashPassword($this->previous_steps['admin']['password'],$this->previous_steps['admin']['user'], $pwdEncoding);
 
-		// REMOTE_ADDR is interpolated raw into the REPLACE INTO VALUES below; restrict
-		// it to IP-address characters so no SQL metacharacter can be injected.
-		$ip = preg_replace('/[^0-9a-fA-F:.]/', '', (string) $_SERVER['REMOTE_ADDR']);
-		$userp = "1, '{$this->previous_steps['admin']['display']}', '{$this->previous_steps['admin']['user']}', '', '".$hash."', '', '{$this->previous_steps['admin']['email']}', '', '', 0, ".time().", 0, 0, 0, 0, 0, '{$ip}', 0, '', 0, 1, '', '', '0', '', ".time().", ''";
-	//	$qry = "REPLACE INTO {$this->previous_steps['mysql']['prefix']}user VALUES ({$userp})";
-		$this->dbqry("REPLACE INTO {$this->previous_steps['mysql']['prefix']}user VALUES ({$userp})" );
-		installLog::add('Admin user created');
+		$db = e107::getDb();
+		$created = $db->createQueryBuilder()->replace('user')->values(array(
+			'user_id'        => 1,
+			'user_name'      => $this->previous_steps['admin']['display'],
+			'user_loginname' => $this->previous_steps['admin']['user'],
+			'user_password'  => $hash,
+			'user_email'     => $this->previous_steps['admin']['email'],
+			'user_signature' => '',
+			'user_hideemail' => 0,
+			'user_join'      => time(),
+			'user_ip'        => preg_replace('/[^0-9a-fA-F:.]/', '', (string) $_SERVER['REMOTE_ADDR']),
+			'user_prefs'     => '',
+			'user_admin'     => 1,
+			'user_class'     => '',
+			'user_perms'     => '0',
+			'user_realm'     => '',
+			'user_pwchange'  => time(),
+			'user_xup'       => '',
+		))->execute();
+
+		if($created === false)
+		{
+			installLog::add('Admin user could not be created: '.$db->getLastErrorText(), 'error');
+		}
+		else
+		{
+			installLog::add('Admin user created');
+		}
 
 		// Add Default user-extended values;
 		$extendedQuery = "REPLACE INTO `{$this->previous_steps['mysql']['prefix']}user_extended` (`user_extended_id` ,	`user_hidden_fields`) VALUES ('1', NULL 	);";

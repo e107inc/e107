@@ -104,6 +104,28 @@ class UnattendedInstallCest
 		$I->assertStringContainsString("'sitelanguage' => 'English'", $prefs);
 	}
 
+	public function unattendedInstallKeepsTheApostrophesInTheAdministratorsDetails(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 unattended with an apostrophe in the administrator's login name, display name and email address");
+
+		$I->haveE107ArrayConfig();
+		$I->visitUnattendedInstall(array(
+			'admin_user'    => "pat.o'brien",
+			'admin_display' => "Pat O'Brien",
+			'admin_email'   => "o'brien@example.com",
+		));
+
+		$I->seeNumRecords(1, self::MYSQL_PREFIX.'user', array('user_id' => 1));
+		$I->seeInDatabase(self::MYSQL_PREFIX.'user', array(
+			'user_id'        => 1,
+			'user_loginname' => "pat.o'brien",
+			'user_name'      => "Pat O'Brien",
+			'user_email'     => "o'brien@example.com",
+			'user_admin'     => 1,
+			'user_perms'     => '0',
+		));
+	}
+
 	public function unattendedInstallWithoutAPrivacyTierStoresFunctional(AcceptanceTester $I)
 	{
 		$I->wantTo("Install e107 unattended without naming a privacy tier and see Functional stored");
@@ -192,6 +214,7 @@ PHP;
 			'user_admin'     => 1,
 			'user_perms'     => '0',
 			'user_email'     => self::ADMIN_EMAIL,
+			'user_hideemail' => 0,
 		]);
 
 		$I->seeInDatabase(self::MYSQL_PREFIX.'core', [
