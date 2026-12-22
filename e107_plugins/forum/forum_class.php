@@ -1787,7 +1787,7 @@ class e107forum
 			$viewed = isset($tmp['user_plugin_forum_viewed']) ? $tmp['user_plugin_forum_viewed'] : '';
 			unset($tmp);
 		}
-		return explode(',', (string) $viewed);
+		return array_filter(explode(',', (string) $viewed), 'strlen');
 	}
 
 
@@ -2913,7 +2913,7 @@ class e107forum
 			// thread_id, not thread_forum_id: this compared thread ids against
 			// the forum column, so reading one thread hid every thread in
 			// whichever forum happened to carry that id.
-			$viewedList = array_filter($this->threadGetUserViewed($uid), 'strlen');
+			$viewedList = $this->threadGetUserViewed($uid);
 			if(!empty($viewedList))
 			{
 				$viewed = ' AND t.thread_id NOT IN ('.implode(',', array_map('intval', $viewedList)).')';
@@ -2940,9 +2940,10 @@ class e107forum
 		*/
 
 		//  issue #3337 fixed usage of old v1 table names
-		$qry = "SELECT t.*, u.user_name
+		$qry = "SELECT t.*, u.user_name, f.forum_sef
 		FROM `#forum_thread` AS t
 		LEFT JOIN `#user` AS u ON u.user_id = t.thread_lastuser
+		LEFT JOIN `#forum` AS f ON f.forum_id = t.thread_forum_id
 		WHERE t.thread_lastpost > ".(int) defset('USERLV', 0)."
 		AND t.thread_forum_id IN (".implode(',', array_map('intval', $visible)).")
 		{$viewed}
@@ -2953,6 +2954,12 @@ class e107forum
 		{
 			$ret = $sql->db_getList();
 		}
+
+		foreach($ret as $k => $row)
+		{
+			$ret[$k]['thread_sef'] = $this->getThreadSef($row);
+		}
+
 		return $ret;
 	}
 
