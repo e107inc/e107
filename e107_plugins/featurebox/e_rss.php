@@ -36,7 +36,10 @@ class featurebox_rss // plugin-folder + '_rss'
 		$rss = array();
 		$i=0;
 
-		if($items = $sql->select('featurebox', "*", "fb_class = '0' LIMIT 0,".$parms['limit']))		
+		$qry = "SELECT fb.* FROM `#featurebox` AS fb INNER JOIN `#featurebox_category` AS fbc ON fbc.fb_category_id = fb.fb_category
+			WHERE fb.fb_class = '0' AND fbc.fb_category_class IN (".USERCLASS_LIST.") LIMIT 0,".$parms['limit'];
+
+		if($items = $sql->gen($qry))
 		{			
 			while($row = $sql->fetch())
 			{
