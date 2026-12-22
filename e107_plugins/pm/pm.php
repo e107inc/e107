@@ -524,6 +524,18 @@
 
 
 		/**
+		 * @param mixed $class as posted
+		 * @return bool whether it is one of the classes the send form offers this user, never a list of them
+		 */
+		private function offersClass($class)
+		{
+			$offered = e107::getUserClass()->uc_required_class_list($this->classPickerOptions(), true);
+
+			return is_string($class) && isset($offered[$class]);
+		}
+
+
+		/**
 		 *    Send a PM based on $_POST parameters
 		 *
 		 * @return string text for display
@@ -564,7 +576,7 @@
 					{
 						return LAN_PM_15;
 					}
-					elseif((!check_class($_POST['pm_userclass']) || !check_class($this->pmPrefs['multi_class'])) && !ADMIN)
+					elseif(!$this->offersClass($_POST['pm_userclass']) || (!check_class($this->pmPrefs['multi_class']) && !ADMIN))
 					{
 						return LAN_PM_16;
 					}

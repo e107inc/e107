@@ -1040,6 +1040,19 @@ class private_message
 
 
 	/**
+	 * What the send form's class picker offers the signed-in user, as the option list {@see user_class::uc_required_class_list()} takes.
+	 *
+	 * @return string
+	 */
+	public function classPickerOptions()
+	{
+		$options = ADMIN ? 'nobody, admin, classes, no-excludes' : 'nobody, classes, matchclass, no-excludes';
+
+		return check_class($this->pmPrefs['sendall_class']) ? 'member, '.$options : $options;
+	}
+
+
+	/**
 	 * Check permission to send a PM to someone.
 	 * @param int $uid user_id of the person to send to
 	 * @return bool

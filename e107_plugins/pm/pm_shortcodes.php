@@ -204,13 +204,12 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 
 		//		$ret = "<div class='input-group'><span class='input-group-addon'>".e107::getForm()->checkbox('to_userclass',1,false, LAN_PM_4)."</span>";
 
-				// Option show by visibility
-				$filterVisible = $parm === 'visible' ? 'matchclass, filter' : 'matchclass';
-
-				$args = (ADMIN ? 'nobody, admin, classes' : 'nobody,classes, '.$filterVisible);
-				if(check_class($this->pmPrefs['sendall_class']))
+				require_once(e_PLUGIN."pm/pm_class.php");
+				$pmClass = new private_message();
+				$args = $pmClass->classPickerOptions();
+				if($parm === 'visible' && !ADMIN)
 				{
-					$args = 'member, '.$args;
+					$args .= ', filter';
 				}
 
 				$ret .= e107::getUserClass()->uc_dropdown('pm_userclass', e_UC_NOBODY, $args)."</div>";
