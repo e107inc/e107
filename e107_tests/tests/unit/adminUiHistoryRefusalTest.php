@@ -62,17 +62,6 @@ class adminUiHistoryRefusalTest extends \Test\Unit
 	}
 
 	/**
-	 * Shadows the archive table with one the archive INSERT cannot fit, so the write fails as a
-	 * real failing INSERT does rather than being stubbed out.
-	 */
-	private function shadowArchiveTableTheWriteCannotFit()
-	{
-		$sql = e107::getDb();
-		$sql->gen('DROP TEMPORARY TABLE IF EXISTS `' . $this->history . '`');
-		$sql->gen('CREATE TEMPORARY TABLE `' . $this->history . '` (history_id INT UNSIGNED NOT NULL)');
-	}
-
-	/**
 	 * @param array $written what the merge puts in the model, so what the save writes
 	 * @param array $posted  what the request carried, which the change set is not read from
 	 * @return AdminUiHistoryProbeFixture
@@ -223,7 +212,7 @@ class adminUiHistoryRefusalTest extends \Test\Unit
 
 	public function testAnArchiveWriteThatFailsRefusesTheChange()
 	{
-		$this->shadowArchiveTableTheWriteCannotFit();
+		\Test\CoreTable::createArchiveTheWriteCannotFit(true);
 
 		$probe = new AdminUiHistoryInsertProbeFixture('admin_ui_history_probe', 'probe_id');
 
@@ -236,7 +225,7 @@ class adminUiHistoryRefusalTest extends \Test\Unit
 	 */
 	public function testAFailedArchiveOfBytesThatAreNotUtf8ClaimsNoCopy()
 	{
-		$this->shadowArchiveTableTheWriteCannotFit();
+		\Test\CoreTable::createArchiveTheWriteCannotFit(true);
 
 		$probe = new AdminUiHistoryInsertProbeFixture('admin_ui_history_probe', 'probe_id');
 
@@ -251,7 +240,7 @@ class adminUiHistoryRefusalTest extends \Test\Unit
 	 */
 	public function testARefusedRestoreCarriesItsReasonAcrossTheRedirect()
 	{
-		$this->shadowArchiveTableTheWriteCannotFit();
+		\Test\CoreTable::createArchiveTheWriteCannotFit(true);
 
 		$probe = new AdminUiHistoryInsertProbeFixture('admin_ui_history_probe', 'probe_id');
 		$message = e107::getMessage();

@@ -111,12 +111,38 @@ final class CoreTable
 	}
 
 	/**
+	 * Drops the table and the field definition a typed write cached for it, which would otherwise describe whatever table takes the name next.
+	 *
 	 * @param string $name without the table prefix
 	 * @return void
 	 */
 	public static function drop($name)
 	{
 		\e107::getDb()->execute('DROP TABLE IF EXISTS `'.MPREFIX.$name.'`');
+
+		if(is_file(e_CACHE_DB.$name.'.php'))
+		{
+			unlink(e_CACHE_DB.$name.'.php');
+		}
+	}
+
+	/**
+	 * Stands an admin_history up that no archive row fits, so an archive write fails as a real failing INSERT does rather than being stubbed out.
+	 *
+	 * @param bool $temporary whether this connection alone sees it, shadowing any real one; a booted child sees only a real one, which {@see CoreTable::drop()} takes away
+	 * @return void
+	 */
+	public static function createArchiveTheWriteCannotFit($temporary)
+	{
+		$table = '`'.MPREFIX.'admin_history`';
+		$db = \e107::getDb();
+
+		if($temporary)
+		{
+			$db->execute('DROP TEMPORARY TABLE IF EXISTS '.$table);
+		}
+
+		$db->execute('CREATE '.($temporary ? 'TEMPORARY ' : '').'TABLE '.$table.' (history_id INT UNSIGNED NOT NULL)');
 	}
 
 	/**

@@ -344,7 +344,7 @@ class adminUiHistorySnapshotTest extends \Test\Unit
 	 */
 	public function testAFailedArchiveInsertReportsTheRecordAndNotItsContents()
 	{
-		e107::getDb()->gen('CREATE TEMPORARY TABLE `' . $this->archive . '` (history_id INT NOT NULL)');
+		\Test\CoreTable::createArchiveTheWriteCannotFit(true);
 		e107::getMessage()->reset();
 
 		$probe = new AdminUiHistoryInsertProbeFixture('admin_ui_history_probe', 'probe_id');
