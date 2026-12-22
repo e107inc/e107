@@ -3897,6 +3897,16 @@ class e_parse
 	}
 
 	/**
+	 * @internal
+	 * @param string $name
+	 * @return bool whether a browser reads the attribute's value as an address
+	 */
+	public function isAddressAttribute($name)
+	{
+		return in_array(eShims::strtolower($name), self::$addressAttributes, true);
+	}
+
+	/**
 	 * Whether a browser reads a script scheme at the start of an attribute's value.
 	 *
 	 * @internal
@@ -4174,7 +4184,7 @@ class e_parse
 					&& preg_match('#^("|\'|&quot;|&\#0?39;)(.*)\1$#s', $part, $quoted))
 				{
 					$value = html_entity_decode($expand($quoted[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-					$value = in_array(strtolower($name[1]), self::$addressAttributes, true)
+					$value = $this->isAddressAttribute($name[1])
 						? $this->toUrlAttribute($value, '#')
 						: $this->toAttribute($value, true);
 					$part = $quoted[1] . strtr($value, array('&quot;' => '&#x22;', '&#039;' => '&#x27;', '&gt;' => '&#x3E;')) . $quoted[1];

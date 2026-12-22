@@ -166,11 +166,13 @@ final class PagePlaceholders
 			return $tag;
 		}
 
+		$isImage = (preg_match('~^<[iI]mg' . self::NAME_END . '~i', $tag) === 1);
+
 		return preg_replace_callback(
 			self::ATTRIBUTE,
-			function ($match)
+			function ($match) use ($isImage)
 			{
-				return isset($match['value']) ? $match['before'] . $match['name'] . $match['equals'] . $this->fillAttribute($match['name'], $match['value']) : $match[0];
+				return isset($match['value']) ? $match['before'] . $match['name'] . $match['equals'] . $this->fillAttribute($match['name'], $match['value'], $isImage) : $match[0];
 			},
 			$tag
 		);
@@ -179,11 +181,13 @@ final class PagePlaceholders
 	/**
 	 * @param string $name
 	 * @param string $value as written, quotes included
+	 * @param bool $isImage whether the attribute is an <img>'s, which runs no script from an image's own data
 	 * @return string the value as written when filling it would name a script address
 	 */
-	private function fillAttribute($name, $value)
+	private function fillAttribute($name, $value, $isImage)
 	{
-		$runsScript = (stripos($name, 'on') === 0 || $this->isScriptAddress($value));
+		$isAddress = $this->parser->isAddressAttribute($name);
+		$runsScript = (stripos($name, 'on') === 0 || ($isAddress && $this->isScriptAddress($value)));
 		$filled = $this->replace($value, $runsScript ? 'toScriptText' : 'toAttributeText');
 
 		if($value[0] !== '"' && $value[0] !== "'")
@@ -191,7 +195,12 @@ final class PagePlaceholders
 			$filled = ($filled === '') ? '""' : strtr($filled, array("\t" => '&#9;', "\n" => '&#10;', "\f" => '&#12;', "\r" => '&#13;', ' ' => '&#32;'));
 		}
 
-		return (!$runsScript && $this->isScriptAddress($filled)) ? $value : $filled;
+		if($runsScript || !$isAddress || ($isImage && preg_match('~^["\']?data:image/~i', $filled)))
+		{
+			return $filled;
+		}
+
+		return $this->isScriptAddress($filled) ? $value : $filled;
 	}
 
 	/**
