@@ -647,7 +647,7 @@ echo "</head>\n";
 	    }
 	    else // Debug info only. No need for LAN.
 	    {
-	        echo e107::getMessage()->addError("There is no layout in theme.php with the key: <b>".$def."</b> or your layout is missing {---}. ")->render();
+	        echo e107::getMessage()->addError("There is no layout in theme.php with the key: <b>".e107::getParser()->attributeValue($def)."</b> or your layout is missing {---}. ")->render();
 	    }
     }
 

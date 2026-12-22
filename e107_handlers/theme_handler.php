@@ -163,7 +163,7 @@ class e_theme
 				);*/
 
 		//	$text = str_replace(array_keys($srch),$srch,$text);
-		echo "<div class='alert alert-warning alert-block'>Theme Preview Mode: <b>" . PREVIEWTHEME . "</b></div>";
+		echo "<div class='alert alert-warning alert-block'>Theme Preview Mode: <b>" . e107::getParser()->attributeValue(PREVIEWTHEME) . "</b></div>";
 
 		//	global $ns;
 		//	$ns->tablerender(TPVLAN_2, $text);
@@ -1308,7 +1308,8 @@ class e_theme
 		$themeDir = basename($themeDir);
 
 		$themeobj = new themeHandler;
-		$defLayout = !empty($layout) ? $layout : $themeobj->findDefault($themeDir);
+		$layouts = e107::getTheme($themeDir)->get('layouts');
+		$defLayout = is_string($layout) && isset($layouts[$layout]) ? $layout : $themeobj->findDefault($themeDir);
 
 		define('THEME_LAYOUT', $defLayout);
 		define('PREVIEWTHEME', $themeDir);
