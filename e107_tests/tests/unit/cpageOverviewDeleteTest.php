@@ -44,9 +44,9 @@ class cpageOverviewDeleteTest extends \Test\Unit
 	{
 		$this->removePages();
 		e107::getDb()->createQueryBuilder()->delete('menus')->where('menu_name', self::TITLE)->execute();
+		e107::getCache()->clear_sys('menus_');
 
 		\Test\CoreTable::drop('admin_history');
-		e107::getCache()->clear_sys('menus_');
 	}
 
 	public function testTheOverviewDeleteButtonPostsTheListDeleteTrigger()
@@ -90,6 +90,18 @@ class cpageOverviewDeleteTest extends \Test\Unit
 		self::assertFalse(e107::getCache()->retrieve_sys('menus_' . self::TITLE, false, true));
 	}
 
+	public function testTheOverviewDeleteKeepsAPluginMenuWhoseFolderStartsWithThePagesNumber()
+	{
+		$plugin = $this->page . 'star_menu/';
+		$this->placeInAMenu();
+		$this->placeInAMenu($plugin);
+
+		$out = $this->deleteThroughTheOverview('');
+
+		self::assertFalse($this->pageExists(), "the page is still there:\n" . $out);
+		self::assertSame(array(0, 1), array($this->placements(), $this->placements($plugin)));
+	}
+
 	public function testADeleteThatFailsLeavesThePageInItsMenu()
 	{
 		$this->placeInAMenu();
@@ -119,9 +131,10 @@ class cpageOverviewDeleteTest extends \Test\Unit
 	}
 
 	/**
+	 * @param string|null $path the seeded page's own menu_path when null
 	 * @return void
 	 */
-	private function placeInAMenu()
+	private function placeInAMenu($path = null)
 	{
 		e107::getDb()->createQueryBuilder()->insert('menus')->insertGetId(array(
 			'menu_name'     => self::TITLE,
@@ -129,17 +142,18 @@ class cpageOverviewDeleteTest extends \Test\Unit
 			'menu_order'    => 1,
 			'menu_class'    => '0',
 			'menu_pages'    => '',
-			'menu_path'     => (string) $this->page,
+			'menu_path'     => $path === null ? (string) $this->page : $path,
 			'menu_layout'   => '',
 			'menu_parms'    => '',
 		));
 	}
 
 	/**
-	 * @return int how many menu placements the seeded page has
+	 * @param string|null $path the seeded page's own menu_path when null
+	 * @return int how many placements have that menu_path
 	 */
-	private function placements()
+	private function placements($path = null)
 	{
-		return (int) e107::getDb()->createQueryBuilder()->from('menus')->where('menu_path', (string) $this->page)->count();
+		return (int) e107::getDb()->createQueryBuilder()->from('menus')->where('menu_path', $path === null ? (string) $this->page : $path)->count();
 	}
 }
