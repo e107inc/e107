@@ -103,7 +103,7 @@ class SignatureAccessCest
 	 */
 	private function signatureAfterSigningUpAs(AcceptanceTester $I, $name)
 	{
-		$I->signUpAs($name, self::PASSWORD, array('signature' => self::SIGNATURE));
+		$I->signUpOnOpenSite($name, self::PASSWORD, array('signature' => self::SIGNATURE));
 		$I->seeInDatabase('e107_user', array('user_loginname' => $name));
 
 		return $I->grabFromDatabase('e107_user', 'user_signature', array('user_loginname' => $name));

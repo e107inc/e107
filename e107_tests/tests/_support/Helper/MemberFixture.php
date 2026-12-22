@@ -84,7 +84,7 @@ class MemberFixture extends AppFixture
 	 * @param array $fields further form fields
 	 * @return void
 	 */
-	public function signUpAs($name, $password, array $fields = array())
+	public function signUpOnOpenSite($name, $password, array $fields = array())
 	{
 		foreach (array('user_reg' => 1, 'auth_method' => 'e107', 'user_reg_veri' => 0, 'signcode' => 0, 'use_coppa' => 0, 'antiflood1' => 0, 'signup_maxip' => 100) as $pref => $value)
 		{
