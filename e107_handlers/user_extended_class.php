@@ -360,6 +360,8 @@ class e107_user_extended
 			case EUF_DATE :
 			case EUF_LANGUAGE :
 			case EUF_PREDEFINED :
+			case EUF_PREFIELD :
+			case EUF_COUNTRY :
 			case EUF_RADIO :
 				$ret = 'todb';
 				break;
@@ -1465,7 +1467,7 @@ class e107_user_extended
 						$cID = trim($cArray[$choices[1]]);
 						$cText = trim($cArray[$choices[2]]);
 						$sel = ($curval == $cID) ? " selected='selected' " : "";
-						$ret .= "<option value='{$cID}' {$sel}>{$cText}</option>\n";
+						$ret .= "<option value='".$tp->attributeValue($cID)."' {$sel}>".$this->optionText($cText)."</option>\n";
 					}
 
 					$ret .= "</select>\n";
@@ -1995,7 +1997,7 @@ class e107_user_extended
 				break;
 
 			case EUF_RICHTEXTAREA:
-				$ret = e107::getParser()->toHTML($value, true);
+				$ret = e107::getParser()->toHTML($this->withoutScript($value), true);
 				break;
 
 			case EUF_DB_FIELD :        // check for db_lookup type
@@ -2044,7 +2046,38 @@ class e107_user_extended
 			// code to be executed if n is different from all labels;
 		}
 
-		return $ret;
+		return ($type == EUF_RICHTEXTAREA) ? $ret : $this->withoutScript($ret);
+	}
+
+	/**
+	 * Take script out of any markup in a stored or typed value; the result may be printed, or passed to {@see e_parse::toHTML()}, which turns an entity quote back into a quote even inside an attribute.
+	 *
+	 * @param mixed $value
+	 * @return mixed $value unchanged when it holds no markup
+	 */
+	private function withoutScript($value)
+	{
+		if(!is_string($value) || strpos($value, '<') === false)
+		{
+			return $value;
+		}
+
+		$inert = array('&#036;' => '&amp;#036;', '&#092;' => '&amp;#092;', '&#123;' => '&amp;#123;', '&#125;' => '&amp;#125;');
+		$quotes = array('&amp;quot;' => '&quot;', '&amp;#039;' => '&#039;', '&quot;' => '"', '&#039;' => "'");
+		$quotesInTags = array('&quot;' => '&#x22;', '&amp;quot;' => '&#x26;quot;', '&amp;#039;' => '&#x26;#039;', '&amp;#39;' => '&#x26;#39;');
+
+		$html = e107::getParser()->cleanHtmlWithoutScript(strtr($value, $quotes + $inert), true);
+
+		return strtr($html, $quotesInTags + array_flip($inert));
+	}
+
+	/**
+	 * @param string $value HTML as it is stored or typed
+	 * @return string its text alone, ready for an <option>
+	 */
+	private function optionText($value)
+	{
+		return e107::getParser()->attributeValue(strip_tags($this->withoutScript($value)));
 	}
 
 

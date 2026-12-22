@@ -400,6 +400,9 @@ class e_parse
 	/** @var bool raised by {@see e_parse::toDBWithoutScript()} for the length of its {@see e_parse::toDB()} call */
 	private $storingWithoutScript = false;
 
+	/** @var bool lowered while {@see e_parse::cleanHtmlWithoutScript()} cleans HTML that is about to be shown */
+	private $warnAboutScript = true;
+
 	private $replaceVars;
 	private $replaceUnset;
 
@@ -8018,10 +8021,12 @@ class e_parse
 	 * Clean HTML as cleanHtml() does for a user without script access, whatever the current user's.
 	 *
 	 * @param string $html
+	 * @param bool $showing true when the HTML is about to be shown, so nobody is warned that they may not post script
 	 * @return string
 	 */
-	private function cleanHtmlWithoutScript($html)
+	public function cleanHtmlWithoutScript($html, $showing = false)
 	{
+		$warn = $this->warnAboutScript;
 		$access = $this->scriptAccess;
 		$tags = $this->allowedTags;
 		$attributes = $this->allowedAttributes;
@@ -8038,6 +8043,7 @@ class e_parse
 
 		$this->scriptTags = array();
 		$this->scriptAttributes = array();
+		$this->warnAboutScript = $warn && !$showing;
 
 		try
 		{
@@ -8045,6 +8051,7 @@ class e_parse
 		}
 		finally
 		{
+			$this->warnAboutScript = $warn;
 			$this->scriptAccess = $access;
 			$this->allowedTags = $tags;
 			$this->allowedAttributes = $attributes;
@@ -8095,7 +8102,7 @@ class e_parse
 		{
 			$this->grantScriptAccess();
 		}
-		elseif(!$this->storingWithoutScript && deftrue('ADMIN') && (strpos($html, '</script>') !== false))
+		elseif(!$this->storingWithoutScript && $this->warnAboutScript && deftrue('ADMIN') && (strpos($html, '</script>') !== false))
 		{
 			$lan1 = defset('LAN_NO_SCRIPT_ACCESS', "You don't have permission to use [script] tags.");
 			$lan2 = defset('', "If you believe this is an error, please ask the main administrator to grant you script access via [b]Preferences > Content Filters[/b]");
