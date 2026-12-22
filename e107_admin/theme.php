@@ -955,7 +955,7 @@ class theme_admin_form_ui extends e_admin_form_ui
 		$pref = e107::getPref();
 		$tp = e107::getParser();
 
-		$infoPath       = e_SELF."?mode=".$_GET['mode']."&id=".$theme['path']."&action=info&iframe=1";
+		$infoPath       = e_SELF."?mode=".$this->getController()->getMode()."&id=".$theme['path']."&action=info&iframe=1";
 		$previewPath    = $tp->replaceConstants($theme['thumbnail'],'abs');
 
 		$disabled = '';
