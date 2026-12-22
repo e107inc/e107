@@ -19,6 +19,7 @@ class SignupResendCest
 	const NEW_EMAIL = 'resendcestmoved@e107-signup-probe.invalid';
 	const CORRECTED_EMAIL = 'resendcestcorrected@e107-signup-probe.invalid';
 	const WIDE_EMAIL = 'resendcestwide@e107-signup-probe.invalid';
+	const BANNED_EMAIL = 'resendcestmoved@e107-signup-banned.invalid';
 
 	public function _before(AcceptanceTester $I)
 	{
@@ -164,6 +165,25 @@ class SignupResendCest
 
 		$I->assertSame(1, $this->mailsSent($I, self::NEW_EMAIL),
 			'the account holder\'s own correction must be sent to the new address');
+	}
+
+	public function anAddressTheBanListCoversIsNotTakenAsACorrection(AcceptanceTester $I)
+	{
+		$I->wantTo('not let a new account in through an address signup would have refused');
+
+		$I->haveInDatabase('e107_banlist', array('banlist_ip' => '*@e107-signup-banned.invalid', 'banlist_bantype' => -1, 'banlist_reason' => 'fixture', 'banlist_notes' => ''));
+		$I->probe('act=clearmaillog');
+		$I->probe('act=cleargate');
+
+		$this->askForResend($I, self::WAITING, self::PASSWORD, self::BANNED_EMAIL);
+
+		$I->seeInSource('Banned email address');
+		$I->assertSame(self::WAITING_EMAIL, $I->grabFromDatabase('e107_user', 'user_email', array('user_loginname' => self::WAITING)));
+		$I->assertSame(0, $this->mailsSent($I), 'no activation email may go out for a refused address');
+
+		$this->askForResend($I, self::WAITING, self::PASSWORD);
+
+		$I->assertSame(1, $this->mailsSent($I, self::NEW_EMAIL), 'an address the list leaves alone must still be taken straight afterwards');
 	}
 
 	public function aWrongPasswordCountsAgainstTheCallerWhetherOrNotTheAccountExists(AcceptanceTester $I)

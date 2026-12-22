@@ -209,6 +209,14 @@ class e_signup
 				message_handler("ALERT",LAN_SIGNUP_106); 	// Duplicate email
 				return false;
 			}
+
+			$moved = array('data' => array('user_email' => $new_email));
+			if(!$userMethods->userValidation($moved))
+			{
+				message_handler("ALERT", defset('USER_ERR_'.$moved['errors']['user_email']));
+				return false;
+			}
+
 			if($sql->update("user", "user_email='".$new_email."' WHERE user_id = '".$row['user_id']."' LIMIT 1 "))
 			{
 				$row['user_email'] = $new_email;
