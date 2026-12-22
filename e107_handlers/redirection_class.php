@@ -958,11 +958,22 @@ class redirection
 	 * is none or it no longer verifies. Used to re-emit the destination as a hidden
 	 * form field so it survives the login POST even if the cookie later expires.
 	 *
+	 * @param bool $adminOnly true for the admin sign-in form, which only brings an administrator back to a page of the admin area
 	 * @return string
 	 */
-	public function getStoredDestinationToken()
+	public function getStoredDestinationToken($adminOnly = false)
 	{
 		$token = \e107\Http\Request::getStringParam($_COOKIE, self::LOGIN_DEST_COOKIE);
+
+		if($adminOnly)
+		{
+			$claims = $this->openDestination($token);
+
+			if(empty($claims[self::LOGIN_DEST_ADMIN_CLAIM]))
+			{
+				return '';
+			}
+		}
 
 		return $this->verifyDestination($token) !== false ? $token : '';
 	}

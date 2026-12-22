@@ -85,4 +85,25 @@ class AdminLoginDestinationCest
 		$I->seeElement('input', array('name' => 'authname'));
 		$I->dontSeeSiteCookie('e107_logindest');
 	}
+
+	public function aMistypedPasswordDoesNotLeadToAPageOfTheFrontEnd(AcceptanceTester $I)
+	{
+		$I->haveInDatabase('e107_page', \Test\Rows::page(array('page_id' => 5694, 'page_title' => 'For staff', 'page_text' => 'Staff only', 'page_class' => '254')));
+
+		$I->amOnPage('/page.php?5694');
+		$I->seeSiteCookie('e107_logindest');
+
+		$I->amOnPage('/e107_admin/admin.php');
+
+		foreach(array('not the password', \Helper\AdminLogin::ADMIN_PASS) as $password)
+		{
+			$I->seeElement('input', array('name' => '__logindest'));
+			$I->fillField('authname', \Helper\AdminLogin::ADMIN_USER);
+			$I->fillField('authpass', $password);
+			$I->click('authsubmit');
+		}
+
+		$I->dontSeeElement('input', array('name' => 'authname'));
+		$I->seeInCurrentUrl('/e107_admin/');
+	}
 }
