@@ -30,6 +30,11 @@ class UsersettingsPasswordReauthCest
 		$I->resetAllCookies();
 	}
 
+	public function _after(AcceptanceTester $I)
+	{
+		$I->restoreSitePrefs();
+	}
+
 	/**
 	 * The finding itself.
 	 */
@@ -105,6 +110,41 @@ class UsersettingsPasswordReauthCest
 			'and is not told the settings were saved');
 	}
 
+
+	/**
+	 * @example {"member": "byname", "pref": "allowEmailLogin", "value": 0}
+	 * @example {"member": "bymdfive", "pref": "passwordEncoding", "value": 0}
+	 */
+	public function anEmailChangeAsksForTheCurrentPasswordHoweverMembersSignIn(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$member = $example['member'];
+		$I->haveSitePrefUntilAfter($example['pref'], $example['value']);
+		$userId = $this->haveMember($I, $member);
+		$I->loginAsMember($member, self::MEMBER_PASS);
+
+		$this->postSettings($I, $member, array('email' => $member . '-new@example.test'));
+
+		$I->assertSame($member . '@example.test', $this->grabEmail($I, $userId), 'the email is untouched');
+
+		$this->confirmWith($I, self::MEMBER_PASS);
+
+		$I->assertSame($member . '-new@example.test', $this->grabEmail($I, $userId), 'and changes once confirmed');
+	}
+
+	public function aLoginNameChangeAsksForTheCurrentPasswordWhereItIsStoredAsMd5(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('passwordEncoding', 0);
+		$userId = $this->haveMember($I, 'oldlogin', array('user_admin' => 1, 'user_perms' => '4'));
+		$I->loginAsMember('oldlogin', self::MEMBER_PASS);
+
+		$this->postSettings($I, 'oldlogin', array('loginname' => 'newlogin'));
+
+		$I->seeInDatabase('e107_user', array('user_id' => $userId, 'user_loginname' => 'oldlogin'));
+
+		$this->confirmWith($I, self::MEMBER_PASS);
+
+		$I->seeInDatabase('e107_user', array('user_id' => $userId, 'user_loginname' => 'newlogin'));
+	}
 
 	/**
 	 * Refusing everything would pass both tests above. This is the same change,
@@ -315,11 +355,12 @@ class UsersettingsPasswordReauthCest
 	/**
 	 * @param AcceptanceTester $I
 	 * @param string $name
+	 * @param array $row columns to set differently
 	 * @return int
 	 */
-	private function haveMember(AcceptanceTester $I, $name)
+	private function haveMember(AcceptanceTester $I, $name, array $row = array())
 	{
-		return $I->haveMember($name, self::MEMBER_PASS, array(
+		return $I->haveMember($name, self::MEMBER_PASS, $row + array(
 			'user_name'     => self::MEMBER,
 			'user_email'    => $name . '@example.test',
 			'user_class'    => '',

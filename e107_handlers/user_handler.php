@@ -462,8 +462,7 @@ class UserHandler
 
 
 	/**
-	 *	Checks whether the user has to confirm a change of user settings by entering their current password - either
-	 *	because the field affects the stored password value, or because the field is the credential itself.
+	 *	Checks whether a member has to enter their current password to change a field of their account.
 	 *
 	 *	@param string $fieldName - name of field being changed
 	 *
@@ -471,16 +470,7 @@ class UserHandler
 	 */
 	public function isPasswordRequired($fieldName)
 	{
-		if ($fieldName === 'user_password') return TRUE;
-		if ($this->preferred == PASSWORD_E107_MD5) return false;
-		switch ($fieldName)
-		{
-			case 'user_email' :
-				return $this->passwordEmail;
-			case 'user_loginname' :
-				return TRUE;
-		}
-		return false;
+		return in_array($fieldName, array('user_password', 'user_loginname', 'user_email'), true);
 	}
 
 
