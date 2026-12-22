@@ -25,7 +25,7 @@ class e_emote
 			e107::getConfig('core')->set('emotepack', 'default')->save(false, true, false);
 		}
 
-		$this->emotes = $this->imageCodes((array) e107::getConfig('emote')->getPref());
+		$this->emotes = $this->isInstalled($pref['emotepack']) ? $this->imageCodes((array) e107::getConfig('emote')->getPref()) : array();
 
 		if(empty($this->emotes))
 		{
@@ -89,6 +89,15 @@ class e_emote
 		//	print_a($this->regSearch);
 		//	print_a($this->regReplace);
 
+	}
+
+	/**
+	 * @param string $pack
+	 * @return bool
+	 */
+	private function isInstalled($pack)
+	{
+		return $this->isPlainName($pack) && is_dir(e_IMAGE.'emotes/'.$pack);
 	}
 
 	/**

@@ -74,8 +74,13 @@ foreach ($filtered as $key => $value)
 
 	if (strpos($key, "defPack_") !== false)
 	{
-		e107::getConfig()->set('emotepack', str_replace("defPack_", "", $key))->save(true, true, true);
-		e107::getLog()->add('EMOTE_01', $pref['emotepack'], E_LOG_INFORMATIVE, '');
+		$defpack = str_replace("defPack_", "", $key);
+
+		if (in_array($defpack, $emote->packArray, true))
+		{
+			e107::getConfig()->set('emotepack', $defpack)->save(true, true, true);
+			e107::getLog()->add('EMOTE_01', $pref['emotepack'], E_LOG_INFORMATIVE, '');
+		}
 		break;
 	}
 
