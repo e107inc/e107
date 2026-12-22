@@ -1218,16 +1218,12 @@ public function getData($key = null, $clear = false)
      */
     private function dropEarlierSessionCookie()
     {
-        if (!empty($_SESSION['_cookie_session_path']) || headers_sent() || !function_exists('cookie'))
+        if (!isset($_COOKIE[session_name()]) || !empty($_SESSION['_cookie_session_path']) || headers_sent() || !function_exists('cookie'))
         {
             return;
         }
 
-        if (isset($_COOKIE[session_name()]))
-        {
-            $this->expireEarlierSessionCookie();
-        }
-
+        $this->expireEarlierSessionCookie();
         $_SESSION['_cookie_session_path'] = $this->_options['path'];
     }
 
@@ -1669,7 +1665,7 @@ class e_core_session extends e_session
 		{
 			unset($_SESSION[$this->_namespace]);
 		}
-		if ($this->isGuest() && empty($_SESSION))
+		if ($this->isGuest() && (empty($_SESSION) || !array_diff_key($_SESSION, array('_cookie_session_path' => true))))
 		{
 			$this->destroy();
 			return;
