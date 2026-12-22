@@ -11,6 +11,8 @@
 
 	class e_sessionTest extends \Codeception\Test\Unit
 	{
+		use \Test\BootedCli;
+
 		/** @var e_session  */
 		private $sess;
 
@@ -584,6 +586,31 @@
 			$this->assertEquals($opt,$newOpt);
 
 
+		}
+
+		/**
+		 * PHP sends its own session cookie with an expiry past the year 9999, and setcookie() refuses one.
+		 */
+		public function testASessionLastingPastTheYear9999GetsANewIdAtSignIn()
+		{
+			$root = rtrim(APP_PATH, '/\\');
+
+			$php = "define('e107_INIT', true); define('e_DOMAIN', 'example.com'); define('e_SUBDOMAIN', false); "
+				."define('e_HANDLER', ".var_export($root.'/e107_handlers/', true)."); "
+				."require ".var_export($root.'/e107_handlers/core_functions.php', true)."; "
+				."require ".var_export($root.'/e107_handlers/e107_class.php', true)."; "
+				."require_once ".var_export($root.'/e107_handlers/session_handler.php', true)."; "
+				."session_set_cookie_params(999999999999); "
+				."session_start(); "
+				."\$before = session_id(); "
+				."(new e_session())->regenerateId(); "
+				."\$renewed = session_id() !== \$before; "
+				."session_destroy(); "
+				."echo json_encode(\$renewed), \"\\n\";";
+
+			list($lines, $status) = $this->runInCli($php, '-d display_errors=1 -d log_errors=0 -d error_reporting='.(E_ALL & ~E_DEPRECATED));
+
+			$this->assertSame(array(array('true'), 0), array($lines, $status), implode("\n", $lines));
 		}
 
 		public function testClear()

@@ -31,7 +31,7 @@ class SessionCookieSignInCest
 
 		if(strpos($this->host, '.') === false || filter_var($this->host, FILTER_VALIDATE_IP) !== false)
 		{
-			$scenario->skip('e107 scopes no cookie to a whole domain on '.$this->host.', so there is no second session cookie to test for.');
+			$scenario->skip('The two forms of the session cookie can only be told apart on a name with a dot, not on '.$this->host.'.');
 		}
 
 		$I->expectOutboundRequest('e107.org');
@@ -58,6 +58,23 @@ class SessionCookieSignInCest
 		});
 
 		$I->assertStringContainsString(AdminLogin::CONTROL_PANEL_MARKER, $page);
+	}
+
+	/**
+	 * At an IP address, a name without a dot or a public suffix a browser holds both forms as one cookie, so the last one it is sent decides (#7523).
+	 */
+	public function signingInSendsTheNewCookieAfterItExpiresTheDomainWideOne(AcceptanceTester $I)
+	{
+		$sent = $I->executeInGuzzle(function (Client $client)
+		{
+			$jar = new CookieJar();
+			$answer = $this->submitSignIn($client, $jar);
+
+			return $this->describeSessionCookies($answer, $jar->getCookieByName(self::SESSION_COOKIE)->getValue());
+		});
+
+		$I->assertContains('domain-wide expired', $sent);
+		$I->assertSame('host-only renewed', end($sent), implode(', ', $sent));
 	}
 
 	public function theRefreshRenewsTheSessionCookieInTheFormPhpSentIt(AcceptanceTester $I)
@@ -138,18 +155,28 @@ PHP
 	 */
 	private function signIn(Client $client, CookieJar $jar)
 	{
+		$this->submitSignIn($client, $jar);
+
+		return (string) $client->request('GET', ltrim(AdminLogin::LOGIN_PATH, '/'), array('cookies' => $jar, 'http_errors' => false))->getBody();
+	}
+
+	/**
+	 * @param Client $client
+	 * @param CookieJar $jar
+	 * @return ResponseInterface the answer to the sign-in form itself, no redirect followed
+	 */
+	private function submitSignIn(Client $client, CookieJar $jar)
+	{
 		$options = array('cookies' => $jar, 'http_errors' => false);
 		$form = (string) $client->request('GET', ltrim(AdminLogin::LOGIN_PATH, '/'), $options)->getBody();
 		preg_match(AdminLogin::TOKEN_FIELD_PATTERN, $form, $token);
 
-		$client->request('POST', ltrim(AdminLogin::LOGIN_PATH, '/'), $options + array('form_params' => array(
+		return $client->request('POST', ltrim(AdminLogin::LOGIN_PATH, '/'), $options + array('allow_redirects' => false, 'form_params' => array(
 			'authname'   => AdminLogin::ADMIN_USER,
 			'authpass'   => AdminLogin::ADMIN_PASS,
 			'authsubmit' => 1,
 			'e-token'    => isset($token[1]) ? $token[1] : '',
 		)));
-
-		return (string) $client->request('GET', ltrim(AdminLogin::LOGIN_PATH, '/'), $options)->getBody();
 	}
 
 	private function path(Client $client)
