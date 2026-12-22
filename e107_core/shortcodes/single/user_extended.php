@@ -75,15 +75,11 @@
 
 	//	e107::coreLan('user');
 
-		if($type !== 'icon' && $ue->isKeptPrivate('user_' . $fieldname, $udata) && !$ue->isVisibleToViewer('user_' . $fieldname, $udata))
-		{
-			return false;
-		}
+		$fkeyRead = $ue->getFieldAttribute('user_' . $fieldname, 'read');
 
-		if(($type !== 'icon') && ($ue->getCategoryAttribute($fieldname, 'read') === false))
+		if(($type !== 'icon') && ($fkeyRead !== false || $ue->getCategoryAttribute($fieldname, 'read') === false))
 		{
 			$fkeyApplic = $ue->getFieldAttribute('user_' . $fieldname, 'applicable');
-			$fkeyRead   = $ue->getFieldAttribute('user_' . $fieldname, 'read');
 
 			$ret_cause = 0;
 
