@@ -510,6 +510,26 @@ abstract class e_db_abstractTest extends \Test\Unit
 		$this->assertSame('1', $row['n']);
 	}
 
+	/**
+	 * The scan for table markers has to get past the text, however long it is, without running out of stack.
+	 */
+	public function testExecuteTakesALongTextInsideTheStatement()
+	{
+		$text = str_repeat("l\\'été # \\\" ", 20000);
+
+		$result = $this->db->execute("SELECT CHAR_LENGTH('".$text."') AS chars FROM `#user` LIMIT 1");
+
+		self::assertSame(1, $result, $this->db->getLastErrorText());
+		$row = $this->db->fetch();
+		self::assertSame(200000, (int) $row['chars']);
+
+		$result = $this->db->execute("SELECT CHAR_LENGTH('".$text."') + :more AS chars FROM `#user` LIMIT 1", array('more' => 1));
+
+		self::assertSame(1, $result, $this->db->getLastErrorText());
+		$row = $this->db->fetch();
+		self::assertSame(200001, (int) $row['chars']);
+	}
+
 	public function testExecute()
 	{
 		// no params; `#table` marker resolved; '#' inside a string literal untouched

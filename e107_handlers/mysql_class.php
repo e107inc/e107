@@ -578,7 +578,7 @@ class e_db_mysql implements e_db
 		$order = array();
 
 		$compiled = preg_replace_callback(
-			'/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"|`[^`]*`|\/\*[\s\S]*?\*\/|--[^\r\n]*|::|:([A-Za-z0-9_]+)/',
+			self::_outsideQuotes('::|:([A-Za-z0-9_]+)'),
 			function ($matches) use (&$order)
 			{
 				if(!isset($matches[1]) || $matches[1] === '')
