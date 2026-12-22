@@ -2802,6 +2802,7 @@ class e107forum
 			->selectAs('fp.forum_postclass', 'parent_postclass')
 			->selectAs('sp.forum_name', 'sub_parent')
 			->selectAs('sp.forum_sef', 'parent_sef')
+			->selectAs('sp.forum_sef', 'sub_parent_sef')
 			->from('forum', 'f')
 			->leftJoin('forum', 'fp', $qb->expr()->compareColumns('fp.forum_id', 'f.forum_parent'))
 			->leftJoin('forum', 'sp', $qb->expr()->allOf($qb->expr()->compareColumns('f.forum_sub', 'sp.forum_id'), $qb->expr()->gt('f.forum_sub', 0)))
@@ -3223,6 +3224,8 @@ class e107forum
 
 		if(!$forumInfo && $thread) { $forumInfo = $thread->threadInfo; }
 
+		$subParentHref = $forumInfo['forum_sub'] ? e107::url('forum', 'forum', array('forum_id' => $forumInfo['forum_sub'], 'forum_sef' => $forumInfo['sub_parent_sef'])) : null;
+
 		if(is_array($FORUM_CRUMB))
 		{
 
@@ -3242,7 +3245,7 @@ class e107forum
 			if($forumInfo['forum_sub'])
 			{
 				$search 	= array('{SUBPARENT_TITLE}', '{SUBPARENT_HREF}');
-				$replace 	= array(ltrim($forumInfo['sub_parent'], '*'), e107::url('forum', 'forum', array('forum_id'=>$forumInfo['forum_sub'],'forum_sef'=>$forumInfo['parent_sef'])));
+				$replace 	= array(ltrim($forumInfo['sub_parent'], '*'), $subParentHref);
 				$FORUM_CRUMB['subparent']['value'] = str_replace($search, $replace, $FORUM_CRUMB['subparent']['value']);
 			}
 			else
@@ -3321,7 +3324,7 @@ class e107forum
 	
 		if($forumInfo['forum_sub'])
 		{
-			$breadcrumb[]	= array('text'=> ltrim($forumInfo['sub_parent'], '*')		, 'url'=> e107::url('forum','forum', array('forum_sef'=> $forumInfo['sub_parent_sef'])));
+			$breadcrumb[]	= array('text'=> ltrim($forumInfo['sub_parent'], '*')		, 'url'=> $subParentHref);
 			$breadcrumb[]	= array('text'=>ltrim($forumInfo['forum_name'], '*')		, 'url'=> (defset('e_PAGE') !='forum_viewforum.php') ? e107::url('forum', 'forum', $forumInfo) : null);
 
 		}
