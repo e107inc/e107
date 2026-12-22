@@ -267,6 +267,30 @@
 		});
 	}
 
+	function keepTheClassOfATableWhosePropertiesChange(editor) {
+		var table, was;
+
+		editor.on('BeforeExecCommand', function (e) {
+			if (e.command === 'mceTableProps' && !editor.options.get('table_class_list').length) {
+				table = editor.dom.getParent(editor.selection.getStart(), 'table');
+				was = table && editor.dom.getAttrib(table, 'class');
+			}
+		});
+
+		editor.on('CloseWindow', function () {
+			setTimeout(function () {
+				table = undefined;
+			}, 0);
+		});
+
+		editor.on('TableModified', function (e) {
+			if (table && e.table === table) {
+				editor.dom.setAttrib(table, 'class', was);
+				editor.addVisual(table);
+			}
+		});
+	}
+
 	return {
 		
 		init : function(ed,url) {
@@ -501,6 +525,7 @@
 			{
 				dropParagraphsTheParseMakesInAQuote(ed);
 				readStrikesAsStyledSpans(ed);
+				keepTheClassOfATableWhosePropertiesChange(ed);
 			}
 
 			if (registry)

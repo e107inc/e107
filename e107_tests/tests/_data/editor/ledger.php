@@ -173,7 +173,7 @@ HUGERTE
 	),
 	'changed_the_border_of_a_table' => array(
 		'hugerte' => <<<'HUGERTE'
-[html]<table class="table table-striped table-bordered" style="border-collapse: collapse; border-width: 2px;" border="1">
+[html]<table class="mytable" style="border-collapse: collapse; border-width: 2px;" border="1">
 <tbody>
 <tr>
 <td style="border-width: 2px;">One</td>
@@ -184,7 +184,7 @@ HUGERTE
 HUGERTE
 		,
 		'serialisation_only' => false,
-		'reason' => 'After any change in the Table properties dialog HugeRTE writes the template\'s default attributes for a table over the table\'s own (lines 2632 to 2639 of plugins/table/plugin.js), so the class the author gave it is replaced by the default class, and a border width goes on the table and on every cell as a style (lines 2594 to 2624), where TinyMCE 4 wrote a border attribute and kept the class. Submitted with nothing changed, the dialog changes nothing.',
+		'reason' => 'HugeRTE\'s Table properties dialog writes a border width as a style on the table and on every cell, beside border="1" and its default border-collapse (lines 2594 to 2636 of plugins/table/plugin.js), where TinyMCE 4 wrote a border attribute alone. The table keeps its class under both, which the e107 plugin sees to under HugeRTE. Submitted with nothing changed, the dialog changes nothing.',
 	),
 	'pasted_text_with_tabs' => array(
 		'hugerte' => "[html]<p>Word here</p>\n<p>a \xC2\xA0 \xC2\xA0b</p>\n<p>c</p>[/html]",
