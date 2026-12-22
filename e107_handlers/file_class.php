@@ -2592,16 +2592,12 @@ class e_file
 				{
 					$file = preg_replace('/\./', '%2e', $file, substr_count($file, '.') - 1);
 				}
-				if(isset($_SERVER['HTTP_RANGE']))
-				{
-					$seek = intval(substr($_SERVER['HTTP_RANGE'], strlen('bytes=')));
-				}
 				$bufsize = 2048;
 				ignore_user_abort(true);
 				$data_len = filesize($path);
-				if($seek > ($data_len - 1))
+				if(isset($_SERVER['HTTP_RANGE']) && preg_match('/^bytes=(\d+)-/i', $_SERVER['HTTP_RANGE'], $range) && (int) $range[1] < $data_len)
 				{
-					$seek = 0;
+					$seek = (int) $range[1];
 				}
 				//	if ($filename == null) { $filename = basename($this->data); }
 				$res = fopen($path, 'rb');
