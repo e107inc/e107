@@ -61,6 +61,15 @@ class eRouterTest extends \Codeception\Test\Unit
 		self::assertSame('0.0.0', $tp->simpleParse($template, new e_vars(array()), '0'));
 	}
 
+	public function testTheNameOfAListParameterIsEncodedAsTheNameOfASingleValueIs()
+	{
+		$router = new eRouter();
+		$params = array('a b' => '1', 'c&d' => array('e f' => '2'));
+
+		self::assertSame('a%20b=1&c%26d[e%20f]=2', $router->createPathInfo($params, array('equal' => '=', 'amp' => '&', 'encode' => true)));
+		self::assertSame('a b=1&c&d[e%20f]=2', $router->createPathInfo($params, array('equal' => '=', 'amp' => '&', 'encode' => false)));
+	}
+
 	/** @var string[] override config files this test wrote, newest last */
 	private $written = array();
 
