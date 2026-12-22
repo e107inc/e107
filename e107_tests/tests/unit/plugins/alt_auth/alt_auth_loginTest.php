@@ -15,6 +15,8 @@
  */
 class alt_auth_loginTest extends \Test\Unit
 {
+	use \Test\AltAuthSettings;
+
 	const PREFIX = 'p7aa_';
 
 	const LOGIN = 'p7aamember';
@@ -508,21 +510,6 @@ PHP;
 		$classes = $match[2];
 
 		return $match[1];
-	}
-
-	/**
-	 * Save $settings for $method in their order, which is the order the method reads them back in.
-	 *
-	 * @param string $method
-	 * @param string[] $settings setting value by setting name
-	 */
-	private function saveSettings($method, array $settings)
-	{
-		foreach($settings as $name => $value)
-		{
-			self::assertNotFalse(e107::getDb()->createQueryBuilder()->insert('alt_auth')
-				->values(array('auth_type' => $method, 'auth_parmname' => $name, 'auth_parmval' => base64_encode(base64_encode($value))))->execute());
-		}
 	}
 
 	private function forget()

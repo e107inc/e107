@@ -164,7 +164,7 @@ class auth_login_ldap extends alt_auth_base
 			$checkDn = $uname . '@' . $this->dn;
 			// added by Father Barry Keal
 			// $current_filter = "(sAMAccountName={$uname})"; for pre windows 2000
-			$current_filter = "(userprincipalname={$uname}@{$this->dn})"; // for 2000 +
+			$current_filter = '(userprincipalname=' . ldap_escape($checkDn, '', LDAP_ESCAPE_FILTER) . ')'; // for 2000 +
 			// end add by Father Barry Keal
 		}
 		else
@@ -185,13 +185,11 @@ class auth_login_ldap extends alt_auth_base
 			}
 			// In ldap_auth.php, should look like this instead for eDirectory
 			// $query = ldap_search($this -> connection, $this -> dn, "cn=".$uname);
+			$nameAttribute = ($this->serverType == "eDirectory") ? 'cn' : 'uid';
+			$current_filter = '(' . $nameAttribute . '=' . ldap_escape($uname, '', LDAP_ESCAPE_FILTER) . ')';
 			if ($this->serverType == "eDirectory")
 			{
-				$current_filter = "(&(cn={$uname})" . $this->filter . ")";
-			}
-			else
-			{
-				$current_filter = "uid=" . $uname;
+				$current_filter = '(&' . $current_filter . $this->filter . ')';
 			}
 			// echo "LDAP search: {$this->dn}, {$current_filter}<br />";
 			$query = ldap_search($this->connection, $this->dn, $current_filter);
@@ -211,6 +209,10 @@ class auth_login_ldap extends alt_auth_base
 				{
 					if ($connect_only) return AUTH_SUCCESS;
 					else return AUTH_NOUSER;
+				}
+				elseif (!$connect_only && !$this->isNamed($query_result[0], $nameAttribute, $uname))
+				{
+					return AUTH_NOUSER;
 				}
 				else
 				{
@@ -285,6 +287,29 @@ class auth_login_ldap extends alt_auth_base
 			return AUTH_NOCONNECT;
 		}
 	}
+
+
+	/**
+	 * Whether a directory entry has exactly the typed name, apart from capital letters, where the directory also matches one with other spaces or accents.
+	 *
+	 * @param array $entry one entry of ldap_get_entries()
+	 * @param string $attribute in lower case
+	 * @param string $name
+	 * @return bool
+	 */
+	private function isNamed(array $entry, $attribute, $name)
+	{
+		$names = isset($entry[$attribute]) ? $entry[$attribute] : array();
+		unset($names['count']);
+
+		foreach ($names as $known)
+		{
+			if ($this->isSameName($known, $name))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
 }
-
-
