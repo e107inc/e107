@@ -15,6 +15,7 @@
  */
 class alt_auth_loginTest extends \Codeception\Test\Unit
 {
+	use \Test\AltAuthSettings;
 	use \Test\BootedCli;
 
 	const PREFIX = 'p7aa_';
@@ -508,20 +509,6 @@ PHP;
 		$classes = $match[2];
 
 		return $match[1];
-	}
-
-	/**
-	 * Save $settings for $method in their order, which is the order the method reads them back in.
-	 *
-	 * @param string $method
-	 * @param string[] $settings setting value by setting name
-	 */
-	private function saveSettings($method, array $settings)
-	{
-		foreach($settings as $name => $value)
-		{
-			self::assertNotFalse(e107::getDb()->insert('alt_auth', array('auth_type' => $method, 'auth_parmname' => $name, 'auth_parmval' => base64_encode(base64_encode($value)))));
-		}
 	}
 
 	private function forget()

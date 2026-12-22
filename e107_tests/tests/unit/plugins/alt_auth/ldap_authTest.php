@@ -12,6 +12,9 @@
  */
 class ldap_authTest extends \Codeception\Test\Unit
 {
+	use \Test\AltAuthSettings;
+	use \Test\BootedCli;
+
 	protected function _before()
 	{
 		e107::getPlugin()->install('alt_auth');
@@ -42,10 +45,7 @@ class ldap_authTest extends \Codeception\Test\Unit
 			'ldap_pm_user_join'      => 'none',
 		);
 
-		foreach($settings as $name => $value)
-		{
-			self::assertNotFalse(e107::getDb()->insert('alt_auth', array('auth_type' => 'ldap', 'auth_parmname' => $name, 'auth_parmval' => base64_encode(base64_encode($value)))));
-		}
+		$this->saveSettings('ldap', $settings);
 
 		require_once(e_PLUGIN.'alt_auth/alt_auth_login_class.php');
 		require_once(e_PLUGIN.'alt_auth/ldap_auth.php');
@@ -59,5 +59,118 @@ class ldap_authTest extends \Codeception\Test\Unit
 
 		self::assertSame(array('user_email' => 'mail', 'user_login' => 'displayname'), $copied['attributes']);
 		self::assertSame(array('user_hideemail' => 'bool1'), $copied['methods']);
+	}
+
+	/**
+	 * @return array<string, string[]>
+	 */
+	public function serverTypes()
+	{
+		return array(
+			'LDAP'             => array('LDAP'),
+			'eDirectory'       => array('eDirectory'),
+			'Active Directory' => array('ActiveDirectory'),
+		);
+	}
+
+	/**
+	 * @dataProvider serverTypes
+	 * @param string $serverType
+	 */
+	public function testAMemberOfTheDirectorySignsInAndTheirDetailsAreCopied($serverType)
+	{
+		self::assertSame(array(-1, array('user_email' => 'ann@e107help.test')), $this->signIn($serverType, 'Ann Example'));
+		self::assertSame(array(-1, array('user_email' => 'ann@e107help.test')), $this->signIn($serverType, 'ANN EXAMPLE'));
+	}
+
+	/**
+	 * @return array<string, string[]>
+	 */
+	public function namesTheDirectoryAlsoMatches()
+	{
+		return array(
+			'a star, in LDAP'         => array('LDAP', 'ann*'),
+			'a star, in eDirectory'   => array('eDirectory', 'ann*'),
+			'two spaces'              => array('LDAP', 'ann  example'),
+			'an accent'               => array('LDAP', "ann \xC3\xA9xample"),
+			'an accent, in eDirectory' => array('eDirectory', "ann \xC3\xA9xample"),
+		);
+	}
+
+	/**
+	 * @dataProvider namesTheDirectoryAlsoMatches
+	 * @param string $serverType
+	 * @param string $name
+	 */
+	public function testAMemberDoesNotSignInUnderANameThatIsNotTheirs($serverType, $name)
+	{
+		self::assertSame(array(1, array()), $this->signIn($serverType, $name));
+	}
+
+	/**
+	 * @return array<string, string[]> the server type, and the filter it is searched with for the name below
+	 */
+	public function filters()
+	{
+		return array(
+			'LDAP'             => array('LDAP', '(uid=a\\2a\\28b\\29\\5cc)'),
+			'eDirectory'       => array('eDirectory', '(&(cn=a\\2a\\28b\\29\\5cc)(objectclass=person))'),
+			'Active Directory' => array('ActiveDirectory', '(userprincipalname=a\\2a\\28b\\29\\5cc@e107help.test)'),
+		);
+	}
+
+	/**
+	 * @dataProvider filters
+	 * @param string $serverType
+	 * @param string $filter
+	 */
+	public function testTheTypedNameCannotChangeTheFilter($serverType, $filter)
+	{
+		$this->signIn($serverType, 'a*(b)\\c', $searched);
+
+		self::assertSame(array($filter), $searched);
+	}
+
+	/**
+	 * Signs in to {@see FAKE_LDAP_NAME}'s directory with the member's own password.
+	 *
+	 * @param string $serverType
+	 * @param string $name
+	 * @param string[]|null $searched set to the filters the directory was searched with
+	 * @return array the AUTH_ result, then the details to copy
+	 */
+	private function signIn($serverType, $name, &$searched = null)
+	{
+		if(extension_loaded('ldap'))
+		{
+			self::markTestSkipped('The directory of this test takes the place of the LDAP extension.');
+		}
+
+		e107::getDb()->delete('alt_auth', "auth_type = 'ldap'");
+		$this->saveSettings('ldap', array(
+			'ldap_server'        => 'ldap://ldap.e107help.test',
+			'ldap_servertype'    => $serverType,
+			'ldap_basedn'        => $serverType === 'ActiveDirectory' ? 'e107help.test' : 'dc=e107help,dc=test',
+			'ldap_edirfilter'    => $serverType === 'eDirectory' ? '(objectclass=person)' : '',
+			'ldap_xf_user_email' => 'mail',
+		));
+
+		$php = <<<'PHP'
+require_once(%s);
+require_once(e_PLUGIN.'alt_auth/alt_auth_login_class.php');
+require_once(e_PLUGIN.'alt_auth/ldap_auth.php');
+$copied = array();
+$login = new auth_login_ldap();
+$result = $login->login(%s, FAKE_LDAP_PASSWORD, $copied);
+echo "\n@@", json_encode(array($result, $copied, $fakeLdapFilters)), "@@\n";
+PHP;
+
+		list($output) = $this->runInBootedCli(sprintf($php, var_export(__DIR__.'/fixtures/FakeLdapDirectory.php', true), var_export($name, true)));
+		$printed = implode("\n", $output);
+		self::assertSame(1, preg_match('/@@(.*)@@/', $printed, $match), "the child reported nothing:\n".$printed);
+
+		list($result, $copied, $searched) = json_decode($match[1], true);
+
+		return array($result, $copied);
 	}
 }
