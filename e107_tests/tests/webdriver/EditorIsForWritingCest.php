@@ -188,6 +188,14 @@ JS
 		$I->assertFalse($I->executeJS(self::RAN));
 	}
 
+	public function aFormKeepsItsTitleInADraft(\WebDriverTester $I)
+	{
+		$this->haveTheEditorOpenedOn($I, '<form title="about data-mce-selected=" class="contact"><input name="attributes"></form>');
+
+		$I->assertStringContainsString('<form title="about data-mce-selected =" class="contact">',
+			$I->executeJS('return window.tinymce.get(arguments[0]).getContent({format: "raw", no_events: true});', array(self::EDITOR)));
+	}
+
 	public function theStatusBarShowsAnObjectsNameAsText(\WebDriverTester $I)
 	{
 		$this->haveTheEditorOpenedOn($I, '<p>one <b>two</b></p>');
