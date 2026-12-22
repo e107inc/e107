@@ -93,10 +93,16 @@ class plugin_forum_view_shortcodes extends e_shortcode
 		return $this->sc_poster();
 	}
 
+	/**
+	 * The post's author, or the last poster where the row is a topic, as in a New Forum Posts layout of a theme's own.
+	 *
+	 * @example {POST_AUTHOR_AVATAR: shape=circle}
+	 */
 	function sc_post_author_avatar($parm = null)
 	{
+		$isTopicRow = array_key_exists('thread_lastuser_userimage', (array) $this->postInfo);
 
-		return e107::getParser()->toAvatar($this->postInfo, $parm);
+		return e107::getParser()->toAvatar($isTopicRow ? $this->topicMember('thread_lastuser') : $this->postInfo, $parm);
 		//	return $this->sc_avatar($parm);
 	}
 
@@ -138,15 +144,23 @@ class plugin_forum_view_shortcodes extends e_shortcode
 	function sc_topic_author_avatar($parm = null)
 	{
 
-		$arr = array(
-			'user_id'           => $this->var['thread_user'],           // standardized field names.
-			'user_name'         => varset($this->var['thread_user_username']),
-			'user_image'        => varset($this->var['thread_user_userimage']),
-			'user_currentvisit' => varset($this->var['thread_user_usercurrentvisit'])
-		);
-
-		return e107::getParser()->toAvatar($arr, $parm);
+		return e107::getParser()->toAvatar($this->topicMember('thread_user'), $parm);
 		//	return $this->sc_avatar($parm);
+	}
+
+
+	/**
+	 * @param string $field thread_user for the topic's starter, thread_lastuser for its last poster
+	 * @return array the member under the user table's field names
+	 */
+	private function topicMember($field)
+	{
+		return array(
+			'user_id'           => $this->var[$field],
+			'user_name'         => varset($this->var[$field . '_username']),
+			'user_image'        => varset($this->var[$field . '_userimage']),
+			'user_currentvisit' => varset($this->var[$field . '_usercurrentvisit'])
+		);
 	}
 
 
