@@ -56,7 +56,7 @@ class comment
 	function __construct()
 	{
 
-		if(getperms('B')) // moderator perms. 
+		if(getperms('B') && e107::getUser()->checkLanguageAdminPerms(e_LANGUAGE)) // moderator perms. 
 		{
 			$this->moderator = true;	
 		}
@@ -628,7 +628,7 @@ class comment
 			return null;
 		}
 
-		if(!getperms('0') && !getperms("B"))
+		if(!$this->moderator)
 		{
 			return null;
 		}
@@ -650,7 +650,7 @@ class comment
 	 */
 	function approveComment($id) // appropve a single comment by comment id.
 	{
-		if(!getperms('0') && !getperms("B"))
+		if(!$this->moderator)
 		{
 			return;	
 		}

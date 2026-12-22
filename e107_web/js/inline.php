@@ -28,7 +28,7 @@ class e107InlineEdit
 		$editable = isset($_SESSION[e_parse_shortcode::EDITABLE_SESSION_KEY][$token]) ? $_SESSION[e_parse_shortcode::EDITABLE_SESSION_KEY][$token] : array();
 		$perms = isset($editable['perms']) ? trim((string) $editable['perms']) : '';
 
-		if(!ADMIN || !e_AJAX_REQUEST || empty($editable) || $perms === '' || !getperms($perms))
+		if(!ADMIN || !e_AJAX_REQUEST || empty($editable) || $perms === '' || !getperms($perms) || !e107::getUser()->checkLanguageAdminPerms(e_LANGUAGE))
 		{
 			$ret['msg'] = "Access Denied";
 			$ret['status'] = 'error';
