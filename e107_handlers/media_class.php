@@ -715,6 +715,18 @@ class e_media
 
 		
 	/**
+	 * Write a stored text, or an address made for an attribute, as a script string inside an event attribute.
+	 *
+	 * @param e_parse $tp
+	 * @param string  $text
+	 * @return string the string literal, its delimiting quotes included
+	 */
+	private function storedTextInScript($tp, $text)
+	{
+		return $tp->attributeValue($tp->toJsString(html_entity_decode((string) $text, ENT_QUOTES, 'UTF-8')));
+	}
+
+	/**
 	 * Generate Simple Thumbnail window for image -selection
 	 * Currently used only by ren_help PreImage_Select
 	 * @param string $cat
@@ -724,8 +736,8 @@ class e_media
 	public function imageSelect($cat,$formid='imageSel')
 	{
 		$sql = e107::getDb();
-	//	$tp = e107::getParser();
-		
+		$tp = e107::getParser();
+
 		$text = "<div style='margin-left:500px;text-align:center; position:relative;z-index:1000;float:left;display:none' id='{$formid}'>";
 		$text .="<div style='-moz-box-shadow: 3px 3px 3px #808080;
 			-webkit-box-shadow: 3px 3px 3px #808080;
@@ -739,11 +751,11 @@ class e_media
 		{
 			$image	= $row['media_url'];
 			$diz	= $row['media_name']." : ". $row['media_dimensions'];
-			$insert = "[img]".$image."[/img]";
+			$insert = $this->storedTextInScript($tp, "[img]".$image."[/img]");
 			
 			$text .= "
 			<div style='border:1px solid silver;margin:5px;width:50px;height:50px;overflow:hidden;float:left'>
-			<a title=\"".$diz."\" href='#' onclick=\"addtext('".$insert."', true); expandit('{$formid}'); return false;\" >
+			<a title=\"".$diz."\" href='#' onclick=\"addtext(".$insert.", true); expandit('{$formid}'); return false;\" >
 			<img src='".e107::getParser()->thumbUrl($image, 'w=100', true)."' alt=\"".$diz."\" style='width: 50px' />
 			</a>
 			</div>";
@@ -943,8 +955,8 @@ class e_media
 			
 			if($bbcode == null) // e107 Media Manager
 			{			
-				$onclicki = "parent.document.getElementById({$jsTagid}).value = '{$im['media_url']}';
-				parent.document.getElementById(".$prevId.").src = '{$realPath}';
+				$onclicki = "parent.document.getElementById({$jsTagid}).value = ".$this->storedTextInScript($tp, $im['media_url']).";
+				parent.document.getElementById(".$prevId.").src = ".$this->storedTextInScript($tp, $realPath).";
 				return false;";	
 		 		//$onclicki = "";
 				$class .= " e-media-select e-dialog-close";
