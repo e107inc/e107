@@ -240,6 +240,126 @@ class DbVerifyRoundTripTest extends \Test\Unit
 		$this->assertFalse($this->driftOf('tmp')->hasDrift(), 'The reconverted tmp table must verify clean.');
 	}
 
+	/**
+	 * Converting a table to a wider character set makes the server widen its text columns, extended user fields among them.
+	 */
+	public function testAConvertedTableKeepsTheTypesOfColumnsNothingDeclares()
+	{
+
+		$row = $this->givenUndeclaredColumns(array(
+			'user_dbv_story' => array('text', str_repeat('é', 30000)),
+			'user_dbv_note'  => array("tinytext NOT NULL COMMENT 'CHARACTER SET latin1'", 'noté'),
+			'user_dbv_own'   => array('text CHARACTER SET latin1 COLLATE latin1_bin', 'à part'),
+		));
+
+		$this->repair('user_extended');
+
+		$this->assertSame('text', $this->columnTypeOf('user_dbv_story'));
+		$this->assertSame('tinytext', $this->columnTypeOf('user_dbv_note'));
+		$this->assertSame('text', $this->columnTypeOf('user_dbv_own'));
+		$this->assertSame(array('utf8mb4'), $this->characterSetsOf('user_extended'));
+		$this->assertSame($row, $this->undeclaredRow($row));
+		$this->assertFalse($this->driftOf('user_extended')->hasDrift(), 'The converted table must verify clean.');
+	}
+
+	public function testAConvertedTextThatNoLongerFitsItsOldTypeIsKeptWhole()
+	{
+
+		$row = $this->givenUndeclaredColumns(array(
+			'user_dbv_story' => array('text CHARACTER SET latin1', str_repeat('é', 40000)),
+		));
+
+		$this->repair('user_extended');
+
+		$this->assertSame('mediumtext', $this->columnTypeOf('user_dbv_story'));
+		$this->assertSame($row, $this->undeclaredRow($row));
+	}
+
+	public function testARefusedConversionLeavesUndeclaredColumnsAlone()
+	{
+
+		$this->givenUndeclaredColumns(array(
+			'user_dbv_wide' => array('varchar(17000)', 'too wide for four bytes a character'),
+			'user_dbv_own'  => array('text CHARACTER SET latin1 COLLATE latin1_bin', 'à part'),
+		));
+
+		$this->repair('user_extended');
+
+		$this->assertNotNull($this->driftOf('user_extended')->getCharsetChange(), 'precondition: the server refused the conversion.');
+		$this->assertContains('latin1', $this->characterSetsOf('user_extended'));
+	}
+
+	/**
+	 * Adds columns no SQL file declares to a utf8 copy of user_extended, and one row that fills them.
+	 *
+	 * @param array $columns name => array(definition, value)
+	 * @return array the row, as {@see DbVerifyRoundTripTest::undeclaredRow()} reads it back
+	 */
+	private function givenUndeclaredColumns(array $columns)
+	{
+
+		$this->snapshot('user_extended');
+
+		$physical = '`' . MPREFIX . 'user_extended`';
+		$row = array();
+
+		$this->runStatement('ALTER TABLE ' . $physical . ' CONVERT TO CHARACTER SET utf8');
+
+		foreach($columns as $name => $column)
+		{
+			$this->runStatement('ALTER TABLE ' . $physical . ' ADD COLUMN `' . $name . '` ' . $column[0]);
+			$row[$name] = $column[1];
+		}
+
+		$db = e107::getDb();
+		$sql = 'INSERT INTO ' . $physical . ' (`user_extended_id`, `' . implode('`, `', array_keys($row)) . '`) VALUES (4000000, :' . implode(', :', array_keys($row)) . ')';
+		$this->assertNotFalse($db->execute($sql, $row), $db->getLastErrorText());
+
+		$this->assertNotNull($this->driftOf('user_extended')->getCharsetChange(), 'precondition: the table is due a conversion.');
+		$this->assertSame($row, $this->undeclaredRow($row), 'precondition: the values went in whole.');
+
+		return $row;
+	}
+
+	/**
+	 * @param array $row
+	 * @return array the same columns, read from the database.
+	 */
+	private function undeclaredRow(array $row)
+	{
+
+		$rows = $this->rows('SELECT `' . implode('`, `', array_keys($row)) . '` FROM `' . MPREFIX . 'user_extended` WHERE `user_extended_id` = 4000000');
+
+		return $rows[0];
+	}
+
+	/**
+	 * @param string $column of user_extended.
+	 * @return string
+	 */
+	private function columnTypeOf($column)
+	{
+
+		$live = $this->columnOf('user_extended', $column);
+
+		return strtolower($live['COLUMN_TYPE']);
+	}
+
+	/**
+	 * @param string $table unprefixed table name.
+	 * @return string[] every character set its columns use.
+	 */
+	private function characterSetsOf($table)
+	{
+
+		$rows = $this->rows(
+			'SELECT DISTINCT CHARACTER_SET_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND CHARACTER_SET_NAME IS NOT NULL ORDER BY name',
+			array('table' => MPREFIX . $table)
+		);
+
+		return array_column($rows, 'name');
+	}
+
 	public function testADroppedTableIsRecreated()
 	{
 

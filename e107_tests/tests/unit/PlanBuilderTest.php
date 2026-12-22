@@ -341,6 +341,26 @@ class PlanBuilderTest extends \Test\Unit
 		);
 	}
 
+	public function testAConvertedCharacterSetRestoresAnUndeclaredTextColumnToItsOwnType()
+	{
+		$diff = new TableDiff('core', 'news', array(
+			'expectedTable' => $this->newsTable(array('news_id', 'news_title')),
+			'charsetChange' => array('expected' => 'utf8mb4', 'actual' => 'utf8mb3'),
+			'extraColumns'  => array(
+				'news_short'     => $this->col('news_short', 'varchar(10)', '`news_short` varchar(10) DEFAULT NULL'),
+				'news_custom'    => $this->col('news_custom', 'tinytext', '`news_custom` tinytext DEFAULT NULL'),
+				'news_undefined' => $this->col('news_undefined', 'text'),
+			),
+		));
+
+		$changes = $this->planner()->build($diff, 'InnoDB', 'utf8mb4')->getChanges();
+
+		$this->assertSame(2, count($changes));
+		$this->assertInstanceOf('e107\\Database\\Schema\\Plan\\Change\\ConvertTable', $changes[0]);
+		$this->assertSame('ALTER TABLE `e107_news` MODIFY `news_custom` tinytext DEFAULT NULL', $changes[1]->toSql($this->schema()));
+		$this->assertTrue($changes[1]->mayLoseData(), 'The restore runs in strict mode, so a value that no longer fits is refused rather than cut.');
+	}
+
 	public function testTextColumnsAreRestoredOnlyAlongsideTheConversionThatWidenedThem()
 	{
 		$expected = $this->newsTable();

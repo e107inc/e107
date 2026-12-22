@@ -842,10 +842,14 @@ class db_verify implements EngineCharsetResolverInterface
 
 		$this->disownedIndexes[$logical] = array_map('strval', array_keys($this->derivedIndexPartition($table, $intended)['redundant']));
 
-		return array(
-			'intended' => $intended,
-			'diff'     => $this->schemaDiffer()->diff($sqlFile, $expected, $actual, $logical, $this->disownedIndexes[$logical]),
-		);
+		$diff = $this->schemaDiffer()->diff($sqlFile, $expected, $actual, $logical, $this->disownedIndexes[$logical]);
+
+		if($diff->getCharsetChange() !== null && count($diff->getExtraColumns()) > 0)
+		{
+			$diff = $diff->withParts(array('extraColumns' => $this->withServerDefinitions($actual->getName(), $diff->getExtraColumns())));
+		}
+
+		return array('intended' => $intended, 'diff' => $diff);
 	}
 
 
@@ -1463,16 +1467,7 @@ class db_verify implements EngineCharsetResolverInterface
 	public function utf8ConversionStatements($physical, array $columns)
 	{
 
-		$logical = (MPREFIX !== '' && strpos($physical, MPREFIX) === 0) ? (string) substr($physical, strlen(MPREFIX)) : $physical;
-		$create = e107::getDb()->schema()->getCreateTablePhysical($logical);
-		$statement = is_string($create) ? Materialiser::splitCreateStatement($create) : null;
-
-		if($statement === null)
-		{
-			return array('binary' => array(), 'restore' => array());
-		}
-
-		$definitions = Materialiser::definitionsByName($statement['body']);
+		$definitions = $this->serverDefinitions($physical);
 		$fulltext = array();
 		$bytesPerChar = array();
 		$sql = e107::getDb();
@@ -1522,6 +1517,50 @@ class db_verify implements EngineCharsetResolverInterface
 		}
 
 		return array('binary' => $binary, 'restore' => $restore);
+	}
+
+
+	/**
+	 * The server's own definition line for each column and index of a live table.
+	 *
+	 * @param string $physical table name, prefix included
+	 * @return array ['columns' => name => string, 'indexes' => name => string], both empty when the server will not state its CREATE TABLE
+	 * @throws InvalidArgumentException when the table name is not one the schema builder will quote
+	 */
+	private function serverDefinitions($physical)
+	{
+
+		$logical = (MPREFIX !== '' && strpos($physical, MPREFIX) === 0) ? (string) substr($physical, strlen(MPREFIX)) : $physical;
+		$create = e107::getDb()->schema()->getCreateTablePhysical($logical);
+		$statement = is_string($create) ? Materialiser::splitCreateStatement($create) : null;
+
+		return ($statement === null)
+			? array('columns' => array(), 'indexes' => array())
+			: Materialiser::definitionsByName($statement['body']);
+	}
+
+
+	/**
+	 * Columns with the server's own definition line, their character set and collation left out of it.
+	 *
+	 * @param string $physical table name, prefix included
+	 * @param ColumnSchema[] $columns columns of that table
+	 * @return ColumnSchema[] keyed as given
+	 */
+	private function withServerDefinitions($physical, array $columns)
+	{
+
+		$definitions = $this->serverDefinitions($physical)['columns'];
+
+		foreach($columns as $key => $column)
+		{
+			if(isset($definitions[$column->getName()]))
+			{
+				$columns[$key] = $column->withDdl(Materialiser::withoutCharset($definitions[$column->getName()]));
+			}
+		}
+
+		return $columns;
 	}
 
 
@@ -2519,7 +2558,7 @@ class db_verify implements EngineCharsetResolverInterface
 
 
 	/**
-	 * Run a plan, in order, and report what each table's changes did.
+	 * Run a plan, in order, and report what each table's changes did. When a table's character set conversion is refused, the column restores planned after it are left out.
 	 *
 	 * @param FixPlan $plan
 	 * @return array table => ['applied' => int, 'failed' => int]
@@ -2531,10 +2570,16 @@ class db_verify implements EngineCharsetResolverInterface
 		$sql = e107::getDb();
 		$schema = $sql->schema();
 		$outcome = array();
+		$unconverted = array();
 
 		foreach($plan->getChanges() as $change)
 		{
 			$table = $change->getTable();
+
+			if(isset($unconverted[$table]) && $change instanceof ModifyColumn && $change->mayLoseData())
+			{
+				continue;
+			}
 
 			if(!isset($outcome[$table]))
 			{
@@ -2545,6 +2590,7 @@ class db_verify implements EngineCharsetResolverInterface
 			{
 				$statements = new FixPlan(array($change));
 				$statements = $statements->toSqlStatements($schema);
+				$last = end($statements);
 			}
 			catch(Exception $e)
 			{
@@ -2577,6 +2623,11 @@ class db_verify implements EngineCharsetResolverInterface
 						$log->addWarning(defset('LAN_UPDATED_FAILED', 'Update Failed') . '  [' . $query . ']');
 						$log->addWarning($sql->getLastErrorText()); // PDO compatible.
 						$outcome[$table]['failed']++;
+
+						if($change instanceof ConvertTable && $change->getCharset() !== null && $query === $last)
+						{
+							$unconverted[$table] = true;
+						}
 					}
 				}
 			}
