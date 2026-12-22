@@ -252,6 +252,19 @@ class alt_auth_loginTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * A site that salts its passwords stored this one under the name as typed, which was the address in other capitals than the account has it.
+	 */
+	public function testAnAddressInOtherCapitalsStillSignsInWithTheSaltedPasswordStoredUnderIt()
+	{
+		$typed = 'P7AA@example.com';
+		$this->renameRemoteAccount($typed);
+		$salted = e107::getUserSession()->HashPassword(self::PASSWORD, $typed, PASSWORD_E107_SALT);
+		$this->addLocalAccount(array('user_email' => 'p7aa@example.com', 'user_password' => $salted));
+
+		self::assertSame('accepted', $this->signInAs($typed, 'otherdb', array()));
+	}
+
+	/**
 	 * With an extended field to copy, the account is read through a different query.
 	 */
 	public function testTheCheckHoldsWhenAnExtendedFieldIsCopied()

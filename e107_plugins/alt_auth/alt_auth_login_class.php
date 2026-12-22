@@ -223,7 +223,7 @@ class alt_login extends alt_auth_base
 			if($aa_sql->gen($qry))
 			{ // Existing user - get current data, see if any changes
 				$row = $aa_sql->fetch();
-				if (!$this->isTheirAccount($row, $acceptedName, isset($db_vals['user_email']) ? $db_vals['user_email'] : '', $userpass))
+				if (!$this->isTheirAccount($row, $acceptedName, isset($db_vals['user_email']) ? $db_vals['user_email'] : '', $userpass, $username))
 				{
 					e107::getLog()->add('AUTH_04', array('accepted' => $acceptedName, 'user_id' => $row['user_id'], 'user_loginname' => $row['user_loginname']), E_LOG_WARNING);
 					$username = $acceptedName;
@@ -428,9 +428,10 @@ class alt_login extends alt_auth_base
 	 * @param string $name as the source accepted it
 	 * @param string $email the address the source gave for that person, '' when it gave none
 	 * @param string $password the one the source accepted
+	 * @param string $lookedUp the name in the form the account was found by, which is also the one its salted password is stored under
 	 * @return bool
 	 */
-	private function isTheirAccount(array $account, $name, $email, $password)
+	private function isTheirAccount(array $account, $name, $email, $password, $lookedUp)
 	{
 		if ($this->isStoredFormOf($account['user_loginname'], $name))
 		{
@@ -443,7 +444,10 @@ class alt_login extends alt_auth_base
 			return true;
 		}
 
-		return e107::getUserSession()->CheckPassword($password, $account['user_loginname'], $account['user_password']) !== PASSWORD_INVALID;
+		$userMethods = e107::getUserSession();
+
+		return $userMethods->CheckPassword($password, $account['user_loginname'], $account['user_password']) !== PASSWORD_INVALID
+			|| $userMethods->CheckPassword($password, $lookedUp, $account['user_password']) !== PASSWORD_INVALID;
 	}
 
 
