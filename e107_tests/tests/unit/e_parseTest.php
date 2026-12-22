@@ -4518,6 +4518,62 @@ Your browser does not support the audio tag.
 
 	}
 
+	public function testMakeClickableLinksAnAddressFoundInsideAnotherOnlyOnce()
+	{
+		$html = html_entity_decode($this->tp->makeClickable('a@b.co, xa@b.com', 'email'), ENT_QUOTES, 'UTF-8');
+
+		preg_match_all("#href='([^']*)'#", $html, $links);
+
+		self::assertSame(array('mailto:a@b.co', 'mailto:xa@b.com'), $links[1]);
+		self::assertSame('@, @', strip_tags($html));
+	}
+
+	public function testMakeClickableReadsTheTextOnceHoweverManyAddressesItHolds()
+	{
+		$texts = array(
+			str_repeat('a@b.c ', 15000),
+			str_repeat('a@a.' . str_repeat('.', 27) . '<br />', 3000),
+		);
+
+		foreach ($texts as $text)
+		{
+			$before = getrusage();
+
+			$this->tp->makeClickable($text, 'email');
+
+			$after = getrusage();
+			self::assertLessThan(3, $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec']);
+		}
+	}
+	public function testMakeClickableFindsALinkAfterALongWordThatIsNone()
+	{
+		$limit = ini_set('pcre.backtrack_limit', '1000');
+		$html = $this->tp->makeClickable(str_repeat('a', 5000) . ':// https://e107.org', 'url');
+		ini_set('pcre.backtrack_limit', $limit);
+
+		self::assertStringContainsString('href="https://e107.org"', $html);
+	}
+
+	public function testMakeClickableKeepsATextThePatternEngineGivesUpOn()
+	{
+		$texts = array(
+			'email' => 'see a@b.' . str_repeat('.', 3000) . ' end',
+			'url'   => 'see ' . str_repeat('a', 3000) . ' www. end',
+		);
+		$limit = ini_set('pcre.backtrack_limit', '1');
+		$shown = array();
+
+		foreach ($texts as $type => $text)
+		{
+			$shown[$type] = $this->tp->makeClickable($text, $type);
+		}
+
+		ini_set('pcre.backtrack_limit', $limit);
+
+		self::assertSame($texts, $shown);
+	}
+
+
 	public function testMakeClickableLeavesAnAddressThatCanExecuteAsText()
 	{
 		foreach (array('javascript://x%0Aalert(1)', 'JavaScript://x%0Aalert(1)', 'vbscript://x%0Amsgbox(1)') as $address)
