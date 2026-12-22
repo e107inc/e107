@@ -1239,28 +1239,36 @@ EXPECTED;
 	public function testUsubstrWithoutLengthReturnsRestOfString()
 	{
 
-		foreach (array(false, true) as $multibyte)
+		$this->inEachMultibyteMode(function ()
 		{
-			$this->tp->setMultibyte($multibyte);
-
 			self::assertSame('world', $this->tp->usubstr('hello world', 6));
 			self::assertSame('rld', $this->tp->usubstr('hello world', -3));
 			self::assertSame('hello world', $this->tp->usubstr('hello world', 0));
-		}
+		});
 
 	}
 
 	public function testUsubstrPastTheEndReturnsEmptyString()
 	{
 
+		$this->inEachMultibyteMode(function ()
+		{
+			self::assertSame('', $this->tp->usubstr('hello', 10));
+			self::assertSame('', $this->tp->usubstr('hello', 10, 2));
+		});
+
+	}
+
+	/**
+	 * @param callable $check run once with multibyte handling off, then once with it on, given the mode as a bool
+	 */
+	private function inEachMultibyteMode($check)
+	{
 		foreach (array(false, true) as $multibyte)
 		{
 			$this->tp->setMultibyte($multibyte);
-
-			self::assertSame('', $this->tp->usubstr('hello', 10));
-			self::assertSame('', $this->tp->usubstr('hello', 10, 2));
+			$check($multibyte);
 		}
-
 	}
 
 	/**
@@ -1636,6 +1644,53 @@ EXPECTED;
 		self::assertSame(
 			'a...',
 			$this->tp->html_truncate('a ' . str_repeat('b', 50), 20, '...', false)
+		);
+	}
+
+	/**
+	 * An inexact cut walks back to the last space in the text and closes the elements open there ({@see e_parse::html_truncate()}).
+	 *
+	 * @dataProvider htmlCutBackToASpace
+	 */
+	public function testHtmlTruncateClosesWhatTheKeptTextLeftOpen($input, $length, $expected)
+	{
+		$this->inEachMultibyteMode(function ($multibyte) use ($input, $length, $expected)
+		{
+			self::assertSame($expected, $this->tp->html_truncate($input, $length, '...', false), $multibyte ? 'multibyte' : 'single-byte');
+		});
+	}
+
+	public function htmlCutBackToASpace()
+	{
+		return array(
+			'element wholly in the dropped part'           => array('<p>Lorem ipsum <b>do</b>lorsitamet consectetur</p>', 17, '<p>Lorem ipsum...</p>'),
+			'element opened in the dropped part'           => array('<p>Lorem ipsum <b>dolorsitamet</b> consectetur</p>', 17, '<p>Lorem ipsum...</p>'),
+			'heading closed in the dropped part'           => array('<h2>Lorem ipsum</h2>dolorsitamet consectetur', 17, '<h2>Lorem...</h2>'),
+			'heading closed in the dropped part, Cyrillic' => array('<h2>Это предложение</h2>нарусскомязыке', 17, '<h2>Это...</h2>'),
+			'space only between attributes'                => array('<a href="x" title="y">Loremipsumdolorsitamet</a> consectetur', 10, '<a href="x" title="y">Loremipsum...</a>'),
+			'element opened before the space'              => array('<p>Lorem <b>ipsum dolor</b>sitamet consectetur</p>', 17, '<p>Lorem <b>ipsum...</b></p>'),
+			'element whose name holds a void name'         => array('<p>Lorem <abbr title="x">ipsum do</abbr>lorsitamet</p>', 17, '<p>Lorem <abbr title="x">ipsum...</abbr></p>'),
+		);
+	}
+
+	/**
+	 * An element is void only by its whole name, and a closing tag in another letter case still closes it ({@see e_parse::html_truncate()}).
+	 *
+	 * @dataProvider elementsCutInExactMode
+	 */
+	public function testHtmlTruncateReadsWholeElementNamesInAnyLetterCase($input, $length, $expected)
+	{
+		self::assertSame($expected, $this->tp->html_truncate($input, $length, '...'));
+	}
+
+	public function elementsCutInExactMode()
+	{
+		return array(
+			'abbr is not br'                => array('<p><abbr title="t">Lorem ipsum</abbr> dolor</p>', 5, '<p><abbr title="t">Lorem...</abbr></p>'),
+			'textarea is not area'          => array('<textarea>Lorem ipsum</textarea> dolor', 5, '<textarea>Lorem...</textarea>'),
+			'wbr is void'                   => array('<p>Lorem<wbr>ipsum dolor</p>', 8, '<p>Lorem<wbr>ips...</p>'),
+			'closer in another letter case' => array('<p><b>Lorem</B> ipsum dolor</p>', 8, '<p><b>Lorem</B> ip...</p>'),
+			'opener in another letter case' => array('<P>Lorem ipsum</p> dolor sit amet', 14, '<P>Lorem ipsum</p> do...'),
 		);
 	}
 
@@ -2390,6 +2445,27 @@ EXPECTED;
 
 			self::assertSame($expected, $this->tp->truncate($text, 20, '...', false), $pins);
 		}
+	}
+
+	/**
+	 * A cut to a word boundary lands at the last space and keeps every byte before it, with multibyte handling on or off ({@see e_parse::truncate()}).
+	 *
+	 * @dataProvider textCutBackToASpace
+	 */
+	public function testTruncateCutsAtTheLastSpaceInEitherMultibyteMode($text, $expected)
+	{
+		$this->inEachMultibyteMode(function ($multibyte) use ($text, $expected)
+		{
+			self::assertSame($expected, $this->tp->truncate($text, 17, '...', false), $multibyte ? 'multibyte' : 'single-byte');
+		});
+	}
+
+	public function textCutBackToASpace()
+	{
+		return array(
+			'accented letters'         => array('café crème brûlée dessertdujour', 'café crème...'),
+			'bytes that are not UTF-8' => array("caf\xE9 cr\xE8me br\xFBl\xE9e dessertdujour", "caf\xE9 cr\xE8me..."),
+		);
 	}
 
 	public function testTruncateRefusesAFifthArgument()
