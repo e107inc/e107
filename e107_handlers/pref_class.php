@@ -214,8 +214,7 @@ class e_pref extends e_front_model
 			return $this;
 		}
 		
-		if(!isset($this->_data[$key]) || $this->_data[$key] != $value) $this->data_has_changed = true;
-		$this->_data[$key] = $value;
+		$this->_setDataSimple($key, $value);
 
 		//BC
 		if($this->alias === 'core')
@@ -244,6 +243,7 @@ class e_pref extends e_front_model
 		{
 			if($this->_data[$pref_name] != $value) $this->data_has_changed = true;
 			$this->_data[$pref_name] = $value;
+			$this->_resetParsedKeys();
 		}
 
 		//BC
@@ -271,8 +271,7 @@ class e_pref extends e_front_model
 		}
 		if(!isset($this->_data[$pref_name])) 
 		{
-			$this->_data[$pref_name] = $value;
-			$this->data_has_changed = true;
+			$this->_setDataSimple($pref_name, $value);
 		}
 		
 		//BC
