@@ -109,6 +109,32 @@
 			$this->assertSame('own', constant('LAN_TEST5979'));
 		}
 
+		/**
+		 * @dataProvider v1NamesCoreFilesStillDefine
+		 */
+		public function testTheV1AliasesLeaveACoreFileItsOwnPhrase($file, $name)
+		{
+			$phrases = include(e_LANGUAGEDIR.'English/lan_'.$file.'.php');
+
+			self::assertStringContainsString('PHRASE='.$phrases[$name].'.',
+				$this->outputOfBootedCli("e107::coreLan('".$file."'); echo 'PHRASE=', ".$name.", '.';"));
+		}
+
+		public function testTheMemberPageGivesAV1TemplateItsRatingLabel()
+		{
+			self::assertStringContainsString('PHRASE=Rating.',
+				$this->renderInBootedCli('user.php', "register_shutdown_function(function() { echo 'PHRASE=', defset('LAN_406', 'undefined'), '.'; }); ", '', array('e_PAGE' => 'user.php')));
+		}
+
+		public static function v1NamesCoreFilesStillDefine()
+		{
+			return array(
+				'the search form label'      => array('search', 'LAN_199'),
+				'the upload form note'       => array('upload', 'LAN_406'),
+				'the upload form file types' => array('upload', 'LAN_419'),
+			);
+		}
+
 		public function testLanguageHelpFiles()
 		{
 			$list = scandir(e_LANGUAGEDIR."English/admin/help");

@@ -763,10 +763,7 @@ class language{
 			$bcList = array(
 				// Search legacy
 				'LAN_180'   => 'LAN_SEARCH',
-				'LAN_199'   => 'LAN_SEARCH',
 				// Generic forms / actions present in English/English.php
-				'LAN_406'   => 'LAN_EDIT',
-				'LAN_419'   => 'LAN_SHOW',
 				'LAN_435'   => 'LAN_DELETE',
 				// Download plugin v1 prefix — all targets in English/English.php
 				'LAN_dl_7'  => 'LAN_DESCRIPTION',
