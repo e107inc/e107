@@ -13,6 +13,9 @@ class ForumUpgradeAttachmentPathCest
 	const UPLOAD = '1230090820_2_FT0_upgrade.txt';
 	const THUMB = '1230090820_2_FT0_upgrade_.txt';
 
+	/** A guest's upload as 0.7.0 to 0.7.11 named it, which defined no USERID for a guest. */
+	const GUEST_UPLOAD = '1130090820_USERID_FT0_upgrade.txt';
+
 	const AVATAR = 'e107_files/public/avatars/ap_5_fixture.txt';
 
 	/** A public upload, which 1.0 kept in the same folder with the time before its name when that was taken. */
@@ -37,7 +40,7 @@ class ForumUpgradeAttachmentPathCest
 		$this->thumbs = str_replace('/plugins/forum/', '/files/plugins/forum/', dirname($this->dir)).'/thumb/';
 		$I->writeAppFile($this->thumbs.'index.html', '');
 
-		foreach (array(self::OUTSIDE, self::AVATAR, self::DOWNLOAD, 'e107_files/public/'.self::UPLOAD, 'e107_files/public/'.self::THUMB) as $file)
+		foreach (array(self::OUTSIDE, self::AVATAR, self::DOWNLOAD, 'e107_files/public/'.self::UPLOAD, 'e107_files/public/'.self::THUMB, 'e107_files/public/'.self::GUEST_UPLOAD) as $file)
 		{
 			$I->writeAppFile($file, self::STAYED);
 		}
@@ -50,9 +53,11 @@ class ForumUpgradeAttachmentPathCest
 		$I->removeAppPath(self::DOWNLOAD);
 		$I->removeAppPath('e107_files/public/'.self::UPLOAD);
 		$I->removeAppPath('e107_files/public/'.self::THUMB);
+		$I->removeAppPath('e107_files/public/'.self::GUEST_UPLOAD);
 		$I->removeAppPath($this->thumbs);
 		$I->removeAppPath($this->dir.self::OUTSIDE);
 		$I->removeAppPath($this->dir.self::UPLOAD);
+		$I->removeAppPath($this->dir.self::GUEST_UPLOAD);
 		$I->removeAppPath($this->dir.basename(self::AVATAR));
 		$I->removeAppPath($this->dir.basename(self::DOWNLOAD));
 		$I->dropForumProbe();
@@ -92,13 +97,27 @@ class ForumUpgradeAttachmentPathCest
 		$I->seeInDatabase('e107_forum_post', array('post_id' => $id, 'post_entry' => $post['entry'], 'post_attachments' => null));
 	}
 
-	public function anUploadOfTheOldForumIsMoved(AcceptanceTester $I)
+	/**
+	 * @return array posts of the old forum, with the file each one stored
+	 */
+	protected function postsOfTheOldForum()
 	{
-		$id = $this->upgradeAttachmentsOf($I, 'Before [file={e_FILE}public/'.self::UPLOAD.']notes[/file] after');
+		return array(
+			array('file' => self::UPLOAD, 'entry' => 'Before [file={e_FILE}public/'.self::UPLOAD.']notes[/file] after'),
+			array('file' => self::GUEST_UPLOAD, 'entry' => 'Before [file=../../e107_files/public/'.self::GUEST_UPLOAD.']notes[/file] after'),
+		);
+	}
 
-		$I->amOnPage('/e107_files/public/'.self::UPLOAD);
+	/**
+	 * @dataProvider postsOfTheOldForum
+	 */
+	public function anUploadOfTheOldForumIsMoved(AcceptanceTester $I, \Codeception\Example $post)
+	{
+		$id = $this->upgradeAttachmentsOf($I, $post['entry']);
+
+		$I->amOnPage('/e107_files/public/'.$post['file']);
 		$I->seeResponseCodeIs(404);
-		$I->seeInDatabase('e107_forum_post', array('post_id' => $id, 'post_attachments like' => '%'.self::UPLOAD.'%'));
+		$I->seeInDatabase('e107_forum_post', array('post_id' => $id, 'post_attachments like' => '%'.$post['file'].'%'));
 
 		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$id.'&dl=0');
 		$I->seeInSource(self::STAYED);
