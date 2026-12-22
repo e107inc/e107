@@ -2039,6 +2039,12 @@ class e_session_db #implements SessionHandlerInterface
 	 * @var integer
 	 */
 	protected $_lifetime = null;
+
+	/**
+	 * WHERE clause of the row the open session was read from, by storage key, empty when it had none
+	 * @var array
+	 */
+	private $readFrom = array();
 	
 	public function __construct()
 	{
@@ -2149,23 +2155,29 @@ class e_session_db #implements SessionHandlerInterface
     	$keys = self::storageKeys($session_id);
     	$rows = $this->readKeys($keys);
     	list($key, $legacyKey) = $keys;
+    	$this->readFrom = array();
 
     	if(false === $rows)
     	{
     		return false;
     	}
 
-    	if(isset($rows[$key]) && '' !== $rows[$key])
+    	if(isset($rows[$key]) && '' !== $rows[$key]['data'])
     	{
-    		return $rows[$key];
+    		$row = $rows[$key];
+    	}
+    	elseif(isset($rows[$legacyKey]) && '' !== $rows[$legacyKey]['data'] && $this->rekey($legacyKey, $key))
+    	{
+    		$row = $rows[$legacyKey];
+    	}
+    	else
+    	{
+    		return '';
     	}
 
-    	if(isset($rows[$legacyKey]) && '' !== $rows[$legacyKey] && $this->rekey($legacyKey, $key))
-    	{
-    		return $rows[$legacyKey];
-    	}
+    	$this->readFrom[$key] = self::whereStillHeldBy($key, $row['user']);
 
-    	return '';
+    	return $row['data'];
     }
 
     /**
@@ -2205,6 +2217,16 @@ class e_session_db #implements SessionHandlerInterface
 
     /**
      * @param string $key
+     * @param int $user the member the row was stored for, 0 for a guest
+     * @return string a WHERE clause matching the row, unless it was a member's and a guest's has taken its place
+     */
+    private static function whereStillHeldBy($key, $user)
+    {
+    	return "`session_id`='{$key}'".($user ? " AND `session_user`<>0" : '');
+    }
+
+    /**
+     * @param string $key
      * @return string|false session data, '' when no live row holds that key
      */
     protected function readKey($key)
@@ -2216,16 +2238,16 @@ class e_session_db #implements SessionHandlerInterface
     		return false;
     	}
 
-    	return isset($rows[$key]) ? $rows[$key] : '';
+    	return isset($rows[$key]) ? $rows[$key]['data'] : '';
     }
 
     /**
      * @param string[] $keys
-     * @return array|false session data of each live row under the key that found it, false when the table cannot be read
+     * @return array|false data and user of each live row under the key that found it, false when the table cannot be read
      */
     private function readKeys(array $keys)
     {
-    	$check = $this->_db->select($this->getTable(), 'session_id, session_data', self::whereKeyIn($keys)." AND session_expires>".time());
+    	$check = $this->_db->select($this->getTable(), 'session_id, session_user, session_data', self::whereKeyIn($keys)." AND session_expires>".time());
 
     	if(false === $check)
     	{
@@ -2240,7 +2262,7 @@ class e_session_db #implements SessionHandlerInterface
     		{
     			if(0 === strcasecmp($row['session_id'], $key))
     			{
-    				$rows[$key] = base64_decode($row['session_data']);
+    				$rows[$key] = array('data' => base64_decode($row['session_data']), 'user' => (int) $row['session_user']);
     			}
     		}
     	}
@@ -2265,7 +2287,8 @@ class e_session_db #implements SessionHandlerInterface
     }
     
     /**
-     * Write session data
+     * Write session data. A session read from a row is only updated there, so TRUE is also returned when nothing was stored because
+     * another request destroyed it since, or because a guest's session has taken a member's place under the same id.
      * @param string $session_id
      * @param string $session_data
      * @return boolean
@@ -2286,12 +2309,25 @@ class e_session_db #implements SessionHandlerInterface
     		),
     		'_DEFAULT' => 'str'
     	);
+
     	if(!self::_sanitize($session_id))
     	{
     		return false;
     	}
 
     	$session_id = self::storageKey($session_id);
+
+    	if(isset($this->readFrom[$session_id]))
+    	{
+    		if(!defined('USERID'))
+    		{
+    			unset($data['data']['session_user']);
+    		}
+
+    		$data['WHERE'] = $this->readFrom[$session_id];
+
+    		return false !== $this->_db->update($this->getTable(), $data);
+    	}
 
     	$check = $this->_db->select($this->getTable(), 'session_id', "`session_id`='{$session_id}'");
     	

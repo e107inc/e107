@@ -54,13 +54,14 @@ class e_session_dbTest extends \Codeception\Test\Unit
 	 * @param string $key
 	 * @param string $data
 	 * @param int $expires
+	 * @param int $user
 	 */
-	private function haveRow($key, $data, $expires)
+	private function haveRow($key, $data, $expires, $user = 0)
 	{
 		$this->db()->insert('session', array(
 			'session_id'      => $key,
 			'session_expires' => $expires,
-			'session_user'    => 0,
+			'session_user'    => $user,
 			'session_data'    => base64_encode($data),
 		));
 	}
@@ -164,6 +165,82 @@ class e_session_dbTest extends \Codeception\Test\Unit
 		$this->assertSame(1, $statements);
 		$this->assertFalse($this->rowExists(e_session_db::storageKey(self::ID)));
 		$this->assertFalse($this->rowExists(self::ID));
+	}
+
+	public function testASessionAnotherRequestDestroyedIsNotWrittenBack()
+	{
+		foreach(array(e_session_db::storageKey(self::ID), self::ID) as $key)
+		{
+			$this->haveRow($key, 'signed in', time() + 600);
+			$this->assertSame('signed in', $this->handler->read(self::ID));
+
+			$signOut = new SessionDbHandlerLeavingTheSessionOpen();
+			$signOut->destroy(self::ID);
+
+			$this->assertTrue($this->handler->write(self::ID, 'signed in'));
+			$this->assertFalse($this->rowExists(e_session_db::storageKey(self::ID)), 'first stored under '.$key);
+		}
+	}
+
+	public function testAMembersSessionIsNotWrittenOverTheGuestSessionThatTookItsId()
+	{
+		$key = e_session_db::storageKey(self::ID);
+		$this->haveRow($key, 'signed in', time() + 600, 1);
+		$this->handler->read(self::ID);
+
+		$this->forget();
+		$this->haveRow($key, 'guest', time() + 600);
+
+		$this->assertTrue($this->handler->write(self::ID, 'signed in'));
+		$this->assertSame('guest', $this->handler->read(self::ID));
+	}
+
+	public function testASessionReadFromItsRowIsWrittenWithOneStatement()
+	{
+		foreach(array(0, 1) as $user)
+		{
+			$this->forget();
+			$this->haveRow(e_session_db::storageKey(self::ID), 'before', time() + 600, $user);
+			$handler = $this->handler;
+			$handler->read(self::ID);
+
+			list($done, $statements) = $this->counted(function() use ($handler) { return $handler->write(e_session_dbTest::ID, 'after'); });
+
+			$this->assertTrue($done);
+			$this->assertSame(1, $statements);
+			$this->assertSame('after', $handler->read(self::ID));
+		}
+	}
+
+	public function testANewSessionIsWritten()
+	{
+		$this->assertSame('', $this->handler->read(self::ID));
+		$this->assertTrue($this->handler->write(self::ID, 'new'));
+		$this->assertSame('new', $this->handler->read(self::ID));
+	}
+
+	/**
+	 * PHP before 7.0 gives a session its new id without reading it first.
+	 */
+	public function testASessionGivenANewIdIsWrittenUnderIt()
+	{
+		$this->haveRow(e_session_db::storageKey(self::PROBE_ID), 'signed out', time() + 600);
+		$this->handler->read(self::PROBE_ID);
+		$this->handler->destroy(self::PROBE_ID);
+
+		$this->assertTrue($this->handler->write(self::ID, 'signed in'));
+		$this->assertSame('signed in', $this->handler->read(self::ID));
+	}
+
+	public function testASessionStartedAgainAfterItWasDestroyedIsWritten()
+	{
+		$this->haveRow(e_session_db::storageKey(self::ID), 'signed in', time() + 600);
+		$this->handler->read(self::ID);
+		$this->handler->destroy(self::ID);
+
+		$this->assertSame('', $this->handler->read(self::ID));
+		$this->assertTrue($this->handler->write(self::ID, 'started again'));
+		$this->assertSame('started again', $this->handler->read(self::ID));
 	}
 
 	public function testCloseLeavesCollectionToPhpWhereItCollects()
