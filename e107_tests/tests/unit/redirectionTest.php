@@ -695,6 +695,43 @@ class redirectionTest extends \Test\Unit
 	}
 
 	/**
+	 * A sign-in address that e107_config.php sets may be one that index.php serves.
+	 *
+	 * @dataProvider requestsForASignInPageServedByIndexPhp
+	 * @param string $signIn
+	 * @param string $asked
+	 * @param string $query
+	 * @param bool $open
+	 */
+	public function testAMembersOnlySiteOpensASignInPageServedByIndexPhpAtItsOwnAddressOnly($signIn, $asked, $query, $open)
+	{
+		$constants = array('USER' => false, 'USERID' => 0, 'e_SINGLE_ENTRY' => true, 'e_LOGIN' => 'http://'.$signIn);
+		$php = "e_sealed_token::provision(); parse_str('".$query."', \$_GET); e107::getConfig()->set('membersonly_enabled', 1); fwrite(STDERR, '@@asked@@'); "
+			."e107::getRedirect()->checkMembersOnly(); fwrite(STDERR, '@@open@@');";
+
+		list($output) = $this->runInBootedCliDefining($constants, $php, '-d output_buffering=On', array('REQUEST_URI' => $asked));
+		preg_match_all('/@@(asked|open)@@/', implode("\n", $output), $marks);
+
+		self::assertSame($open ? array('asked', 'open') : array('asked'), $marks[1], implode("\n", $output));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function requestsForASignInPageServedByIndexPhp()
+	{
+		return array(
+			'a friendly address'               => array('/enter/', '/enter/', '', true),
+			'a friendly address with a query'  => array('/enter/', '/enter/?from=news', 'from=news', true),
+			'an address like that of a script' => array('/enter.php', '/enter.php', '', true),
+			'the front page'                   => array('/', '/', '', true),
+			'another page for its route'       => array('/enter/', '/enter/', 'route=search', false),
+			'a space that cleaning drops'      => array('/enter/', '/en ter/', '', false),
+			'a tab that cleaning drops'        => array('/enter/', "/en\tter/", '', false),
+		);
+	}
+
+	/**
 	 * Clears the session's copy of a remembered address for one test; call what it returns in a finally block.
 	 *
 	 * @param string $name a name stored with {@see redirection::setCookie()}
