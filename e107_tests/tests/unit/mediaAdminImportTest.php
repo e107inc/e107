@@ -13,6 +13,7 @@
 class mediaAdminImportTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\HtmlAttributes;
 	use \Test\Images;
 
 	/** @var string what the name of the copy the list's resize batch writes beside a JPEG begins with */
@@ -337,10 +338,52 @@ class mediaAdminImportTest extends \Codeception\Test\Unit
 		list($page) = $this->runPage('import', $this->staging($image, "base64_decode('".base64_encode($this->image('png'))."')").$this->staging($sidecar, var_export($xml, true)), array($image, $sidecar));
 		$text = htmlspecialchars(self::SIDECAR_MARKUP);
 
-		self::assertStringContainsString($this->named('png'), $page, "the import list never reached the staged file:\n".$page);
+		self::assertArrayHasKey($this->named('png'), $this->importListTicks($page), "the import list never reached the staged file:\n".$page);
 		self::assertStringNotContainsString(self::SIDECAR_MARKUP, $page, "the sidecar's text reached the import list as markup:\n".$page);
 		self::assertStringContainsString("<a href='mailto:".$text."'>".$text.'</a><br />'.$text.'</td>', $page, "the sidecar's author has to read as the text it was:\n".$page);
 		self::assertStringContainsString("cols='50'>It&apos;s &lt;/textarea&gt;".$text.'</textarea>', $page, "the sidecar's description has to read as it did, its own entity included:\n".$page);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function importListButtons()
+	{
+		return array(
+			'Import Selected Files' => array('batch_import_selected'),
+			'Delete Selected Files' => array('batch_import_delete'),
+		);
+	}
+
+	/**
+	 * @dataProvider importListButtons
+	 * @param string $button the name of the import list's button the form is posted with
+	 */
+	public function testAnImportListButtonPressedWithNoFileTickedLeavesTheFilesAndAsksForOne($button)
+	{
+		$staged = $this->expression('e_IMPORT', $this->name);
+
+		list($page, $found) = $this->runPage('import', $this->posting($this->importListPost($button), $staged), array($staged), $this->report('ASK', 'IMALAN_126'));
+		$ask = $this->answer($page, 'ASK', 'the page did not finish:');
+
+		self::assertSame(array(true), $found, "the file in the import folder was moved or deleted:\n".$page);
+		self::assertSame(array(), $this->storedUrls(), "an item was stored:\n".$page);
+		self::assertSame(array('error'), $this->messageTypes($page, $ask), "the page did not ask for a file to be ticked:\n".$page);
+
+		$ticks = $this->importListTicks($page);
+		self::assertArrayHasKey($this->name, $ticks, "the import list does not show the staged file:\n".$page);
+		self::assertFalse($ticks[$this->name], "the list did not show the file unticked, as it was posted:\n".$page);
+	}
+
+	public function testTheImportListTicksEveryFileWhenItIsFirstShown()
+	{
+		$staged = $this->expression('e_IMPORT', $this->name);
+
+		list($page) = $this->runPage('import', $this->staging($staged, self::TEXT), array($staged));
+
+		$ticks = $this->importListTicks($page);
+		self::assertArrayHasKey($this->name, $ticks, "the import list does not show the staged file:\n".$page);
+		self::assertTrue($ticks[$this->name], "the list did not show the file ticked:\n".$page);
 	}
 
 	/**
@@ -350,13 +393,7 @@ class mediaAdminImportTest extends \Codeception\Test\Unit
 	 */
 	private function import($posted, $staged)
 	{
-		$post = array(
-			'batch_selected'        => array('k' => $posted),
-			'batch_import_selected' => 1,
-			'batch_import_name'     => array('k' => 'media import test'),
-			'batch_import_diz'      => array('k' => ''),
-			'batch_category'        => '_common_file',
-		);
+		$post = $this->importListPost('batch_import_selected', $posted);
 
 		$places = array(
 			'month folder'            => $this->expression('e_MEDIA_FILE', $this->month.'/'.$this->name),
@@ -369,6 +406,46 @@ class mediaAdminImportTest extends \Codeception\Test\Unit
 		$this->skipIfTheMonthChanged();
 
 		return array_combine(array_keys($places), $found) + array('page' => $page);
+	}
+
+	/**
+	 * @param string $button the name of the import list's button the form is posted with
+	 * @param string|null $posted the name the list's one row posts for its file, ticked; null leaves the row unticked
+	 * @return array the form the import list posts
+	 */
+	private function importListPost($button, $posted = null)
+	{
+		$post = array(
+			$button             => 1,
+			'batch_import_name' => array('k' => 'media import test'),
+			'batch_import_diz'  => array('k' => ''),
+			'batch_category'    => '_common_file',
+		);
+
+		if($posted !== null)
+		{
+			$post['batch_selected'] = array('k' => $posted);
+		}
+
+		return $post;
+	}
+
+	/**
+	 * @param string $page the import page
+	 * @return bool[] whether the import list ticks each file it shows, keyed by the file's name
+	 */
+	private function importListTicks($page)
+	{
+		$boxes = "//form[.//*[@name='batch_category']]//input[@type='checkbox' and starts-with(@name, 'batch_selected[')]";
+		$ticked = $this->attributesOf($page, $boxes.'[@checked]/@value');
+
+		$ticks = array();
+		foreach($this->attributesOf($page, $boxes.'/@value') as $name)
+		{
+			$ticks[$name] = in_array($name, $ticked, true);
+		}
+
+		return $ticks;
 	}
 
 	/**
