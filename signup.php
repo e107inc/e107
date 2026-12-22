@@ -155,13 +155,15 @@ if ((USER || (intval($pref['user_reg']) !== 1) || (vartrue($pref['auth_method'],
 //----------------------------------------
 require_once(e_HANDLER."e_signup_class.php");
 
-$signupQuery = explode('&', str_replace('&amp;', '&', e_QUERY));
+$firstQueryPart = strstr(str_replace('&amp;', '&', e_QUERY).'&', '&', true);
+$isNameValuePair = preg_match('/^[^.=]*=/', $firstQueryPart);
+$signupAction = $isNameValuePair ? '' : $firstQueryPart;
 
-if($signupQuery[0] && $signupQuery[0] != 'stage1')
+if($signupAction && $signupAction != 'stage1')
 {
 	require_once(HEADERF);
 	$suObj = new e_signup;
-	$suObj->run($signupQuery[0]);
+	$suObj->run($signupAction);
 	require_once(FOOTERF);
 	return;
 	exit;
@@ -602,7 +604,7 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 // Disable the signup form - if either there was an error, or starting from scratch
 require_once(HEADERF);
 
-$qs = ($error ? "stage" : e_QUERY);
+$qs = ($error ? "stage" : $signupAction);
 if ($pref['use_coppa'] == 1 && strpos($qs, "stage") === FALSE)
 {
 	$text = $tp->parseTemplate($COPPA_TEMPLATE, TRUE, $signup_shortcodes);
