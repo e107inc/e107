@@ -314,14 +314,14 @@ class e_user_model extends e_admin_model
 	/**
 	 * Address that activates an account, in the dot-delimited form {@see e_signup::processActivationLink()} reads.
 	 *
-	 * @param string $siteUrl the site's address with its trailing slash, as SITEURL holds it
+	 * @param string $siteUrl the site's address; for a mailed link {@see e107::primarySiteUrl()}, not SITEURL, which follows the request's Host header
 	 * @param int|string $userId
 	 * @param string $sessionKey the account's user_sess value
 	 * @return string
 	 */
 	public static function activationUrl($siteUrl, $userId, $sessionKey)
 	{
-		return $siteUrl.'signup.php?activate.'.$userId.'.'.$sessionKey;
+		return rtrim($siteUrl, '/').'/signup.php?activate.'.$userId.'.'.$sessionKey;
 	}
 
 	/**
@@ -1763,7 +1763,7 @@ class e_system_user extends e_user_model
 
 			if(empty($userInfo['activation_url']) && !empty($userInfo['user_sess']) && !empty($userInfo['user_id']))
 			{
-				$userInfo['activation_url'] = e_user_model::activationUrl(SITEURL, $userInfo['user_id'], $userInfo['user_sess']);
+				$userInfo['activation_url'] = e_user_model::activationUrl(e107::primarySiteUrl(), $userInfo['user_id'], $userInfo['user_sess']);
 			}
 
 			

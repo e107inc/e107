@@ -2602,7 +2602,7 @@ class users_admin_ui extends e_admin_ui
 						$check = $sysuser->email('quickadd', array(
 							'user_password' => $savePassword, 
 							'mail_subject' => USRLAN_187,
-							'activation_url' => e_user_model::activationUrl(SITEURL, $sysuser->getId(), $sysuser->getValue('sess')),
+							'activation_url' => e_user_model::activationUrl(e107::primarySiteUrl(), $sysuser->getId(), $sysuser->getValue('sess')),
 						));
 					break;
 				}
@@ -3191,7 +3191,7 @@ class users_admin_ui extends e_admin_ui
 				$rawPassword = '(*** hidden ***)';
 			}
 
-			$activationUrl = e_user_model::activationUrl(SITEURL, $row['user_id'], $row['user_sess']);
+			$activationUrl = e_user_model::activationUrl(e107::primarySiteUrl(), $row['user_id'], $row['user_sess']);
 
 
 

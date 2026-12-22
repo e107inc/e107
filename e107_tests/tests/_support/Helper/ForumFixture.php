@@ -207,6 +207,21 @@ class ForumFixture extends AppFixture
 	}
 
 	/**
+	 * Store the parent domain of the suite's own address as the Site URL, so that every request arrives on a subdomain of it, until {@see ForumFixture::restoreSitePrefs()}.
+	 *
+	 * @return string the Site URL
+	 */
+	public function haveSiteUrlOnTheParentDomain()
+	{
+		$host = parse_url((string) $this->getModule('PhpBrowser')->_getConfig('url'), PHP_URL_HOST);
+		$siteUrl = 'http://'.substr($host, strpos($host, '.') + 1).'/';
+
+		$this->haveSitePrefUntilAfter('siteurl', $siteUrl);
+
+		return $siteUrl;
+	}
+
+	/**
 	 * Put back every preference {@see ForumFixture::havePluginPrefUntilAfter()} changed in this test.
 	 *
 	 * @return void
