@@ -168,11 +168,8 @@
 
 			$val = $this->getMainRender();
 
-			$types = array('caption') + $this->contentTypes;
-
-			foreach($types as $var)
+			foreach($this->magicTypes() as $sc => $var)
 			{
-				$sc = '{---' . strtoupper($var) . '---}';
 				$ret[$sc] = isset($val[$var]) ? (string) $val[$var] : null;
 			}
 
@@ -194,6 +191,31 @@
 
 			return $ret;
 
+		}
+
+		/**
+		 * @internal
+		 * @param string $name
+		 * @return bool whether {@see e_render::getMagicShortcodes()} gives a value for the name
+		 */
+		public function isMagicShortcode($name)
+		{
+			return $name === '{---BREADCRUMB---}' || array_key_exists($name, $this->magicTypes());
+		}
+
+		/**
+		 * @return string[] the content types a page's main render has a value for, by placeholder
+		 */
+		private function magicTypes()
+		{
+			$ret = array();
+
+			foreach(array('caption') + $this->contentTypes as $type)
+			{
+				$ret['{---' . eShims::strtoupper($type) . '---}'] = $type;
+			}
+
+			return $ret;
 		}
 
 		/**

@@ -914,5 +914,28 @@
 			//   echo 'Peak usage: ' . round($mem_peak / 1024) . 'KB</strong> of memory.'."\n\n";
 		}
 
+		public function testTheFirstOfTwoEqualNamesIsUsed()
+		{
+			$fillPage = new e107\Reflection\ReflectionMethod('e_http_header', 'fillPage');
+			$search = array('{---TITLE---}', '{---TITLE---}', '{---CONFIG---}', '{---CONFIG---}');
+
+			$this->assertSame(
+				'<h1></h1><p>first</p>',
+				$fillPage->invoke(new e_http_header(), '<h1>{---TITLE---}</h1><p>{---CONFIG---}</p>', $search, array(null, 'second', 'first', 'second'))
+			);
+		}
+
+		public function testAFootersOwnMarkerIsReplacedAsItIs()
+		{
+			$fillPage = new e107\Reflection\ReflectionMethod('e_http_header', 'fillPage');
+			$search = array('{---CONFIG---}', '{---CAPTION---}', '{---CLASS---}');
+			$replace = array('{"a":1}', 'News "{---CLASS---}"', 'home');
+
+			$this->assertSame(
+				'<body home><script>var c = {"a":1};</script><i title="News &quot;home&quot;">',
+				$fillPage->invoke(new e_http_header(), '<body {---CLASS---}><script>var c = {---CONFIG---};</script><i title="{---CAPTION---}">', $search, $replace)
+			);
+		}
+
 
 	}

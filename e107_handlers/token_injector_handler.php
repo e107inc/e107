@@ -103,6 +103,30 @@ class e_token_injector
 	const TAG_REST = self::ATTRIBUTES . '>?+';
 
 	/**
+	 * Matches a comment after its <, up to the end of the page when nothing closes it.
+	 *
+	 * @internal
+	 */
+	const COMMENT = '!--(?:-?>|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))';
+
+	/**
+	 * Matches the text of an element whose content a browser does not read as markup, the name read into the group <r>, <ti> for title or <if> for iframe, and none for noscript.
+	 *
+	 * @internal
+	 */
+	const RAW_TEXT = '[^<]*+(?:<(?!/(?(<r>)\k<r>|(?(<ti>)t[iI]tle|(?(<if>)[iI]frame|noscr[iI]pt)))[\t\n\f\r />])[^<]*+)*+';
+
+	/**
+	 * Matches the text of a script element.
+	 *
+	 * @internal
+	 */
+	const SCRIPT_TEXT = '[^<]*+(?:(?:<!--(?:-*+>|[^<-]*+(?:(?:-(?!->)'
+		. '|<scr[iI]pt(?=[\t\n\f\r />])[^<-]*+(?:(?:-(?!->)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:</scr[iI]pt(?=[\t\n\f\r />])|(?=-->)|\z)'
+		. '|<(?!/?scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:-->|(?=</scr[iI]pt[\t\n\f\r />])|\z))'
+		. '|<(?!/scr[iI]pt[\t\n\f\r />]))[^<]*+)*+';
+
+	/**
 	 * Matches <form> and <template> start and end tags, with the name and any slash as its first group.
 	 * Everything else is read as a browser with scripting on reads it, and skipped.
 	 * Not modelled: foreign content (svg, math), where a token can land in what a browser reads as an attribute.
@@ -111,15 +135,12 @@ class e_token_injector
 	 */
 	const PATTERN = '~<(?:(?!/?+[a-eg-hj-moq-ru-wyzA-EG-HJ-MOQ-RU-WYZ]|/[iInNpPsSxX]|[iI](?![fF])|[sS](?![cCtT])|/[tT](?![eE])|[tT](?![eEiI])|[pP](?![lL])|/?+[fF](?![oO])|[nN](?![oO])|[xX](?![mM]))'
 		. '(?:(/?(?:form|template))(?=[\t\n\f\r />])' . self::ATTRIBUTES . '>'
-		. '|(?:!--(?:-?>|(?:[^-]++|-(?!->|-!>))*+(?:--!?>|\z))'
+		. '|(?:' . self::COMMENT
 		. '|(?:!|\?|/(?![a-zA-Z]))[^>]*+>?+'
 		. '|pla[iI]ntext(?=[\t\n\f\r />]).*+'
 		. '|(?:(?<r>textarea|style|xmp|noembed|noframes)|(?<ti>t[iI]tle)|(?<if>[iI]frame)|noscr[iI]pt)(?=[\t\n\f\r />])' . self::TAG_REST
-		. '[^<]*+(?:<(?!/(?(<r>)\k<r>|(?(<ti>)t[iI]tle|(?(<if>)[iI]frame|noscr[iI]pt)))[\t\n\f\r />])[^<]*+)*+(?:</[^\t\n\f\r />]*+' . self::TAG_REST . '|\z)'
-		. '|scr[iI]pt(?=[\t\n\f\r />])' . self::TAG_REST . '[^<]*+(?:(?:<!--(?:-*+>|[^<-]*+(?:(?:-(?!->)'
-		. '|<scr[iI]pt(?=[\t\n\f\r />])[^<-]*+(?:(?:-(?!->)|<(?!/scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:</scr[iI]pt(?=[\t\n\f\r />])|(?=-->)|\z)'
-		. '|<(?!/?scr[iI]pt[\t\n\f\r />]))[^<-]*+)*+(?:-->|(?=</scr[iI]pt[\t\n\f\r />])|\z))'
-		. '|<(?!/scr[iI]pt[\t\n\f\r />]))[^<]*+)*+(?:</scr[iI]pt' . self::TAG_REST . '|\z))(*SKIP)(*F))'
+		. self::RAW_TEXT . '(?:</[^\t\n\f\r />]*+' . self::TAG_REST . '|\z)'
+		. '|scr[iI]pt(?=[\t\n\f\r />])' . self::TAG_REST . self::SCRIPT_TEXT . '(?:</scr[iI]pt' . self::TAG_REST . '|\z))(*SKIP)(*F))'
 		. '|/?[a-zA-Z](?:[^>=]*+>|[^\t\n\f\r />]*+' . self::TAG_REST . ')(*SKIP)(*F))~is';
 
 	/**

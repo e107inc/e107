@@ -3986,13 +3986,7 @@ class e_parse
 		do
 		{
 			$previous = $address;
-			$address = preg_replace_callback('/&#(x[0-9a-f]+|[0-9]+);?/i', function ($match)
-			{
-				$codePoint = (strtolower($match[1][0]) === 'x') ? hexdec((string) substr($match[1], 1)) : (int) $match[1];
-
-				return (($codePoint > 0 && $codePoint < 0x20) || $codePoint === 0x7F) ? chr($codePoint) : html_entity_decode('&#'.$match[1].';', ENT_QUOTES | ENT_HTML5, 'UTF-8');
-			}, $address);
-			$address = html_entity_decode($address, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			$address = $this->decodeReferences($address);
 
 			if (preg_match('/^[^:\/?#]*\{(?!e_)/', $address))
 			{
@@ -4003,7 +3997,44 @@ class e_parse
 		}
 		while ($address !== $previous);
 
-		return in_array($this->urlScheme($address), array('javascript', 'vbscript', 'data'), true);
+		return $this->hasScriptScheme($address);
+	}
+
+	/**
+	 * Whether a browser reads a script scheme at the start of an attribute's value.
+	 *
+	 * @internal
+	 * @param string $value as written in the page, without its quotes
+	 * @return bool
+	 */
+	public function isScriptAddress($value)
+	{
+		return $this->hasScriptScheme($this->decodeReferences($value));
+	}
+
+	/**
+	 * @param string $text
+	 * @return string with each character reference decoded once, those a browser reads without a semicolon and those to control characters included
+	 */
+	private function decodeReferences($text)
+	{
+		$text = preg_replace_callback('/&#(x[0-9a-f]+|[0-9]+);?/i', function ($match)
+		{
+			$codePoint = (strtolower($match[1][0]) === 'x') ? hexdec((string) substr($match[1], 1)) : (int) $match[1];
+
+			return (($codePoint > 0 && $codePoint < 0x20) || $codePoint === 0x7F) ? chr($codePoint) : html_entity_decode('&#'.$match[1].';', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		}, $text);
+
+		return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	}
+
+	/**
+	 * @param string $url
+	 * @return bool
+	 */
+	private function hasScriptScheme($url)
+	{
+		return in_array($this->urlScheme($url), array('javascript', 'vbscript', 'data'), true);
 	}
 
 	/**
