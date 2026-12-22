@@ -17,7 +17,14 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 		}
 		else 
 		{
-			$path = (strpos(SITEBUTTON, 'http:') !== false ? SITEBUTTON : e_IMAGE.SITEBUTTON);
+			$path = (string) e107::getConfig()->get('sitebutton');
+
+			if($path !== '' && strpos($path, '{') === false && strpos($path, '://') === false)
+			{
+				$path = '{e_IMAGE}'.$path;
+			}
+
+			$path = e107::getParser()->replaceConstants($path, 'abs');
 		}
 
 		if(varset($parm['type']) == 'email' || $parm == 'email') // (retain {}  constants )
@@ -35,7 +42,7 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 
 			if(defined('e_MEDIA') && is_writable(e_MEDIA."temp/") && ($resized = e107::getMedia()->resizeImage($path, e_MEDIA."temp/".basename($realPath),'h='.$h)))
 			{
-				$path = e107::getParser()->createConstants($resized);
+				$path = e107::getParser()->createConstants($resized, 'mix');
 			}
 		}
 

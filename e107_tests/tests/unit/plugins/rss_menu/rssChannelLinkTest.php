@@ -37,6 +37,39 @@ class rssChannelLinkTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testTheAtomLogoOfASiteInASubdirectoryNamesTheSubdirectoryOnce()
+	{
+		$feed = $this->feed(4, 'https://example.test/sub/', '{e_IMAGE}button.png', array(
+			'e_HTTP'      => '/sub/',
+			'SITEURLBASE' => 'https://example.test',
+			'SITEURL'     => 'https://example.test/sub/',
+			'SITEBUTTON'  => '/sub/e107_images/button.png',
+		));
+
+		self::assertSame(array('https://example.test/sub/e107_images/button.png'), $this->logos($feed['document']));
+	}
+
+	public function testTheAtomLogoOfAButtonOnAnotherSiteIsItsAddress()
+	{
+		$feed = $this->feed(4, 'https://example.test/', 'https://example.test/button.png');
+
+		self::assertSame(array('https://example.test/button.png'), $this->logos($feed['document']));
+	}
+
+	public function testTheAtomLogoOfAButtonStoredAsAPathStaysOnTheSite()
+	{
+		$feed = $this->feed(4, 'https://example.test/', '../e107_files/public/button.png');
+
+		self::assertSame(array($feed['SITEURL'].'e107_files/public/button.png'), $this->logos($feed['document']));
+	}
+
+	public function testTheAtomFeedOfASiteWithoutAButtonHasNoLogo()
+	{
+		$feed = $this->feed(4, 'https://example.test/', '');
+
+		self::assertSame(array(), $this->logos($feed['document']));
+	}
+
 	public function testTheAtomFeedDeclaresTheAtomNamespace()
 	{
 		$feed = $this->feed(4, 'https://example.test/');
@@ -78,19 +111,38 @@ class rssChannelLinkTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @param DOMDocument $atom
+	 * @return string[] what each logo element holds
+	 */
+	private function logos(DOMDocument $atom)
+	{
+		$logos = array();
+
+		foreach($atom->getElementsByTagName('logo') as $logo)
+		{
+			$logos[] = trim($logo->nodeValue);
+		}
+
+		return $logos;
+	}
+
+	/**
 	 * @param int $type the feed format, as rss.php's type parameter
 	 * @param string $siteUrl
+	 * @param string $siteButton the sitebutton preference, which the child holds from its boot on
+	 * @param array $constants name => value, defined before class2.php could
 	 * @return array array('document' => DOMDocument, 'SITEURL' => string)
 	 */
-	private function feed($type, $siteUrl)
+	private function feed($type, $siteUrl, $siteButton = '{e_IMAGE}button.png', array $constants = array())
 	{
 		$get = array('cat' => 'news', 'type' => (string) $type, 'topic' => '');
 		$php = "\$GLOBALS['pref']['siteurl'] = ".var_export($siteUrl, true)."; ";
 		$php .= "e107::getConfig()->set('siteurl', ".var_export($siteUrl, true)."); ";
+		$php .= "\$GLOBALS['pref']['sitebutton'] = ".var_export($siteButton, true)."; ";
 		$php .= "echo '".self::OPEN."', SITEURL, '".self::CLOSE."'; ";
 		$php .= "require(e_PLUGIN.'rss_menu/rss.php'); ";
 
-		list($output, $status) = $this->bootPluginInCli('rss_menu', '1.4', $get, $php);
+		list($output, $status) = $this->bootPluginInCli('rss_menu', '1.4', $get, $php, $constants + array('SITEBUTTON' => e107::getParser()->replaceConstants($siteButton, 'abs')));
 
 		$printed = implode("\n", $output);
 		$matches = array();

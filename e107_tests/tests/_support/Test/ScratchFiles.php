@@ -35,6 +35,24 @@ trait ScratchFiles
 	}
 
 	/**
+	 * The media folder's temp/, which a fresh test site lacks; one made here is removed by {@see ScratchFiles::removeScratch()}.
+	 *
+	 * @return string with a trailing slash
+	 */
+	protected function makeMediaTemp()
+	{
+		$dir = e_MEDIA.'temp/';
+
+		if(!is_dir($dir))
+		{
+			mkdir($dir, 0755, true);
+			$this->scratchDirs[] = $dir;
+		}
+
+		return $dir;
+	}
+
+	/**
 	 * Write a file, making the folders above it.
 	 *
 	 * @param string $path
@@ -54,7 +72,7 @@ trait ScratchFiles
 	}
 
 	/**
-	 * Remove every directory {@see ScratchFiles::makeScratchDir()} made; call it from _after().
+	 * Remove every directory {@see ScratchFiles::makeScratchDir()} and {@see ScratchFiles::makeMediaTemp()} made; call it from _after().
 	 *
 	 * @return void
 	 */

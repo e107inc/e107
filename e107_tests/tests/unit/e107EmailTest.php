@@ -240,9 +240,7 @@ Admin<br />
 		{
 			$png = file_get_contents(e_IMAGE.'logo.png');
 			$image = $this->writeScratchFile($this->makeScratchDir('mail').'outside.png', $png);
-			$mediaTemp = e_MEDIA.'temp/';
-			$madeMediaTemp = !is_dir($mediaTemp) && mkdir($mediaTemp, 0755, true);
-			$button = $mediaTemp.'e107tests_mail_button.png';
+			$button = $this->makeMediaTemp().'e107tests_mail_button.png';
 			file_put_contents($button, $png);
 
 			try
@@ -252,11 +250,6 @@ Admin<br />
 			finally
 			{
 				self::removeFiles(array($button, e_TEMP.'800x800_logo.png', e_TEMP.'800x800_e107tests_mail_button.png'));
-
-				if($madeMediaTemp)
-				{
-					rmdir($mediaTemp);
-				}
 			}
 
 			$attachments = $this->eml->getAttachments();
