@@ -1923,7 +1923,7 @@ class themeHandler
 
 		$text .= e107::getForm()->close();
 
-		if(count($theme['preview']))
+		if(!empty($theme['preview']) && is_array($theme['preview']))
 			{
 				$text .= "<div class='clearfix'>";
 				foreach($theme['preview'] as $pic)
