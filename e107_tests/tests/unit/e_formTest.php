@@ -509,7 +509,7 @@ class e_formTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * A browser drops the line breaks of a one-line box, and saving drops control characters.
+	 * A browser drops the line breaks of a one-line box, saving drops control characters, and the boxes differ in the character references they leave as written.
 	 *
 	 * @dataProvider textsWithCharactersThatGoMissing
 	 * @param string $stored
@@ -524,12 +524,24 @@ class e_formTest extends \Codeception\Test\Unit
 		{
 			$this->withPostClasses(e_UC_PUBLIC, e_UC_NOBODY, function () use ($stored)
 			{
+				$tp = e107::getParser();
+				$text = $this->_frm->plainTextValue($stored);
+				$boxes = array('a box that prints it as it is' => $text, 'a box that prints it as an attribute value' => $tp->attributeValue($text));
+
+				foreach($boxes as $box => $printed)
+				{
+					$boxes[$box] = html_entity_decode($printed, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				}
+
 				foreach(array('text', 'textarea', 'bbarea', 'hidden') as $type)
 				{
-					$shown = $this->shownInPlainBox($stored, $type);
+					$boxes[$type] = $this->shownInPlainBox($stored, $type);
+				}
 
-					self::assertStringNotContainsString('<', e107::getParser()->toDB($shown), $type);
-					self::assertStringNotContainsString('<', e107::getParser()->toDB(str_replace(array("\r", "\n"), '', $shown)), $type.', without its line breaks');
+				foreach($boxes as $box => $shown)
+				{
+					self::assertStringNotContainsString('<', $tp->toDB($shown), $box);
+					self::assertStringNotContainsString('<', $tp->toDB(str_replace(array("\r", "\n"), '', $shown)), $box.', without its line breaks');
 				}
 			});
 		}
@@ -550,6 +562,11 @@ class e_formTest extends \Codeception\Test\Unit
 			'a line break in a closing code'        => array('[code]x[/co%0Ade]&lt;b&gt;[/code]'),
 			'a numbered line break there'           => array('[code]x[/co&#13;de]&lt;b&gt;[/code]'),
 			'a control character there'             => array('[code]x[/co%01de]&lt;b&gt;[/code]'),
+			'a closing code with a named bracket'   => array('[code]x[/code] [code]&lt;b&gt;%26lsqb;/code]'),
+			'a closing code with a named slash'     => array('[code]x[%26sol;code] [code]&lt;b&gt;[/code]'),
+			'a numbered bracket, no semicolon'      => array('[code]x[/code] [code]&lt;b&gt;%26#91/code]'),
+			'a named bracket as saved long ago'     => array('[code]x[/code] [code]&lt;b&gt;&lsqb;/code]'),
+			'and a numbered control character'      => array('[code]x[/co&#1;de] [code]&lt;b&gt;&lsqb;/code]'),
 		);
 	}
 
@@ -569,6 +586,37 @@ class e_formTest extends \Codeception\Test\Unit
 		}
 		finally
 		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	/**
+	 * Whoever opens a form has posted nothing yet, so the form says nothing about what they may post.
+	 */
+	public function testAFormHoldingScriptAndACodeBlockOpensWithoutAWarning()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			$this->withPostClasses(e_UC_PUBLIC, e_UC_NOBODY, function ()
+			{
+				e107::getMessage()->reset('warning', 'default', true);
+				$stored = '<script>a()</script> [code]&lt;b&gt;[/code]';
+
+				self::assertSame('<script>a()</script> [code]<b>[/code]', $this->shownInPlainBox($stored, 'textarea'));
+				self::assertEmpty(e107::getMessage()->get('warning', 'default', true));
+
+				e107::getParser()->toDB($stored);
+				self::assertNotEmpty(e107::getMessage()->get('warning', 'default', true), 'saving it warns');
+			});
+		}
+		finally
+		{
+			e107::getMessage()->reset('warning', 'default', true);
 			e107::wysiwyg($editor);
 			$restorePrefs();
 		}

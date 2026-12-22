@@ -8481,33 +8481,35 @@ var_dump($select_options);*/
 	/**
 	 * A stored text for a box without the rich-text editor, so that saving the box as it stands keeps the text a text.
 	 *
-	 * @param mixed $stored the text as saved
-	 * @param bool  $toForm whether the box gets the text through {@see e_parse::toForm()}, which is then done here
-	 * @return mixed the text for the box, still encoded as it was; for somebody who may post HTML, a character reference that could begin a tag encoded once more, except where a [code] block keeps it
+	 * @param mixed    $stored the text as saved
+	 * @param bool     $toForm whether the box gets the text through {@see e_parse::toForm()}, which is then done here
+	 * @param int|null $author the id of the user whose rights the text is saved with, 0 for a guest; null for the current user
+	 * @return mixed the text for the box, still encoded as it was; where the author or the current user may post HTML, a character reference that could begin a tag encoded once more, except where a [code] block keeps it
 	 */
-	public function plainTextValue($stored, $toForm = false)
+	public function plainTextValue($stored, $toForm = false, $author = null)
 	{
-		if (!is_string($stored) || !check_class(e107::getPref('post_html')))
+		if (!is_string($stored) || !(check_class(e107::getPref('post_html')) || ($author !== null && e107::getSystemUser((int) $author, false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false))))
 		{
 			return $toForm ? $this->tp->toForm($stored) : $stored;
 		}
 
 		if (!$toForm)
 		{
-			return $this->withTagStartsAsWritten($stored);
+			return $this->withTagStartsAsWritten($stored, $author);
 		}
 
 		$mark = $this->markMissingFrom($stored.$this->tp->toForm($stored));
 		$text = str_replace($mark, '<', $this->tp->toForm(str_replace('<', $mark, $stored)));
 
-		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text));
+		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text, $author));
 	}
 
 	/**
-	 * @param string $text
+	 * @param string   $text
+	 * @param int|null $author as {@see e_form::plainTextValue()} takes it
 	 * @return string $text, each character reference in it that could begin a tag encoded once more, except in a [code] block that {@see e_parse::toDB()} would keep it in
 	 */
-	private function withTagStartsAsWritten($text)
+	private function withTagStartsAsWritten($text, $author)
 	{
 		$tagStart = '~&((?:(?:lt|LT)(?![a-zA-Z]++;)|#0*+60(?!\d)|#[xX]0*+3[cC](?![\da-fA-F]));?+)(?![ \t\d=]|\z)~';
 		$asWritten = preg_replace($tagStart, '&amp;$1', $text);
@@ -8530,11 +8532,9 @@ var_dump($select_options);*/
 
 		$marked = preg_replace($tagStart, '&amp;$1', $marked);
 
-		foreach (array("\r\n", '') as $lineBreak)
+		foreach ($this->waysPosted($marked) as $posted)
 		{
-			$posted = $this->asPosted($marked, $lineBreak);
-
-			if ($this->tp->toDB(str_replace($mark, '<', $posted)) !== str_replace($mark, '&lt;', $this->tp->toDB($posted)))
+			if ($this->tp->toDBWithoutWarning(str_replace($mark, '<', $posted), $author) !== str_replace($mark, '&lt;', $this->tp->toDBWithoutWarning($posted, $author)))
 			{
 				return $asWritten;
 			}
@@ -8544,11 +8544,27 @@ var_dump($select_options);*/
 	}
 
 	/**
-	 * @param string $text the content of a box, as the page holds it
-	 * @param string $lineBreak what the box makes of a line break: a pair in a text area, nothing in a one-line box
-	 * @return string what a browser posts for it
+	 * @param string $text a box's text as {@see e_form::plainTextValue()} gives it
+	 * @return string[] what a browser posts for it: printed as it is, decoded by {@see e_form::renderElement()} or through {@see e_parse::attributeValue()}, in a text area and in a one-line box, which drops line breaks
 	 */
-	private function asPosted($text, $lineBreak)
+	private function waysPosted($text)
+	{
+		$ways = array();
+
+		foreach (array($this->asBrowserReads($text), html_entity_decode($text, ENT_QUOTES, 'UTF-8'), $this->asBrowserReads($this->tp->attributeValue($text))) as $posted)
+		{
+			$ways[] = preg_replace('~\r\n?|\n~', "\r\n", $posted);
+			$ways[] = preg_replace('~\r\n?|\n~', '', $posted);
+		}
+
+		return array_unique($ways);
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text with its character references read as a browser reads them, those without a semicolon included
+	 */
+	private function asBrowserReads($text)
 	{
 		$text = preg_replace_callback('~&#(?:[xX]0*+([\da-fA-F]{1,2})(?![\da-fA-F])|0*+(\d{1,3})(?!\d));?~', function ($reference)
 		{
@@ -8562,7 +8578,7 @@ var_dump($select_options);*/
 			return ($code > 0 && $code < 128) ? chr($code) : $reference[0];
 		}, $text);
 
-		return preg_replace('~\r\n?|\n~', $lineBreak, html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+		return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 
 	/**

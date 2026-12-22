@@ -216,7 +216,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		}
 		elseif($this->var['action'] == 'edit')
 		{
-			$text = e107::getForm()->plainTextValue($this->var['post_entry'], true);
+			$text = e107::getForm()->plainTextValue($this->var['post_entry'], true, (int) $this->var['post_user']);
 			$editorText = $this->asTheEditorReadsIt($this->var['post_entry']);
 		}
 		else

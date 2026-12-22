@@ -8,6 +8,9 @@ class AdminUsersExtendedFieldTextCest
 	/** As a member's save stores the text, typed in a rich text field, that closes the box and adds an element once decoded. */
 	const STORED = 'Look &lt;/textarea&gt;&lt;img id=r7xbox src=x onerror=alert(1)&gt; here';
 
+	/** As the form's box holds STORED for somebody whose text is saved as HTML. */
+	const BOX = 'Look &amp;lt;/textarea&gt;&amp;lt;img id=r7xbox src=x onerror=alert(1)&gt; here';
+
 	/** As a member's save stores the text, typed in a text field, that closes the value and adds an attribute once decoded. */
 	const LINE = 'r7x&#039; onfocus=alert(1) x=&#039;';
 
@@ -73,7 +76,7 @@ class AdminUsersExtendedFieldTextCest
 
 		$I->loginAsAdmin();
 		$I->amOnPage(self::EDIT.$member);
-		$I->seeInSource('>'.self::STORED.'</textarea>');
+		$I->seeInSource('>'.self::BOX.'</textarea>');
 		$I->dontSeeElement('#r7xbox');
 	}
 
@@ -93,7 +96,7 @@ class AdminUsersExtendedFieldTextCest
 
 		$I->loginAsAdmin();
 		$I->amOnPage(self::EDIT.$member);
-		$I->seeInSource('>'.self::STORED.'</textarea>');
+		$I->seeInSource('>'.self::BOX.'</textarea>');
 	}
 
 	public function aDelegatedAdministratorEditingAMemberWritesNoAdministratorsExtendedField(AcceptanceTester $I)

@@ -22,6 +22,9 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 	/** A link whose title holds both kinds of quote, as e107 stores it in a post. */
 	const QUOTED_LINK = '<p><a href=&quot;#&quot; title=&quot;a &#039; &amp;quot; data-x=1 b=&amp;quot;&quot;>t</a></p>';
 
+	/** A class the user of these tests is not in. */
+	const HTML_CLASS = 77;
+
 	protected function _before()
 	{
 		e107::lan('forum', 'front', true);
@@ -68,6 +71,36 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 				e107::wysiwyg($editor);
 				$restorePrefs();
 			}
+		}
+	}
+
+	/**
+	 * An edited post is saved with its author's rights, whoever edits it.
+	 */
+	public function testAnEditedPostThatNamesATagStaysATextWhereItsAuthorMayPostHtml()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));
+		$editor = e107::wysiwyg(null, true);
+		$loaded = e107::getRegistry('core/e107/user/1');
+		$author = e107::getObject('e_system_user');
+		$author->setData(array('user_id' => 1, 'user_class' => (string) self::HTML_CLASS));
+		e107::setRegistry('core/e107/user/1', $author);
+
+		try
+		{
+			$boxes = $this->withPostClasses(self::HTML_CLASS, e_UC_NOBODY, function ()
+			{
+				return array($this->quoteBox('Use &lt;b&gt;'), $this->postBox('edit', 'Use &lt;b&gt;'));
+			});
+
+			self::assertStringContainsString("[quote=admin]\nUse &lt;b&gt;\n[/quote]", $boxes[0], 'the user of this test may not post HTML');
+			self::assertStringContainsString('>Use &amp;lt;b&gt;</textarea>', $boxes[1]);
+		}
+		finally
+		{
+			e107::setRegistry('core/e107/user/1', $loaded);
+			e107::wysiwyg($editor);
+			$restorePrefs();
 		}
 	}
 

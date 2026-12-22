@@ -73,7 +73,7 @@ class DownloadAdminNameAttributeCest
 
 	public function savingADownloadAsItStandsKeepsItsTextsTexts(AcceptanceTester $I)
 	{
-		$stored = array('download_name' => 'Dl '.uniqid().' &lt;i&gt;x&lt;/i&gt;', 'download_description' => 'Use &lt;i&gt;x&lt;/i&gt;', 'download_author' => 'Bea &lt;i&gt;x&lt;/i&gt;');
+		$stored = array('download_name' => 'Dl '.uniqid().' &lt;i&gt;x&lt;/i&gt;', 'download_description' => 'Use &lt;i&gt;x&lt;/i&gt;', 'download_author' => 'Bea &lt;i&gt;x&lt;/i&gt;', 'download_author_email' => 'bea &lt;i&gt;x&lt;/i&gt;', 'download_author_website' => 'site &lt;i&gt;x&lt;/i&gt;');
 		$this->openTheEditPage($I, $stored);
 
 		$I->submitForm('#myform', array(), 'submit_download');
