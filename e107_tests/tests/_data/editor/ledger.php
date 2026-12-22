@@ -66,6 +66,26 @@ HUGERTE
 		'serialisation_only' => false,
 		'reason' => 'Where a paste is taken as text (the plugin\'s paste_as_text preference, Edit > Paste as text, or Ctrl+Shift+V), HugeRTE puts an address pasted over a selected word in the word\'s place, because a paste as text leaves out its smart paste (lines 27332 to 27338, 27367 to 27372 and 27495 of hugerte.js); TinyMCE 4 links the word to the address, because its paste as text goes through smart paste as any other (lines 751 to 757 and 1622 to 1626 of plugins/paste/plugin.js). An ordinary paste links the word under both.',
 	),
+	'inserted_a_table' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>Word here</p>
+<table class="table table-striped table-bordered" style="border-collapse: collapse; width: 100%;">
+<tbody>
+<tr>
+<td style="width: 49.9527%;"></td>
+<td style="width: 49.9527%;"></td>
+</tr>
+<tr>
+<td style="width: 49.9527%;"></td>
+<td style="width: 49.9527%;"></td>
+</tr>
+</tbody>
+</table>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE measures the drawn cells of a table it inserts and writes each one\'s width as its share of the table\'s, borders left out, where TinyMCE 4 divides 100% by the number of columns (line 5830 of plugins/table/plugin.js). Both give the columns the same width on the page.',
+	),
 	'media_manager_video' => array(
 		'hugerte' => <<<'HUGERTE'
 [html]<div class="video-responsive"><video width="320" height="240" controls="controls">

@@ -48,6 +48,7 @@ class wysiwygEngineTest extends \Test\Unit
 		'paste_data_images' => 'false',
 		'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
 		'custom_elements'   => '{"x-bbcode": {"extends": "span", "attributes": ["alt"]}}',
+		'table_use_colgroups' => 'false',
 		'formats' => '{'
 			.'"strikethrough": [{"inline": "span", "styles": {"textDecoration": "line-through"}, "exact": true}, {"inline": "strike", "remove": "all"}],'
 			.' "removeformat": [{"selector": "b,strong,em,i,font,u,strike,sub,sup,dfn,code,samp,kbd,var,cite,mark,q,del,ins", "remove": "all", "split": true, "expand": false, "block_expand": true, "deep": true}, {"selector": "span", "attributes": ["style", "class"], "remove": "empty", "split": true, "expand": false, "deep": true}, {"selector": "*", "attributes": ["style", "class"], "split": false, "expand": false, "deep": true}],'

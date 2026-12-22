@@ -24,6 +24,12 @@ class EditorEngineActionsCest
 
 	const SELECT_TABLE = 'var editor = '.\Helper\Editor::ENGINE.'.get(arguments[0]); editor.focus(); editor.selection.select(editor.getBody().querySelector("table"));';
 
+	/** @var string[] by engine, XPath to the cell of the Table menu's grid that inserts two rows of two */
+	private static $twoByTwo = array(
+		'tinymce4' => '//a[@data-mce-x="1" and @data-mce-y="1"]',
+		'hugerte'  => '(//div[contains(@class,"tox-insert-table-picker")]/div)[12]',
+	);
+
 	/** @var string[] by engine, the label of the button that submits a dialog of the engine's own */
 	private static $submits = array(
 		'tinymce4' => 'Ok',
@@ -126,6 +132,7 @@ class EditorEngineActionsCest
 			array('action' => 'strikethrough', 'stored' => self::WORD, 'does' => 'chooseAfterKeys', 'keys' => self::firstWord(), 'choose' => array('Format', array('tinymce4' => 'Strike-through', 'hugerte' => 'Strikethrough')), 'took' => 'line-through;">Word</span>'),
 			array('action' => 'clear_formatting_of_struck_and_small_text', 'stored' => '[html]<p><s>Word</s> <small>here</small> <strong>now</strong></p>[/html]', 'does' => 'chooseAfterKeys', 'keys' => array(array('ctrl', 'a')), 'press' => 'Clear formatting', 'took' => '<small>here</small> now</p>'),
 			array('action' => 'align_a_table_right', 'stored' => "[html]<table class=&quot;table&quot;>\n<tbody>\n<tr>\n<td>One</td>\n<td>Two</td>\n</tr>\n</tbody>\n</table>[/html]", 'does' => 'alignTheTableRight', 'took' => 'float: right;'),
+			array('action' => 'inserted_a_table', 'stored' => self::WORD, 'does' => 'insertATable', 'took' => '<td style="width: 50%;">'),
 			array('action' => 'quoted_reply', 'page' => 'aReplyQuotingAPost', 'quotes' => \Test\EditorCorpus::stored('font'), 'took' => '<blockquote>'),
 			array('action' => 'quoted_reply_answered', 'page' => 'aReplyQuotingAPost', 'quotes' => self::RED_TEXT, 'does' => 'typeAtTheEnd', 'keys' => array(array('ctrl', \Facebook\WebDriver\WebDriverKeys::END), 'Answer'), 'took' => 'Answer'),
 			array('action' => 'quoted_reply_edited_inside', 'page' => 'aReplyQuotingAPost', 'quotes' => self::RED_TEXT, 'does' => 'typeAtTheEnd', 'keys' => array(self::TYPED), 'took' => 'in it.'.self::TYPED.'</p>'),
@@ -209,6 +216,16 @@ class EditorEngineActionsCest
 	{
 		$I->executeJS(self::SELECT_TABLE, array($id));
 		$this->pressEditorButton($I, $engine, $id, 'Align right');
+	}
+
+	private function insertATable(\WebDriverTester $I, $engine, $id)
+	{
+		$this->pressKeysInTheFirstParagraph($I, $id, array(\Facebook\WebDriver\WebDriverKeys::END));
+		$this->openEditorMenu($I, $engine, $id, 'Table');
+		$this->pointAtEditorMenuItem($I, $engine, 'Table');
+		$I->waitForElementVisible(self::$twoByTwo[$engine], 10);
+		$I->moveMouseOver(self::$twoByTwo[$engine]);
+		$I->click(self::$twoByTwo[$engine]);
 	}
 
 	private function chooseAStyle(\WebDriverTester $I, $engine, $id, \Codeception\Example $case)
