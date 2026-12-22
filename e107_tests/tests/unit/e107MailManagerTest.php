@@ -26,6 +26,7 @@ class e107MailManagerTest extends \Test\Unit
 	{
 		foreach($this->saved as $id)
 		{
+			e107::getDb()->createQueryBuilder()->delete('mail_recipients')->where('mail_detail_id', $id)->execute();
 			e107::getDb()->createQueryBuilder()->delete('mail_content')->where('mail_source_id', $id)->execute();
 		}
 	}
@@ -42,6 +43,41 @@ class e107MailManagerTest extends \Test\Unit
 	public function testAnEmailTheMailerSentIsReportedAsSent()
 	{
 		self::assertTrue($this->sendThrough(true));
+	}
+
+	/**
+	 * A mail that wasn't written on the Mail page, such as a notification, holds no mail_selectors.
+	 */
+	public function testAQueuedEmailWithoutSelectorsReachesEveryRecipientOnce()
+	{
+		$recipients = array();
+		for($i = 1; $i <= 6; $i++)
+		{
+			$recipients[] = $this->recipient('queue-' . $i . '@example.invalid');
+		}
+
+		(new e107MailManager())->sendEmails('notify', $this->email('notify'), $recipients);
+		$this->saved[] = $id = (int) $this->lastSavedEmail()['mail_source_id'];
+
+		$sent = array();
+		foreach(array(4, 4) as $limit)
+		{
+			$this->managerWhoseMailer(array(
+				'sendEmail' => function($address) use (&$sent)
+				{
+					$sent[] = $address;
+
+					return true;
+				},
+				'allSent'   => null,
+			))->doEmailTask($limit);
+		}
+
+		self::assertSame(array_column($recipients, 'mail_recipient_email'), $sent);
+
+		$email = $this->lastSavedEmail();
+		self::assertSame(array($id, 0, 6, MAIL_STATUS_SENT), array_map('intval', array(
+			$email['mail_source_id'], $email['mail_togo_count'], $email['mail_sent_count'], $email['mail_content_status'])));
 	}
 
 	/**
@@ -93,28 +129,64 @@ class e107MailManagerTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array the newest email in the queue
+	 */
+	private function lastSavedEmail()
+	{
+		return e107::getDb()->createQueryBuilder()->select('*')->from('mail_content')
+			->orderBy('mail_source_id', 'DESC')->setMaxResults(1)->fetchRow();
+	}
+
+	/**
 	 * @param bool|string $answer what the mailer's sendEmail() returns
 	 * @return bool what sendEmails() answers for one recipient
 	 */
 	private function sendThrough($answer)
 	{
+		return $this->managerWhoseMailer(array('sendEmail' => $answer))
+			->sendEmails('textonly', $this->email('textonly'), array($this->recipient('mail-manager-test@example.invalid')));
+	}
+
+	/**
+	 * @param array $methods e107Email's methods to replace, as Codeception's Stub takes them
+	 * @return e107MailManager
+	 */
+	private function managerWhoseMailer(array $methods)
+	{
 		$manager = new e107MailManager();
 
 		$mailer = new \e107\Reflection\ReflectionProperty('e107MailManager', 'mailer');
-		$mailer->setValue($manager, $this->make('e107Email', array('sendEmail' => $answer)));
+		$mailer->setValue($manager, $this->make('e107Email', $methods));
 
-		$email = array(
+		return $manager;
+	}
+
+	/**
+	 * @param string $style
+	 * @return array
+	 */
+	private function email($style)
+	{
+		return array(
+			'mail_create_app' => 'core',
+			'mail_title'      => 'Mail manager test',
 			'mail_subject'    => 'Mail manager test',
 			'mail_body'       => 'Mail manager test body',
-			'mail_send_style' => 'textonly',
+			'mail_send_style' => $style,
 		);
+	}
 
-		$recipient = array(
-			'mail_recipient_email' => 'mail-manager-test@example.invalid',
+	/**
+	 * @param string $address
+	 * @return array
+	 */
+	private function recipient($address)
+	{
+		return array(
+			'mail_recipient_id'    => 0,
+			'mail_recipient_email' => $address,
 			'mail_recipient_name'  => 'Mail manager test',
-			'mail_target_info'     => array(),
+			'mail_target_info'     => array('USERNAME' => 'Mail manager test'),
 		);
-
-		return $manager->sendEmails('textonly', $email, array($recipient));
 	}
 }

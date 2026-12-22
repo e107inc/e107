@@ -157,6 +157,20 @@ class mailBounceIdentifierTest extends \Test\Unit
 	}
 
 	/**
+	 * A queued mail that wasn't written on the Mail page, such as a notification, holds no mail_selectors.
+	 */
+	public function testABounceOfAQueuedEmailWithoutSelectorsIsAccepted()
+	{
+		e107::getDb()->createQueryBuilder()->update('mail_content')->set('mail_other', e107::serialize(array(), false))
+			->where('mail_source_id', self::SOURCE)->execute();
+
+		self::assertFalse((new e107MailManager())->markBounce($this->signed($this->userId . '/' . self::SOURCE . '/' . self::TARGET)), 'The bounce was reported as an error.');
+
+		self::assertSame((string) MAIL_STATUS_BOUNCED, (string) e107::getDb()->createQueryBuilder()->select('mail_status')
+			->from('mail_recipients')->where('mail_target_id', self::TARGET)->fetchOne());
+	}
+
+	/**
 	 * The signature is HKDF-SHA256 over token_secret, pinned by known answers.
 	 */
 	public function testTheSignatureIsKeyedFromTheSitesTokenSecret()
