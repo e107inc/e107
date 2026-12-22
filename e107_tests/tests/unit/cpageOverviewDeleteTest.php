@@ -46,6 +46,7 @@ class cpageOverviewDeleteTest extends \Test\Unit
 		e107::getDb()->createQueryBuilder()->delete('menus')->where('menu_name', self::TITLE)->execute();
 
 		\Test\CoreTable::drop('admin_history');
+		e107::getCache()->clear_sys('menus_');
 	}
 
 	public function testTheOverviewDeleteButtonPostsTheListDeleteTrigger()
@@ -76,6 +77,17 @@ class cpageOverviewDeleteTest extends \Test\Unit
 
 		self::assertFalse($this->pageExists(), "the page is still there:\n" . $out);
 		self::assertStringContainsString('@@admin_page_deleted@@', $out);
+	}
+
+	public function testTheOverviewDeleteForgetsThePagesCachedPlacement()
+	{
+		$this->placeInAMenu();
+		e107::getCache()->set_sys('menus_' . self::TITLE, 'placements', true);
+
+		$out = $this->deleteThroughTheOverview('');
+
+		self::assertFalse($this->pageExists(), "the page is still there:\n" . $out);
+		self::assertFalse(e107::getCache()->retrieve_sys('menus_' . self::TITLE, false, true));
 	}
 
 	public function testADeleteThatFailsLeavesThePageInItsMenu()
