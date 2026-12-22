@@ -9,6 +9,13 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	e107.callbacks = e107.callbacks || {};
 
 	/**
+	 * Inserts HTML as it was given, as jQuery 3.5 and later do: older versions expand <x/> to <x></x> first, inside comments too.
+	 */
+	$.htmlPrefilter = function (html) {
+		return html;
+	};
+
+	/**
 	 * Attach all registered behaviors to a page element.
 	 *
 	 * Behaviors are event-triggered actions that attach to page elements, enhancing
