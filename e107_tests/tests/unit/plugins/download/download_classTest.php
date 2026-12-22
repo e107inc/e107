@@ -208,6 +208,29 @@ class download_classTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * A theme's own download template need not define USER_WIDTH, as core's does, for the item page to open.
+	 */
+	public function testTheItemPageOpensUnderAThemeTemplateThatDefinesNoUserWidth()
+	{
+		list($id) = $this->haveMirroredDownload('A file on a themed page', array(), e_UC_PUBLIC);
+		$template = array('header' => '', 'footer' => '', 'view' => array(
+			'caption'   => '',
+			'pagetitle' => '',
+			'start'     => '',
+			'item'      => 'The theme shows {DOWNLOAD_VIEW_NAME}',
+			'end'       => '',
+			'nextprev'  => '',
+		));
+		$setup = "defined('BOOTSTRAP') || define('BOOTSTRAP', 5); "
+			."e107::setRegistry('plugin/download/templates/download/ext', ".var_export($template, true)."); ";
+
+		$page = $this->renderDownloadPage(array('action' => 'view', 'id' => (string) $id), array(), $setup)['page'];
+
+		self::assertStringContainsString('The theme shows', $page, 'the page was not drawn from the theme\'s template');
+		self::assertStringContainsString('A file on a themed page', $page, 'the page has to name its download');
+	}
+
+	/**
 	 * The mirror page reads its download as the item page does, so a download
 	 * the visitor could not open there is not listed with its mirrors here.
 	 *

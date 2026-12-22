@@ -487,21 +487,6 @@ class download
 
 		}
 
-		if(empty($this->template['newprev']))
-		{
-	    	$this->template['newprev'] = "
-			<div style='text-align:center'>
-				<table style='".USER_WIDTH."'>
-				<tr>
-				<td style='width:40%;'>{DOWNLOAD_VIEW_PREV}</td>
-				<td style='width:20%; text-align: center;'>{DOWNLOAD_BACK_TO_LIST}</td>
-				<td style='width:40%; text-align: right;'>{DOWNLOAD_VIEW_NEXT}</td>
-				</tr>
-				</table>
-				</div>
-				";
-	   }
-
 		if(empty($this->template['pagetitle']))
 		{
 	    	$this->template['pagetitle'] = "{DOWNLOAD_VIEW_NAME} / {DOWNLOAD_CATEGORY} / ".LAN_PLUGIN_DOWNLOAD_NAME;
