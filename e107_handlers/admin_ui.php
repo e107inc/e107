@@ -6264,7 +6264,7 @@ class e_admin_controller_ui extends e_admin_controller
 				else
 				{
 					$_dataType  = 'str';
-					e107::getMessage()->addInfo('Field <b>' . $filterField . '</b> has no data type. Using default <b>str</b>.');
+					e107::getMessage()->addDebug('Field <b>' . $filterField . '</b> has no data type. Using default <b>str</b>.');
 				}
 
 				$_fieldType = $fields[$filterField]['type'];
@@ -6513,14 +6513,14 @@ class e_admin_controller_ui extends e_admin_controller
 				// Select fields
 				if(!$isfilter)
 				{
-					$fields = vartrue($tparams['fields']);
-					if($fields === '*')
+					$joinFields = vartrue($tparams['fields']);
+					if($joinFields === '*')
 					{
 						$tableSJoinArr[] = "{$tparams['__tablePath']}*";
 					}
-					elseif($fields)
+					elseif($joinFields)
 					{
-						$tableSJoinArr[] = $fields;
+						$tableSJoinArr[] = $joinFields;
 						/*$fields = explode(',', $fields);
 						foreach ($fields as $field)
 						{

@@ -99,6 +99,38 @@
 
 		}
 
+		public function testAListWithAJoinedTableKeepsItsOrder()
+		{
+			$this->ui->setFields(array(
+				'item_id'    => array('title' => 'ID', '__tableField' => '`#shop_item`.item_id', 'type' => 'number', 'data' => 'int'),
+				'item_price' => array('title' => 'Price', '__tableField' => '`#shop_item`.item_price', 'type' => 'number', 'data' => 'int'),
+			));
+			$this->ui->setJoinData('u.user', array(
+				'leftField'   => 'item_user',
+				'rightField'  => 'user_id',
+				'fields'      => 'user_name',
+				'__tablePath' => 'u.',
+				'__tableFrom' => '`#user` AS u',
+			));
+
+			$query = $this->ui->_modifyListQrySearch('', '', '', '`#shop_item`.', '`#shop_item`', 'item_id', false, null, 'desc', false, 0, false, 10, 'item_price', false, 'List');
+
+			self::assertStringContainsString('ORDER BY `#shop_item`.item_price DESC', $query);
+		}
+
+		public function testAFilterOnAFieldWithoutADataTypeShowsNoNotice()
+		{
+			$this->ui->setFields(array(
+				'news_class' => array('title' => 'Visibility', '__tableField' => '`#news`.news_class', 'type' => 'userclass', 'filter' => true),
+			));
+			e107::getMessage()->reset();
+
+			$query = $this->ui->_modifyListQrySearch('', '', 'news_class__253', '`#news`.', '`#news`', 'news_id', false, null, null, false, 0, false, 10, null, false, 'List');
+
+			self::assertStringContainsString("`#news`.news_class = '253'", $query);
+			self::assertSame('', e107::getMessage()->get(E_MESSAGE_INFO));
+		}
+
 		public function test_ModifyListQrySearch()
 		{
 
