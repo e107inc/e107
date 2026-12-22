@@ -11,6 +11,8 @@
 
 	class e_user_modelTest extends \Codeception\Test\Unit
 	{
+		use \Test\CorePrefs;
+
 
 		/** @var e_user_model */
 		protected $usr;
@@ -68,21 +70,33 @@
 			self::assertSame('https://example.test/signup.php?activate.42.0123abcd', e_user_model::activationUrl('https://example.test/', 42, '0123abcd'));
 		}
 
+		/**
+		 * The stored Site URL differs from SITEURL here, as it does on the web when a request names another host.
+		 */
 		public function testTheSignupEmailBuildsTheActivationAddressItWasNotGiven()
 		{
-			$sysuser = new e_system_user();
+			$restorePrefs = $this->withCorePrefs(array('siteurl' => 'https://primary.example.test'));
 
-			$email = $sysuser->renderEmail('signup', array(
-				'user_id'        => 42,
-				'user_sess'      => '0123abcd',
-				'user_name'      => 'activationaddress',
-				'user_login'     => 'activationaddress',
-				'user_loginname' => 'activationaddress',
-				'user_email'     => 'activationaddress@example.test',
-				'user_password'  => 'xxxxxxx',
-			));
+			try
+			{
+				$sysuser = new e_system_user();
 
-			self::assertSame(SITEURL.'signup.php?activate.42.0123abcd', $email['shortcodes']['ACTIVATION_URL']);
+				$email = $sysuser->renderEmail('signup', array(
+					'user_id'        => 42,
+					'user_sess'      => '0123abcd',
+					'user_name'      => 'activationaddress',
+					'user_login'     => 'activationaddress',
+					'user_loginname' => 'activationaddress',
+					'user_email'     => 'activationaddress@example.test',
+					'user_password'  => 'xxxxxxx',
+				));
+			}
+			finally
+			{
+				$restorePrefs();
+			}
+
+			self::assertSame('https://primary.example.test/signup.php?activate.42.0123abcd', $email['shortcodes']['ACTIVATION_URL']);
 		}
 
 		public function testIsBot()

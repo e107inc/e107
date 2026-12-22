@@ -38,6 +38,7 @@ class SignupResendCest
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->restoreSitePrefs();
 		$I->amOnProbe('act=teardown');
 	}
 
@@ -281,6 +282,15 @@ class SignupResendCest
 			'the email to the new address must have been tried and not sent');
 		$I->assertSame(0, $this->mailsSent($I, self::NEW_EMAIL, 'Success'),
 			'a resend by name inside the window of one that was sent must not be sent, even after a failed move');
+	}
+
+	public function theLinkStartsWithTheSiteUrlWhicheverHostTheRequestNames(AcceptanceTester $I)
+	{
+		$siteUrl = $I->haveSiteUrlOnTheParentDomain();
+
+		$this->askForResend($I, self::WAITING);
+
+		$I->assertStringContainsString($siteUrl.'signup.php?activate.', $I->grabProbe('act=maillog'));
 	}
 
 	/**
