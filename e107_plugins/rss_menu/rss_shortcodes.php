@@ -78,12 +78,12 @@ class rss_menu_shortcodes extends e_shortcode
 		}
 
 		$text  = "<input id='import-".$i."' type='checkbox' name='importid[$i]' value='1' />";
-		$text .= "<input type='hidden' name='name[$i]' value='".$this->tp->toForm($this->var['name'])."' />";
-		$text .= "<input type='hidden' name='url[$i]' value='".$this->tp->toForm($this->var['url'])."' />";
-		$text .= "<input type='hidden' name='topic_id[$i]' value='".$this->tp->toForm($this->var['topic_id'])."' />";
-		$text .= "<input type='hidden' name='path[$i]' value='".$this->tp->toForm($this->var['path'])."' />";
-		$text .= "<input type='hidden' name='text[$i]' value='".$this->tp->toForm($this->var['text'])."' />";
-		$text .= "<input type='hidden' name='class[$i]' value='".$this->tp->toForm($this->var['class'])."' />";
+		$text .= "<input type='hidden' name='name[$i]' value='".str_replace("'", '&#039;', (string) $this->tp->toForm($this->var['name']))."' />";
+		$text .= "<input type='hidden' name='url[$i]' value='".str_replace("'", '&#039;', (string) $this->tp->toForm($this->var['url']))."' />";
+		$text .= "<input type='hidden' name='topic_id[$i]' value='".str_replace("'", '&#039;', (string) $this->tp->toForm($this->var['topic_id']))."' />";
+		$text .= "<input type='hidden' name='path[$i]' value='".str_replace("'", '&#039;', (string) $this->tp->toForm($this->var['path']))."' />";
+		$text .= "<input type='hidden' name='text[$i]' value='".str_replace("'", '&#039;', (string) $this->tp->toForm($this->var['text']))."' />";
+		$text .= "<input type='hidden' name='class[$i]' value='".str_replace("'", '&#039;', (string) $this->tp->toForm($this->var['class']))."' />";
 		$text .= "<input type='hidden' name='limit[$i]' value='".intval($this->var['limit'])."' />";
 		return $text;
 	}
