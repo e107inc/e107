@@ -812,7 +812,7 @@ class banlist_form_ui extends e_admin_form_ui
 		switch($mode)
 		{
 			case 'read': // List Page
-				return $curVal;
+				return e107::getParser()->attributeValue($curVal);
 				break;
 
 			case 'write': // Edit Page
@@ -877,7 +877,7 @@ class banlist_form_ui extends e_admin_form_ui
 		switch($mode)
 		{
 			case 'read': // List Page
-				$id = $this->getController()->getListModel()->get('banlist_ip');
+				$id = e107::getParser()->attributeValue($this->getController()->getListModel()->get('banlist_ip'));
 			//	$val =  ($curVal ? strftime($pref['ban_date_format'], $curVal).(($curVal < time()) ? ' ('.BANLAN_34.')' : '') : LAN_NEVER); // ."<br />".$this->banexpires();
 			//	$val .= " (".$curVal.")";
 				// $mod = preg_replace('/[^\w]/', '', vartrue($_GET['mode'], ''));

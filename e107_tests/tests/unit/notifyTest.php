@@ -31,6 +31,21 @@ class notifyTest extends \Codeception\Test\Unit
 		e107::getPlugin()->uninstall('_blank');
 	}
 
+	public function testALoginNoticePrintsTheMembersAddressAsText()
+	{
+		$sent = array();
+		$notify = $this->make('notify', array('sendForAuthor' => function ($author, $event, $subject, $message) use (&$sent)
+		{
+			$sent[] = $message;
+		}));
+
+		$notify->notify_login(array('user_id' => 7, 'user_email' => '"<i>o\'neill</i>"@example.com'));
+		$notify->notify_login(array('user_id' => 7, 'user_email' => 'o&#039;neill@example.com'));
+
+		$this->assertStringStartsWith('user_id: 7<br />user_email: &quot;&lt;i&gt;o&#039;neill&lt;/i&gt;&quot;@example.com<br />', $sent[0]);
+		$this->assertStringStartsWith('user_id: 7<br />user_email: o&#039;neill@example.com<br />', $sent[1]);
+	}
+
 	public function testASignupNoticePrintsWhatWasPostedAsText()
 	{
 		$sent = null;

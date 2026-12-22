@@ -80,6 +80,14 @@ class newsletter_legacy_menuTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testTheMenuPrintsTheReadersAddressAsText()
+	{
+		$this->seed(array(4), array(3));
+
+		self::assertStringContainsString('<b>&quot;&lt;i&gt;o&#039;neill&lt;/i&gt;&quot;@example.com</b>', $this->press('', array('USEREMAIL' => '"<i>o\'neill</i>"@example.com')));
+		self::assertStringContainsString('<b>jo@example.com</b>', $this->press('', array('USEREMAIL' => 'jo@example.com')));
+	}
+
 	public function testAButtonNameTheMenuNeverRendersChangesNoList()
 	{
 		$this->seed(array(4), array(1, 12));
@@ -122,15 +130,16 @@ class newsletter_legacy_menuTest extends \Codeception\Test\Unit
 	 * Renders the menu with $button posted, the page standing in for the theme's tablestyle().
 	 *
 	 * @param string $button the posted button's name; empty to post nothing
+	 * @param array $constants
 	 * @return string the menu's body
 	 */
-	private function press($button)
+	private function press($button, array $constants = array())
 	{
 		$php = "function tablestyle(\$caption, \$text) { echo \$text; } ";
 		$php .= self::newsletterInstalled();
 		$php .= "\$_POST = ".var_export($button === '' ? array() : array($button => 'pressed'), true)."; ";
 		$php .= "echo e107::getMenu()->renderMenu('newsletter', 'newsletter_legacy_menu', '', true); ";
 
-		return $this->outputOfBootedCli($php);
+		return $this->outputOfBootedCli($php, '', $constants);
 	}
 }

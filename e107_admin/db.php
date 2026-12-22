@@ -1026,7 +1026,7 @@ class system_tools
 				<tr>
 					<td><label for='email'>".LANINS_080."</label></td>
 					<td>
-						<input type='text' name='email' size='30' id='email' required='required' placeholder='admin@mysite.com' value='".USEREMAIL."' maxlength='100' />
+						<input type='text' name='email' size='30' id='email' required='required' placeholder='admin@mysite.com' value='".e107::getParser()->attributeValue(USEREMAIL)."' maxlength='100' />
 					<span class='field-help'>".LANINS_081."</span>
 					</td>
 				</tr>

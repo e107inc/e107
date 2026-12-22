@@ -253,7 +253,7 @@ class userlogin
 				break;			// Nothing to do ATM
 			case USER_EMAIL_BOUNCED:
 				$bounceLAN      = LAN_LOGIN_36;
-				$bounceMessage  =  $tp->lanVars($bounceLAN, $this->userData['user_email'],true );
+				$bounceMessage  =  $tp->lanVars($bounceLAN, $tp->attributeValue($this->userData['user_email']),true );
 				$bounceMessage  = str_replace(array('[',']'),array("<a href='".e_HTTP."usersettings.php'>","</a>"), $bounceMessage);
 
 				e107::getMessage()->addWarning($bounceMessage, 'default', true);

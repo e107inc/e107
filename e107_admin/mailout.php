@@ -583,11 +583,11 @@ class mailout_main_ui extends e_admin_ui
 		
 		if(e107::getEmail()->sendEmail($sendto, 'Bounce handler', $eml) === true)
 		{
-			$mes->addSuccess('Test Bounce sent to '.$sendto);
+			$mes->addSuccess('Test Bounce sent to '.e107::getParser()->attributeValue($sendto));
 		}
 		else
 		{
-			$mes->addError('Failed Bounce email sent to '.$sendto);	
+			$mes->addError('Failed Bounce email sent to '.e107::getParser()->attributeValue($sendto));	
 		}	
 		
 		
@@ -651,7 +651,7 @@ class mailout_main_ui extends e_admin_ui
 		}
 		else
 		{
-			$mes->addSuccess(LAN_MAILOUT_81. ' ('.$sendto.')');
+			$mes->addSuccess(LAN_MAILOUT_81. ' ('.e107::getParser()->attributeValue($sendto).')');
 			e107::getLog()->add('MAIL_01', $sendto, E_LOG_INFORMATIVE,'');
 		}
 
@@ -1233,7 +1233,7 @@ class mailout_main_ui extends e_admin_ui
 		<tr>
 			<td>".LAN_MAILOUT_110."<br /></td>
 			<td class='form-inline'><div class='input-append'>".$frm->admin_button('testemail', LAN_MAILOUT_112,'other')."&nbsp;
-			<input name='testaddress' class='form-control input-xlarge' type='text' size='40' maxlength='80' value=\"".(varset($_POST['testaddress']) ? $_POST['testaddress'] : USEREMAIL)."\" />
+			<input name='testaddress' class='form-control input-xlarge' type='text' size='40' maxlength='80' value=\"".e107::getParser()->attributeValue(varset($_POST['testaddress']) ? $_POST['testaddress'] : USEREMAIL)."\" />
 			 <span style='padding-left:5px'>".$this->mailAdmin->sendStyleSelect(varset($_POST['testtemplate'], 'textonly'), 'testtemplate')."</span>
 			</div></td>
 		</tr>
@@ -1694,7 +1694,7 @@ class mailout_admin_form_ui extends e_admin_form_ui
 		{
 			case 'read':
 				$data 	= $this->storedEmail($this->getController()->getListModel());
-				return $data[$field];
+				return e107::getParser()->attributeValue($data[$field]);
 			break;
 
 			case 'write':

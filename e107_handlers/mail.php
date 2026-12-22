@@ -1130,7 +1130,7 @@ class e107Email extends PHPMailer
 		if($this->isError())
 		{
 			$this->logLine('Error info: '.$this->ErrorInfo);
-			e107::getMessage()->addInfo($this->ErrorInfo);
+			e107::getMessage()->addInfo(e107::getParser()->attributeValue($this->ErrorInfo));
 		}
 
 		$result = false;
@@ -1195,7 +1195,7 @@ class e107Email extends PHPMailer
 			
 			if(!empty($eml['SMTPDebug']))
 			{
-				e107::getMessage()->addError($this->ErrorInfo);
+				e107::getMessage()->addError(e107::getParser()->attributeValue($this->ErrorInfo));
 				$tmp = $this;
 				$tmp->pref = array();
 				e107::getMessage()->addDebug(print_a($tmp,true));

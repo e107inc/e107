@@ -355,7 +355,7 @@ class user_mailout
 			$var_0 = $_to.'&nbsp;';
 			if ($selectVals['email_to'] == 'self')
 			{
-				$var_0 .= '&lt;'.USEREMAIL.'&gt;';
+				$var_0 .= '&lt;'.e107::getParser()->attributeValue(USEREMAIL).'&gt;';
 			}
 
 			$var[0]['html'] = $var_0;

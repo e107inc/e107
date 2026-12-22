@@ -2018,7 +2018,7 @@ class e107MailManager
 					$tempResult = false;
 					if ($this->debugMode)
 					{
-						echo "<h4>Failed to send to: " . $recip['mail_recipient_email'] . " [" . $recip['mail_recipient_name'] . "]</h4>";
+						echo "<h4>Failed to send to: " . e107::getParser()->attributeValue($recip['mail_recipient_email'] . " [" . $recip['mail_recipient_name'] . "]") . "</h4>";
 						print_a($mailToSend);
 					}
 				}
@@ -2026,7 +2026,7 @@ class e107MailManager
 				{    // Success here
 					if ($this->debugMode)
 					{
-						echo "<h4>Mail Sent successfully to: " . $recip['mail_recipient_email'] . " [" . $recip['mail_recipient_name'] . "]</h4>";
+						echo "<h4>Mail Sent successfully to: " . e107::getParser()->attributeValue($recip['mail_recipient_email'] . " [" . $recip['mail_recipient_name'] . "]") . "</h4>";
 						print_a($mailToSend);
 					}
 					if ($eCount == 0)

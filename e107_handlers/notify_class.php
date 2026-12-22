@@ -355,7 +355,7 @@ class notify
 						$exclude  = array(e_UC_MEMBER,e_UC_ADMIN, e_UC_MAINADMIN); // no unsubscribing from these classes.
 						$offerUnsubscribe = ($signature !== false) && !in_array($notifyTarget, $exclude);
 						$unsubUrl   = SITEURL."unsubscribe.php?id=".base64_encode($urlQuery);
-						$unsubMessage =  "This message was sent to ".$row['user_email'].". If you don't want to receive these emails in the future, please <a href='".$unsubUrl."'>unsubscribe</a>.";
+						$unsubMessage =  "This message was sent to ".e107::getParser()->attributeValue($row['user_email']).". If you don't want to receive these emails in the future, please <a href='".$unsubUrl."'>unsubscribe</a>.";
 
 
 						$recipients[] = array(
@@ -505,7 +505,7 @@ class notify
 		$message = "";
 		foreach ($data as $key => $value)
 		{
-			$message .= $key.': '.$value.'<br />';
+			$message .= $key.': '.e107::getParser()->attributeValue($value).'<br />';
 		}
 
 		$user = !empty($data['user_name']) ? " (".$data['user_name'].")" : "";

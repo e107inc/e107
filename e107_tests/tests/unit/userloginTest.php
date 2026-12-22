@@ -120,6 +120,20 @@
 			$this->assertSame($id, (int) $data['user_id']);
 		}
 
+		public function testAMemberWhoseMailBouncedIsShownTheirAddressAsText()
+		{
+			$xup = 'Facebook_100000000000077';
+			$id = $this->haveProviderUser('bouncedmember', $xup);
+			$sql = e107::getDb();
+			$sql->update('user', "user_email='".$sql->escape('"<i>o\'neill</i>"@example.com')."', user_ban=".USER_EMAIL_BOUNCED.' WHERE user_id='.$id);
+
+			e107::getMessage()->reset(false, false, true);
+			$lg = new userlogin();
+
+			$this->assertTrue($lg->loginProvider($xup));
+			$this->assertStringContainsString('&quot;&lt;i&gt;o&#039;neill&lt;/i&gt;&quot;@example.com', e107::getMessage()->mergeWithSession(true)->render('default', E_MESSAGE_WARNING, false));
+		}
+
 		/**
 		 * Accounts deleted before the user plugin cleared user_xup still carry it.
 		 */

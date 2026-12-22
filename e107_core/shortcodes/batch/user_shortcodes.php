@@ -267,7 +267,7 @@ class user_shortcodes extends e_shortcode
 		$tp = e107::getParser();
 		return /* Condition             */ ($this->var['user_hideemail'] && !ADMIN) ?
 		       /*  Hidden and Not Admin */ "<i>".LAN_USER_35."</i>" :
-		       /*  Not Hidden or Admin  */ $tp->toHTML($this->var['user_email'], true);
+		       /*  Not Hidden or Admin  */ $tp->toHTML($tp->attributeValue($this->var['user_email']));
 	}
 
 	

@@ -424,6 +424,16 @@
 		}
 
 
+		public function testTheResendPreviewNamesTheAddressAsText()
+		{
+			$name = 'resendnamesaddress';
+			$this->haveAccount($name, '"<i>o\'neill</i>"@example.com');
+			$this->havePrefs(array('user_reg_veri' => 1));
+
+			$this->assertNotFalse(strpos($this->runResend($name, '', ''), ' &quot;&lt;i&gt;o&#039;neill&lt;/i&gt;&quot;@example.com - '));
+		}
+
+
 		/**
 		 * @param int $ban the account's user_ban
 		 * @param string $stored the account's user_sess

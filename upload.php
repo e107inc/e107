@@ -219,7 +219,7 @@ class userUpload
 	                $insertQry = array(
 		                'upload_id'             => 0,
 		                'upload_poster'         => $poster,
-		                'upload_email'          => strtr($postemail, $noShortcodes),
+		                'upload_email'          => strtr($tp->attributeValue($postemail), $noShortcodes),
 		                'upload_website'        => strtr($tp->toDB(varset($_POST['file_website'])), $noShortcodes),
 		                'upload_datestamp'      => $file_time,
 		                'upload_name'           => strtr($tp->toDB($_POST['file_name']), $noShortcodes),

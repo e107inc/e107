@@ -234,7 +234,7 @@ class lancheck
 
 		$email_message = "<br />Site: <a href='".SITEURL."'>".SITENAME."</a>
 	<br />User: ".USERNAME."\n
-	<br />Email: ".USEREMAIL."\n
+	<br />Email: ".e107::getParser()->attributeValue(USEREMAIL)."\n
 	<br />Language: ".$_POST['language']."\n
 	<br />IP:".USERIP."
 	<br />...would like to contribute the following language pack for e107. (see attached)<br />:
@@ -396,7 +396,7 @@ class lancheck
 
 			$fileData = '<?xml version="1.0" encoding="utf-8"?>
 <e107Language name="'.$language.'" compatibility="'.$ver.'" date="'.date("Y-m-d").'" >
-<author name ="'.USERNAME.'" email="'.USEREMAIL.'" url="'.SITEURL.'" />
+<author name ="'.USERNAME.'" email="'.e107::getParser()->attributeValue(USEREMAIL).'" url="'.SITEURL.'" />
 </e107Language>';
 
 			if(file_put_contents($fileName,$fileData))

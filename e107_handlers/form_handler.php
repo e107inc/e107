@@ -6614,7 +6614,7 @@ var_dump($select_options);*/
 				{
 					break;
 				}
-				$ttl = $this->storedTextAsHtml($value);
+				$ttl = $value;
 				if (!empty($parms['truncate']))
 				{
 					$ttl = $tp->text_truncate($value, $parms['truncate'], '...');
@@ -6622,13 +6622,12 @@ var_dump($select_options);*/
 
 				$target = (!empty($parms['target'])) ? $parms['target'] : null;
 				$class = (!empty($parms['class'])) ? $parms['class'] : null;
+				$address = $tp->attributeValue($value);
 
 				$value = '<a' . $this->attributes([
 						'target' => $target,
 						'class'  => $class,
-						'href'   => "mailto:$value",
-						'title'  => $value,
-					]) . ">" . $ttl . '</a>';
+					]) . " href='mailto:" . $address . "' title='" . $address . "'>" . $tp->attributeValue($ttl) . '</a>';
 				break;
 
 			case 'method': // Custom Function			
