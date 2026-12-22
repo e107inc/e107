@@ -36,9 +36,12 @@ class featurebox_rss // plugin-folder + '_rss'
 		$rss = array();
 		$i=0;
 
-		$rows = $sql->createQueryBuilder()
-			->select('*')->from('featurebox')
-			->where('fb_class', '0')
+		$qb = $sql->createQueryBuilder();
+		$rows = $qb
+			->select('fb.*')->from('featurebox', 'fb')
+			->innerJoin('featurebox_category', 'fbc', $qb->expr()->compareColumns('fbc.fb_category_id', 'fb.fb_category'))
+			->where('fb.fb_class', '0')
+			->where(\e107\Userclass\Membership::current()->predicate('fbc.fb_category_class'))
 			->setFirstResult(0)->setMaxResults((int) $parms['limit'])
 			->fetchAll();
 
