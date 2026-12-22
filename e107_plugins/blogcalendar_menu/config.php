@@ -29,11 +29,9 @@ if(!empty($_POST['update_menu']))
 	$cfg = e107::getConfig();
 	$cfg->set('blogcal_mpr', intval($_POST['blogcal_mpr']));
 	$cfg->set('blogcal_padding', intval($_POST['blogcal_padding']));
-	$cfg->save(true,true,true);
+	$cfg->save(true,true);
 
 }
-
-$ns->tablerender($caption, $mes->render() . $text);
 
 $text = "
 	<form method='post' action='".e_SELF."?".e_QUERY."' name='menu_conf_form'>
@@ -79,6 +77,6 @@ $text = "
 	</form>
 ";
 
-$ns->tablerender(BLOGCAL_CONF4, $text);
+$ns->tablerender(BLOGCAL_CONF4, $mes->render() . $text);
 	
 require_once(e_ADMIN."footer.php");

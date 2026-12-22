@@ -27,7 +27,7 @@ $menu_config = e107::getConfig('menu');
 
 if (isset($_POST['update_menu'])) 
 {
-	$temp = $old = $menu_config->getPref();
+	$temp = $menu_config->getPref();
 
 
 	if(!is_array($temp['comment_caption']))
@@ -57,19 +57,7 @@ if (isset($_POST['update_menu']))
 	}
 
 	$menu_config->setPref($temp);
-
-	if($menu_config->save(false))
-	{
-		$mes->addSuccess(LAN_SAVED);
-	}
-	/*if ($admin_log->logArrayDiffs($old, $menu_config->getPref(), 'MISC_04'))
-	{
-
-	}
-	else
-	{
-		$mes->addInfo(LAN_NO_CHANGE);
-	}*/
+	$menu_config->save(false);
 }
 
 $frm = e107::getForm();
