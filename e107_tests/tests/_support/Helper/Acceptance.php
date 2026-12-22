@@ -774,7 +774,7 @@ PHP;
 	/**
 	 * @return string the path the suite's site is served from, such as "/e107", or '' at the docroot
 	 */
-	private function siteBasePath()
+	public function siteBasePath()
 	{
 		$base = parse_url((string) $this->getModule('PhpBrowser')->_getConfig('url'), PHP_URL_PATH);
 		$dir = is_string($base) ? trim($base, '/') : '';
