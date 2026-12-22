@@ -28,6 +28,26 @@
 
 		        e.content = t['_e107_bbcode2html'](e.content, url, e.selection === true);
 
+				if (typeof e.content === 'string')
+				{
+					e.content = e.content.replace(/<!--(?=mce:protected |\[CDATA\[)/g, '<!-- ');
+				}
+
+			});
+
+			ed.on('SetContent undo redo', function() {
+				t['_e107_breakMarks'](ed);
+			});
+
+			ed.on('PreInit', function() {
+				ed.serializer.addNodeFilter('noscript', function(nodes) {
+					tinymce.each(nodes, function(node) {
+						if (node.firstChild && node.firstChild.value)
+						{
+							node.firstChild.value = node.firstChild.value.replace(/<(?=\/noscript)/gi, '&lt;');
+						}
+					});
+				});
 			});
 
 			ed.on('change', function(e) {
@@ -202,6 +222,50 @@
 		},
 
 		// Private methods
+
+		/**
+		 * TinyMCE finds its own marks in the editor's HTML as text, when it keeps an undo step or inserts something, so content that spells one is respelled.
+		 */
+		_e107_breakMarks : function(ed) {
+			var marks = new RegExp('(' + ed.serializer.getTempAttrs().concat('data-mce-bogus').join('|') + ')=', 'gi');
+			var unescaped = ed.schema.getSpecialElements();
+			var walker = ed.getDoc().createTreeWalker(ed.getBody(), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT, null, false);
+			var node;
+
+			function respell(node, dropInvisible)
+			{
+				var value = node.nodeValue.replace(marks, '$1 =').replace(/(id="?)mce_marker/gi, '$1mce-marker');
+
+				if (dropInvisible)
+				{
+					value = value.replace(/\ufeff/g, ' ');
+				}
+
+				if (value !== node.nodeValue)
+				{
+					node.nodeValue = value;
+				}
+			}
+
+			while ((node = walker.nextNode()))
+			{
+				if (node.nodeType === 1)
+				{
+					tinymce.each(tinymce.toArray(node.attributes), function(attribute) {
+						respell(attribute, false);
+					});
+
+					if (/^mce_marker$/i.test(node.getAttribute('id')) && !node.getAttribute('data-mce-type'))
+					{
+						node.setAttribute('id', 'mce-marker');
+					}
+				}
+				else
+				{
+					respell(node, node.nodeType === 8 || !!unescaped[node.parentNode.nodeName.toLowerCase()]);
+				}
+			}
+		},
 
 		// HTML -> BBCode in PunBB dialect
 		_e107_html2bbcode : function(s, url) {
