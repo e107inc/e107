@@ -185,6 +185,47 @@ final class Rows
 	}
 
 	/**
+	 * @param array $columns the columns this media item is about; its media_url must be its own
+	 * @return array an e107_core_media row, every other column that of a public image in _common_image
+	 */
+	public static function media(array $columns)
+	{
+		return array_merge(array(
+			'media_type'        => 'image/png',
+			'media_name'        => '',
+			'media_caption'     => '',
+			'media_description' => '',
+			'media_category'    => '_common_image',
+			'media_datestamp'   => time(),
+			'media_author'      => 1,
+			'media_url'         => '',
+			'media_size'        => 0,
+			'media_dimensions'  => '',
+			'media_userclass'   => '0',
+			'media_usedby'      => '',
+			'media_tags'        => '',
+		), $columns);
+	}
+
+	/**
+	 * @param array $columns the columns this media category is about
+	 * @return array an e107_core_media_cat row, every other column empty, at its default or open to every visitor
+	 */
+	public static function mediaCategory(array $columns)
+	{
+		return array_merge(array(
+			'media_cat_owner'    => '',
+			'media_cat_category' => '',
+			'media_cat_title'    => '',
+			'media_cat_sef'      => '',
+			'media_cat_diz'      => '',
+			'media_cat_class'    => 0,
+			'media_cat_image'    => '',
+			'media_cat_order'    => 0,
+		), $columns);
+	}
+
+	/**
 	 * @param array $columns the columns this page is about
 	 * @return array an e107_page row, every other column empty or at its default
 	 */
