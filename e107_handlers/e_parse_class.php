@@ -8450,7 +8450,7 @@ class e_parse
 			$value = str_replace(array('__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__'), array('{{{', '}}}'), $value); // temporarily change {e_XXX} to {{{e_XXX}}}
 
 
-			$newNode = $doc->createElement($node->nodeName);
+			$newNode = $doc->createElement(strpos($node->nodeName, 'pre') === 0 ? 'pre' : 'code');
 			if (function_exists('mb_decode_numericentity'))
 			{
 				$value = preg_replace_callback('/&#[0-9]{3,7};/', function ($reference)
