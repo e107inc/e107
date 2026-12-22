@@ -141,7 +141,7 @@ class fileinspector_admin extends e_admin_dispatcher
           if(!empty($file))
           {
             $contents = file_get_contents(e_BASE.$file);
-            echo "<pre style='color:silver;background: #000'>".$contents."</pre>";
+            echo "<pre style='color:silver;background: #000'>".htmlspecialchars($contents, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</pre>";
 
           }
 
