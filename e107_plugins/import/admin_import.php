@@ -817,7 +817,7 @@ class import_main_ui extends e_admin_ui
 					$errorCounter++;
 					$line_error = $exporter->getErrorText($result);
 				//	if ($msg) $msg .= "<br />";
-					$msg = str_replace(array('[x]','[y]'),array(htmlspecialchars($line_error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false),$k),LAN_CONVERT_46).$loopCounter;
+					$msg = str_replace(array('[x]','[y]'),array(htmlspecialchars($line_error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false),$k),LAN_CONVERT_46).' '.$loopCounter;
 					$mes->addError($msg);   // couldn't set query
 				}
 			}

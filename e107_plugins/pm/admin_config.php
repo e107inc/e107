@@ -244,12 +244,12 @@ class private_msg_ui extends e_admin_ui
 					if($sql->createQueryBuilder()->delete('generic')->where('gen_type', 'pm_limit')->where('gen_id', (int) $id)->execute())
 					{
 						e107::getLog()->add('PM_ADM_07', 'ID: '.$id);
-						$mes->addSuccess($id.ADLAN_PM_9);
+						$mes->addSuccess($id.' '.ADLAN_PM_9);
 					}
 					else
 					{
 						e107::getLog()->add('PM_ADM_10', '');
-						$mes->addError($id.ADLAN_PM_10);
+						$mes->addError($id.' '.ADLAN_PM_10);
 					}
 				}
 				else
@@ -272,7 +272,7 @@ class private_msg_ui extends e_admin_ui
 					if ($updQry->where('gen_type', 'pm_limit')->where('gen_id', (int) $id)->execute())
 					{
 						e107::getLog()->addArray($limArray)->save('PM_ADM_06');
-						$mes->addSuccess($id.ADLAN_PM_11);
+						$mes->addSuccess($id.' '.ADLAN_PM_11);
 					}
 					else
 					{

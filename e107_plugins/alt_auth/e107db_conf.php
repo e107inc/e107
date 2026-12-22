@@ -102,7 +102,7 @@ class alt_auth_e107db extends alt_auth_admin
 
 		echo e107::getMessage()->render();
 		
-		$ns->tablerender(LAN_ALT_40.LAN_ALT_41,$this->alt_auth_test_form('e107db',$frm));
+		$ns->tablerender(LAN_ALT_40.' '.LAN_ALT_41,$this->alt_auth_test_form('e107db',$frm));
 	}
 }
 
