@@ -972,7 +972,7 @@ class download
 	
 		if (isset($_POST['report_download'])) 
 		{
-			$report_add = $tp->toDB($_POST['report_add']);
+			$report_add = $tp->toDB(Request::getStringParam($_POST, 'report_add'));
 			$user 		= USER ? USERNAME : LAN_GUEST;
 			$ip 		= e107::getIPHandler()->getIP(false); 
 		
