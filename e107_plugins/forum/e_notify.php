@@ -17,6 +17,9 @@ e107::lan('forum','notify',true);
 // v2.x Standard 
 class forum_notify extends notify
 {		
+	/** @var int[] the forums the notification is about */
+	private $forumIds = array();
+
 	function config()
 	{
 			
@@ -93,6 +96,30 @@ class forum_notify extends notify
 	}
 
 
+	/**
+	 * Leave out the members who may not view a forum the notification names.
+	 *
+	 * @param string $id
+	 * @param array  $users
+	 * @return array
+	 */
+	protected function filterRecipients($id, array $users)
+	{
+		if($this->forumIds === array())
+		{
+			return $users;
+		}
+
+		require_once(e_PLUGIN.'forum/forum_class.php');
+		$readers = array_flip(e107forum::readersAmong(array_column($users, 'user_id'), $this->forumIds));
+
+		return array_filter($users, function ($user) use ($readers)
+		{
+			return isset($readers[(int) $user['user_id']]);
+		});
+	}
+
+
 	private function getData($type, $id)
 	{
 		if (intval($id) < 1) return false;
@@ -101,7 +128,7 @@ class forum_notify extends notify
 		{
 			case 'post':
 				$qb = e107::getDb()->createQueryBuilder();
-				$row = $qb->select('f.forum_name', 'f.forum_sef', 't.thread_id', 't.thread_name', 'p.post_entry')
+				$row = $qb->select('t.thread_forum_id', 'f.forum_name', 'f.forum_sef', 't.thread_id', 't.thread_name', 'p.post_entry')
 					->from('forum_post', 'p')
 					->leftJoin('forum_thread', 't', $qb->expr()->compareColumns('t.thread_id', 'p.post_thread'))
 					->leftJoin('forum', 'f', $qb->expr()->compareColumns('f.forum_id', 't.thread_forum_id'))
@@ -111,7 +138,7 @@ class forum_notify extends notify
 
 			case 'thread':
 				$qb = e107::getDb()->createQueryBuilder();
-				$row = $qb->select('f.forum_name', 'f.forum_sef', 't.thread_id', 't.thread_name')
+				$row = $qb->select('t.thread_forum_id', 'f.forum_name', 'f.forum_sef', 't.thread_id', 't.thread_name')
 					->from('forum_thread', 't')
 					->leftJoin('forum', 'f', $qb->expr()->compareColumns('f.forum_id', 't.thread_forum_id'))
 					->where('t.thread_id', (int) $id)
@@ -122,7 +149,14 @@ class forum_notify extends notify
 				return false;
 		}
 
-		return $row ? $row : false;
+		if(!$row)
+		{
+			return false;
+		}
+
+		$this->forumIds = array((int) $row['thread_forum_id']);
+
+		return $row;
 
 	}
 	
@@ -192,6 +226,8 @@ class forum_notify extends notify
 				return false;
 			}
 
+			$this->forumIds = array((int) $data['old_thread']['forum_id'], (int) $data['new_thread']['forum_id']);
+
 			$url = e107::url('forum', 'forum', array('forum_sef' => $data['new_thread']['forum_sef'], 'forum_id' => $data['new_thread']['forum_id']), array('mode' => 'full'));
 			$message = e107::getParser()->lanVars(nl2br(LAN_FORUM_NT_TOPIC_MOVED_MSG), array(
 				'user' => USERNAME,
@@ -218,6 +254,8 @@ class forum_notify extends notify
 			{
 				return false;
 			}
+
+			$this->forumIds = array((int) $data['forum_id']);
 
 			$url = e107::url('forum', 'forum', array('forum_id' => $data['forum_id'], 'forum_sef' => $data['forum_sef']), array('mode' => 'full'));
 			$message = e107::getParser()->lanVars(nl2br(LAN_FORUM_NT_TOPIC_DELETED_MSG), array(
@@ -358,6 +396,10 @@ class forum_notify extends notify
 		else
 		{
 			$message = $data['notify_message'];
+			$this->forumIds = array((int) e107::getDb()->createQueryBuilder()
+				->select('thread_forum_id')->from('forum_thread')
+				->where('thread_id', (int) varset($data['thread_id']))
+				->fetchOne());
 		}
 
 		$this->sendForAuthor(0, 'user_forum_post_report', LAN_FORUM_NT_11, $message);

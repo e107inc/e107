@@ -749,7 +749,7 @@ class e107forum
 		{
 			$qb = e107::getDb('sql_r')->createQueryBuilder();
 			$rows = $qb->select('u.user_id', 'u.user_name')->from('user', 'u')
-				->where($this->trackClassHeld($qb, $uclass))
+				->where(self::trackClassHeld($qb, $uclass))
 				->orderBy('u.user_id', 'ASC')
 				->fetchAll();
 
@@ -2502,7 +2502,19 @@ class e107forum
 			->where('thread_id', (int) $threadId)
 			->fetchRow();
 
-		$forumId = empty($thread) ? 0 : (int) $thread['thread_forum_id'];
+		return self::forumClasses(empty($thread) ? 0 : $thread['thread_forum_id']);
+	}
+
+
+	/**
+	 * The user classes a forum is read through: its own, and those of every forum and category above it.
+	 *
+	 * @param int $forumId
+	 * @return int[]|false the classes, or false when nobody may read the forum
+	 */
+	private static function forumClasses($forumId)
+	{
+		$forumId = (int) $forumId;
 		$classes = array();
 		$rows = array();
 		$expanded = array();
@@ -2552,6 +2564,61 @@ class e107forum
 
 
 	/**
+	 * Which of these users a message about these forums may go to: those who may view every one of the forums, and those who may manage the forum, since its admin area lists every post.
+	 *
+	 * @param int[] $userIds
+	 * @param int[] $forumIds
+	 * @return int[]
+	 */
+	public static function readersAmong(array $userIds, array $forumIds)
+	{
+		if($userIds === array() || $forumIds === array())
+		{
+			return $userIds;
+		}
+
+		$qb = e107::getDb()->createQueryBuilder();
+		$qb->select('u.user_id')->from('user', 'u')->whereIn('u.user_id', array_map('intval', $userIds));
+
+		foreach($forumIds as $forumId)
+		{
+			foreach(self::forumClasses($forumId) ?: array(e_UC_NOBODY) as $classId)
+			{
+				$qb->where(self::trackClassHeld($qb, $classId));
+			}
+		}
+
+		$readers = array_map('intval', array_column($qb->fetchAll(), 'user_id'));
+
+		return array_values(array_unique(array_merge($readers, self::managersAmong($userIds))));
+	}
+
+
+	/**
+	 * Which of these users are administrators who may manage the forum.
+	 *
+	 * @param int[] $userIds
+	 * @return int[]
+	 */
+	private static function managersAmong(array $userIds)
+	{
+		$sql = e107::getDb();
+		$rows = $sql->createQueryBuilder()
+			->select('user_id', 'user_perms')->from('user')
+			->whereIn('user_id', array_map('intval', $userIds))
+			->where('user_admin', 1)
+			->fetchAll();
+
+		$managers = array_filter($rows, function ($row) use ($sql)
+		{
+			return e_userperms::simulateHasPluginAdminPerms($sql, 'forum', (string) $row['user_perms']);
+		});
+
+		return array_map('intval', array_column($managers, 'user_id'));
+	}
+
+
+	/**
 	 * The subscribers to a thread who may still read the forum it sits in.
 	 *
 	 * The join to user is INNER: a subscription naming an account that no longer
@@ -2580,7 +2647,7 @@ class e107forum
 
 		foreach($classes as $classId)
 		{
-			$qb->where($this->trackClassHeld($qb, $classId));
+			$qb->where(self::trackClassHeld($qb, $classId));
 		}
 
 		return $qb->fetchAll();
@@ -2612,7 +2679,7 @@ class e107forum
 	 * @param int $classId
 	 * @return SqlFragment
 	 */
-	private function trackClassHeld($qb, $classId)
+	private static function trackClassHeld($qb, $classId)
 	{
 		$expr = $qb->expr();
 		$classId = (int) $classId;
@@ -2629,11 +2696,11 @@ class e107forum
 
 		if($classId < 0)
 		{
-			return $expr->not($this->trackClassHeld($qb, -$classId));
+			return $expr->not(self::trackClassHeld($qb, -$classId));
 		}
 
 		$terms = array($expr->regexp('u.user_class',
-			'(^|,)('.implode('|', $this->trackClassHolders($classId)).')(,|$)'));
+			'(^|,)('.implode('|', self::trackClassHolders($classId)).')(,|$)'));
 
 		switch($classId)
 		{
@@ -2679,7 +2746,7 @@ class e107forum
 	 * @param int $classId
 	 * @return int[]
 	 */
-	private function trackClassHolders($classId)
+	private static function trackClassHolders($classId)
 	{
 		$userClass = e107::getUserClass();
 		$classId = (int) $classId;
