@@ -830,12 +830,222 @@
 		/** Store these choices, as the field definition holds them, on the radio field and return its definition row. */
 		private function haveRadioChoices($values)
 		{
+			return $this->haveFieldValues('radio', $values);
+		}
+
+		/** Store these values, as the field definition holds them, on the field and return its definition row. */
+		private function haveFieldValues($name, $values)
+		{
 			$sql = e107::getDb();
 			$sql->createQueryBuilder()->update('user_extended_struct')
-				->set('user_extended_struct_values', $values)->where('user_extended_struct_name', 'radio')->execute();
+				->set('user_extended_struct_values', $values)->where('user_extended_struct_name', $name)->execute();
 			$this->ue->init();
 
-			return $sql->createQueryBuilder()->select('*')->from('user_extended_struct')->where('user_extended_struct_name', 'radio')->fetchRow();
+			return $sql->createQueryBuilder()->select('*')->from('user_extended_struct')->where('user_extended_struct_name', $name)->fetchRow();
+		}
+
+		/** Fields of every type whose stored text is printed, and one of a type nobody defined. */
+		public function fieldsPrintingText()
+		{
+			$ret = array();
+
+			foreach(array('user_text', 'user_textarea', 'user_dropdown', 'user_language', 'user_date', 'user_predefined', 'user_addon', 99) as $field)
+			{
+				$ret['type of '.$field] = array($field);
+			}
+
+			return $ret;
+		}
+
+		/**
+		 * @dataProvider fieldsPrintingText
+		 * @param string|int $field
+		 */
+		public function testRenderValueTakesScriptOutOfAStoredValue($field)
+		{
+			$html = $this->ue->renderValue('<b>Bold</b><img src="x.png" onerror="alert(1)">', $field);
+
+			$this->assertStringContainsString('<b>Bold</b>', $html);
+			$this->assertStringNotContainsString('onerror', $html);
+			$this->assertSame('Tom &amp; Jerry &lt;3', $this->ue->renderValue('Tom &amp; Jerry &lt;3', $field));
+		}
+
+		/**
+		 * Storing turns the quotes of a kept tag into entities, so what was inside one attribute prints as several.
+		 *
+		 * @dataProvider fieldsPrintingText
+		 * @param string|int $field
+		 */
+		public function testRenderValueTakesScriptOutOfAValueCleanedForStorage($field)
+		{
+			$html = $this->ue->renderValue('<img src=&quot;x&quot; alt=&quot;a onerror=alert(1) b&quot;>', $field);
+
+			$this->assertStringContainsString('<img', $html);
+			$this->assertStringNotContainsString('onerror', $html);
+		}
+
+		public function testRenderValueTakesScriptOutOfRichText()
+		{
+			$html = $this->ue->renderValue('<b>Bold</b><script>alert(1)</script><img src=&quot;x&quot; onerror=&quot;alert(1)&quot;>', 'user_richtextarea');
+
+			$this->assertStringContainsString('<b>Bold</b>', $html);
+			$this->assertStringNotContainsString('<script', $html);
+			$this->assertStringNotContainsString('onerror', $html);
+		}
+
+		public function testRenderValueShowsRichTextAsItWasSaved()
+		{
+			$tp = e107::getParser();
+
+			foreach(array(
+				'<p>Tom &amp; "Jerry", <a href="https://example.com/?a=1&amp;b=2" title="It\'s">here</a> 1 < 2</p>',
+				'<ul><li style="color:red">one</li><li><img src="https://example.com/x.png" alt="x"></li></ul><table class="table"><tr><td>é</td></tr></table>',
+				"[b]bold[/b]\n[code]<b>x</b>[/code] {SITENAME} \\ \$",
+			) as $typed)
+			{
+				$stored = $tp->toDBWithoutScript($typed);
+
+				$this->assertSame($tp->toHTML($stored, true), $this->ue->renderValue($stored, 'user_richtextarea'));
+			}
+		}
+
+		/** Links whose title holds quotes, each written another way, before what would be a handler outside the title. */
+		public function quotesInsideAnAttribute()
+		{
+			$ret = array();
+			$titles = array(
+				'a double quote between single ones' => "'x\"/autofocus/onfocus=void(0)//'",
+				'a single quote between double ones' => "\"x'/autofocus/onfocus=void(0)//\"",
+				'both kinds'                         => "\"it's &quot;/autofocus/onfocus=void(0)//\"",
+				'both kinds, as a number'            => "\"it's &#34;/autofocus/onfocus=void(0)//\"",
+				'an encoded entity'                  => "\"it's &amp;quot;/autofocus/onfocus=void(0)//\"",
+				'an encoded single quote'            => "'a\"b&amp;#039;/autofocus/onfocus=void(0)//'",
+			);
+
+			foreach($titles as $label => $title)
+			{
+				foreach(array('text', 'textarea', 'dropdown', 'predefined', 'richtextarea') as $field)
+				{
+					$ret[$label.', '.$field] = array($field, "<a href='/x' title=".$title.">link</a>");
+				}
+			}
+
+			return $ret;
+		}
+
+		/**
+		 * The profile shortcode passes the rendered value through toHTML(), which turns entities into quotes.
+		 *
+		 * @dataProvider quotesInsideAnAttribute
+		 * @param string $field
+		 * @param string $typed
+		 */
+		public function testAQuoteInsideAnAttributeStaysThereOnTheProfile($field, $typed)
+		{
+			foreach(array(e107::getParser()->toDBWithoutScript($typed), $typed) as $stored)
+			{
+				$html = $this->profileValue($field, $stored);
+
+				$this->assertSame(strpos($html, 'onfocus') !== false, strpos($this->linkTitle($html), 'onfocus') !== false, $html);
+			}
+		}
+
+		public function testTheProfileShowsOrdinaryMarkupAsItWasSaved()
+		{
+			$tp = e107::getParser();
+
+			foreach(array(
+				'<a href="https://example.com/?a=1&amp;b=2" title="It\'s">here</a>',
+				'<p>[b]bold[/b] it\'s "so"</p>',
+				'<b>x</b> \\ $5 <code>$a &amp;&amp; {SITENAME}</code>',
+			) as $typed)
+			{
+				$stored = $tp->toDBWithoutScript($typed);
+
+				$this->assertSame($tp->toHTML($stored, true, 'no_make_clickable'), $this->profileValue('text', $stored));
+			}
+		}
+
+		/** What {USER_EXTENDED} prints for the main administrator's field when it holds $stored. */
+		private function profileValue($field, $stored)
+		{
+			$this->ue->set(1, $field, 'x');
+			e107::getDb()->createQueryBuilder()->update('user_extended')->set('user_'.$field, $stored)->where('user_extended_id', 1)->execute();
+			e107::setRegistry('core/e107/user/1', null);
+			e107::getUser()->load(1, true);
+
+			return e107::getParser()->parseTemplate('{USER_EXTENDED='.$field.'.value.1}', true);
+		}
+
+		/** The title of the first link in $html. */
+		private function linkTitle($html)
+		{
+			$doc = new DOMDocument();
+			$was = libxml_use_internal_errors(true);
+			$doc->loadHTML('<body>'.$html.'</body>');
+			libxml_clear_errors();
+			libxml_use_internal_errors($was);
+
+			return $doc->getElementsByTagName('a')->item(0)->getAttribute('title');
+		}
+
+		public function testRenderValueWarnsNobodyAboutTheScriptItTakesOut()
+		{
+			$mes = e107::getMessage();
+			$mes->reset(false, false, true);
+
+			$this->ue->renderValue('<b>Bold</b><script>alert(1)</script>', 'user_text');
+			$warned = $mes->hasMessage(E_MESSAGE_WARNING);
+			$mes->reset(false, false, true);
+
+			$this->assertFalse($warned);
+		}
+
+		public function testADbTableFieldPrintsWhatItLooksUpWithoutScript()
+		{
+			$struct = $this->haveFieldValues('dbfield', 'user,user_id,user_signature');
+			$was = $this->storeSignature('Tom &amp; <b>Jerry</b></option></select><img src="x.png" onerror="alert(1)">');
+
+			try
+			{
+				$value = $this->ue->renderValue('1', 'user_dbfield');
+				$form = $this->ue->renderElement($struct, '1');
+			}
+			finally
+			{
+				$this->storeSignature($was);
+			}
+
+			$this->assertStringContainsString('Tom &amp; <b>Jerry</b>', $value);
+			$this->assertStringNotContainsString('onerror', $value);
+			$this->assertStringContainsString("<option value='1'  selected='selected' >Tom &amp; Jerry</option>", $form);
+			$this->assertStringNotContainsString('<img', $form);
+		}
+
+		public function testADbTableFieldOffersATextWithALoneAngleBracketWhole()
+		{
+			$struct = $this->haveFieldValues('dbfield', 'user,user_id,user_signature');
+			$was = $this->storeSignature('Size <10 cm');
+
+			try
+			{
+				$form = $this->ue->renderElement($struct, '');
+			}
+			finally
+			{
+				$this->storeSignature($was);
+			}
+
+			$this->assertStringContainsString('>Size &lt;10 cm</option>', $form);
+		}
+
+		/** Store this signature, as it is, for the main administrator and return the one it replaces. */
+		private function storeSignature($signature)
+		{
+			$was = e107::getDb()->retrieve('user', 'user_signature', 'user_id = 1');
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_signature', $signature)->where('user_id', 1)->execute();
+
+			return $was;
 		}
 
 		public function testGetFieldNames()
@@ -976,6 +1186,8 @@
 			    'user_language'     => 'todb',
 			    'user_list'         => 'todb',
 			    'user_checkbox'     => 'array',
+			    'user_predefined'   => 'todb',
+			    'user_country'      => 'todb',
 			    'user_richtextarea' => 'todb',
 			);
 

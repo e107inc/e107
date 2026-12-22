@@ -1,0 +1,69 @@
+<?php
+
+/**
+ * What an administrator without script access types for an extended field reaches no page as script, whatever the field's type.
+ */
+class AdminUsersExtendedFieldScriptCest
+{
+	const COLUMN = 'user_r7xraw';
+
+	const HOLDER = 'r7xrawholder';
+
+	const MEMBER = 'r7xrawmember';
+
+	const ROUTE_EDIT = '/e107_admin/users.php?mode=main&action=edit&id=';
+
+	public function _after(AcceptanceTester $I)
+	{
+		$dbh = $I->getDbModule()->_getDbh();
+
+		if($dbh->query("SHOW COLUMNS FROM e107_user_extended LIKE '".self::COLUMN."'")->fetch())
+		{
+			$dbh->exec('ALTER TABLE e107_user_extended DROP COLUMN '.self::COLUMN);
+		}
+	}
+
+	/**
+	 * @example { "type": 1, "typed": "<b>Bold</b><img src=\"x\" alt=\"a onerror=void(0) id=r7xraw b\">" }
+	 * @example { "type": 5, "typed": "<b>Bold</b><img src=\"x\" alt=\"a onerror=void(0) id=r7xraw b\">" }
+	 * @example { "type": 11, "typed": "<b>Bold</b><img id=r7xraw src=x onerror=alert(1)>" }
+	 * @example { "type": 12, "typed": "<b>Bold</b><img id=r7xraw src=x onerror=alert(1)>" }
+	 */
+	public function whatTheUserEditorStoresIsPrintedWithoutScript(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$member = $this->haveMemberWithField($I, $example['type']);
+		$I->loginAsDelegatedAdmin(self::HOLDER, '4.');
+
+		$I->amOnPage(self::ROUTE_EDIT.$member);
+		$I->submitForm(array('xpath' => "//form[.//input[@name='user_loginname']]"), array('ue' => array(self::COLUMN => $example['typed'])), 'etrigger_submit');
+
+		$I->resetAllCookies();
+		$I->loginAsAdmin();
+		$I->amOnPage(self::ROUTE_EDIT.$member.'&readonly=1&iframe=1');
+		$I->seeInSource('<b>Bold</b>');
+		$I->dontSeeElement('#r7xraw[onerror]');
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param int $type the field's EUF_* type
+	 * @return int user_id of a member with a field of $type
+	 */
+	private function haveMemberWithField(AcceptanceTester $I, $type)
+	{
+		$I->getDbModule()->_getDbh()->exec('ALTER TABLE e107_user_extended ADD '.self::COLUMN.' TEXT');
+
+		$I->haveInDatabase('e107_user_extended_struct', \Test\Rows::userExtendedStruct(array(
+			'user_extended_struct_name'       => substr(self::COLUMN, 5),
+			'user_extended_struct_text'       => 'Field r7xraw',
+			'user_extended_struct_type'       => $type,
+			'user_extended_struct_write'      => 253,
+			'user_extended_struct_applicable' => 253,
+		)));
+
+		$member = $I->haveMember(self::MEMBER, self::MEMBER);
+		$I->haveInDatabase('e107_user_extended', array('user_extended_id' => $member));
+
+		return $member;
+	}
+}
