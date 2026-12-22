@@ -8853,6 +8853,85 @@ class e_parse
 		return $alone->C14N();
 	}
 
+	const MOST_ATTRIBUTES_READ = 1000;
+
+	/** libxml2's option to read the text in the encoding it is given in, whatever a meta tag in it says. */
+	const HTML_PARSE_IGNORE_ENC = 2097152;
+
+	/**
+	 * How libxml2 finds a tag's name and one attribute after it: up to 2.13, then from 2.14 on.
+	 *
+	 * @var string[][]
+	 */
+	private static $tagReadings = array(
+		array(
+			'~(<[A-Za-z_:.][A-Za-z0-9_:.\-]{0,99}+)~',
+			'~\G[ \t\r\n]*+(?:[A-Za-z_:.][A-Za-z0-9_:.\-]{0,99}+(?:[ \t\r\n]*+=[ \t\r\n]*+(?:"[^"]*+"?+|\'[^\']*+\'?+|[^ \t\r\n<>]*+))?+|<?+[^ \t\r\n<>]++|<)~',
+		),
+		array(
+			'~(<[A-Za-z][^ \t\r\n\f/>]*+)[^>]*+~',
+			'~\G[ \t\r\n\f/]*+[^ \t\r\n\f/>][^ \t\r\n\f/>=]*+(?:[ \t\r\n\f]*+=[ \t\r\n\f]*+(?:"[^"]*+"?+|\'[^\']*+\'?+|[^ \t\r\n\f>]*+))?+~',
+		),
+	);
+
+	/**
+	 * @param int    $most
+	 * @param string $html
+	 * @param string $lessThan what to write for the "<" of a tag
+	 * @return string $html with each tag that has more than $most attributes turned into text
+	 */
+	private static function escapeTagsWithMoreAttributesThan($most, $html, $lessThan)
+	{
+		foreach (self::$tagReadings as list($tagStart, $attribute))
+		{
+			$following = array();
+			$furthest = 0;
+			$escaped = '';
+			$done = 0;
+			$from = 0;
+
+			while (preg_match($tagStart, $html, $tag, PREG_OFFSET_CAPTURE, $from) === 1)
+			{
+				list($name, $start) = $tag[1];
+				$from = $tag[0][1] + strlen($tag[0][0]);
+
+				if ($start >= $furthest)
+				{
+					$following = array();
+				}
+
+				$read = array();
+				$at = $start + strlen($name);
+
+				while (!isset($following[$at]) && count($read) <= $most && preg_match($attribute, $html, $match, 0, $at) === 1)
+				{
+					$read[] = $at;
+					$at += strlen($match[0]);
+				}
+
+				$furthest = max($furthest, $at);
+				$count = isset($following[$at]) ? $following[$at] : 0;
+				$tooMany = count($read) + $count > $most;
+
+				while ($read)
+				{
+					$following[array_pop($read)] = $tooMany ? $most + 1 : ++$count;
+				}
+
+				if ($tooMany)
+				{
+					$from = $start + strcspn($html, '>', $start);
+					$escaped .= substr($html, $done, $start - $done) . preg_replace('#<(?!/)#', $lessThan, substr($html, $start, $from - $start));
+					$done = $from;
+				}
+			}
+
+			$html = $escaped . substr($html, $done);
+		}
+
+		return $html;
+	}
+
 	/**
 	 * Load $html into $doc so that every libxml2 version keeps a "<" that cannot open markup as text.
 	 *
@@ -8865,10 +8944,18 @@ class e_parse
 	{
 		$reference = '&#0000060;';
 		$escaped = 0;
+		$typed = strpos(preg_replace('/[\x01-\x08\x0B\x0C\x0E-\x1F]/', '', $html), $reference) !== false;
 
-		if (strpos(preg_replace('/[\x01-\x08\x0B\x0C\x0E-\x1F]/', '', $html), $reference) === false)
+		if (!$this->hasScriptAccess())
 		{
-			$html = preg_replace('#<(?![A-Za-z/!?])#', $reference, $html, -1, $escaped);
+			$options |= self::HTML_PARSE_IGNORE_ENC;
+			$html = self::escapeTagsWithMoreAttributesThan(self::MOST_ATTRIBUTES_READ, strtr($html, "\0", ' '), $typed ? '&lt;' : $reference);
+		}
+
+		if (!$typed)
+		{
+			$html = preg_replace('#<(?![A-Za-z/!?])#', $reference, $html);
+			$escaped = substr_count($html, $reference);
 		}
 
 		$doc->loadHTML($html, $options);
