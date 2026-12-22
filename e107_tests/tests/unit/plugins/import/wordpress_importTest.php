@@ -98,6 +98,40 @@ class wordpress_importTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testOnlyAPublishedPostBecomesPublicNews()
+	{
+		self::assertSame(e_UC_PUBLIC, $this->importNews(array())['news_class']);
+
+		foreach(array('private', 'pending', 'future', 'draft', 'inherit', 'a-status-of-a-plugin') as $status)
+		{
+			self::assertSame(e_UC_NOBODY, $this->importNews(array(), array('post_status' => $status))['news_class'], $status);
+		}
+
+		self::assertSame(e_UC_NOBODY, $this->importNews(array(), array('post_password' => 'secret'))['news_class'],
+			'News has no password of its own.');
+	}
+
+	public function testOnlyAPublishedPageBecomesPublic()
+	{
+		$wordpress = new wordpress_import();
+
+		foreach(array('private', 'pending', 'future', 'draft', 'a-status-of-a-plugin') as $status)
+		{
+			$target = array();
+			$source = $this->wordpressPost(array('post_status' => $status));
+			$wordpress->copyPageData($target, $source);
+
+			self::assertSame(e_UC_ADMIN, $target['page_class'], $status);
+		}
+
+		$target = array();
+		$source = $this->wordpressPost(array('post_password' => 'secret'));
+		$wordpress->copyPageData($target, $source);
+
+		self::assertArrayNotHasKey('page_class', $target);
+		self::assertSame('secret', $target['page_password']);
+	}
+
 	/**
 	 * Maps a WordPress post to a news row the way an import run does, after the configuration form posted $form.
 	 *
