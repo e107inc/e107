@@ -53,6 +53,7 @@ class e_notifyTest extends \Codeception\Test\Unit
 			array('user_forum_topic_created_probationary', 'post'),
 			array('user_forum_topic_moved', 'moved'),
 			array('user_forum_topic_deleted', 'row'),
+			array('user_forum_topic_updated', 'thread'),
 			array('user_forum_post_created', 'post'),
 			array('user_forum_post_updated', 'post'),
 			array('user_forum_post_deleted', 'thread'),
