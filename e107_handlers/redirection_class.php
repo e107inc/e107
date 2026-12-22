@@ -609,9 +609,54 @@ class redirection
 			return false;
 		}
 
-		$plain = str_replace(array('{', '}', '.'), array('', '', '_'), self::fullyDecoded($url));
+		$plain = self::plain($url);
 
 		return (stripos($plain, 'e-token') === false) && (stripos($plain, 'ajax_used') === false);
+	}
+
+	/**
+	 * Take the security token out of an address: call it before the address is stored or shown where somebody else can read it.
+	 *
+	 * @param string $url a path or URL, such as e_REQUEST_URI
+	 * @return string $url without the query fields that carry an e-token, however they are encoded, or $url itself when none does
+	 */
+	public function stripToken($url)
+	{
+		$path = (string) substr($url, 0, strcspn($url, '?&'));
+		$mark = (string) substr($url, strlen($path), 1);
+		$fields = explode('&', (string) substr($url, strlen($path) + 1));
+		$kept = array();
+
+		foreach($fields as $field)
+		{
+			if(!preg_match('/(?<![\w-])e-token[^&=]*=/i', self::plain($field)))
+			{
+				$kept[] = $field;
+			}
+		}
+
+		if($kept === $fields)
+		{
+			return $url;
+		}
+
+		$query = implode('&', $kept);
+
+		if($mark === '?')
+		{
+			$query = preg_replace('/^amp;/', '', $query);
+		}
+
+		return $path.($query === '' ? '' : $mark.$query);
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text as e107 and PHP read the names in it: decoded, with no curly bracket, and an underscore for each dot
+	 */
+	private static function plain($text)
+	{
+		return str_replace(array('{', '}', '.'), array('', '', '_'), self::fullyDecoded($text));
 	}
 
 	/**

@@ -797,7 +797,7 @@ class userlogin
 		$debug[] = $text;
 
 		// unset($debug[0]);
-		$debug[0] = e_REQUEST_URI;
+		$debug[0] = e107::getRedirect()->stripToken(e_REQUEST_URI);
 
 	//	$array = debug_backtrace();
 	//	e107::getLog()->addEvent(4, $array, "LOGIN", $title, $text, FALSE, LOG_TO_ROLLING);

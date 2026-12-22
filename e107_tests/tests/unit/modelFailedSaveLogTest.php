@@ -44,6 +44,27 @@ class modelFailedSaveLogTest extends \Test\Unit
 		$this->assertLoggedWithoutTheValue($since, '7,8');
 	}
 
+	public function testARefusedUpdateLogsItsAddressWithoutTheToken()
+	{
+		$php = "\$model = new e_admin_model(); \$model->setModelTable('".self::TABLE."')->setFieldIdName('row_id')->setDataFields(array('row_value' => 'str'))";
+		$php .= "->setData(array('row_id' => 7, 'row_value' => 'a'))->setPostedData(array('row_value' => 'b')); \$model->save(true, true); ";
+		$php .= "\$entry = e107::getLog()->getLastLog(); fwrite(STDERR, '@@'.\$entry['dblog_remarks'].'@@'); ";
+		putenv('REQUEST_URI=/e107_admin/plugin.php?mode=installed&e-token=TokenOfTheAddress');
+
+		try
+		{
+			list($output) = $this->runInBootedCli($php);
+		}
+		finally
+		{
+			putenv('REQUEST_URI');
+		}
+
+		$this->assertSame(1, preg_match('/@@(.*)@@/s', implode("\n", $output), $remarks), implode("\n", $output));
+		$this->assertStringContainsString('/e107_admin/plugin.php?mode=installed', $remarks[1]);
+		$this->assertStringNotContainsString('TokenOfTheAddress', $remarks[1]);
+	}
+
 	/**
 	 * @param int|null $id
 	 * @return e_admin_model holding a record of a table the database does not have, with a new value posted for it

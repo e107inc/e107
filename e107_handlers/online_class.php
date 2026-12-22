@@ -112,7 +112,7 @@ class e_online
 			// $page = (strpos(e_SELF, 'forum_') !== FALSE) ? e_SELF.'.'.e_QUERY : e_SELF;
 			// $page = (strpos(e_SELF, 'comment') !== FALSE) ? e_SELF.'.'.e_QUERY : $page;
 			// $page = (strpos(e_SELF, 'content') !== FALSE) ? e_SELF.'.'.e_QUERY : $page;
-			$page = e_REQUEST_URI; // mod rewrite & single entry support
+			$page = e107::getRedirect()->stripToken(e_REQUEST_URI);
 			// FIXME parse url, trigger registered e_online callbacks
 		//	$page = e107::getParser()->toDB($page, true);								/// @todo - try not to use toDB() - triggers prefilter
 

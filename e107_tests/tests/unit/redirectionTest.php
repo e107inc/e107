@@ -712,4 +712,46 @@ class redirectionTest extends \Test\Unit
 			$session->clear($name)->clear($name.'_expire');
 		};
 	}
+
+	public function testStripTokenKeepsTheRestOfTheAddress()
+	{
+		$stripped = array(
+			'/pm?del.12.inbox&e-token=abc'                   => '/pm?del.12.inbox',
+			'/pm?del.12.inbox&amp;e-token=abc'               => '/pm?del.12.inbox',
+			'/plugin.php?mode=a&e-token=abc&path=pm'         => '/plugin.php?mode=a&path=pm',
+			'/plugin.php?e-token=abc&amp;mode=a'             => '/plugin.php?mode=a',
+			'/plugin.php?mode=a&amp;path=pm&amp;e-token=abc' => '/plugin.php?mode=a&amp;path=pm',
+			'/admin.php?e-token=abc'                         => '/admin.php',
+			'/admin.php?[debug=basic!]e-token=abc'           => '/admin.php',
+			'https://example.org/a?b=c?d&e-token=abc'        => 'https://example.org/a?b=c?d',
+			'/language.php&amp;sub=verify&amp;e-token=abc'   => '/language.php&amp;sub=verify',
+			'/language.php&e-token=abc'                      => '/language.php',
+		);
+
+		foreach($stripped as $url => $expected)
+		{
+			self::assertSame($expected, $this->rd->stripToken($url));
+		}
+	}
+
+	public function testStripTokenFindsTheTokenHoweverItIsEncoded()
+	{
+		$fields = array(
+			'e%2Dtoken=T', '%65-token%5B%5D=T', 'e-token[a]=T', '+e-token=T', 'x%26e-token=T', 'x=1%26e-token%3DT', '%2565-token=T', 'e%252Dtoken=T',
+			'e-%7Btoken=T', '{e-token}=T', 'e-token%00=T', '%2Be-token=T', 'back=%2Fa.php%3Fb%3D1%26e-token%3DT', 'news^5^/x?e-token=T^3',
+		);
+
+		foreach($fields as $field)
+		{
+			self::assertSame('/a.php?x=1', $this->rd->stripToken('/a.php?x=1&'.$field), $field);
+		}
+	}
+
+	public function testStripTokenLeavesAnAddressWithoutOneAsItIs()
+	{
+		foreach(array('/news.php', '/news.php?', '/news.php?item.5', '/a.php?amp;b=2', '/search.php?q=e-token&t=0', '/a.php?x=%26amp%3By', '/a.php?page-token=5&x=1', '/a&b') as $url)
+		{
+			self::assertSame($url, $this->rd->stripToken($url));
+		}
+	}
 }
