@@ -2,6 +2,8 @@
 
 namespace Test;
 
+use e107\Language\PhraseFile;
+
 /**
  * The base class every unit test in this suite extends.
  *
@@ -116,7 +118,63 @@ class Unit extends \Codeception\Test\Unit
 	 */
 	protected static function englishPhrases($file)
 	{
-		return include(e_LANGUAGEDIR.'English/'.$file);
+		return self::phrasesIn(e_LANGUAGEDIR.'English/'.$file);
+	}
+
+	/**
+	 * Reads a language file without include(), after which core's include_once would skip the file and leave its phrases undefined for every later test.
+	 *
+	 * @param string $path a language file that returns its phrases
+	 * @return array the phrases, by key, with the constants they name filled in
+	 */
+	protected static function phrasesIn($path)
+	{
+		$source = new PhraseFile();
+		$read = $source->read(file_get_contents($path));
+
+		self::assertSame(array(), $read['unsupported'], 'precondition: every phrase of '.$path.' can be read without running it');
+
+		return array_map(function ($value)
+		{
+			return is_array($value) ? implode('', array_map(function ($part)
+			{
+				return is_array($part) ? constant($part[0]) : $part;
+			}, $value)) : $value;
+		}, $read['phrases']);
+	}
+
+	/**
+	 * @return string[] every English language file core, the bundled plugins and the bundled themes ship, relative to the app root, but for the help pages under admin/help, which run code
+	 */
+	protected static function englishLanguageFiles()
+	{
+		$root = APP_PATH;
+		$files = array();
+
+		foreach(array('e107_languages/English', 'e107_plugins/*/languages', 'e107_themes/*/languages') as $pattern)
+		{
+			foreach(glob($root.'/'.$pattern, GLOB_ONLYDIR) as $dir)
+			{
+				$iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+
+				foreach($iterator as $file)
+				{
+					$relative = (string) substr($file->getPathname(), strlen($root) + 1);
+
+					if(substr($relative, -4) !== '.php' || strpos($relative, '/help/') !== false
+						|| (strpos($relative, '/English/') === false && strpos(basename($relative), 'English') !== 0))
+					{
+						continue;
+					}
+
+					$files[] = $relative;
+				}
+			}
+		}
+
+		sort($files);
+
+		return $files;
 	}
 
 	/**
