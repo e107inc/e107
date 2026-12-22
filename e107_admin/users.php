@@ -1356,6 +1356,11 @@ class users_admin_ui extends e_admin_ui
 	 */
 	private function refusesBatch($batch_trigger)
 	{
+		if(!$batch_trigger)
+		{
+			return false;
+		}
+
 		$batch_trigger = (string) $batch_trigger;
 
 		// The dispatcher returns on a posted cancel, so nothing runs to refuse.
