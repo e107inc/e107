@@ -603,6 +603,7 @@ class e_marketplace_adapter_wsdl extends e_marketplace_adapter_abstract
 		    'cache_wsdl'			=> WSDL_CACHE_NONE,
 		    'connection_timeout' 	=> 5,
 		    'location'			=> strstr($this->serviceUrl, '?', true),
+			'user_agent'			=> 'e107',
 		);
 
 

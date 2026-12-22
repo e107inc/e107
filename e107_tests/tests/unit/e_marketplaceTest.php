@@ -110,20 +110,34 @@ DATA
 
 		public function testTheSoapAdapterCallsTheServiceOverHttps()
 		{
+			$this->assertStringStartsWith('https://', $this->soapOption('location'));
+		}
+
+		public function testTheSoapAdapterDoesNotTellTheServiceThePhpVersion()
+		{
+			$this->assertSame('e107', $this->soapOption('user_agent'));
+		}
+
+		/**
+		 * @param string $name
+		 * @return string the option the adapter builds its SOAP client with, '' for none
+		 */
+		private function soapOption($name)
+		{
 			if(class_exists('SoapClient', false))
 			{
 				$this->markTestSkipped('ext/soap is loaded, so the client the adapter builds cannot be stood in for');
 			}
 
-			list($location) = $this->marksFromBootedCli(
+			list($value) = $this->marksFromBootedCli(
 				'require_once('.var_export(codecept_data_dir().'SoapClientRecorder.php', true).'); '.
 				'require_once(e_HANDLER."e_marketplace.php"); '.
 				'new e_marketplace_adapter_wsdl(); '.
-				'$options = SoapClient::$built[0][1]; '.
-				'echo "@@".(isset($options["location"]) ? $options["location"] : "")."@@";',
+				'$options = SoapClient::$built[0][1]; $name = '.var_export($name, true).'; '.
+				'echo "@@".(isset($options[$name]) ? $options[$name] : "")."@@";',
 				1
 			);
 
-			$this->assertStringStartsWith('https://', $location);
+			return $value;
 		}
 	}
