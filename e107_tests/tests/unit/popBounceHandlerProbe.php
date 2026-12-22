@@ -177,3 +177,61 @@ class pop3BounceHandlerVoidConnect extends pop3BounceHandler
 		$this->closed++;
 	}
 }
+
+/**
+ * A mailbox holding one bounced email with the given body.
+ */
+class pop3BounceHandlerMailProbe extends pop3BounceHandlerVoidConnect
+{
+	/** @var string */
+	public $body = '';
+
+	/** @var array the identifiers handed on to the mail manager */
+	public $marked = array();
+
+	/**
+	 * @return void
+	 */
+	function connect()
+	{
+		parent::connect();
+		$this->mailManager = $this;
+	}
+
+	/**
+	 * @return int
+	 */
+	function getTotalMails()
+	{
+		return 1;
+	}
+
+	/**
+	 * @param int $mid
+	 * @return array
+	 */
+	function getHeaders($mid)
+	{
+		return array('bounce' => true);
+	}
+
+	/**
+	 * @param int $mid
+	 * @param string $mode
+	 * @return string
+	 */
+	function getBody($mid, $mode = '')
+	{
+		return $this->body;
+	}
+
+	/**
+	 * @param string $bounceString
+	 * @param string $emailAddress
+	 * @return void
+	 */
+	public function markBounce($bounceString, $emailAddress = '')
+	{
+		$this->marked[] = $bounceString;
+	}
+}
