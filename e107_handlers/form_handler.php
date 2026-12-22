@@ -8488,25 +8488,46 @@ var_dump($select_options);*/
 			return $model->getIfPosted($path);
 		}
 
-		return ($type === 'bbarea') ? $this->bbareaValue($model, $path) : $this->unlessPosted($model, $path);
+		return ($type === 'bbarea') ? $this->bbareaValue($model, $path) : $this->unlessPosted($model, $path, !empty($att['multilan']));
 	}
 
 	/**
 	 * @param e_front_model $model
 	 * @param string        $path
-	 * @return mixed the value through {@see e_front_model::getIfPosted()}, or, until the form is posted, a stored text through {@see e_form::plainTextValue()}
+	 * @param bool          $eachText whether an array holds one text for each language
+	 * @return mixed the value through {@see e_front_model::getIfPosted()}, or, until the form is posted, a stored text, or each one of an array's, through {@see e_form::plainTextValue()}
 	 */
-	private function unlessPosted($model, $path)
+	private function unlessPosted($model, $path, $eachText = false)
 	{
 		$value = $model->getIfPosted($path);
 
-		return (is_string($value) && $model->getPostedData($path) === null) ? $this->plainTextValue($model->getData($path), true) : $value;
+		if ($model->getPostedData($path) !== null)
+		{
+			return $value;
+		}
+
+		$stored = $model->getData($path);
+
+		if (is_string($value))
+		{
+			return $this->plainTextValue($stored, true);
+		}
+
+		if ($eachText && is_array($value))
+		{
+			foreach ($value as $key => $text)
+			{
+				$value[$key] = is_array($stored) ? $this->plainTextValue($stored[$key], true) : $this->plainTextValue($text);
+			}
+		}
+
+		return $value;
 	}
 
 	/**
 	 * @param e_front_model $model
 	 * @param string        $path an editor box's data path
-	 * @return mixed the box's value through {@see e_front_model::getIfPosted()}, each stored text in it replaced by what {@see e_form::richTextValue()} gives for it, or, where that is null, {@see e_form::unlessPosted()} for a single text, until the form is posted
+	 * @return mixed the box's value through {@see e_front_model::getIfPosted()}, each stored text in it replaced by what {@see e_form::richTextValue()} gives for it, or, where that is null, by what {@see e_form::unlessPosted()} does, until the form is posted
 	 */
 	private function bbareaValue($model, $path)
 	{
@@ -8527,7 +8548,7 @@ var_dump($select_options);*/
 		$stored = $model->getData($path);
 		$texts = is_array($stored) ? $stored : $value;
 
-		foreach ($value as $key => $text)
+		foreach ($this->unlessPosted($model, $path, true) as $key => $text)
 		{
 			$richText = $this->richTextValue(isset($texts[$key]) ? $texts[$key] : null);
 			$value[$key] = ($richText === null) ? $text : $richText;

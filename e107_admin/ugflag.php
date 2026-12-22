@@ -96,7 +96,7 @@ $richText = $frm->richTextValue($maintenanceText);
 $text .= "
 					<tr>
 						<td>".UGFLAN_5."</td>
-						<td>".$frm->bbarea('maintainance_text', ($richText === null) ? $maintenanceText : $richText, 'maintenance', '_common', 'small')."<div class='smalltext clear'>".UGFLAN_6."</div></td>
+						<td>".$frm->bbarea('maintainance_text', ($richText === null) ? $frm->plainTextValue($maintenanceText) : $richText, 'maintenance', '_common', 'small')."<div class='smalltext clear'>".UGFLAN_6."</div></td>
 					</tr>
 				</tbody>
 			</table>

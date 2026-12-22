@@ -2240,9 +2240,9 @@ $columnInfo = array(
 			$agree_flag = $pref['agree_flag'];
 		   	$agree_text = $pref['agree_text'];
 			$richText = $frm->richTextValue($agree_text);
-			$agree_text = ($richText === null) ? $agree_text : $richText;
+			$agree_text = ($richText === null) ? $frm->plainTextValue($agree_text) : $richText;
 			$richText = $frm->richTextValue($pref['download_denied']);
-			$download_denied = ($richText === null) ? $pref['download_denied'] : $richText;
+			$download_denied = ($richText === null) ? $frm->plainTextValue($pref['download_denied']) : $richText;
 		      $c = $pref['download_php'] ? " checked = 'checked' " : "";
 		      $sacc = (varset($pref['download_incinfo'],0) == '1') ? " checked = 'checked' " : "";
 		      $order_options = array(

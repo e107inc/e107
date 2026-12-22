@@ -75,6 +75,19 @@ class AdminFormStoredTextCest
 		$I->seeInDatabase('e107_news', array('news_id' => $news) + $texts);
 	}
 
+	public function theMaintenanceTextStaysTextWhenItIsSaved(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('wysiwyg', '0');
+		$I->haveSitePrefUntilAfter('maintainance_text', self::STORED);
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_admin/ugflag.php');
+		$I->seeInSource(self::PLAIN_BOX);
+		$I->click('updatesettings');
+
+		$I->assertSame(self::STORED, $I->haveSitePref('maintainance_text'));
+	}
+
 	public function aPageBodyStaysTextInThePageForm(AcceptanceTester $I)
 	{
 		$page = $I->haveInDatabase('e107_page', array(

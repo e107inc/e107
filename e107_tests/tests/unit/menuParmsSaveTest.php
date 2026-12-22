@@ -65,6 +65,16 @@ class menuParmsSaveTest extends \Test\Unit
 		self::assertSame('Latest News', $this->stored($id)['caption']['English'], 'a plain caption must be stored as before');
 	}
 
+	public function testACaptionThatNamesATagIsKeptWhenItsFormPostsItBack()
+	{
+		$stored = 'Use &lt;b&gt; in &#123;SITENAME&#125;';
+		$id = $this->place('news/', 'latestnews_menu', e107::serialize(array('caption' => array('English' => $stored), 'count' => '5'), 'json'));
+
+		$this->saveAs('html', $id, array('caption' => array('English' => 'Use &lt;b> in {SITENAME}'), 'count' => '7'));
+
+		self::assertSame(array('caption' => array('English' => $stored), 'count' => '7'), $this->stored($id));
+	}
+
 	public function testOnlyASaverWhoMayPostScriptKeepsIt()
 	{
 		$caption = '<i class="fa fa-home"></i> Home<script>menuscript()</script>';

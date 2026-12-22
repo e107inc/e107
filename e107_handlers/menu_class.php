@@ -349,7 +349,7 @@ class e_menu
 		$tp = e107::getParser();
 		$type = (isset($field['type']) && is_string($field['type'])) ? $field['type'] : 'text';
 
-		if($stored !== null && $tp->isUnchangedPost($posted, is_string($stored) ? html_entity_decode($stored, ENT_QUOTES) : $stored, array('type' => $type)))
+		if($stored !== null && $tp->isUnchangedPost($posted, is_string($stored) ? html_entity_decode((string) e107::getForm()->plainTextValue($stored, true), ENT_QUOTES) : $stored, array('type' => $type)))
 		{
 			return $stored;
 		}
