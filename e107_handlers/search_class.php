@@ -225,7 +225,8 @@ class e_search
 				foreach ($search_fields as $field)
 				{
 					$regexp = $search_prefs['boundary'] ? '(^|'.$nonWordChar.')'.$quoted_key.$wildcard : $quoted_key;
-					$match_query .= " ".$field." ".$boolean_regex." REGEXP '".$regexp."' ";
+					$test = $field." ".$boolean_regex." REGEXP '".$regexp."'";
+					$match_query .= $boolean_regex ? " (".$field." IS NULL OR ".$test.") " : " ".$test." ";
 					if ($key_count != count($search_fields)) {
 						$match_query .= $key_operator;
 					}
