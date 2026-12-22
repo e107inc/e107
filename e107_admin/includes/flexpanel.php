@@ -62,6 +62,9 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 
 	private $iconlist;
 
+	/** @var string[]|null */
+	private $layouts;
+
 	/**
 	 * Constructor.
 	 */
@@ -88,10 +91,8 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 			// Save posted Layout type.
 			if(varset($_POST['e-flexpanel-layout']))
 			{
-				$user_pref = $this->getUserPref();
-
 				// If Layout has been changed, we clear previous arrangement in order to use defaults.
-				if($user_pref['core-flexpanel-layout'] != $_POST['e-flexpanel-layout'])
+				if($this->getChosenLayout() !== $_POST['e-flexpanel-layout'])
 				{
 					$this->savePref('core-flexpanel-order', array());
 				}
@@ -312,14 +313,7 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 			ksort($panels[$key]);
 		}
 
-		$layout = varset($user_pref['core-flexpanel-layout'], 'default');
-
-		if(!is_string($layout) || !preg_match('/^\w+$/D', $layout))
-		{
-			$layout = 'default';
-		}
-
-		$layout_file = e_ADMIN . 'includes/layouts/flexpanel_' . $layout . '.php';
+		$layout_file = $this->getLayoutFile($this->getChosenLayout());
 
 		if(is_readable($layout_file))
 		{
@@ -366,7 +360,7 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 
 		$positions = $this->getDefaultPositions();
 
-		$layout = varset($user_pref['core-flexpanel-layout'], 'default');
+		$layout = $this->getChosenLayout();
 
 		if(!empty($positions[$layout][$id]))
 		{
@@ -606,6 +600,64 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 	}
 
 	/**
+	 * @param string $layout
+	 * @return string the path of the file that draws the layout
+	 */
+	private function getLayoutFile($layout)
+	{
+		return e_ADMIN . 'includes/layouts/flexpanel_' . $layout . '.php';
+	}
+
+	/**
+	 * @return string[] the names of the layouts the picker offers
+	 */
+	private function getLayouts()
+	{
+		if($this->layouts === null)
+		{
+			$names = array(
+				'default',
+				'wider_sidebar',
+				'two_col_bricks',
+				'two_col_stacked',
+				'three_col_bricks',
+				'three_col_stacked',
+				'one_col',
+			);
+
+			$files = e107::getFile()->get_files(e_ADMIN . 'includes/layouts/', "flexpanel_(.*).php", "standard", 1);
+			foreach($files as $val)
+			{
+				$filename = basename($val['fname']);
+				$layout = str_replace('flexpanel_', '', $filename);
+				$names[] = str_replace('.php', '', $layout);
+			}
+
+			$this->layouts = array();
+			foreach(array_unique($names) as $layout)
+			{
+				if(is_readable($this->getLayoutFile($layout)))
+				{
+					$this->layouts[] = $layout;
+				}
+			}
+		}
+
+		return $this->layouts;
+	}
+
+	/**
+	 * @return string the administrator's layout, or 'default' when the picker offers none of that name
+	 */
+	private function getChosenLayout()
+	{
+		$user_pref = $this->getUserPref();
+		$layout = varset($user_pref['core-flexpanel-layout'], 'default');
+
+		return in_array($layout, $this->getLayouts(), true) ? $layout : 'default';
+	}
+
+	/**
 	 * Render layout-picker widget.
 	 *
 	 * @return string
@@ -614,45 +666,19 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 	{
 		$tp = e107::getParser();
 		$fr = e107::getForm();
-		$fl = e107::getFile();
 
-		$user_pref = $this->getUserPref();
-
-		$default = varset($user_pref['core-flexpanel-layout'], 'default');
+		$default = $this->getChosenLayout();
 
 		$html = '<div class="layout-container">';
 
-		$layouts = array(
-			'default',
-			'wider_sidebar',
-			'two_col_bricks',
-			'two_col_stacked',
-			'three_col_bricks',
-			'three_col_stacked',
-			'one_col',
-		);
-
-		$files = $fl->get_files(e_ADMIN . 'includes/layouts/', "flexpanel_(.*).php", "standard", 1);
-		foreach($files as $num => $val)
-		{
-			$filename = basename($val['fname']);
-			$layout = str_replace('flexpanel_', '', $filename);
-			$layout = str_replace('.php', '', $layout);
-
-			if(!in_array($layout, $layouts))
-			{
-				$layouts[] = $layout;
-			}
-		}
-
-		foreach($layouts as $layout)
+		foreach($this->getLayouts() as $layout)
 		{
 			$html .= '<label class="radio">';
 			$html .= $tp->toImage('{e_ADMIN}includes/layouts/flexpanel_' . $layout . '.png', array(
 				'legacy' => '{e_ADMIN}includes/layouts/',
 				'w'      => 75,
 			));
-			$checked = ($default == $layout);
+			$checked = ($default === $layout);
 			$html .= $fr->radio('e-flexpanel-layout', $layout, $checked);
 			$name = str_replace('_', ' ', $layout);
 			$html .= '<p>' . ucwords($name) . '</p>';
