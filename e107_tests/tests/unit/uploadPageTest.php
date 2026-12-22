@@ -73,12 +73,37 @@ class uploadPageTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] the type a browser gives a refused file, and that type as the page shows it
+	 */
+	public function typesOfARefusedFile()
+	{
+		return array(
+			'an ordinary type' => array('application/x-httpd-php', 'application/x-httpd-php'),
+			'a type of markup' => array('<b title="a">\'x\'</b>', '&lt;b title=&quot;a&quot;&gt;&#039;x&#039;&lt;/b&gt;'),
+		);
+	}
+
+	/**
+	 * @dataProvider typesOfARefusedFile
+	 * @param string $type
+	 * @param string $shown
+	 */
+	public function testARefusedFilesTypeIsShownAsText($type, $shown)
+	{
+		$page = $this->submit(array('upload-page-test.php' => '<?php'), $type);
+
+		self::assertStringContainsString(' '.$shown.' ', $page, "the refusal has to name the type:\n".$page);
+		self::assertStringNotContainsString('<b title', $page, "the type became part of the page:\n".$page);
+	}
+
+	/**
 	 * Stages $files in the temporary folder and posts them as one submission of the form, with /dev listed in open_basedir for random_compat on PHP 5.6.
 	 *
 	 * @param array $files name => contents, in the order the form sends them
+	 * @param string $type the type the browser gives every file
 	 * @return string
 	 */
-	private function submit(array $files)
+	private function submit(array $files, $type = 'application/octet-stream')
 	{
 		$posted = array('name' => array(), 'type' => array(), 'tmp_name' => array(), 'error' => array(), 'size' => array());
 
@@ -90,7 +115,7 @@ class uploadPageTest extends \Test\Unit
 			$this->files[] = e_UPLOAD.$name;
 
 			$posted['name'][] = $name;
-			$posted['type'][] = 'application/octet-stream';
+			$posted['type'][] = $type;
 			$posted['tmp_name'][] = realpath($staged);
 			$posted['error'][] = 0;
 			$posted['size'][] = strlen($contents);
