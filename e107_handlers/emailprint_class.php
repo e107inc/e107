@@ -70,19 +70,16 @@ class emailprint
 		
 
 		
+		$genericMail = "<img src='".e_IMAGE_ABS."generic/email.png'  alt='".LAN_EMAIL_7."'  />";
+		$genericPrint = "<img src='".e_IMAGE_ABS."generic/printer.png'  alt='".LAN_PRINT_1."'  />";
+		$class = "";
+
 		if(deftrue('BOOTSTRAP'))
 		{
-			$genericMail = $tp->toGlyph('fa-envelope',false); // "<i class='icon-envelope'></i>";
-			$genericPrint = $tp->toGlyph('fa-print',false); // "<i class='icon-print'></i>"; 
+			$genericMail = self::glyphOrPicture($tp, 'fa-envelope', $genericMail);
+			$genericPrint = self::glyphOrPicture($tp, 'fa-print', $genericPrint);
 			$class = !empty($parm['class']) ? $parm['class'] : "btn btn-default btn-secondary";
 		}
-		else // BC
-		{
-			$genericMail = "<img src='".e_IMAGE_ABS."generic/email.png'  alt='".LAN_EMAIL_7."'  />";
-			$genericPrint = "<img src='".e_IMAGE_ABS."generic/printer.png'  alt='".LAN_PRINT_1."'  />";	
-			$class = "";
-		}
-		
 
 		if ($look == 0 || $look == 1) 
 		{
@@ -97,6 +94,19 @@ class emailprint
 			$text_emailprint .= "<a rel='alternate' class='e-tip ".$class." hidden-print' href='".e_HTTP."print.php?".$print.".".$id."' title='".LAN_PRINT_1."'>".$ico_print."</a>";
 		}
 		return $text_emailprint;
+	}
+
+	/**
+	 * @param e_parse $tp
+	 * @param string $name e.g. 'fa-envelope'
+	 * @param string $picture
+	 * @return string the glyph, or $picture on Bootstrap 4 and later when the theme loads no font that has it
+	 */
+	private static function glyphOrPicture($tp, $name, $picture)
+	{
+		$glyph = $tp->toGlyph($name, false);
+
+		return (int) BOOTSTRAP > 3 && strpos((string) $glyph, 'glyphicon') !== false ? $picture : $glyph;
 	}
 }
 
