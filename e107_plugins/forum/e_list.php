@@ -135,7 +135,7 @@ class list_forum
 
 				$record['author'] = ($this->parent->settings['author'] ? $author : "");
 				//$record['category'] = ($this->parent->settings['category'] ? "<a href='".$path."forum_viewforum.php?$forum_id'>$forum_name</a>" : "");
-				$record['category'] = ($this->parent->settings['category'] ? '<a href="' . e107::url('forum', 'forum', array('forum_sef' => $row['forum_sef'])) . '">' . $row['forum_name'] . '</a>' : "");
+				$record['category'] = ($this->parent->settings['category'] ? '<a href="' . e107::url('forum', 'forum', array('forum_id' => $row['forum_id'], 'forum_sef' => $row['forum_sef'])) . '">' . $row['forum_name'] . '</a>' : "");
 				$record['date'] = ($this->parent->settings['date'] ? $this->parent->getListDate($row['thread_datestamp']) : "");
 				$record['icon'] = $bullet;
 				$VIEWS = $row['thread_views'];

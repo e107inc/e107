@@ -50,17 +50,28 @@ class e_listTest extends \Test\Unit
 	 */
 	public function testAThreadOpenedByAGuestIsAttributedToTheNameTheGuestGave()
 	{
-		$record = null;
-		foreach($this->listRecords() as $candidate)
+		self::assertSame(self::GUEST, $this->seededRecord()['author']);
+	}
+
+	/**
+	 * With the forum's SEF URLs off, a link that carries only the forum's SEF
+	 * name falls back to forum_viewforum.php?id= with no id, which sends the
+	 * visitor to the forum index.
+	 */
+	public function testAThreadsForumIsLinkedByItsIdWithSefUrlsOff()
+	{
+		$restoreUrls = $this->withPluginUrls('forum', false);
+
+		try
 		{
-			if(strpos($candidate['heading'], $this->threadName) !== false)
-			{
-				$record = $candidate;
-			}
+			$category = $this->seededRecord()['category'];
+		}
+		finally
+		{
+			$restoreUrls();
 		}
 
-		self::assertNotNull($record, 'the seeded thread is missing from the list the forum section returned');
-		self::assertSame(self::GUEST, $record['author']);
+		self::assertStringContainsString('href="'.e_PLUGIN_ABS.'forum/forum_viewforum.php?id='.$this->forumId.'"', $category);
 	}
 
 	public function testAThreadsStoredNameIsHeadedAsText()
@@ -78,6 +89,25 @@ class e_listTest extends \Test\Unit
 		$this->haveForumThread('e107help probe guest thread', $this->forumId, 0, $this->guestNameAsTyped());
 
 		$this->assertGuestNamePrintedAsText(implode("\n", array_column($this->listRecords(), 'author')));
+	}
+
+	/**
+	 * @return array the record the forum section gives the list_new page for the thread {@see e_listTest::_before()} seeded
+	 */
+	private function seededRecord()
+	{
+		$record = null;
+		foreach($this->listRecords() as $candidate)
+		{
+			if(strpos($candidate['heading'], $this->threadName) !== false)
+			{
+				$record = $candidate;
+			}
+		}
+
+		self::assertNotNull($record, 'the seeded thread is missing from the list the forum section returned');
+
+		return $record;
 	}
 
 	/**
