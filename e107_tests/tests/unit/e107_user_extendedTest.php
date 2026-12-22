@@ -367,7 +367,7 @@
 			$sc->wrapper('not-a-real-wrapper');
 			$sc->reset();
 
-			$sc->setVars(array('userclass_list' => '253,251,0,254,250'));
+			$sc->setVars(array('userclass_list' => '253,251,0,254,250', 'user_hidden_fields' => ''));
 
 			$result = e107::getParser()->parseTemplate('{USEREXTENDED_ALL}', false, $sc);
 
