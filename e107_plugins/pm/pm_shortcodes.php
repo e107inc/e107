@@ -693,7 +693,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 				return null;
 			}
 
-			return e107::getParser()->parseTemplate("{NEXTPREV={$this->pmNextPrev['total']},{$this->pmPrefs['perpage']},{$this->pmNextPrev['start']},".e_SELF."?{$parm}.[FROM]}");
+			return e107::getParser()->parseTemplate("{NEXTPREV={$this->pmNextPrev['total']},{$this->pmPrefs['perpage']},{$this->pmNextPrev['start']},".e107::encodeNextprevUrl(e_SELF)."?{$parm}.[FROM]}");
 		}
 
 
