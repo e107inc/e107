@@ -71,6 +71,21 @@ class pm_admin extends e_admin_dispatcher
 		'main/edit'	=> 'main/list'				
 	);	
 	
+	protected $perm = array(
+		'main/prefs'		=> null,
+		'main/limits'		=> null,
+		'main/list'			=> '0',
+		'main/edit'			=> '0',
+		'inbox/list'		=> null,
+		'inbox/create'		=> null,
+		'inbox/edit'		=> '0',
+		'inbox/delete'		=> null,
+		'outbox/list'		=> null,
+		'outbox/create'		=> null,
+		'outbox/edit'		=> '0',
+		'outbox/delete'		=> null,
+	);
+
 	protected $menuTitle = LAN_PLUGIN_PM_NAME;
 
 	function init()
@@ -79,7 +94,7 @@ class pm_admin extends e_admin_dispatcher
 		if(e_DEBUG == true)
 		{
 			$this->adminMenu['main/null2']	= array('divider'=> true);
-			$this->adminMenu['main/list']   = array('caption'=> "Log", 'perm' => 'P');
+			$this->adminMenu['main/list']   = array('caption'=> "Log", 'perm' => '0');
 		}
 
 	}
@@ -491,6 +506,22 @@ class private_msg_ui extends e_admin_ui
 		}
 
 
+		/**
+		 * @param string $field
+		 * @return bool what the edit route gives, and the read mark to everyone who has the inbox
+		 */
+		public function hasListWriteAccess($field)
+		{
+			return ($field === 'pm_read' && $this->getRequest()->getModeName() === 'inbox') || parent::hasListWriteAccess($field);
+		}
+
+
+		public function getAfterSubmitOptions()
+		{
+			return $this->getAction() === 'create' ? array('list' => LAN_EFORM_013, 'create' => LAN_EFORM_014) : parent::getAfterSubmitOptions();
+		}
+
+
         public function init()
         {
           //  $this->listQry = "SELECT p.*,u.user_name FROM #private_msg AS p LEFT JOIN #user AS u ON p.pm_from = u.user_id  ";
@@ -505,26 +536,28 @@ class private_msg_ui extends e_admin_ui
 				}
 			}
 
-			if($this->getMode() == 'inbox')
+			$this->listQry = 'SELECT  p.*, u.user_name, f.user_name AS fromuser FROM #private_msg AS p LEFT JOIN  #user AS u ON u.user_id = p.pm_to
+					LEFT JOIN #user as f on f.user_id = p.pm_from';
+			$own = (int) e107::getUser()->getId();
+			$mode = $this->getRequest()->getModeName();
+			$this->listScope = "pm_to = '".$own."'";
+
+			if($mode === 'inbox')
 			{
-                 $this->listQry = 'SELECT  p.*, u.user_name, f.user_name AS fromuser FROM #private_msg AS p LEFT JOIN  #user AS u ON u.user_id = p.pm_to
-					LEFT JOIN #user as f on f.user_id = p.pm_from WHERE p.pm_to = '.USERID;
 				$this->fields['pm_to']['nolist'] = true;
 				$this->fields['options']['readParms'] = 'editClass='.e_UC_NOBODY;
 			}
 
-			if($this->getMode() == 'outbox')
+			if($mode === 'outbox')
 			{
-				$this->listQry = 'SELECT  p.*, u.user_name, f.user_name AS fromuser FROM #private_msg AS p LEFT JOIN  #user AS u ON u.user_id = p.pm_to
-					LEFT JOIN #user as f on f.user_id = p.pm_from WHERE p.pm_from = '.USERID;
+				$this->listScope = 'pm_from = '.$own;
 				$this->fields['pm_from']['nolist'] = true;
 				$this->fields['options']['readParms'] = 'editClass='.e_UC_NOBODY;
 			}
 
-	        if($this->getMode() == 'main')
+	        if($mode === 'main')
 			{
-				$this->listQry = 'SELECT  p.*, u.user_name, f.user_name AS fromuser FROM #private_msg AS p LEFT JOIN  #user AS u ON u.user_id = p.pm_to
-					LEFT JOIN #user as f on f.user_id = p.pm_from WHERE 1 ';
+				$this->listScope = '';
 			//	$this->fields['pm_from']['nolist'] = true;
 				$this->fields['options']['readParms'] = 'editClass='.e_UC_NOBODY;
 				$this->perPage = 20;
