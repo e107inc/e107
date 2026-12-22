@@ -633,7 +633,8 @@ class usersettings_front // Begin Usersettings rewrite.
 					$ucList = $e_userclass->get_editable_classes(USERCLASS_LIST,TRUE);	 // List of classes which this user can edit
 					if (count($ucList))
 					{
-						$nid = $e_userclass->mergeClassLists($udata['user_class'], $ucList, $allData['data']['user_class'], TRUE);
+						$given = array_filter(explode(',', $udata['user_baseclasslist']), 'strlen');
+						$nid = $e_userclass->mergeClassLists($given, $ucList, $allData['data']['user_class'], TRUE);
 						$nid = $e_userclass->stripFixedClasses($nid);
 						$nid = implode(',',$nid);
 						//	echo "Userclass data - new: {$nid}, old: {$udata['user_baseclasslist']}, editable: ".implode(',',$ucList).", entered: {$allData['data']['user_class']}<br />";
