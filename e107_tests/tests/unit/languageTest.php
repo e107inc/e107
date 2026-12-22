@@ -104,7 +104,7 @@
 			file_put_contents($own, "<?php\nreturn array('LAN_TEST5979' => 'own');");
 			file_put_contents($english, "<?php\nreturn array('LAN_TEST5979' => 'english');");
 
-			e107::includeLan($own, true, $language);
+			e107::includeLan($own, true);
 
 			$this->assertSame('own', constant('LAN_TEST5979'));
 		}
