@@ -391,6 +391,17 @@ class upload_ui extends e_admin_ui
 
 class upload_form_ui extends e_admin_form_ui
 {
+	/**
+	 * {@inheritdoc}
+	 */
+	public function renderValueTrigger(&$field, &$value, &$params, $id)
+	{
+		if($field === 'upload_email')
+		{
+			$value = e107::getParser()->attributeValue($value);
+		}
+	}
+
 	private function findKey($owner, $array,$value)
 	{
 		$searchKey = $this->categoryKey($owner, $value);

@@ -97,13 +97,27 @@ class uploadPageTest extends \Test\Unit
 	}
 
 	/**
+	 * A member's address may be stored with its quotes as they were typed, and the upload keeps the encoded form that a visitor's address gets.
+	 */
+	public function testAnUploadKeepsTheMembersAddressEncoded()
+	{
+		$this->submit(array($this->name => self::GIF), 'image/gif', array('USER' => true, 'USERID' => 1, 'USEREMAIL' => '"<i>o\'neill</i>"@example.com'));
+
+		$kept = e107::getDb()->createQueryBuilder()->select('upload_email')->from('upload')->where('upload_name', 'upload page test')->fetchOne();
+		e107::getDb()->createQueryBuilder()->delete('upload')->where('upload_name', 'upload page test')->execute();
+
+		self::assertSame('&quot;&lt;i&gt;o&#039;neill&lt;/i&gt;&quot;@example.com', $kept);
+	}
+
+	/**
 	 * Stages $files in the temporary folder and posts them as one submission of the form, with /dev listed in open_basedir for random_compat on PHP 5.6.
 	 *
 	 * @param array $files name => contents, in the order the form sends them
 	 * @param string $type the type the browser gives every file
+	 * @param array $constants name => value, the signed-in member's when a member uploads
 	 * @return string
 	 */
-	private function submit(array $files, $type = 'application/octet-stream')
+	private function submit(array $files, $type = 'application/octet-stream', array $constants = array())
 	{
 		$posted = array('name' => array(), 'type' => array(), 'tmp_name' => array(), 'error' => array(), 'size' => array());
 
@@ -127,6 +141,6 @@ class uploadPageTest extends \Test\Unit
 			."'category' => 'download__1', 'file_email' => 'upload-page-test@example.test'); ";
 		$seed .= "\$_FILES = array('file_userfile' => ".var_export($posted, true)."); ";
 
-		return $this->renderInBootedCli('upload.php', $seed, '-d open_basedir=/:/dev');
+		return $this->renderInBootedCli('upload.php', $seed, '-d open_basedir=/:/dev', $constants);
 	}
 }

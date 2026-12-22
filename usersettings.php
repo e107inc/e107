@@ -191,7 +191,7 @@ class usersettings_front // Begin Usersettings rewrite.
 				->where('user_id', USERID)
 				->execute();
 
-			$alert = $tp->lanVars($message, USEREMAIL);
+			$alert = $tp->lanVars($message, $tp->attributeValue(USEREMAIL));
 			return e107::getMessage()->setTitle($caption, E_MESSAGE_INFO)->addInfo($alert)->render();
 
 		}

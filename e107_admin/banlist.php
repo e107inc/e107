@@ -819,7 +819,8 @@ class banlist_form_ui extends e_admin_form_ui
 	{
 		$entry = Entry::fromText($curVal);
 		$range = $entry->range();
-		$shown = e107::getParser()->toHTML(($entry->kind() === Entry::ADDRESS) ? $range->toDisplay() : $curVal, false, 'TITLE');
+		$typed = ($entry->kind() === Entry::ADDRESS) ? $range->toDisplay() : $curVal;
+		$shown = e107::getParser()->attributeValue($typed);
 
 		switch($mode)
 		{
@@ -839,7 +840,7 @@ class banlist_form_ui extends e_admin_form_ui
 
 			case 'write': // Edit Page
 
-				return $this->text('banlist_ip', $shown, array());
+				return $this->text('banlist_ip', $typed, array());
 				break;
 
 			case 'filter':

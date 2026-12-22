@@ -8,11 +8,11 @@ if(!is_string($parm))
 if (substr($parm, -5) === '-link')
 {
 	$parm = substr($parm, 0, -5);
-	return ($user_hideemail && !ADMIN) ? "<i>".LAN_143."</i>" : e107::getParser()->toHTML($parm,TRUE);
+	return ($user_hideemail && !ADMIN) ? "<i>".LAN_143."</i>" : e107::getParser()->toHTML(e107::getParser()->attributeValue($parm));
 }
 else
 {
-	return ($user_hideemail && !ADMIN) ? "<i>".LAN_143."</i>" : ($parm);
+	return ($user_hideemail && !ADMIN) ? "<i>".LAN_143."</i>" : e107::getParser()->attributeValue($parm);
 }
 
 

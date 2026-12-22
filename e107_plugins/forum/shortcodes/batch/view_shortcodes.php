@@ -562,12 +562,12 @@ class plugin_forum_view_shortcodes extends e_shortcode
 	function sc_emailimg()
 	{
 
-		if(!empty($this->postInfo['user_name']))
+		if(!USER || empty($this->postInfo['user_name']) || empty($this->postInfo['user_email']) || $this->postInfo['user_hideemail'])
 		{
-			return (!$this->postInfo['user_hideemail'] ? e107::getParser()->parseTemplate("{EMAILTO=" . str_replace(array('{', '}'), array('[[', ']]'), $this->postInfo['user_email']) . "}") : '');
+			return '';
 		}
 
-		return '';
+		return "<a href='mailto:" . e107::getParser()->attributeValue($this->postInfo['user_email']) . "'>" . defset('IMAGE_email') . "</a>";
 
 	}
 

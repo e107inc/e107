@@ -436,7 +436,7 @@ class alt_auth_admin extends alt_auth_base
 					  $text .= '<br />'.LAN_ALT_59;
 					  foreach ($pass_vars as $k => $v)
 					  {
-						$text .= '<br />&nbsp;&nbsp;'.$k.'=>'.$v;
+						$text .= '<br />&nbsp;&nbsp;'.$k.'=>'.e107::getParser()->attributeValue($v);
 					  }
 					}
 					$text .= "</div>";

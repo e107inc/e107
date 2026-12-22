@@ -258,7 +258,7 @@ class e_signup
 		{
 			echo e107::getEmail()->preview($eml);
 
-			e107::getMessage()->setTitle(LAN_SIGNUP_43,E_MESSAGE_SUCCESS)->addSuccess(LAN_SIGNUP_44." ".$row['user_email']." - ".LAN_SIGNUP_45);
+			e107::getMessage()->setTitle(LAN_SIGNUP_43,E_MESSAGE_SUCCESS)->addSuccess(LAN_SIGNUP_44." ".e107::getParser()->attributeValue($row['user_email'])." - ".LAN_SIGNUP_45);
 			$ns->tablerender(null,e107::getMessage()->render());
 
 			e107::getMessage()->setTitle(LAN_ERROR,E_MESSAGE_ERROR)->addError(LAN_SIGNUP_42);
@@ -381,7 +381,7 @@ class e_signup
 		}
 		else
 		{
-			echo "<div class='alert alert-success'>".LAN_SIGNUP_43." [ ".USEREMAIL." ] - ".LAN_SIGNUP_45."</div>";
+			echo "<div class='alert alert-success'>".LAN_SIGNUP_43." [ ".e107::getParser()->attributeValue(USEREMAIL)." ] - ".LAN_SIGNUP_45."</div>";
 		}
 
 	}

@@ -256,12 +256,36 @@ class forum_view_shortcodesTest extends \Test\Unit
 		self::assertStringContainsString("'mailto:a}{SITENAME}{A=b@example.com'", $this->sc->sc_emailimg());
 	}
 
-	/** An ordinary address prints the e-mail link it always has. */
-	public function testAnOrdinaryAddressPrintsTheSameEmailLink()
+	/**
+	 * A member's address prints the same e-mail link as {EMAILTO}.
+	 *
+	 * @dataProvider memberAddresses
+	 * @param string $address as it is stored
+	 * @param string $printed
+	 */
+	public function testAnAddressPrintsTheSameEmailLink($address, $printed)
 	{
-		$this->sc->setScVar('postInfo', array('user_name' => 'ann', 'user_hideemail' => 0, 'user_email' => 'ann@example.com'));
+		$this->sc->setScVar('postInfo', array('user_name' => 'ann', 'user_hideemail' => 0, 'user_email' => $address));
 
-		self::assertStringContainsString("<a href='mailto:ann@example.com'>", $this->sc->sc_emailimg());
+		self::assertSame("<a href='mailto:".$printed."'>".defset('IMAGE_email').'</a>', $this->sc->sc_emailimg());
+
+		$this->sc->setScVar('postInfo', array('user_name' => 'ann', 'user_hideemail' => 1, 'user_email' => $address));
+
+		self::assertSame('', $this->sc->sc_emailimg());
+	}
+
+	/**
+	 * @return array
+	 */
+	public function memberAddresses()
+	{
+		return array(
+			'an ordinary address'           => array('ann@example.com', 'ann@example.com'),
+			'an apostrophe as typed'        => array("o'neill@example.com", 'o&#039;neill@example.com'),
+			'an apostrophe stored encoded'  => array('o&#039;neill@example.com', 'o&#039;neill@example.com'),
+			'quotes and brackets as typed'  => array('"<i>ann</i>"@example.com', '&quot;&lt;i&gt;ann&lt;/i&gt;&quot;@example.com'),
+			'a line break after it'         => array("\"<i>ann</i>\"@example.com\n", "&quot;&lt;i&gt;ann&lt;/i&gt;&quot;@example.com\n"),
+		);
 	}
 
 	/** A member's display name stored with markup prints as text wherever a topic names the member. */

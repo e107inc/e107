@@ -235,7 +235,7 @@ class lancheck
 
 		$email_message = "<br />Site: <a href='".SITEURL."'>".SITENAME."</a>
 	<br />User: ".USERNAME."\n
-	<br />Email: ".USEREMAIL."\n
+	<br />Email: ".e107::getParser()->attributeValue(USEREMAIL)."\n
 	<br />Language: ".$_POST['language']."\n
 	<br />IP:".USERIP."
 	<br />...would like to contribute the following language pack for e107. (see attached)<br />:

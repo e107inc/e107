@@ -380,7 +380,7 @@ function sendTest()
 	//	} 
 		else 
 		{
-			$mes->addSuccess(LAN_MAILOUT_81. ' ('.$sendto.')');
+			$mes->addSuccess(LAN_MAILOUT_81. ' ('.e107::getParser()->attributeValue($sendto).')');
 			$log->add('MAIL_01',$sendto);
 		}
 	}
@@ -555,7 +555,7 @@ $text .= "<fieldset class='e-hideme' id='core-prefs-email'>
 					<tr>
 						<td><label for='testaddress'>".LAN_MAILOUT_110."</label><br /></td>
 						<td class='form-inline'>".$frm->admin_button('testemail', LAN_MAILOUT_112,'other')."&nbsp;
-							<input name='testaddress' id='testaddress' class='tbox form-control input-xxlarge' placeholder='user@yoursite.com' type='text' size='40' maxlength='80' value=\"".(varset($_POST['testaddress']) ? $_POST['testaddress'] : USEREMAIL)."\" />
+							<input name='testaddress' id='testaddress' class='tbox form-control input-xxlarge' placeholder='user@yoursite.com' type='text' size='40' maxlength='80' value=\"".e107::getParser()->attributeValue(varset($_POST['testaddress']) ? $_POST['testaddress'] : USEREMAIL)."\" />
 						</td>
 					</tr>
 
