@@ -64,6 +64,7 @@ class wysiwyg
 				'paste_data_images' => false,
 				'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
 				'custom_elements'   => '{"x-bbcode": {"extends": "span", "attributes": ["alt"]}}',
+				'force_hex_color' => 'rgb_only',
 				'inline_boundaries_selector' => 'a[href],code,.mce-annotation',
 				'end_container_on_empty_block' => false,
 			),
