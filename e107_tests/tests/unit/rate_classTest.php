@@ -180,6 +180,25 @@ class rate_classTest extends \Test\Unit
 		self::assertTrue($voted);
 	}
 
+	public function testALookupLeavesTheCallersOpenResultAlone()
+	{
+		$this->seedRate(1, '.'.USERID.chr(1).'5.', 1, 5);
+		$this->seedRate(2, '.'.self::OTHER_USER.chr(1).'3.', 1, 3);
+		$this->seedRate(3, '.'.USERID.chr(1).'4.', 1, 4);
+
+		$sql = e107::getDb();
+		$sql->gen("SELECT rate_itemid FROM `#rate` WHERE rate_table = '".self::RATE_TABLE."' ORDER BY rate_itemid");
+		$seen = array();
+
+		while($row = $sql->fetch())
+		{
+			$rating = $this->rater->getrating(self::RATE_TABLE, $row['rate_itemid']);
+			$seen[$row['rate_itemid']] = array($rating[1], $this->rater->checkrated(self::RATE_TABLE, $row['rate_itemid']));
+		}
+
+		self::assertEquals(array(1 => array(5, true), 2 => array(3, false), 3 => array(4, true)), $seen);
+	}
+
 	/**
 	 * @param int $itemid
 	 * @param string $voters
