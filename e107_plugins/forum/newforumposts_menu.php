@@ -57,7 +57,7 @@ if(!class_exists('forum_newforumposts_menu'))
 //			echo "<hr><hr><hr>";
 //			var_dump($this->menuPref);
 
-            $this->cacheTag .= "_".$this->menuPref['layout'];
+            $this->cacheTag .= "_".$this->menuPref['layout'].'_'.md5(serialize($this->menuPref));
 
             if($text = e107::getCache()->retrieve($this->cacheTag, $this->cacheTime, true))
             {
