@@ -38,6 +38,8 @@ $query = explode('.', e_QUERY);
 $search_handlers['comments'] = LAN_COMMENTS;
 
 
+e107::getConfig('search')->load(null, true);
+
 foreach(varset($pref['e_search_list'], array()) as $file)
 {
 	if(!e107::isInstalled($file))
@@ -123,20 +125,9 @@ if (isset($_POST['update_handler']))
 	$search_prefs[$handler_type][$query[2]]['pre_title'] = intval($_POST['pre_title']);
 	$search_prefs[$handler_type][$query[2]]['pre_title_alt'] = $tp -> toDB($_POST['pre_title_alt']);
 
-//	$tmp = addslashes(serialize($search_prefs));
-	$tmp = e107::serialize($search_prefs, true);
-
-	$check = $sql ->update("core", "e107_value='".$tmp."' WHERE e107_name='search_prefs'");
-	if($check)
+	if(e107::getConfig('search')->setPref($handler_type, $search_prefs[$handler_type])->save(false))
 	{
-		$mes->addSuccess(LAN_UPDATED);
 		e107::getLog()->add('SEARCH_05', $handler_type.', '.$query[2], E_LOG_INFORMATIVE, '');
-	}
-	elseif(0 === $check) $mes->addInfo(LAN_NO_CHANGE);
-	else
-	{
-		$mes->addError(LAN_UPDATED_FAILED, E_MESSAGE_ERROR);
-		$mes->addError(LAN_ERROR." ".$sql->getLastErrorNumber().': '.$sql->getLastErrorText());
 	}
 
 }
@@ -154,7 +145,10 @@ if (isset($_POST['update_prefs']))
 	$temp['php_limit'] = intval($_POST['php_limit']);
 	$temp['boundary'] = intval($_POST['boundary']);
 
-	e107::getConfig('search')->updatePref($temp)->save(false,true,false);
+	if(e107::getConfig('search')->updatePref($temp)->save(false,true,false) !== false)
+	{
+		$search_prefs = e107::getConfig('search')->getPref();
+	}
 /*
 	if ($admin_log->logArrayDiffs($temp, $search_prefs, 'SEARCH_01'))
 	{
