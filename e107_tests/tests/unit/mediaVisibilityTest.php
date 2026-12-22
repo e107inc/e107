@@ -54,21 +54,12 @@ class mediaVisibilityTest extends \Test\Unit
 	 */
 	private function addImage($name, $class)
 	{
-		return (int) e107::getDb()->insert('core_media', array(
-			'media_type'      => 'image/jpeg',
+		return (int) e107::getDb()->insert('core_media', \Test\Rows::media(array(
 			'media_name'      => self::PREFIX.$name,
-			'media_caption'   => '',
-			'media_description' => '',
 			'media_category'  => self::CATEGORY,
-			'media_datestamp' => time(),
-			'media_author'    => 1,
 			'media_url'       => '{e_MEDIA_IMAGE}'.self::PREFIX.$name.'.jpg',
-			'media_size'      => 1,
-			'media_dimensions' => '1 x 1',
 			'media_userclass' => $class,
-			'media_usedby'    => '',
-			'media_tags'      => '',
-		));
+		)));
 	}
 
 	private function removeProbeRows()
