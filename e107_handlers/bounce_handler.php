@@ -111,14 +111,14 @@ class e107Bounce
 
 				if(!empty($e107_userid))
 				{
-					$message .= "A user-id was detected in the email you sent: <b>" . $e107_userid . "</b><br />";
+					$message .= "A user-id was detected in the email you sent: <b>" . htmlspecialchars($e107_userid, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</b><br />";
 				}
 
 				//	$message .= "<br /><h4>Head</h4>";
 				//	$message .= print_a($head,true);
 				//	$message .= "<h4>Emails Found</h4><pre>".print_r($multiArray,TRUE). "</pre>";
 
-				$message .= "<pre>" . $strEmail . "</pre>";
+				$message .= "<pre>" . htmlspecialchars($strEmail, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</pre>";
 
 			}
 
