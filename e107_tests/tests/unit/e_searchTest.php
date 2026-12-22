@@ -29,6 +29,9 @@
 		/** @var bool */
 		private $probeBuilt = false;
 
+		/** @var int the member the probe's first row is credited to, where an addon keeps an author's id */
+		private $probeAuthor = 0;
+
 		/** @var bool whether a case has put the news item below into the database */
 		private $newsSeeded = false;
 
@@ -79,6 +82,12 @@
 				$GLOBALS[$name] = $value;
 			}
 
+			if($this->probeAuthor)
+			{
+				e107::getDb()->delete('user', 'user_id = '.$this->probeAuthor);
+				$this->probeAuthor = 0;
+			}
+
 			if($this->probeBuilt)
 			{
 				e107::getDb()->gen('DROP TABLE IF EXISTS `#' . $this->probeTable . '`');
@@ -113,7 +122,7 @@
 			$this->probeBuilt = true;
 			$created = $sql->gen('CREATE TABLE `#' . $this->probeTable . '` ('
 				. 'probe_id INT NOT NULL, probe_title VARCHAR(255) NOT NULL, probe_summary TEXT NULL,'
-				. " cb_nick VARCHAR(100) NOT NULL DEFAULT '', cb_blocked TINYINT NOT NULL DEFAULT 0, blank_nick VARCHAR(100) NOT NULL DEFAULT '',"
+				. " cb_nick VARCHAR(100) NOT NULL DEFAULT '', cb_blocked TINYINT NOT NULL DEFAULT 0, blank_author INT NOT NULL DEFAULT 0,"
 				. ' FULLTEXT KEY probe_title (probe_title), FULLTEXT KEY probe_summary (probe_summary)'
 				. ') ENGINE=' . $engine);
 
@@ -124,12 +133,12 @@
 
 			self::assertNotFalse($created, 'The probe table has to be created.');
 
-			$sql->gen('INSERT INTO `#' . $this->probeTable . '` (probe_id, probe_title, probe_summary, cb_nick, blank_nick) VALUES'
+			$sql->gen('INSERT INTO `#' . $this->probeTable . '` (probe_id, probe_title, probe_summary, cb_nick, blank_author) VALUES'
 				. " (1, 'Release wibble#wobble notes for wibble- builds',"
 				. " 'Upgrade notes for wibble.wobble and for wibbleXwobble. See #wobble on its own."
-				. " Filed as wobble(12) by O&#039;Brien.', '0.foo #bar', 'foo #bar'),"
-				. " (2, 'Second entry, about wibbleXwobble', 'No dot and no bracket anywhere in this one.', '', ''),"
-				. " (3, 'Third entry, about wibbleZwobble', NULL, '', '')");
+				. " Filed as wobble(12) by O&#039;Brien.', '0.foo #bar', " . $this->probeAuthor . '),'
+				. " (2, 'Second entry, about wibbleXwobble', 'No dot and no bracket anywhere in this one.', '', 0),"
+				. " (3, 'Third entry, about wibbleZwobble', NULL, '', 0)");
 		}
 
 		/**
@@ -174,6 +183,30 @@
 				'post_summary' => '',
 				'omit_result'  => false,
 			);
+		}
+
+		/**
+		 * The scaffold plugin authors copy has to search columns its own table has.
+		 */
+		public function testTheBlankPluginSearchesColumnsItsTableDeclares()
+		{
+			e107::coreLan('search');
+			require_once(e_HANDLER.'db_verify_class.php');
+			require_once(e_PLUGIN.'_blank/e_search.php');
+
+			$dbv = new db_verify();
+			$file = $dbv->getSqlFileTables(file_get_contents(e_PLUGIN.'_blank/_blank_sql.php'));
+			$declared = array_keys($dbv->getFields($file['data'][0]."\n"));
+
+			$addon = new _blank_search('');
+			$config = $addon->config();
+			$where = $addon->where(array('time' => 60, 'on' => 'new', 'author' => '1')).$addon->where(array('author' => 'Somebody'));
+			preg_match_all('/\bblank_\w+/', $where, $filtered);
+
+			$used = array_merge($config['return_fields'], array_keys($config['search_fields']), array_keys($config['order']), $filtered[0]);
+
+			self::assertSame(array('blank_date', 'blank_author', 'blank_author'), $filtered[0]);
+			self::assertSame(array(), array_values(array_diff($used, $declared)));
 		}
 
 		/**
@@ -782,6 +815,21 @@
 		 */
 		public function testAnAuthorHoldingAHashReachesTheServerAsTyped($plugin)
 		{
+			$this->probeAuthor = (int) e107::getDb()->insert('user', array(
+				'user_name'      => 'foo #bar',
+				'user_loginname' => 'probe_author',
+				'user_email'     => 'probe_author@example.com',
+				'user_password'  => '',
+				'user_ban'       => 0,
+				'user_join'      => 1262304000,
+				'user_class'     => '',
+				'user_perms'     => '',
+				'user_prefs'     => '',
+				'user_realm'     => '',
+				'user_xup'       => '',
+			));
+			self::assertGreaterThan(0, $this->probeAuthor);
+
 			$where = $this->searchAddon($plugin)->where(array('author' => 'foo #bar'));
 
 			self::assertStringContainsString('Release wibble#wobble', $this->searchProbe('builds', 0, 1, $where),
