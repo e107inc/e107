@@ -103,14 +103,19 @@ if (!empty($_POST['submit_a_question']) && $canAskQuestion && $tokenOk)
 {
 	$existing = $sql->select('faqs','faq_id',"faq_answer='' AND faq_author_ip = '".USERIP."' ");
 
+	$question = filter_input(INPUT_POST, 'ask_a_question', FILTER_SANITIZE_STRING);
+	$hasText = preg_match('/[^\p{Z}\p{Cc}\p{Cf}]/u', html_entity_decode((string) $question, ENT_QUOTES, 'UTF-8'));
+
 	if(!empty($faqpref['submit_question_limit']) && $existing >= $faqpref['submit_question_limit'])
 	{
 		e107::getMessage()->setTitle(LAN_WARNING,E_MESSAGE_INFO)->addInfo(LAN_FAQS_005);
 	}
+	elseif(!$hasText)
+	{
+		e107::getMessage()->addError(LAN_REQUIRED_BLANK);
+	}
 	else
 	{
-		$question = filter_input(INPUT_POST, 'ask_a_question', FILTER_SANITIZE_STRING);
-
 		$insert = array(
 			'faq_id'        => 0,
 			'faq_parent'    => 0, // meaning 'unassigned/unanswered'.
