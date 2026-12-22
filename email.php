@@ -24,6 +24,7 @@ if (!check_class(varset($pref['email_item_class'],e_UC_MEMBER)))
 }
 
 e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/lan_'.e_PAGE);
+e107::getLanguage()->bcDefs(array('PAGE_NAME' => 'LAN_EMAIL_PAGE_NAME'));
 
 require_once(HEADERF);
 

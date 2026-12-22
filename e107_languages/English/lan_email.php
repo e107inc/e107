@@ -9,7 +9,7 @@
 |     $Author$
 +----------------------------------------------------------------------------+
 */
-if (!defined("PAGE_NAME")) { define("PAGE_NAME", "Email"); }
+define("LAN_EMAIL_PAGE_NAME", "Email");
 
 define("LAN_EMAIL_1", "From:");
 define("LAN_EMAIL_2", "IP address of sender:");
