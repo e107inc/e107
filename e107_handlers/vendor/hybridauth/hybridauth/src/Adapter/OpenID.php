@@ -173,6 +173,10 @@ abstract class OpenID extends AbstractAdapter implements AdapterInterface
             throw new UnexpectedApiResponseException('Invalid response received.');
         }
 
+        if ($this->openIdClient->server !== $this->getProviderServer()) {
+            throw new UnexpectedApiResponseException('Response received from another provider.');
+        }
+
         $openidAttributes = $this->openIdClient->getAttributes();
 
         if (!$this->openIdClient->identity) {
@@ -183,6 +187,19 @@ abstract class OpenID extends AbstractAdapter implements AdapterInterface
 
         /* with openid providers we only get user profiles once, so we store it */
         $this->storage->set($this->providerId . '.user', $userProfile);
+    }
+
+    /**
+     * The server that may vouch for this provider's users: the one discovery finds from the provider's own identifier.
+     *
+     * @return string|false false when it finds none
+     */
+    protected function getProviderServer()
+    {
+        $client = clone $this->openIdClient;
+        $client->identity = $this->openidIdentifier;
+
+        return $client->discover($client->identity);
     }
 
     /**
