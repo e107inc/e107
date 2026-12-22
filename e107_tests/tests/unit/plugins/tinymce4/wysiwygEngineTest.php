@@ -48,6 +48,7 @@ class wysiwygEngineTest extends \Test\Unit
 		'paste_data_images' => 'false',
 		'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
 		'custom_elements'   => '{"x-bbcode": {"extends": "span", "attributes": ["alt"]}}',
+		'end_container_on_empty_block' => 'false',
 	);
 
 	/** @var array[] TinyMCE 4 plugin => the options rendered for HugeRTE when the template neither loads the plugin nor names a value for them */
