@@ -845,8 +845,7 @@ class e_menuManager
 
 		$row = $sql->fetch();
 
-		$listtype 	= substr($row['menu_pages'], 0, 1);
-		$menu_pages = (string) substr($row['menu_pages'], 2);
+		list($listtype, $menu_pages) = array_pad(explode('-', $row['menu_pages'], 2), 2, '');
 		$menu_pages = str_replace("|", "\n", $menu_pages);
 
 		$text = "<div>
@@ -882,7 +881,7 @@ class e_menuManager
 
 				<textarea name='pagelist' class='e-save span3 tbox' cols='60' rows='8'>" . $menu_pages . "</textarea>
 			</div>
-			<div class='  span4 col-md-4'><small>".MENLAN_28."</small></div>
+			<div class='  span4 col-md-4'><small>".$tp->toHTML(MENLAN_28, true)."</small></div>
 		</div></td></tr>
 		</table>";
 
