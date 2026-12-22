@@ -107,6 +107,37 @@ class ldap_authTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array<string, array{string, string, string, int}> who may read names, the server type, the typed name and the AUTH_ result
+	 */
+	public function namesTheSearchAccountMayNotRead()
+	{
+		return array(
+			'read by the member, the name'                => array('the member', 'LDAP', 'Ann Example', -1),
+			'read by the member, the name, in eDirectory' => array('the member', 'eDirectory', 'ANN EXAMPLE', -1),
+			'read by the member, an accent'               => array('the member', 'LDAP', "ann \xC3\xA9xample", 1),
+			'read by nobody, the name'                    => array('nobody', 'LDAP', 'Ann Example', -1),
+			'read by nobody, the name, in eDirectory'     => array('nobody', 'eDirectory', 'ANN EXAMPLE', -1),
+			'read by nobody, a star'                      => array('nobody', 'LDAP', 'ann*', 1),
+			'read by nobody, two spaces'                  => array('nobody', 'LDAP', 'ann  example', 1),
+			'read by nobody, a space after it'            => array('nobody', 'eDirectory', 'ann example ', 1),
+		);
+	}
+
+	/**
+	 * @dataProvider namesTheSearchAccountMayNotRead
+	 * @param string $readers
+	 * @param string $serverType
+	 * @param string $name
+	 * @param int $expected
+	 */
+	public function testANameTheSearchAccountMayNotReadShutsNobodyOut($readers, $serverType, $name, $expected)
+	{
+		list($result) = $this->signIn($serverType, $name, $searched, $readers);
+
+		self::assertSame($expected, $result);
+	}
+
+	/**
 	 * @return array<string, string[]> the server type, and the filter it is searched with for the name below
 	 */
 	public function filters()
@@ -136,9 +167,10 @@ class ldap_authTest extends \Test\Unit
 	 * @param string $serverType
 	 * @param string $name
 	 * @param string[]|null $searched set to the filters the directory was searched with
+	 * @param string $readers who may read a member's name: 'everyone', 'the member' or 'nobody'
 	 * @return array the AUTH_ result, then the details to copy
 	 */
-	private function signIn($serverType, $name, &$searched = null)
+	private function signIn($serverType, $name, &$searched = null, $readers = 'everyone')
 	{
 		if(extension_loaded('ldap'))
 		{
@@ -156,6 +188,7 @@ class ldap_authTest extends \Test\Unit
 
 		$php = <<<'PHP'
 require_once(%s);
+$fakeLdapNameReaders = %s;
 require_once(e_PLUGIN.'alt_auth/alt_auth_login_class.php');
 require_once(e_PLUGIN.'alt_auth/ldap_auth.php');
 $copied = array();
@@ -164,7 +197,7 @@ $result = $login->login(%s, FAKE_LDAP_PASSWORD, $copied);
 echo "\n@@", json_encode(array($result, $copied, $fakeLdapFilters)), "@@\n";
 PHP;
 
-		list($output) = $this->runInBootedCli(sprintf($php, var_export(__DIR__.'/fixtures/FakeLdapDirectory.php', true), var_export($name, true)));
+		list($output) = $this->runInBootedCli(sprintf($php, var_export(__DIR__.'/fixtures/FakeLdapDirectory.php', true), var_export($readers, true), var_export($name, true)));
 		$printed = implode("\n", $output);
 		self::assertSame(1, preg_match('/@@(.*)@@/', $printed, $match), "the child reported nothing:\n".$printed);
 

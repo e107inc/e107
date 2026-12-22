@@ -159,6 +159,7 @@ class auth_login_ldap extends alt_auth_base
 		*/
 		// echo "Login to server type: {$this->serverType}<br />";
 		$current_filter = "";
+		$nameIsHidden = false;
 		if ($this->serverType == "ActiveDirectory")
 		{
 			$checkDn = $uname . '@' . $this->dn;
@@ -217,6 +218,7 @@ class auth_login_ldap extends alt_auth_base
 				else
 				{
 					$checkDn = $query_result[0]["dn"];
+					$nameIsHidden = empty($query_result[0][$nameAttribute]);
 					$this->close();
 					$this->connect();
 				}
@@ -230,6 +232,7 @@ class auth_login_ldap extends alt_auth_base
 			// But bind can return success even if no password! Does reject an invalid password, however
 			if ($connect_only) return AUTH_SUCCESS;
 			if (trim($pass) == '') return AUTH_BADPASSWORD; // Pick up a blank password
+			if ($nameIsHidden && !$this->isNamedInOwnEntry($checkDn, $nameAttribute, $uname)) return AUTH_NOUSER;
 			if (count($this->copyAttribs) == 0) return AUTH_SUCCESS; // No attributes required - we're done
 			$ldap_attributes = array_values(array_unique($this->copyAttribs));
 			if ($this->serverType == "ActiveDirectory")
@@ -290,7 +293,24 @@ class auth_login_ldap extends alt_auth_base
 
 
 	/**
-	 * Whether a directory entry has exactly the typed name, apart from capital letters, where the directory also matches one with other spaces or accents.
+	 * {@see auth_login_ldap::isNamed()} for the entry as the person signing in may read it, which often shows more than the search account sees.
+	 *
+	 * @param string $dn the entry the connection is bound as
+	 * @param string $attribute in lower case
+	 * @param string $name
+	 * @return bool true too when the entry cannot be read
+	 */
+	private function isNamedInOwnEntry($dn, $attribute, $name)
+	{
+		$result = @ldap_read($this->connection, $dn, '(objectclass=*)', array($attribute));
+		$entries = $result ? ldap_get_entries($this->connection, $result) : array('count' => 0);
+
+		return $entries['count'] != 1 || $this->isNamed($entries[0], $attribute, $name);
+	}
+
+
+	/**
+	 * Whether a directory entry has exactly the typed name, apart from capital letters, where the directory also matches one with other spaces or accents. When the entry does not show its name, any name without extra spaces counts.
 	 *
 	 * @param array $entry one entry of ldap_get_entries()
 	 * @param string $attribute in lower case
@@ -299,7 +319,12 @@ class auth_login_ldap extends alt_auth_base
 	 */
 	private function isNamed(array $entry, $attribute, $name)
 	{
-		$names = isset($entry[$attribute]) ? $entry[$attribute] : array();
+		if (empty($entry[$attribute]))
+		{
+			return $name === trim(preg_replace('/ +/', ' ', $name));
+		}
+
+		$names = $entry[$attribute];
 		unset($names['count']);
 
 		foreach ($names as $known)

@@ -19,6 +19,12 @@ const FAKE_LDAP_PASSWORD = 'p7ld-secret';
 /** @var string[] $fakeLdapFilters each filter the directory was searched with */
 $fakeLdapFilters = array();
 
+/** @var string $fakeLdapNameReaders who may read a member's name: 'everyone', 'the member' or 'nobody' */
+$fakeLdapNameReaders = 'everyone';
+
+/** @var string|null $fakeLdapBoundAs */
+$fakeLdapBoundAs = null;
+
 function ldap_connect($host = null)
 {
 	return $host;
@@ -46,6 +52,7 @@ function ldap_error($connection)
 
 function ldap_bind($connection, $dn = null, $password = null)
 {
+	$GLOBALS['fakeLdapBoundAs'] = $dn;
 	$isKnown = $dn === FAKE_LDAP_DN || substr((string) $dn, -14) === '@e107help.test';
 
 	return $dn === null || ($password === FAKE_LDAP_PASSWORD && $isKnown);
@@ -72,6 +79,11 @@ function ldap_search($connection, $base, $filter, $attributes = array())
 	return array($match[1], preg_match('/^' . $pattern . '$/', $held) ? 1 : 0);
 }
 
+function ldap_read($connection, $dn, $filter, $attributes = array())
+{
+	return array($attributes[0], $dn === FAKE_LDAP_DN ? 1 : 0);
+}
+
 function ldap_get_entries($connection, $result)
 {
 	list($attribute, $count) = $result;
@@ -80,10 +92,17 @@ function ldap_get_entries($connection, $result)
 		return array('count' => 0);
 	}
 
-	return array('count' => 1, 0 => array($attribute => array('count' => 1, 0 => 'Ann Example'), 0 => $attribute, 'mail' => array('count' => 1, 0 => 'ann@e107help.test'), 1 => 'mail', 'count' => 2, 'dn' => FAKE_LDAP_DN));
+	$entry = array('mail' => array('count' => 1, 0 => 'ann@e107help.test'), 0 => 'mail', 'count' => 1, 'dn' => FAKE_LDAP_DN);
+	$readers = $GLOBALS['fakeLdapNameReaders'];
+	if ($readers === 'everyone' || ($readers === 'the member' && $GLOBALS['fakeLdapBoundAs'] === FAKE_LDAP_DN))
+	{
+		$entry = array($attribute => array('count' => 1, 0 => 'Ann Example'), 1 => $attribute, 'count' => 2) + $entry;
+	}
+
+	return array('count' => 1, 0 => $entry);
 }
 
 function fakeLdapFold($value)
 {
-	return preg_replace('/ +/', ' ', strtolower(str_replace("\xC3\xA9", 'e', $value)));
+	return trim(preg_replace('/ +/', ' ', strtolower(str_replace("\xC3\xA9", 'e', $value))));
 }
