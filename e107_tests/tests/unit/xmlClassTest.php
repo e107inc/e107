@@ -382,7 +382,7 @@
 
 			$read = simplexml_load_string($model->toXML());
 
-			$this->assertCount(3, $read->data->field);
+			$this->assertSame(3, count($read->data->field));
 			$this->assertSame($stored, (string) $read->data->field[0]);
 			$this->assertSame('7', (string) $read->data->field[1]);
 			$this->assertSame('', (string) $read->data->field[2]);
