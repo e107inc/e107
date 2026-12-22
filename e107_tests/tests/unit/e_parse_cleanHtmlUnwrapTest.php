@@ -65,6 +65,35 @@ class e_parse_cleanHtmlUnwrapTest extends \Test\Unit
 		$this->assertSame('<p>One</p><p>Two</p>', $this->parserWithoutScriptAccess()->cleanHtml('<' . $tag . '><p>One</p><p>Two</p></' . $tag . '>'));
 	}
 
+	public function testATagWithAnOddNameOffTheAllowListKeepsItsParagraph()
+	{
+		foreach(array('my-box', 'my_box') as $tag)
+		{
+			$this->assertSame('<p class="c">a</p>', $this->parserWithoutScriptAccess()->cleanHtml('<' . $tag . '><p class="c" onclick="x()">a</p></' . $tag . '>'), $tag);
+		}
+	}
+
+	public function testCleaningTakesTimeInStepWithTheNumberOfTags()
+	{
+		$tp = $this->parserWithoutScriptAccess();
+		$texts = array(
+			str_repeat('<p>', 60000),
+			str_repeat('<pre>x</pre>', 20000),
+			'<b></b>' . str_repeat('<!--< -->', 90000),
+			str_repeat('<hr>', 50000) . str_repeat('<x></x>', 30000),
+		);
+
+		foreach($texts as $text)
+		{
+			$before = getrusage();
+
+			$tp->cleanHtml($text);
+
+			$after = getrusage();
+			$this->assertLessThan(4, $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec'], substr($text, 0, 16));
+		}
+	}
+
 	public function testATableFooterKeepsItsRow()
 	{
 		$stored = $this->parserWithoutScriptAccess()->cleanHtml('<table><tbody><tr><td>Item</td></tr></tbody><tfoot><tr><td>TOTAL</td></tr></tfoot></table>');

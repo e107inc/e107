@@ -366,7 +366,6 @@ class e_parse
 	private $nodesToDelete    = array();
 	private $nodesToConvert   = array();
 	private $nodesToDisableSC = array();
-	private $pathList         = array();
 
 	/** @var string what {@see e_parse::cleanHtml()} writes for each line break while libxml2 holds the text, and turns back into one after */
 	private static $lineBreakMarker = '__E_PARSER_CLEAN_HTML_LINE_BREAK__';
@@ -8420,31 +8419,25 @@ class e_parse
 		$this->nodesToConvert = array(); // required.
 		$this->nodesToDelete = array(); // required.
 		$this->nodesToDisableSC = array(); // required.
-		$this->pathList = array(); // required.
 		$this->removedList = array();
 
-		$tmp = $doc->getElementsByTagName('*');
+		$removedWhole = array_flip(array_diff(array_merge(self::$postScriptTags, explode('|', self::ELEMENTS_NOT_READ_AS_HTML)), self::$voidTags));
 
-		/** @var DOMElement $node */
-		foreach ($tmp as $node)
+		for ($node = $doc->documentElement; $node !== null; $node = self::elementAfter($node, $goInside))
 		{
-			$path = $node->getNodePath();
+			$tag = $node->nodeName;
+			$goInside = false;
 
-			//	echo "<br />Path = ".$path;
-			//   $tag = strval(basename($path));
-
-
-			if (strpos($path, '/code') !== false || strpos($path, '/pre') !== false) //  treat as html.
+			if (strpos($tag, 'code') === 0 || strpos($tag, 'pre') === 0) //  treat as html.
 			{
-				$this->pathList[] = $path;
-				//     $this->nodesToConvert[] =  $node->parentNode; // $node;
 				$this->nodesToDisableSC[] = $node;
 				continue;
 			}
 
+			$allowed = in_array($tag, $this->allowedTags);
+			$goInside = $allowed || (!isset($removedWhole[$tag]) && $node->parentNode instanceof DOMElement);
 
-			$tag = preg_replace('/([a-z0-9\[\]\/]*)?\/([\w\-]*)(\[(\d)*\])?$/i', '$2', $path);
-			if (!in_array($tag, $this->allowedTags))
+			if (!$allowed)
 			{
 
 				$this->removedList['tags'][] = $tag;
@@ -8508,7 +8501,7 @@ class e_parse
 
 		}
 
-		$removedWhole = array_flip(array_diff(array_merge(self::$postScriptTags, explode('|', self::ELEMENTS_NOT_READ_AS_HTML)), self::$voidTags));
+		$detached = $doc->createElement('div');
 
 		foreach ($this->nodesToDelete as $node)
 		{
@@ -8517,14 +8510,14 @@ class e_parse
 				self::moveChildrenOut($node);
 			}
 
-			$node->parentNode->removeChild($node);
+			$detached->appendChild($node);
 		}
 
 		// Disable Shortcodes in pre/code
 
 		foreach ($this->nodesToDisableSC as $key => $node)
 		{
-			$value = $node->C14N();
+			$value = self::canonicalText($node);
 
 			if (empty($value))
 			{
@@ -8561,7 +8554,8 @@ class e_parse
 				self::setKeptAttribute($newNode, 'style', $style);
 			}
 
-			$node->parentNode->replaceChild($newNode, $node);
+			$node->parentNode->insertBefore($newNode, $node);
+			$detached->appendChild($node);
 		}
 
 
@@ -8680,6 +8674,52 @@ class e_parse
 	}
 
 	/**
+	 * @param DOMNode $node
+	 * @param bool    $within whether what is inside $node comes next, when it is an element
+	 * @return DOMNode|null the node after $node in the document
+	 */
+	private static function nodeAfter($node, $within)
+	{
+		$next = ($within && $node instanceof DOMElement) ? $node->firstChild : null;
+
+		while ($next === null && $node instanceof DOMNode && !$node instanceof DOMDocument)
+		{
+			$next = $node->nextSibling;
+			$node = $node->parentNode;
+		}
+
+		return $next;
+	}
+
+	/**
+	 * @param DOMElement $node
+	 * @param bool       $within whether an element inside $node may come next
+	 * @return DOMElement|null the element after $node in the document
+	 */
+	private static function elementAfter($node, $within)
+	{
+		do
+		{
+			$node = self::nodeAfter($node, $within);
+		}
+		while ($node !== null && !$node instanceof DOMElement);
+
+		return $node;
+	}
+
+	/**
+	 * @param DOMElement $node
+	 * @return string the canonical XML of $node
+	 */
+	private static function canonicalText($node)
+	{
+		$alone = new DOMDocument();
+		$alone->appendChild($alone->importNode($node, true));
+
+		return $alone->C14N();
+	}
+
+	/**
 	 * Load $html into $doc so that every libxml2 version keeps a "<" that cannot open markup as text.
 	 *
 	 * @param DOMDocument $doc
@@ -8704,12 +8744,9 @@ class e_parse
 			return;
 		}
 
-		$xpath = new DOMXPath($doc);
-		$holds = '[contains(., "' . $reference . '")]';
-
-		foreach ($xpath->query('//text()' . $holds . ' | //comment()' . $holds . ' | //processing-instruction()' . $holds) as $node)
+		for ($node = $doc->firstChild; $node !== null; $node = self::nodeAfter($node, true))
 		{
-			if ($node->nodeType !== XML_TEXT_NODE)
+			if (in_array($node->nodeType, array(XML_CDATA_SECTION_NODE, XML_COMMENT_NODE, XML_PI_NODE)) && strpos($node->nodeValue, $reference) !== false)
 			{
 				$node->nodeValue = str_replace($reference, '<', $node->nodeValue);
 			}
@@ -8740,24 +8777,19 @@ class e_parse
 	 */
 	private function normalizeVoidElements($doc)
 	{
-		$voidTags = self::$voidTags;
+		$toFix = array();
 
-		foreach ($voidTags as $tagName)
+		for ($node = $doc->documentElement; $node !== null; $node = self::elementAfter($node, true))
 		{
-			$nodes = $doc->getElementsByTagName($tagName);
-			$toFix = array();
-			foreach ($nodes as $node)
+			if ($node->hasChildNodes() && in_array($node->nodeName, self::$voidTags))
 			{
-				if ($node->hasChildNodes())
-				{
-					$toFix[] = $node;
-				}
+				$toFix[] = $node;
 			}
+		}
 
-			foreach ($toFix as $node)
-			{
-				self::moveChildrenOut($node);
-			}
+		foreach ($toFix as $node)
+		{
+			self::moveChildrenOut($node);
 		}
 	}
 
