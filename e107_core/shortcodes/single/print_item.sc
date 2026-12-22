@@ -7,9 +7,16 @@ if(empty($parm))
 
 $parms = explode("^",$parm);
 
-if(deftrue('BOOTSTRAP'))
+$bootstrap = (int) deftrue('BOOTSTRAP');
+$glyph = $bootstrap > 3 ? (string) e107::getParser()->toGlyph('fa-print', false) : '';
+
+if($bootstrap > 0 && $bootstrap < 4)
 {
 	$img = "<span class='glyphicon glyphicon-print' aria-hidden='true'></span>";
+}
+elseif($glyph !== '' && strpos($glyph, 'glyphicon') === false)
+{
+	$img = $glyph;
 }
 elseif (defined("ICONPRINT") && file_exists(THEME."images/".ICONPRINT))
 {
