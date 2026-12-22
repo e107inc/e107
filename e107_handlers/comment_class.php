@@ -663,8 +663,10 @@ class comment
 	 * A moderator holds 'B', the permission deleteComment() and approveComment()
 	 * ask for and the one the admin comment manager rewrites comment text under.
 	 * Anybody else edits their own comment, while the site allows comment
-	 * editing and while no moderator has locked that comment, which is the rule
-	 * sc_comment_edit() renders the control by.
+	 * editing and while no moderator has locked or blocked that comment, the rule
+	 * {@see comment_shortcodes::sc_comment_edit()} renders the control by. Where
+	 * the site approves their comments first, the rewritten one waits for approval
+	 * again.
 	 *
 	 * USERID is 0 for a caller with no account and an anonymous comment stores
 	 * comment_author_id 0, so an author predicate on its own would match every
@@ -677,6 +679,7 @@ class comment
 	 */
 	private function updateCommentText($id, $comment)
 	{
+		$set = "comment_comment='".$comment."'";
 		$where = 'comment_id = '.(int) $id;
 
 		if(!$this->moderator)
@@ -686,10 +689,15 @@ class comment
 				return false;
 			}
 
-			$where .= ' AND comment_author_id = '.(int) USERID.' AND comment_lock < 1';
+			$where .= ' AND comment_author_id = '.(int) USERID.' AND comment_lock < 1 AND comment_blocked != 1';
+
+			if($this->moderateComment(e107::getPref('comments_moderate')))
+			{
+				$set .= ', comment_blocked=2';
+			}
 		}
 
-		return (bool) e107::getDb()->update('comments', "comment_comment='".$comment."' WHERE ".$where);
+		return (bool) e107::getDb()->update('comments', $set.' WHERE '.$where);
 	}
 
 	/**
