@@ -149,10 +149,10 @@
 		public function testUpgradingTheUserPluginClearsAccountsDeletedBefore()
 		{
 			$xup = 'Facebook_100000000000005';
-			$deleted = $this->haveProviderUser('Deleted-Login-0', $xup);
-			$member = $this->haveProviderUser('xupkept', 'Facebook_100000000000006');
+			$deleted = $this->haveProviderUser('xupcleared', $xup);
+			$member = $this->haveProviderUser('Deleted-Login-0', 'Facebook_100000000000006');
 			$sql = e107::getDb();
-			$sql->createQueryBuilder()->update('user')->set('user_ban', 5)->set('user_class', '3')->set('user_admin', 1)->set('user_perms', '4')->where('user_id', $deleted)->execute();
+			$sql->createQueryBuilder()->update('user')->set('user_loginname', 'Deleted-Login-'.$deleted)->set('user_ban', 3)->set('user_class', '3')->set('user_admin', 1)->set('user_perms', '4')->where('user_id', $deleted)->execute();
 			$sql->createQueryBuilder()->update('user')->set('user_class', '3')->where('user_id', $member)->execute();
 
 			require_once(e_PLUGIN.'user/user_setup.php');
@@ -167,6 +167,16 @@
 			};
 			$this->assertSame('||0|', $kept($deleted));
 			$this->assertSame('Facebook_100000000000006|3|0|', $kept($member));
+
+			$closed = $sql->createQueryBuilder()->select('user_ban', 'user_email', 'user_password')->from('user')->where('user_id', $deleted)->fetchRow();
+			$this->assertSame('5|', $closed['user_ban'].'|'.$closed['user_email']);
+			$this->assertNotSame(md5(self::FIXTURE_PASS), $closed['user_password']);
+
+			$sql->createQueryBuilder()->update('user')->set('user_class', '3')->set('user_ban', USER_VALIDATED)->where('user_id', $deleted)->execute();
+			$this->assertTrue($setup->upgrade_required());
+			$setup->upgrade_post();
+			$this->assertSame('||0|', $kept($deleted));
+			$this->assertSame(USER_VALIDATED, (int) $sql->createQueryBuilder()->select('user_ban')->from('user')->where('user_id', $deleted)->fetchOne());
 		}
 
 		/**
