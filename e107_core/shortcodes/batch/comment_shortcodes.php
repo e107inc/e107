@@ -498,7 +498,13 @@ class comment_shortcodes extends e_shortcode
 	{
 		global $LOCATION;
 		$tp = e107::getParser();
-		return (isset($this->var['user_location']) && $this->var['user_location'] ? COMLAN_313.": ".$tp->toHTML($this->var['user_location'], TRUE) : '');
+
+		if(empty($this->var['user_location']) || !e107::getUserExt()->isVisibleToViewer('user_location', $this->var))
+		{
+			return '';
+		}
+
+		return COMLAN_313.": ".$tp->toHTML($this->var['user_location'], TRUE);
 	}
 
 
