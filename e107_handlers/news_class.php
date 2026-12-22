@@ -748,6 +748,24 @@ class e_news_item extends e_front_model
 	}
 
 	/**
+	 * Whether a member of $classes may read this version of a news item now, by the rule of {@see e_news_item::visibleToClasses()}; for an item already read, or a version the news table no longer holds.
+	 *
+	 * @param array $item news_class, news_start and news_end
+	 * @param int[] $classes the member's class ids
+	 * @return bool
+	 */
+	public static function isVisibleTo(array $item, array $classes)
+	{
+		$now = time();
+		$allowed = explode(',', $item['news_class']);
+
+		return $item['news_start'] < $now
+			&& (empty($item['news_end']) || $item['news_end'] > $now)
+			&& !in_array((string) e_UC_NOBODY, $allowed, true)
+			&& count(array_intersect($allowed, $classes)) > 0;
+	}
+
+	/**
 	 * Minutes a cached rendering of news items may have been kept, for {@see ecache::retrieve()}: none written before a minute had passed since the clock last started or ended an item.
 	 *
 	 * Runs two queries on $db while $cache is on, and none while it is off.

@@ -25,6 +25,9 @@ class notify
 {
 	public $notify_prefs;
 
+	/** @var array[] the versions of a news item the notification shows, each with news_class, news_start and news_end */
+	private $newsVersions = array();
+
 	function __construct()
 	{
 		e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/lan_notify.php');
@@ -136,6 +139,7 @@ class notify
         }
 
 		$message = print_a($data,true); 
+		$this->newsVersions = $this->newsVersionsIn($data);
 		$this->sendForAuthor(0, $id, 'Event Triggered: '.$id, $message);	
 	}
 
@@ -182,15 +186,63 @@ class notify
 
 
 	/**
-	 * Which members of the class an event is configured for are sent it; a plugin's e_notify.php overrides this to leave out those who may not see what the event is about.
+	 * Which members of the class an event is configured for are sent it: for a news item, those who may read every version shown, and the administrators whose news list shows it; a plugin's e_notify.php overrides this to leave out those who may not see what the event is about.
 	 *
 	 * @param string $id    event ID
-	 * @param array  $users user rows, each with user_id, user_name, user_email, user_join and user_lastvisit
+	 * @param array  $users user rows, each with user_id, user_name, user_email, user_join, user_lastvisit, user_class, user_admin and user_perms
 	 * @return array the rows to send to
 	 */
 	protected function filterRecipients($id, array $users)
 	{
-		return $users;
+		$versions = $this->newsVersions;
+
+		if(!$versions)
+		{
+			return $users;
+		}
+
+		return array_filter($users, function ($row) use ($versions)
+		{
+			$user = new e_system_user($row);
+
+			foreach($versions as $version)
+			{
+				if(!e_news_item::isVisibleTo($version, $user->getClassList()) && !$user->checkAdminPerms('H|H0|H1|H2'))
+				{
+					return false;
+				}
+			}
+
+			return true;
+		});
+	}
+
+
+	/**
+	 * The versions of a news item an event's data holds: the stored item, and the one it replaced.
+	 *
+	 * @param mixed $data what the event passes: the item itself, or the newData, oldData, id and table of an admin page
+	 * @return array[] none when the data is not about a news item
+	 */
+	private function newsVersionsIn($data)
+	{
+		$fields = array('news_class', 'news_start', 'news_end');
+		$old = array();
+
+		if(isset($data['table'], $data['id']) && $data['table'] === 'news')
+		{
+			$old = (array) $data['oldData'];
+			$data = array('news_id' => $data['id']);
+		}
+
+		if(empty($data['news_id']))
+		{
+			return array();
+		}
+
+		$stored = e107::getDb()->retrieve('news', implode(', ', $fields), 'news_id = '.(int) $data['news_id']);
+
+		return array_values(array_filter(array($stored, array_intersect_key($old, array_flip($fields)))));
 	}
 
 
@@ -273,7 +325,7 @@ class notify
 					break;
 			}
 
-			$qry = 'SELECT user_id,user_name,user_email,user_join,user_lastvisit FROM `#user` WHERE '.$qry;
+			$qry = 'SELECT user_id,user_name,user_email,user_join,user_lastvisit,user_class,user_admin,user_perms FROM `#user` WHERE '.$qry;
 
 			if ($blockOriginator)
 			{
@@ -485,6 +537,7 @@ class notify
 	 */
 	function notify_newspost($data)
 	{
+		$this->newsVersions = $this->newsVersionsIn($data);
 		$message = '<b>'.$data['news_title'].'</b>';
 		if (vartrue($data['news_summary'])) $message .= '<br /><br />'.$data['news_summary'];
 		if (vartrue($data['news_body'])) $message .= '<br /><br />'.$data['news_body'];
@@ -498,6 +551,7 @@ class notify
 	 */
 	function notify_newsupd($data)
 	{
+		$this->newsVersions = $this->newsVersionsIn($data);
 		$message = '<b>'.$data['news_title'].'</b>';
 		if (vartrue($data['news_summary'])) $message .= '<br /><br />'.$data['news_summary'];
 		if (vartrue($data['news_body'])) $message .= '<br /><br />'.$data['news_body'];
@@ -553,6 +607,7 @@ class notify
 	 */
 	function notify_admin_news_notify($data)
 	{
+		$this->newsVersions = $this->newsVersionsIn($data);
 		$tp = e107::getParser();
 		$sql = e107::getDb();
 
