@@ -12,7 +12,7 @@
  *
  * @group plugins
  */
-class download_shortcodesAuthorEmailTest extends \Codeception\Test\Unit
+class download_shortcodesAuthorEmailTest extends \Test\Unit
 {
 	protected function _before()
 	{
