@@ -6270,6 +6270,13 @@ class e_admin_controller_ui extends e_admin_controller
 
 		$searchTerm   = $tp->toDB($searchTerm);
 		$searchQuery  = $this->fixSearchWildcards($searchTerm);
+		$searchWords  = strpos($searchQuery, '|') === false ? array() : array_filter(explode('|', $searchQuery), 'strlen');
+
+		if(count($searchWords) > 3) // avoid excessively long query.
+		{
+			$searchWords = array(str_replace('|', ' ', $searchQuery));
+		}
+
 		$searchFilter = $this->_parseFilterRequest($filterOptions);
 
 		$listQry = $this->listQry; // check for modification during parseFilterRequest();
@@ -6454,7 +6461,7 @@ class e_admin_controller_ui extends e_admin_controller
 				}
 
 
-				if(strpos($searchQuery, '|') === false  ) // search multiple words across fields.
+				if(!$searchWords)
 				{
 					$filter[] = $var['__tableField'] . " LIKE '%" . $searchQuery . "%'";
 				}
@@ -6468,37 +6475,34 @@ class e_admin_controller_ui extends e_admin_controller
 			}
 		}
 
-		if(strpos($searchQuery, '|') !== false) // search multiple words across fields.
+		if($searchWords) // search multiple words across fields.
 		{
-			$tmp = explode('|', $searchQuery);
+			$everyWord = array();
 
-			if(count($tmp) < 4) // avoid excessively long query.
+			foreach($searchWords as $word)
 			{
+				$anyField = array();
 
-					foreach($tmp as $splitSearchQuery)
+				foreach($fields as $var)
+				{
+					if(!$this->_isSearchableType($var, $word) || in_array(varset($var['data']), array('int', 'integer'), true) || $var['type'] === 'int' || $var['type'] === 'integer')
 					{
-						if(!empty($splitSearchQuery))
-						{
-							$multiWordSearch = [];
-							foreach($fields as $key => $var)
-							{
-								if(!$this->_isSearchableType($var, $splitSearchQuery) || in_array(varset($var['data']), array('int', 'integer'), true) || $var['type'] === 'int' || $var['type'] === 'integer')
-								{
-									continue;
-								}
-
-								$multiWordSearch[] = $var['__tableField'] . " LIKE '%" . $splitSearchQuery . "%'";
-							}
-
-							if($multiWordSearch)
-							{
-								$searchQry[] = '('.implode(' OR ', $multiWordSearch).')';
-							}
-						}
+						continue;
 					}
 
+					$anyField[] = $var['__tableField'] . " LIKE '%" . $word . "%'";
+				}
+
+				if($anyField)
+				{
+					$everyWord[] = '('.implode(' OR ', $anyField).')';
+				}
 			}
 
+			if($everyWord)
+			{
+				$filter[] = '('.implode(' AND ', $everyWord).')';
+			}
 		}
 
 	//	fwrite(STDOUT, __LINE__ . print_r($filter,true) . "\n");
@@ -6752,14 +6756,14 @@ class e_admin_controller_ui extends e_admin_controller
 	}
 
 	/**
-	 * Whether a term can be matched against a field by its type, which a field refusing search never can.
+	 * Whether a term can be matched against a field by its type, which a field refusing search, or declaring no 'data', never can.
 	 * @param array $field
 	 * @param string $searchQuery
 	 * @return bool
 	 */
 	private function _isSearchableType($field, $searchQuery)
 	{
-		if($this->_refusesSearch($field))
+		if($this->_refusesSearch($field) || empty($field['data']))
 		{
 			return false;
 		}
@@ -6768,7 +6772,7 @@ class e_admin_controller_ui extends e_admin_controller
 
 		$type = varset($field['type']);
 
-		if($type === 'method' && !empty($field['data']) && ($field['data'] === 'string' || $field['data'] === 'str' || $field['data'] === 'safestr' || $field['data'] === 'int'))
+		if($type === 'method' && ($field['data'] === 'string' || $field['data'] === 'str' || $field['data'] === 'safestr' || $field['data'] === 'int'))
 		{
 			$searchable_types[] = 'method';
 		}
