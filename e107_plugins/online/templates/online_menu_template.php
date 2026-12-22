@@ -46,17 +46,17 @@ $ONLINE_MENU_TEMPLATE['default']['online_members_list_extended']    = "{SETIMAGE
 
 
 
-$ONLINE_MENU_WRAPPER['default']['ONLINE_GUESTS']                   = "<li class='list-group-item'>".LAN_ONLINE_1."{---}</li>";
-$ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBERS']                  = "<li class='list-group-item'>".LAN_ONLINE_2."{---}</li>";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_GUESTS']                   = "<li class='list-group-item'>".LAN_ONLINE_1." {---}</li>";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBERS']                  = "<li class='list-group-item'>".LAN_ONLINE_2." {---}</li>";
 $ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBERS_LIST']             = "<li class='list-group-item'><ul>{---}</ul></li>";
 $ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBERS_LIST_EXTENDED']    = "<ul class='unstyled list-unstyled py-0'>{---}</ul>";
-$ONLINE_MENU_WRAPPER['default']['ONLINE_ONPAGE']                   = "<li class='list-group-item'>".LAN_ONLINE_3."{---}</li>";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_ONPAGE']                   = "<li class='list-group-item'>".LAN_ONLINE_3." {---}</li>";
 $ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBERS_TOTAL']             = "<li class='list-group-item'>".LAN_ONLINE_11."{---}</li>";
-$ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBER_NEWEST']            = "<li class='list-group-item'>".LAN_ONLINE_6."{---}</li>";
-$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST']                     = LAN_ONLINE_8."{---}<br />";
-$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST_MEMBERS']             = LAN_ONLINE_2."{---}";
-$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST_GUESTS']              = LAN_ONLINE_1."{---}";
-$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST_DATESTAMP']           = LAN_ONLINE_9."{---}";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBER_NEWEST']            = "<li class='list-group-item'>".LAN_ONLINE_6." {---}</li>";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST']                     = LAN_ONLINE_8." {---}<br />";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST_MEMBERS']             = LAN_ONLINE_2." {---}";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST_GUESTS']              = LAN_ONLINE_1." {---}";
+$ONLINE_MENU_WRAPPER['default']['ONLINE_MOST_DATESTAMP']           = LAN_ONLINE_9." {---}";
 $ONLINE_MENU_WRAPPER['default']['ONLINE_MEMBERS_REGISTERED']       = "<li class='list-group-item'>".LAN_ONLINE_11."{---}";
 
 
@@ -98,8 +98,8 @@ $ONLINE_MENU_WRAPPER['extended']['ONLINE_ONPAGE']                   = "<li class
 $ONLINE_MENU_WRAPPER['extended']['ONLINE_MEMBERS_TOTAL']             = "<li class='list-group-item d-flex justify-content-between align-items-center'>{LAN=ONLINE_11}<span class='badge bg-primary rounded-pill label label-default pull-right float-right float-end'>{---}</span></li>";
 $ONLINE_MENU_WRAPPER['extended']['ONLINE_MEMBER_NEWEST']            = "<li class='list-group-item online-menu-extended-label'>{LAN=ONLINE_6}</li><li class='list-group-item'><ul class='unstyled list-unstyled py-0'>{---}</ul></li>";
 $ONLINE_MENU_WRAPPER['extended']['ONLINE_MOST']                     = "<a class='e-expandit' href='#online-menu-extended-most'>{LAN=ONLINE_8}</a><span class='badge bg-primary rounded-pill label label-default pull-right float-right float-end'>{---}</span>";
-$ONLINE_MENU_WRAPPER['extended']['ONLINE_MOST_MEMBERS']             = "{LAN=ONLINE_2}{---}";
-$ONLINE_MENU_WRAPPER['extended']['ONLINE_MOST_GUESTS']              = "{LAN=ONLINE_1}{---}";
+$ONLINE_MENU_WRAPPER['extended']['ONLINE_MOST_MEMBERS']             = "{LAN=ONLINE_2} {---}";
+$ONLINE_MENU_WRAPPER['extended']['ONLINE_MOST_GUESTS']              = "{LAN=ONLINE_1} {---}";
 $ONLINE_MENU_WRAPPER['extended']['ONLINE_MOST_DATESTAMP']           = "{---}";
 $ONLINE_MENU_WRAPPER['extended']['ONLINE_MEMBERS_REGISTERED']       = "<li class='list-group-item d-flex justify-content-between align-items-center online-menu-extended-label'>{LAN=ONLINE_11}<span class='badge bg-primary rounded-pill label label-default pull-right float-right float-end'>{---}</span></li>";
 $ONLINE_MENU_WRAPPER['extended']['ONLINE_MEMBER_PAGE']              = "{LAN=ONLINE_7} {---}";

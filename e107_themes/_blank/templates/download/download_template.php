@@ -303,7 +303,7 @@ if(!isset($DOWNLOAD_MIRROR_START))
 	      </colgroup>
 	      <tr>
 	         <th class='fcaption'>{DOWNLOAD_MIRROR_REQUEST_ICON}</th>
-	         <th class='fcaption' colspan='5'>".LAN_dl_72."{DOWNLOAD_MIRROR_REQUEST}</th>
+	         <th class='fcaption' colspan='5'>".LAN_dl_72." {DOWNLOAD_MIRROR_REQUEST}</th>
 	      </tr>
 	      <tr>
 	         <th class='forumheader' colspan='2'>".LAN_dl_68."</th>
