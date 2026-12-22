@@ -14,6 +14,8 @@
  */
 class signin_shortcodesTest extends \Test\Unit
 {
+	use \Test\HtmlAttributes;
+
 	/** @var plugin_signin_signin_shortcodes */
 	private $sc;
 
@@ -206,7 +208,10 @@ class signin_shortcodesTest extends \Test\Unit
 	{
 		$html = e107::getParser()->parseTemplate(e107::getTemplate('signin', 'signin', 'signout'), true, $this->sc);
 
-		self::assertStringContainsString(LAN_SIGNIN_PROFILE, $html);
+		self::assertStringContainsString(' '.LAN_SIGNIN_PROFILE.'</a>', $html);
+		self::assertSame(array(LAN_SIGNIN_PROFILE),
+			$this->attributesOf($html, '//li[contains(@class, "dropdown-avatar")]/a/@aria-label'),
+			'a screen reader says what the toggle opens');
 
 		$this->assertWrappedNameResolves('signin', 'SIGNIN_SIGNUP_HREF', LAN_SIGNIN_SIGNUP);
 		$this->assertWrappedNameResolves('signout', 'SIGNIN_ADMIN_HREF', LAN_SIGNIN_ADMIN);
