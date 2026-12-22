@@ -1884,7 +1884,8 @@ class e_admin_dispatcher
 
 		//	$parentKey = '';
 
-			$tmp = explode('/', trim($key, '/'), 2); // mode/action
+			$address = e107::encodeRequestUrl($key, false);
+			$tmp = explode('/', trim($address, '/'), 2); // mode/action
 
 
 			$isSubItem = !empty($val['group']);
@@ -1895,7 +1896,7 @@ class e_admin_dispatcher
 			}
 
 			$processedItem = $this->processMenuItem($val, $key, $tmp);
-			$processedItem['link_id'] = str_replace('/', '-', $key);
+			$processedItem['link_id'] = str_replace('/', '-', $address);
 
 
 			if(!empty($val['selected'])) // Custom selector.

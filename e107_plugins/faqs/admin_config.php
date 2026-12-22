@@ -61,11 +61,12 @@ class faq_admin extends e_admin_dispatcher
 	//
 	function init()
 	{
-	    if(!empty($_GET['filter']))
-	    {
-			$action = $_GET['filter'];
-			$this->adminMenu['main/'.$action]['selected'] = true;
-	    }
+		$item = isset($_GET['filter']) && is_string($_GET['filter']) ? 'main/'.$_GET['filter'] : '';
+
+		if(isset($this->adminMenu[$item]))
+		{
+			$this->adminMenu[$item]['selected'] = true;
+		}
 
 		$pref = e107::pref('faqs');
 
