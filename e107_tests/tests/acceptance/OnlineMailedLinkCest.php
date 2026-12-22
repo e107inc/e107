@@ -28,7 +28,7 @@ class OnlineMailedLinkCest
 		$I->seeInDatabase('e107_online', array('online_user_id like' => '%.'.self::MEMBER, 'online_location like' => '%'.$link['page']));
 		$I->resetAllCookies();
 		$I->amOnPage('/online.php');
-		$I->seeInSource("<a href='".$link['page']."'>");
+		$I->seeInSource("<a href='".$I->siteBasePath().$link['page']."'>");
 		$I->dontSeeInSource($link['query']);
 	}
 
