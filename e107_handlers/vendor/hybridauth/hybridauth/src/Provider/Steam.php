@@ -89,6 +89,14 @@ class Steam extends OpenIDAdapter
     }
 
     /**
+     * {@inheritdoc}
+     */
+    protected function getProviderServer()
+    {
+        return 'https://steamcommunity.com/openid/login';
+    }
+
+    /**
      * Whether a positive assertion names a Steam identity and Steam's own endpoint, before anything is fetched for it.
      *
      * @param array $data the OpenID response parameters
@@ -99,7 +107,7 @@ class Steam extends OpenIDAdapter
     {
         return isset($data['openid_ns'], $data['openid_op_endpoint'], $data['openid_claimed_id'], $data['openid_identity'])
             && $data['openid_ns'] === 'http://specs.openid.net/auth/2.0'
-            && $data['openid_op_endpoint'] === 'https://steamcommunity.com/openid/login'
+            && $data['openid_op_endpoint'] === $this->getProviderServer()
             && is_string($data['openid_claimed_id'])
             && $data['openid_identity'] === $data['openid_claimed_id']
             && preg_match('#^https://steamcommunity\.com/openid/id/\d+\z#', $data['openid_claimed_id']) === 1;

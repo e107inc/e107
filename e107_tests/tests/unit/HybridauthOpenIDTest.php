@@ -8,7 +8,7 @@
  */
 
 /**
- * Checks returning OpenID assertions with the vendored LightOpenID and Steam adapter against identity pages served over HTTP, on both of LightOpenID's transports.
+ * Checks returning OpenID assertions with the vendored LightOpenID, OpenID adapter and Steam adapter against identity pages served over HTTP, on both of LightOpenID's transports.
  */
 class HybridauthOpenIDTest extends \Test\Unit
 {
@@ -205,6 +205,22 @@ class HybridauthOpenIDTest extends \Test\Unit
 		$this->assertFalse(@$this->signsIn('request_streams', $this->assertion('https://' . $authority . '/identity', 'https://' . $authority . '/op')));
 	}
 
+	public function testTheOpenIDProviderSignsInWhomItsOwnServerVouchesFor()
+	{
+		$this->assertSame($this->url('own-identity'), $this->signsInThroughTheProvider($this->url('delegating-identity')),
+			'The provider has to accept its own server, or the refusals below prove nothing');
+	}
+
+	public function testTheOpenIDProviderRefusesWhomAnotherServerVouchesFor()
+	{
+		$this->assertFalse($this->signsInThroughTheProvider($this->url('victim')));
+	}
+
+	public function testTheOpenIDProviderRefusesEveryoneWhenItsOwnServerCannotBeFound()
+	{
+		$this->assertFalse($this->signsInThroughTheProvider($this->url('probe')));
+	}
+
 	public function testSteamAsksSteamAboutAnIdentityItMayVouchFor()
 	{
 		$client = $this->steamClientFor($this->assertion(self::STEAM_IDENTITY, self::STEAM_ENDPOINT), $steam);
@@ -319,14 +335,60 @@ class HybridauthOpenIDTest extends \Test\Unit
 		$this->arrive($assertion);
 
 		$steam = new \Hybridauth\Provider\Steam(array('callback' => self::CALLBACK));
-		$client = new LightOpenIDTransportFixture((string) parse_url(self::CALLBACK, PHP_URL_HOST));
-		$client->transport = null;
 
-		$property = new ReflectionProperty($steam, 'openIdClient');
+		return $this->giveClient($steam, null);
+	}
+
+	/**
+	 * @param \Hybridauth\Adapter\OpenID $adapter
+	 * @param string|null $transport {@see LightOpenIDTransportFixture::$transport}
+	 * @return LightOpenIDTransportFixture the client the adapter now has
+	 */
+	private function giveClient($adapter, $transport)
+	{
+		$client = new LightOpenIDTransportFixture((string) parse_url(self::CALLBACK, PHP_URL_HOST));
+		$client->transport = $transport;
+
+		$property = new ReflectionProperty($adapter, 'openIdClient');
 		$property->setAccessible(true);
-		$property->setValue($steam, $client);
+		$property->setValue($adapter, $client);
 
 		return $client;
+	}
+
+	/**
+	 * Brings a visitor back to the OpenID provider with the fixture's server vouching for the fixture's own identity.
+	 *
+	 * @param string $identifier the provider's openid_identifier
+	 * @return string|false the identity it signs in, or false when it refuses
+	 */
+	private function signsInThroughTheProvider($identifier)
+	{
+		$this->arrive($this->assertion($this->url('own-identity'), $this->url('op')));
+
+		$provider = new \Hybridauth\Provider\OpenID(array('callback' => self::CALLBACK, 'openid_identifier' => $identifier));
+		$provider->disconnect();
+		$client = $this->giveClient($provider, 'request_curl');
+		$client->returnUrl = self::CALLBACK;
+
+		try
+		{
+			$provider->authenticate();
+
+			return $provider->getUserProfile()->identifier;
+		}
+		catch(\Hybridauth\Exception\UnexpectedApiResponseException $e)
+		{
+			return false;
+		}
+		catch(\Hybridauth\Thirdparty\OpenID\ErrorException $e)
+		{
+			return false;
+		}
+		finally
+		{
+			$provider->disconnect();
+		}
 	}
 
 	/**

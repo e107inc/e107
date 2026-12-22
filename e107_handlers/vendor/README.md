@@ -31,7 +31,9 @@ Re-vendoring a package replaces them with upstream's copies, and the test named 
 - `hybridauth/hybridauth/src/Thirdparty/OpenID/LightOpenID.php`:
   - discovery reads the headers and the body of the response a redirect ends at;
   - a returning assertion is refused when discovery moves its claimed identifier, finds an endpoint or a local identifier other than the ones the assertion names, or the assertion does not sign its identifiers;
-  - the curl transport no longer turns off the check of a server's TLS certificate.
+  - the curl transport no longer turns off the check of a server's TLS certificate;
+  - the server that vouched for a returning assertion can be read as `server`.
+- `hybridauth/hybridauth/src/Adapter/OpenID.php`: a returning assertion is refused unless it comes from the server that the provider's own `openid_identifier` leads to.
 - `hybridauth/hybridauth/src/Provider/Steam.php`: a returning assertion is refused, before anything is fetched for it, unless it names one Steam identity and Steam's own endpoint.
 
 Each is tested in `e107_tests/tests/unit/HybridauthOpenIDTest.php`.

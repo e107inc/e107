@@ -116,7 +116,7 @@ class LightOpenID
      */
     public function __isset($name)
     {
-        return in_array($name, array('identity', 'trustRoot', 'realm', 'xrdsOverride', 'mode'));
+        return in_array($name, array('identity', 'trustRoot', 'realm', 'xrdsOverride', 'mode', 'server'));
     }
 
     /**
@@ -173,6 +173,8 @@ class LightOpenID
             return $this->trustRoot;
         case 'mode':
             return empty($this->data['openid_mode']) ? null : $this->data['openid_mode'];
+        case 'server':
+            return $this->server;
         }
     }
 
