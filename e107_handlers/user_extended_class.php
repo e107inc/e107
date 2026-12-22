@@ -1247,7 +1247,7 @@ class e107_user_extended
 	{
 		$tp = e107::getParser();
 		$frm = e107::getForm();
-		$curval = trim($curval);
+		$curval = is_array($curval) ? $curval : trim($curval);
 
 		if(empty($curval) && !empty($struct['user_extended_struct_default']))
 		{
