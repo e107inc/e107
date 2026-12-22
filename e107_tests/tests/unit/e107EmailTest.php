@@ -145,6 +145,64 @@
 
 
 		/**
+		 * @return array
+		 */
+		public function placeholdersThatHoldMarkupApart()
+		{
+			return array(
+				'end of a comment'               => array('<!-- -{e_CORE}-> <b>x</b> -->'),
+				'end of a comment, >'            => array('<!-- --{e_SYSTEM}> <b>x</b> -->'),
+				'an end tag'                     => array('<iframe></i{e_HANDLER}frame><b>x</b></iframe>'),
+				'an end tag, before an address'  => array('<iframe></iframe{e_IMAGE}><b>x</b></iframe>'),
+				'an address'                     => array('<a href="java{e_CORE}script:x">s</a>'),
+				'an address, from its start'     => array('<a href="{e_CORE}javascript:x">s</a>'),
+				'a start tag'                    => array('<p>x</p> <{e_CORE}b>x'),
+				'text'                           => array('<p>{e_IMAGE}logo.png</p>'),
+			);
+		}
+
+		/**
+		 * @dataProvider placeholdersThatHoldMarkupApart
+		 * @param string $html
+		 */
+		public function testPreviewKeepsAPlaceholderThatHoldsMarkupApart($html)
+		{
+			$this::assertStringContainsString('<div>'.$html.'</div>', $this->previewOf($html));
+		}
+
+		public function testPreviewWritesTheAddressesOfPlaceholders()
+		{
+			$this::assertStringContainsString('<img src="'.e_IMAGE_ABS.'logo.png" alt="" />', $this->previewOf('<img src="{e_IMAGE}logo.png" alt="" />'));
+			$this::assertStringContainsString("<a href='".e_PLUGIN_ABS."x/x.php'>", $this->previewOf("<a href='{e_PLUGIN}x/x.php'>x</a>"));
+			$this::assertStringContainsString('url('.e_IMAGE_ABS.'logo.png)', $this->previewOf('<p style="background:url({e_IMAGE}logo.png)">x</p>'));
+			$this::assertStringContainsString('url(&quot;'.e_IMAGE_ABS.'logo.png&quot;)', $this->previewOf('<p style="background:url(&quot;{e_IMAGE}logo.png&quot;)">x</p>'));
+		}
+
+		public function testMsgHTMLKeepsAPlaceholderWithoutAnAddress()
+		{
+			$this->eml->MsgHTML('<iframe><img src="</i{e_CORE}frame "></iframe><img src="{e_IMAGE}none/{e_SYSTEM}x.png">');
+
+			$this::assertStringContainsString('<img src="</i{e_CORE}frame ">', $this->eml->Body);
+			$this::assertStringContainsString('<img src="'.SITEURLBASE.e_IMAGE_ABS.'none/{e_SYSTEM}x.png">', $this->eml->Body);
+		}
+
+		/**
+		 * @param string $body
+		 * @return string
+		 */
+		private function previewOf($body)
+		{
+			return $this->eml->preview(array(
+				'subject'      => 'x',
+				'sender_email' => 'noreply@test.com',
+				'sender_name'  => 'Test Person',
+				'html'         => true,
+				'template'     => array('subject' => '{SUBJECT}', 'header' => '<html lang="en"><body>', 'body' => '<div>{BODY}</div>', 'footer' => '</body></html>'),
+				'body'         => $body,
+			));
+		}
+
+		/**
 		 * Test using an email template from e107_plugins/_blank/templates/_blank_template.php
 		 * @return void
 		 */

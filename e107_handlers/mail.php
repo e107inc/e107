@@ -1386,7 +1386,7 @@ class e107Email extends PHPMailer
 
 	/**
 	 *    Evaluates the message and returns modifications for inline images and backgrounds
-	 *    Embeds only images in the site's images, media, icons, avatars and themes folders; any other src keeps its value, with {e_...} placeholders written as full addresses on the site
+	 *    Embeds only images in the site's images, media, icons, avatars and themes folders; any other src keeps its value, with each {e_...} placeholder that has an address on the site written as that full address
 	 *    Also creates an alternative plain text part (unless $this->AltBody already non-empty)
 	 *    Modification of standard PHPMailer function (which it overrides)
 	 *
@@ -1405,7 +1405,7 @@ class e107Email extends PHPMailer
 
 		if($this->previewMode === true)
 		{
-			$message = $tp->replaceConstants($message, 'abs');
+			$message = $this->withAddresses($message, 'abs', '(?:[\w-]=["\']|url\((?:["\']|&quot;)?)');
 		}
 		else
 		{
@@ -1414,7 +1414,7 @@ class e107Email extends PHPMailer
 				return preg_replace_callback('/(\s(?:src|background)=)(["\'])(.*?)\2/i', function ($attribute) use ($basedir)
 				{
 					$cid = $this->embedImage($attribute[3], $basedir);
-					$src = ($cid === false) ? e107::getParser()->replaceConstants($attribute[3], 'full') : $cid;
+					$src = ($cid === false) ? $this->withAddresses($attribute[3], 'full') : $cid;
 
 					return $attribute[1].$attribute[2].$src.$attribute[2];
 				}, $tag[0]);
@@ -1451,6 +1451,24 @@ class e107Email extends PHPMailer
 		}
 
 		return $this->Body;
+	}
+
+	/**
+	 * $html with the address of each {e_...} or {THEME} placeholder that has one; any other stays as typed.
+	 *
+	 * @param string $html
+	 * @param string $mode 'abs' or 'full', see {@see e_parse::replaceConstants()}
+	 * @param string $after pattern, without delimiters, of what a placeholder has to follow
+	 * @return string '' if the text cannot be searched
+	 */
+	private function withAddresses($html, $mode, $after = '')
+	{
+		return (string) preg_replace_callback('~' . $after . '\K\{(?:e_[A-Z_]+|THEME(?:_ABS)?)\}~', function ($placeholder) use ($mode)
+		{
+			$address = (string) e107::getParser()->replaceConstants($placeholder[0], $mode);
+
+			return ($address === '') ? $placeholder[0] : $address;
+		}, $html);
 	}
 
 	/**
