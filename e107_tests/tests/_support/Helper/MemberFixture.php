@@ -77,6 +77,27 @@ class MemberFixture extends AppFixture
 	}
 
 	/**
+	 * Save the settings form as the member signed in, changing nothing but what $fields and $files say; user_hideemail becomes 0, which shows the save went through.
+	 *
+	 * @param string $email the member's stored address, since another one asks for the password first
+	 * @param array $fields further form fields
+	 * @param array $files as $_FILES would hold them, for {@see Acceptance::sendPostRequestWithFiles()}
+	 * @return void
+	 */
+	public function saveUserSettings($email, array $fields = array(), array $files = array())
+	{
+		$this->browser()->amOnPage('/usersettings.php');
+		$this->app()->sendPostRequestWithFiles('/usersettings.php', $fields + array(
+			'email'          => $email,
+			'hideemail'      => '0',
+			'password1'      => '',
+			'password2'      => '',
+			'e-token'        => $this->getModule('\Helper\AdminLogin')->grabToken(),
+			'updatesettings' => 'Update Settings',
+		), $files);
+	}
+
+	/**
 	 * Prove the browser holds a session ({@see SitelinkFixture::seeStillSignedIn()}) and that its account is $name.
 	 *
 	 * @param string $name login name
