@@ -2029,9 +2029,10 @@ class system_tools
 
 		$plg = e107::getPlug()->clearCache();
 
-		$plg->buildAddonPrefLists();
-
 		$plgClass = e107::getPlugin();
+		$plgClass->rebuildUrlConfig();
+
+		$plg->buildAddonPrefLists();
 
 
 		foreach($plg->getDetected() as $folder)
