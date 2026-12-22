@@ -276,4 +276,34 @@ class forum_post_shortcodesTest extends \Test\Unit
 
 		return html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
+
+	/**
+	 * {LATESTPOSTS}, which prints for a theme that sets $LATESTPOSTS_POST as a global, lists the thread that {@see forum_post_handler} hands over with setScVar().
+	 */
+	public function testTheLatestPostsAreReadFromTheThreadBeingAnswered()
+	{
+		$asked = array();
+		$forum = $this->make('e107forum', array('postGet' => function ($id, $start, $num) use (&$asked)
+		{
+			$asked = array($id, $start, $num);
+
+			return array();
+		}));
+
+		$sc = new plugin_forum_post_shortcodes();
+		$sc->setScVar('forum', $forum)->setScVar('threadInfo', array('thread_id' => 7, 'thread_total_replies' => 12));
+
+		$GLOBALS['LATESTPOSTS_POST'] = '{POST}';
+
+		try
+		{
+			$sc->sc_latestposts();
+		}
+		finally
+		{
+			unset($GLOBALS['LATESTPOSTS_POST']);
+		}
+
+		self::assertSame(array(7, 2, 10), $asked);
+	}
 }

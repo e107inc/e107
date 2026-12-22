@@ -48,13 +48,7 @@ class newforumposts_menuTest extends \Test\Unit
 	 */
 	public function testCountingTheTotalsRaisesNothing()
 	{
-		$php = "e107::getConfig()->setPref('plug_installed/forum', '2.0'); ";
-		$php .= "e107::getCache()->clear('nfpCache_default'); ";
-		$php .= "require_once('".addslashes(APP_PATH.'/e107_plugins/forum/newforumposts_menu.php')."'); ";
-
-		list($output, ) = $this->runInBootedCli("error_reporting(E_ALL); ".$php);
-
-		$printed = implode("\n", $output);
+		$printed = $this->renderMenus(array(array()));
 
 		self::assertStringContainsString($this->threadName, $printed,
 			"the menu rendered nothing, so nothing was measured:\n".$printed);
@@ -76,19 +70,71 @@ class newforumposts_menuTest extends \Test\Unit
 		$threadId = $this->haveForumThread($hidden, $sub);
 		$this->haveForumPost('e107help menu hidden post', $threadId, $sub);
 
-		$php = "e107::getConfig()->setPref('plug_installed/forum', '2.0'); ";
-		$php .= "e107::getCache()->clear('nfpCache_main'); ";
-		$php .= "\$menu = e107::getMenu(); \$parms = new ReflectionProperty(\$menu, '_current_parms'); ";
-		$php .= "\$parms->setAccessible(true); \$parms->setValue(\$menu, array('layout' => 'main')); ";
-		$php .= "require_once('".addslashes(APP_PATH.'/e107_plugins/forum/newforumposts_menu.php')."'); ";
-
-		list($output, ) = $this->runInBootedCli("error_reporting(E_ALL); ".$php);
-
-		$printed = implode("\n", $output);
+		$printed = $this->renderMenus(array(array('layout' => 'main')));
 
 		self::assertStringContainsString($this->threadName, $printed,
 			"the menu rendered nothing, so nothing was measured:\n".$printed);
 
 		self::assertStringNotContainsString($hidden, $printed);
+	}
+
+	/**
+	 * @return array the settings a site saved for the menu, and how the menu then prints a post of 200 letters
+	 */
+	public function menuSettings()
+	{
+		return array(
+			'its own characters and postfix' => array(array('characters' => '20', 'postfix' => ' [more]'), str_repeat('x', 13).' [more]'),
+			'the defaults'                   => array(array(), str_repeat('x', 117).'...'),
+		);
+	}
+
+	/**
+	 * @dataProvider menuSettings
+	 * @param array $settings
+	 * @param string $printedAs
+	 */
+	public function testAPostIsCutAtTheMenusOwnCharactersAndPostfix($settings, $printedAs)
+	{
+		$this->haveAPostOf200Letters();
+
+		self::assertSame(array($printedAs), $this->excerpts($this->renderMenus(array($settings))));
+	}
+
+	private function haveAPostOf200Letters()
+	{
+		$category = $this->haveForum('e107help menu excerpt category');
+		$forumId = $this->haveForum('e107help menu excerpt forum', $category);
+		$threadId = $this->haveForumThread('e107help menu excerpt thread', $forumId);
+		$this->haveForumPost(str_repeat('x', 200), $threadId, $forumId);
+	}
+
+	/**
+	 * @param string $printed
+	 * @return string[] the post of 200 letters as each menu printed it
+	 */
+	private function excerpts($printed)
+	{
+		self::assertNotSame(0, preg_match_all('/x{10,}[^<]*/', $printed, $excerpts),
+			"no menu printed the post, so nothing was measured:\n".$printed);
+
+		return $excerpts[0];
+	}
+
+	/**
+	 * @param array[] $menus the settings of each New Forum Posts menu on the page, in order
+	 * @return string what a page holding those menus prints, with none of them cached before it
+	 */
+	private function renderMenus(array $menus)
+	{
+		$php = "error_reporting(E_ALL); e107::getConfig()->setPref('plug_installed/forum', '2.0'); ";
+		$php .= "e107::getCache()->clear('nfpCache'); ";
+		$php .= "\$menu = e107::getMenu(); \$parms = new ReflectionProperty(\$menu, '_current_parms'); \$parms->setAccessible(true); ";
+		$php .= "foreach(".var_export($menus, true)." as \$settings) { \$parms->setValue(\$menu, \$settings); ";
+		$php .= "include('".addslashes(APP_PATH.'/e107_plugins/forum/newforumposts_menu.php')."'); } ";
+
+		list($output, ) = $this->runInBootedCli($php);
+
+		return implode("\n", $output);
 	}
 }
