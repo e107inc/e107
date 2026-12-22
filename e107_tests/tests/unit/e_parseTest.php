@@ -4785,6 +4785,38 @@ Your browser does not support the audio tag.
 		self::assertEquals($expected, $this->tp->makeClickable('before ftps://example.com/x after', 'url'), 'An ftps url stopped being linked');
 	}
 
+	public function testObfuscateEncodesEveryCharacterThatCouldEndAnAttributeOrOpenATag()
+	{
+		$reserved = str_repeat('\'"<>&', 100);
+
+		$obfuscated = $this->tp->obfuscate($reserved);
+
+		self::assertSame('', preg_replace('/&#(?:\d+|x[0-9a-f]+);/', '', $obfuscated));
+		self::assertSame($reserved, html_entity_decode($obfuscated, ENT_QUOTES, 'UTF-8'));
+	}
+
+	public function testEmailObfuscateKeepsAnAddressWithAnApostropheInItsLink()
+	{
+		$html = '';
+
+		for ($i = 0; $i < 50; $i++)
+		{
+			$html .= $this->tp->emailObfuscate("o'neill@example.com");
+		}
+
+		$document = new DOMDocument();
+		$document->loadHTML($html);
+		$links = $document->getElementsByTagName('a');
+
+		self::assertSame(50, $links->length);
+
+		foreach ($links as $link)
+		{
+			self::assertSame("mailto:o'neill@example.com", $link->getAttribute('href'));
+			self::assertSame("o'neill", $link->getAttribute('data-user'));
+		}
+	}
+
 	public function testMakeClickablePrintsTheSubstituteLinkTextAsWritten()
 	{
 		$html = $this->tp->makeClickable('see http://x.example/p and www.y.example/q and ftp.z.example/r here', 'url', array('sub' => 'Price $5 \\1'));
