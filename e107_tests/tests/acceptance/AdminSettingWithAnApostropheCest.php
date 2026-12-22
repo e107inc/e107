@@ -14,6 +14,7 @@ class AdminSettingWithAnApostropheCest
 	const STORED = array(
 		'plain' => 'It&#039;s &quot;here&quot; &amp; there',
 		'html'  => '[html]It&#039;s here, isn&#039;t it',
+		'tag'   => 'Use &lt;b&gt; here',
 	);
 
 	const TYPED = array(
@@ -41,6 +42,17 @@ class AdminSettingWithAnApostropheCest
 			$I->amOnPage('/e107_admin/search.php?edit.c.news');
 			$I->seeInField('input[name=pre_title_alt]', $typed);
 		}
+	}
+
+	public function aSearchAreasLabelThatNamesATagIsSavedAsText(AcceptanceTester $I)
+	{
+		$I->loginAsAdmin();
+		$I->probe('act=set&which=tag');
+		$I->amOnPage('/e107_admin/search.php?edit.c.news');
+		$I->seeInField('input[name=pre_title_alt]', 'Use &lt;b> here');
+		$I->click('update_handler');
+
+		$I->assertStringContainsString("'".self::STORED['tag']."'", $I->grabFromDatabase('e107_core', 'e107_value', array('e107_name' => 'search_prefs')));
 	}
 
 	public function anEmoticonsCodesFillTheirField(AcceptanceTester $I)

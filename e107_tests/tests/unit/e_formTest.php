@@ -11,6 +11,7 @@
 
 class e_formTest extends \Codeception\Test\Unit
 {
+	use \Test\HtmlAttributes;
 	use \Test\PostClasses;
 	use \Test\UserClasses;
 	use \Test\MemberRows;
@@ -526,7 +527,7 @@ class e_formTest extends \Codeception\Test\Unit
 			{
 				$tp = e107::getParser();
 				$text = $this->_frm->plainTextValue($stored);
-				$boxes = array('a box that prints it as it is' => $text, 'a box that prints it as an attribute value' => $tp->attributeValue($text));
+				$boxes = array('a box that prints it as it is' => $text, 'a box that prints it as an attribute value' => $tp->attributeValue($text), 'a box filled through toForm()' => $this->_frm->plainTextValue($stored, true));
 
 				foreach($boxes as $box => $printed)
 				{
@@ -566,8 +567,38 @@ class e_formTest extends \Codeception\Test\Unit
 			'a closing code with a named slash'     => array('[code]x[%26sol;code] [code]&lt;b&gt;[/code]'),
 			'a numbered bracket, no semicolon'      => array('[code]x[/code] [code]&lt;b&gt;%26#91/code]'),
 			'a named bracket as saved long ago'     => array('[code]x[/code] [code]&lt;b&gt;&lsqb;/code]'),
+			'a named bracket before the tag'        => array('[code]x&lsqb;/code]&lt;b&gt;[/code]'),
+			'the same as a percent code'            => array('[code]x%26lsqb;/code]&lt;b&gt;[/code]'),
 			'and a numbered control character'      => array('[code]x[/co&#1;de] [code]&lt;b&gt;&lsqb;/code]'),
 		);
+	}
+
+	public function testAPlainBoxKeepsATextWrittenForEachLanguageAText()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			$this->withPostClasses(e_UC_PUBLIC, e_UC_NOBODY, function ()
+			{
+				foreach(array('text', 'textarea', 'bbarea') as $type)
+				{
+					$model = new e_admin_model();
+					$model->setData(array('body' => array(e_LANGUAGE => 'Use &lt;b&gt;', 'Klingon' => 'Qapla')));
+					$fields = array('body' => array('title' => 'Body', 'type' => $type, 'multilan' => true));
+					$form = $this->_frm->renderCreateFieldset('plain-box', array('fields' => $fields), $model);
+
+					self::assertSame(array('Use &lt;b>'), $this->attributesOf($form, '//input[@name="body['.e_LANGUAGE.']"]/@value | //textarea[@name="body['.e_LANGUAGE.']"]'), $type);
+				}
+			});
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
 	}
 
 	public function testAPlainBoxShowsATextAsEverToSomebodyWhoMayNotPostHtml()

@@ -315,7 +315,7 @@ class gsitemap_ui extends e_admin_ui
 				$text .= "
 				<tr>
 					<td class='center'><input id='".$id."' type='checkbox' name='importid[]' 
-					value='".e107::getParser()->attributeValue($ia['name']."^".$ia['url']."^".$ia['type']."^".$ia['plugin']."^".$ia['table']."^".$ia['id'])."' /></td>
+					value='".e107::getParser()->attributeValue(e107::getForm()->plainTextValue($ia['name'])."^".$ia['url']."^".$ia['type']."^".$ia['plugin']."^".$ia['table']."^".$ia['id'])."' /></td>
 					<td><label for='".$id."' style='cursor:pointer' >".$ia['type']."</label></td>
 					<td><label for='".$id."' style='cursor:pointer'>".defset($ia['name'],$ia['name'])."</label></td>
 					<td><span class='smalltext'>".str_replace(SITEURL,"",$ia['url'])."</span></td>

@@ -125,7 +125,7 @@ function edit_poll()
 		$_POST['poll_id'] = $id;
 		$_POST['activate'] = $poll_active;
 		$_POST['option_count'] = count($_POST['poll_option']);
-		$_POST['poll_title'] = $poll_title;
+		$_POST['poll_title'] = e107::getForm()->plainTextValue($poll_title);
 		$_POST['poll_comment'] = $poll_comment;
 
 		if ($poll_start_datestamp)

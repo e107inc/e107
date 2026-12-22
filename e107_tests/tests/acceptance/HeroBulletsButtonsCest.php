@@ -180,7 +180,7 @@ class HeroBulletsButtonsCest
 
 		$I->haveSitePrefUntilAfter('post_html', 254);
 		$I->haveSitePrefUntilAfter('post_script', 254);
-		$this->saveSlideAsHeroAdmin($I, $id, array('hero_button1[label]' => str_replace("\r", '', html_entity_decode($label, ENT_QUOTES)),
+		$this->saveSlideAsHeroAdmin($I, $id, array('hero_button1[label]' => str_replace("\r", '', html_entity_decode(str_replace('&lt;', '&amp;lt;', $label), ENT_QUOTES)),
 			'hero_button1[url]' => 'tel:+15555550100'));
 		$I->restoreSitePrefs();
 
@@ -310,6 +310,22 @@ class HeroBulletsButtonsCest
 			$I->dontSeeInSource('href="javascript:q7ch');
 			$I->dontSeeInSource("href='javascript:q7ch");
 		}
+	}
+
+	public function aTextThatNamesATagStaysTextWhenAHigherAdministratorEditsIt(AcceptanceTester $I)
+	{
+		$id = $this->haveSlide($I, 'Q7C edited', array('icon' => 'fa-sun-o.glyph', 'text' => 'Use &lt;b&gt; here'), array('label' => 'Try &lt;i&gt; here', 'url' => '', 'class' => 'primary'));
+
+		$I->resetAllCookies();
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_plugins/hero/admin_config.php?mode=main&action=edit&id='.$id);
+		$I->submitForm('#plugin-hero-form', array(
+			'hero_bullets[0][text]' => str_replace('here', 'now', $I->grabValueFrom('[name="hero_bullets[0][text]"]')),
+			'hero_button1[label]'   => str_replace('here', 'now', $I->grabValueFrom('[name="hero_button1[label]"]')),
+		), 'etrigger_submit');
+
+		$I->assertSame('Use &lt;b&gt; now', json_decode($I->grabFromDatabase('e107_hero', 'hero_bullets', array('hero_id' => $id)), true)[0]['text']);
+		$I->assertSame('Try &lt;i&gt; now', json_decode($I->grabFromDatabase('e107_hero', 'hero_button1', array('hero_id' => $id)), true)['label']);
 	}
 
 	public function aSavedLabelReopensAsTyped(AcceptanceTester $I)

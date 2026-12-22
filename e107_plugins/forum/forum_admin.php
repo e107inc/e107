@@ -574,7 +574,7 @@ e107::css('inline',"
 			{
 				$richText = $frm->richTextValue($stored);
 
-				return ($richText === null) ? $tp->toForm($stored) : $richText;
+				return ($richText === null) ? $frm->plainTextValue($stored, true) : $richText;
 			};
 
 			$guesttext 	= $rulesText(vartrue($guest_rules['gen_chardata']));

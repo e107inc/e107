@@ -614,7 +614,7 @@ class hero_form_ui extends e_admin_form_ui
 			return $value;
 		}
 
-		$value = ($key === 'icon') ? str_replace('.glyph', '', $value) : $value;
+		$value = ($key === 'icon') ? str_replace('.glyph', '', $value) : $this->plainTextValue($value);
 
 		return html_entity_decode(e107::getParser()->attributeValue($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
