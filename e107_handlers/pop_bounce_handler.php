@@ -385,7 +385,7 @@ class pop3BounceHandler
 					require_once(e_HANDLER.'mail_manager_class.php');
 					$this->mailManager = new e107MailManager();
 				}
-				echo "Email: {$emailAddress}<br />Header: {$e107Header}<br />";
+				echo "Email: {$emailAddress}<br />Header: ".htmlspecialchars($e107Header, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."<br />";
 				$this->mailManager->markBounce($e107Header, $emailAddress);
 			}
 			// Now delete the email, if option set (do it regardless of whether a bounce email)

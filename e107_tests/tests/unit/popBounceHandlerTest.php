@@ -419,6 +419,28 @@ class popBounceHandlerTest extends \Test\Unit
 	}
 
 	/**
+	 * Schedule Tasks shows the printed line to the administrator, and anybody can send a bounce.
+	 */
+	public function testTheIdentifierOfABounceIsPrintedAsText()
+	{
+		$handler = new pop3BounceHandlerMailProbe($this->configured());
+		$handler->body = "Undelivered\r\nX-e107-id:<i title=\"a\">1</i>\xE9\r\n";
+		ob_start();
+
+		try
+		{
+			$handler->processBounces();
+		}
+		finally
+		{
+			$printed = ob_get_clean();
+		}
+
+		$this->assertSame("Email: <br />Header: &lt;i title=&quot;a&quot;&gt;1&lt;/i&gt;\xEF\xBF\xBD<br />", $printed);
+		$this->assertSame(array("<i title=\"a\">1</i>\xE9"), $handler->marked);
+	}
+
+	/**
 	 * The cron task returns the failure string so the runner can log it and mail the task report.
 	 */
 	public function testTheCronReturnsTheBounceFailure()
