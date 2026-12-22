@@ -648,6 +648,90 @@ class e_formTest extends \Test\Unit
 		}
 	}
 
+	/**
+	 * A field the form shows without an input of its own keeps what is stored when the form is saved.
+	 */
+	public function testAFieldTheFormOnlyShowsIsPostedAsItIsStored()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			$fields = array(
+				'read-only'                  => array('type' => 'text', 'readonly' => 1),
+				'read-only editor box'       => array('type' => 'bbarea', 'readonly' => true),
+				'read-only choice'           => array('type' => 'dropdown', 'readonly' => 2, 'writeParms' => array('optArray' => array('a' => 'A'))),
+				'choice that has no options' => array('type' => 'dropdown', 'writeParms' => array('optArray' => 'a=A')),
+			);
+
+			foreach($fields as $kind => $field)
+			{
+				foreach(array('Use &lt;b&gt;, &quot;5&quot; &lt; 6 &amp;amp; 7', '[code]&lt;b&gt;[/code] &lt;i&gt;', '[html]<p>Use &lt;b&gt;</p>[/html]') as $stored)
+				{
+					self::assertSame($stored, e107::getParser()->toDB($this->postedWhereOnlyShown($stored, $field)), $kind);
+				}
+			}
+
+			$stored = 'Use &lt;b&gt; &amp; &quot;x&quot;';
+
+			self::assertStringContainsString('Use &lt;b&gt; &amp; "x"', $this->fieldsetOf($stored, array('type' => 'text', 'readonly' => 1)), 'the page shows the text as it is read');
+
+			$texts = array(e_LANGUAGE => $stored, 'Klingon' => 'Qapla');
+
+			foreach(array('unpacked' => $texts, 'serialize()' => serialize($texts)) as $format => $array)
+			{
+				self::assertSame($stored, $this->postedWhereOnlyShown($array, array('type' => 'text', 'data' => 'array', 'multilan' => true, 'readonly' => 2), 'body['.e_LANGUAGE.']'), $format);
+				self::assertSame($stored, $this->postedWhereOnlyShown($array, array('type' => 'checkboxes', 'data' => 'array', 'readonly' => 2), 'body['.e_LANGUAGE.']'), $format.', each element in a box');
+			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	public function testAReadOnlyFieldInModeThreeIsShownAndNotPosted()
+	{
+		foreach(array('text', 'textarea', 'hidden', 'email') as $type)
+		{
+			$form = $this->fieldsetOf('Aragon', array('type' => $type, 'readonly' => 3, 'writeParms' => array('show' => 1)));
+
+			self::assertStringContainsString('Aragon', $form, $type);
+			self::assertSame(array(), $this->attributesOf($form, '//*[@name]/@name'), $type);
+		}
+	}
+
+	/**
+	 * @param mixed $stored
+	 * @param array $field the field's declaration
+	 * @return string the form's fieldset with that one field, named body
+	 */
+	private function fieldsetOf($stored, array $field)
+	{
+		$model = new e_admin_model();
+		$model->setData(array('body' => $stored));
+
+		return $this->_frm->renderCreateFieldset('only-shown', array('fields' => array('body' => $field + array('title' => 'Body', 'data' => 'str'))), $model);
+	}
+
+	/**
+	 * @param mixed  $stored
+	 * @param array  $field the field's declaration
+	 * @param string $name  the hidden box's name
+	 * @return string what the browser posts for it
+	 */
+	private function postedWhereOnlyShown($stored, array $field, $name = 'body')
+	{
+		$posted = $this->attributesOf($this->fieldsetOf($stored, $field), '//input[@type="hidden"][@name="'.$name.'"]/@value');
+
+		self::assertCount(1, $posted, 'one hidden box, '.$name);
+
+		return $posted[0];
+	}
+
 	public function testAPlainBoxShowsATextAsEverToSomebodyWhoMayNotPostHtml()
 	{
 		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_NOBODY));

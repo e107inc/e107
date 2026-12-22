@@ -672,6 +672,9 @@ class users_admin_ui extends e_admin_ui
 		
 		if(!empty($_GET['readonly']))
 		{
+			$this->setTriggersEnabled(false);
+			$this->setDefaultTrigger(false);
+
 			foreach($this->fields as $key=>$v)
 			{
 				if($key == 'options' || $key == 'checkboxes')
@@ -679,7 +682,7 @@ class users_admin_ui extends e_admin_ui
 					continue;
 				}
 
-				$this->fields[$key]['readonly'] = 2;
+				$this->fields[$key]['readonly'] = 3;
 
 			}
 		}
@@ -3410,6 +3413,7 @@ class users_admin_form_ui extends e_admin_form_ui
 			$model = $controller->getModel();
 			$type = (int) $extData[$field]['user_extended_struct_type'];
 			$value = $curval;
+			$opts = array();
 
 			if(in_array($type, array(EUF_TEXT, EUF_TEXTAREA, EUF_RICHTEXTAREA), true))
 			{
@@ -3422,10 +3426,12 @@ class users_admin_form_ui extends e_admin_form_ui
 			}
 			elseif($type === EUF_ADDON)
 			{
-				$value = $this->createFieldValue($model, $field, (array) e107::unserialize($extData[$field]['user_extended_struct_values']));
+				$attributes = (array) e107::unserialize($extData[$field]['user_extended_struct_values']);
+				$value = $this->createFieldValue($model, $field, $attributes);
+				$opts = array_intersect_key($this->withShownValue($model, $field, $attributes), array('shown' => true));
 			}
 
-			return $userExt->user_extended_edit($extData[$field], $value).$hide;
+			return $userExt->renderElement($extData[$field], $value, $opts).$hide;
 
 		//	return print_a($att,true);
 		}
