@@ -986,7 +986,7 @@ class private_message
 		{
 		//	$var = strip_if_magic($var);
 			$var = str_replace("'", '&#039;', trim($var));		// Display name uses entities for apostrophe
-			$where = "user_name LIKE '".$sql->escape($var, FALSE)."'";
+			$where = "user_name = '".$sql->escape($var, FALSE)."'";
 		}
 
 		if($sql->select('user', 'user_id, user_name, user_class, user_email', $where))
