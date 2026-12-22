@@ -18,5 +18,5 @@ if(is_numeric($parm))
 }
 else
 {
-	return "<a href='mailto:{$parm}'>{$image}</a>";
+	return "<a href='mailto:".e107::getParser()->attributeValue($parm)."'>{$image}</a>";
 }
