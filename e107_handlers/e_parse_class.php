@@ -8787,7 +8787,7 @@ class e_parse
 
 			if ($node->nodeType === XML_PI_NODE)
 			{
-				$parent->removeChild($node);
+				$doc->createElement('div')->appendChild($node);
 				continue;
 			}
 
@@ -8803,7 +8803,7 @@ class e_parse
 
 			if ($endsEarly || ($rawText && preg_match('#</(?:' . implode('|', $rawText) . ')[' . self::$tagNameEnds . ']#', eShims::strtolower($written)) !== 0))
 			{
-				$parent->removeChild($node);
+				$doc->createElement('div')->appendChild($node);
 			}
 		}
 	}
