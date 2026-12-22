@@ -32,9 +32,11 @@ class admin_shortcodes extends e_shortcode
 			$installUrl = '#'; // TODO
 		
 		
+            $version = e107::getParser()->attributeValue($cacheData);
+
             if($parm === 'alert')
             {	//TODO LANVARS
-				$text = ADLAN_122.'  v'.$cacheData.'</a>.
+				$text = ADLAN_122.'  v'.$version.'</a>.
 					<a class="btn btn-success" href="'.$installUrl.'">'.ADLAN_121.'</a>'; //Install
 
 				$mes->addInfo($text);
@@ -51,7 +53,7 @@ class admin_shortcodes extends e_shortcode
 						</a> 
 						<ul class="dropdown-menu" role="menu">
 						<li class="nav-header dropdown-header navbar-header">'.LAN_UPDATE_AVAILABLE.'</li>
-						<li><a href="'.$installUrl.'">e107 v'.$cacheData.'</a></li>
+						<li><a href="'.$installUrl.'">e107 v'.$version.'</a></li>
 						</ul>
 						</li>
 						</ul>
@@ -2006,15 +2008,17 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
 		}
 
 		$data = e107::unserialize($cached);
+		$tp = e107::getParser();
+		$url = empty($data['url']) ? '' : $tp->toUrlAttribute($data['url']);
 
-		if($data === false || isset($data['status']) || empty($data['version']) || empty($data['url']))
+		if($data === false || isset($data['status']) || empty($data['version']) || $url === '')
 		{
 			eHelper::clearSystemNotification('sc_admin_update');
 			return null;
 		}
 
-		$message = e107::getParser()->lanVars(LAN_NEWVERSION,$data['version']);
-		eHelper::addSystemNotification('sc_admin_update', "<a class='text-info' href='".$data['url']."' target='_blank'>$message</a>");
+		$message = $tp->lanVars(LAN_NEWVERSION, $tp->attributeValue($data['version']));
+		eHelper::addSystemNotification('sc_admin_update', "<a class='text-info' href='".$url."' target='_blank'>$message</a>");
 
 
 
@@ -2035,8 +2039,8 @@ Inverse 	10 	<span class="badge badge-inverse">10</span>
             </a>
             <ul class="dropdown-menu" role="menu">
                 <li class="nav-header navbar-header dropdown-header">'.$message.'</li>
-                    <li><a href="'.$data['url'].'" rel="external"><i class="fa fa-download" ></i> '.LAN_DOWNLOAD.'</a></li>
-                    <li><a href="'.$data['infourl'].'" rel="external"><i class="fa fa-file-text-o "></i> Release Notes</a></li>
+                    <li><a href="'.$url.'" rel="external"><i class="fa fa-download" ></i> '.LAN_DOWNLOAD.'</a></li>
+                    <li><a href="'.$tp->toUrlAttribute(varset($data['infourl'])).'" rel="external"><i class="fa fa-file-text-o "></i> Release Notes</a></li>
                 </ul>
         </li>
         </ul>';
