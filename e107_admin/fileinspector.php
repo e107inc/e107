@@ -729,16 +729,24 @@ class file_inspector {
             e107::getSession()->set('fileinspector_error_log_'. $hash, $relativePath);
 
 
-            return "<a class='e-modal' data-modal-caption=\"".$relativePath."\" href='fileinspector.php?iframe=1&viewerror=".$hash."'>".$fileName."</a>";
+            return "<a class='e-modal' data-modal-caption=\"".$this->encodePath($relativePath)."\" href='fileinspector.php?iframe=1&viewerror=".$hash."'>".$fileName."</a>";
         }
+
+        $isSiteName = $relativePath === '';
+        $name = $isSiteName ? $fileName : $this->encodePath($fileName);
 
         if (!is_array($tree[$fileName]))
         {
-           return $fileName;
+           return $name;
         }
 
 
-        return "<span class='tree-node' onclick=\"ec('$rowId')\">".$fileName."</span>";
+        return "<span class='tree-node' onclick=\"ec('$rowId')\">".$name."</span>";
+    }
+
+    private function encodePath($path)
+    {
+        return htmlspecialchars($path, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     private function generateDirectoryHtml($tree, $level = 0, $parentPath = '')
@@ -752,7 +760,7 @@ class file_inspector {
             $this->sendProgress(1);
             $relativePath = ltrim("$parentPath/$fileName", '/');
             if ($level === 0) $relativePath = '';
-            $rowId = str_replace(" ", "%20", $relativePath);
+            $rowId = str_replace('%2F', '/', rawurlencode($relativePath));
             list($icon, $title) = $this->getGlyphForValidationCode($validationCode);
             $html .= "<div class=\"d\" title=\"$title\" style=\"margin-left: " . ($level * 8) . "px\">";
             $html .= "<span  class='tree-node' onclick=\"ec('$rowId')\">";
