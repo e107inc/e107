@@ -184,7 +184,7 @@ if (isset($_POST['emailsubmit']))
 
 		if (sendemail($email_send, LAN_EMAIL_3.SITENAME,$email_body))
 		{
-			$text = "<div class='alert alert-success alert-block' style='text-align:center'>".LAN_EMAIL_10." ".$email_send."</div>";
+			$text = "<div class='alert alert-success alert-block' style='text-align:center'>".LAN_EMAIL_10." ".$tp->attributeValue($email_send)."</div>";
 		}
 		else
 		{
@@ -211,7 +211,7 @@ if (USER != TRUE)
 	$text .= "<tr>
 	<td style='width:25%'>".LAN_EMAIL_15."</td>
 	<td style='width:75%'>
-	<input class='tbox' type='text' name='author_name' size='60' style='width:95%' value='$author' maxlength='100' />
+	<input class='tbox' type='text' name='author_name' size='60' style='width:95%' value='".$tp->attributeValue($author)."' maxlength='100' />
 	</td>
 	</tr>";
 }
@@ -235,7 +235,7 @@ $text .= "</textarea>
 <tr>
 <td style='width:25%'>".LAN_EMAIL_187."</td>
 <td style='width:75%'>
-<input class='tbox' type='text' name='email_send' size='60' value='$email_send' style='width:95%' maxlength='100' />
+<input class='tbox' type='text' name='email_send' size='60' value='".$tp->attributeValue($email_send)."' style='width:95%' maxlength='100' />
 </td>
 </tr>
 ";
