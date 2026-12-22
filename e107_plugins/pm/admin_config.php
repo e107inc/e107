@@ -591,7 +591,7 @@ class private_msg_ui extends e_admin_ui
 		public function beforeCreate($new_data, $old_data)
 		{
 
-			if(empty($new_data['pm_to']))
+			if(empty($new_data['pm_to']) || !ctype_digit((string) $new_data['pm_to']))
 			{
 				e107::getMessage()->addError(ADLAN_PM_90);
 				return false;
