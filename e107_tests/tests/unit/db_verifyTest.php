@@ -281,6 +281,66 @@ EOF;
 		 * FIXME: This test has no assertions!
 		 */
 
+		/**
+		 * @dataProvider jsonColumnsAsDeclaredAndAsAServerGivesThem
+		 * @param string $declared
+		 * @param string $live
+		 */
+		public function testAJsonColumnIsInOrderUnderEitherTypeAServerGivesIt($declared, $live)
+		{
+			$columns = array();
+
+			foreach(array($live, $declared) as $definition)
+			{
+				$columns[] = array('field' => $this->dbv->getFields('`probe_json` '.$definition."\n"), 'index' => array());
+			}
+
+			$this->dbv->prepareResults('db_verify_json', 'probe', $columns[0], $columns[1]);
+
+			$this->assertSame(array('probe_json' => array('_status' => 'ok')), $this->dbv->results['db_verify_json']);
+			$this->assertArrayNotHasKey('db_verify_json', $this->dbv->errors);
+		}
+
+		/**
+		 * @return array
+		 */
+		public function jsonColumnsAsDeclaredAndAsAServerGivesThem()
+		{
+			return array(
+				'MySQL' => array('JSON DEFAULT NULL', 'json DEFAULT NULL'),
+				'MySQL, no default declared' => array('JSON', 'json DEFAULT NULL'),
+				'MySQL, not null' => array('JSON NOT NULL', 'json NOT NULL'),
+				'MariaDB 10.2' => array('JSON DEFAULT NULL', 'longtext DEFAULT NULL'),
+				'MariaDB 10.2, no default declared' => array('JSON', 'longtext DEFAULT NULL'),
+				'MariaDB' => array('JSON DEFAULT NULL', 'longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`probe_json`))'),
+				'MariaDB, not null' => array('JSON NOT NULL', 'longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`probe_json`))'),
+			);
+		}
+
+		public function testATableWithJsonColumnsIsInOrderOnTheServerThatMadeIt()
+		{
+			$table = 'db_verify_probe';
+			$definition = "probe_id int(10) unsigned NOT NULL auto_increment,\n probe_json JSON DEFAULT NULL,\n probe_plain JSON,\n probe_must JSON NOT NULL,\n PRIMARY KEY (probe_id)";
+
+			if(e107::getDb()->gen('CREATE TABLE `'.MPREFIX.$table.'` ('.$definition.') ENGINE=InnoDB DEFAULT CHARSET=utf8') === false)
+			{
+				$this->markTestSkipped('This server has no JSON columns.');
+			}
+
+			try
+			{
+				$this->dbv->sqlFileTables['probe'] = array('tables' => array($table), 'data' => array($definition."\n"), 'engine' => array('InnoDB'));
+				$this->dbv->compare('probe');
+
+				$this->assertArrayHasKey('probe_json', $this->dbv->results[$table]);
+				$this->assertArrayNotHasKey($table, $this->dbv->errors);
+			}
+			finally
+			{
+				\Test\CoreTable::drop($table);
+			}
+		}
+
 		public function testGetFixQuery()
 		{
 
