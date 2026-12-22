@@ -219,7 +219,7 @@ if(isset($_POST['updatelimits']))
 		if($_POST['inbox_count'][$id] == '' && $_POST['outbox_count'][$id] == '' && $_POST['inbox_size'][$id] == '' && $_POST['outbox_size'][$id] == '')
 		{
 			//All entries empty - Remove record
-			if($sql->delete('generic','gen_id = '.$id))
+			if($sql->delete('generic',"gen_type = 'pm_limit' AND gen_id = ".$id))
 			{
 				e107::getLog()->add('PM_ADM_07', 'ID: '.$id);
 				$mes->addSuccess($id.ADLAN_PM_9);
@@ -238,7 +238,7 @@ if(isset($_POST['updatelimits']))
 				'gen_intdata' => intval($_POST['inbox_size'][$id]),
 				'gen_chardata' => intval($_POST['outbox_size'][$id])
 				);
-			if ($sql->update('generic',array('data' => $limArray, 'WHERE' => 'gen_id = '.$id)))
+			if ($sql->update('generic',array('data' => $limArray, 'WHERE' => "gen_type = 'pm_limit' AND gen_id = ".$id)))
 			{
 				e107::getLog()->addArray($limArray)->save('PM_ADM_06');
 				$mes->addSuccess($id.ADLAN_PM_11);
