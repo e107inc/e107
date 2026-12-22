@@ -85,7 +85,8 @@ if (!empty($_POST['submit_a_question']) && $canAskQuestion && $tokenOk)
 		if($sql->createQueryBuilder()->insert('faqs')->insertGetId($insert))
 		{
 			$message = !empty($faqpref['submit_question_acknowledgement']) ? e107::getParser()->toHTML($faqpref['submit_question_acknowledgement'],true, 'BODY') : LAN_FAQS_004;
-			e107::getMessage()->addSuccess($message);
+			e107::getMessage()->addSuccess($message, 'default', true);
+			e107::redirect(e_REQUEST_URI, 303);
 		}
 	}
 }
