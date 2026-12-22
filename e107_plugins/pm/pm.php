@@ -623,7 +623,7 @@
 
 						if(!$this->withoutBlockers(array($to_info)))
 						{
-							return LAN_PM_18 . e107::getParser()->attributeValue($to_info['user_name']);
+							return LAN_PM_18 . ' ' . e107::getParser()->attributeValue($to_info['user_name']);
 						}
 					}
 				}

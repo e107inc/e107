@@ -62,6 +62,16 @@ class pm_shortcodesTest extends \Test\Unit
 		}
 	}
 
+	public function testAReplysSubjectSpacesItsPrefixOnce()
+	{
+		foreach(array('Hello' => 'Re: Hello', 'Re: Hello' => 'Re: Hello') as $subject => $expected)
+		{
+			$this->sc->setVars(array('pm_subject' => $subject));
+
+			self::assertStringContainsString("value='".$expected."'", $this->sc->sc_pm_form_subject());
+		}
+	}
+
 	public function testTheComposeFormsRecipientListPrintsAStoredNameAsText()
 	{
 		$this->sc->setVars(array());

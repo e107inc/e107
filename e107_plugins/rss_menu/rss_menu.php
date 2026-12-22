@@ -88,7 +88,7 @@
 
 			$text = "
 			<div>
-				".varset($description[$type]).RSS_MENU_L1."<br />
+				".varset($description[$type])." ".RSS_MENU_L1."<br />
 
 				<div class='spacer'><a href='".e107::url('rss_menu', 'rss', $arr)."'><img src='".$path."images/rss2.png' alt='rss2.0' /></a></div>
 				<div class='spacer'><a href='".e107::url('rss_menu', 'atom', $arr)."'><img src='".$path."images/rss4.png' alt='atom' /></a></div>

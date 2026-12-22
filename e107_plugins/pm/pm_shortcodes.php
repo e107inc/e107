@@ -234,7 +234,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 				$value = $this->var['pm_subject'];
 				if(substr($value, 0, strlen(LAN_PM_58)) != LAN_PM_58)
 				{
-					$value = LAN_PM_58.$value;
+					$value = rtrim(LAN_PM_58).' '.$value;
 				}
 			}
 

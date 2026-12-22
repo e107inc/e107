@@ -137,7 +137,7 @@ class pm_cron // include plugin-folder in the name.
 
 		if ($pmRow && $this->claimQueuedSend($pmRow['gen_id']))
 		{
-			$this->logLine("\r\n\r\n".str_replace('[y]',$pmRow['gen_intdata'],LAN_EC_PM_06).date('D j M Y G:i:s'));
+			$this->logLine("\r\n\r\n".str_replace('[y]',$pmRow['gen_intdata'],LAN_EC_PM_06).' '.date('D j M Y G:i:s'));
 
 			$genId = (int) $pmRow['gen_id'];
 			$pmData = e107::unserialize($pmRow['gen_chardata']);

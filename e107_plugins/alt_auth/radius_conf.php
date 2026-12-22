@@ -72,7 +72,7 @@ class alt_auth_radius extends alt_auth_admin
 		$text .= "</table>\n";
 		$text .= $frm->form_close();
 		$ns->tablerender(LAN_RADIUS_06, $mes->render().$text);
-		$ns->tablerender(LAN_ALT_40.LAN_ALT_41, $this->alt_auth_test_form('radius',$frm));
+		$ns->tablerender(LAN_ALT_40.' '.LAN_ALT_41, $this->alt_auth_test_form('radius',$frm));
 	}
 }
 
