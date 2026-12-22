@@ -18,6 +18,8 @@
  */
 class historyAdminPageTest extends \Test\Unit
 {
+	use \Test\ScriptClassPages;
+
 	const PAGE = 'history.php';
 
 	protected function _before()
@@ -45,6 +47,22 @@ class historyAdminPageTest extends \Test\Unit
 		$this->assertNotEmpty($everyPermission);
 		$this->assertFalse(e_userperms::simulateHasAdminPerms($link, $everyPermission),
 			'An administrator holding every grantable permission is still shown the History link.');
+	}
+
+	public function testTheActionFilterListsTheRecordsOfThatAction()
+	{
+		$seed = "foreach(array('delete' => 'gone_table', 'update' => 'edited_table') as \$action => \$table)
+		{
+			e107::getDb()->createQueryBuilder()->insert('admin_history')->insertGetId(array(
+				'history_table' => \$table, 'history_pid' => 'id', 'history_record_id' => 1, 'history_action' => \$action,
+				'history_data' => '{}', 'history_user_id' => 1, 'history_datestamp' => time(),
+			));
+		} ";
+
+		$page = $this->openAsScriptClass(e_UC_NOBODY, 'e107_admin/'.self::PAGE, 'mode=main&action=list&filter_options=history_action__delete', array(), $seed);
+
+		$this->assertStringContainsString('gone_table', $page);
+		$this->assertStringNotContainsString('edited_table', $page);
 	}
 
 	private function navigationPerm()
