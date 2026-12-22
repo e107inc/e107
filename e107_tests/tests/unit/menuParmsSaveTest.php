@@ -13,11 +13,9 @@
 class menuParmsSaveTest extends \Test\Unit
 {
 	use \Test\HtmlAttributes;
+	use \Test\MenuRows;
 
 	const LEGACY = '<i class="fa fa-star"></i> Legacy';
-
-	/** @var int[] menus rows this test placed */
-	private $placed = array();
 
 	protected function _before()
 	{
@@ -26,10 +24,7 @@ class menuParmsSaveTest extends \Test\Unit
 
 	protected function _after()
 	{
-		if($this->placed)
-		{
-			e107::getDb()->createQueryBuilder()->delete('menus')->where('menu_id', 'IN', $this->placed)->execute();
-		}
+		$this->removePlacedMenus();
 	}
 
 	public function testACaptionIsStoredAtItsSaversLevelAndAnUntouchedOneAsItWas()
@@ -277,19 +272,7 @@ class menuParmsSaveTest extends \Test\Unit
 	 */
 	private function place($path, $name, $parms)
 	{
-		$db = e107::getDb();
-		self::assertNotFalse($db->createQueryBuilder()->insert('menus')->values(array(
-			'menu_name'     => $name,
-			'menu_location' => 0,
-			'menu_order'    => 0,
-			'menu_class'    => '0',
-			'menu_pages'    => '',
-			'menu_path'     => $path,
-			'menu_layout'   => '',
-			'menu_parms'    => $parms,
-		))->execute(), 'the menu was not placed');
-
-		return $this->placed[] = (int) $db->lastInsertId();
+		return $this->placeMenu(array('menu_name' => $name, 'menu_path' => $path, 'menu_parms' => $parms));
 	}
 
 	/**
