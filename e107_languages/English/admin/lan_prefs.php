@@ -290,7 +290,7 @@ return [
     'PRFLAN_297' => "Allow and log",
     'PRFLAN_298' => "Allow",
     'PRFLAN_299' => "Session cookie SameSite",
-    'PRFLAN_300' => "Controls whether the browser sends the session cookie on a request that started from another site. Lax is the safe default: the cookie still travels with an ordinary link into this site, but not with a form another site posts here.\nChoose None if a payment gateway, single sign-on provider or similar has to post to this site and be recognised as the logged-in visitor; it requires SSL and falls back to Lax without it. Strict also drops the cookie on inbound links, so a visitor following a link from elsewhere arrives logged out.",
+    'PRFLAN_300' => "Controls whether the browser sends the session cookie on a request that started from another site. Lax is the safe default: the cookie still travels with an ordinary link into this site, but not with a form another site posts here.\nNone sends the cookie with such a form too, so it arrives as the logged-in visitor's, but this site then refuses it unless \"Proof that a request came from this site\" is set to let it through. Choose None only if an integration's instructions ask for it; it requires SSL and falls back to Lax without it. Strict also drops the cookie on inbound links, so a visitor following a link from elsewhere arrives logged out.",
     'PRFLAN_301' => "Lax (recommended)",
     'PRFLAN_302' => "Strict",
     'PRFLAN_303' => "None (requires SSL)",
