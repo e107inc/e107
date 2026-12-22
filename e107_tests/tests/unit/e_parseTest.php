@@ -4847,6 +4847,82 @@ Your browser does not support the audio tag.
 		self::assertStringStartsWith('<pre class="&amp;{&amp;#039;}">', $this->tp->cleanHtml('<pre class="&amp;&#123;&amp;#039;&#125;">x</pre>'));
 	}
 
+	public function testCleanHtmlKeepsNoCommentOrRawTextThatWouldEndEarlyOnceStored()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+
+		foreach (array('<html>', '</html>', '</body>', '</br>', '</source>', "\x01", "\x0C") as $dropped)
+		{
+			foreach (array('<!-- -' . $dropped . '-><b onclick="bad()">h</b> -->', '<iframe src="/x"></ifr' . $dropped . 'ame><b onclick="bad()">h</b></iframe>') as $html)
+			{
+				$cleaned = $this->tp->cleanHtml('<p>a</p>' . $html . '<p>z</p>');
+
+				self::assertStringNotContainsString('onclick', preg_replace('#<!--.*?-->|<iframe[^>]*>.*?</iframe>#s', '', $cleaned), rawurlencode($html));
+				self::assertStringEndsWith('<p>z</p>', $cleaned, rawurlencode($html));
+			}
+		}
+
+		self::assertSame('<noscript><b>k</b></noscript>', $this->tp->cleanHtml('<noscript><!--</noscript><b onclick="bad()">h</b>--><b>k</b></noscript>'));
+
+		$comments = '<p>x</p><!-- a < b --><!----><!-- c ---><!--[if !IE]><!--><p>y</p><!--<![endif]-->';
+
+		self::assertSame($comments, $this->tp->cleanHtml($comments));
+		self::assertSame('<p>x</p><!-- a b -->', $this->tp->cleanHtml('<p>x</p><!-- <html>a</br> b</html> -->'));
+	}
+
+	public function testCleanHtmlReadsNoProcessingInstructionFromAByteThatIsNotUtf8()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+
+		foreach (array('?', "\xFF", "\xC3") as $byte)
+		{
+			self::assertSame('<p>a</p>&lt;?x <b>h</b>', $this->tp->cleanHtml('<p>a</p><' . $byte . 'x <b zz="1">h</b>'), rawurlencode($byte));
+		}
+	}
+
+	public function testCleanHtmlKeepsNoProcessingInstructionThatADeclaredCharsetSpells()
+	{
+		foreach (array('<meta charset="utf-7"><p>a</p>+ADw-?x <b zz="1">h</b>', "<meta charset=\"iso-2022-jp\"><p>&#0000060;</p><\x1b(J?x <b zz=\"1\">h</b>") as $html)
+		{
+			self::assertStringNotContainsString('zz', preg_replace('#<!--.*?-->#s', '', $this->tp->cleanHtml($html)), rawurlencode($html));
+		}
+	}
+
+	public function testCleanHtmlNeverWritesADoctype()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+
+		foreach (array('<!--<body-->', '<foo title="<body">a</foo>') as $html)
+		{
+			self::assertSame('', $this->tp->cleanHtml('<!DOCTYPE x SYSTEM "><b onclick=bad()>">' . $html), $html);
+		}
+	}
+
+	public function testCleanHtmlWritesAllThatPreAndCodeHoldAsTextWhateverItsNamesHold()
+	{
+		foreach (array('<pre><b &><i class="c">y&amp;</i></b></pre>', '<code><b&<i class="c">y&amp;</b></code>', '<pre><b x&y="1"><i class="c">&lt;&quot;&amp;</i></b></pre>') as $html)
+		{
+			self::assertSame(2, substr_count($this->tp->cleanHtml($html), '<'), $html);
+		}
+
+		self::assertSame('<pre>a &amp; b &lt;i title="&amp;"&gt;c;&lt;/i&gt;</pre>', $this->tp->cleanHtml('<pre>a & b <i title="&">c;</i></pre>'));
+	}
+
+	public function testCleanHtmlEndsAnIframeAtAnEndTagWithALineBreak()
+	{
+		$iframe = '<p>a</p><iframe src="https://e107.org/">';
+		$kept = '<p>b <b>c</b></p>';
+
+		foreach (array('</iframe>', "</iframe\n>", "</iframe\r\n>", "</iframe\n\n	>", "</iframe \n>", "</IFRAME\n>") as $end)
+		{
+			self::assertSame($iframe . '</iframe>' . $kept, $this->tp->cleanHtml($iframe . $end . $kept));
+		}
+
+		$comment = "<p>a</p><!-- </iframe\nb -->";
+
+		self::assertSame($comment, $this->tp->cleanHtml($comment));
+	}
+
 	public function testCleanHtmlSanitisesAScriptAddressSplitByALineBreak()
 	{
 		$this->tp->setScriptAccess(e_UC_NOBODY);
