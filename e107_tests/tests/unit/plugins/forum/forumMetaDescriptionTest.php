@@ -61,19 +61,6 @@ class forumMetaDescriptionTest extends \Test\Unit
 	}
 
 	/**
-	 * @param string $entry the first post, as stored
-	 * @return int the thread id
-	 */
-	private function haveTopicOpenedWith($entry)
-	{
-		$forumId = $this->haveForum('e107help probe forum', $this->haveForum('e107help probe category'));
-		$threadId = $this->haveForumThread('e107help probe thread', $forumId);
-		$this->haveForumPost($entry, $threadId, $forumId);
-
-		return $threadId;
-	}
-
-	/**
 	 * @param string[] $attributes the meta description of a page whose text ends in padding
 	 */
 	private function assertOnlyOwnAttributes(array $attributes)

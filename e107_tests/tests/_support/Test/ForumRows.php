@@ -90,6 +90,21 @@ trait ForumRows
 	}
 
 	/**
+	 * Plants a topic in a forum and category of its own.
+	 *
+	 * @param string $entry the first post, as stored
+	 * @return int the thread id
+	 */
+	protected function haveTopicOpenedWith($entry)
+	{
+		$forumId = $this->haveForum('e107help probe forum', $this->haveForum('e107help probe category'));
+		$threadId = $this->haveForumThread('e107help probe thread', $forumId);
+		$this->haveForumPost($entry, $threadId, $forumId);
+
+		return $threadId;
+	}
+
+	/**
 	 * @param string $entry
 	 * @param int $threadId
 	 * @param int $forumId
