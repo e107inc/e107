@@ -114,12 +114,48 @@ class PmAdminMessagesCest
 		$I->seeInDatabase('e107_private_msg', array('pm_id' => $this->theirs, 'pm_subject' => self::THEIRS, 'pm_text' => self::THEIRS, 'pm_read' => 0));
 	}
 
+	public function aNewMessageGoesToTheMemberPicked(AcceptanceTester $I)
+	{
+		$to = (int) $I->grabFromDatabase('e107_user', 'user_id', array('user_name' => 'p7pmto'));
+
+		$this->sendNewMessage($I, (string) $to);
+
+		$I->seeInDatabase('e107_private_msg', array('pm_subject' => 'p7pm new', 'pm_to' => $to));
+	}
+
+	public function aNewMessageToATypedNameIsRefused(AcceptanceTester $I)
+	{
+		$this->sendNewMessage($I, 'p7pmto');
+
+		$I->assertStringContainsString('Please enter a recipient', $I->grabPageSource());
+		$I->dontSeeInDatabase('e107_private_msg', array('pm_subject' => 'p7pm new'));
+	}
+
 	public function theMainAdministratorStillReadsTheLog(AcceptanceTester $I)
 	{
 		$I->loginAsAdmin();
 
 		$I->amOnPage(self::ADMIN.'?mode=main&action=list');
 		$I->seeInSource(self::THEIRS);
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string $to what the To field posts: a member's id from the picker, or whatever was typed without scripts
+	 * @return void
+	 */
+	private function sendNewMessage(AcceptanceTester $I, $to)
+	{
+		$this->loginAsPmAdministrator($I);
+		$page = self::ADMIN.'?mode=outbox&action=create';
+
+		$I->sendPostRequest($page, array(
+			'pm_to'           => $to,
+			'pm_subject'      => 'p7pm new',
+			'pm_text'         => 'Hello.',
+			'etrigger_submit' => 'create',
+			'e-token'         => $I->grabFreshAdminToken($page),
+		));
 	}
 
 	/**
