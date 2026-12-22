@@ -578,13 +578,13 @@ class eurl_admin_ui extends e_admin_controller_ui
 
 			if(!empty($_POST['eurl_config']['gallery'])) // disabled, so disable e_url on index also.
 			{
-				$val = ($_POST['eurl_config']['gallery'] === 'plugin') ? 0 : 'gallery';
+				$val = in_array($_POST['eurl_config']['gallery'], array('plugin', 'override'), true) ? 0 : 'gallery';
 				e107::getConfig()->setPref('e_url_list/gallery', $val)->save(false,true,false);
 			}
 
 			if(!empty($_POST['eurl_config']['news'])) // disabled, so disable e_url on index also.
 			{
-				$val = ($_POST['eurl_config']['news'] === 'core') ? 0 : 'news';
+				$val = in_array($_POST['eurl_config']['news'], array('core', 'override'), true) ? 0 : 'news';
 				e107::getConfig()->setPref('e_url_list/news', $val)->save(false,true,false);
 			}
 

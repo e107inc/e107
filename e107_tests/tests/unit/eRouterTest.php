@@ -60,6 +60,72 @@ class eRouterTest extends \Test\Unit
 		self::assertNotContains('core/sef', $locations['news']);
 	}
 
+	/**
+	 * @dataProvider modulesWithAPlainOverride
+	 * @param string $module
+	 * @param string[] $locations
+	 */
+	public function testAPlainOverrideTakesThePlaceOfTheDefaultLocationSoThatTheOneInUseIsAmongTheChoices($module, array $locations)
+	{
+		$this->writeOverrideConfig($module, '');
+
+		$modules = eRouter::adminReadModules();
+		$choices = eRouter::adminBuildLocations($modules);
+		$inUse = eRouter::adminBuildConfig(array(), $modules);
+
+		self::assertSame($locations, $choices[$module]);
+		self::assertSame('override', $inUse[$module]);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function modulesWithAPlainOverride()
+	{
+		return array(
+			'core' => array('search', array('override', 'core/rewrite')),
+			'core, and also a plugin folder' => array('user', array('override', 'core/rewrite')),
+			'neither core nor a plugin' => array('erouter_test', array('override')),
+		);
+	}
+
+	/**
+	 * @dataProvider newsLocations
+	 * @param string $location
+	 * @param string|int $rules
+	 */
+	public function testSavingThePageTurnsThePluginsOwnRulesOnOnlyForAnotherProfile($location, $rules)
+	{
+		$this->writeOverrideConfig('news', '');
+		$restore = $this->keepStoredCorePrefs();
+
+		try
+		{
+			$page = $this->openAdminPage('e107_admin/eurl.php', 'mode=main&action=config', '0', "\$_POST = array('update' => '1', 'eurl_config' => array('news' => '".$location."')); ");
+			$stored = e107::unserialize(self::storedPrefsValue('SitePrefs'));
+		}
+		finally
+		{
+			$restore();
+			eRouter::clearCache();
+		}
+
+		self::assertSame($location, $stored['url_config']['news'], $page);
+		self::assertSame($rules, $stored['e_url_list']['news'], $page);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function newsLocations()
+	{
+		return array(
+			"the module's default" => array('core', 0),
+			"the site's override of it" => array('override', 0),
+			'another profile' => array('core/sef', 'news'),
+		);
+	}
+
 	public function testAdminReadModulesStillDropsAnOverrideForAnUninstalledPlugin()
 	{
 		$plugin = $this->anUninstalledPluginFolder();
@@ -131,7 +197,7 @@ class eRouterTest extends \Test\Unit
 
 	/**
 	 * @param string $module
-	 * @param string $profile
+	 * @param string $profile '' for the plain override of the module's default
 	 * @param string $config the PHP expression config() returns
 	 * @param string $methods further methods of the config class, as PHP source
 	 * @return void
@@ -144,7 +210,7 @@ class eRouterTest extends \Test\Unit
 			mkdir($dir, 0775, true);
 		}
 
-		$file = $dir . '/' . $profile . '_url.php';
+		$file = $dir . '/' . ltrim($profile . '_url.php', '_');
 		$class = eDispatcher::getConfigClassName($module, 'override/' . $profile);
 		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn {$config};\n\t}\n{$methods}}\n");
 		$this->written[] = $file;
