@@ -232,7 +232,7 @@ class rater
 		$table = preg_replace('/\W/', '', $table);
 		$id = intval($id);
 
-		$row = e107::getDb()->createQueryBuilder()
+		$row = e107::getDb('rate')->createQueryBuilder()
 			->select('*')->from('rate')
 			->where('rate_table', $table)->where('rate_itemid', $id)
 			->fetchRow();
@@ -314,7 +314,7 @@ class rater
 
 	//	$sep = chr(1);
 
-		$rowgr = e107::getDb()->createQueryBuilder()
+		$rowgr = e107::getDb('rate')->createQueryBuilder()
 			->select('*')->from('rate')
 			->where('rate_table', $table)->where('rate_itemid', $id)
 			->fetchRow();

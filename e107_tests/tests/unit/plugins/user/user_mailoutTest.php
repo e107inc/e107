@@ -22,6 +22,7 @@ class user_mailoutTest extends \Test\Unit
 		$this->userId = (int) e107::getDb()->createQueryBuilder()->insert('user')->insertGetId(\Test\Rows::user(array(
 			'user_name'      => self::NAME,
 			'user_loginname' => self::NAME,
+			'user_login'     => 'Mailout Real Name',
 			'user_email'     => self::NAME . '@example.test',
 			'user_join'      => 1600000000,
 			'user_class'     => '3',
@@ -42,6 +43,27 @@ class user_mailoutTest extends \Test\Unit
 	public function testTheCheckRefusesAnEmailThatIsNotAString()
 	{
 		self::assertEmpty($this->check(array('email' => array('value' => 'other@example.test', 'type' => 1)) + $this->link()));
+	}
+
+	/**
+	 * @dataProvider searchFields
+	 */
+	public function testEachUserMatchChoiceNarrowsTheRecipients($field, $value)
+	{
+		$mailout = e107::getAddon('user', 'e_mailout');
+
+		self::assertEquals(1, $mailout->selectInit(array('email_to' => 'all', 'user_search_name' => $field, 'user_search_value' => $value)));
+
+		$mailout->select_close();
+	}
+
+	public function searchFields()
+	{
+		return array(
+			'display name' => array('user_name', self::NAME),
+			'login'        => array('user_login', 'Mailout Real Name'),
+			'email'        => array('user_email', self::NAME . '@example.test'),
+		);
 	}
 
 	/**
