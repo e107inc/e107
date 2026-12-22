@@ -320,13 +320,13 @@ elseif ($query[0] == 'edit')
 					<tr>
 						<td>".SEALAN_45.":</td>
 						<td>
-							<input class='tbox input-text' type='text' name='results' value='".$tp -> toForm($search_prefs[$handler_type][$query[2]]['results'])."' size='4' maxlength='4' />
+							<input class='tbox input-text' type='text' name='results' value='".str_replace("'", '&#039;', (string) $tp -> toForm($search_prefs[$handler_type][$query[2]]['results']))."' size='4' maxlength='4' />
 						</td>
 					</tr>
 					<tr>
 						<td>".SEALAN_46.":</td>
 						<td>
-							<input class='tbox input-text' type='text' name='chars' value='".$tp -> toForm($search_prefs[$handler_type][$query[2]]['chars'])."' size='4' maxlength='4' />
+							<input class='tbox input-text' type='text' name='chars' value='".str_replace("'", '&#039;', (string) $tp -> toForm($search_prefs[$handler_type][$query[2]]['chars']))."' size='4' maxlength='4' />
 						</td>
 					</tr>
 					<tr>
@@ -336,7 +336,7 @@ elseif ($query[0] == 'edit')
 							<input type='radio' class='radio' id='pre-title-0' name='pre_title' value='0'".(($search_prefs[$handler_type][$query[2]]['pre_title'] == 0) ? " checked='checked'" : "")." /><label for='pre-title-0'>".LAN_DISABLED."</label><br />
 							<input type='radio' class='radio' id='pre-title-2' name='pre_title' value='2'".(($search_prefs[$handler_type][$query[2]]['pre_title'] == 2) ? " checked='checked'" : "")." /><label for='pre-title-2'>".SEALAN_23.":</label>
 							<div>
-								<input class='tbox input-text' type='text' name='pre_title_alt' value='".$tp -> toForm($search_prefs[$handler_type][$query[2]]['pre_title_alt'])."' size='20' />
+								<input class='tbox input-text' type='text' name='pre_title_alt' value='".str_replace("'", '&#039;', (string) $tp -> toForm($search_prefs[$handler_type][$query[2]]['pre_title_alt']))."' size='20' />
 							</div>
 						</td>
 					</tr>

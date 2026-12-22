@@ -316,7 +316,7 @@ class emotec
 						<td class='center'><img src='" . $emote['path'] . $ename . "' alt='' /></td>
 						<td>" . $ename . "{$file_back}</td>
 						<td>
-							<input class='tbox input-text' type='text' name='{$evalue}' value='" . $tp->toForm(varset($emotecode[$evalue], '')) . "' maxlength='200' />{$text_back}
+							<input class='tbox input-text' type='text' name='{$evalue}' value='" . str_replace("'", '&#039;', (string) $tp->toForm(varset($emotecode[$evalue], ''))) . "' maxlength='200' />{$text_back}
 						</td>
 					</tr>
 			";
