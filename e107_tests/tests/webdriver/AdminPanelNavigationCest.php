@@ -87,6 +87,18 @@ class AdminPanelNavigationCest
 	}
 
 	/**
+	 * A fragment is only ever a panel's name, so one written like a selector names no panel.
+	 */
+	public function aFragmentIsReadAsANameAndNotAsASelector(\WebDriverTester $I)
+	{
+		$I->wantTo('load a #nav- fragment written like a selector and still get the declared panel');
+		$I->amOnPage(self::LIST_NEW."#nav-'],a[href='#list-new-new-menu");
+		$I->seeElementInDOM('#list-new-recent-page');
+		$I->waitForElementVisible('#list-new-recent-page', 10);
+		$I->dontSeeElement('#list-new-new-menu');
+	}
+
+	/**
 	 * Core prefs.php is the one page the broken selector still bound to, so it must not change.
 	 */
 	public function corePreferencesStillSwitchesPanels(\WebDriverTester $I)
