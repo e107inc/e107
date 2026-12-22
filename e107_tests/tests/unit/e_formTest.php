@@ -554,6 +554,19 @@ class e_formTest extends \Test\Unit
 	}
 
 	/**
+	 * A text field prints the minimum length it is given, and nothing about one it is not given.
+	 */
+	public function testMinlengthIsPrintedOnlyWhenGiven()
+	{
+		$options = array('minlength' => 20);
+
+		self::assertStringContainsString(" minlength='20'", $this->_frm->textarea('n5123_area', '', 3, 80, $options));
+		self::assertStringContainsString(" minlength='20'", $this->_frm->text('n5123_text', '', 80, $options));
+		self::assertStringNotContainsString('minlength', $this->_frm->textarea('n5123_area', ''));
+		self::assertStringNotContainsString('minlength', $this->_frm->text('n5123_text', ''));
+	}
+
+	/**
 	 * A value renderElement() picks from a language array or a default reaches a text box encoded once.
 	 */
 	public function testALanguageValueOrDefaultIsEncodedOnce()
