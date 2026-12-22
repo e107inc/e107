@@ -5543,7 +5543,7 @@ class e107
 
 			$dtemp = explode(".", $domain);
 
-			if(count($dtemp) > 2 && strlen($dtemp[0]) === 2) // eg. fr.mysite.com or fr.mysite.com.fr
+			if(count($dtemp) > 2 && strlen($dtemp[0]) === 2 && filter_var($domain, FILTER_VALIDATE_IP) === false) // eg. fr.mysite.com or fr.mysite.com.fr
 			{
 				$subdomain = $dtemp[0];
 				unset($dtemp[0]);
