@@ -1405,7 +1405,7 @@ class page_admin_ui extends e_admin_ui
 			$menu_name = $tp->toDB(varset($new_data['menu_name'], '')); // not to be confused with menu-caption.
 			$menu_path = intval($id);
 				
-			if (!$sql->select('menus', 'menu_name', "`menu_path` = ".$menu_path." LIMIT 1")) 	
+			if (!$sql->select('menus', 'menu_name', "`menu_path` = '".$menu_path."' LIMIT 1")) 	
 			{		
 				$insert = array('menu_name' => $menu_name, 'menu_path' => $menu_path);
 			
@@ -1517,9 +1517,9 @@ class page_admin_ui extends e_admin_ui
 					
 			$menu_name = $tp->toDB($new_data['menu_name']); // not to be confused with menu-caption.
 				
-			if ($sql->select('menus', 'menu_name', "`menu_path` = ".$id." LIMIT 1")) 	
+			if ($sql->select('menus', 'menu_name', "`menu_path` = '".(int) $id."' LIMIT 1")) 	
 			{		
-				if($sql->update('menus', "menu_name='{$menu_name}' WHERE menu_path=".$id." ") !== false)
+				if($sql->update('menus', "menu_name='{$menu_name}' WHERE menu_path='".(int) $id."' ") !== false)
 				{
 					$mes->addDebug(CUSLAN_74);
 					return true;
@@ -1545,9 +1545,9 @@ class page_admin_ui extends e_admin_ui
 
 			$sql = e107::getDb();
 
-			if ($sql->select('menus', 'menu_name', "`menu_path` = ".$id." LIMIT 1"))
+			if ($sql->select('menus', 'menu_name', "`menu_path` = '".(int) $id."' LIMIT 1"))
 			{
-				if($sql->delete('menus', " menu_path=".intval($id)." ") !== false)
+				if($sql->delete('menus', " menu_path='".(int) $id."' ") !== false)
 				{
 					e107::getCache()->clear_sys('menus_');
 					e107::getMessage()->addDebug(CUSLAN_76."".$id." ".CUSLAN_77);

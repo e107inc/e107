@@ -90,6 +90,18 @@ class cpageOverviewDeleteTest extends \Codeception\Test\Unit
 		self::assertFalse(e107::getCache()->retrieve_sys('menus_' . self::TITLE, false, true));
 	}
 
+	public function testTheOverviewDeleteKeepsAPluginMenuWhoseFolderStartsWithThePagesNumber()
+	{
+		$plugin = $this->page . 'star_menu/';
+		$this->placeInAMenu();
+		$this->placeInAMenu($plugin);
+
+		$out = $this->deleteThroughTheOverview('');
+
+		self::assertFalse($this->pageExists(), "the page is still there:\n" . $out);
+		self::assertSame(array(0, 1), array($this->placements(), $this->placements($plugin)));
+	}
+
 	public function testADeleteThatFailsLeavesThePageInItsMenu()
 	{
 		$this->placeInAMenu();
@@ -119,9 +131,10 @@ class cpageOverviewDeleteTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @param string|null $path the seeded page's own menu_path when null
 	 * @return void
 	 */
-	private function placeInAMenu()
+	private function placeInAMenu($path = null)
 	{
 		e107::getDb()->insert('menus', array(
 			'menu_name'     => self::TITLE,
@@ -129,17 +142,18 @@ class cpageOverviewDeleteTest extends \Codeception\Test\Unit
 			'menu_order'    => 1,
 			'menu_class'    => '0',
 			'menu_pages'    => '',
-			'menu_path'     => (string) $this->page,
+			'menu_path'     => $path === null ? (string) $this->page : $path,
 			'menu_layout'   => '',
 			'menu_parms'    => '',
 		));
 	}
 
 	/**
-	 * @return int how many menu placements the seeded page has
+	 * @param string|null $path the seeded page's own menu_path when null
+	 * @return int how many placements have that menu_path
 	 */
-	private function placements()
+	private function placements($path = null)
 	{
-		return (int) e107::getDb()->count('menus', '(*)', "menu_path = '".(int) $this->page."'");
+		return (int) e107::getDb()->count('menus', '(*)', "menu_path = '".($path === null ? (int) $this->page : $path)."'");
 	}
 }
