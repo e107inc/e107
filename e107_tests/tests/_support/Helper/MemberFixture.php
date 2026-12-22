@@ -2,7 +2,7 @@
 
 namespace Helper;
 
-/** Members the browser can log in as, seeded straight into e107_user and removed by the Db module after the test. */
+/** Members the browser can log in as, and their sessions, seeded straight into the database and removed by the Db module after the test. */
 class MemberFixture extends AppFixture
 {
 	/**
@@ -13,24 +13,36 @@ class MemberFixture extends AppFixture
 	 */
 	public function haveMember($name, $password, array $row = array())
 	{
-		return $this->db()->haveInDatabase('e107_user', array_merge(array(
-			'user_name'         => $name,
-			'user_loginname'    => $name,
-			'user_login'        => $name,
+		return $this->db()->haveInDatabase('e107_user', \Test\Rows::member($name, array_merge(array(
 			'user_password'     => \Test\Password::hash($password),
-			'user_email'        => $name.'@example.com',
 			'user_join'         => time(),
-			'user_ban'          => 0,
 			'user_lastvisit'    => time() - 86400,
 			'user_currentvisit' => time() - 86400,
-			'user_class'        => '253',
-			'user_admin'        => 0,
-			'user_perms'        => '',
-			'user_prefs'        => '',
-			'user_signature'    => '',
-			'user_realm'        => '',
 			'user_xup'          => '',
-		), $row));
+		), $row)));
+	}
+
+	/**
+	 * @param int $userId
+	 * @param string $fill the character its 32-character handle repeats
+	 * @param int $started
+	 * @param int $seen
+	 * @return string the handle of the session seeded into e107_user_session
+	 */
+	public function haveAccountSession($userId, $fill, $started, $seen)
+	{
+		$handle = str_repeat($fill, 32);
+
+		$this->db()->haveInDatabase('e107_user_session', array(
+			'user_session_handle'  => $handle,
+			'user_session_user'    => $userId,
+			'user_session_started' => $started,
+			'user_session_seen'    => $seen,
+			'user_session_ip'      => '',
+			'user_session_agent'   => '',
+		));
+
+		return $handle;
 	}
 
 	/**

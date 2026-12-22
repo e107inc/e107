@@ -208,6 +208,7 @@ JS;
 				case 'resend':
 				case 'loginas':
 				case 'unadmin':
+				case 'removepasskeys':
 					$_POST['etrigger_'.$_POST['useraction']] = intval($_POST['userid']);
 				break;
 
@@ -978,7 +979,7 @@ class users_admin_ui extends e_admin_ui
 		$vars = array('x'=>$sysuser->getId(), 'y'=> $sysuser->getName(), 'z'=> $sysuser->getValue('email'));
 
 		e107::getLog()->add('USET_06', $tp->lanVars( USRLAN_162, $vars), E_LOG_INFORMATIVE);
-		e107::getMessage()->addSuccess("(".$sysuser->getId().".".e107::getParser()->attributeValue($sysuser->getName())." - ".e107::getParser()->attributeValue($sysuser->getValue('email')).") ".USRLAN_9);
+		e107::getMessage()->addSuccess(self::accountLabel($sysuser).' '.USRLAN_9);
 		
 		// List data reload
 		$this->getTreeModel()->loadBatch(true);
@@ -2412,6 +2413,71 @@ class users_admin_ui extends e_admin_ui
 		e107::getMessage()->addError(USRLAN_236);
 	}
 
+	/**
+	 * Remove passkeys trigger: whoever may edit the account may remove its passkeys.
+	 * @param int $userid
+	 * @return void
+	 */
+	public function ListRemovepasskeysTrigger($userid)
+	{
+		if($this->refusesRowTrigger('removepasskeys', $userid))
+		{
+			return;
+		}
+
+		if(!$this->getDispatcher()->hasRouteAccess('main/edit'))
+		{
+			e107::getMessage()->addError(LAN_NO_PERMISSIONS);
+			return;
+		}
+
+		$sysuser = e107::getSystemUser((int) $userid, false);
+
+		if(!$sysuser->getId())
+		{
+			e107::getMessage()->addError(USRLAN_223);
+			return;
+		}
+
+		$passkeys = e107::getPasskeys();
+		$removed = $passkeys->removeAllByAdmin((int) $sysuser->getId());
+
+		if(array() === $removed)
+		{
+			e107::getMessage()->addError(USRLAN_PASSKEYS_NOT_REMOVED);
+		}
+		else
+		{
+			$detail = 'ACCOUNT: '.$sysuser->getId();
+
+			foreach($removed as $passkey)
+			{
+				$detail .= "\nPASSKEY: ".$passkey->getId();
+			}
+
+			e107::getLog()->add('LAN_AL_USET_PASSKEYS_REMOVED', $detail, E_LOG_INFORMATIVE, 'USET_16');
+			e107::getMessage()->addSuccess(self::accountLabel($sysuser).' '.e107::getParser()->lanVars(USRLAN_PASSKEYS_REMOVED, count($removed)));
+
+			if(array() !== $passkeys->getAccountsWithPasskeys(array((int) $sysuser->getId())))
+			{
+				e107::getMessage()->addWarning(e107::getParser()->lanVars(USRLAN_PASSKEYS_SOME_LEFT, USRLAN_REMOVE_PASSKEYS));
+			}
+		}
+
+		$this->getTreeModel()->loadBatch(true);
+	}
+
+	/**
+	 * @param e_system_user $sysuser
+	 * @return string "(id.name - email)", the account as a row action's message names it
+	 */
+	private static function accountLabel($sysuser)
+	{
+		$tp = e107::getParser();
+
+		return '('.$sysuser->getId().'.'.$tp->attributeValue($sysuser->getName()).' - '.$tp->attributeValue($sysuser->getValue('email')).')';
+	}
+
 	public function EditSubmitTrigger()
 	{
 		$this->_manageSubmit('beforeUpdate', 'afterUpdate', 'onUpdateError', 'edit', true); // force update.
@@ -3256,6 +3322,9 @@ class users_admin_ui extends e_admin_ui
 
 class users_admin_form_ui extends e_admin_form_ui
 {
+	/** @var int[]|null */
+	private $passkeyHolders;
+
 	function user_image($curval,$mode, $att)
 	{
 		if($mode === 'read')
@@ -3627,6 +3696,14 @@ class users_admin_form_ui extends e_admin_form_ui
 			$opts['usersettings'] = LAN_EDIT;
 		}
 
+		$questions = array();
+
+		if(isset($opts['usersettings']) && in_array($user_id, $this->passkeyHolders(), true))
+		{
+			$opts['removepasskeys'] = USRLAN_REMOVE_PASSKEYS;
+			$questions['removepasskeys'] = e107::getParser()->lanVars(USERID === $user_id ? USRLAN_REMOVE_PASSKEYS_CONFIRM_OWN : USRLAN_REMOVE_PASSKEYS_CONFIRM, $row['user_loginname']);
+		}
+
 	//	if ($row['user_perms'] == "0" && !getperms("0"))
 	//	{
 		//	$text .= "";
@@ -3664,7 +3741,8 @@ class users_admin_form_ui extends e_admin_form_ui
 			}
 			else
 			{
-				$btn .= '<li class="user-action-'.$k.'"><a class="user-action text-right"  data-action-user="'.$user_id.'" data-action-type="'.$k.'" >'.$v.'</a></li>';
+				$question = isset($questions[$k]) ? ' data-confirm="'.e107::getParser()->attributeValue($questions[$k]).'"' : '';
+				$btn .= '<li class="user-action-'.$k.'"><a class="user-action text-right"  data-action-user="'.$user_id.'" data-action-type="'.$k.'"'.$question.' >'.$v.'</a></li>';
 			}
 		}
 
@@ -3683,6 +3761,24 @@ class users_admin_form_ui extends e_admin_form_ui
 		}
 
 		// return ($text) ? $head.$text.$foot . $btn : "";
+	}
+
+	/**
+	 * @return int[] the listed accounts that hold a passkey, asked of the service once for the list
+	 */
+	private function passkeyHolders()
+	{
+		if($this->passkeyHolders === null)
+		{
+			$listed = array_filter(array_map('intval', array_keys($this->getController()->getTreeModel()->getTree())), function ($id)
+			{
+				return $id > 0;
+			});
+
+			$this->passkeyHolders = e107::getPasskeys()->getAccountsWithPasskeys(array_values($listed));
+		}
+
+		return $this->passkeyHolders;
 	}
 
 	

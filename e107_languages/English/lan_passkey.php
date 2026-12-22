@@ -15,6 +15,10 @@ return [
 	'LAN_PASSKEY_MAIL_REMOVED_BODY'    => "On [z], a passkey named [x] was removed from your account at [y].",
 	'LAN_PASSKEY_MAIL_NOT_YOU'         => "If this was not you, change your password, review your passkeys and tell the site's administrators.",
 
+	'LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_SUBJECT' => "An administrator removed passkeys from your account",
+	'LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_BODY'    => "On [z], an administrator removed passkeys from your account at [y].",
+	'LAN_PASSKEY_MAIL_REMOVED_BY_ADMIN_CLOSING' => "If you did not ask for this, change your password and tell the site's administrators.",
+
 	'LAN_PASSKEY_CAPTION'              => "Passkeys",
 	'LAN_PASSKEY_INTRO'                => "A passkey lets you sign in with your fingerprint, your face or your device's PIN instead of typing your password. Your password keeps working.",
 	'LAN_PASSKEY_NONE'                 => "You have no passkeys yet.",

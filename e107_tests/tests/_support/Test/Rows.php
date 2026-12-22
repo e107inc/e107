@@ -290,4 +290,20 @@ final class Rows
 			'user_realm'     => '',
 		), $columns);
 	}
+
+	/**
+	 * @param string $name login name, display name and the local part of the address
+	 * @param array $columns the other columns this member is about
+	 * @return array an e107_user row in the members' class
+	 */
+	public static function member($name, array $columns = array())
+	{
+		return self::user(array_merge(array(
+			'user_name'      => $name,
+			'user_loginname' => $name,
+			'user_login'     => $name,
+			'user_email'     => $name.'@example.com',
+			'user_class'     => '253',
+		), $columns));
+	}
 }

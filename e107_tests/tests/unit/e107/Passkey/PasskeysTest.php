@@ -32,7 +32,7 @@ class PasskeysTest extends \Test\Unit
 	/** @var int */
 	private $other;
 
-	/** @var array[] every announcement made, as array(event, account id, Passkey) */
+	/** @var array[] every announcement made, as array(event, account id, Passkey or null) */
 	private $announced = array();
 
 	/** @var int how often a service from {@see PasskeysTest::passkeys()} asked for its obstacles */
@@ -746,9 +746,15 @@ class PasskeysTest extends \Test\Unit
 		$stored = $this->plantPasskey($this->member, self::JOINED);
 		$passkeys = $this->passkeys(false, array(Passkeys::OBSTACLE_OPENSSL), null);
 
-		self::assertSame(array((int) $stored['passkey_id']), array_map(function (Passkey $passkey) { return $passkey->getId(); }, $passkeys->getPasskeysOf($this->member)));
+		self::assertSame(array((int) $stored['passkey_id']), self::idsOf($passkeys->getPasskeysOf($this->member)));
 		self::assertTrue($passkeys->rename($this->member, (int) $stored['passkey_id'], 'Renamed'));
 		self::assertTrue($passkeys->remove($this->member, (int) $stored['passkey_id']));
+		self::assertSame(array(), $passkeys->getPasskeysOf($this->member));
+
+		$again = $this->plantPasskey($this->member, self::JOINED);
+
+		self::assertSame(array($this->member), $passkeys->getAccountsWithPasskeys(array($this->member)));
+		self::assertSame(array((int) $again['passkey_id']), self::idsOf($passkeys->removeAllByAdmin($this->member)));
 		self::assertSame(array(), $passkeys->getPasskeysOf($this->member));
 	}
 
@@ -765,6 +771,8 @@ class PasskeysTest extends \Test\Unit
 		self::assertSame(array(), $passkeys->getPasskeysOf($this->member));
 		self::assertFalse($passkeys->rename($this->member, (int) $stored['passkey_id'], 'Renamed'));
 		self::assertFalse($passkeys->remove($this->member, (int) $stored['passkey_id']));
+		self::assertSame(array(), $passkeys->removeAllByAdmin($this->member));
+		self::assertSame(array(), $passkeys->getAccountsWithPasskeys(array($this->member, $this->other)));
 		self::assertSame(0, $passkeys->forgetAccount($this->member));
 		self::assertSame(array(Passkeys::OBSTACLE_TABLE), $passkeys->getObstacles());
 		self::assertSame($queries, \e107::getDb()->queryCount(), 'nothing asked the database again');
@@ -798,7 +806,10 @@ class PasskeysTest extends \Test\Unit
 		self::assertSame(array(), $passkeys->getPasskeysOf($this->member));
 		self::assertFalse($passkeys->rename($this->member, (int) $earlier['passkey_id'], 'Mine now'));
 		self::assertFalse($passkeys->remove($this->member, (int) $earlier['passkey_id']));
+		self::assertSame(array(), $passkeys->getAccountsWithPasskeys(array($this->member)));
+		self::assertSame(array(), $passkeys->removeAllByAdmin($this->member));
 		self::assertSame($earlier, self::passkeyRow((int) $earlier['passkey_id']));
+		self::assertSame(array(), $this->announced);
 
 		$options = $passkeys->beginRegistration($this->member, 'passkeys_member', 'Member', self::KEY, 'Phone')->getOptions();
 
@@ -901,6 +912,114 @@ class PasskeysTest extends \Test\Unit
 		self::assertSame(0, $this->passkeys()->forgetDeletedAccounts());
 	}
 
+	public function testGetAccountsWithPasskeysNamesThoseOfTheListThatHoldOneInOneReadAfterOneLookForTheTable()
+	{
+		$none = $this->haveMemberNamed('Passkey None', 'passkeys_none', self::JOINED + 2);
+		$unlisted = $this->haveMemberNamed('Passkey Unlisted', 'passkeys_unlisted', self::JOINED + 3);
+		$this->plantPasskey($this->member, self::JOINED);
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => 'other.example'));
+		$this->plantPasskey($this->other, self::JOINED + 1);
+		$this->plantPasskey($unlisted, self::JOINED + 3);
+		$passkeys = $this->examplePasskeysLookingAfresh(false, false, array(Passkeys::OBSTACLE_OPENSSL));
+		$db = \e107::getDb('passkey');
+		$queries = $db->queryCount();
+
+		$named = $passkeys->getAccountsWithPasskeys(array($this->member, $none, $this->other, $this->member));
+		sort($named);
+
+		self::assertSame(array($this->member, $this->other), $named);
+		self::assertSame($queries + 2, $db->queryCount(), 'the look for the table, then one read for the whole list');
+		self::assertSame(array($unlisted), $passkeys->getAccountsWithPasskeys(array($unlisted)));
+		self::assertSame($queries + 3, $db->queryCount(), 'the table is looked for once');
+		self::assertSame(array(Passkeys::OBSTACLE_ADDRESS, Passkeys::OBSTACLE_OPENSSL), $passkeys->getObstacles());
+	}
+
+	public function testGetAccountsWithPasskeysNamesNoneWhenNoneHoldOneOrThereIsNoTable()
+	{
+		$passkeys = $this->examplePasskeysLookingAfresh(true);
+		$db = \e107::getDb('passkey');
+		$queries = $db->queryCount();
+
+		self::assertSame(array(), $passkeys->getAccountsWithPasskeys(array()));
+		self::assertSame($queries, $db->queryCount(), 'an empty list asks nothing');
+		self::assertSame(array(), $passkeys->getAccountsWithPasskeys(array($this->member, $this->other)));
+		self::assertSame($queries + 2, $db->queryCount(), 'the look for the table, then the read');
+
+		\Test\CoreTable::drop('passkey');
+		$passkeys = $this->examplePasskeysLookingAfresh(true);
+		$queries = $db->queryCount();
+
+		self::assertSame(array(), $passkeys->getAccountsWithPasskeys(array($this->member, $this->other)));
+		self::assertSame($queries + 1, $db->queryCount(), 'without the table, the look for it alone');
+	}
+
+	public function testRemoveAllByAdminRemovesEveryPasskeyOfTheAccountAndAnnouncesOneRemovalByAnAdministrator()
+	{
+		$later = $this->plantPasskey($this->member, self::JOINED, array('passkey_name' => 'Later', 'passkey_created' => 300, 'passkey_rp_id' => 'other.example'));
+		$earlier = $this->plantPasskey($this->member, self::JOINED, array('passkey_name' => 'Earlier', 'passkey_created' => 200, 'passkey_last_used' => 250));
+		$theirs = $this->plantPasskey($this->other, self::JOINED + 1);
+		$passkeys = $this->passkeys(false, array(Passkeys::OBSTACLE_OPENSSL), null);
+
+		$removed = $passkeys->removeAllByAdmin($this->member);
+
+		$expected = array(
+			array((int) $earlier['passkey_id'], $this->member, 'Earlier', 200, 250, 'example.org'),
+			array((int) $later['passkey_id'], $this->member, 'Later', 300, 0, 'other.example'),
+		);
+		self::assertSame($expected, array_map(array(__CLASS__, 'described'), $removed));
+		self::assertSame(array(array('removed_by_admin', $this->member, null)), $this->announced);
+		self::assertNull(self::passkeyRow((int) $earlier['passkey_id']));
+		self::assertNull(self::passkeyRow((int) $later['passkey_id']));
+		self::assertSame($theirs, self::passkeyRow((int) $theirs['passkey_id']));
+		self::assertSame(array(), $passkeys->getAccountsWithPasskeys(array($this->member)));
+	}
+
+	public function testRemoveAllByAdminLeavesAPasskeyWhoseDeleteFailsAndTheAccountStillHoldsIt()
+	{
+		$failed = $this->plantPasskey($this->member, self::JOINED, array('passkey_name' => \Test\StuckPasskeyTrigger::PASSKEY_NAME, 'passkey_created' => 200));
+		$removed = $this->plantPasskey($this->member, self::JOINED, array('passkey_created' => 300));
+		$passkeys = $this->passkeys();
+		$this->createTriggerOrSkip(\Test\StuckPasskeyTrigger::createStatement(MPREFIX.'passkey_stuck', MPREFIX.'passkey'));
+
+		try
+		{
+			$answer = $passkeys->removeAllByAdmin($this->member);
+		}
+		finally
+		{
+			\e107::getDb()->execute(\Test\StuckPasskeyTrigger::dropStatement(MPREFIX.'passkey_stuck'));
+		}
+
+		self::assertSame(array((int) $removed['passkey_id']), self::idsOf($answer));
+		self::assertSame($failed, self::passkeyRow((int) $failed['passkey_id']));
+		self::assertSame(array($this->member), $passkeys->getAccountsWithPasskeys(array($this->member)));
+		self::assertSame(array(array('removed_by_admin', $this->member, null)), $this->announced);
+	}
+
+	public function testRemoveAllByAdminLeavesAPasskeyAddedWhileItRuns()
+	{
+		$read = $this->plantPasskey($this->member, self::JOINED);
+		$added = null;
+		$passkeys = $this->passkeys(true, array(), false, null, 'Example & Co', new \Test\InterruptedConnection('ORDER BY', function () use (&$added)
+		{
+			$added = $this->plantPasskey($this->member, self::JOINED, array('passkey_name' => 'Added meanwhile'));
+		}));
+
+		self::assertSame(array((int) $read['passkey_id']), self::idsOf($passkeys->removeAllByAdmin($this->member)));
+		self::assertSame($added, self::passkeyRow((int) $added['passkey_id']));
+		self::assertSame(array($this->member), $passkeys->getAccountsWithPasskeys(array($this->member)));
+	}
+
+	public function testRemoveAllByAdminOfAnAccountWithoutPasskeysRemovesAndAnnouncesNothing()
+	{
+		$theirs = $this->plantPasskey($this->other, self::JOINED + 1);
+
+		self::assertSame(array(), $this->passkeys()->removeAllByAdmin($this->member));
+		self::assertSame(array(), $this->passkeys()->removeAllByAdmin($this->other + 1000));
+		self::assertSame($theirs, self::passkeyRow((int) $theirs['passkey_id']));
+		self::assertSame(array(), $this->announced);
+	}
+
 	public function testAnAnnouncementThatThrowsUndoesNothing()
 	{
 		$failures = array(new \RuntimeException('mail is down'));
@@ -922,6 +1041,11 @@ class PasskeysTest extends \Test\Unit
 			self::assertNotNull(self::passkeyRow($passkey->getId()));
 			self::assertTrue($passkeys->remove($this->member, $passkey->getId()));
 			self::assertNull(self::passkeyRow($passkey->getId()));
+
+			$stored = $this->plantPasskey($this->member, self::JOINED);
+
+			self::assertCount(1, $passkeys->removeAllByAdmin($this->member));
+			self::assertNull(self::passkeyRow((int) $stored['passkey_id']));
 		}
 	}
 
@@ -1291,6 +1415,11 @@ class PasskeysTest extends \Test\Unit
 			function () use ($passkeys) { $passkeys->rename($this->member, '1', 'Phone'); },
 			function () use ($passkeys) { $passkeys->remove($this->member, 1.0); },
 			function () use ($passkeys) { $passkeys->forgetAccount(-1); },
+			function () use ($passkeys) { $passkeys->removeAllByAdmin((string) $this->member); },
+			function () use ($passkeys) { $passkeys->removeAllByAdmin(0); },
+			function () use ($passkeys) { $passkeys->getAccountsWithPasskeys(array($this->member, (string) $this->other)); },
+			function () use ($passkeys) { $passkeys->getAccountsWithPasskeys(array(0)); },
+			function () use ($passkeys) { $passkeys->getAccountsWithPasskeys($this->member); },
 			function () { $this->passkeys(1); },
 			function () { $this->passkeys(true, array(Passkeys::OBSTACLE_TABLE))->getObstacles(); },
 			function () { $this->passkeys(false, array(null))->getObstacles(); },
@@ -1329,7 +1458,7 @@ class PasskeysTest extends \Test\Unit
 			{
 				return PasskeysTest::NOW;
 			},
-			null !== $announce ? $announce : function ($event, $accountId, Passkey $passkey)
+			null !== $announce ? $announce : function ($event, $accountId, $passkey = null)
 			{
 				$this->announced[] = array($event, $accountId, $passkey);
 			}
@@ -1343,6 +1472,33 @@ class PasskeysTest extends \Test\Unit
 	private static function markersOf(array $claims)
 	{
 		return (int) \e107::getDb()->createQueryBuilder()->from('tmp')->where('tmp_ip', 'pk'.$claims['jti'])->count();
+	}
+
+	/**
+	 * {@see PasskeyFixtures::examplePasskeys()} on a passkey handle that has forgotten which tables it saw, as on a request's first use of it.
+	 *
+	 * @param bool $available
+	 * @param bool $switchedOn
+	 * @param string[] $told
+	 * @return Passkeys
+	 */
+	private function examplePasskeysLookingAfresh($available, $switchedOn = true, array $told = array())
+	{
+		\e107::getDb('passkey')->resetTableList();
+
+		return $this->examplePasskeys($available, $switchedOn, $told);
+	}
+
+	/**
+	 * @param Passkey[] $passkeys
+	 * @return int[] their ids, in their order
+	 */
+	private static function idsOf(array $passkeys)
+	{
+		return array_map(function (Passkey $passkey)
+		{
+			return $passkey->getId();
+		}, $passkeys);
 	}
 
 	/**
