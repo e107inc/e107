@@ -236,6 +236,8 @@ class online_shortcodes extends e_shortcode
 					}
 
 					$pinfo = $row['user_location'];
+					$friendly = e_online::getFriendlyPath($pinfo);
+					$inForum = e_online::isForumPath($friendly);
 
 					$online_location_page = str_replace('.php', '', (string) substr(strrchr($pinfo, '/'), 1));
 					if ($pinfo == 'log.php' || $pinfo == 'error.php')
@@ -248,7 +250,11 @@ class online_shortcodes extends e_shortcode
 						$pinfo = 'download.php';
 						$online_location_page = 'download';
 					}
-					elseif (strpos($online_location_page, 'forum') !== false || e_online::isForumPath(e_online::getFriendlyPath($pinfo)))
+					elseif ($friendly !== '' && !$inForum)
+					{
+						$online_location_page = '';
+					}
+					elseif (strpos($online_location_page, 'forum') !== false || $inForum)
 					{
 						$pinfo = e_PLUGIN.'forum/forum.php';
 						$online_location_page = 'forum';

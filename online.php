@@ -71,6 +71,10 @@
 		}
 
 		$friendly = e_online::getFriendlyPath($online_location);
+		if($friendly !== '')
+		{
+			$online_location_page = strtok($friendly, '/');
+		}
 
 		switch($online_location_page)
 		{
@@ -161,6 +165,8 @@
 			default :
 				$online_location_page = OTHER . ' ' . $tp->attributeValue($online_location_page);
 		}
+
+		$kind = $online_location_page;
 
 		/*
 		Think these are no longer used
@@ -267,7 +273,12 @@
 
 		$inForum = e_online::isForumPath($friendly);
 
-		if(strpos($online_location, "forum") !== false)
+		if($friendly !== '' && !$inForum)
+		{
+			$class_check = false;
+			$online_location_page = (strpos($kind, OTHER) === 0) ? rtrim(OTHER, ': ') : $kind;
+		}
+		elseif(strpos($online_location, "forum") !== false)
 		{
 			// A forum is readable when its own class admits the caller AND the
 			// category above it does, which is the pair forum_viewforum.php asks
