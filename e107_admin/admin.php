@@ -191,6 +191,9 @@ class admin_start
 		e107::getDebug()->logTime('Check Site URL');
 		$this->checkSiteUrl();
 
+		e107::getDebug()->logTime('Check Own Password');
+		$this->checkOwnPassword();
+
 		e107::getDebug()->logTime('Check Writable');
 		$this->checkWritable();
 
@@ -312,6 +315,29 @@ class admin_start
 		}
 
 		e107::getMessage()->addWarning(defset('ADLAN_SITEURL_NO_HOST', 'Your Site URL does not include a web address.'));
+	}
+
+	/**
+	 * Warns a main administrator whose only way in is a social login, because the password reset page refuses main administrators.
+	 */
+	private function checkOwnPassword()
+	{
+		$user = e107::getUser();
+
+		if(!$user->getProviderName() || $user->get('user_pwchange') > $user->get('user_join'))
+		{
+			return;
+		}
+
+		$tp = e107::getParser();
+		$loginName = $user->get((int) e107::getPref('allowEmailLogin') === 1 ? 'user_email' : 'user_loginname');
+		$notice = defset('ADLAN_NO_OWN_PASSWORD', "You sign in to this site through [x] and have not set a password of your own here. Set one on the [y] page, so that you can still get in if [x] stops working for you: the password reset page does not work for a main administrator. With that password you sign in as [z].");
+
+		e107::getMessage()->addWarning($tp->lanVars($notice, array(
+			'x' => $tp->attributeValue($user->getProviderName()),
+			'y' => "<a href='".e_ADMIN."updateadmin.php'>".defset('ADLAN_10', "Admin password")."</a>",
+			'z' => "<code>".$tp->attributeValue($loginName)."</code>",
+		)));
 	}
 
 
