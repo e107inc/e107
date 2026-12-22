@@ -40,7 +40,7 @@ trait BootedCli
 	 */
 	protected function runInBootedCli($php, $ini = '', $e107 = array('cli' => true), $timeout = 60)
 	{
-		return $this->runInCli($this->cliBoot($e107).$php, $ini, $timeout);
+		return $this->runInCli($this->cliBoot($e107).$php, $ini, array(), $timeout);
 	}
 
 	/**
@@ -65,9 +65,10 @@ trait BootedCli
 	 * @param array $constants name => value
 	 * @param string $php
 	 * @param string $ini extra php command-line arguments, e.g. {@see BootedCli::buffered()}
+	 * @param array $env name => value, added to the environment the child inherits, e.g. REQUEST_URI
 	 * @return array the output lines, stdout and stderr interleaved, then the exit status
 	 */
-	protected function runInBootedCliDefining(array $constants, $php, $ini = '')
+	protected function runInBootedCliDefining(array $constants, $php, $ini = '', array $env = array())
 	{
 		$defines = '';
 		foreach($constants as $name => $value)
@@ -75,7 +76,7 @@ trait BootedCli
 			$defines .= 'define('.var_export($name, true).', '.var_export($value, true).'); ';
 		}
 
-		return $this->runInCli($defines.$this->cliBoot(array('cli' => true)).$php, $ini);
+		return $this->runInCli($defines.$this->cliBoot(array('cli' => true)).$php, $ini, $env);
 	}
 
 	/**
@@ -85,11 +86,12 @@ trait BootedCli
 	 * @param string $seed PHP setting up preferences and request data before the script is loaded
 	 * @param string $ini extra php command-line arguments, e.g. {@see BootedCli::buffered()}
 	 * @param array $constants name => value, defined before class2.php could, as {@see BootedCli::runInBootedCliDefining()} does
+	 * @param array $env name => value, added to the environment the child inherits, e.g. REQUEST_URI
 	 * @return string
 	 */
-	protected function renderInBootedCli($script, $seed, $ini = '', array $constants = array())
+	protected function renderInBootedCli($script, $seed, $ini = '', array $constants = array(), array $env = array())
 	{
-		return $this->outputOfBootedCli($seed."require_once('".addslashes(APP_PATH.'/'.$script)."'); ", $ini, $constants);
+		return $this->outputOfBootedCli($seed."require_once('".addslashes(APP_PATH.'/'.$script)."'); ", $ini, $constants, $env);
 	}
 
 	/**
@@ -98,15 +100,16 @@ trait BootedCli
 	 * @param string $php
 	 * @param string $ini extra php command-line arguments, e.g. {@see BootedCli::buffered()}
 	 * @param array $constants name => value, defined before class2.php could, as {@see BootedCli::runInBootedCliDefining()} does
+	 * @param array $env name => value, added to the environment the child inherits, e.g. REQUEST_URI
 	 * @return string
 	 */
-	protected function outputOfBootedCli($php, $ini = '', array $constants = array())
+	protected function outputOfBootedCli($php, $ini = '', array $constants = array(), array $env = array())
 	{
 		$booted = 'E107-BOOTED';
 
 		$php = "fwrite(STDERR, '".$booted."'); register_shutdown_function(function() { while(ob_get_level() > 0) { @ob_end_flush(); } }); ".$php;
 
-		list($output, $status) = $this->runInBootedCliDefining($constants, $php, $ini);
+		list($output, $status) = $this->runInBootedCliDefining($constants, $php, $ini, $env);
 		$page = implode("\n", $output);
 
 		$this->assertStringContainsString($booted, $page,
@@ -237,14 +240,26 @@ trait BootedCli
 	 *
 	 * @param string $php
 	 * @param string $ini extra php command-line arguments, e.g. '-d memory_limit=64M'
+	 * @param array $env environment variables to export to the child, e.g. array('HTTP_HOST' => 'example.com')
 	 * @param int $timeout seconds
 	 * @return array the output lines, stdout and stderr interleaved, then the exit status
 	 */
-	protected function runInCli($php, $ini = '', $timeout = 60)
+	protected function runInCli($php, $ini = '', $env = array(), $timeout = 60)
 	{
+		$exports = '';
+		foreach($env as $name => $value)
+		{
+			if(!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name))
+			{
+				self::fail("'$name' is not a shell identifier, so the shell would run it as a command rather than export it");
+			}
+
+			$exports .= $name.'='.escapeshellarg($value).' ';
+		}
+
 		$output = array();
 		$status = 0;
-		exec(sprintf('timeout %d php %s -r %s 2>&1', $timeout, $ini, escapeshellarg($php)), $output, $status);
+		exec(sprintf('%stimeout %d php %s -r %s 2>&1', $exports, $timeout, $ini, escapeshellarg($php)), $output, $status);
 
 		if($status === 124)
 		{

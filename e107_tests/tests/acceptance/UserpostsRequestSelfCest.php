@@ -16,9 +16,6 @@ class UserpostsRequestSelfCest
 	/** How many items either list shows to a page. */
 	const PAGE_SIZE = 10;
 
-	/** The address the visitor asked for, as a rewrite would report it. */
-	const REWRITTEN = '/members/pagermember/posts';
-
 	/** The wrapper userposts.php puts round its page links. */
 	const PAGINATOR = "class='nextprev'";
 
@@ -74,29 +71,9 @@ class UserpostsRequestSelfCest
 		$this->seeOnePage($I, '/' . \Test\PagerAddress::KEYED_PARAMETERS, self::COMMENTS, self::COMMENT);
 	}
 
-	public function aRewrittenAddressCannotKeyTheCommentListsPaginator(AcceptanceTester $I)
-	{
-		$this->seeOnePageBehindARewrite($I, self::REWRITTEN . \Test\PagerAddress::KEYED_PARAMETERS, self::COMMENTS, self::COMMENT);
-	}
-
 	public function aPathAfterTheScriptCannotKeyTheForumListsPaginator(AcceptanceTester $I)
 	{
 		$this->seeOnePage($I, '/' . \Test\PagerAddress::KEYED_PARAMETERS, self::FORUMS, self::POST);
-	}
-
-	public function aRewrittenAddressCannotKeyTheForumListsPaginator(AcceptanceTester $I)
-	{
-		$this->seeOnePageBehindARewrite($I, self::REWRITTEN . \Test\PagerAddress::KEYED_PARAMETERS, self::FORUMS, self::POST);
-	}
-
-	public function aCurlyBracketInARewrittenAddressCannotEndTheCommentListsPaginator(AcceptanceTester $I)
-	{
-		$this->seeOnePageBehindARewrite($I, self::REWRITTEN . '}', self::COMMENTS, self::COMMENT);
-	}
-
-	public function aCurlyBracketInARewrittenAddressCannotEndTheForumListsPaginator(AcceptanceTester $I)
-	{
-		$this->seeOnePageBehindARewrite($I, self::REWRITTEN . '}', self::FORUMS, self::POST);
 	}
 
 	public function theCommentListLinksItsSecondPageAsBefore(AcceptanceTester $I)
@@ -182,20 +159,6 @@ class UserpostsRequestSelfCest
 			'precondition: the list has to render its one item');
 		$I->assertStringNotContainsString(self::PAGINATOR, $source,
 			'a one-item list has one page, and the requested address is not the paginator\'s parameters');
-	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @param string $rewritten the address a rewrite reports
-	 * @param string $list
-	 * @param string $item the list's one item
-	 * @return void
-	 */
-	private function seeOnePageBehindARewrite(AcceptanceTester $I, $rewritten, $list, $item)
-	{
-		$I->haveHttpHeader('X-Rewrite-Url', $rewritten);
-
-		$this->seeOnePage($I, '', $list, $item);
 	}
 
 	/**

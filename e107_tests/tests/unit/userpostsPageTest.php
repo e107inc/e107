@@ -8,7 +8,7 @@
  */
 
 /**
- * The forum half of userposts.php, listing the CLI child's own posts (user 1) where there are none to show.
+ * userposts.php's lists of a member's forum posts and comments.
  *
  * @see https://github.com/e107inc/e107/discussions/5900
  */
@@ -17,6 +17,13 @@ class userpostsPageTest extends \Codeception\Test\Unit
 	use \Test\BootedCli;
 	use \Test\ForumRows;
 	use \Test\MemberRows;
+	use \Test\NewsRows;
+
+	/** A request path with a curly bracket in it, as REQUEST_URI holds it. */
+	const BRACKETED = '/userposts.php/talk}';
+
+	/** @var int[] comment_id of every comment {@see userpostsPageTest::haveACommentBy()} planted */
+	private $comments = array();
 
 	protected function _before()
 	{
@@ -27,6 +34,13 @@ class userpostsPageTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
+		foreach($this->comments as $id)
+		{
+			e107::getDb()->delete('comments', 'comment_id = '.$id);
+		}
+
+		$this->comments = array();
+		$this->removeNewsItems();
 		$this->dropForumRows();
 		$this->dropMemberRows();
 	}
@@ -43,6 +57,22 @@ class userpostsPageTest extends \Codeception\Test\Unit
 		$this->havePostIn(e_UC_PUBLIC);
 
 		$this->assertNoPostsFromAnEmptyResult($this->renderForumPosts('e107help words in no post'));
+	}
+
+	public function testACurlyBracketInTheAddressCannotEndTheForumListsPager()
+	{
+		$this->havePostIn(e_UC_PUBLIC);
+
+		$this->assertOnePage('e107help userposts probe post', $this->renderForumPosts('', 1, array('REQUEST_URI' => self::BRACKETED)));
+	}
+
+	public function testACurlyBracketInTheAddressCannotEndTheCommentListsPager()
+	{
+		$id = $this->haveMemberNamed('e107tests userposts commenter', 'e107tests_userposts_commenter');
+		$this->haveACommentBy($id, 'e107help userposts probe comment');
+
+		$this->assertOnePage('e107help userposts probe comment', $this->renderInBootedCli('userposts.php', '', '',
+			array('e_QUERY' => '0.comments.'.$id), array('REQUEST_URI' => self::BRACKETED)));
 	}
 
 	/** The caption over a member's comments, their posts and a search of their posts. */
@@ -76,11 +106,33 @@ class userpostsPageTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @param int $memberId
+	 * @param string $text
+	 * @return void
+	 */
+	private function haveACommentBy($memberId, $text)
+	{
+		$db = e107::getDb();
+		$id = $db->insert('comments', \Test\Rows::comment(array(
+			'comment_item_id'     => $this->haveNewsItem('e107help userposts probe news'),
+			'comment_author_id'   => (int) $memberId,
+			'comment_author_name' => 'e107tests userposts commenter',
+			'comment_datestamp'   => time(),
+			'comment_comment'     => $text,
+		)));
+
+		$this->assertNotEmpty($id, 'could not plant the comment this test needs');
+		$this->comments[] = (int) $id;
+		$db->update('user', 'user_comments = 1 WHERE user_id = '.(int) $memberId);
+	}
+
+	/**
 	 * @param string $search what the visitor searched their posts for, '' for no search
 	 * @param int $memberId whose posts
+	 * @param array $env name => value, added to the environment the child inherits, e.g. REQUEST_URI
 	 * @return string the page, then the error the posts query left behind, as {@see \Test\BootedCli::queryErrorProbe()} prints it
 	 */
-	private function renderForumPosts($search, $memberId = 1)
+	private function renderForumPosts($search, $memberId = 1, array $env = array())
 	{
 		$seed = "error_reporting(E_ALL); ";
 		$seed .= self::queryErrorProbe('posts');
@@ -90,7 +142,18 @@ class userpostsPageTest extends \Codeception\Test\Unit
 			$seed .= "\$_POST['f_query'] = ".var_export($search, true)."; \$_POST['fsearch'] = 1; ";
 		}
 
-		return $this->renderInBootedCli('userposts.php', $seed, '', array('e_QUERY' => '0.forums.'.(int) $memberId));
+		return $this->renderInBootedCli('userposts.php', $seed, '', array('e_QUERY' => '0.forums.'.(int) $memberId), $env);
+	}
+
+	/**
+	 * @param string $item the list's one item
+	 * @param string $page
+	 * @return void
+	 */
+	private function assertOnePage($item, $page)
+	{
+		self::assertStringContainsString($item, $page, "precondition: the list has to render its one item:\n".$page);
+		self::assertStringNotContainsString("class='nextprev'", $page, "a list of one item has one page, and nothing in the address is the pager's:\n".$page);
 	}
 
 	/**
