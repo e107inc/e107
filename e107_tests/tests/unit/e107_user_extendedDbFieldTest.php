@@ -68,6 +68,7 @@ class e107_user_extendedDbFieldTest extends \Test\Unit
 			'session'               => array('user,user_id,user_sess'),
 			'address'               => array('user,user_id,user_email'),
 			'login name'            => array('user,user_id,user_loginname'),
+			'account settings'      => array('user,user_id,user_prefs'),
 			'preferences'           => array('core,e107_name,e107_value'),
 			'page password'         => array('page,page_id,page_password'),
 			'password reset codes'  => array('tmp,tmp_time,tmp_info'),
