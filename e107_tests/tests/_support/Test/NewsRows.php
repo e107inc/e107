@@ -10,12 +10,15 @@
 namespace Test;
 
 /**
- * News items a test plants, published and readable by everybody unless the test says otherwise, and takes away again.
+ * News items, published and readable by everybody unless the test says otherwise, and news categories that a test plants and takes away again.
  */
 trait NewsRows
 {
 	/** @var int[] news_id of every item planted and not yet taken away */
 	private $newsRows = array();
+
+	/** @var int[] category_id of every news category planted and not yet taken away */
+	private $newsCategoryRows = array();
 
 	/**
 	 * @param string $title how the test finds the item again
@@ -62,5 +65,35 @@ trait NewsRows
 		}
 
 		$this->newsRows = array();
+	}
+
+	/**
+	 * @param string $name category_name as stored
+	 * @param array $columns news_category columns the test needs besides the name
+	 * @return int category_id
+	 */
+	protected function haveNewsCategory($name, array $columns = array())
+	{
+		$id = \e107::getDb()->insert('news_category', Rows::newsCategory(array_merge(array('category_name' => $name), $columns)));
+
+		$this->assertNotEmpty($id, 'could not plant the news category this test needs');
+		$this->newsCategoryRows[] = (int) $id;
+
+		return (int) $id;
+	}
+
+	/**
+	 * Deletes every category {@see NewsRows::haveNewsCategory()} planted; call it from _after().
+	 *
+	 * @return void
+	 */
+	protected function removeNewsCategories()
+	{
+		foreach($this->newsCategoryRows as $id)
+		{
+			\e107::getDb()->delete('news_category', 'category_id = ' . (int) $id);
+		}
+
+		$this->newsCategoryRows = array();
 	}
 }

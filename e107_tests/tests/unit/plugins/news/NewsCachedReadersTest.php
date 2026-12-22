@@ -31,12 +31,7 @@ class NewsCachedReadersTest extends \Codeception\Test\Unit
 		require_once(e_HANDLER.'news_class.php');
 
 		$this->marker = uniqid('NewsCachedReadersTest', false);
-		$this->category = (int) e107::getDb()->insert('news_category', array(
-			'category_name'             => $this->marker,
-			'category_sef'              => strtolower($this->marker),
-			'category_meta_description' => '',
-		));
-		$this->assertNotEmpty($this->category, 'could not plant the news category this test needs');
+		$this->category = $this->haveNewsCategory($this->marker, array('category_sef' => strtolower($this->marker)));
 
 		require_once(e_HANDLER.'sitelinks_class.php');
 		$link = self::linkRow(array(
@@ -57,9 +52,9 @@ class NewsCachedReadersTest extends \Codeception\Test\Unit
 	{
 		e107::getCache()->clearAll('content');
 		e107::getCache()->UserCacheActive = $this->cacheWasActive;
-		$this->removeNewsItems();
-		e107::getDb()->delete('news_category', 'category_id = '.(int) $this->category);
+		$this->removeNewsCategories();
 		e107::getDb()->delete('links', 'link_category = '.self::LINK_CATEGORY);
+		$this->removeNewsItems();
 	}
 
 	/**
