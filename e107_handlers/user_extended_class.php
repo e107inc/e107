@@ -260,7 +260,7 @@ class e107_user_extended
 		$viewer = e107::getUser();
 		$isOwner = $viewer->getId() > 0 && $viewer->getId() === (int) varset($owner['user_id']);
 
-		return $this->hasPermission($field) && ($viewer->isAdmin() || $isOwner || !$this->isKeptPrivate($field, $owner));
+		return check_class($this->getFieldAttribute($field, 'read')) && ($viewer->isAdmin() || $isOwner || !$this->isKeptPrivate($field, $owner));
 	}
 
 
