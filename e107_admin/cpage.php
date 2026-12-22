@@ -1549,6 +1549,7 @@ class page_admin_ui extends e_admin_ui
 			{
 				if($sql->delete('menus', " menu_path=".intval($id)." ") !== false)
 				{
+					e107::getCache()->clear_sys('menus_');
 					e107::getMessage()->addDebug(CUSLAN_76."".$id." ".CUSLAN_77);
 					return true;
 				}

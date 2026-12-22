@@ -48,6 +48,7 @@ class cpageOverviewDeleteTest extends \Codeception\Test\Unit
 		$db = e107::getDb();
 		$db->delete('page', "page_title = '".self::TITLE."'");
 		$db->delete('menus', "menu_name = '".self::TITLE."'");
+		e107::getCache()->clear_sys('menus_');
 	}
 
 	public function testTheOverviewDeleteButtonPostsTheListDeleteTrigger()
@@ -76,6 +77,17 @@ class cpageOverviewDeleteTest extends \Codeception\Test\Unit
 
 		self::assertFalse($this->pageExists(), "the page is still there:\n" . $out);
 		self::assertStringContainsString('@@admin_page_deleted@@', $out);
+	}
+
+	public function testTheOverviewDeleteForgetsThePagesCachedPlacement()
+	{
+		$this->placeInAMenu();
+		e107::getCache()->set_sys('menus_' . self::TITLE, 'placements', true);
+
+		$out = $this->deleteThroughTheOverview('');
+
+		self::assertFalse($this->pageExists(), "the page is still there:\n" . $out);
+		self::assertFalse(e107::getCache()->retrieve_sys('menus_' . self::TITLE, false, true));
 	}
 
 	public function testADeleteThatFailsLeavesThePageInItsMenu()
