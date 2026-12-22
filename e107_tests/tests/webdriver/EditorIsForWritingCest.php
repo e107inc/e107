@@ -26,6 +26,33 @@ JS;
 
 	const HANDED_OVER = 'window.tinymce.triggerSave(); return document.getElementById(arguments[0]).value;';
 
+	/** The event attributes that elements in the editor have at this moment. */
+	const EVENT_ATTRIBUTES = <<<'JS'
+var names = [];
+var read = function (tree) {
+	tree.querySelectorAll('*').forEach(function (element) {
+		names = names.concat(Element.prototype.getAttributeNames.call(element));
+
+		if (element.nodeName === 'TEMPLATE')
+		{
+			read(element.content);
+		}
+	});
+};
+
+read(window.tinymce.get(arguments[0]).getDoc());
+
+return names.filter(function (name) { return /^on/.test(name); });
+JS;
+
+	const INDENTED = <<<'JS'
+var editor = window.tinymce.get(arguments[0]);
+
+editor.focus();
+editor.selection.setCursorLocation(editor.dom.select('li.last')[0].firstChild, 0);
+try { editor.execCommand('Indent'); } catch (error) {}
+JS;
+
 	public function _after(\WebDriverTester $I)
 	{
 		$I->executeJS('window.tinymce.editors.forEach(function (editor) { if (editor.plugins.autosave) { editor.plugins.autosave.removeDraft(false); } editor.setDirty(false); });');
@@ -63,11 +90,75 @@ JS;
 	{
 		$this->haveTheEditorOpenedOn($I, '<table><tbody><tr><td>old</td><td>beside</td></tr></tbody></table>');
 		$cells = $I->executeJS(self::PASTED_INTO_A_CELL, array(self::EDITOR, sprintf($picture['pasted'], self::PICTURE, self::NOTE)));
-		$I->executeJS('var later = new Image(); later.onload = function () { window.laterPictureShown = true; }; later.src = arguments[0];', array(self::PICTURE));
-		$I->waitForJS('return window.laterPictureShown === true;', 10);
+		$this->waitForThePictures($I);
 
 		$I->assertCount($picture['cells'], $cells);
 		$I->assertStringContainsString('onload', $cells[0]);
+		$I->assertFalse($I->executeJS(self::RAN));
+	}
+
+	/**
+	 * @example { "html": "<p class=\"lead\" onclick=\"a()\" title=\"t\">one <a title=\"two\" onmouseover=\"b()\" href=\"/page\" onfocusin=\"c()\" rel=\"nofollow\">two</a></p>" }
+	 * @example { "html": "<p><svg onclick=\"a()\" width=\"9\"><title>a <b onclick=\"b()\" class=\"c\">drawing</b></title></svg></p>" }
+	 * @example { "html": "<div><template><p onclick=\"a()\" class=\"c\">template</p></template></div>" }
+	 * @example { "html": "<p data-mce-e107-onclick=\"a()\" onclick=\"b()\" e107-onclick=\"c()\">a name of its own</p>" }
+	 */
+	public function aTextLeavesTheEditorAsItCame(\WebDriverTester $I, \Codeception\Example $text)
+	{
+		$this->haveTheEditorOpenedOn($I, $text['html']);
+
+		$I->assertSame(array(), $I->executeJS(self::EVENT_ATTRIBUTES, array(self::EDITOR)));
+
+		$handedOver = $I->executeJS(<<<'JS'
+var editor = window.tinymce.get(arguments[0]);
+var draft = editor.getContent({format: 'raw', no_events: true});
+
+editor.execCommand('mceCodeEditor');
+var source = editor.windowManager.getWindows()[0].find('#code').value();
+editor.windowManager.close();
+var serialised = editor.serializer.serialize(editor.getBody(), {getInner: true});
+var dragged = new DataTransfer();
+dragged.setData('text/html', editor.getBody().innerHTML);
+editor.getBody().dispatchEvent(new (editor.getWin().DragEvent)('dragstart', {bubbles: true, dataTransfer: dragged}));
+dragged = dragged.getData('text/html');
+editor.setContent(arguments[1], {format: 'raw'});
+window.tinymce.triggerSave();
+
+return [draft, source, serialised, dragged, document.getElementById(arguments[0]).value];
+JS
+			, array(self::EDITOR, $text['html']));
+
+		foreach ($handedOver as $html)
+		{
+			$I->assertStringContainsString($text['html'], str_replace(array("\n", ' data-mce-href="/page"'), '', $html));
+		}
+
+		$I->assertSame(array(), $I->executeJS(self::EVENT_ATTRIBUTES, array(self::EDITOR)));
+	}
+
+	public function aTextThatWasInsertedIsOneStepToUndo(\WebDriverTester $I)
+	{
+		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+
+		$I->executeJS('window.tinymce.get(arguments[0]).insertContent(arguments[1]);', array(self::EDITOR, '<b onclick="a()">inserted</b>'));
+
+		$I->assertTrue($I->executeJS('return window.tinymce.get(arguments[0]).undoManager.add() === null;', array(self::EDITOR)));
+	}
+
+	/**
+	 * @example { "field": "insertBefore" }
+	 * @example { "field": "removeAttribute" }
+	 */
+	public function aPictureInAListWaitsForTheSiteWhileTheListIsIndented(\WebDriverTester $I, \Codeception\Example $form)
+	{
+		$list = '<form><ol><ul><li>first <img src="'.self::PICTURE.'" onload="'.self::NOTE.'"></li></ul><li>second</li><li class="last">last</li></ol><input name="insertBefore"></form>';
+		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+
+		$I->executeJS('try { window.tinymce.get(arguments[0]).execCommand("mceInsertClipboardContent", false, {content: arguments[1]}); } catch (error) {}', array(self::EDITOR, '<form><input name="'.$form['field'].'"></form>'.$list));
+		$I->assertSame(array(), $I->executeJS(self::EVENT_ATTRIBUTES, array(self::EDITOR)));
+
+		$I->executeJS(self::INDENTED, array(self::EDITOR));
+		$this->waitForThePictures($I);
 		$I->assertFalse($I->executeJS(self::RAN));
 	}
 
@@ -96,6 +187,18 @@ JS
 			array(array(0, 'p'), array(0, 'video')),
 			array(array(0, 'p'), array(0, '<i>name</i>')),
 		), $path);
+	}
+
+	/**
+	 * Returns once the browser has shown every picture it was given before.
+	 *
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	private function waitForThePictures(\WebDriverTester $I)
+	{
+		$I->executeJS('var later = new Image(); later.onload = function () { window.laterPictureShown = true; }; later.src = arguments[0];', array(self::PICTURE));
+		$I->waitForJS('return window.laterPictureShown === true;', 10);
 	}
 
 	/**
