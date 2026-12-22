@@ -416,9 +416,20 @@ class userlogin
 			return FALSE;
 		}
 
-		$qb = e107::getDb()->createQueryBuilder()->select('*')->from('user');
-		$this->applyLookupCriteria($qb, $username, $forceLogin);
-		$rows = $qb->fetchAll();
+		$rows = array();
+		$typed = preg_replace("/\sOR\s|\=|\#/", "", $username);
+
+		foreach(array_unique(array(e107::getParser()->toDB($typed), $typed)) as $stored)
+		{
+			$qb = e107::getDb()->createQueryBuilder()->select('*')->from('user');
+			$this->applyLookupCriteria($qb, $stored, $forceLogin);
+			$rows = $qb->fetchAll();
+
+			if($rows)
+			{
+				break;
+			}
+		}
 
 		if (count($rows) !== 1) 	// Handle duplicate emails as well // Invalid user
 		{
@@ -468,15 +479,13 @@ class userlogin
 	 * selection logic of {@see userlogin::getLookupQuery()} with bound values.
 	 *
 	 * @param QueryBuilder $qb
-	 * @param string $username - as entered
+	 * @param string $username - as stored
 	 * @param boolean|string $forceLogin - 'provider', or TRUE/FALSE
 	 * @return void
 	 */
 	protected function applyLookupCriteria($qb, $username, $forceLogin)
 	{
 		$pref = e107::getPref();
-
-		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
 
 		if($forceLogin === 'provider')
 		{

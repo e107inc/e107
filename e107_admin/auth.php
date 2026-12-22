@@ -303,19 +303,13 @@ class auth
 			// Carry the page the admin was trying to reach through the login POST,
 			// so they are returned to it afterwards (see auth.php login check).
 			$rd = e107::getRedirect();
-			$destToken = $rd->getStoredDestinationToken();
+			$destToken = $rd->getStoredDestinationToken(true);
 			if($destToken === '')
 			{
 				$destToken = $rd->getLoginDestinationToken(null, redirection::LOGIN_DEST_TTL, true);
 			}
-			if($destToken !== '')
-			{
-				$text .= "<input".e107::getParser()->toAttributes(array(
-					'type'  => 'hidden',
-					'name'  => redirection::LOGIN_DEST_FIELD,
-					'value' => $destToken,
-				), true)." />";
-			}
+
+			$text .= "<input type='hidden' name='".redirection::LOGIN_DEST_FIELD."' value='".e107::getParser()->toAttribute($destToken)."' />";
 								
 		$text .= "</div></div>
 		</div>

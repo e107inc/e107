@@ -557,6 +557,18 @@ class redirectionTest extends \Test\Unit
 		unset($_POST[redirection::LOGIN_DEST_FIELD]);
 	}
 
+	public function testTheAdminFormCarriesOnlyAPageOfTheAdminArea()
+	{
+		$_COOKIE[redirection::LOGIN_DEST_COOKIE] = $this->rd->getLoginDestinationToken('/page.php?12');
+		self::assertSame('', $this->rd->getStoredDestinationToken(true));
+		self::assertNotSame('', $this->rd->getStoredDestinationToken());
+
+		$_COOKIE[redirection::LOGIN_DEST_COOKIE] = $this->rd->getLoginDestinationToken('/e107_admin/prefs.php', redirection::LOGIN_DEST_TTL, true);
+		self::assertSame($_COOKIE[redirection::LOGIN_DEST_COOKIE], $this->rd->getStoredDestinationToken(true));
+
+		unset($_COOKIE[redirection::LOGIN_DEST_COOKIE]);
+	}
+
 	public function testOrdinaryDestinationIsRefusedToNobody()
 	{
 		$token = $this->rd->getLoginDestinationToken('/news.php?extend.1');

@@ -856,6 +856,49 @@
 			$this::assertSame($expected, $this->sess->getData());
 		}
 
+		/**
+		 * @dataProvider numberedValues
+		 */
+		public function testNumberedKeysComeBackAsTheyWereSet($value)
+		{
+			$this->sess->clear();
+			$this->sess->set('cart', $value);
+			$this::assertSame($value, $this->sess->get('cart'));
+
+			$this->sess->setData(array('cart' => $value));
+			$this::assertSame($value, $this->sess->get('cart'));
+			$this::assertSame(array('cart' => $value), $this->sess->getData());
+
+			$this->sess->setData(array('first' => 1) + $value);
+			$this::assertSame(array('first' => 1) + $value, $this->sess->getData());
+		}
+
+		public function numberedValues()
+		{
+			return array(
+				'a number for each id'  => array(array(12 => 2, 57 => 1)),
+				'a row for each id'     => array(array(12 => array('name' => 'Mug'), 57 => array('name' => 'Cap'))),
+				'a list'                => array(array('x', 'y')),
+				'a list of rows'        => array(array(array('id' => 7), array('id' => 8))),
+				'an empty list'         => array(array()),
+				'an empty list in one'  => array(array('empty' => array(), 'full' => 1)),
+			);
+		}
+
+		public function testAPathReplacesTheElementItNames()
+		{
+			$this->sess->clear();
+			$this->sess->set('cart', array(12 => 2, 57 => 1));
+			$this->sess->set('cart/57', 4);
+
+			$this::assertSame(array(12 => 2, 57 => 4), $this->sess->get('cart'));
+
+			$this->sess->set('shop', array('items' => array(12 => 2, 57 => 1), 'open' => true));
+			$this->sess->set('shop/items', array(12 => 2));
+
+			$this::assertSame(array('items' => array(12 => 2), 'open' => true), $this->sess->get('shop'));
+		}
+
 		public function testOverwriteAndMerge()
 		{
 			$this->sess->clear();
