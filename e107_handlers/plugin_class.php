@@ -3494,6 +3494,9 @@ class e107plugin
 			return;
 		}
 
+		$mes = e107::getMessage();
+		$kept = $mes->getAll('default', true);
+
 		// Use db_verify to detect and create missing FULLTEXT indexes
 		// The e_search_fulltext_indexer (used by db_verify) will derive
 		// the required indexes from the plugin's e_search configuration
@@ -3533,7 +3536,12 @@ class e107plugin
 			}
 		}
 
-		e107::getMessage()->reset(false, false, true);
+		$failures = array_intersect_key($mes->getAll('default', true), array(E_MESSAGE_ERROR => true, E_MESSAGE_WARNING => true));
+
+		foreach(array_merge_recursive($kept, $failures) as $type => $messages)
+		{
+			$mes->addStack($messages, 'default', $type);
+		}
 	}
 
 	/**

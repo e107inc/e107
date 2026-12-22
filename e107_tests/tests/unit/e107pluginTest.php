@@ -657,6 +657,33 @@
 			);
 		}
 
+		public function testTheSearchIndexesLeaveTheMessagesOfTheInstallStanding()
+		{
+			$this->havePluginInstalled('forum');
+			$mes = e107::getMessage()->reset();
+			$mes->addError('A profile field could not be added.')->addWarning('The plugin needs a key.');
+
+			$indexes = new ReflectionMethod('e107plugin', 'createSearchIndexes');
+			$indexes->setAccessible(true);
+			$restore = $this->withCorePrefs(array('e_sql_list' => array('forum' => 'forum_sql', 'e107help_gone' => 'e107help_gone_sql')));
+
+			try
+			{
+				$indexes->invoke($this->ep, 'forum');
+			}
+			finally
+			{
+				$restore();
+			}
+
+			$messages = $mes->getAll('default', true);
+
+			$this->assertCount(2, $messages);
+			$this->assertSame(array('A profile field could not be added.'), $messages[E_MESSAGE_ERROR]);
+			$this->assertSame('The plugin needs a key.', $messages[E_MESSAGE_WARNING][0]);
+			$this->assertStringContainsString('e107help_gone_sql', implode(' ', $messages[E_MESSAGE_WARNING]), 'the index step says what it could not read');
+		}
+
 		/**
 		 * Every dependency failure names what failed, and the language strings used to carry the space in front of it.
 		 *
