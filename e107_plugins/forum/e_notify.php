@@ -287,8 +287,7 @@ class forum_notify extends notify
 			$message = e107::getParser()->lanVars(nl2br(LAN_FORUM_NT_TOPIC_UPDATED_MSG), array(
 				'user' => USERNAME,
 				'forum' => $data['forum_name'],
-				'thread' => sprintf('<a href="%s">%s</a>', $url, e107::getParser()->attributeValue($data['thread_name'])),
-				'post' => e107::getParser()->toHTML($data['post_entry'], true, 'USER_BODY')
+				'thread' => sprintf('<a href="%s">%s</a>', $url, e107::getParser()->attributeValue($data['thread_name']))
 			));
 		}
 		$this->sendForAuthor(0, 'user_forum_topic_updated', LAN_FORUM_NT_12, $message);
