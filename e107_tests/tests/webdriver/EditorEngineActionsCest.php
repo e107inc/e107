@@ -22,6 +22,8 @@ class EditorEngineActionsCest
 	/** For executeJS with HTML: shows it over the page and selects it. */
 	const SHOW_SELECTED = 'var shown = document.createElement("div"); shown.style.cssText = "position: fixed; top: 0; left: 0; z-index: 99999; background: #fff;"; shown.innerHTML = arguments[0]; document.body.appendChild(shown); getSelection().selectAllChildren(shown);';
 
+	const SELECT_TABLE = 'var editor = '.\Helper\Editor::ENGINE.'.get(arguments[0]); editor.focus(); editor.selection.select(editor.getBody().querySelector("table"));';
+
 	/** @var string[] by engine, the label of the button that submits a dialog of the engine's own */
 	private static $submits = array(
 		'tinymce4' => 'Ok',
@@ -120,6 +122,10 @@ class EditorEngineActionsCest
 			array('action' => 'two_enters_at_the_end_of_a_quote', 'stored' => "[html]<blockquote>\n<p>Quoted</p>\n</blockquote>[/html]", 'does' => 'typeAtTheEnd', 'keys' => array(\Facebook\WebDriver\WebDriverKeys::ENTER, \Facebook\WebDriver\WebDriverKeys::ENTER, 'After'), 'took' => "<p>After</p>\n</blockquote>"),
 			array('action' => 'typed_after_a_subscript', 'stored' => '[html]<p>H<sub>2</sub></p>[/html]', 'does' => 'typeAtTheEnd', 'keys' => array(self::TYPED), 'took' => '<sub>2'.self::TYPED.'</sub>'),
 			array('action' => 'typed_before_an_rgb_colour', 'stored' => '[html]<p>Some <span style=&quot;color: rgb(255, 0, 0);&quot;>red</span> text.</p>[/html]', 'does' => 'typeAtTheStart', 'took' => '<p>'.self::TYPED.'Some <span style="color: #ff0000;">'),
+			array('action' => 'strikethrough_on_a_word_in_an_s_element', 'stored' => '[html]<p><s>Word</s> here</p>[/html]', 'does' => 'chooseAfterKeys', 'keys' => self::firstWord(), 'choose' => array('Format', array('tinymce4' => 'Strike-through', 'hugerte' => 'Strikethrough')), 'took' => 'line-through;">Word</span>'),
+			array('action' => 'strikethrough', 'stored' => self::WORD, 'does' => 'chooseAfterKeys', 'keys' => self::firstWord(), 'choose' => array('Format', array('tinymce4' => 'Strike-through', 'hugerte' => 'Strikethrough')), 'took' => 'line-through;">Word</span>'),
+			array('action' => 'clear_formatting_of_struck_and_small_text', 'stored' => '[html]<p><s>Word</s> <small>here</small> <strong>now</strong></p>[/html]', 'does' => 'chooseAfterKeys', 'keys' => array(array('ctrl', 'a')), 'press' => 'Clear formatting', 'took' => '<small>here</small> now</p>'),
+			array('action' => 'align_a_table_right', 'stored' => "[html]<table class=&quot;table&quot;>\n<tbody>\n<tr>\n<td>One</td>\n<td>Two</td>\n</tr>\n</tbody>\n</table>[/html]", 'does' => 'alignTheTableRight', 'took' => 'float: right;'),
 			array('action' => 'quoted_reply', 'page' => 'aReplyQuotingAPost', 'quotes' => \Test\EditorCorpus::stored('font'), 'took' => '<blockquote>'),
 			array('action' => 'quoted_reply_answered', 'page' => 'aReplyQuotingAPost', 'quotes' => self::RED_TEXT, 'does' => 'typeAtTheEnd', 'keys' => array(array('ctrl', \Facebook\WebDriver\WebDriverKeys::END), 'Answer'), 'took' => 'Answer'),
 			array('action' => 'quoted_reply_edited_inside', 'page' => 'aReplyQuotingAPost', 'quotes' => self::RED_TEXT, 'does' => 'typeAtTheEnd', 'keys' => array(self::TYPED), 'took' => 'in it.'.self::TYPED.'</p>'),
@@ -178,7 +184,7 @@ class EditorEngineActionsCest
 	}
 
 	/**
-	 * Press the case's keys in the first paragraph, then the toolbar button its press names or the menu item its choose names.
+	 * Press the case's keys in the first paragraph, then the toolbar button its press names or the menu item its choose names, by engine where they name it differently.
 	 *
 	 * @param \WebDriverTester $I
 	 * @param string $engine
@@ -196,7 +202,13 @@ class EditorEngineActionsCest
 			return;
 		}
 
-		$this->chooseFromEditorMenu($I, $engine, $id, $case['choose'][0], $case['choose'][1]);
+		$this->chooseFromEditorMenu($I, $engine, $id, $case['choose'][0], is_array($case['choose'][1]) ? $case['choose'][1][$engine] : $case['choose'][1]);
+	}
+
+	private function alignTheTableRight(\WebDriverTester $I, $engine, $id)
+	{
+		$I->executeJS(self::SELECT_TABLE, array($id));
+		$this->pressEditorButton($I, $engine, $id, 'Align right');
 	}
 
 	private function chooseAStyle(\WebDriverTester $I, $engine, $id, \Codeception\Example $case)

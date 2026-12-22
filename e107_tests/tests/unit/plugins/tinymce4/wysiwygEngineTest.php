@@ -48,6 +48,12 @@ class wysiwygEngineTest extends \Test\Unit
 		'paste_data_images' => 'false',
 		'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
 		'custom_elements'   => '{"x-bbcode": {"extends": "span", "attributes": ["alt"]}}',
+		'formats' => '{'
+			.'"strikethrough": [{"inline": "span", "styles": {"textDecoration": "line-through"}, "exact": true}, {"inline": "strike", "remove": "all"}],'
+			.' "removeformat": [{"selector": "b,strong,em,i,font,u,strike,sub,sup,dfn,code,samp,kbd,var,cite,mark,q,del,ins", "remove": "all", "split": true, "expand": false, "block_expand": true, "deep": true}, {"selector": "span", "attributes": ["style", "class"], "remove": "empty", "split": true, "expand": false, "deep": true}, {"selector": "*", "attributes": ["style", "class"], "split": false, "expand": false, "deep": true}],'
+			.' "alignleft": [{"selector": "figure.image", "collapsed": false, "classes": "align-left", "ceFalseOverride": true, "preview": "font-family font-size"}, {"selector": "figure,p,h1,h2,h3,h4,h5,h6,td,th,tr,div,ul,ol,li,pre", "styles": {"textAlign": "left"}, "inherit": false, "preview": "font-family font-size"}, {"selector": "img,audio,video,table", "collapsed": false, "styles": {"float": "left"}, "preview": "font-family font-size"}, {"selector": ".mce-preview-object,[data-ephox-embed-iri]", "ceFalseOverride": true, "styles": {"float": "left"}}],'
+			.' "alignright": [{"selector": "figure.image", "collapsed": false, "classes": "align-right", "ceFalseOverride": true, "preview": "font-family font-size"}, {"selector": "figure,p,h1,h2,h3,h4,h5,h6,td,th,tr,div,ul,ol,li,pre", "styles": {"textAlign": "right"}, "inherit": false, "preview": "font-family font-size"}, {"selector": "img,audio,video,table", "collapsed": false, "styles": {"float": "right"}, "preview": "font-family font-size"}, {"selector": ".mce-preview-object,[data-ephox-embed-iri]", "ceFalseOverride": true, "styles": {"float": "right"}}]'
+			.'}',
 		'force_hex_color' => '"rgb_only"',
 		'inline_boundaries_selector' => '"a[href],code,.mce-annotation"',
 		'end_container_on_empty_block' => 'false',
