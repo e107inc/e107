@@ -1863,6 +1863,44 @@ EXPECTED;
 	}
 
 	/**
+	 * @return array
+	 */
+	public function encodedAmpersandsInAttributes()
+	{
+		return array(
+			'a named entity'       => array('<a href=&quot;x&amp;colon;y&quot;>s</a>', '<a href="x&amp;colon;y">s</a>'),
+			'a decimal entity'     => array('<a href=&quot;x&amp;#58;y&quot;>s</a>', '<a href="x&amp;#58;y">s</a>'),
+			'without a semicolon'  => array('<a href=&quot;x&amp;#58y&quot;>s</a>', '<a href="x&amp;#58y">s</a>'),
+			'ampersand as number'  => array('<a href=&quot;x&#38;Tab;y&quot;>s</a>', '<a href="x&#38;Tab;y">s</a>'),
+			'typed double quotes'  => array('<a href="x&amp;Tab;y">s</a>', '<a href="x&amp;Tab;y">s</a>'),
+			'before a placeholder' => array('<a href=&quot;x&amp;{X}colon;y&quot;>s</a>', '<a href="x&amp;{X}colon;y">s</a>'),
+			'around a placeholder' => array('<a href=&quot;x&amp;col{X}on;y&quot;>s</a>', '<a href="x&amp;col{X}on;y">s</a>'),
+			'encoded twice'        => array('<a href=&quot;x&amp;amp;colon;y&quot;>s</a>', '<a href="x&amp;amp;colon;y">s</a>'),
+			'a query string'       => array('<a href=&quot;/a.php?b=1&amp;c=2&quot;>s</a>', '<a href="/a.php?b=1&c=2">s</a>'),
+			'text'                 => array('<p>x&amp;colon;y &amp; z</p>', '<p>x&colon;y & z</p>'),
+		);
+	}
+
+	/**
+	 * @dataProvider encodedAmpersandsInAttributes
+	 * @param string $html
+	 * @param string $mailed
+	 */
+	public function testToEmailMakesNoEntityFromAnAttributesEncodedAmpersand($html, $mailed)
+	{
+		self::assertSame($mailed, $this->tp->toEmail($html, false, 'rawtext'));
+		self::assertSame($mailed, $this->tp->toEmail($mailed, false, 'rawtext'), 'decoded again, as a queued mail is');
+	}
+
+	public function testAMembersLinkKeepsItsAddressInMail()
+	{
+		$post = $this->tp->toHTML($this->tp->toDB('[link=x&colon;y]s[/link]', false, false, false, 0), true, 'USER_BODY');
+
+		self::assertStringContainsString('x&amp;colon;y', $post);
+		self::assertStringContainsString('x&amp;colon;y', $this->tp->toEmail($post, false, 'no_make_clickable'));
+	}
+
+	/**
 	 * toRss() prints no tag from a member's encoded text, whether its [html] marker was stored or rebuilt by rendering.
 	 *
 	 * @dataProvider membersEncodedTags
