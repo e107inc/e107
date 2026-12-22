@@ -32,6 +32,7 @@ class ForumQuoteCest
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->restoreSitePrefs();
 		$I->dropForumProbe();
 	}
 
@@ -40,6 +41,22 @@ class ForumQuoteCest
 		$box = $this->pressQuote($I, 'A [b]plain[/b] reply to quote');
 
 		$I->assertStringContainsString("[quote=admin]\nA [b]plain[/b] reply to quote\n[/quote]", $box);
+	}
+
+	public function aQuotedPostThatNamesATagStaysTextAfterAPreview(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('wysiwyg', '0');
+		$I->logoutFromForum();
+		$I->loginAsAdmin();
+
+		$box = $this->pressQuote($I, 'Use &lt;b id=q8r2k&gt; here, &amp;amp; there');
+		$I->assertStringContainsString("[quote=admin]\nUse &lt;b id=q8r2k> here, &amp; there\n[/quote]", $box);
+
+		$I->click('fpreview');
+		$I->assertSame(trim($box), trim($I->grabValueFrom('textarea[name=post]')));
+
+		$I->click('reply');
+		$I->seeInDatabase('e107_forum_post', array('post_thread' => $this->ids['threadA'], 'post_entry like' => "[quote=admin]%Use &lt;b id=q8r2k&gt; here,%"));
 	}
 
 	public function hiddenContentIsNotQuoted(AcceptanceTester $I)

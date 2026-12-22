@@ -407,12 +407,14 @@ e107::js('footer-inline', js());
 			$parms = $row['user_extended_struct_parms'];
 			$tmp = explode('^,^', $parms);
 
-			$this->fields['field_include']['writeParms']['default']     =  $tmp[0];
+			$frm = e107::getForm();
+
+			$this->fields['field_include']['writeParms']['default']     =  $frm->plainTextValue($tmp[0]);
 			$this->fields['field_regex']['writeParms']['default']       =  $tmp[1];
-			$this->fields['field_regexfail']['writeParms']['default']   =  $tmp[2];
+			$this->fields['field_regexfail']['writeParms']['default']   =  $frm->plainTextValue($tmp[2]);
 			$this->fields['field_userhide']['writeParms']['default']    =  $tmp[3];
-			$this->fields['field_placeholder']['writeParms']['default'] =  $tmp[4];
-			$this->fields['field_helptip']['writeParms']['default']     =  $tmp[5];
+			$this->fields['field_placeholder']['writeParms']['default'] =  $frm->plainTextValue($tmp[4]);
+			$this->fields['field_helptip']['writeParms']['default']     =  $frm->plainTextValue($tmp[5]);
 
 			if((int) $row['user_extended_struct_type'] === 12) // EUF_ADDON
 			{
@@ -1146,7 +1148,7 @@ e107::js('footer-inline', js());
 				$i++;
 				$text .= "
 				<span {$id}>
-				<input class='tbox' type='text' name='user_extended_struct_values[]' size='40' value='{$v}' /></span><br />";
+				<input class='tbox' type='text' name='user_extended_struct_values[]' size='40' value='".e107::getParser()->attributeValue($frm->plainTextValue($v))."' /></span><br />";
 			}
 			$text .= "
 			</div>
