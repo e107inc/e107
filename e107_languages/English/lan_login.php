@@ -39,4 +39,6 @@ return [
     'LAN_LOGIN_35' => "[Enable it]",
     'LAN_LOGIN_36' => "Emails to [x] are bouncing back. Please [verify your email address is correct].",
     'LAN_LOGIN_37' => "Your account has not been activated by a Site Administrator yet.",
+    'LAN_LOGIN_PASSKEY_REFUSED' => "You could not be signed in with that passkey.",
+    'LAN_LOGIN_PASSKEY_NOTE' => "Passkey sign-in refused ([x])",
 ];

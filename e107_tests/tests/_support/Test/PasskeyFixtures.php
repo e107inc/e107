@@ -57,18 +57,9 @@ trait PasskeyFixtures
 		$credentialId = Random::bytes(16);
 		$db = \e107::getDb();
 		$db->createQueryBuilder()->insert('passkey')->values($columns + array(
-			'passkey_user_id'         => $userId,
-			'passkey_user_join'       => $join,
 			'passkey_credential_hash' => hash('sha256', $credentialId),
 			'passkey_credential_id'   => Base64Url::encode($credentialId),
-			'passkey_public_key'      => Base64Url::encode('cose'),
-			'passkey_algorithm'       => -7,
-			'passkey_user_handle'     => Base64Url::encode(Random::bytes(32)),
-			'passkey_rp_id'           => 'example.org',
-			'passkey_transports'      => 'internal',
-			'passkey_name'            => 'Planted',
-			'passkey_created'         => 100,
-		))->execute();
+		) + Rows::passkey($userId, $join, 'Planted'))->execute();
 
 		return self::passkeyRow((int) $db->lastInsertId());
 	}
@@ -130,6 +121,45 @@ trait PasskeyFixtures
 		$options = $ceremony->getOptions();
 
 		return $authenticator->create($options['rp']['id'], $origin, $options['challenge'], Base64Url::decode($options['user']['id']));
+	}
+
+	/**
+	 * @param Ceremony $ceremony a sign-in's
+	 * @param SoftwareAuthenticator $authenticator
+	 * @param array $tamper as {@see SoftwareAuthenticator::get()} takes it
+	 * @param string $origin where the browser says it was
+	 * @return string the browser's answer
+	 */
+	protected static function answerToSignIn(Ceremony $ceremony, SoftwareAuthenticator $authenticator, array $tamper = array(), $origin = 'https://example.org')
+	{
+		$options = $ceremony->getOptions();
+
+		return $authenticator->get($options['rpId'], $origin, $options['challenge'], $tamper);
+	}
+
+	/**
+	 * @param int $since a time
+	 * @return void
+	 */
+	protected static function forgetFailedSignInNotesSince($since)
+	{
+		\e107::getDb()->createQueryBuilder()->delete('generic')->where('gen_type', 'failed_login')->where('gen_datestamp', '>=', $since)->execute();
+	}
+
+	/**
+	 * @param string|null $address only those noted against it; null for every address
+	 * @return string[] the failed sign-in notes, oldest first
+	 */
+	protected static function failedSignInNotes($address = null)
+	{
+		$notes = \e107::getDb()->createQueryBuilder()->select('gen_chardata')->from('generic')->where('gen_type', 'failed_login');
+
+		if(null !== $address)
+		{
+			$notes->where('gen_ip', $address);
+		}
+
+		return array_column($notes->orderBy('gen_id', 'ASC')->fetchAll(), 'gen_chardata');
 	}
 
 	/**

@@ -2056,6 +2056,42 @@ class e_user extends e_user_model
 	}
 
 	/**
+	 * Sign in with a passkey, as {@see userlogin::loginPasskey()} does; this model holds the account only once that has succeeded.
+	 *
+	 * Check the form's token before calling it.
+	 *
+	 * @param string $response untrusted: the browser's answer
+	 * @param string $ticket untrusted, from the sign-in page
+	 * @param bool $noredirect false to send the visitor where a password sign-in lands, and exit
+	 * @return bool true when signed in, or already signed in
+	 */
+	final public function loginPasskey($response, $ticket, $noredirect = true)
+	{
+		if($this->isUser())
+		{
+			return true;
+		}
+
+		if(!e107::getPasskeys()->isAvailable())
+		{
+			return false;
+		}
+
+		$userlogin = new userlogin();
+
+		if(true !== $userlogin->loginPasskey($response, $ticket, $noredirect))
+		{
+			return false;
+		}
+
+		$userdata = $userlogin->getUserData();
+		$this->setSessionData(true)->setData($userdata);
+		e107::getEvent()->trigger('user_login', $userdata);
+
+		return $this->isUser();
+	}
+
+	/**
 	 * Login as another user account
 	 * @param int $user_id
 	 * @return boolean success

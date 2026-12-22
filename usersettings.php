@@ -278,6 +278,12 @@ class usersettings_front // Begin Usersettings rewrite.
 		}
 
 		$deleted = $this->processUserDelete();
+
+		if(null === $deleted)
+		{
+			return e107::getMessage()->addError(LAN_USET_DELETE_NOTHING_CHANGED)->render();
+		}
+
 		e107::getUser()->logout();
 
 		return $deleted;
@@ -300,12 +306,17 @@ class usersettings_front // Begin Usersettings rewrite.
 	}
 
 	/**
-	 * Run every e_user delete() provider for the signed-in account.
+	 * Remove the signed-in account's passkeys, then run every e_user delete() provider for it.
 	 *
-	 * @return string the success message
+	 * @return string|null the success message; null when the passkeys could not be removed, and nothing else was done
 	 */
 	private function processUserDelete()
 	{
+		if(false === e107::getPasskeys()->forgetAccount((int) USERID))
+		{
+			return null;
+		}
+
 		$arr = e107::getAddonConfig('e_user', '', 'delete', USERID);
 
 		$sql = e107::getDb();
@@ -372,8 +383,6 @@ class usersettings_front // Begin Usersettings rewrite.
 
 
 		}
-
-		e107::getPasskeys()->forgetAccount((int) USERID);
 
 		$alert = defset('LAN_USET_56', "Your account has been successfully deleted.");
 
@@ -822,6 +831,8 @@ class usersettings_front // Begin Usersettings rewrite.
 					{
 						//	echo "Make new cookie<br />";
 						$userMethods->makeUserCookie(array('user_id' => $udata['user_id'],'user_password' => $changedUserData['user_password']), FALSE);		// Can't handle autologin ATM
+						e107::coreLan('passkey');
+						$message .= (new \e107\User\PasswordChangeNotice(e107::getPasskeys(), e107::getCoreTemplate('passkey', 'password_changed', true, true)))->render($memberId, e_HTTP.\e107\User\PasskeySettings::RELATIVE_URL);
 					}
 				}
 			}

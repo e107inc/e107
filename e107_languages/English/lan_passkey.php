@@ -61,4 +61,12 @@ return [
 	'LAN_PASSKEY_NOT_REMOVED'          => "The passkey could not be removed.",
 	'LAN_PASSKEY_NOT_FOUND'            => "That passkey is not on your account.",
 	'LAN_PASSKEY_FORM_EXPIRED'         => "The form has expired. Try again.",
+
+	'LAN_PASSKEY_SIGN_IN'              => "Sign in with a passkey",
+	'LAN_PASSKEY_SIGNIN_INTRO'         => "Your browser asks for your passkey when you sign in. Follow its steps.",
+	'LAN_PASSKEY_SIGNIN_TRY_AGAIN'     => "That did not work. Try again.",
+	'LAN_PASSKEY_SIGNIN_WITH_PASSWORD' => "Sign in with your password",
+
+	'LAN_PASSKEY_PASSWORD_CHANGED_ONE'  => "Your account also has a passkey. If you changed your password because someone else may have got in, review it: [y]",
+	'LAN_PASSKEY_PASSWORD_CHANGED_MANY' => "Your account also has [x] passkeys. If you changed your password because someone else may have got in, review them: [y]",
 ];

@@ -36,10 +36,6 @@ class usersettingsAdminEditTest extends \Test\Unit
 	 */
 	private function numericLinkAs($signIn)
 	{
-		$seed = $signIn.'e107::getRedirect(); ';
-		$seed .= 'class usersettingsPrintedRedirect extends redirection { public function go($url = "", $replace = true, $http_response_code = null, $preventCache = true, $allowOffsite = false) { echo "REDIRECTED TO ".$url."\n"; } } ';
-		$seed .= "e107::setRegistry('core/e107/singleton/redirection', new usersettingsPrintedRedirect()); ";
-
-		return $this->openAdminPage('usersettings.php', '5', '0', $seed, array('e_ADMIN_AREA' => false));
+		return $this->openAdminPage('usersettings.php', '5', '0', $signIn.self::printedRedirects(), array('e_ADMIN_AREA' => false));
 	}
 }

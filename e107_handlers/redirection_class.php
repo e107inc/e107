@@ -123,7 +123,7 @@ class redirection
 	{
 		$this->self_exceptions = array(e_SIGNUP, SITEURL.'fpw.php', e_LOGIN, SITEURL.'membersonly.php');
 		$this->page_exceptions = array('e_jslib.php', 'sitedown.php',e_LOGIN, 'secimg.php');
-		$this->query_exceptions = array(\e107\User\LogoutConfirmation::QUERY_WORD);
+		$this->query_exceptions = array(\e107\User\LogoutConfirmation::QUERY_WORD, \e107\User\PasskeySignIn::QUERY_WORD);
 		$this->staticDomains    = defset('e_HTTP_STATIC');
 		$this->domain           = defset('e_DOMAIN');
 		$this->subdomain        = defset('e_SUBDOMAIN');
@@ -384,6 +384,11 @@ class redirection
 		print_a( $this->self_exceptions);
 		print_a($this->page_exceptions);
 		*/
+
+		if($this->isPasskeySignIn())
+		{
+			return;
+		}
 		
 		$this->saveMembersOnlyUrl();
 		// Also capture through the unified sealed-destination path, so a members-only
@@ -391,6 +396,18 @@ class redirection
 		$this->setLoginDestination();
 
 		$this->redirect($this->getMembersOnlyRedirectUrl());
+	}
+
+
+	/**
+	 * @return bool whether the root index.php is running for the passkey sign-in page, as its route matches the query, while passkeys can be used here
+	 */
+	private function isPasskeySignIn()
+	{
+		return isset($_SERVER['SCRIPT_FILENAME']) && is_string($_SERVER['SCRIPT_FILENAME'])
+			&& realpath($_SERVER['SCRIPT_FILENAME']) === e_ROOT.'index.php'
+			&& \e107\Http\Request::fromGlobals($_SERVER)->hasLeadingQueryWord(\e107\User\PasskeySignIn::QUERY_WORD)
+			&& e107::getPasskeys()->isAvailable();
 	}
 
 

@@ -16,9 +16,9 @@ use e107\Theme\Page;
 use InvalidArgumentException;
 
 /**
- * The HTML of a member's passkeys pages, drawn from the passkey template; whatever a member typed is escaped here, and never parsed.
+ * The HTML of the passkey pages, drawn from the passkey template; whatever a member typed is escaped here, and never parsed.
  *
- * @internal {@see PasskeySettings} draws its pages through it.
+ * @internal {@see PasskeySettings} and {@see PasskeySignIn} draw their pages through it, and the sign-in link finds the Site URL's sign-in page with {@see PasskeyPages::addressAtSiteUrl()}.
  */
 final class PasskeyPages
 {
@@ -47,8 +47,8 @@ final class PasskeyPages
 	private $loadScript;
 
 	/**
-	 * @param array $template passkey_template.php's $PASSKEY_TEMPLATE: 'list', 'create', 'rename' and 'remove', each with a 'caption', and 'texts', where [x] stands for a passkey's name or an address
-	 * @param string $pageUrl the address of the list, with its query word
+	 * @param array $template passkey_template.php's $PASSKEY_TEMPLATE: 'list', 'create', 'rename', 'remove' and 'signin', each with a 'caption', and 'texts', where [x] stands for a passkey's name or an address
+	 * @param string $pageUrl the address of the page, with its query word
 	 * @param string $siteUrl the Site URL preference, drawn as is in the note for a member at another address, which the service gives only for a Site URL passkeys work at
 	 * @param string $formToken the session's e-token
 	 * @param callable $parse given template markup and an array of variables, returns HTML
@@ -149,14 +149,54 @@ final class PasskeyPages
 	{
 		return $this->page('create', function () use ($ceremony)
 		{
-			call_user_func($this->loadScript);
-
-			$options = json_encode($ceremony->getOptions(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-			$body = $this->parse($this->template['create']['body'], array('PASSKEY_CANCEL_URL' => $this->escape($this->address())));
-			$hidden = $this->hidden('passkey_ticket', $ceremony->getTicket())."<input type='hidden' name='passkey_answer' value='' data-passkey-answer='' />";
-
-			return $this->formTag('passkey-create', 'create', " data-passkey-ceremony='create' data-passkey-options='".$this->escape((string) $options)."'").$hidden.$body.'</form>';
+			return $this->ceremonyForm('passkey-create', 'create', 'create', $ceremony, array('PASSKEY_CANCEL_URL' => $this->escape($this->address())), '');
 		});
+	}
+
+	/**
+	 * The page asks the browser for a passkey of this site and sends its answer back; drawing it puts the passkey script on the page.
+	 *
+	 * It is drawn without the theme's layout, between the sign-in view's header and footer, and draws the messages queued for the request itself.
+	 *
+	 * @param Ceremony $ceremony from {@see \e107\Passkey\Passkeys::beginSignIn()}
+	 * @param string $loginUrl the sign-in page with a password, which the page links back to
+	 * @param bool $atOnce whether the browser is asked as the page loads; otherwise only once the visitor presses the button
+	 * @param callable $renderMessages returns the HTML of the messages queued for this request
+	 * @return Page
+	 */
+	public function signingIn(Ceremony $ceremony, $loginUrl, $atOnce, $renderMessages)
+	{
+		if(!is_bool($atOnce) || !is_callable($renderMessages))
+		{
+			throw new InvalidArgumentException('Whether to ask at once is a boolean, and what draws the messages callable.');
+		}
+
+		$page = $this->page('signin', function () use ($ceremony, $loginUrl, $atOnce, $renderMessages)
+		{
+			return $this->ceremonyForm('passkey-signin', 'signin', 'get', $ceremony, array(
+				'PASSKEY_LOGIN_URL' => $this->escape($loginUrl),
+				'PASSKEY_MESSAGES'  => (string) call_user_func($renderMessages),
+			), $atOnce ? '' : " data-passkey-wait=''");
+		}, 'login_page');
+
+		return $page->withoutLayout((string) $this->template['signin']['header'], (string) $this->template['signin']['footer']);
+	}
+
+	/**
+	 * Call it to point a request at another address to a passkey page at the Site URL.
+	 *
+	 * @param string $siteUrl the Site URL preference
+	 * @param string $relativeUrl the page's address under the site's root, as a page's RELATIVE_URL gives it
+	 * @return string the page at the Site URL, not yet escaped for HTML
+	 */
+	public static function addressAtSiteUrl($siteUrl, $relativeUrl)
+	{
+		if(!is_string($siteUrl) || !is_string($relativeUrl))
+		{
+			throw new InvalidArgumentException('A Site URL and a relative address are strings.');
+		}
+
+		return rtrim($siteUrl, '/').'/'.$relativeUrl;
 	}
 
 	/**
@@ -224,7 +264,7 @@ final class PasskeyPages
 	 */
 	private function otherAddressNote(array $passkeys)
 	{
-		$link = "<a href='".$this->escape(rtrim($this->siteUrl, '/').'/'.PasskeySettings::RELATIVE_URL)."'>".$this->escape($this->siteUrl).'</a>';
+		$link = "<a href='".$this->escape(self::addressAtSiteUrl($this->siteUrl, PasskeySettings::RELATIVE_URL))."'>".$this->escape($this->siteUrl).'</a>';
 
 		return $this->parse($this->template['list'][array() === $passkeys ? 'other_address_none' : 'other_address'], array(
 			'PASSKEY_OTHER_ADDRESS' => str_replace('[x]', $link, $this->text('other_address')),
@@ -241,9 +281,11 @@ final class PasskeyPages
 	{
 		call_user_func($this->loadScript);
 
-		return "<div data-passkey-insecure='' hidden='hidden'>".$this->otherAddressNote($passkeys).'</div>'
+		return "<div data-passkey-offer=''>"
+			."<div data-passkey-insecure='' hidden='hidden'>".$this->otherAddressNote($passkeys).'</div>'
 			."<div data-passkey-unsupported='' hidden='hidden'>".$this->parse($this->template['list']['unsupported']).'</div>'
-			."<div data-passkey-add=''>".$this->form('passkey-add', 'add', array(), $this->template['list']['add']).'</div>';
+			."<div data-passkey-add=''>".$this->form('passkey-add', 'add', array(), $this->template['list']['add']).'</div>'
+			.'</div>';
 	}
 
 	/**
@@ -264,6 +306,25 @@ final class PasskeyPages
 		}
 
 		return $this->formTag($id, $action, '').$hidden.$this->parse($markup, $vars + array('PASSKEY_CANCEL_URL' => $this->escape($this->address()))).'</form>';
+	}
+
+	/**
+	 * @param string $id the form's id
+	 * @param string $action what the page is asked to do, which names the template's part too
+	 * @param string $kind 'create' or 'get', as passkey.js asks the browser
+	 * @param Ceremony $ceremony
+	 * @param array<string, string> $vars HTML for the body's variables
+	 * @param string $attributes more for the form tag, already escaped, each with a leading space
+	 * @return string the form that runs the ceremony; drawing it puts the passkey script on the page
+	 */
+	private function ceremonyForm($id, $action, $kind, Ceremony $ceremony, array $vars, $attributes)
+	{
+		call_user_func($this->loadScript);
+
+		$options = json_encode($ceremony->getOptions(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		$hidden = $this->hidden('passkey_ticket', $ceremony->getTicket())."<input type='hidden' name='passkey_answer' value='' data-passkey-answer='' />";
+
+		return $this->formTag($id, $action, " data-passkey-ceremony='".$kind."' data-passkey-options='".$this->escape((string) $options)."'".$attributes).$hidden.$this->parse($this->template[$action]['body'], $vars).'</form>';
 	}
 
 	/**
@@ -290,16 +351,17 @@ final class PasskeyPages
 	}
 
 	/**
-	 * @param string $view 'list', 'create', 'rename' or 'remove'
+	 * @param string $view 'list', 'create', 'rename', 'remove' or 'signin'
 	 * @param callable $draw returns the body's HTML once the theme's header is out
+	 * @param string $mode the box's table style mode
 	 * @return Page
 	 */
-	private function page($view, callable $draw)
+	private function page($view, callable $draw, $mode = 'passkeys')
 	{
 		$caption = (string) $this->template[$view]['caption'];
 		$page = new Page($caption, $draw);
 
-		return $page->withCaption($caption, 'passkeys');
+		return $page->withCaption($caption, $mode);
 	}
 
 	/**

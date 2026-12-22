@@ -42,6 +42,9 @@ class Unit extends \Codeception\Test\Unit
 	/** A child's php arguments that hold its output back, so the notices its boot prints send no headers and its session settings stay changeable. */
 	const BUFFERED = '-d output_buffering=On';
 
+	/** MySQL's ER_BINLOG_CREATE_ROUTINE_NEED_SUPER: while binary logging is on, it refuses CREATE TRIGGER to an account without SUPER. */
+	const ER_BINLOG_CREATE_ROUTINE_NEED_SUPER = 1419;
+
 	/** The constants of a visitor who is not signed in, for $constants of {@see Unit::runInBootedCliDefining()}, defined before the child's boot could define the CLI's administrator. */
 	const VISITOR = array('USER' => false, 'USERID' => 0, 'ADMIN' => false, 'ADMINPERMS' => '', 'GUEST' => true, 'USERCLASS_LIST' => '252,251,0');
 
@@ -692,6 +695,33 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * Sets one key of a superglobal for one test; call what it returns in a finally block.
+	 *
+	 * @param array|null $superglobal $_SERVER or $_SESSION
+	 * @param string $key
+	 * @param mixed $value
+	 * @return callable puts back what the key held, or takes it out when it held nothing
+	 */
+	protected static function withSuperglobal(&$superglobal, $key, $value)
+	{
+		$had = is_array($superglobal) && array_key_exists($key, $superglobal);
+		$saved = $had ? $superglobal[$key] : null;
+		$superglobal[$key] = $value;
+
+		return static function () use (&$superglobal, $key, $had, $saved)
+		{
+			if($had)
+			{
+				$superglobal[$key] = $saved;
+			}
+			else
+			{
+				unset($superglobal[$key]);
+			}
+		};
+	}
+
+	/**
 	 * Switches one locale category for one test, skipping the test where none of $locales is installed; call what it returns in a finally block.
 	 *
 	 * @param int $category an LC_* constant
@@ -786,6 +816,40 @@ class Unit extends \Codeception\Test\Unit
 		{
 			putenv('QUERY_STRING');
 		}
+	}
+
+	/**
+	 * PHP for a booted child's seed, after which each redirect prints "REDIRECTED TO", the address and a newline instead of being sent.
+	 *
+	 * @return string
+	 */
+	protected static function printedRedirects()
+	{
+		return 'e107::getRedirect(); '
+			.'class PrintedRedirect extends redirection { public function go($url = "", $replace = true, $http_response_code = null, $preventCache = true, $allowOffsite = false) { echo "REDIRECTED TO ".$url."\n"; } } '
+			."e107::setRegistry('core/e107/singleton/redirection', new PrintedRedirect()); ";
+	}
+
+	/**
+	 * PHP for a booted child's seed that makes the request a $method for ?$query posting $form, adding the session's own form token to a form that names none unless $withToken is false.
+	 *
+	 * @param string $method
+	 * @param string $query
+	 * @param array $form
+	 * @param bool $withToken
+	 * @return string
+	 */
+	protected static function seededRequest($method, $query, array $form, $withToken = true)
+	{
+		$seed = "\$_SERVER['REQUEST_METHOD'] = ".var_export($method, true)."; \$_SERVER['QUERY_STRING'] = ".var_export($query, true)."; ";
+		$seed .= "\$_POST = ".var_export($form, true)."; ";
+
+		if(array() !== $form && $withToken && !isset($form['e-token']))
+		{
+			$seed .= "\$_POST['e-token'] = e107::getSession()->getFormToken(); ";
+		}
+
+		return $seed;
 	}
 
 	/**
@@ -1097,6 +1161,23 @@ class Unit extends \Codeception\Test\Unit
 	protected static function assertNoRowLeft($table, $key, array $values, $output)
 	{
 		self::assertSame(0, (int) \e107::getDb()->createQueryBuilder()->from($table)->whereIn($key, $values)->count(), 'a row of '.$table." was left:\n".$output);
+	}
+
+	/**
+	 * Creates the trigger $ddl declares, or skips the test where the server refuses it with {@see Unit::ER_BINLOG_CREATE_ROUTINE_NEED_SUPER}; any other refusal fails the test. Drop the trigger in a finally block, and leave what the test seeded to _after(), which a skip still runs.
+	 *
+	 * @param string $ddl a CREATE TRIGGER statement
+	 * @return void
+	 */
+	protected function createTriggerOrSkip($ddl)
+	{
+		$sql = \e107::getDb();
+
+		if($sql->execute($ddl) === false)
+		{
+			self::assertSame(self::ER_BINLOG_CREATE_ROUTINE_NEED_SUPER, (int) $sql->getLastErrorNumber(), $sql->getLastErrorText());
+			$this->markTestSkipped('MySQL refuses CREATE TRIGGER to an account without SUPER while binary logging is on.');
+		}
 	}
 
 	/**

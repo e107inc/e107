@@ -32,7 +32,7 @@ $LOGIN_TEMPLATE['page']['body'] .= '
         {LOGIN_TABLE_DEST}
         {SOCIAL_LOGIN: size=3x}
 		{LOGIN_TABLE_SECIMG_SECIMG} {LOGIN_TABLE_SECIMG_TEXTBOC}
-        {LOGIN_TABLE_SUBMIT=large}
+        {LOGIN_TABLE_SUBMIT=large}{PASSKEY_SIGNIN: class=btn btn-default btn-secondary btn-block w-100 mt-2 mb-3}
 
  ';
 

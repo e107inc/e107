@@ -16,6 +16,8 @@ use e107\Security\Base64Url;
 use e107\Security\Random;
 use e107\Security\RandomException;
 use e107\Security\SealedToken;
+use e107\WebAuthn\Assertion;
+use e107\WebAuthn\Credential;
 use e107\WebAuthn\RelyingParty;
 use e107\WebAuthn\Registration;
 use InvalidArgumentException;
@@ -407,7 +409,7 @@ class Passkeys
 			'passkey_credential_id'   => Base64Url::encode($credential->getId()),
 			'passkey_public_key'      => Base64Url::encode($credential->getPublicKey()),
 			'passkey_algorithm'       => $credential->getAlgorithm(),
-			'passkey_sign_count'      => is_int($signCount) ? $signCount : sprintf('%.0f', $signCount),
+			'passkey_sign_count'      => self::storedCount($signCount),
 			'passkey_backup_eligible' => $credential->isBackupEligible() ? 1 : 0,
 			'passkey_user_handle'     => $claims['h'],
 			'passkey_rp_id'           => $this->relyingParty->getId(),
@@ -426,6 +428,119 @@ class Passkeys
 		$this->announce('added', $userId, $passkey);
 
 		return $passkey;
+	}
+
+	/**
+	 * @return Ceremony that any passkey made for the site's address can answer
+	 * @throws Refusal 'unavailable' or 'storage'
+	 */
+	public function beginSignIn()
+	{
+		if(!$this->isAvailable())
+		{
+			throw new Refusal('unavailable');
+		}
+
+		$challenge = Base64Url::encode(self::randomBytes(32));
+
+		return new Ceremony(array(
+			'rpId'             => $this->relyingParty->getId(),
+			'challenge'        => $challenge,
+			'timeout'          => Tickets::TIMEOUT,
+			'allowCredentials' => array(),
+			'userVerification' => 'required',
+		), $this->tickets->issue('signin', $challenge, array()));
+	}
+
+	/**
+	 * The ticket is spent before the browser's answer is read, so one ticket signs in once at most. The account is the stored passkey's; the answer never chooses it.
+	 *
+	 * @param string $ticket untrusted, from the {@see Ceremony::getTicket()} of {@see Passkeys::beginSignIn()}
+	 * @param string $response untrusted: the browser's AuthenticationResponseJSON
+	 * @return Passkey the stored passkey that answered; {@see Passkey::getUserId()} is the account it signs in
+	 * @throws Refusal 'unavailable', 'ticket', 'response', 'account' or 'storage'
+	 */
+	public function verifySignIn($ticket, $response)
+	{
+		if(!is_string($ticket) || !is_string($response))
+		{
+			throw new InvalidArgumentException('A ticket and a response are strings.');
+		}
+
+		if(!$this->isAvailable())
+		{
+			throw new Refusal('unavailable');
+		}
+
+		if(strlen($response) > self::$largestResponse)
+		{
+			throw new Refusal('response');
+		}
+
+		$claims = $this->tickets->open($ticket, 'signin');
+		$this->tickets->spend($claims);
+
+		try
+		{
+			$assertion = Assertion::fromJson($response);
+		}
+		catch(\Exception $e)
+		{
+			throw new Refusal('response');
+		}
+		catch(\Throwable $e)
+		{
+			throw new Refusal('response');
+		}
+
+		$row = $this->answeringRow($assertion->getCredentialId());
+		$credential = self::credentialOf($row);
+		$handle = Base64Url::decode((string) $row['passkey_user_handle']);
+
+		if(!is_string($handle) || '' === $handle)
+		{
+			throw new Refusal('storage');
+		}
+
+		try
+		{
+			$signCount = $assertion->verify($this->relyingParty, $claims['c'], $credential, $handle);
+		}
+		catch(\Exception $e)
+		{
+			throw new Refusal('response');
+		}
+		catch(\Throwable $e)
+		{
+			throw new Refusal('response');
+		}
+
+		if(!$credential->isBackupEligible() && !(0 === $credential->getSignCount() && 0 === $signCount))
+		{
+			$this->claim($row, $signCount);
+		}
+
+		if($this->joinOf((int) $row['passkey_user_id']) !== (string) $row['passkey_user_join'])
+		{
+			throw new Refusal('account');
+		}
+
+		return $this->toPasskey($row);
+	}
+
+	/**
+	 * Call it once the account that {@see Passkeys::verifySignIn()} returned the passkey for is signed in.
+	 *
+	 * @param Passkey $passkey
+	 * @return void
+	 */
+	public function recordUse(Passkey $passkey)
+	{
+		$this->db->createQueryBuilder()->update(self::$table)
+			->set('passkey_last_used', (int) call_user_func($this->clock))
+			->where('passkey_id', $passkey->getId())
+			->where('passkey_user_id', $passkey->getUserId())
+			->execute();
 	}
 
 	/**
@@ -488,7 +603,7 @@ class Passkeys
 	 * For an account that is being deleted: removes the passkeys stored under its id, whoever held the id before, and announces nothing.
 	 *
 	 * @param int $userId
-	 * @return int how many were removed
+	 * @return int|false how many were removed; false when they could not be, and every one is still stored
 	 */
 	public function forgetAccount($userId)
 	{
@@ -499,7 +614,9 @@ class Passkeys
 			return 0;
 		}
 
-		return (int) $this->db->createQueryBuilder()->delete(self::$table)->where('passkey_user_id', $userId)->execute();
+		$removed = $this->db->createQueryBuilder()->delete(self::$table)->where('passkey_user_id', $userId)->execute();
+
+		return false === $removed ? false : (int) $removed;
 	}
 
 	/**
@@ -598,6 +715,91 @@ class Passkeys
 		}
 
 		return array() === $rows ? null : $rows[0];
+	}
+
+	/**
+	 * @param string $credentialId raw, as the browser's answer names it
+	 * @return array the stored passkey with exactly that ID, made for the site's address
+	 * @throws Refusal 'response' when there is none, 'storage' when it cannot be read
+	 */
+	private function answeringRow($credentialId)
+	{
+		$rows = $this->read($this->db->createQueryBuilder()
+			->select('*')
+			->from(self::$table)
+			->where('passkey_credential_hash', hash('sha256', $credentialId))
+			->where('passkey_rp_id', $this->relyingParty->getId()));
+
+		foreach($rows as $row)
+		{
+			if(hash_equals((string) Base64Url::decode((string) $row['passkey_credential_id']), $credentialId))
+			{
+				return $row;
+			}
+		}
+
+		throw new Refusal('response');
+	}
+
+	/**
+	 * @param array $row a stored passkey whose sign count the answer just verified against
+	 * @param int|float $signCount what the authenticator sent
+	 * @return void
+	 * @throws Refusal 'response' when the stored count is no longer the one verified against, 'storage' when it could not be stored
+	 */
+	private function claim(array $row, $signCount)
+	{
+		$claimed = $this->db->createQueryBuilder()->update(self::$table)
+			->set('passkey_sign_count', self::storedCount($signCount))
+			->where('passkey_id', (int) $row['passkey_id'])
+			->where('passkey_sign_count', (string) $row['passkey_sign_count'])
+			->execute();
+
+		if(false === $claimed)
+		{
+			throw new Refusal('storage');
+		}
+
+		if(1 !== $claimed)
+		{
+			throw new Refusal('response');
+		}
+	}
+
+	/**
+	 * @param array $row
+	 * @return Credential
+	 * @throws Refusal 'storage' when the row does not hold one
+	 */
+	private static function credentialOf(array $row)
+	{
+		$signCount = (string) $row['passkey_sign_count'];
+		$backupEligible = array('0' => false, '1' => true);
+		$eligibility = (string) $row['passkey_backup_eligible'];
+
+		try
+		{
+			return new Credential(
+				(string) Base64Url::decode((string) $row['passkey_credential_id']),
+				(string) Base64Url::decode((string) $row['passkey_public_key']),
+				(int) $row['passkey_algorithm'],
+				ctype_digit($signCount) ? $signCount + 0 : null,
+				isset($backupEligible[$eligibility]) ? $backupEligible[$eligibility] : null
+			);
+		}
+		catch(InvalidArgumentException $e)
+		{
+			throw new Refusal('storage');
+		}
+	}
+
+	/**
+	 * @param int|float $signCount
+	 * @return int|string as the sign count column takes it, on 32-bit PHP too
+	 */
+	private static function storedCount($signCount)
+	{
+		return is_int($signCount) ? $signCount : sprintf('%.0f', $signCount);
 	}
 
 	/**
