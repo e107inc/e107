@@ -10,9 +10,6 @@ class ForumViewforumSubforumsCest
 	/** e_UC_MEMBER */
 	const CLASS_MEMBERS = 253;
 
-	/** e_UC_ADMIN */
-	const CLASS_ADMINS = 254;
-
 	/** A class nobody below is in. */
 	const CLASS_STAFF = 202;
 
@@ -44,7 +41,7 @@ class ForumViewforumSubforumsCest
 
 	public function aGuestIsListedOnlyTheSubForumsTheyMayView(AcceptanceTester $I)
 	{
-		$this->haveSubForum($I, 'Admins', self::CLASS_ADMINS);
+		$this->haveSubForum($I, 'Admins', \Helper\ForumFixture::CLASS_ADMINS);
 		$this->haveSubForum($I, 'Open', 0);
 		$I->purgeForumPermCache();
 
@@ -73,7 +70,7 @@ class ForumViewforumSubforumsCest
 
 	public function aGuestIsListedNoSubForumsWhenTheyMayViewNone(AcceptanceTester $I)
 	{
-		$this->haveSubForum($I, 'Admins', self::CLASS_ADMINS);
+		$this->haveSubForum($I, 'Admins', \Helper\ForumFixture::CLASS_ADMINS);
 		$I->purgeForumPermCache();
 
 		$I->resetAllCookies();

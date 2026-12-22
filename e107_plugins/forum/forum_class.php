@@ -2127,6 +2127,11 @@ class e107forum
 	 */
 	function forumMarkAsRead($forum_id)
 	{
+		if(!e107::getUser()->isUser() || (!empty($forum_id) && !$this->checkPerm((int) $forum_id, 'view')))
+		{
+			$this->goToIndex();
+		}
+
 		$sql = e107::getDb();
 		$flist = null;
 		$newIdList = array();
@@ -2168,7 +2173,7 @@ class e107forum
 		// issue #3338: using e_SELF runs caused an infinite loop
 		if (empty($forum_id))
 		{
-			header('location: '.e107::url('forum', 'index'));
+			$this->goToIndex();
 		}
 		else
 		{
@@ -2181,6 +2186,15 @@ class e107forum
 		exit;
 	}
 
+
+	/**
+	 * @return void
+	 */
+	private function goToIndex()
+	{
+		header('location: '.e107::url('forum', 'index'));
+		exit;
+	}
 
 
 	function threadMarkAsRead($threadId)
