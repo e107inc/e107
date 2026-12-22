@@ -182,6 +182,19 @@ class notify
 
 
 	/**
+	 * Which members of the class an event is configured for are sent it; a plugin's e_notify.php overrides this to leave out those who may not see what the event is about.
+	 *
+	 * @param string $id    event ID
+	 * @param array  $users user rows, each with user_id, user_name, user_email, user_join and user_lastvisit
+	 * @return array the rows to send to
+	 */
+	protected function filterRecipients($id, array $users)
+	{
+		return $users;
+	}
+
+
+	/**
 	 * @param string $id
 	 * @param string $subject rendered subject
 	 * @param string $message message body, expanded for each recipient only if $author is an administrator
@@ -270,7 +283,7 @@ class notify
 			if (false !== ($count = $sql->gen($qry)))
 			{
 				// Now add email addresses to the list
-				foreach ($sql->rows() as $row)
+				foreach ($this->filterRecipients($id, $sql->rows()) as $row)
 				{
 					if ($row['user_email'] != $emailFilter)
 					{
