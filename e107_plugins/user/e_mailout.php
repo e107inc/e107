@@ -213,7 +213,7 @@ class user_mailout
 		if (vartrue($selectVals['user_search_name']) && vartrue($selectVals['user_search_value']))
 		{
 			// Restrict the search column to the fixed set offered by the UI.
-			if(in_array($selectVals['user_search_name'], array('user_name','user_loginname','user_email'), true))
+			if(in_array($selectVals['user_search_name'], array('user_name','user_login','user_loginname','user_email'), true))
 			{
 				$qb->where($qb->expr()->contains('u.'.$selectVals['user_search_name'], $selectVals['user_search_value']));
 				$hasPredicate = true;
