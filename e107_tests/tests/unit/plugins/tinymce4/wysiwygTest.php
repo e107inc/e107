@@ -92,6 +92,19 @@ class wysiwygTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * A theme's own template gets the same setting for the editor's frame, where a text is only written.
+	 */
+	public function testRenderConfigKeepsScriptsOutOfTheEditorsFrame()
+	{
+		foreach(array('', '<content_security_policy>script-src *</content_security_policy>') as $element)
+		{
+			$rendered = $this->optionsRenderedForThemeTemplate($element);
+
+			$this->assertSame('"script-src \'none\'"', isset($rendered['content_security_policy']) ? $rendered['content_security_policy'] : null);
+		}
+	}
+
+	/**
 	 * A browser that kept a plugin's script from before an update fetches the updated one, since its address changes with the site's script cache token.
 	 */
 	public function testExternalPluginScriptsAreAddressedByTheSitesScriptCacheToken()
