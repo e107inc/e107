@@ -359,6 +359,19 @@ class plugin_featurebox_item extends e_model
 		}
 		return $this->_category;
 	}
+
+	/**
+	 * Passes a call to a category shortcode the item does not declare on to its category; no template reaches it.
+	 *
+	 * @deprecated v2.4.0 Call the method on {@see plugin_featurebox_item::getCategory()} instead. Avoid in new code and migrate existing call sites when refactoring; this method remains supported and tested, with no removal planned.
+	 * @param string $method
+	 * @param array $arguments
+	 * @return mixed null for a method whose name does not start with sc_featurebox_
+	 */
+	public function __call($method, $arguments)
+	{
+		return (strpos($method, 'sc_featurebox_') === 0) ? call_user_func_array(array($this->getCategory(), $method), $arguments) : null;
+	}
 }
 
 

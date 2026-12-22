@@ -857,6 +857,28 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * The seed that has a page opened in a booted child also print, once it has ended, what $php echoes, for {@see Unit::echoedAfterPage()} to read; the page's own classes are declared by then.
+	 *
+	 * @param string $php
+	 * @return string
+	 */
+	protected static function echoAfterPage($php)
+	{
+		return "register_shutdown_function(function() { ob_start(); ".$php." echo '<<'.base64_encode(ob_get_clean()).'>>'; }); ";
+	}
+
+	/**
+	 * @param string $page what a child seeded with {@see Unit::echoAfterPage()} wrote
+	 * @return string what that PHP echoed
+	 */
+	protected static function echoedAfterPage($page)
+	{
+		self::assertSame(1, preg_match('/<<([\w+\/=]*)>>/', $page, $echoed), $page);
+
+		return base64_decode($echoed[1]);
+	}
+
+	/**
 	 * Runs $php in a booted CLI child and returns everything it wrote, failing unless the child booted and exited with status 0; output still buffered is written on shutdown.
 	 *
 	 * @param string $php

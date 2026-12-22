@@ -7,6 +7,7 @@
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  */
 
+use e107\Reflection\ReflectionMethod;
 use e107\Reflection\ReflectionProperty;
 
 class e_admin_dispatcherTest extends \Test\Unit
@@ -125,7 +126,7 @@ class e_admin_dispatcherTest extends \Test\Unit
 				return true;
 			});
 
-		$result = $this->dp->renderMenu(true);
+		$result = $this->menuItems();
 
 		$this::assertNotEmpty($result, 'Render menu result is empty');
 		$this::assertNotEmpty($result['main/create'], 'Main create menu item should be present');
@@ -169,7 +170,7 @@ class e_admin_dispatcherTest extends \Test\Unit
 			{
 				$tp->setBootstrap($version);
 
-				$result = $this->dp->renderMenu(true);
+				$result = $this->menuItems();
 
 				$this::assertEquals($expectedData, $result['main/custom']['link_data'], 'Bootstrap ' . $version . ' link attributes');
 				$this::assertSame($subClass, $result['main/custom']['sub_class'], 'Bootstrap ' . $version . ' collapse class');
@@ -257,7 +258,7 @@ class e_admin_dispatcherTest extends \Test\Unit
 				return true;
 			});
 
-		$result = $this->dp->renderMenu(true);
+		$result = $this->menuItems();
 
 
 		$this::assertNotEmpty($result, 'Render menu result is empty');
@@ -273,5 +274,25 @@ class e_admin_dispatcherTest extends \Test\Unit
 		$this::assertArrayHasKey('schedule/week', $result['treatment']['sub'], 'Treatment Today (Status) should be present '); // This is failing.
 
 		$this::assertArrayHasKey('treatment/day', $result['treatment']['sub'], 'Treatment Today (Scheduled) should be present'); // This is failing.
+	}
+
+	public function testAnOverrideWithTheV23SignatureLoadsAndWrapsTheMenu()
+	{
+		$output = $this->outputOfBootedCli("e107::coreLan('', true); class v23_dispatcher extends e_admin_dispatcher { protected \$adminMenu = array('main/list' => array('caption' => 'V23ENTRY', 'perm' => null)); "
+			."public function renderMenu() { return 'own['.parent::renderMenu().']'; } } "
+			."echo e107::getObject('v23_dispatcher')->renderMenu();");
+
+		$this::assertStringContainsString('own[<span', $output);
+		$this::assertStringContainsString('V23ENTRY', $output);
+	}
+
+	/**
+	 * @return array the menu entries this administrator may open, by route
+	 */
+	private function menuItems()
+	{
+		list($items) = (new ReflectionMethod('e_admin_dispatcher', 'menuItems'))->invoke($this->dp);
+
+		return $items;
 	}
 }
