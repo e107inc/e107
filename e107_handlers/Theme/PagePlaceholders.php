@@ -102,7 +102,9 @@ final class PagePlaceholders
 			{
 				if(!empty($match['placeholder']))
 				{
-					return $this->replace($match[0], 'toMarkup');
+					$filled = $this->replace($match['placeholder'], 'toMarkup');
+
+					return ($match['bracket'] === '' || $filled === $match['placeholder']) ? $match['bracket'] . $filled : '&lt;' . $filled;
 				}
 
 				if(!empty($match['tag']))
@@ -150,7 +152,7 @@ final class PagePlaceholders
 			. '|(?<script><' . self::SCRIPT_START . $open . ')(?<code>' . e_token_injector::SCRIPT_TEXT . ')'
 			. '|(?<raw><' . self::RAW_TEXT_START . $open . ')(?<text>' . e_token_injector::RAW_TEXT . ')'
 			. '|(?<tag></?[a-zA-Z][^\t\n\f\r />]*+' . e_token_injector::TAG_REST . ')'
-			. '|(?<placeholder>' . self::PLACEHOLDER . ')~i';
+			. '|(?<bracket><?+)(?<placeholder>' . self::PLACEHOLDER . ')~i';
 	}
 
 	/**

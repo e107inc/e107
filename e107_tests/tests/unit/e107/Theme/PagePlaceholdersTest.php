@@ -23,6 +23,8 @@ class PagePlaceholdersTest extends \Test\Unit
 	{
 		return array(
 			'text keeps the markup'          => array('<h1>{---CAPTION---}</h1>{---BREADCRUMB---}', '<h1>'.self::CAPTION.'</h1>'.self::BREADCRUMB),
+			'after an opening bracket'       => array('<{---CAPTION---}> <{---TITLE---}img data-added=1>', '&lt;'.self::CAPTION.'> &lt;img data-added=1>'),
+			'after a bracket, no such name'  => array('<{---NOSUCH---}>', '<{---NOSUCH---}>'),
 			'double-quoted attribute'        => array('<meta content="{---CAPTION---}" />', '<meta content="'.self::CAPTION_IN_ATTRIBUTE.'" />'),
 			'single-quoted attribute'        => array("<input value='{---CAPTION---} z' name='q'>", "<input value='".self::CAPTION_IN_ATTRIBUTE." z' name='q'>"),
 			'unquoted attribute'             => array('<i data-a={---CAPTION---}>', '<i data-a='.self::CAPTION_UNQUOTED.'>'),
