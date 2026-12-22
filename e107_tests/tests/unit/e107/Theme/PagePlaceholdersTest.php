@@ -47,6 +47,17 @@ class PagePlaceholdersTest extends \Test\Unit
 		);
 	}
 
+	public function testTextAndPicturesThatStartLikeAScriptAddressAreFilled()
+	{
+		$placeholders = new PagePlaceholders(\e107::getParser(), array('{---CAPTION---}' => 'Data: what we keep', '{---IMAGE---}' => 'data:image/png;base64,AA=='));
+
+		$this->assertSame(
+			'<meta content="Data: what we keep"><img alt="Data: what we keep" src="data:image/png;base64,AA=="><a title="Data: what we keep">z</a>',
+			$placeholders->fill('<meta content="{---CAPTION---}"><img alt="{---CAPTION---}" src="{---IMAGE---}"><a title="{---CAPTION---}">z</a>')
+		);
+		$this->assertSame('<iframe src="{---IMAGE---}">', $placeholders->fill('<iframe src="{---IMAGE---}">'));
+	}
+
 	/**
 	 * @dataProvider provideAddressesWithAScriptSchemeOnceFilled
 	 */
