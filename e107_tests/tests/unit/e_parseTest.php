@@ -2401,6 +2401,35 @@ EXPECTED;
 		}
 	}
 
+	public function testTextShownToAVisitorComingFromASearchKeepsItsTagsAsTheyWere()
+	{
+		$stored = array(
+			'[link=http://example.com/?a=$1&b=\\1&c=$0]prices[/link]',
+			'[img]http://example.com/$0.png[/img] costs $10, [b]not $0[/b] or \\0',
+			'[link=java$1script:void(0)]a[/link][link=java\\1script:void(0)]b[/link]',
+			'a needle [link=http://example.com/needle?a=$1]needle[/link] needle',
+		);
+
+		foreach ($stored as $post)
+		{
+			$expected = $this->tp->toHTML($post, true, 'USER_BODY');
+			$restore = $this->overrideSitePrefs(array('search_highlight' => 1) + (array) e107::getPref(), 'https://example.com/search.php?q=needle');
+
+			try
+			{
+				$parser = new e_parse();
+				$shown = $parser->toHTML($post, true, 'USER_BODY');
+				self::assertTrue($parser->checkHighlighting());
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertSame($expected, $shown);
+		}
+	}
+
 	/**
 	 * Swap in the legacy $pref global and the referrer that checkHighlighting()
 	 * reads, and hand back the callable that puts both back as they were found.
