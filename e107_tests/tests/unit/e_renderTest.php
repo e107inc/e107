@@ -55,4 +55,15 @@ class e_renderTest extends \Codeception\Test\Unit
 		$this->assertStringContainsString('<h2 class="caption">My Caption</h2><p>My Content</p>', $result);
 	}
 
+	public function testAMagicShortcodeIsOneThePageHasAValueFor()
+	{
+		foreach(array_keys($this->ns->getMagicShortcodes()) as $name)
+		{
+			$this->assertTrue($this->ns->isMagicShortcode($name), $name);
+		}
+
+		$this->assertFalse($this->ns->isMagicShortcode('{---CONFIG---}'));
+		$this->assertFalse($this->ns->isMagicShortcode('<!-- footer_core_css -->'));
+	}
+
 }

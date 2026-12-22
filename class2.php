@@ -2433,7 +2433,7 @@ class e_http_header
 
 			if(!empty($search) && !empty($replace))
 			{
-				$this->content = str_replace($search, $replace, $this->content);
+				$this->content = $this->fillPage($this->content, $search, $replace);
 			}
 
 			$this->content = e_token_injector::process($this->content);
@@ -2451,6 +2451,41 @@ class e_http_header
 
 	//	return $this->content;
 
+	}
+
+
+	/**
+	 * Fill core's page placeholders for the place each stands in, and replace any other marker as it is.
+	 *
+	 * @param string $page
+	 * @param array|string $search
+	 * @param array|string $replace
+	 * @return string
+	 */
+	private function fillPage($page, $search, $replace)
+	{
+		$search = array_values((array) $search);
+		$values = is_array($replace) ? array_pad(array_values($replace), count($search), '') : array_fill(0, count($search), $replace);
+		$render = e107::getRender();
+		$placeholders = array();
+		$markers = array();
+
+		foreach($search as $key => $name)
+		{
+			if($render->isMagicShortcode($name))
+			{
+				$placeholders += array($name => $values[$key]);
+			}
+			else
+			{
+				$markers += array($name => (string) $values[$key]);
+			}
+		}
+
+		$page = str_replace(array_keys($markers), array_values($markers), $page);
+		$placeholders = str_replace(array_keys($markers), array_values($markers), $placeholders);
+
+		return (new \e107\Theme\PagePlaceholders(e107::getParser(), $placeholders))->fill($page);
 	}
 
 
