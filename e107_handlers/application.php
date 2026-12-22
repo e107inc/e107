@@ -1558,97 +1558,48 @@ class eRouter
 		$ret = array();
 		if(null === $available) $available = self::adminReadModules();
 		
-		$fl = e107::getFile();
-		
-		// Core
-		foreach ($available['core'] as $module) 
+		foreach (array('core', 'plugin', 'override') as $origin)
 		{
-			// Default module
-			$ret[$module] = array('core');
-			
-			// read sub-locations
-			$path = eDispatcher::getConfigLocationPath($module, 'core'); 
-			//$sub = $fl->get_dirs($path);
-			$sub = eRouter::adminReadConfigs($path);
-			
-			if($sub)
+			foreach ($available[$origin] as $module)
 			{
-				foreach ($sub as $moduleSub)
+				if(!isset($ret[$module]))
 				{
-					// auto-override: override available (controller or url config), check for config
-					if(in_array($module, $available['override']) && is_readable(eDispatcher::getConfigPath($module, 'override/'.$moduleSub)))
-					{
-						$ret[$module][] = 'override/'.$moduleSub;
-					}
-					// no override available, register the core location
-					elseif(is_readable(eDispatcher::getConfigPath($module, 'core/'.$moduleSub))) 
-					{
-						$ret[$module][] = 'core/'.$moduleSub;
-					}
-				} 
-			}
-		}
-		
-		
-		// Plugins
-		foreach ($available['plugin'] as $module) 
-		{
-			// Default module
-			$ret[$module] = array('plugin');
-			
-			// read sub-locations
-			$path = eDispatcher::getConfigLocationPath($module, 'plugin');
-			//$sub = $fl->get_dirs($path);
-			$sub = eRouter::adminReadConfigs($path);
-			
-			if($sub)
-			{
-				foreach ($sub as $moduleSub)
-				{
-					// auto-override: override available (controller or url config), check for config
-					if(in_array($module, $available['override']) && is_readable(eDispatcher::getConfigPath($module, 'override/'.$moduleSub)))
-					{
-						$ret[$module][] = 'override/'.$moduleSub;
-					}
-					// no override available, register the core location
-					elseif(is_readable(eDispatcher::getConfigPath($module, 'plugin/'.$moduleSub))) 
-					{
-						$ret[$module][] = 'plugin/'.$moduleSub;
-					}
-				} 
+					$ret[$module] = self::configLocationsOf($module, $origin, in_array($module, $available['override']));
+				}
 			}
 		}
 
-		// Go through all overrides, register those who don't belong to core & plugins as standalone core modules
-		foreach ($available['override'] as $module) 
+		return $ret;
+	}
+
+	/**
+	 * A module's default location and its profiles, each replaced by the site's override where there is one, as {@see eRouter::adminBuildConfig()} puts it into use.
+	 *
+	 * @param string $module
+	 * @param string $origin core|plugin|override, where the module comes from
+	 * @param bool $overridden whether the site has overrides for the module
+	 * @return string[]
+	 */
+	private static function configLocationsOf($module, $origin, $overridden)
+	{
+		$locations = array();
+		$profiles = self::adminReadConfigs(eDispatcher::getConfigLocationPath($module, $origin));
+
+		foreach (array_merge(array(''), $profiles) as $profile)
 		{
-			// either it is a core/plugin module or e_url.php is not readable - continue
-			if(in_array($module, $available['core']) || in_array($module, $available['plugin']))
+			$suffix = ($profile === '') ? '' : '/'.$profile;
+
+			if($overridden && is_readable(eDispatcher::getConfigPath($module, 'override'.$suffix)))
 			{
-				continue;
+				$locations[] = 'override'.$suffix;
 			}
-			
-			// Default module
-			$ret[$module] = array('override');
-			
-			// read sub-locations
-			$path = eDispatcher::getConfigLocationPath($module, 'override');
-			//$sub = $fl->get_dirs($path);
-			$sub = eRouter::adminReadConfigs($path);
-			
-			if($sub)
+			elseif($profile === '' || is_readable(eDispatcher::getConfigPath($module, $origin.$suffix)))
 			{
-				foreach ($sub as $moduleSub)
-				{
-					if(is_readable(eDispatcher::getConfigPath($module, 'override/'.$moduleSub))) 
-					{
-						$ret[$module][] = 'override/'.$moduleSub;
-					}
-				} 
+				$locations[] = $origin.$suffix;
 			}
 		}
-		
-		return $ret;
+
+		return $locations;
 	}
 
 	/**

@@ -46,6 +46,71 @@ class eRouterTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider modulesWithAPlainOverride
+	 * @param string $module
+	 * @param string[] $locations
+	 */
+	public function testAPlainOverrideTakesThePlaceOfTheDefaultLocationSoThatTheOneInUseIsAmongTheChoices($module, array $locations)
+	{
+		$this->writeOverrideConfig($module, '');
+
+		$modules = eRouter::adminReadModules();
+		$choices = eRouter::adminBuildLocations($modules);
+		$inUse = eRouter::adminBuildConfig(array(), $modules);
+
+		self::assertSame($locations, $choices[$module]);
+		self::assertSame('override', $inUse[$module]);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function modulesWithAPlainOverride()
+	{
+		return array(
+			'core' => array('search', array('override', 'core/rewrite')),
+			'neither core nor a plugin' => array('erouter_test', array('override')),
+		);
+	}
+
+	/**
+	 * @dataProvider newsLocations
+	 * @param string $location
+	 * @param string|int $rules
+	 */
+	public function testSavingThePageTurnsThePluginsOwnRulesOnOnlyForAnotherProfile($location, $rules)
+	{
+		$this->writeOverrideConfig('news', '');
+		$restore = $this->keepStoredCorePrefs();
+
+		try
+		{
+			$page = $this->openAdminPage('e107_admin/eurl.php', 'mode=main&action=config', '0', "\$_POST = array('update' => '1', 'eurl_config' => array('news' => '".$location."')); ");
+			$stored = e107::unserialize(self::storedPrefsValue('SitePrefs'));
+		}
+		finally
+		{
+			$restore();
+			eRouter::clearCache();
+		}
+
+		self::assertSame($location, $stored['url_config']['news'], $page);
+		self::assertSame($rules, $stored['e_url_list']['news'], $page);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function newsLocations()
+	{
+		return array(
+			"the module's default" => array('core', 0),
+			"the site's override of it" => array('override', 0),
+			'another profile' => array('core/sef', 'news'),
+		);
+	}
+
+	/**
 	 * The SEF rule reaches user.php through the same positional query, built by
 	 * {@see e_parse::simpleParse()} from the request parameters the rule allows.
 	 */
@@ -80,7 +145,7 @@ class eRouterTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $module
-	 * @param string $profile
+	 * @param string $profile '' for the plain override of the module's default
 	 * @param string $config the PHP expression config() returns
 	 * @return void
 	 */
@@ -92,7 +157,7 @@ class eRouterTest extends \Codeception\Test\Unit
 			mkdir($dir, 0775, true);
 		}
 
-		$file = $dir . '/' . $profile . '_url.php';
+		$file = $dir . '/' . ltrim($profile . '_url.php', '_');
 		$class = eDispatcher::getConfigClassName($module, 'override/' . $profile);
 		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn {$config};\n\t}\n}\n");
 		$this->written[] = $file;
