@@ -166,10 +166,24 @@ class forum_shortcodes extends e_shortcode
 
 	function sc_userlist()
 	{
-		// Returning null (not '') keeps the wrapper off: see e_parse_shortcode::doCode().
 		if(defined('e_TRACKING_DISABLED'))
 		{
-			return null;
+			return '';
+		}
+
+		return LAN_FORUM_0036.": ".$this->sc_userlist_names()."<br /><a rel='external' href='".e_HTTP."online.php'>".LAN_FORUM_0037."</a> ".LAN_FORUM_0038;
+	}
+
+	/**
+	 * The members {USERLIST} names, for a template with a label of its own.
+	 *
+	 * @return string
+	 */
+	function sc_userlist_names()
+	{
+		if(defined('e_TRACKING_DISABLED'))
+		{
+			return '';
 		}
 
 		global $listuserson;
