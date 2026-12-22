@@ -149,7 +149,7 @@ class e107Test extends \Test\Unit
 		require_once(__DIR__ . '/fixtures/E107InitCoreProbeFixture.php');
 
 		$probe = new E107InitCoreProbeFixture();
-		$probe->initCore($paths, e_ROOT);
+		$probe->initCore($paths, e_ROOT, array());
 
 		return $probe->paths;
 	}
@@ -1774,7 +1774,7 @@ PHP
 
 		$path = $this->createTempLanguageFile($file_content, 'English', 'lan_test_old');
 
-		$result = e107::includeLan($path, false, 'English');
+		$result = e107::includeLan($path);
 
 		self::assertEquals(1, $result, 'includeLan should return 1 for successful old-style file inclusion');
 		self::assertTrue(defined('TEST_LAN_OLD'), 'TEST_LAN_OLD should be defined');
@@ -1792,7 +1792,7 @@ PHP
 	public function testIncludeLanMissingFile()
 	{
 
-		$result = e107::includeLan(sys_get_temp_dir() . '/e107_test_languages/NonExistent/lan_missing.php', false, 'English');
+		$result = e107::includeLan(sys_get_temp_dir() . '/e107_test_languages/NonExistent/lan_missing.php');
 		self::assertFalse($result, 'includeLan should return false for missing file');
 	}
 
@@ -1813,7 +1813,7 @@ PHP
 
 		$path = $this->createTempLanguageFile($file_content, 'English', 'lan_test_new');
 
-		$result = e107::includeLan($path, true, 'English');
+		$result = e107::includeLan($path, true);
 
 		self::assertTrue($result, 'includeLan should return true for new-style file');
 		self::assertTrue(defined('TEST_LAN_NEW_STYLE'), 'TEST_LAN_NEW_STYLE should be defined');
@@ -1951,13 +1951,13 @@ PHP
 			"<?php\nreturn ['LAN_5682_FRONT' => 'Front ES'];\n");
 
 		// Load the admin file first; this primes the fallback cache.
-		e107::includeLan($adminSpanish, true, 'Spanish');
+		e107::includeLan($adminSpanish, true);
 		self::assertTrue(defined('LAN_5682_ADMIN_EN_ONLY'),
 			'admin English-only constant should fall back');
 
 		// Load the frontend file with the same basename from a different
 		// directory. Its own English fallback must still be applied.
-		e107::includeLan($frontSpanish, true, 'Spanish');
+		e107::includeLan($frontSpanish, true);
 		self::assertTrue(defined('LAN_5682_FRONT_EN_ONLY'),
 			'frontend English-only constant must fall back even though an admin file with the same basename was loaded first (issue #5682)');
 		self::assertEquals('Front English Only', constant('LAN_5682_FRONT_EN_ONLY'));
@@ -1987,7 +1987,7 @@ PHP
 		$this->writeScratchFile($spanish,
 			"<?php\nreturn ['LAN_5682_DOC' => 'Doc ES'];\n");
 
-		e107::includeLan($spanish, true, 'Spanish');
+		e107::includeLan($spanish, true);
 
 		self::assertTrue(defined('LAN_5682_DOC_EN_ONLY'),
 			'English fallback must resolve even when the docroot contains the language name (issue #5682)');

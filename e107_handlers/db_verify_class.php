@@ -2209,18 +2209,11 @@ class db_verify implements EngineCharsetResolverInterface
 	 * @param string $field       eg. submitnews_id
 	 * @param string $sqlFileData (after CREATE)  eg. dblog_id int(10) unsigned NOT NULL auto_increment, ..... KEY....
 	 * @param string $engine      MyISAM|InnoDB
-	 * @param string $charset     MySQL/MariaDB text character set
-	 * @return string SQL query
+	 * @return string SQL query, in {@see db_verify::MOST_PREFERRED_CHARSET} where it names a character set
 	 */
-	function getFixQuery(
-		$mode,
-		$table,
-		$field,
-		$sqlFileData,
-		$engine = self::MOST_PREFERRED_STORAGE_ENGINE,
-		$charset = self::MOST_PREFERRED_CHARSET
-	)
+	function getFixQuery($mode, $table, $field, $sqlFileData, $engine = self::MOST_PREFERRED_STORAGE_ENGINE)
 	{
+		$charset = self::MOST_PREFERRED_CHARSET;
 
 		// $table and $field become SQL identifiers below and cannot be bound. This
 		// public method no longer trusts its caller to have allowlisted them: reject

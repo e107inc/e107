@@ -169,6 +169,13 @@ class e_jsmanager
 	 * @var string null | prototype | jquery
 	 */
 	protected $_dependence = null;
+
+	/**
+	 * How the library files {@see e_jsmanager::tryHeaderFile()} puts in the header load, such as 'defer' and 'async', while {@see e107::js()} adds one.
+	 *
+	 * @var array
+	 */
+	private $_lib_options = array();
 	
 	/**
 	 * Loaded Framework Dependency
@@ -481,17 +488,17 @@ class e_jsmanager
 	 * @param int $zone 1-5 (see header.php)
 	 * @return e_jsmanager
 	 */
-	public function requireCoreLib($file_path, $zone = 2, $opts=[])
+	public function requireCoreLib($file_path, $zone = 2)
 	{
 		if(is_array($file_path))
 		{
 			foreach ($file_path as $fpath => $z)
 			{
-				$this->tryHeaderFile('{e_WEB_JS}'.trim($fpath, '/'), $z, $opts);
+				$this->tryHeaderFile('{e_WEB_JS}'.trim($fpath, '/'), $z);
 			}
 			return $this;
 		}
-		$this->tryHeaderFile('{e_WEB_JS}'.trim($file_path, '/'), $zone, $opts);
+		$this->tryHeaderFile('{e_WEB_JS}'.trim($file_path, '/'), $zone);
 		return $this;
 	}
 
@@ -504,17 +511,17 @@ class e_jsmanager
 	 * @param int $zone 1-5 (see header.php)
 	 * @return e_jsmanager
 	 */
-	public function requirePluginLib($plugname, $file_path, $zone = 5, $opts=[])
+	public function requirePluginLib($plugname, $file_path, $zone = 5)
 	{
 		if(is_array($file_path))
 		{
 			foreach ($file_path as $fpath => $z)
 			{
-				$this->tryHeaderFile('{e_PLUGIN}'.$plugname.'/'.trim($fpath, '/'), $z, $opts);
+				$this->tryHeaderFile('{e_PLUGIN}'.$plugname.'/'.trim($fpath, '/'), $z);
 			}
 			return $this;
 		}
-		$this->tryHeaderFile('{e_PLUGIN}'.$plugname.'/'.trim($file_path, '/'), $zone, $opts);
+		$this->tryHeaderFile('{e_PLUGIN}'.$plugname.'/'.trim($file_path, '/'), $zone);
 		return $this;
 	}
 
@@ -548,9 +555,9 @@ class e_jsmanager
 	 * @param int $zone 1-5 (see header.php)
 	 * @return e_jsmanager
 	 */
-	public function headerCore($file_path, $zone = 2, $pre = '', $post = '', $opts=[])
+	public function headerCore($file_path, $zone = 2, $pre = '', $post = '')
 	{
-		$this->headerFile('{e_WEB_JS}'.trim($file_path, '/'), $zone, $pre, $post, $opts);
+		$this->headerFile('{e_WEB_JS}'.trim($file_path, '/'), $zone, $pre, $post);
 		return $this;
 	}
 
@@ -561,9 +568,9 @@ class e_jsmanager
 	 * @param int $zone 1-5 (see header.php)
 	 * @return e_jsmanager
 	 */
-	public function headerTheme($file_path, $zone = 5, $pre = '', $post = '', $opts=[])
+	public function headerTheme($file_path, $zone = 5, $pre = '', $post = '')
 	{
-		$this->headerFile(THEME.trim($file_path, '/'), $zone, $pre, $post, $opts);
+		$this->headerFile(THEME.trim($file_path, '/'), $zone, $pre, $post);
 		return $this;
 	}
 
@@ -590,9 +597,9 @@ class e_jsmanager
 	 * @param string $post
 	 * @return e_jsmanager
 	 */
-	public function headerPlugin($plugname, $file_path, $pre, $post, $opts=[])
+	public function headerPlugin($plugname, $file_path, $pre, $post)
 	{
-		$this->headerFile('{e_PLUGIN}'.$plugname.'/'.trim($file_path, '/'), 2, $pre, $post, $opts);	// Zone 2 - after libraries
+		$this->headerFile('{e_PLUGIN}'.$plugname.'/'.trim($file_path, '/'), 2, $pre, $post);	// Zone 2 - after libraries
 		return $this;
 	}
 
@@ -604,11 +611,11 @@ class e_jsmanager
 	 * @param int $zone 1-5 (see header.php and footer.php)
 	 * @return e_jsmanager
 	 */
-	public function tryHeaderFile($file_path, $zone = 5, $opts=[])
+	public function tryHeaderFile($file_path, $zone = 5)
 	{
 		if(!defined('HEADER_INIT'))
 		{
-			$this->headerFile($file_path, $zone, null, null, $opts);
+			$this->headerFile($file_path, $zone, null, null, $this->_lib_options);
 			return $this;
 		}
 

@@ -426,7 +426,9 @@ class faq
 			}
 			elseif(is_string($schemaTemplate))
 			{
+				$sc->setScVar('answerAsText', true);
 				$schema = $tp->parseSchemaTemplate($schemaTemplate, true, $sc, $data);
+				$sc->unsetScVar('answerAsText');
 			}
 
 			if(!empty($schema))

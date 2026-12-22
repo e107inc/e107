@@ -1309,19 +1309,17 @@ DATA;
 	public function testGetFixQueryReturnsNothingForAConvertWithNothingToChange()
 	{
 
-		$live = $this->dbv->getSqlFileTables($this->dbv->getSqlData('user'));
+		$sql = e107::getDb();
+		$sql->execute('CREATE TABLE `'.MPREFIX.'converted_probe` (`probe_id` int(10) NOT NULL) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4');
 
-		self::assertNotEmpty($live['engine'][0],
-			'precondition: the user table has to be readable to compare against');
-
-		$actual = $this->dbv->getFixQuery(
-			'convert',
-			'user',
-			'all',
-			'',
-			$live['engine'][0],
-			$live['charset'][0]
-		);
+		try
+		{
+			$actual = $this->dbv->getFixQuery('convert', 'converted_probe', 'all', '');
+		}
+		finally
+		{
+			$sql->execute('DROP TABLE `'.MPREFIX.'converted_probe`');
+		}
 
 		self::assertSame('', $actual,
 			'nothing differs, so there is no statement to build');

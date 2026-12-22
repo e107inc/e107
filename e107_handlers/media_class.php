@@ -424,11 +424,22 @@ class e_media
 	 * Return an Array of Media Categories
 	 *
 	 * @param string $owner
+	 * @return array
+	 */
+	public function getCategories($owner='')
+	{
+		return $this->getCategoriesOrderedBy($owner, 'media_cat_order');
+	}
+
+	/**
+	 * The categories {@see e_media::getCategories()} returns, in another order.
+	 *
+	 * @param string $owner
 	 * @param string $orderby column with optional ASC/DESC direction; anything
 	 *                        outside that grammar falls back to media_cat_order
 	 * @return array
 	 */
-	public function getCategories($owner='', $orderby='media_cat_order')
+	public function getCategoriesOrderedBy($owner, $orderby)
 	{
 		$ret = array();
 
