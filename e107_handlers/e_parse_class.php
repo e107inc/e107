@@ -7968,6 +7968,8 @@ class e_parse
 			$html = str_replace(array('<', '>'), array('&lt;', '&gt;'), $html);
 		}
 
+		$html = preg_replace('#(</iframe)\s+>#i', '$1>', $html);
+
 		// prevent replacement of &nbsp; with spaces.
 		// Workaround for https://bugs.php.net/bug.php?id=76285
 		//  Part 1 of 2
@@ -8199,17 +8201,71 @@ class e_parse
 		}
 		*/
 
+		$this->removeTextThatEndsEarly($doc, $doc);
+
 		$cleaned = $doc->saveHTML($doc->documentElement); // $doc->documentElement fixes utf-8/entities issue. @see http://stackoverflow.com/questions/8218230/php-domdocument-loadhtml-not-encoding-utf-8-correctly
 
-		$cleaned = $this->stripVoidClosingTags($cleaned);
+		return trim($this->finishCleanHtml($cleaned));
+	}
 
-		$cleaned = str_replace(
+	/**
+	 * What {@see e_parse::cleanHtml()} does to the HTML libxml2 wrote: tags e107 does not keep are deleted, in comments and raw text too, and the markers are written as what they stand for.
+	 *
+	 * @param string $html
+	 * @return string
+	 */
+	private function finishCleanHtml($html)
+	{
+		return str_replace(
 			array("\n", self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '{{{', '}}}', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', self::$keptAttributeMarkers['&'], self::$keptAttributeMarkers['<'], self::$keptAttributeMarkers['>'], '<body>', '</body>', '<html>', '</html>'),
 			array('', "\n", '&nbsp;', '&#123;', '&#125;', '{', '}', '&amp;', '&lt;', '&gt;', '', '', '', ''),
-			$cleaned
+			$this->stripVoidClosingTags($html)
 		); // filter out tags.
+	}
 
-		return trim($cleaned);
+	/**
+	 * Remove each comment, and each text a browser reads as raw text, that would end before its own end once {@see e_parse::finishCleanHtml()} has run, or would end an element around it: nothing in it was checked as markup.
+	 *
+	 * @param DOMDocument $doc
+	 * @param DOMNode     $parent
+	 * @param string[]    $rawText the names of the elements a browser reads as raw text among $parent and those around it
+	 * @return void
+	 */
+	private function removeTextThatEndsEarly($doc, $parent, $rawText = array())
+	{
+		$name = $parent->nodeName;
+		$inRawText = ($name !== 'math') && ($name !== 'svg') && in_array($name, explode('|', self::ELEMENTS_NOT_READ_AS_HTML), true);
+
+		if ($inRawText)
+		{
+			$rawText[$name] = $name;
+		}
+
+		for ($node = $parent->firstChild; $node !== null; $node = $next)
+		{
+			$next = $node->nextSibling;
+
+			if ($node->nodeType === XML_ELEMENT_NODE)
+			{
+				$this->removeTextThatEndsEarly($doc, $node, $rawText);
+				continue;
+			}
+
+			$isComment = ($node->nodeType === XML_COMMENT_NODE);
+
+			if (!$isComment && !$inRawText)
+			{
+				continue;
+			}
+
+			$written = $this->finishCleanHtml($doc->saveHTML($node));
+			$endsEarly = $isComment && ($this->commentEnd($written, strlen('<!--'), false) !== strlen($written));
+
+			if ($endsEarly || ($rawText && preg_match('#</(?:' . implode('|', $rawText) . ')[ \t\n\f\r/>]#', eShims::strtolower($written)) !== 0))
+			{
+				$parent->removeChild($node);
+			}
+		}
 	}
 
 	/**
