@@ -7612,8 +7612,7 @@ class e_parse
 						continue;
 					}
 
-					$removeAttributes[] = $name;
-					//$node->removeAttribute($name);
+					$removeAttributes[] = $attr;
 					$this->removedList['attributes'][] = $name . ' from <' . $tag . '>';
 					continue;
 				}
@@ -7634,14 +7633,19 @@ class e_parse
 						$this->removedList['sanitized'][] = $tag . '[' . $name . '] converted "' . $value . '" -> "' . $_value . '"';
 					}
 				}
+
+				if ($node->getAttributeNode($name) !== $attr)
+				{
+					$removeAttributes[] = $attr;
+				}
 			}
 
 			// required - removing attributes in a loop breaks the loop
 			if (!empty($removeAttributes))
 			{
-				foreach ($removeAttributes as $name)
+				foreach ($removeAttributes as $attr)
 				{
-					$node->removeAttribute($name);
+					$node->removeAttributeNode($attr);
 				}
 			}
 
