@@ -61,14 +61,25 @@ if (!empty($_POST['submit_a_question']) && $canAskQuestion && $tokenOk)
 	$existing = $sql->createQueryBuilder()->from('faqs')
 		->where('faq_answer', '')->where('faq_author_ip', USERIP)->count();
 
+	$question = filter_input(INPUT_POST, 'ask_a_question', FILTER_SANITIZE_STRING);
+	$hasText = preg_match('/[^\p{Z}\p{Cc}\p{Cf}]/u', html_entity_decode((string) $question, ENT_QUOTES, 'UTF-8'));
+	$typedLength = preg_match_all('/./su', trim(Request::getStringParam($_POST, 'ask_a_question')));
+	$minimumLength = intval(varset($faqpref['submit_question_char_min']));
+
 	if(!empty($faqpref['submit_question_limit']) && $existing >= $faqpref['submit_question_limit'])
 	{
 		e107::getMessage()->setTitle(LAN_WARNING,E_MESSAGE_INFO)->addInfo(LAN_FAQS_005);
 	}
+	elseif(!$hasText)
+	{
+		e107::getMessage()->addError(LAN_REQUIRED_BLANK);
+	}
+	elseif($typedLength < $minimumLength)
+	{
+		e107::getMessage()->addError(e107::getParser()->lanVars(LAN_FAQS_QUESTION_TOO_SHORT, $minimumLength));
+	}
 	else
 	{
-		$question = filter_input(INPUT_POST, 'ask_a_question', FILTER_SANITIZE_STRING);
-
 		$insert = array(
 			'faq_id'        => 0,
 			'faq_parent'    => 0, // meaning 'unassigned/unanswered'.
