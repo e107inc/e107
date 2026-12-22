@@ -1867,10 +1867,26 @@ class e_admin_dispatcher
 	/**
 	 * Generic Admin Menu Generator
 	 *
-	 * @return string|array
+	 * @return string
 	 */
+	public function renderMenu()
+	{
+		list($items, $selected) = $this->menuItems();
 
-	public function renderMenu($debug = false)
+		if(empty($items))
+		{
+			return '';
+		}
+
+		return "<span class='e-toggle-sidebar'><!-- --></span>" . e107::getNav()->admin($this->getMenuTitle(), $selected, $items);
+	}
+
+	/**
+	 * The menu this administrator may open, as {@see e_navigation::admin()} takes it, and the route it marks as current.
+	 *
+	 * @return array{0: array<string, array<string, mixed>>, 1: string} no items when the administrator may open none of them
+	 */
+	private function menuItems()
 	{
 
 		$tp = e107::getParser();
@@ -1999,7 +2015,7 @@ class e_admin_dispatcher
 
 		if(empty($var))
 		{
-			return '';
+			return array(array(), $selected);
 		}
 
 		$adminMenuAliases = $this->getMenuAliases();
@@ -2016,16 +2032,9 @@ class e_admin_dispatcher
 			$icon = e107::getPlug()->load(e_CURRENT_PLUGIN)->getIcon(24);
 		}
 
-		$toggle = "<span class='e-toggle-sidebar'><!-- --></span>";
-
 		$var['_extras_'] = ['icon' => $icon, 'return' => true];
 
-		if($debug)
-		{
-			return $var;
-		}
-
-		return $toggle . e107::getNav()->admin($this->getMenuTitle(), $selected, $var);
+		return array($var, $selected);
 	}
 
 	/**
