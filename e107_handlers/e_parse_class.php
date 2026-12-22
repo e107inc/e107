@@ -385,6 +385,12 @@ class e_parse
 	/** @var string[] what {@see e_parse::cleanHtml()} writes for each ampersand and angle bracket in an attribute value it keeps, and turns into an entity once the document is serialised, whatever libxml2 does with the character */
 	private static $keptAttributeMarkers = array('&' => '__E_PARSER_CLEAN_HTML_AMPERSAND__', '<' => '__E_PARSER_CLEAN_HTML_LESS_THAN__', '>' => '__E_PARSER_CLEAN_HTML_GREATER_THAN__');
 
+	/** @var string[] the attributes that hold an address a browser may open */
+	private static $addressAttributes = array('action', 'background', 'cite', 'data', 'formaction', 'href', 'poster', 'src', 'xlink:href');
+
+	/** @var int how many levels of {...} inside one another {@see e_parse::mayRunScript()} reads before it takes the address for a script */
+	const PLACEHOLDER_LEVELS_READ = 100;
+
 	private $scriptAttributes = array();
 
 	private $blockTags = array();
@@ -3869,7 +3875,7 @@ class e_parse
 	 */
 	private function mayRunScript($address)
 	{
-		do
+		for ($round = 0; $round < self::PLACEHOLDER_LEVELS_READ; $round++)
 		{
 			$previous = $address;
 			$address = $this->decodeReferences($address);
@@ -3880,10 +3886,14 @@ class e_parse
 			}
 
 			$address = preg_replace('/\{[^{}]*\}/', '', $address);
-		}
-		while ($address !== $previous);
 
-		return $this->hasScriptScheme($address);
+			if ($address === $previous)
+			{
+				return $this->hasScriptScheme($address);
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -3921,6 +3931,66 @@ class e_parse
 	private function hasScriptScheme($url)
 	{
 		return in_array($this->urlScheme($url), array('javascript', 'vbscript', 'data'), true);
+	}
+
+	/**
+	 * @param string $attribute the attribute's name, in lower case
+	 * @param string $value its value as {@see e_parse::cleanHtml()} holds it
+	 * @return bool whether it is an address that reads as a script address once {@see e_parse::toHTML()} has filled its constants in
+	 */
+	private function hidesScriptBehindConstant($attribute, $value)
+	{
+		if (!in_array($attribute, self::$addressAttributes, true))
+		{
+			return false;
+		}
+
+		$value = str_replace(
+			array('__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', '%7B', '%7D', self::$lineBreakMarker),
+			array('{', '}', '{', '}', "\n"),
+			preg_replace('/[\x00-\x1F\x7F]/', '', $value)
+		);
+
+		if (!preg_match('/\{(?:e_|THEME)/', $value))
+		{
+			return false;
+		}
+
+		$shown = $this->decodeReferences(self::withoutPlaceholders($value));
+
+		return $this->hasScriptScheme($shown);
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text without its {...} parts, nested ones included
+	 */
+	private static function withoutPlaceholders($text)
+	{
+		$kept = array();
+		$opened = array();
+
+		foreach (preg_split('/([{}])/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) as $piece)
+		{
+			if ($piece === '}' && !empty($opened))
+			{
+				for ($start = array_pop($opened); count($kept) > $start;)
+				{
+					array_pop($kept);
+				}
+
+				continue;
+			}
+
+			if ($piece === '{')
+			{
+				$opened[] = count($kept);
+			}
+
+			$kept[] = $piece;
+		}
+
+		return implode('', $kept);
 	}
 
 	/**
@@ -4104,7 +4174,7 @@ class e_parse
 					&& preg_match('#^("|\'|&quot;|&\#0?39;)(.*)\1$#s', $part, $quoted))
 				{
 					$value = html_entity_decode($expand($quoted[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-					$value = in_array(strtolower($name[1]), array('action', 'background', 'cite', 'data', 'formaction', 'href', 'poster', 'src', 'xlink:href'), true)
+					$value = in_array(strtolower($name[1]), self::$addressAttributes, true)
 						? $this->toUrlAttribute($value, '#')
 						: $this->toAttribute($value, true);
 					$part = $quoted[1] . strtr($value, array('&quot;' => '&#x22;', '&#039;' => '&#x27;', '&gt;' => '&#x3E;')) . $quoted[1];
@@ -8074,7 +8144,7 @@ class e_parse
 					continue;
 				}
 
-				if ($this->invalidAttributeValue(str_replace(self::$lineBreakMarker, "\n", self::withoutC0ControlCharacters($value))))
+				if ($this->invalidAttributeValue(str_replace(self::$lineBreakMarker, "\n", self::withoutC0ControlCharacters($value))) || $this->hidesScriptBehindConstant($name, $value))
 				{
 					//$node->removeAttribute($name);
 					$node->setAttribute($name, '#---sanitized---#');

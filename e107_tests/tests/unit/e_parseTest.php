@@ -4036,6 +4036,56 @@ Your browser does not support the audio tag.
 		self::assertSame('<pre>later</pre>', $this->tp->cleanHtml('<pre>later</pre>'), 'third call on a reused parser');
 	}
 
+	public function testAnAddressIsRefusedWhenAConstantHidesItsScriptScheme()
+	{
+		$refused = array(
+			'java{e_CORE}script:void(0)',
+			'java%7Be_HANDLER%7Dscript:void(0)',
+			'java{e_HANDLER%7Dscript:void(0)',
+			'java{e_{e_HANDLER}SYSTEM}script:void(0)',
+			"java{e_CORE}\nscript:void(0)",
+			'javascript&#38;{e_CORE}colon;void(0)',
+			'&#38;{e_CORE}#106avascript:void(0)',
+			"java{\x01e_CORE}script:void(0)",
+			'java{THEME}script:void(0)',
+		);
+
+		foreach ($refused as $address)
+		{
+			$stored = $this->tp->toDB('<a href="' . $address . '">notes</a>');
+
+			$this->assertSame('<a href="#---sanitized---#">notes</a>', $this->tp->toHTML($stored, true, 'BODY'), $address);
+		}
+	}
+
+	public function testAConstantOrAShortcodeInAnAttributeIsKept()
+	{
+		$kept = array(
+			'<a href="{e_PLUGIN}forum/forum.php">notes</a>',
+			'<a href="{e_MEDIA_FILE}notes}.pdf">notes</a>',
+			'<a href="{notes.pdf">notes</a>',
+			'<a title="JavaScript {VERSION}: what is new" href="#">notes</a>',
+			'<a title="Survey data: {e_X} image of the year" href="#">notes</a>',
+			'<a title="JavaScript {e_VERSION}: what is new" href="#">notes</a>',
+		);
+
+		foreach ($kept as $html)
+		{
+			$this->assertSame($html, urldecode($this->tp->cleanHtml($html)));
+		}
+	}
+
+	public function testAnAttributeFullOfBracesIsCheckedInOnePass()
+	{
+		$braces = '{e_CORE}' . str_repeat('{', 40000) . str_repeat('}', 40000);
+		$before = getrusage();
+
+		$this->tp->cleanHtml('<a href="' . $braces . '">notes</a>');
+
+		$after = getrusage();
+		$this->assertLessThan(3, $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec']);
+	}
+
 	/**
 	 * libxml < 2.13 mis-parsed <source> and other HTML5 void elements as
 	 * non-void, making following text become the element's child content.
