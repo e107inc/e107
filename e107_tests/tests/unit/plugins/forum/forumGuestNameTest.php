@@ -103,10 +103,22 @@ class forumGuestNameTest extends \Test\Unit
 			'post_user_anon' => 'Ann <b',
 		);
 
-		$sc = new plugin_forum_post_shortcodes();
-		$sc->setVars($vars);
-		$sc->setScVar('forum', $this->make('e107forum', array('prefs' => $this->make('e_plugin_pref', array('get' => 'bbcode')))));
-		self::assertStringContainsString('[quote=Ann &lt;b]', $sc->sc_forum_post_textarea());
+		foreach(array(e_UC_NOBODY => '[quote=Ann &lt;b]', e_UC_PUBLIC => '[quote=Ann &amp;lt;b]') as $class => $shown)
+		{
+			$sc = new plugin_forum_post_shortcodes();
+			$sc->setVars($vars);
+			$sc->setScVar('forum', $this->make('e107forum', array('prefs' => $this->make('e_plugin_pref', array('get' => 'bbcode')))));
+			$restorePrefs = $this->withCorePrefs(array('post_html' => $class));
+
+			try
+			{
+				self::assertStringContainsString($shown, $sc->sc_forum_post_textarea());
+			}
+			finally
+			{
+				$restorePrefs();
+			}
+		}
 
 		$sc = new plugin_forum_post_shortcodes();
 		$sc->setVars($vars);

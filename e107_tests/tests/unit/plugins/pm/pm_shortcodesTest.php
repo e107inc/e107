@@ -82,7 +82,31 @@ class pm_shortcodesTest extends \Test\Unit
 
 	public function testAQuotedReplyKeepsAMessageThatNamesATagAText()
 	{
-		$this->sc->setVars(array('pm_from' => 5, 'from_name' => 'Bea', 'pm_text' => 'Use &lt;b&gt;, 5 &lt; 6'));
+		$boxes = $this->quotedReplyBoxes('Bea &lt;b&gt;', 'Use &lt;b&gt;, 5 &lt; 6');
+
+		self::assertStringContainsString("=Bea &amp;lt;b&gt;]\nUse &amp;lt;b&gt;, 5 &lt; 6[/quote", $boxes[e_UC_PUBLIC], 'to somebody whose reply is saved as HTML');
+		self::assertStringContainsString("=Bea &lt;b&gt;]\nUse &lt;b&gt;, 5 &lt; 6[/quote", $boxes[e_UC_NOBODY], 'to anybody else');
+	}
+
+	public function testAQuotedReplyPrintsAStoredNameAsTextInTheMessageBox()
+	{
+		$name = '&lt;/textarea&gt;'.self::storedNameAsText();
+
+		foreach($this->quotedReplyBoxes('</textarea>'.self::storedName(), 'the message') as $class => $box)
+		{
+			self::assertSame(1, substr_count($box, '</textarea>'));
+			self::assertStringContainsString('='.($class === e_UC_PUBLIC ? str_replace('&lt;', '&amp;lt;', $name) : $name)."]\nthe message[/quote", $box);
+		}
+	}
+
+	/**
+	 * @param string $from the name of the message's author, as stored
+	 * @param string $text the message, as stored
+	 * @return string[] the box of a reply that quotes it, by the class that may post HTML while it is drawn: everybody or nobody
+	 */
+	private function quotedReplyBoxes($from, $text)
+	{
+		$this->sc->setVars(array('pm_from' => 5, 'from_name' => $from, 'pm_text' => $text));
 		$_POST['quote'] = 1;
 		$boxes = array();
 
@@ -94,7 +118,7 @@ class pm_shortcodesTest extends \Test\Unit
 
 				try
 				{
-					$boxes[] = $this->sc->sc_pm_form_message();
+					$boxes[$class] = $this->sc->sc_pm_form_message();
 				}
 				finally
 				{
@@ -107,26 +131,7 @@ class pm_shortcodesTest extends \Test\Unit
 			unset($_POST['quote']);
 		}
 
-		self::assertStringContainsString("=Bea]\nUse &amp;lt;b&gt;, 5 &lt; 6[/quote", $boxes[0], 'to somebody whose reply is saved as HTML');
-		self::assertStringContainsString("=Bea]\nUse &lt;b&gt;, 5 &lt; 6[/quote", $boxes[1], 'to anybody else');
-	}
-
-	public function testAQuotedReplyPrintsAStoredNameAsTextInTheMessageBox()
-	{
-		$this->sc->setVars(array('pm_from' => 5, 'from_name' => '</textarea>'.self::storedName(), 'pm_text' => 'the message'));
-		$_POST['quote'] = 1;
-
-		try
-		{
-			$box = $this->sc->sc_pm_form_message();
-		}
-		finally
-		{
-			unset($_POST['quote']);
-		}
-
-		self::assertSame(1, substr_count($box, '</textarea>'));
-		self::assertStringContainsString('=&lt;/textarea&gt;'.self::storedNameAsText()."]\nthe message[/quote", $box);
+		return $boxes;
 	}
 
 	/**

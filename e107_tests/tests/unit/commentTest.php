@@ -85,6 +85,25 @@
 			);
 		}
 
+		public function testFormKeepsATitleThatNamesATagATextForWhoeverMayPostHtml()
+		{
+			foreach(array(e_UC_PUBLIC => 'Use &lt;b>', e_UC_NOBODY => 'Use <b>') as $class => $read)
+			{
+				$restorePrefs = $this->withCorePrefs(array('post_html' => $class));
+
+				try
+				{
+					$form = $this->cm->form_comment('comment', '_blank', 3, 'Use &lt;b&gt;', false, true);
+				}
+				finally
+				{
+					$restorePrefs();
+				}
+
+				$this->assertSame(array($read), $this->attributesOf($form, "//input[@type='hidden'][@name='subject']/@value"));
+			}
+		}
+
 		public function testAReplyFormNamesTheCommentItAnswersByItsNumber()
 		{
 			e107::getDb()->createQueryBuilder()->update('comments')->set('comment_type', '0')->set('comment_item_id', 1)->where('comment_id', 2)->execute();

@@ -254,7 +254,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 				if(isset($_POST['quote']))
 				{
 					$t = time();
-					$value = "\n\n\n\n\n\n\n[quote{$t}=".e107::getParser()->attributeValue($this->var['from_name'])."]\n".trim(e107::getForm()->plainTextValue($this->var['pm_text']))."[/quote{$t}]";
+					$value = "\n\n\n\n\n\n\n".e107::getForm()->plainTextValue("[quote{$t}=".e107::getParser()->attributeValue($this->var['from_name'])."]\n".trim($this->var['pm_text'])."[/quote{$t}]");
 				}
 			}
 

@@ -318,7 +318,7 @@ class comment
 		//	$text .= (!$pref['nested_comments']) ? "<input type='hidden' name='subject' value='".$tp->toForm($subject)."'  />\n" : "";
 
 			$text .= "
-			<input type='hidden' name='subject' value='".str_replace("'", '&#039;', (string) $tp->toForm($subject))."'  />
+			<input type='hidden' name='subject' value='".str_replace("'", '&#039;', (string) e107::getForm()->plainTextValue($subject, true))."'  />
 			<input type='hidden' name='e-token' value='".defset('e_TOKEN')."' />
 			<input type='hidden' name='table' value='".$table."' />
 			<input type='hidden' name='itemid' value='".$itemid."' />
