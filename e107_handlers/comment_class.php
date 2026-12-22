@@ -1882,7 +1882,7 @@ class comment
 							if ($this->canReadComments('profile', $row['comment_item_id']))
 							{
 								$ret['comment_type'] = COMLAN_TYPE_8;
-								$ret['comment_title'] = $comment_author_name;
+								$ret['comment_title'] = $tp->attributeValue($comment_author_name);
 								$ret['comment_url'] = e107::getUrl()->create('user/profile/view', array('id' => $row['user_id'], 'name' => $row['user_name']));//e_HTTP."user.php?id.".$row['comment_item_id'];
 							}
 							break;

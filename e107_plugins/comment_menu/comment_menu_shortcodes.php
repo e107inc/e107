@@ -44,18 +44,20 @@ class comment_menu_shortcodes extends e_shortcode
 		return e107::getParser()->toDate($this->var['comment_datestamp'], "relative");
 	}
 
+	/**
+	 * The title of what was commented on, as {@see comment::getCommentData()} rendered it.
+	 *
+	 * @param array|null $parm 'limit' (since v2.1.5): characters to cut a longer title to, as text
+	 * @return string HTML
+	 */
 	function sc_cm_heading($parm=null)
 	{
-		if(!empty($parm['limit'])) // new v2.1.5
+		if(!empty($parm['limit']))
 		{
-			$text = e107::getParser()->text_truncate($this->var['comment_title'], $parm['limit']);
-		}
-		else
-		{
-			$text = $this->var['comment_title'];
+			return e107::getParser()->text_truncate($this->var['comment_title'], $parm['limit']);
 		}
 
-		return e107::getParser()->toHTML($text,false,'USER_TITLE');
+		return $this->var['comment_title'];
 	}
 
 	function sc_cm_url_pre()
