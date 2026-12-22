@@ -4182,7 +4182,7 @@ class e_parse
 	}
 
 	/**
-	 * Write as $entity each match of $pattern in text holding a tag the parser cannot read, and in the tags it reads when $tagsToo, so that the match can neither cut a tag in two nor open one; in all of $text when it defeats the pattern engine.
+	 * Write as $entity each match of $pattern in a quoted attribute value and in text holding a tag the parser cannot read, and anywhere in the tags it reads when $tagsToo, so that the match can neither cut a tag in two nor open one; in all of $text when it defeats the pattern engine.
 	 *
 	 * @param string $text
 	 * @param string $pattern
@@ -4204,14 +4204,22 @@ class e_parse
 			return preg_replace($pattern, $entity, $text);
 		}
 
-		$text = '';
+		$places = $this->tagPlaces($text);
+		$edits = array();
+		preg_match_all($pattern, $text, $found, PREG_OFFSET_CAPTURE);
 
-		foreach ($pieces as $piece)
+		foreach ($found[0] as $match)
 		{
-			$text .= ($piece['inTag'] && ($tagsToo || !$piece['tag'])) ? preg_replace($pattern, $entity, $piece['text']) : $piece['text'];
+			$piece = $pieces[$this->tagPieceAt($pieces, $match[1])];
+			$place = $this->placeAt($places, $match[1]);
+
+			if (($place > 0) || ($tagsToo && ($place < 0)) || ($piece['inTag'] && ($tagsToo || !$piece['tag'])))
+			{
+				$edits[$match[1]] = array(strlen($match[0]), $entity);
+			}
 		}
 
-		return $text;
+		return $this->spliceText($text, $edits);
 	}
 
 	/**
