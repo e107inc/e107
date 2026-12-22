@@ -120,7 +120,7 @@ class user_mailout
 		$res = array();
 		foreach ($this->selectFields as $k)
 		{
-			if (vartrue($_POST[$k]))
+			if (varset($_POST[$k], '') !== '')
 			{
 				$res[$k] = $tp->toDB($_POST[$k]);
 			}
@@ -170,21 +170,23 @@ class user_mailout
 
 		}
 
-		if (vartrue($selectVals['extended_1_name']) && vartrue($selectVals['extended_1_value']) && preg_match('/^[A-Za-z0-9_]+$/', (string) $selectVals['extended_1_name']))
+		require_once(e_HANDLER.'mailout_admin_class.php');
+		$searches = mailoutAdminClass::recipientSearches($selectVals, e107::getUserExt());
+
+		if ($searches === false)
 		{
-			$where[] = '`'.$selectVals['extended_1_name']."` = '".$sql->escape($selectVals['extended_1_value'])."' ";
-			$incExtended[] = $selectVals['extended_1_name'];
+			return 0;
 		}
 
-		if (vartrue($selectVals['extended_2_name']) && vartrue($selectVals['extended_2_value']) && preg_match('/^[A-Za-z0-9_]+$/', (string) $selectVals['extended_2_name']))
+		foreach ($searches['extended'] as $search)
 		{
-			$where[] = "ue.`".$selectVals['extended_2_name']."` = '".$sql->escape($selectVals['extended_2_value'])."' ";
-			$incExtended[] = $selectVals['extended_2_name'];
+			$where[] = $search['column']." = '".$sql->escape($search['value'])."' ";
+			$incExtended[] = $search['column'];
 		}
 
-		if (vartrue($selectVals['user_search_name']) && vartrue($selectVals['user_search_value']) && preg_match('/^[A-Za-z0-9_]+$/', (string) $selectVals['user_search_name']))
+		foreach ($searches['user'] as $search)
 		{
-			$where[]= "u.`".$selectVals['user_search_name']."` LIKE '%".$sql->escape($selectVals['user_search_value'])."%' ";
+			$where[] = 'u.'.$search['column']." LIKE '%".$sql->escape($search['value'])."%' ";
 		}
 
 		if (!empty($selectVals['last_visit_match']) && !empty($selectVals['last_visit_date']))
@@ -228,7 +230,7 @@ class user_mailout
 		{
 			foreach ($incExtended as $if)
 			{
-				$qry .= ', ue.`'.$if.'`';
+				$qry .= ', '.$if;
 			}
 		}
 		$qry .= " FROM `#user` AS u ";
@@ -315,7 +317,7 @@ class user_mailout
 
 		if ($allow_edit)
 		{
-			$u_array = array('user_name'=>LAN_MAILOUT_43,'user_login'=>LAN_MAILOUT_44,'user_email'=>LAN_MAILOUT_45);
+			$u_array = mailoutAdminClass::userSearchColumns();
 
 			$var[0]['html'] 	= $admin->userClassesTotals('email_to', varset($selectVals['email_to'], ''));
 			$var[1]['html'] 	= $frm->select('user_search_name', $u_array, varset($selectVals['user_search_name'], ''),'',TRUE)."  ".LAN_MAILOUT_47." ".$frm->text('user_search_value', varset($selectVals['user_search_value'], ''));
@@ -357,7 +359,7 @@ class user_mailout
 			}
 
 			$var[0]['html'] = $var_0;
-			if (vartrue($selectVals['user_search_name']) && vartrue($selectVals['user_search_value']))
+			if (vartrue($selectVals['user_search_name']) && varset($selectVals['user_search_value'], '') !== '')
 			{
 				$var[1]['html'] = $selectVals['user_search_name'].'  '.$selectVals['user_search_value'];
 				$var[1]['caption'] 	= LAN_MAILOUT_46;   // User Search Field.
@@ -370,12 +372,12 @@ class user_mailout
 			$extFields	= $admin->ret_extended_field_list('extended_1_name', varset($selectVals['extended_1_name'], ''), TRUE);
 			if ($extFields !== FALSE)
 			{
-				if (vartrue($selectVals['extended_1_name']) && vartrue($selectVals['extended_1_value']))
+				if (vartrue($selectVals['extended_1_name']) && varset($selectVals['extended_1_value'], '') !== '')
 				{
 					$var[3]['html'] = $selectVals['extended_1_name'].' '.$selectVals['extended_1_value'];
 					$var[3]['caption'] 	= LAN_MAILOUT_46;	// Extended user field
 				}
-				if (vartrue($selectVals['extended_2_name']) && vartrue($selectVals['extended_2_value']))
+				if (vartrue($selectVals['extended_2_name']) && varset($selectVals['extended_2_value'], '') !== '')
 				{
 					$var[4]['html'] = $selectVals['extended_2_name'].' '.$selectVals['extended_2_value'];
 					$var[4]['caption'] 	= LAN_MAILOUT_46;	// Extended user field

@@ -758,6 +758,66 @@ class mailoutAdminClass extends e107MailManager
 	}
 
 	/**
+	 * @return string[] user column => label, what a mail's recipients can be searched by
+	 */
+	public static function userSearchColumns()
+	{
+		return array('user_name' => LAN_MAILOUT_43, 'user_login' => LAN_MAILOUT_44, 'user_email' => LAN_MAILOUT_45);
+	}
+
+	/**
+	 * @param e107_user_extended $extended
+	 * @return string[] "ue.user_" and the field's name => the field's name, for every extended field but the system ones
+	 */
+	public static function extendedSearchColumns(e107_user_extended $extended)
+	{
+		$columns = array();
+
+		foreach ($extended->fieldDefinitions as $field)
+		{
+			if ($field['user_extended_struct_text'] != '_system_')
+			{
+				$columns['ue.user_' . $field['user_extended_struct_name']] = $field['user_extended_struct_name'];
+			}
+		}
+
+		return $columns;
+	}
+
+	/**
+	 * What the recipient form was filled in with, as columns to search.
+	 *
+	 * @param array $selectVals as {@see user_mailout::returnSelectors()} returns it
+	 * @param e107_user_extended $extended
+	 * @return array|false lists of searches, each its "column" and "value": under "user" the value is part of the column's, under "extended" all of it; false when a search names a column the form does not offer
+	 */
+	public static function recipientSearches($selectVals, e107_user_extended $extended)
+	{
+		$searches = array('user' => array(), 'extended' => array());
+		$offered = array('user' => self::userSearchColumns(), 'extended' => self::extendedSearchColumns($extended));
+
+		foreach (array('user_search' => 'user', 'extended_1' => 'extended', 'extended_2' => 'extended') as $search => $kind)
+		{
+			$name = varset($selectVals[$search . '_name'], '');
+			$value = varset($selectVals[$search . '_value'], '');
+
+			if ($name === '' || $value === '')
+			{
+				continue;
+			}
+
+			if (!is_string($name) || !isset($offered[$kind][$name]))
+			{
+				return false;
+			}
+
+			$searches[$kind][] = array('column' => $name, 'value' => $value);
+		}
+
+		return $searches;
+	}
+
+	/**
 	 * Creates a 'select' dropdown of non-system user fields
 	 *
 	 * @param string $list_name - name for <select>
@@ -781,14 +841,10 @@ class mailoutAdminClass extends e107MailManager
 			$ret .= "<option value=''>&nbsp;</option>\n";
 		}
 
-		foreach ($ue->fieldDefinitions as $fd)
+		foreach (self::extendedSearchColumns($ue) as $value => $name)
 		{
-			if ($fd['user_extended_struct_text'] != '_system_')
-			{
-				$value = 'ue.user_' . $fd['user_extended_struct_name'];
-				$selected = ($value == $curval) ? " selected='selected'" : '';
-				$ret .= "<option value='" . $value . "' {$selected}>" . ucfirst($fd['user_extended_struct_name']) . "</option>\n";
-			}
+			$selected = ($value == $curval) ? " selected='selected'" : '';
+			$ret .= "<option value='" . $value . "' {$selected}>" . ucfirst($name) . "</option>\n";
 		}
 		$ret .= "</select>\n";
 
