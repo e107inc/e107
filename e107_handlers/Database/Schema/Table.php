@@ -191,7 +191,7 @@ class Table
 	 */
 	public function charset($charset)
 	{
-		$this->clauses[] = 'CONVERT TO CHARACTER SET '.$this->validateCharset($charset);
+		$this->clauses[] = 'CONVERT TO CHARACTER SET '.$this->platform->compileCharsetAndCollation($this->validateCharset($charset));
 
 		return $this;
 	}

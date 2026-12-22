@@ -85,6 +85,24 @@ class MysqlPlatform implements PlatformInterface
 	}
 
 	/**
+	 * @return string|null
+	 */
+	public function getDefaultCollation($charset)
+	{
+		return (strtolower($charset) === 'utf8mb4') ? 'utf8mb4_general_ci' : null;
+	}
+
+	/**
+	 * @return string
+	 */
+	public function compileCharsetAndCollation($charset)
+	{
+		$collation = $this->getDefaultCollation($charset);
+
+		return ($collation === null) ? $charset : $charset.' COLLATE '.$collation;
+	}
+
+	/**
 	 * @return string
 	 */
 	public function compileReplace($quotedTable, array $columns, array $placeholders)
@@ -269,7 +287,7 @@ class MysqlPlatform implements PlatformInterface
 
 		if($charset !== null)
 		{
-			$sql .= ' CHARACTER SET '.$charset;
+			$sql .= ' CHARACTER SET '.$this->compileCharsetAndCollation($charset);
 		}
 
 		return $sql;

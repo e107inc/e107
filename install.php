@@ -1259,13 +1259,13 @@ return [
 				if($this->previous_steps['mysql']['createdb'] == 1)
 				{
 					$notification = "<br /><span class='glyphicon glyphicon-ok'></span> ".LANINS_044;
-				    $query = 'CREATE DATABASE '.$this->quoteDbName($this->previous_steps['mysql']['db']).' CHARACTER SET `utf8mb4` ';
+				    $query = 'CREATE DATABASE '.$this->quoteDbName($this->previous_steps['mysql']['db']).' CHARACTER SET '.e107::getDb()->getPlatform()->compileCharsetAndCollation('utf8mb4');
 					
 				}
 				else
 				{
 					$notification = "<br /><span class='glyphicon glyphicon-ok'></span>  ".LANINS_137;
-				    $query = 'ALTER DATABASE '.$this->quoteDbName($this->previous_steps['mysql']['db']).' CHARACTER SET `utf8mb4` ';
+				    $query = 'ALTER DATABASE '.$this->quoteDbName($this->previous_steps['mysql']['db']).' CHARACTER SET '.e107::getDb()->getPlatform()->compileCharsetAndCollation('utf8mb4');
 				}
 
 				if (!$this->dbqry($query))
@@ -2906,7 +2906,7 @@ return [
 
 			$charset = $dbv->getIntendedCharset('', $requirements);
 
-			return $body . ' ENGINE=' . $engine . ' DEFAULT CHARSET=' . $charset
+			return $body . ' ENGINE=' . $engine . ' DEFAULT CHARSET=' . e107::getDb()->getPlatform()->compileCharsetAndCollation($charset)
 				. ($trailing !== '' ? ' ' . $trailing : '') . ';';
 		}
 		catch (Exception $e)

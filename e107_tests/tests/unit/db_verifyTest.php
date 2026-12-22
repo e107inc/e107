@@ -441,7 +441,7 @@ DATA;
 				  PRIMARY KEY  (table_id)
 				  UNIQUE KEY `table_email` (`table_email`),
 				  KEY `table_user` (`table_user`)
-				  ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4;';
+				  ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE utf8mb4_general_ci;';
 
 		$expected = str_replace("\t", "", $expected);
 		$actual = str_replace("\t", "", $actual);
@@ -1678,66 +1678,63 @@ DATA;
 	/**
 	 * Check charset's converter used to restate a column as bare `varbinary(N)` and `varchar(N) CHARACTER SET utf8mb4`,
 	 * so every column it touched came out `NULL DEFAULT NULL`. Built on the server's own definition, nothing else
-	 * about the column moves, and a FULLTEXT column, which cannot become binary, is converted in the second step alone.
+	 * about the column moves, and a column that is utf8 already does not pass through binary.
 	 */
 	public function testUtf8ConversionStatementsChangeNothingButTheTypeAndCharacterSet()
 	{
 
 		$sql = e107::getDb();
 		$table = MPREFIX . 'dbvtest_convert';
+		$names = array('a', 'c', 't', 'g', 'u', 'f');
 
 		$sql->gen('DROP TABLE IF EXISTS `' . $table . '`');
-		$sql->gen('CREATE TABLE `' . $table . "` (id int NOT NULL, a varchar(255) NOT NULL DEFAULT 'x' COMMENT 'kept', c char(10) NOT NULL DEFAULT '', t text NOT NULL, f varchar(100) NOT NULL DEFAULT '', e enum('a','b') NOT NULL DEFAULT 'a', PRIMARY KEY (id), FULLTEXT KEY f (f)) ENGINE=MyISAM DEFAULT CHARSET=utf8");
-		$sql->gen('INSERT INTO `' . $table . "` (id, a, c, t, f) VALUES (1, REPEAT(0xC3A9, 255), 'ab', 'body', 'words')");
+		$sql->gen('CREATE TABLE `' . $table . "` (id int NOT NULL, a varchar(255) NOT NULL DEFAULT 'x' COMMENT 'kept', c char(10) NOT NULL DEFAULT '', t text NOT NULL, g varchar(10) CHARACTER SET gbk NOT NULL DEFAULT '', u varchar(40) CHARACTER SET utf8 NOT NULL DEFAULT '', f varchar(100) CHARACTER SET utf8 NOT NULL DEFAULT '', e enum('a','b') NOT NULL DEFAULT 'a', PRIMARY KEY (id), FULLTEXT KEY f (f)) ENGINE=MyISAM DEFAULT CHARSET=latin1");
+		$sql->gen('INSERT INTO `' . $table . "` (id, a, c, t, g, u, f) VALUES (1, REPEAT(0xC3A9, 127), 'ab', 'body', 'wide', 'é', 'words')");
 
 		try
 		{
-			$statements = $this->dbv->utf8ConversionStatements($table, array('a', 'c', 't', 'f', 'e', 'missing'));
+			$statements = $this->dbv->utf8ConversionStatements($table, array_merge($names, array('e', 'missing')));
 
-			self::assertCount(3, $statements['binary']);
-			self::assertStringContainsString("MODIFY `a` varbinary(765) NOT NULL DEFAULT 'x' COMMENT 'kept';", $statements['binary'][0], '255 characters of three-byte utf8 are 765 bytes');
-			self::assertStringContainsString("MODIFY `c` varbinary(30) NOT NULL DEFAULT '';", $statements['binary'][1], 'a char goes through varbinary, which does not pad');
-			self::assertStringContainsString('MODIFY `t` blob NOT NULL;', $statements['binary'][2]);
+			$alter = 'ALTER TABLE `' . $table . '` ';
+			$ci = ' CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci';
+			$latin1 = ' CHARACTER SET latin1 COLLATE latin1_swedish_ci';
 
-			self::assertCount(4, $statements['restore']);
-			self::assertStringContainsString("MODIFY `a` varchar(255) CHARACTER SET utf8mb4 NOT NULL DEFAULT 'x' COMMENT 'kept';", $statements['restore'][0]);
-			self::assertStringContainsString("MODIFY `c` char(10) CHARACTER SET utf8mb4 NOT NULL DEFAULT '';", $statements['restore'][1]);
-			self::assertStringContainsString('MODIFY `t` text CHARACTER SET utf8mb4 NOT NULL;', $statements['restore'][2]);
-			self::assertStringContainsString("MODIFY `f` varchar(100) CHARACTER SET utf8mb4 NOT NULL DEFAULT '';", $statements['restore'][3]);
+			self::assertSame($alter . "MODIFY `a` varbinary(255) NOT NULL DEFAULT 'x' COMMENT 'kept', MODIFY `c` varbinary(10) NOT NULL DEFAULT '', MODIFY `t` blob NOT NULL, MODIFY `g` varbinary(20) NOT NULL DEFAULT ''", $statements['binary'], 'ten characters of two-byte gbk are 20 bytes, and a char goes through varbinary, which does not pad');
+			self::assertSame($alter . "MODIFY `a` varchar(255)$ci NOT NULL DEFAULT 'x' COMMENT 'kept', MODIFY `c` char(10)$ci NOT NULL DEFAULT '', MODIFY `t` text$ci NOT NULL, MODIFY `g` varchar(10)$ci NOT NULL DEFAULT '', MODIFY `u` varchar(40)$ci NOT NULL DEFAULT '', MODIFY `f` varchar(100)$ci NOT NULL DEFAULT '', DEFAULT$ci", $statements['restore']);
+			self::assertSame($alter . "MODIFY `a` varchar(255)$latin1 NOT NULL DEFAULT 'x' COMMENT 'kept', MODIFY `c` char(10)$latin1 NOT NULL DEFAULT '', MODIFY `t` text$latin1 NOT NULL, MODIFY `g` varchar(10) CHARACTER SET gbk COLLATE gbk_chinese_ci NOT NULL DEFAULT ''", $statements['undo']);
 
-			$run = array_merge(
-				$statements['binary'],
-				array('ALTER TABLE `' . $table . '` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci'),
-				$statements['restore']
-			);
-
-			foreach($run as $statement)
+			foreach(array('binary', 'undo') as $step)
 			{
-				self::assertNotFalse($sql->gen($statement), $statement);
+				self::assertNotFalse($sql->gen($statements[$step]), $statements[$step]);
 			}
 
-			$sql->execute("SELECT COLUMN_NAME, IS_NULLABLE, COLUMN_DEFAULT, CHARACTER_SET_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME IN ('a', 'c', 't', 'f')", array('table' => $table));
-			$after = array();
+			self::assertSame($statements, $this->dbv->utf8ConversionStatements($table, $names), 'there and back leaves the table as it was');
+			self::assertSame(array(), $this->dbv->utf8ConversionStatements($table, array('e', 'missing')));
 
-			while($row = $sql->fetch())
+			$direct = $this->dbv->utf8ConversionStatements($table, array('u', 'f'));
+			self::assertSame(array('', ''), array($direct['binary'], $direct['undo']));
+
+			foreach(array('binary', 'restore') as $step)
 			{
-				$after[$row['COLUMN_NAME']] = $row;
+				self::assertNotFalse($sql->gen($statements[$step]), $statements[$step]);
 			}
 
-			foreach(array('a', 'c', 't', 'f') as $name)
+			$sql->execute('SELECT COLUMN_NAME, IS_NULLABLE, COLUMN_DEFAULT, COLLATION_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table', array('table' => $table));
+			$after = array_column($sql->rows(), null, 'COLUMN_NAME');
+
+			foreach($names as $name)
 			{
 				self::assertSame('NO', $after[$name]['IS_NULLABLE'], $name . ' stays NOT NULL');
-				self::assertSame('utf8mb4', $after[$name]['CHARACTER_SET_NAME'], $name . ' is utf8mb4');
+				self::assertSame('utf8mb4_general_ci', $after[$name]['COLLATION_NAME']);
 			}
 
 			self::assertContains($after['a']['COLUMN_DEFAULT'], array('x', "'x'"), 'the default survives; MariaDB quotes it');
 
-			$sql->gen('SELECT CHAR_LENGTH(a) AS a_chars, HEX(c) AS c_hex, t, f FROM `' . $table . '` WHERE id = 1');
+			$sql->gen('SELECT CHAR_LENGTH(a) AS a_chars, HEX(c) AS c_hex, t, g, u, f FROM `' . $table . '` WHERE id = 1');
 			$row = $sql->fetch();
-			self::assertSame(255, (int) $row['a_chars'], 'a multibyte value is not cut on the way through binary');
+			self::assertSame(127, (int) $row['a_chars'], 'UTF-8 bytes in a latin1 column are read as the letters they stand for, and none is cut');
 			self::assertSame('6162', $row['c_hex'], 'a char value is not padded on the way through binary');
-			self::assertSame('body', $row['t']);
-			self::assertSame('words', $row['f']);
+			self::assertSame(array('body', 'wide', 'é', 'words'), array($row['t'], $row['g'], $row['u'], $row['f']));
 		}
 		finally
 		{

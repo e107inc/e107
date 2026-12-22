@@ -16,10 +16,10 @@ namespace e107\Database\Schema\Introspect;
  *
  * {@see ColumnSchema::getColumnType()} is one opaque token, carrying the base
  * type, the length or precision, UNSIGNED, ZEROFILL and the ENUM or SET members
- * together. Only a column materialised by
+ * together. A column materialised by
  * {@see \e107\Database\Schema\Declared\Materialiser} carries DDL; one read from
- * a live table leaves it null, and it takes no part in
- * {@see ColumnSchema::equals()}.
+ * a live table has none until {@see ColumnSchema::withDdl()} gives it some. DDL
+ * takes no part in {@see ColumnSchema::equals()}.
  *
  * <code>
  * new ColumnSchema('user_id', 'int(10) unsigned', false, null, 'auto_increment', null, null, '', 1);
@@ -70,7 +70,7 @@ final class ColumnSchema
 	 * @param string|null $collation COLLATION_NAME, or null when it is the table default.
 	 * @param string $comment COLUMN_COMMENT, '' when absent.
 	 * @param int $position ORDINAL_POSITION.
-	 * @param string|null $ddl This column's line from SHOW CREATE TABLE, without the trailing comma; null on the live side.
+	 * @param string|null $ddl This column's line from SHOW CREATE TABLE, without the trailing comma; null when it was not captured.
 	 * @param string|null $generationExpression GENERATION_EXPRESSION, null when the column is not generated.
 	 */
 	public function __construct($name, $columnType, $nullable, $default, $extra, $charset, $collation, $comment, $position, $ddl = null, $generationExpression = null)
@@ -189,7 +189,7 @@ final class ColumnSchema
 	 * This column's own line of the server's SHOW CREATE TABLE output, without
 	 * the trailing comma, ready to be spliced into an ADD COLUMN or a MODIFY.
 	 *
-	 * @return string|null null when the column was read from a live table rather than materialised.
+	 * @return string|null null when no definition was captured.
 	 */
 	public function getDdl()
 	{
