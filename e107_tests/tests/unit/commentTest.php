@@ -85,6 +85,13 @@
 			);
 		}
 
+		public function testAReplyFormNamesTheCommentItAnswersByItsNumber()
+		{
+			e107::getDb()->createQueryBuilder()->update('comments')->set('comment_type', '0')->set('comment_item_id', 1)->where('comment_id', 2)->execute();
+
+			$this->assertStringContainsString("<input type='hidden' name='pid' value='2' />", (string) $this->cm->replyComment('2 '));
+		}
+
 		public function testLoadNested()
 		{
 			$result = $this->cm->loadNested(55,'profile', 'desc');
