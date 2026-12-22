@@ -161,7 +161,7 @@
 				{
 					$ret = $ue->renderValue($uVal, $fullField);
 
-					if(!empty($ret))
+					if(!empty($ret) && $ue->getFieldType($fullField) !== EUF_RICHTEXTAREA)
 					{
 						$ret = $tp->toHTML($ret, TRUE, 'no_make_clickable', "class:{$udata['user_class']}");
 					}

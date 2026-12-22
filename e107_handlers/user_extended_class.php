@@ -1876,6 +1876,9 @@ class e107_user_extended
 
 	/**
 	 * Render Extended User Field Data in a read-only fashion.
+	 *
+	 * A rich text value comes back as finished HTML, which must not go through {@see e_parse::toHTML()} again.
+	 *
 	 * @param $value
 	 * @param int|string $type field type number or field name.
 	 * @return array|string
