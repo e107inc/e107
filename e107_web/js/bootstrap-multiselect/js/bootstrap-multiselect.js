@@ -89,10 +89,14 @@
                     $(element).prop('selected', 'selected');
                 }
 
-                $('ul', this.container).append('<li><a href="javascript:void(0);" style="padding:0;" ><label data-tooltip-position="right" title="' + $(element).data('title') + '" style="margin:0;padding:3px 20px 3px 20px;width:100%;height:100%;cursor:pointer;"><input style="margin-bottom:5px;" type="checkbox" value="' + $(element).val() + '" /> ' + $(element).text() + '</label</a></li>');
+                var item = $('<li><a href="javascript:void(0);" style="padding:0;" ><label data-tooltip-position="right" style="margin:0;padding:3px 20px 3px 20px;width:100%;height:100%;cursor:pointer;"><input style="margin-bottom:5px;" type="checkbox" /></label></a></li>');
+
+                item.find('input').attr('value', $(element).val());
+                item.find('label').attr('title', String($(element).data('title'))).append(document.createTextNode(' ' + $(element).text()));
+                $('ul', this.container).append(item);
 
                 var selected = $(element).prop('selected') || false;
-                var checkbox = $('ul li input[value="' + $(element).val() + '"]', this.container);
+                var checkbox = item.find('input');
 
                 checkbox.prop('checked', selected);
 
@@ -149,7 +153,7 @@
                     options.each(function() {
                         selected += $(this).text() + ', ';
                     });
-                    return selected.substr(0, selected.length -2) + ' <b class="caret"></b>';
+                    return $('<span/>').text(selected.substr(0, selected.length -2)).html() + ' <b class="caret"></b>';
                 }
             },
             // Is triggered on change of the selected options.

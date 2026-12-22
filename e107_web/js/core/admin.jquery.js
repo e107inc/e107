@@ -728,7 +728,7 @@ $(document).ready(function()
 					 buttonText: function(options) {
 						if (options.length == 0) {
 
-							return '(Optional) <b class="caret"></b><input type="hidden" name="' + tagName + '" value="" />'; // send empty value to server so value is saved.
+							return '(Optional) <b class="caret"></b>' + $('<input type="hidden" value="" />').attr('name', tagName).prop('outerHTML'); // send empty value to server so value is saved.
 						}
 						else if (options.length > 5) {
 							return options.length + ' selected <b class="caret"></b>';
@@ -738,7 +738,7 @@ $(document).ready(function()
 							options.each(function() {
 								selected += $(this).text() + ', ';
 							});
-							return selected.substr(0, selected.length -2) + ' <b class="caret"></b>';
+							return $('<span/>').text(selected.substr(0, selected.length -2)).html() + ' <b class="caret"></b>';
 						}
 					},
 
