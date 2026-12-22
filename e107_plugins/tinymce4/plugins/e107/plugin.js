@@ -11,11 +11,14 @@
 /*global tinymce:true */
 
 (function() {
+	var heldPrefix = 'e107-' + Math.random().toString(36).slice(2) + '-';
+
 	tinymce.create('tinymce.plugins.e107Plugin', {
 		
 		init : function(ed,url) {
 
 			var t = this;
+			var getContent = ed.getContent;
 
             console.log('Initializing e107 TinyMce Plugin');
 
@@ -48,6 +51,41 @@
 
 			ed.on('SetContent undo redo', function() {
 				t['_e107_breakMarks'](ed);
+			});
+
+			ed.on('PreInit', function() {
+				var doc = ed.getDoc();
+				var hold = function() {
+					t['_e107_holdHandlers'](doc);
+				};
+
+				ed.on('SetContent undo redo', hold, true);
+				new MutationObserver(hold).observe(doc, {childList: true, subtree: true});
+			});
+
+			ed.on('PostProcess', function(e) {
+				e.content = t['_e107_releaseHandlers'](e.content);
+			}, true);
+
+			ed.getContent = function() {
+				return t['_e107_releaseHandlers'](getContent.apply(ed, arguments));
+			};
+
+			ed.on('dragstart', function(e) {
+				try
+				{
+					var html = e.dataTransfer.getData('text/html');
+					var released = t['_e107_releaseHandlers'](html);
+
+					if (released !== html)
+					{
+						e.dataTransfer.setData('text/html', released);
+					}
+				}
+				catch (error)
+				{
+					return;
+				}
 			});
 
 			ed.on('PreInit', function() {
@@ -285,6 +323,74 @@
 			var plainTag = /<\/?(?:table|caption|colgroup|col|thead|tbody|tfoot|tr|th|td|p|div|span|font|a|b|strong|i|em|u|s|strike|del|ins|mark|sub|sup|small|big|center|abbr|cite|q|time|code|kbd|samp|var|tt|pre|blockquote|h[1-6]|ul|ol|li|dl|dt|dd|hr|br|wbr|figure|figcaption|label|img|x-bbcode)(?:[ \t\r\n]+(?!on)[a-z][\w:.-]*(?:="[^"<>]*"|=[\w%#.-]+)?)*[ \t\r\n]*\/?>/gi;
 
 			return html.replace(plainTag, '').indexOf('<') === -1;
+		},
+
+		/**
+		 * Reads a property the way its type defines it, also on a form whose field has the same name; undefined when the browser doesn't know it.
+		 */
+		_e107_own : function(node, name) {
+			var owner = Object.getPrototypeOf(node);
+			var property;
+
+			while (owner && !(property = Object.getOwnPropertyDescriptor(owner, name)))
+			{
+				owner = Object.getPrototypeOf(owner);
+			}
+
+			return property && (property.get ? property.get.call(node) : property.value);
+		},
+
+		/**
+		 * While a text is in the editor its event attributes have another name, in the same place among the others; {@see _e107_releaseHandlers()} gives them their own back in HTML the editor hands over.
+		 */
+		_e107_holdHandlers : function(tree) {
+			var t = this;
+			var own = t['_e107_own'];
+
+			tinymce.each(own(tree, 'querySelectorAll').call(tree, '*'), function(element) {
+				var attributes = tinymce.toArray(own(element, 'attributes'));
+				var values = tinymce.map(attributes, function(attribute) { return attribute.value; });
+				var content = own(element, 'nodeName') === 'TEMPLATE' && own(element, 'content');
+				var isAfterHeld = false;
+
+				tinymce.each(attributes, function(attribute) {
+					var isHandler = /^on\w+$/i.test(attribute.name);
+
+					isAfterHeld = isAfterHeld || isHandler;
+
+					if (!isAfterHeld)
+					{
+						return;
+					}
+
+					own(element, 'removeAttributeNode').call(element, attribute);
+
+					if (isHandler)
+					{
+						own(element, 'setAttribute').call(element, heldPrefix + attribute.name, attribute.value);
+					}
+					else
+					{
+						own(element, 'setAttributeNode').call(element, attribute);
+					}
+				});
+
+				tinymce.each(attributes, function(attribute, i) {
+					if (attribute.value !== values[i])
+					{
+						attribute.value = values[i];
+					}
+				});
+
+				if (content)
+				{
+					t['_e107_holdHandlers'](content);
+				}
+			});
+		},
+
+		_e107_releaseHandlers : function(html) {
+			return typeof html === 'string' ? html.split(heldPrefix).join('') : html;
 		},
 
 		// HTML -> BBCode in PunBB dialect
