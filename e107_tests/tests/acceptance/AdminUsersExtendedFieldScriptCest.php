@@ -50,10 +50,12 @@ class AdminUsersExtendedFieldScriptCest
 	 * @example { "type": 14 }
 	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6" }
 	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6" }
+	 * @example { "type": 12, "choices": "array ('type' => 'hidden', 'data' => 'json')", "stored": "a:1:{s:1:\"t\";s:35:\"Use &lt;b&gt;, &quot;5&quot; &lt; 6\";}", "saved": "{\n    \"t\": \"Use &lt;b&gt;, &quot;5&quot; &lt; 6\"\n}" }
+	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'array', 'multilan' => true)", "stored": "{\"English\": \"Use &lt;b&gt;, &quot;5&quot; &lt; 6\"}", "saved": "array (\n  'English' => 'Use &lt;b>, \"5\" < 6',\n)" }
 	 */
 	public function aTextStaysATextWhenTheUserEditorSavesItAsItStands(AcceptanceTester $I, \Codeception\Example $example)
 	{
-		$text = 'Use &lt;b&gt;bold&lt;/b&gt;, 5 &lt; 6';
+		$text = isset($example['stored']) ? $example['stored'] : 'Use &lt;b&gt;bold&lt;/b&gt;, 5 &lt; 6';
 		$member = $this->haveMemberWithField($I, $example['type'], isset($example['choices']) ? $example['choices'] : '', $text);
 
 		$I->loginAsAdmin();

@@ -8472,7 +8472,7 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
 	 * @param array         $att  the field's declaration
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, an editor box as {@see e_form::bbareaValue()} gives it, a choice, a read-only or a safestr one through {@see e_front_model::getIfPosted()}, any other as {@see e_form::unlessPosted()} gives it
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, an editor box as {@see e_form::bbareaValue()} gives it, a choice, a read-only or a safestr one through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
 	 */
 	protected function createFieldValue($model, $path, $att)
 	{
@@ -8488,7 +8488,73 @@ var_dump($select_options);*/
 			return $model->getIfPosted($path);
 		}
 
-		return ($type === 'bbarea') ? $this->bbareaValue($model, $path) : $this->unlessPosted($model, $path, !empty($att['multilan']));
+		$value = ($type === 'bbarea') ? $this->bbareaValue($model, $path) : $this->unlessPosted($model, $path, !empty($att['multilan']));
+		$stored = $model->getData($path);
+
+		if (!in_array(varset($att['data']), array('array', 'json'), true) || !is_string($value) || !is_string($stored) || $model->getPostedData($path) !== null)
+		{
+			return $value;
+		}
+
+		return ($type === 'hidden') ? $stored : $this->storedArrayValue($stored);
+	}
+
+	/**
+	 * @param string $stored
+	 * @return mixed the array {@see e107::unserialize()} reads from $stored, each text and key in it as {@see e_form::plainTextValue()} gives it to a form, a tag named in a code block too; $stored as one such text where that reads none, an empty one or an object
+	 */
+	private function storedArrayValue($stored)
+	{
+		$packed = rtrim($stored);
+		$holdsObject = strpos($packed, 'a:') === 0 && $this->serializedArrayValue($packed) === null;
+		$array = $holdsObject ? null : e107::unserialize($packed);
+
+		return (is_array($array) && $array) ? unserialize($this->serializedArrayValue(serialize($array))) : $this->textValue($stored, true, null, true);
+	}
+
+	/**
+	 * @param string $serialized
+	 * @return string|null $serialized with its texts as {@see e_form::storedArrayValue()} gives them; null when it is not an array of PHP's serialize(), or holds an object
+	 */
+	private function serializedArrayValue($serialized)
+	{
+		if (strpos($serialized, 'a:') !== 0)
+		{
+			return null;
+		}
+
+		$value = '';
+		$read = 0;
+		$length = strlen($serialized);
+
+		while ($read < $length)
+		{
+			if (!preg_match('~\G(?:a:\d++:\{|\}|[bdirR]:[-+.\w]++;|N;|s:(\d++):")~', $serialized, $token, 0, $read))
+			{
+				return null;
+			}
+
+			$read += strlen($token[0]);
+
+			if (isset($token[1]))
+			{
+				$text = (string) substr($serialized, $read, (int) $token[1]);
+				$read += strlen($text) + 2;
+
+				if (substr($serialized, $read - 2, 2) !== '";')
+				{
+					return null;
+				}
+
+				$nested = $this->serializedArrayValue($text);
+				$text = ($nested === null) ? $this->textValue($text, true, null, true) : $nested;
+				$token[0] = 's:'.strlen($text).':"'.$text.'";';
+			}
+
+			$value .= $token[0];
+		}
+
+		return $value;
 	}
 
 	/**
@@ -8596,6 +8662,18 @@ var_dump($select_options);*/
 	 */
 	public function plainTextValue($stored, $toForm = false, $author = null)
 	{
+		return $this->textValue($stored, $toForm, $author, false);
+	}
+
+	/**
+	 * @param mixed    $stored
+	 * @param bool     $toForm
+	 * @param int|null $author
+	 * @param bool     $inParts whether the texts in it are saved one by one, so that a code block may begin in one and end in another
+	 * @return mixed as {@see e_form::plainTextValue()}
+	 */
+	private function textValue($stored, $toForm, $author, $inParts)
+	{
 		if (!is_string($stored) || !(check_class(e107::getPref('post_html')) || ($author !== null && e107::getSystemUser((int) $author, false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false))))
 		{
 			return $toForm ? $this->tp->toForm($stored) : $stored;
@@ -8603,26 +8681,27 @@ var_dump($select_options);*/
 
 		if (!$toForm)
 		{
-			return $this->withTagStartsAsWritten($stored, $author);
+			return $this->withTagStartsAsWritten($stored, $author, $inParts);
 		}
 
 		$mark = $this->markMissingFrom($stored.$this->tp->toForm($stored));
 		$text = str_replace($mark, '<', $this->tp->toForm(str_replace('<', $mark, $stored)));
 
-		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text, $author));
+		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text, $author, $inParts));
 	}
 
 	/**
 	 * @param string   $text
 	 * @param int|null $author as {@see e_form::plainTextValue()} takes it
+	 * @param bool     $inParts as {@see e_form::textValue()} takes it; true makes no exception
 	 * @return string $text, each character reference in it that could begin a tag encoded once more, except in a [code] block that {@see e_parse::toDB()} would keep it in
 	 */
-	private function withTagStartsAsWritten($text, $author)
+	private function withTagStartsAsWritten($text, $author, $inParts)
 	{
 		$tagStart = '~&((?:(?:lt|LT)(?![a-zA-Z]++;)|#0*+60(?!\d)|#[xX]0*+3[cC](?![\da-fA-F]));?+)(?![ \t\d=]|\z)~';
 		$asWritten = preg_replace($tagStart, '&amp;$1', $text);
 
-		if ($asWritten === $text || stripos($text, '[/code]') === false)
+		if ($inParts || $asWritten === $text || stripos($text, '[/code]') === false)
 		{
 			return $asWritten;
 		}

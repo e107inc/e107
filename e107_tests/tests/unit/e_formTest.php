@@ -581,13 +581,65 @@ class e_formTest extends \Test\Unit
 		{
 			foreach(array('text', 'textarea', 'bbarea') as $type)
 			{
-				$model = new e_admin_model();
-				$model->setData(array('body' => array(e_LANGUAGE => 'Use &lt;b&gt;', 'Klingon' => 'Qapla')));
-				$fields = array('body' => array('title' => 'Body', 'type' => $type, 'multilan' => true));
-				$form = $this->_frm->renderCreateFieldset('plain-box', array('fields' => $fields), $model);
+				$texts = array(e_LANGUAGE => 'Use &lt;b&gt;', 'Klingon' => 'Qapla');
 
-				self::assertSame(array('Use &lt;b>'), $this->attributesOf($form, '//input[@name="body['.e_LANGUAGE.']"]/@value | //textarea[@name="body['.e_LANGUAGE.']"]'), $type);
+				foreach(array('unpacked' => $texts, 'serialize()' => serialize($texts)) as $format => $stored)
+				{
+					$model = new e_admin_model();
+					$model->setData(array('body' => $stored));
+					$fields = array('body' => array('title' => 'Body', 'type' => $type, 'data' => 'array', 'multilan' => true));
+					$form = $this->_frm->renderCreateFieldset('plain-box', array('fields' => $fields), $model);
+
+					self::assertSame(array('Use &lt;b>'), $this->attributesOf($form, '//input[@name="body['.e_LANGUAGE.']"]/@value | //textarea[@name="body['.e_LANGUAGE.']"]'), $type.', '.$format);
+				}
 			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	/**
+	 * A row may hold its array as JSON, as var_export() writes it or in PHP's own format; the texts are saved one by one, so no code block reaches from one into another.
+	 */
+	public function testAFieldThatHoldsAnArrayOpensWholeAndItsTextsStayTexts()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC));
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			$array = array('tag' => 'Use &lt;b&gt;, &quot;é&quot;', 'sample' => '[code]&lt;b&gt;[/code]', 'block' => array('[code]', '&#60;i&gt; &amp; <u>x</u>', 3 => '[/code]'), 'number' => 5, 'on' => true, 'none' => null);
+			$shown = array('tag' => 'Use &lt;b>, "é"', 'sample' => '[code]&lt;b>[/code]', 'block' => array('[code]', '&#60;i> & <u>x</u>', 3 => '[/code]'), 'number' => 5, 'on' => true, 'none' => null);
+
+			$formats = array(
+				'JSON'                           => json_encode($array),
+				'JSON without a plain ampersand' => json_encode($array, JSON_HEX_AMP),
+				'var_export()'                   => var_export($array, true),
+				'serialize()'                    => serialize($array),
+			);
+
+			foreach($formats as $format => $stored)
+			{
+				self::assertSame($shown, json_decode($this->shownInPlainBox($stored, 'method', 'array'), true), $format);
+				self::assertSame($array, json_decode($this->shownInPlainBox($stored, 'hidden', 'json'), true), $format.', in a hidden box, which prints it as it is');
+			}
+
+			$stored = serialize(array('&quot;no&quot; <u>x</u>', serialize(array('Use &lt;b&gt;'))));
+
+			self::assertSame(array('"no" <u>x</u>', array('Use &lt;b>')), json_decode($this->shownInPlainBox($stored, 'method', 'array'), true), 'an array inside an array');
+			self::assertSame(array('Use &lt;b>'), json_decode($this->shownInPlainBox(serialize(array('Use &lt;b&gt;'))."\n", 'method', 'array'), true), 'a line break after the array');
+
+			$text = 'Use &lt;b&gt;';
+			$twice = array(&$text, &$text);
+
+			self::assertSame(array('Use &lt;b>', 'Use &lt;b>'), json_decode($this->shownInPlainBox(serialize($twice), 'method', 'array'), true), 'a text that refers to another');
+			$itself = 'a:1:{i:0;a:1:{i:0;R:2;}}';
+			self::assertSame(@e107::unserialize($itself), json_decode(@$this->shownInPlainBox($itself, 'method', 'array'), true), 'an array that refers to itself');
+			self::assertSame('', $this->shownInPlainBox('', 'text', 'json'), 'no array yet');
 		}
 		finally
 		{
@@ -606,6 +658,7 @@ class e_formTest extends \Test\Unit
 		{
 			self::assertSame('Use <b>', $this->shownInPlainBox('Use &lt;b&gt;', 'text'));
 			self::assertSame('Use &lt;b&gt;', $this->_frm->plainTextValue('Use &lt;b&gt;'));
+			self::assertSame(array('Use <b>', '"no"'), json_decode($this->shownInPlainBox(serialize(array('Use &lt;b&gt;', '&quot;no&quot;')), 'method', 'array'), true));
 		}
 		finally
 		{
@@ -695,7 +748,7 @@ class e_formTest extends \Test\Unit
 		$model = new e_admin_model();
 		$model->setData(array('body' => $stored));
 
-		$fields = array('body' => array('title' => 'Body', 'type' => $type, 'data' => $data));
+		$fields = array('body' => array('title' => 'Body', 'type' => $type, 'data' => $data, 'method' => 'ArrayFieldProbe::draw'));
 		$form = $this->_frm->renderCreateFieldset('plain-box', array('fields' => $fields), $model);
 
 		self::assertSame(1, preg_match("/<textarea name='body'[^>]*>([^<]*)<\/textarea>|<input type='(?:text|hidden)' name='body' value='([^']*)'/", $form, $match), "the form has no such box:\n".$form);
@@ -2059,4 +2112,20 @@ class e_formTest extends \Test\Unit
 		}
 	}
 
+}
+
+class ArrayFieldProbe
+{
+	/**
+	 * @return string a box with the array as JSON
+	 */
+	public function draw(array $array)
+	{
+		foreach($array as $key => $value)
+		{
+			$array[$key] = (is_string($value) && strpos($value, 'a:') === 0) ? e107::unserialize($value) : $value;
+		}
+
+		return e107::getForm()->textarea('body', json_encode($array));
+	}
 }
