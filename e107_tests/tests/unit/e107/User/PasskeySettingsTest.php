@@ -133,7 +133,7 @@ class PasskeySettingsTest extends \Test\Unit
 
 		self::assertSame(array(), $this->calls);
 		self::assertSame(array(), $this->passwordsTried);
-		self::assertSame(array_fill(0, 15, array('error', LAN_PASSKEY_FORM_EXPIRED)), $this->queued);
+		self::assertSame(array_fill(0, 21, array('error', LAN_PASSKEY_FORM_EXPIRED)), $this->queued);
 		self::assertSame(array('Phone'), $this->namesOf($this->member));
 	}
 
@@ -157,7 +157,7 @@ class PasskeySettingsTest extends \Test\Unit
 		}
 
 		self::assertSame($queries, \e107::getDb()->queryCount());
-		self::assertSame(array_fill(0, 8, array('isSwitchedOn')), $this->calls);
+		self::assertSame(array_fill(0, 10, array('isSwitchedOn')), $this->calls);
 		self::assertSame(array(), $this->passwordsTried);
 		self::assertSame(array(), $this->queued);
 	}
@@ -450,17 +450,160 @@ class PasskeySettingsTest extends \Test\Unit
 	{
 		$passkey = $this->enrolled('Phone');
 		$begun = $this->begin('Laptop');
-		$this->refusals = array_fill_keys(array('beginRegistration', 'finishRegistration', 'remove'), new Refusal('storage'));
+		$this->refusals = array_fill_keys(array('beginRegistration', 'finishRegistration', 'remove', 'requireFor', 'stopRequiringFor'), new Refusal('storage'));
 
 		$this->respond(array(), array('passkey_action' => 'add', 'passkey_name' => 'Laptop', 'passkey_password' => self::PASSWORD));
 		$this->finish($begun, new SoftwareAuthenticator(-7));
 		$this->respond(array(), array('passkey_action' => 'remove', 'passkey_id' => (string) $passkey->getId(), 'passkey_password' => self::PASSWORD));
 
+		$this->respond(array(), array('passkey_action' => 'always_ask', 'passkey_password' => self::PASSWORD));
+		$this->respond(array(), array('passkey_action' => 'stop_asking', 'passkey_password' => self::PASSWORD));
+
 		self::assertSame(array(
 			array('error', 'The passkey could not be added. Try again.'),
 			array('error', 'The passkey could not be added. Try again.'),
 			array('error', 'The passkey could not be removed. Try again.'),
+			array('error', 'The setting could not be changed. Try again.'),
+			array('error', 'The setting could not be changed. Try again.'),
 		), $this->queued);
+	}
+
+	public function testSwitchingAlwaysAskingOnAndOffNeedsTheCurrentPasswordEachWay()
+	{
+		$this->enrolled('Phone');
+		$html = $this->respond()->getPage()->render();
+
+		self::assertStringContainsString("<form id='passkey-always-ask'", $html);
+		self::assertStringContainsString("instead of typing your password. Your password keeps working.</p>", $html);
+		self::assertStringContainsString(LAN_PASSKEY_ALWAYS_ASK_WARNING, $html);
+		self::assertStringContainsString(LAN_PASSKEY_ALWAYS_ASK_SIGNS_OUT, $html);
+		self::assertStringNotContainsString("<form id='passkey-stop-asking'", $html);
+
+		$this->assertRedirect(self::PAGE, $this->respond(array(), array('passkey_action' => 'always_ask', 'passkey_password' => 'wrong')));
+		self::assertFalse($this->examplePasskeys(true)->isRequiredFor($this->member));
+
+		$this->assertRedirect(self::PAGE, $this->respond(array(), array('passkey_action' => 'always_ask', 'passkey_password' => self::PASSWORD)));
+		self::assertTrue($this->examplePasskeys(true)->isRequiredFor($this->member));
+
+		$html = $this->respond()->getPage()->render();
+
+		self::assertStringContainsString("<form id='passkey-stop-asking'", $html);
+		self::assertStringContainsString(LAN_PASSKEY_ALWAYS_ASKS, $html);
+		self::assertStringContainsString("instead of typing your password.</p>", $html);
+		self::assertStringNotContainsString("<form id='passkey-always-ask'", $html);
+
+		$this->assertRedirect(self::PAGE, $this->respond(array(), array('passkey_action' => 'stop_asking', 'passkey_password' => 'wrong')));
+		self::assertTrue($this->examplePasskeys(true)->isRequiredFor($this->member));
+
+		$this->assertRedirect(self::PAGE, $this->respond(array(), array('passkey_action' => 'stop_asking', 'passkey_password' => self::PASSWORD)));
+		self::assertFalse($this->examplePasskeys(true)->isRequiredFor($this->member));
+
+		self::assertSame(array(
+			array('error', LAN_PASSKEY_WRONG_PASSWORD),
+			array('success', LAN_PASSKEY_NOW_ALWAYS_ASKS),
+			array('error', LAN_PASSKEY_WRONG_PASSWORD),
+			array('success', LAN_PASSKEY_NO_LONGER_ASKS),
+		), $this->queued);
+		self::assertSame(array(array($this->member)), $this->callsTo('requireFor'));
+		self::assertSame(array(array($this->member)), $this->callsTo('stopRequiringFor'));
+	}
+
+	public function testWithoutAPasskeyForThisSiteAlwaysAskingIsNotOfferedAndIsRefused()
+	{
+		foreach(array(false, true) as $elsewhere)
+		{
+			if($elsewhere)
+			{
+				$this->plantPasskey($this->member, $this->joinOf($this->member), array('passkey_rp_id' => 'other.example'));
+			}
+
+			$html = $this->respond()->getPage()->render();
+
+			self::assertStringNotContainsString("<form id='passkey-always-ask'", $html);
+			self::assertStringNotContainsString(LAN_PASSKEY_ALWAYS_ASK_HEADING, $html);
+
+			$this->queued = array();
+			$this->assertRedirect(self::PAGE, $this->respond(array(), array('passkey_action' => 'always_ask', 'passkey_password' => self::PASSWORD)));
+
+			self::assertSame(array(array('error', LAN_PASSKEY_ADD_ONE_FIRST)), $this->queued);
+			self::assertFalse($this->examplePasskeys(true)->isRequiredFor($this->member));
+		}
+	}
+
+	public function testWhilePasskeysCannotBeUsedHereAlwaysAskingIsNotOfferedButCanBeStopped()
+	{
+		$this->enrolled('Phone');
+
+		foreach(self::unavailableAtTheSiteUrl() as $case)
+		{
+			$html = $this->respond(array('service' => $this->service($case[0], true, $case[1])))->getPage()->render();
+
+			self::assertStringContainsString('<bdi>Phone</bdi>', $html);
+			self::assertStringNotContainsString(LAN_PASSKEY_ALWAYS_ASK_HEADING, $html);
+		}
+
+		$this->examplePasskeys(true)->requireFor($this->member);
+		$html = $this->respond(array('service' => $this->service(false)))->getPage()->render();
+
+		self::assertStringContainsString("<form id='passkey-stop-asking'", $html);
+
+		$this->respond(array('service' => $this->service(false)), array('passkey_action' => 'stop_asking', 'passkey_password' => self::PASSWORD));
+
+		self::assertFalse($this->examplePasskeys(true)->isRequiredFor($this->member));
+		self::assertSame(array(array('success', LAN_PASSKEY_NO_LONGER_ASKS)), $this->queued);
+	}
+
+	public function testASwitchTheServiceRefusesSaysSoAndChangesNothing()
+	{
+		$this->enrolled('Phone');
+		$this->refusals = array('requireFor' => new Refusal('storage'), 'stopRequiringFor' => new Refusal('storage'));
+
+		$this->respond(array(), array('passkey_action' => 'always_ask', 'passkey_password' => self::PASSWORD));
+		$this->examplePasskeys(true)->requireFor($this->member);
+		$this->respond(array(), array('passkey_action' => 'stop_asking', 'passkey_password' => self::PASSWORD));
+
+		self::assertTrue($this->examplePasskeys(true)->isRequiredFor($this->member));
+		self::assertSame(array(array('error', LAN_PASSKEY_NOT_SWITCHED), array('error', LAN_PASSKEY_NOT_SWITCHED)), $this->queued);
+	}
+
+	public function testWhileTheAccountAlwaysAsksItsLastPasskeyForThisSiteSaysWhyItHasNoRemoveLink()
+	{
+		$phone = $this->enrolled('Phone');
+		$this->plantPasskey($this->member, $this->joinOf($this->member), array('passkey_rp_id' => 'other.example'));
+		$this->examplePasskeys(true)->requireFor($this->member);
+		$html = $this->respond()->getPage()->render();
+
+		self::assertSame(1, substr_count($html, LAN_PASSKEY_LAST_KEPT));
+		self::assertStringNotContainsString('&amp;remove='.$phone->getId()."'", $html);
+		self::assertSame(1, substr_count($html, '&amp;remove='));
+
+		$this->assertRedirect(self::PAGE, $this->respond(array(), array('passkey_action' => 'remove', 'passkey_id' => (string) $phone->getId(), 'passkey_password' => self::PASSWORD)));
+		self::assertSame(array(array('error', LAN_PASSKEY_LAST_KEPT)), $this->queued);
+
+		$laptop = $this->enrolled('Laptop');
+		$html = $this->respond()->getPage()->render();
+
+		self::assertStringNotContainsString(LAN_PASSKEY_LAST_KEPT, $html);
+		self::assertStringContainsString('&amp;remove='.$phone->getId()."'", $html);
+
+		$this->respond(array(), array('passkey_action' => 'remove', 'passkey_id' => (string) $phone->getId(), 'passkey_password' => self::PASSWORD));
+		$html = $this->respond()->getPage()->render();
+
+		self::assertSame(array('Planted', 'Laptop'), $this->namesOf($this->member));
+		self::assertStringNotContainsString('&amp;remove='.$laptop->getId()."'", $html);
+		self::assertSame(1, substr_count($html, LAN_PASSKEY_LAST_KEPT));
+	}
+
+	public function testWhenWhetherTheAccountAlwaysAsksCannotBeReadNeitherFormIsDrawnAndEveryRemoveLinkIs()
+	{
+		$phone = $this->enrolled('Phone');
+		$this->examplePasskeys(true)->requireFor($this->member);
+		$this->refusals = array('isRequiredFor' => new Refusal('storage'));
+		$html = $this->respond()->getPage()->render();
+
+		self::assertStringNotContainsString(LAN_PASSKEY_ALWAYS_ASK_HEADING, $html);
+		self::assertStringNotContainsString(LAN_PASSKEY_LAST_KEPT, $html);
+		self::assertStringContainsString('&amp;remove='.$phone->getId()."'", $html);
 	}
 
 	public function testTheRemovalConfirmationNamesThePasskeyAsTyped()
@@ -523,11 +666,15 @@ class PasskeySettingsTest extends \Test\Unit
 			$this->begin('Laptop'),
 		);
 
+		$this->examplePasskeys(true)->requireFor($this->member);
+		$pages[] = $this->respond();
+
 		foreach($pages as $response)
 		{
 			$html = $response->getPage()->render();
 
-			self::assertSame(1, preg_match("#<form id='passkey-[a-z]+' method='post' action='/e107/index.php\\?passkeys'[^>]*><input type='hidden' name='e-token' value='form-token-value' />#", $html), $html);
+			self::assertGreaterThan(0, substr_count($html, '<form'));
+			self::assertSame(substr_count($html, '<form'), preg_match_all("#<form id='passkey-[a-z-]+' method='post' action='/e107/index.php\\?passkeys'[^>]*><input type='hidden' name='e-token' value='form-token-value' />#", $html), $html);
 			self::assertStringNotContainsString('userlogin', $html);
 		}
 	}
@@ -745,6 +892,8 @@ class PasskeySettingsTest extends \Test\Unit
 			array(array(), array('passkey_action' => 'create', 'passkey_ticket' => 't', 'passkey_answer' => '{}')),
 			array(array(), array('passkey_action' => 'rename', 'passkey_id' => $id, 'passkey_name' => 'Renamed')),
 			array(array(), array('passkey_action' => 'remove', 'passkey_id' => $id, 'passkey_password' => self::PASSWORD)),
+			array(array(), array('passkey_action' => 'always_ask', 'passkey_password' => self::PASSWORD)),
+			array(array(), array('passkey_action' => 'stop_asking', 'passkey_password' => self::PASSWORD)),
 			array(array(), array('passkey_action' => 'unknown')),
 		);
 	}

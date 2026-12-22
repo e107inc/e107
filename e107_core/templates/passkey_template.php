@@ -30,6 +30,11 @@ $PASSKEY_TEMPLATE['texts'] = array(
 	'not_removed'    => LAN_PASSKEY_NOT_REMOVED,
 	'not_found'      => LAN_PASSKEY_NOT_FOUND,
 	'form_expired'   => LAN_PASSKEY_FORM_EXPIRED,
+	'last_kept'      => LAN_PASSKEY_LAST_KEPT,
+	'now_asks'       => LAN_PASSKEY_NOW_ALWAYS_ASKS,
+	'no_longer_asks' => LAN_PASSKEY_NO_LONGER_ASKS,
+	'add_one_first'  => LAN_PASSKEY_ADD_ONE_FIRST,
+	'not_switched'   => LAN_PASSKEY_NOT_SWITCHED,
 );
 
 
@@ -37,6 +42,10 @@ $PASSKEY_TEMPLATE['list']['caption'] = LAN_PASSKEY_CAPTION;
 
 $PASSKEY_TEMPLATE['list']['start'] = "
 	<p>{LAN=LAN_PASSKEY_INTRO}</p>
+";
+
+$PASSKEY_TEMPLATE['list']['start_always_asks'] = "
+	<p>{LAN=LAN_PASSKEY_INTRO_ALWAYS_ASKS}</p>
 ";
 
 $PASSKEY_TEMPLATE['list']['unavailable'] = "
@@ -83,6 +92,8 @@ $PASSKEY_TEMPLATE['list']['rename'] = "<a class='btn btn-default btn-secondary b
 
 $PASSKEY_TEMPLATE['list']['remove'] = "<a class='btn btn-default btn-secondary btn-sm' href='{PASSKEY_URL}'>{LAN=LAN_PASSKEY_REMOVE}</a>";
 
+$PASSKEY_TEMPLATE['list']['kept'] = "<small class='text-muted passkey-kept'>{PASSKEY_KEPT_NOTE}</small>";
+
 $PASSKEY_TEMPLATE['list']['table_end'] = "
 		</tbody>
 	</table>
@@ -108,6 +119,28 @@ $PASSKEY_TEMPLATE['list']['full'] = "
 
 $PASSKEY_TEMPLATE['list']['unsupported'] = "
 	<div class='alert alert-warning'>{LAN=LAN_PASSKEY_BROWSER_CANNOT}</div>
+";
+
+$PASSKEY_TEMPLATE['list']['always_ask'] = "
+	<h4>{LAN=LAN_PASSKEY_ALWAYS_ASK_HEADING}</h4>
+	<p>{LAN=LAN_PASSKEY_ALWAYS_ASK_INTRO}</p>
+	<div class='alert alert-warning'>{LAN=LAN_PASSKEY_ALWAYS_ASK_WARNING}</div>
+	<div class='form-group'>
+		<label for='passkey-always-ask-password'>{LAN=LAN_PASSKEY_PASSWORD_LABEL}</label>
+		<input type='password' class='form-control' id='passkey-always-ask-password' name='passkey_password' value='' autocomplete='current-password' required='required' />
+	</div>
+	<button type='submit' class='btn btn-primary button'>{LAN=LAN_PASSKEY_ALWAYS_ASK_BUTTON}</button>
+	<small class='help-block form-text text-muted'>{LAN=LAN_PASSKEY_ALWAYS_ASK_SIGNS_OUT}</small>
+";
+
+$PASSKEY_TEMPLATE['list']['stop_asking'] = "
+	<h4>{LAN=LAN_PASSKEY_ALWAYS_ASK_HEADING}</h4>
+	<p>{LAN=LAN_PASSKEY_ALWAYS_ASKS}</p>
+	<div class='form-group'>
+		<label for='passkey-stop-asking-password'>{LAN=LAN_PASSKEY_PASSWORD_LABEL}</label>
+		<input type='password' class='form-control' id='passkey-stop-asking-password' name='passkey_password' value='' autocomplete='current-password' required='required' />
+	</div>
+	<button type='submit' class='btn btn-default btn-secondary button'>{LAN=LAN_PASSKEY_STOP_ASKING_BUTTON}</button>
 ";
 
 
@@ -172,8 +205,10 @@ $PASSKEY_TEMPLATE['signin']['footer'] = "
 
 
 $PASSKEY_TEMPLATE['password_changed'] = array(
-	'one'     => LAN_PASSKEY_PASSWORD_CHANGED_ONE,
-	'many'    => LAN_PASSKEY_PASSWORD_CHANGED_MANY,
-	'link'    => LAN_PASSKEY_MANAGE,
-	'wrapper' => "<div class='passkey-password-notice'>{---}</div>",
+	'one'           => LAN_PASSKEY_PASSWORD_CHANGED_ONE,
+	'many'          => LAN_PASSKEY_PASSWORD_CHANGED_MANY,
+	'required_one'  => LAN_PASSKEY_PASSWORD_CHANGED_REQUIRED_ONE,
+	'required_many' => LAN_PASSKEY_PASSWORD_CHANGED_REQUIRED_MANY,
+	'link'          => LAN_PASSKEY_MANAGE,
+	'wrapper'       => "<div class='passkey-password-notice'>{---}</div>",
 );

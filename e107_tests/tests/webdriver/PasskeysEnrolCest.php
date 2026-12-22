@@ -271,18 +271,6 @@ class PasskeysEnrolCest
 	 * @param \WebDriverTester $I
 	 * @return void
 	 */
-	private function amOnTheSecurityPanel(\WebDriverTester $I)
-	{
-		$I->amOnPage('/e107_admin/prefs.php');
-		$I->click("a.e-nav-pane[href='#core-prefs-security']");
-		$I->waitForElementVisible('#core-prefs-security', 10);
-		$I->waitForEffectsEnded('#core-prefs-security', 10);
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @return void
-	 */
 	private function amSignedInAsAMember(\WebDriverTester $I)
 	{
 		$this->member = (int) $I->haveForumMember(self::MEMBER);

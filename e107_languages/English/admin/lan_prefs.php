@@ -317,4 +317,6 @@ return [
     'PRFLAN_PASSKEYS_NEED_OPENSSL' => "Passkeys need PHP's OpenSSL extension. On this server it is missing or cannot check a passkey's signature.",
     'PRFLAN_PASSKEYS_OFF_WHILE_ALT_AUTH' => "The Alternate Authentication plugin decides who may sign in, so passkeys stay off while it is installed.",
     'PRFLAN_PASSKEYS_ONLY_AT_THE_SITE_ADDRESS' => "Passkeys work only at the site's own address, [x]. You are at [y].",
+    'PRFLAN_PASSKEYS_REQUIRED_BY_ONE' => "1 account always asks for a passkey. Its passkeys work only at the address in Site URL (under Site Information), so moving the site to another address locks it out until an administrator removes its passkeys. If it is yours, stop always asking before you move the site.",
+    'PRFLAN_PASSKEYS_REQUIRED_BY_MANY' => "[x] accounts always ask for a passkey. Their passkeys work only at the address in Site URL (under Site Information), so moving the site to another address locks them out until an administrator removes their passkeys. If one of them is yours, stop always asking before you move the site.",
 ];

@@ -10,7 +10,7 @@
 namespace Test;
 
 /**
- * What the passkey browser Cests share: the tables and the probe the suite's site lacks, a site that can use passkeys, an account with a passkey, signing out, and the probe's counts.
+ * What the passkey browser Cests share: the tables and the probe the suite's site lacks, a site that can use passkeys, an account with a passkey, signing out, the Security panel, the Users list's Remove passkeys, and the probe's counts.
  */
 trait PasskeyBrowser
 {
@@ -137,6 +137,35 @@ trait PasskeyBrowser
 		$I->amOnPage('/index.php?logout');
 		$I->click('form button[type=submit]');
 		$I->waitForJS('return location.search.indexOf("logout") === -1;', 10);
+	}
+
+	/**
+	 * Opens Admin > Preferences on its Security panel, once the panel has finished sliding in.
+	 *
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	private function amOnTheSecurityPanel(\WebDriverTester $I)
+	{
+		$I->amOnPage('/e107_admin/prefs.php');
+		$I->click("a.e-nav-pane[href='#core-prefs-security']");
+		$I->waitForElementVisible('#core-prefs-security', 10);
+		$I->waitForEffectsEnded('#core-prefs-security', 10);
+	}
+
+	/**
+	 * Opens the member's row menu on the Users list the browser is on and chooses Remove passkeys, as an administrator would, which asks {@see RemovePasskeysText::question()}.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param int $member
+	 * @return void
+	 */
+	private function chooseRemovePasskeys(\WebDriverTester $I, $member)
+	{
+		$item = 'li.user-action-removepasskeys a[data-action-user="'.$member.'"]';
+		$I->click('#user-action-indicator-'.$member);
+		$I->waitForElementVisible($item, 10);
+		$I->click($item);
 	}
 
 	/**

@@ -1609,6 +1609,7 @@ $text .= "
  * 
 
  */
+    $passkeyService = e107::getPasskeys();
     $text .= "
 
 					<tr>
@@ -1618,7 +1619,7 @@ $text .= "
 
 					<tr>
 						<td><label for='passkeys'>".PRFLAN_PASSKEYS."</label>".$frm->help(PRFLAN_PASSKEYS_HELP)."</td>
-						".prefs_passkeys_cell($frm, $pref, e107::getPasskeys()->getObstacles(), prefs_passkeys_notes($pref, SITEURLBASE.e_HTTP))."
+						".prefs_passkeys_cell($frm, $pref, $passkeyService->getObstacles(), prefs_passkeys_notes($pref, SITEURLBASE.e_HTTP), $passkeyService->countAccountsRequiringPasskeys())."
 					</tr>
 
 					<tr>
@@ -2278,15 +2279,16 @@ function prefs_disallow_multi_login_cell($frm, $pref)
 }
 
 /**
- * The cell holding the Passkeys switch, with a note under it for each obstacle that has one, whether the switch is on or off.
+ * The cell holding the Passkeys switch, with a note under it for each obstacle that has one and one for the accounts that always ask for a passkey, whether the switch is on or off.
  *
  * @param e_form $frm
  * @param array $pref
  * @param string[] $obstacles from {@see \e107\Passkey\Passkeys::getObstacles()}
  * @param array<string, string> $notes HTML by obstacle; an obstacle without one shows nothing
+ * @param int $requiring from {@see \e107\Passkey\Passkeys::countAccountsRequiringPasskeys()}
  * @return string
  */
-function prefs_passkeys_cell($frm, $pref, array $obstacles, array $notes)
+function prefs_passkeys_cell($frm, $pref, array $obstacles, array $notes, $requiring)
 {
 	$switch = $frm->radio_switch('passkeys', varset($pref['passkeys'], 0), LAN_YES, LAN_NO);
 	$shown = '';
@@ -2297,6 +2299,11 @@ function prefs_passkeys_cell($frm, $pref, array $obstacles, array $notes)
 		{
 			$shown .= "<div class='text-warning'>".$notes[$obstacle]."</div>";
 		}
+	}
+
+	if($requiring > 0)
+	{
+		$shown .= "<div class='text-warning'>".str_replace('[x]', (string) (int) $requiring, 1 === (int) $requiring ? PRFLAN_PASSKEYS_REQUIRED_BY_ONE : PRFLAN_PASSKEYS_REQUIRED_BY_MANY)."</div>";
 	}
 
 	return '' === $shown ? "<td>".$switch."</td>" : "<td class='has-warning'>".$switch.$shown."</td>";
