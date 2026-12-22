@@ -65,6 +65,22 @@ class EmailNewsVisibilityCest
 		$I->assertStringNotContainsString($marker, $this->mailLog($I));
 	}
 
+	public function theAddressItWasSentToIsShownAsText(AcceptanceTester $I)
+	{
+		$to = '"<b/data-added=1>"@example.test';
+
+		$I->amOnPage('/email.php?referer');
+		$source = $I->grabPageSource();
+		$I->sendAjaxPostRequest('/email.php?referer', array_merge($this->formFields($I, $source), $this->captcha($I, $source), array(
+			'referer'     => 'https://example.test/',
+			'email_send'  => $to,
+			'emailsubmit' => 'Send',
+		)));
+
+		$I->seeInSource('Mail sent to '.htmlspecialchars($to, ENT_QUOTES));
+		$I->dontSeeInSource($to);
+	}
+
 	/**
 	 * Seed an item, open its form as the member, answer the CAPTCHA it was served and send it.
 	 *
