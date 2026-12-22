@@ -4,6 +4,7 @@
 	class commentTest extends \Codeception\Test\Unit
 	{
 		use \Test\HtmlAttributes;
+		use \Test\PostClasses;
 
 		/** @var comment */
 		protected $cm;
@@ -83,6 +84,19 @@
 				'a title written as HTML'            => array('[html]It&#039;s here[/html]', '[html]It&#039;s here[/html]', "[html]It's here[/html]"),
 				'a name its column cut short'        => array('[html]It&#039;s longer[/htm', '[html]It&#039;s longer[/htm', "[html]It's longer[/htm"),
 			);
+		}
+
+		public function testFormKeepsATitleThatNamesATagATextForWhoeverMayPostHtml()
+		{
+			foreach(array(e_UC_PUBLIC => 'Use &lt;b>', e_UC_NOBODY => 'Use <b>') as $class => $read)
+			{
+				$form = $this->withPostClasses($class, e_UC_NOBODY, function ()
+				{
+					return $this->cm->form_comment('comment', '_blank', 3, 'Use &lt;b&gt;', false, true);
+				});
+
+				$this->assertSame(array($read), $this->attributesOf($form, "//input[@type='hidden'][@name='subject']/@value"));
+			}
 		}
 
 		public function testAReplyFormNamesTheCommentItAnswersByItsNumber()
