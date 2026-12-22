@@ -28,7 +28,7 @@ if (!e_QUERY || isset($_POST['userlogin']))
 
 // Media-Manager direct file download. 
 
-if(!empty($_GET['file'])) // eg. request.php?file=1
+if(!empty(\e107\Http\Request::getStringParam($_GET, 'file'))) // eg. request.php?file=1
 {
 	$sql = e107::getDb();
 	$qb = $sql->createQueryBuilder();

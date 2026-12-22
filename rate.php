@@ -49,7 +49,7 @@ else // Ajax Used.
 			exit;	
 		}
 
-		$table 		= $tp->toDB($_GET['table']);
+		$table 		= $tp->toDB(\e107\Http\Request::getStringParam($_GET, 'table'));
 		$itemid		= intval($_GET['id']);
 		$type		= $_GET['type'];
 		
@@ -63,7 +63,7 @@ else // Ajax Used.
 		}	
 	
 	}
-	elseif($_POST['table'])
+	elseif(\e107\Http\Request::getStringParam($_POST, 'table'))
 	{
 		$table 		= $tp->toDB($_POST['table']);
 		$itemid		= intval($_POST['id']);

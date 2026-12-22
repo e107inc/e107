@@ -150,6 +150,33 @@ class FpwRequestCest
 	}
 
 	/**
+	 * Each request gives the other field as the member would, so only the list keeps it from matching the account.
+	 */
+	public function aNameOrAddressSentAsAListIsAnsweredAsAMiss(AcceptanceTester $I)
+	{
+		$I->wantTo('be answered as usual when a field of the form arrives as a list');
+
+		$I->probe('act=clearmaillog');
+		$I->probe('act=clearpending');
+
+		foreach(array(
+			'a name'     => array('email' => self::MEMBER_EMAIL, 'username' => array(self::MEMBER)),
+			'an address' => array('email' => array(self::MEMBER_EMAIL), 'username' => self::MEMBER),
+		) as $what => $fields)
+		{
+			$I->probe('act=cleargate');
+			$I->resetAllCookies();
+			$I->sendPostRequest('/fpw.php', array('pwsubmit' => 1) + $fields);
+
+			$I->assertSame(200, $I->grabResponseCode(), $what.' sent as a list must be answered');
+			$I->assertStringContainsString(self::ANSWER, $I->grabResponseBody(), $what.' sent as a list must get the one answer');
+		}
+
+		$I->assertSame(0, substr_count($I->grabProbe('act=maillog'), 'Mail-ID='),
+			'a list matches no account, so nobody is sent a link');
+	}
+
+	/**
 	 * The source gate is cleared between the two, as a member who waits out the flood timeout finds it.
 	 */
 	public function aRequestRightAfterAFailedSendSendsTheLink(AcceptanceTester $I)

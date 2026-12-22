@@ -11,6 +11,7 @@
 */
 
 use e107\Database\SqlFragment;
+use e107\Http\Request;
 use e107\System\ExecutionLimit;
 
 // TODO LAN
@@ -439,7 +440,7 @@ class e107forum
 		// duplicate properly since forever.
 		$ret = array('status' => 'error', 'msg' => LAN_FORUM_8027, 'html' => false);
 
-		if(varset($_POST['action']) == 'quickreply' && !vartrue($_POST['text']))
+		if(varset($_POST['action']) == 'quickreply' && !vartrue(Request::getStringParam($_POST, 'text')))
 		{
 			$ret['msg'] = LAN_FORUM_3007; // left required field(s) blank
 		}
@@ -455,7 +456,7 @@ class e107forum
 			}
 			else
 			{
-				$postInfo['post_user_anon'] = $tp->toDB(varset($_POST['anonname'], ''));
+				$postInfo['post_user_anon'] = $tp->toDB(Request::getStringParam($_POST, 'anonname'));
 			}
 
 			$postInfo['post_entry'] = $_POST['text'];
