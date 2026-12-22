@@ -9,13 +9,7 @@
         {
             "file": "e107_admin/db.php",
             "method": "db_Query",
-            "sql_excerpt": "{$q}",
-            "count": 2
-        },
-        {
-            "file": "e107_admin/db.php",
-            "method": "db_Query",
-            "sql_excerpt": "{$tab_query}",
+            "sql_excerpt": "{$query}",
             "count": 1
         },
         {

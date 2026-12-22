@@ -1336,6 +1336,112 @@ class system_tools
 
 	}
 
+	/**
+	 * Converts the text columns of the site's tables to utf8mb4, and the default of the tables that have none to convert. Run it in strict mode: every statement can rebuild a table, and otherwise the server cuts text it no longer accepts.
+	 *
+	 * @param e_db $sql
+	 * @param array[] $columns the columns to convert, by table name
+	 * @return bool whether every table was converted
+	 */
+	private function convertTables($sql, array $columns)
+	{
+		$mes = e107::getMessage();
+		$platform = $sql->getPlatform();
+		$converted = true;
+
+		foreach($columns as $table => $names)
+		{
+			try
+			{
+				$statements = $this->dbVerify()->utf8ConversionStatements($table, $names);
+			}
+			catch(InvalidArgumentException $e)
+			{
+				$mes->addError($e->getMessage());
+				$converted = false;
+				continue;
+			}
+
+			if(!$statements)
+			{
+				$mes->addError($table.' was not converted: the server does not state its definition.');
+				$converted = false;
+				continue;
+			}
+
+			$converted = $this->convertTable($sql, $statements) && $converted;
+		}
+
+		foreach($this->ownTableStatus($sql) as $row)
+		{
+			$table = $row['Name'];
+
+			if($row['Collation'] === null || $row['Collation'] === $platform->getDefaultCollation('utf8mb4') || isset($columns[$table]) || in_array($table, $this->_utf8_exclude))
+			{
+				continue;
+			}
+
+			$query = "ALTER TABLE `".str_replace('`', '``', $table)."` DEFAULT CHARACTER SET ".$platform->compileCharsetAndCollation('utf8mb4');
+			$converted = $this->runConversion($sql, $query) && $converted;
+		}
+
+		return $converted;
+	}
+
+	/**
+	 * Converts one table's text columns. When the server refuses, the columns that went through binary get their definitions back; should it refuse that as well, they stay binary with every byte in place, and the page shows both errors.
+	 *
+	 * @param e_db $sql
+	 * @param string[] $statements as {@see db_verify::utf8ConversionStatements()} returns them
+	 * @return bool
+	 */
+	private function convertTable($sql, array $statements)
+	{
+		if($statements['binary'] !== '' && !$this->runConversion($sql, $statements['binary']))
+		{
+			return false;
+		}
+
+		$converted = $this->runConversion($sql, $statements['restore']);
+
+		if(!$converted && $statements['undo'] !== '')
+		{
+			$this->runConversion($sql, $statements['undo']);
+		}
+
+		return $converted;
+	}
+
+	/**
+	 * Runs one ALTER TABLE that changes columns or a default, and nothing else; a refusal is shown with the server's reason.
+	 *
+	 * @param e_db $sql
+	 * @param string $query
+	 * @return bool
+	 */
+	private function runConversion($sql, $query)
+	{
+		$mes = e107::getMessage();
+
+		if(!preg_match('/^ALTER TABLE (?:`[A-Za-z0-9_]+` MODIFY|`[^`]+` DEFAULT CHARACTER SET) /', $query))
+		{
+			$mes->addError($query);
+
+			return false;
+		}
+
+		if(!$sql->db_Query($query))
+		{
+			$mes->addError($query.'<br />'.htmlspecialchars($sql->getLastErrorText(), ENT_QUOTES, 'UTF-8'));
+
+			return false;
+		}
+
+		$mes->addDebug($query);
+
+		return true;
+	}
+
 	private function perform_utf8_convert()
 	{
 		$config = e107::getMySQLConfig();
@@ -1377,7 +1483,7 @@ class system_tools
 
 		$columns = array();
 
-		if($sql->execute("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = :schema AND COLLATION_NAME != :collation AND (data_type LIKE '%char%' OR data_type LIKE '%text%') ORDER BY TABLE_NAME, ORDINAL_POSITION", array('schema' => $dbtable, 'collation' => $collation)))
+		if($sql->execute("SELECT c.TABLE_NAME, c.COLUMN_NAME FROM information_schema.COLUMNS c JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE != 'VIEW' WHERE c.TABLE_SCHEMA = :schema AND c.COLLATION_NAME != :collation AND (c.DATA_TYPE LIKE '%char%' OR c.DATA_TYPE LIKE '%text%') ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION", array('schema' => $dbtable, 'collation' => $collation)))
 		{
 			while($row = $sql->fetch())
 			{
@@ -1393,105 +1499,14 @@ class system_tools
 			$ERROR = TRUE;
 		}
 
-		$queries = array();
-		$queries2 = array();
-
-		foreach($columns as $table => $names)
+		$converted = $this->dbVerify()->inStrictMode($sql, function() use ($sql, $columns)
 		{
-			try
-			{
-				$statements = $this->dbVerify()->utf8ConversionStatements($table, $names);
-			}
-			catch(InvalidArgumentException $e)
-			{
-				$mes->addError($e->getMessage());
-				$ERROR = TRUE;
-				continue;
-			}
+			return $this->convertTables($sql, $columns);
+		});
 
-			$queries = array_merge($queries, $statements['binary']);
-			$queries2 = array_merge($queries2, $statements['restore']);
-		}
-
-
-	//	$sql->gen("USE ".$dbtable);
-		
-		
-	//	print_a($queries2);
-	//	echo $mes->render();
-	//	return;
-
-	
-		// Convert Text tables to Binary.
-		foreach($queries as $q)
+		if(!$converted)
 		{
-			// Only a plain ALTER TABLE ... MODIFY built from the server's own definitions may run.
-			if(!preg_match('/^ALTER TABLE `[A-Za-z0-9_]+` MODIFY /', $q))
-			{
-				$mes->addError($q);
-				$ERROR = TRUE;
-				continue;
-			}
-			if(!$sql->db_Query($q))
-			{
-				$mes->addError($q);
-				$ERROR = TRUE;
-			}
-			else
-			{
-				$mes->addDebug($q);
-			}
-		}
-
-		//------------
-
-		// Convert Table Fields to utf8
-		$sql2 = e107::getDb('sql2');
-		
-		foreach($this->ownTableStatus($sql) as $row)
-		{
-   			$table = $row['Name'];
-   			
-			if($row['Collation'] === null || $row['Collation'] === $collation || in_array($row['Name'], $this->_utf8_exclude))
-			{
-				continue;
-			}
-			
-			
-			$tab_query = "ALTER TABLE `".str_replace('`', '``', $table)."`  DEFAULT CHARACTER SET ".$utf8mb4."; ";
-
-			//echo "TABQRT= ".$tab_query;
-
-			if(!$sql2->db_Query($tab_query))
-			{
-				$mes->addError($tab_query);
-				$ERROR = TRUE;
-			}
-			else
-			{
-				$mes->addDebug($tab_query);	
-			}
-		}
-
-		// ---------------
-		// Convert Table Fields back to Text/varchar etc. 
-		foreach($queries2 as $q)
-		{
-			if(!preg_match('/^ALTER TABLE `[A-Za-z0-9_]+` MODIFY /', $q))
-			{
-				$mes->addError($q);
-				$ERROR = TRUE;
-				continue;
-			}
-			if(!$sql->db_Query($q))
-			{
-				$mes->addError($q);
-				$ERROR = TRUE;
-			}
-			else
-			{
-				$mes->addDebug($q);
-			}
+			$ERROR = TRUE;
 		}
 
 		//------------
