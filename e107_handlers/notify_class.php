@@ -41,7 +41,7 @@ class notify
 
 
 	/**
-	 * Register core and plugin notification events; a plugin entry is skipped unless its event id is a plain word and {@see notify::providesNotifications()} accepts its folder.
+	 * Register core and plugin notification events; a core entry is skipped unless {@see e107_event::isCoreEvent()} knows it, a plugin entry unless its event id is a plain word and {@see notify::providesNotifications()} accepts its folder.
 	 */
 	public function registerEvents()
 	{
@@ -90,7 +90,7 @@ class notify
 						{
 							$e_event->register($id, array('notify', 'notify_'.$id));
 						}
-						else
+						elseif($e_event->isCoreEvent($id))
 						{
 							$e_event->register($id, array('notify', 'generic')); // use generic notification.
 						}
@@ -134,14 +134,23 @@ class notify
 	 */
 	function generic($data,$id)
 	{
-	    if(isset($data['user_password']))
-        {
-            unset($data['user_password']);
-        }
-
-		$message = print_a($data,true); 
+		$message = print_a($this->withoutCredentials($data),true); 
 		$this->newsVersions = $this->newsVersionsIn($data);
 		$this->sendForAuthor(0, $id, 'Event Triggered: '.$id, $message);	
+	}
+
+	/**
+	 * @param mixed $data what an event was triggered with
+	 * @return mixed the same, less the password, key and settings an account record holds
+	 */
+	private function withoutCredentials($data)
+	{
+		if(is_array($data))
+		{
+			unset($data['user_password'], $data['user_sess'], $data['user_prefs']);
+		}
+
+		return $data;
 	}
 
 
@@ -459,7 +468,7 @@ class notify
 	public function notify_usersup($data)
 	{
 		$message = "";
-		foreach ($data as $key => $value)
+		foreach ($this->withoutCredentials($data) as $key => $value)
 		{
 			if($key != "password1" && $key != "password2" && $key != "email_confirm" && $key != "register")
 			{
