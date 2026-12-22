@@ -118,7 +118,7 @@ class alt_auth_ldap extends alt_auth_admin
 		$text .= $frm -> form_close();
 
 		e107::getRender()->tablerender(LDAPLAN_6, $mes->render(). $text);
-		e107::getRender()->tablerender(LAN_ALT_40.LAN_ALT_41, $this->alt_auth_test_form('ldap',$frm));
+		e107::getRender()->tablerender(LAN_ALT_40.' '.LAN_ALT_41, $this->alt_auth_test_form('ldap',$frm));
 	}
 }
 

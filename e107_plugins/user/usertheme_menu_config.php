@@ -61,7 +61,7 @@ if (isset($_POST['update_theme']))
 		$cfg->set('allow_theme_select', $themeeditclass);
 		$cfg->save(true,true,true);
 
-		$woffle = defset('LAN_UMENU_THEME_8').$pref['allowed_themes'].'[!br!]'.defset('LAN_UMENU_THEME_9').$pref['allow_theme_select'];
+		$woffle = defset('LAN_UMENU_THEME_8').' '.$pref['allowed_themes'].'[!br!]'.defset('LAN_UMENU_THEME_9').' '.$pref['allow_theme_select'];
 		e107::getLog()->add('UTHEME_01',$woffle,E_LOG_INFORMATIVE,'');
 	}
 }

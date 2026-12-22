@@ -442,19 +442,19 @@ class alt_auth_admin extends alt_auth_base
 					$text .= "</div>";
 					break;
 				case AUTH_NOUSER :
-					$err = LAN_ALT_52.LAN_ALT_55;
+					$err = LAN_ALT_52.' '.LAN_ALT_55;
 					break;
 				case AUTH_BADPASSWORD :
-					$err = LAN_ALT_52.LAN_ALT_56;
+					$err = LAN_ALT_52.' '.LAN_ALT_56;
 					break;
 				case AUTH_NOCONNECT :
-					$err = LAN_ALT_52.LAN_ALT_54;
+					$err = LAN_ALT_52.' '.LAN_ALT_54;
 					break;
 				case AUTH_UNKNOWN :
-					$err = LAN_ALT_52.LAN_ALT_53;
+					$err = LAN_ALT_52.' '.LAN_ALT_53;
 					break;
 				case AUTH_NOT_AVAILABLE :
-					$err = LAN_ALT_52.LAN_ALT_57;
+					$err = LAN_ALT_52.' '.LAN_ALT_57;
 					break;
 				case LOGIN_CONTINUE:
 					$err = "wrong encoding?";
@@ -590,7 +590,7 @@ function alt_auth_adminmenu()
 	{
 		if ($a != 'e107')
 		{
-			$var[$a]['text'] = LAN_ALT_30 . $a;
+			$var[$a]['text'] = LAN_ALT_30 . ' ' . $a;
 			$var[$a]['link'] = e_PLUGIN . "alt_auth/{$a}_conf.php";
 		}
 	}
