@@ -75,6 +75,11 @@ class AdminUiPrefsSaveConfigRecorder
 		return null;
 	}
 
+	public function setParam($key, $value)
+	{
+		return $this;
+	}
+
 	public function setPostedData($key, $value)
 	{
 		$this->written[$key] = $value;

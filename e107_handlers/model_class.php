@@ -2177,13 +2177,18 @@ class e_front_model extends e_model
 	}
 
 	/**
+	 * False for a preference whose last save did not go through, until one does.
+	 *
 	 * @internal
 	 * @param string $path a field's key, or key/Language for a field that holds one text per language
 	 * @return bool whether the form shows the stored value there in an editor area and its save keeps it when the area is posted back untouched, where {@see e_form::untouchedEditorAreas()} takes it for a text to keep: {@see e_front_model::mergePostedData()} where it stores the field, the save of whoever named it where it does not
 	 */
 	public function keepsUntouched($path)
 	{
-		return $this->getPostedData(strstr($path.'/', '/', true)) === null && $this->isEditorArea($path);
+		$key = strstr($path.'/', '/', true);
+		$unsaved = $this->getParam('unsaved', array());
+
+		return !isset($unsaved[$key]) && $this->getPostedData($key) === null && $this->isEditorArea($path);
 	}
 
 	/**

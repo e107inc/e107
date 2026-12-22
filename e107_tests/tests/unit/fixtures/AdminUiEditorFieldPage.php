@@ -8,7 +8,7 @@
  */
 
 /**
- * An admin page over adminUiEditorFieldTest's table and preferences: two editor fields declared in the opposite order of the tabs that draw them, a field whose own method draws an editor area, an editor preference, one that holds a text per language, and one whose languages are stored as one JSON string; the mode defaulted gives the intro a default, the modes unset and false declare no array of preferences, the mode unstored adds an editor field declared 'data' => false, whose text the page loads and saves itself; the test loads it in a booted child, which has already loaded class2.php
+ * An admin page over adminUiEditorFieldTest's table and preferences: two editor fields declared in the opposite order of the tabs that draw them, a field whose own method draws an editor area, an editor preference, one that holds a text per language, and one whose languages are stored as one JSON string; the mode defaulted gives the intro a default, the modes unset and false declare no array of preferences, the mode languages adds a text field that holds a text per language, stored as one JSON string, the mode ruled adds a preference that may not be empty, the mode drawn draws the preference form in the page's own form class, with that preference too, the mode later stores a preference of the page's own once the save is over, the mode unstored adds an editor field declared 'data' => false, whose text the page loads and saves itself; the test loads it in a booted child, which has already loaded class2.php
  */
 class AdminUiEditorFieldFixtureDispatcher extends e_admin_dispatcher
 {
@@ -33,6 +33,30 @@ class AdminUiEditorFieldFixtureDispatcher extends e_admin_dispatcher
 		),
 		'false' => array(
 			'controller' => 'AdminUiEditorFieldFixtureFalsePrefsUi',
+			'path'       => null,
+			'ui'         => 'AdminUiEditorFieldFixtureFormUi',
+			'uipath'     => null,
+		),
+		'languages' => array(
+			'controller' => 'AdminUiEditorFieldFixtureLanguagesUi',
+			'path'       => null,
+			'ui'         => 'AdminUiEditorFieldFixtureFormUi',
+			'uipath'     => null,
+		),
+		'ruled' => array(
+			'controller' => 'AdminUiEditorFieldFixtureRuledPrefsUi',
+			'path'       => null,
+			'ui'         => 'AdminUiEditorFieldFixtureFormUi',
+			'uipath'     => null,
+		),
+		'drawn' => array(
+			'controller' => 'AdminUiEditorFieldFixtureRuledPrefsUi',
+			'path'       => null,
+			'ui'         => 'AdminUiEditorFieldFixtureDrawnFormUi',
+			'uipath'     => null,
+		),
+		'later' => array(
+			'controller' => 'AdminUiEditorFieldFixtureLaterSaveUi',
 			'path'       => null,
 			'ui'         => 'AdminUiEditorFieldFixtureFormUi',
 			'uipath'     => null,
@@ -160,6 +184,67 @@ class AdminUiEditorFieldFixtureFalsePrefsUi extends AdminUiEditorFieldFixtureUi
 	protected $prefs = false;
 }
 
+class AdminUiEditorFieldFixtureLanguagesUi extends AdminUiEditorFieldFixtureUi
+{
+	/**
+	 * @return void
+	 */
+	public function init()
+	{
+		$this->fields['ef_extra'] = array('title' => 'Extra', 'type' => 'text', 'data' => 'json', 'multilan' => true, 'tab' => 0);
+	}
+}
+
+class AdminUiEditorFieldFixtureRuledPrefsUi extends AdminUiEditorFieldFixtureUi
+{
+	/**
+	 * @return void
+	 */
+	public function init()
+	{
+		$this->prefs['k4w2_ruled'] = array('title' => 'Ruled', 'type' => 'text', 'data' => 'str', 'validate' => true);
+	}
+}
+
+class AdminUiEditorFieldFixtureLaterSaveUi extends AdminUiEditorFieldFixtureUi
+{
+	/** What the page stores itself, once the core table is unlocked. */
+	const OWN = 'the page\'s own';
+
+	/**
+	 * @return void
+	 */
+	public function afterPrefsSave()
+	{
+		parent::afterPrefsSave();
+
+		$this->storeOwn('hook');
+	}
+
+	/**
+	 * @return string
+	 */
+	public function PrefsPage()
+	{
+		$this->storeOwn('page');
+
+		return parent::PrefsPage();
+	}
+
+	/**
+	 * @param string $when stores the page's own preference where this is posted as k4w2_later
+	 * @return void
+	 */
+	private function storeOwn($when)
+	{
+		if($this->getPosted('k4w2_later') === $when)
+		{
+			\Test\CoreTableLock::release();
+			$this->getConfig()->set('k4w2_own', self::OWN)->save();
+		}
+	}
+}
+
 class AdminUiEditorFieldFixtureUnstoredUi extends AdminUiEditorFieldFixtureUi
 {
 	/** What the page keeps for the aside itself, outside the table. */
@@ -220,6 +305,24 @@ class AdminUiEditorFieldFixtureFormUi extends e_admin_form_ui
 		$row = parent::renderCreateFieldRow($label, $control, $att);
 
 		return ($att['type'] === 'bbarea' || !array_key_exists('keepsUntouched', $att)) ? $row : $row.'<!-- '.$att['type'].' carries '.var_export($att['keepsUntouched'], true).' -->';
+	}
+}
+
+class AdminUiEditorFieldFixtureDrawnFormUi extends AdminUiEditorFieldFixtureFormUi
+{
+	/**
+	 * @return string the preference form, drawn from the preference object itself
+	 */
+	public function getSettings()
+	{
+		$controller = $this->getController();
+		$settings = array(
+			'legend'   => 'Settings',
+			'fields'   => $controller->getPrefs(),
+			'triggers' => array('save' => array('Save', 'update')),
+		);
+
+		return $this->renderCreateForm(array(array('id' => $this->getElementId(), 'tabs' => false, 'fieldsets' => array('settings' => $settings))), array($controller->getConfig()));
 	}
 }
 

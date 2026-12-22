@@ -8884,7 +8884,7 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
 	 * @param array         $att  the field's declaration, whose 'data' says how $model gives an array, and how the save reads the field only where $model holds no data type for it; a true 'savedAsPosted' says that the save stores what is posted, whatever $model holds, as it does without a rule for the data type json, and for code where the current user may post HTML; 'savedWhole' as {@see e_form::plainTextValue()} takes it
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice, or one that $model saves as safestr without a rule, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, a multi-language field whose text for the current language was posted as that text alone, by language, an editor box as {@see e_form::bbareaValue()} does, a choice, or one that $model saves as safestr without a rule, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
 	 */
 	protected function createFieldValue($model, $path, $att)
 	{
@@ -8935,6 +8935,12 @@ var_dump($select_options);*/
 		}
 
 		$type = varset($att['type']);
+		$language = $path.'/'.e_LANGUAGE;
+
+		if (!empty($att['multilan']) && is_string($model->getPostedData($language)))
+		{
+			return array(e_LANGUAGE => ($type === 'bbarea') ? $this->bbareaValue($model, $language) : $model->getIfPosted($language));
+		}
 
 		$isChoice = in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true);
 		$stored = $model->getData($path);
