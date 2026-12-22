@@ -64,13 +64,13 @@ final class ConvertTable extends AbstractChange
 	}
 
 	/**
-	 * A character set conversion rewrites every value the target cannot hold; an engine change moves rows unaltered.
+	 * Both halves copy every row: a conversion rewrites what the target cannot hold, and a change of engine cuts text the server no longer accepts.
 	 *
 	 * @return bool
 	 */
 	public function mayLoseData()
 	{
-		return $this->charset !== null;
+		return true;
 	}
 
 	/**
