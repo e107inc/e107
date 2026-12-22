@@ -1689,7 +1689,7 @@ class forumUpgrade
 	}
 
 	/**
-	 * Where a file named in a 1.0 post is, when it sits where the old forum kept attachments and is named as one: the time, the poster's id, then FT and the topic's number.
+	 * Where a file named in a 1.0 post is, when it sits where the old forum kept attachments and is named as one: the time, the poster's id (the word USERID for a guest before 0.7.12), then FT and the topic's number.
 	 *
 	 * @param string $name as the post spells it
 	 * @return string|false false for a file that is anywhere else or missing
@@ -1699,7 +1699,7 @@ class forumUpgrade
 		$folder = e_FILE . 'public/';
 		$path = e107::getFile()->resolveSendPath(str_replace('{e_FILE}', e_FILE, $name), array($folder));
 
-		return ($path !== false && is_file($path) && dirname($path) === realpath($folder) && preg_match('/^\d+_\d+_FT\d+_/', basename($path))) ? $path : false;
+		return ($path !== false && is_file($path) && dirname($path) === realpath($folder) && preg_match('/^\d+_(?:\d+|USERID)_FT\d+_/', basename($path))) ? $path : false;
 	}
 
 	function moveAttachment($attachment, $post, &$error)
