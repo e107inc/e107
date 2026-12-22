@@ -447,6 +447,27 @@ class redirectionTest extends \Codeception\Test\Unit
 		};
 	}
 
+	public function testStripSecretsKeepsNoQueryOfAPageThatMailedLinksOpen()
+	{
+		$stripped = array(
+			'/fpw.php?Ab12'                               => '/fpw.php',
+			'fpw.php?Ab12'                                => 'fpw.php',
+			'/sub/signup.php?activate.5.Ab12'             => '/sub/signup.php',
+			'/unsubscribe.php?id=Ab12&x=1'                => '/unsubscribe.php',
+			'https://example.org/usersettings.php?del=Ab' => 'https://example.org/usersettings.php',
+			'/fpw.php/x?Ab12'                             => '/fpw.php/x',
+			'/fpw.php&Ab12'                               => '/fpw.php',
+			'/pm?show.5&e-token=abc'                      => '/pm?show.5',
+			'/news.php?from=/fpw.php'                     => '/news.php?from=/fpw.php',
+			'/myfpw.php?item.5'                           => '/myfpw.php?item.5',
+		);
+
+		foreach($stripped as $url => $expected)
+		{
+			self::assertSame($expected, $this->rd->stripSecrets($url));
+		}
+	}
+
 	public function testStripTokenKeepsTheRestOfTheAddress()
 	{
 		$stripped = array(
@@ -464,7 +485,7 @@ class redirectionTest extends \Codeception\Test\Unit
 
 		foreach($stripped as $url => $expected)
 		{
-			self::assertSame($expected, $this->rd->stripToken($url));
+			self::assertSame($expected, $this->rd->stripSecrets($url));
 		}
 	}
 
@@ -477,7 +498,7 @@ class redirectionTest extends \Codeception\Test\Unit
 
 		foreach($fields as $field)
 		{
-			self::assertSame('/a.php?x=1', $this->rd->stripToken('/a.php?x=1&'.$field), $field);
+			self::assertSame('/a.php?x=1', $this->rd->stripSecrets('/a.php?x=1&'.$field), $field);
 		}
 	}
 
@@ -485,7 +506,7 @@ class redirectionTest extends \Codeception\Test\Unit
 	{
 		foreach(array('/news.php', '/news.php?', '/news.php?item.5', '/a.php?amp;b=2', '/search.php?q=e-token&t=0', '/a.php?x=%26amp%3By', '/a.php?page-token=5&x=1', '/a&b') as $url)
 		{
-			self::assertSame($url, $this->rd->stripToken($url));
+			self::assertSame($url, $this->rd->stripSecrets($url));
 		}
 	}
 }

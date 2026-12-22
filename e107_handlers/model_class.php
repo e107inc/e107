@@ -2634,7 +2634,7 @@ class e_front_model extends e_model
 			'error_no'  => $errno,
 			'error_msg' => $errmsg,
 		) + $detail + array(
-			'url'       => e107::getRedirect()->stripToken(e_REQUEST_URI),
+			'url'       => e107::getRedirect()->stripSecrets(e_REQUEST_URI),
 		);
 	}
 

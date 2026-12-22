@@ -23,6 +23,9 @@
  */
 class redirection
 {
+	/** Pages that mailed links open: their query is a code that acts for somebody, or a member's details. */
+	const MAILED_LINK_PAGES = '#(^|/)(fpw|signup|unsubscribe|usersettings)\.php(/|$)#i';
+
 	/**
 	 * List of pages to not check against e_SELF
 	 *
@@ -177,12 +180,25 @@ class redirection
 	}
 
 	/**
-	 * Take the security token out of an address: call it before the address is stored or shown where somebody else can read it.
+	 * Take what is private out of an address: call it before the address is stored or shown where somebody else can read it.
+	 *
+	 * @param string $url a path or URL, such as e_REQUEST_URI
+	 * @return string $url without its security token, or without its whole query when it is a page that mailed links open
+	 */
+	public function stripSecrets($url)
+	{
+		$path = (string) substr($url, 0, strcspn($url, '?&'));
+
+		return preg_match(self::MAILED_LINK_PAGES, $path) ? $path : $this->stripToken($url);
+	}
+
+	/**
+	 * Take the security token out of an address.
 	 *
 	 * @param string $url a path or URL, such as e_REQUEST_URI
 	 * @return string $url without the query fields that carry an e-token, however they are encoded, or $url itself when none does
 	 */
-	public function stripToken($url)
+	private function stripToken($url)
 	{
 		$path = (string) substr($url, 0, strcspn($url, '?&'));
 		$mark = (string) substr($url, strlen($path), 1);
