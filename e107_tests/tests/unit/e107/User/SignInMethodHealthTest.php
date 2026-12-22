@@ -19,6 +19,7 @@ class SignInMethodHealthTest extends \Codeception\Test\Unit
 	protected function _before()
 	{
 		$this->installPluginFor('alt_auth', 'alt_auth');
+		\e107::getDb()->delete('alt_auth');
 		$this->health = new SignInMethodHealth(\e107::getDb('sign_in_method_health'));
 	}
 
