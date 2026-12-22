@@ -72,6 +72,22 @@ interface PlatformInterface
 	public function getDefaultCharset();
 
 	/**
+	 * The collation e107 compares text of a character set by.
+	 *
+	 * @param string $charset
+	 * @return string|null null where the server's own default is as good.
+	 */
+	public function getDefaultCollation($charset);
+
+	/**
+	 * A character set and its {@see PlatformInterface::getDefaultCollation()} as a table or database option names them.
+	 *
+	 * @param string $charset Character set name, already validated.
+	 * @return string SQL fragment such as 'utf8mb4 COLLATE utf8mb4_general_ci'.
+	 */
+	public function compileCharsetAndCollation($charset);
+
+	/**
 	 * Build an "insert this row, replacing any existing row that has the same
 	 * primary or unique key" statement for this dialect. The table and column
 	 * identifiers arrive already quoted and the values as bound placeholders,

@@ -167,7 +167,7 @@ class PlanBuilderTest extends \Test\Unit
 		$this->assertSame(
 			array(
 				'ALTER TABLE `e107_news` ENGINE = InnoDB',
-				'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4',
+				'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
 			),
 			$change->toSql($this->schema())
 		);
@@ -183,7 +183,7 @@ class PlanBuilderTest extends \Test\Unit
 		);
 
 		$this->assertSame(
-			array('ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4'),
+			array('ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci'),
 			(new ConvertTable('core', 'news', null, 'utf8mb4'))->toSql($this->schema())
 		);
 	}

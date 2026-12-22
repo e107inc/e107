@@ -1499,11 +1499,12 @@ class db_verify implements EngineCharsetResolverInterface
 		$binary = array();
 		$restore = array();
 		$prefix = 'ALTER TABLE `' . str_replace('`', '``', $physical) . '` MODIFY ';
+		$utf8mb4 = $sql->getPlatform()->compileCharsetAndCollation('utf8mb4');
 
 		foreach($columns as $column)
 		{
 			if(!isset($definitions['columns'][$column], $bytesPerChar[$column])
-				|| !preg_match('/^(`[^`]+`\s+)((?:var)?char\((\d+)\)|(?:tiny|medium|long)?text)((?:\s+CHARACTER SET \w+)?(?:\s+COLLATE \w+)?)(.*)$/is', $definitions['columns'][$column], $m))
+				|| !preg_match('/^(`[^`]+`\s+)((?:var)?char\((\d+)\)|(?:tiny|medium|long)?text)(.*)$/is', Materialiser::withoutCharset($definitions['columns'][$column]), $m))
 			{
 				continue;
 			}
@@ -1514,10 +1515,10 @@ class db_verify implements EngineCharsetResolverInterface
 					? 'varbinary(' . ((int) $m[3] * $bytesPerChar[$column]) . ')'
 					: preg_replace('/text$/i', 'blob', $m[2]);
 
-				$binary[] = $prefix . $m[1] . $binaryType . $m[5] . ';';
+				$binary[] = $prefix . $m[1] . $binaryType . $m[4] . ';';
 			}
 
-			$restore[] = $prefix . $m[1] . $m[2] . ' CHARACTER SET utf8mb4' . $m[5] . ';';
+			$restore[] = $prefix . $m[1] . $m[2] . ' CHARACTER SET ' . $utf8mb4 . $m[4] . ';';
 		}
 
 		return array('binary' => $binary, 'restore' => $restore);
@@ -2319,7 +2320,7 @@ class db_verify implements EngineCharsetResolverInterface
 				$query = $schema->buildCreateTablePhysicalRaw(
 					$table,
 					SqlFragment::raw($sqlFileData),
-					SqlFragment::raw(" ENGINE=" . $engine . " DEFAULT CHARACTER SET=" . $charset . ";")
+					SqlFragment::raw(" ENGINE=" . $engine . " DEFAULT CHARACTER SET=" . e107::getDb()->getPlatform()->compileCharsetAndCollation($charset) . ";")
 				);
 				break;
 
@@ -2335,7 +2336,7 @@ class db_verify implements EngineCharsetResolverInterface
 				if($charset != $currentSchema['charset'][0])
 				{
 					$query .= $schema->tablePhysical($table)
-						->addRaw(SqlFragment::raw("CONVERT TO CHARACTER SET " . $charset . ";"))
+						->addRaw(SqlFragment::raw("CONVERT TO CHARACTER SET " . e107::getDb()->getPlatform()->compileCharsetAndCollation($charset) . ";"))
 						->getSQL();
 				}
 				break;

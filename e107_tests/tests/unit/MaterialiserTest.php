@@ -453,6 +453,31 @@ class MaterialiserTest extends \Test\Unit
 		);
 	}
 
+	/**
+	 * @dataProvider columnDefinitions
+	 */
+	public function testAColumnsCharacterSetAndCollationAreTakenOutOfItsDefinition($definition, $expected)
+	{
+		$this->assertSame($expected, \e107\Database\Schema\Declared\Materialiser::withoutCharset($definition));
+	}
+
+	/**
+	 * @return array[] [definition, expected]
+	 */
+	public function columnDefinitions()
+	{
+		return array(
+			'both, and a comment that names them' => array("`a` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT 'CHARACTER SET latin1'", "`a` varchar(255) NOT NULL DEFAULT '' COMMENT 'CHARACTER SET latin1'"),
+			'collation alone'                     => array('`a` text COLLATE utf8mb4_general_ci DEFAULT NULL', '`a` text DEFAULT NULL'),
+			'neither'                             => array("`CHARACTER SET x` tinytext NOT NULL", "`CHARACTER SET x` tinytext NOT NULL"),
+			'a backtick in the name'              => array('`a``b` text CHARACTER SET latin1', '`a``b` text'),
+			'a compressed column on MariaDB'      => array('`a` text /*M!100301 COMPRESSED*/ CHARACTER SET latin1 COLLATE latin1_bin', '`a` text /*M!100301 COMPRESSED*/'),
+			'an enum with a quote in it'          => array("`a` enum('it''s','COLLATE x') COLLATE utf8mb4_general_ci NOT NULL", "`a` enum('it''s','COLLATE x') NOT NULL"),
+			'a set'                               => array("`a` set('a','b') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL", "`a` set('a','b') DEFAULT NULL"),
+			'not text'                            => array("`a` int(10) unsigned NOT NULL DEFAULT 0", "`a` int(10) unsigned NOT NULL DEFAULT 0"),
+		);
+	}
+
 	public function testApplyingEveryCapturedColumnDefinitionToAMatchingTableIsANoOp()
 	{
 		$schema = $this->materialiseAsIntended($this->richDeclaration());

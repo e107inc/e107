@@ -264,6 +264,57 @@ class DbVerifyRoundTripTest extends \Test\Unit
 		$this->assertFalse($this->driftOf('rate')->hasDrift(), 'The recreated rate table must verify clean.');
 	}
 
+	/**
+	 * MySQL 8's own collation for utf8mb4 has Weiss equal to Weiß and はは to パパ, so a unique key over names it told apart before refuses the conversion.
+	 */
+	public function testNamesTheServersOwnCollationCallsEqualSurviveAConversion()
+	{
+
+		$this->snapshot('user');
+
+		$physical = '`' . MPREFIX . 'user`';
+		$names = array('Weiss', 'Weiß', 'はは', 'パパ');
+
+		$this->runStatement('ALTER TABLE ' . $physical . ' CONVERT TO CHARACTER SET utf8 COLLATE utf8_general_ci');
+
+		foreach($names as $i => $name)
+		{
+			$this->runStatement('INSERT INTO ' . $physical . ' SET `user_id` = ' . (4000000 + $i) . ", `user_name` = '" . $name . "', `user_loginname` = '" . $name . "', `user_signature` = '', `user_prefs` = '', `user_class` = '', `user_perms` = '', `user_realm` = ''");
+		}
+
+		$this->assertNotNull($this->driftOf('user')->getCharsetChange(), 'precondition: the table is due a conversion.');
+
+		$legacy = $this->verifierFor('user')->getFixQuery('convert', 'user', 'all', '');
+		$this->assertStringContainsString('CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;', $legacy);
+
+		$this->repair('user');
+
+		$collation = $this->rows('SELECT TABLE_COLLATION AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table', array('table' => MPREFIX . 'user'));
+		$this->assertSame(array(array('name' => 'utf8mb4_general_ci')), $collation);
+
+		$kept = $this->rows('SELECT `user_name` FROM ' . $physical . ' WHERE `user_id` >= 4000000 ORDER BY `user_id`');
+		$this->assertSame($names, array_column($kept, 'user_name'));
+	}
+
+	/**
+	 * MySQL 8 prints the collation of every column in a table whose collation is not the character set's own default.
+	 */
+	public function testAColumnAddedToATableOnAnotherCollationTakesThatCollation()
+	{
+
+		$this->snapshot('submitnews');
+		$this->repair('submitnews');
+		$this->runStatement('ALTER TABLE `' . MPREFIX . 'submitnews` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+		$this->repair('submitnews');
+		$this->runStatement('ALTER TABLE `' . MPREFIX . 'submitnews` DROP COLUMN `submitnews_keywords`');
+
+		$this->repair('submitnews');
+
+		$added = $this->rows('SELECT COLLATION_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME = \'submitnews_keywords\'', array('table' => MPREFIX . 'submitnews'));
+		$this->assertSame(array(array('name' => 'utf8mb4_unicode_ci')), $added);
+		$this->assertFalse($this->driftOf('submitnews')->hasDrift(), 'The repaired table must verify clean.');
+	}
+
 	// --- applying the same plan twice -------------------------------------
 
 	public function testApplyingTheSamePlanTwiceChangesNothingTheSecondTime()

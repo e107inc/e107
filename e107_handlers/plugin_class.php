@@ -3605,7 +3605,7 @@ class e107plugin
 					case "install":
 						$query = "CREATE TABLE  `".MPREFIX.$v."` (\n";
 						$query .= $tableData['data'][$k];
-						$query .= "\n) ENGINE=$engine DEFAULT CHARSET=$charset ";
+						$query .= "\n) ENGINE=$engine DEFAULT CHARSET=".$sql->getPlatform()->compileCharsetAndCollation($charset)." ";
 
 						$txt = EPL_ADLAN_239." <b>{$v}</b> ";
 
