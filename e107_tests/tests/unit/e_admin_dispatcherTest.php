@@ -86,6 +86,37 @@ class e_admin_dispatcherTest extends \Test\Unit
 		}
 	}
 
+	public function testAnItemsOwnSubArrayIsShownBesideItsLinkWithTheEntriesTheAdministratorHolds()
+	{
+		$this->req->setMode('main');
+		$this->req->setAction('tools');
+
+		$this->dp->method('hasRouteAccess')->willReturn(true);
+		$this->dp->setMenuData(array(
+			'main/list'  => array('caption' => 'Manage', 'perm' => 'P'),
+			'main/tools' => array('caption' => 'Tools', 'perm' => 'P', 'sub' => array(
+				'open'   => array('text' => 'Open to all', 'link' => 'tools.php?open'),
+				'held'   => array('text' => 'Held', 'link' => 'tools.php?held', 'perm' => 'P'),
+				'denied' => array('text' => 'Denied', 'link' => 'tools.php?denied', 'perm' => '0'),
+				'nobody' => array('text' => 'For nobody', 'link' => 'tools.php?nobody', 'userclass' => e_UC_NOBODY),
+			)),
+			'main/none'  => array('caption' => 'None', 'perm' => 'P', 'sub' => array(
+				'nobody' => array('text' => 'For nobody', 'link' => 'none.php', 'userclass' => e_UC_NOBODY),
+			)),
+		));
+
+		$menu = self::pageXPath($this->dp->renderMenu());
+		$links = array();
+
+		foreach($menu->query('//a[starts-with(@href, "tools.php?") or @href = "none.php"]/@href') as $href)
+		{
+			$links[] = $href->nodeValue;
+		}
+
+		$this::assertSame(array('tools.php?open', 'tools.php?held'), $links);
+		$this::assertSame(1, $menu->query('//a[contains(@href, "?mode=main&action=tools")]')->length, 'the item keeps its own link');
+	}
+
 	public function testRenderMenuGroupPerms()
 	{
 

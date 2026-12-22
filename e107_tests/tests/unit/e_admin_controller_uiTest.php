@@ -134,7 +134,7 @@
 
 			// Test multiple word search term.
 			$result = $this->ui->_modifyListQrySearch($listQry, 'firstname lastname', $filterOptions, $tablePath,  $tableFrom, $primaryName, $raw, $orderField, $qryAsc, $forceFrom, $qryFrom, $forceTo, $perPage, $qryField,  $isfilter, $handleAction);
-			$expected = "SELECT u.* FROM `#user`  WHERE 1  AND (u.user_name LIKE '%firstname%' OR u.user_login LIKE '%firstname%' OR u.user_phone LIKE '%firstname%') AND (u.user_name LIKE '%lastname%' OR u.user_login LIKE '%lastname%' OR u.user_phone LIKE '%lastname%') LIMIT 0, 10";
+			$expected = "SELECT u.* FROM `#user`  WHERE 1  AND  ( ((u.user_name LIKE '%firstname%' OR u.user_login LIKE '%firstname%' OR u.user_phone LIKE '%firstname%') AND (u.user_name LIKE '%lastname%' OR u.user_login LIKE '%lastname%' OR u.user_phone LIKE '%lastname%')) )  LIMIT 0, 10";
 			$this::assertSame($expected, $result);
 
 			// Search term in quotes.
@@ -194,6 +194,83 @@
 			$this::assertSame($expected, $result);
 
 
+		}
+
+		public function testAMultiWordSearchLeavesOutAFieldThatDeclaresNoData()
+		{
+			$this->ui->setFields(array(
+				'plugin_name'    => array('__tableField' => 'p.plugin_name', 'type' => 'text', 'data' => 'str'),
+				'plugin_author'  => array('__tableField' => 'p.plugin_author', 'type' => 'text', 'data' => false),
+				'plugin_notes'   => array('__tableField' => 'p.plugin_notes', 'type' => 'text', 'data' => 'str', 'nolist' => true),
+				'plugin_untyped' => array('__tableField' => 'p.plugin_untyped', 'type' => 'text'),
+			));
+
+			$sql = $this->searchPlugins('alpha beta');
+
+			$this::assertStringContainsString("(p.plugin_name LIKE '%alpha%' OR p.plugin_notes LIKE '%alpha%')", $sql);
+			$this::assertStringNotContainsString('plugin_author', $sql);
+			$this::assertStringNotContainsString('plugin_untyped', $sql);
+		}
+
+		/**
+		 * @dataProvider searchesOfMoreThanThreeWords
+		 */
+		public function testASearchOfMoreThanThreeWordsMatchesThePhrase($term, $phrase)
+		{
+			$this->ui->setFields(array(
+				'plugin_name'  => array('__tableField' => 'p.plugin_name', 'type' => 'text', 'data' => 'str'),
+				'plugin_notes' => array('__tableField' => 'p.plugin_notes', 'type' => 'text', 'data' => 'str', 'nolist' => true),
+			));
+
+			$this::assertStringContainsString(
+				"WHERE  ( ((p.plugin_name LIKE '%".$phrase."%' OR p.plugin_notes LIKE '%".$phrase."%')) ) ",
+				$this->searchPlugins($term)
+			);
+		}
+
+		public function searchesOfMoreThanThreeWords()
+		{
+			return array(
+				'four words'            => array('one two three four', 'one two three four'),
+				'five words and a star' => array('one tw* three four five', 'one tw% three four five'),
+			);
+		}
+
+		public function testThreeWordsWithExtraSpacesAreStillSearchedOneByOne()
+		{
+			$this->ui->setFields(array(
+				'plugin_name' => array('__tableField' => 'p.plugin_name', 'type' => 'text', 'data' => 'str'),
+			));
+
+			$this::assertStringContainsString(
+				"((p.plugin_name LIKE '%one%') AND (p.plugin_name LIKE '%0%') AND (p.plugin_name LIKE '%three%'))",
+				$this->searchPlugins('one  0 three')
+			);
+		}
+
+		public function testAMultiWordSearchKeepsWhatACustomSearchHandlerMatches()
+		{
+			require_once(__DIR__ . '/fixtures/AdminUiBanlistSearchFixture.php');
+			$this->ui = $this->make(AdminUiBanlistSearchFixture::class);
+			$this->ui->setRequest($this->req);
+			$this->ui->setFields(array(
+				'banlist_ip'     => array('__tableField' => 'p.banlist_ip', 'type' => 'text', 'data' => 'str'),
+				'banlist_reason' => array('__tableField' => 'p.banlist_reason', 'type' => 'text', 'data' => 'str'),
+			));
+
+			$this::assertStringContainsString(
+				"( banlist_ip = 'failed login' OR ((p.banlist_ip LIKE '%failed%' OR p.banlist_reason LIKE '%failed%') AND (p.banlist_ip LIKE '%login%' OR p.banlist_reason LIKE '%login%')) )",
+				$this->searchPlugins('failed login')
+			);
+		}
+
+		/**
+		 * @param string $term
+		 * @return string the list query for a search with no filter chosen
+		 */
+		private function searchPlugins($term)
+		{
+			return $this->ui->_modifyListQrySearch('SELECT p.* FROM `#plugin` AS p', $term, '', 'p.', '`#plugin` AS p', 'plugin_id', false, null, null, false, 0, false, 10, null, false, 'List');
 		}
 
 		public function test_ModifyListQrySearchField()
