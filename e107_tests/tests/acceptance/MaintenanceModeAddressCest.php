@@ -1,7 +1,7 @@
 <?php
 
 /**
- * While the site is in maintenance mode, the admin sign-in and the maintenance page stay reachable because of the script that runs, never because of the address a visitor asks for.
+ * While the site is in maintenance mode, the admin sign-in and the maintenance page stay reachable because of the script that runs, never because of the address a visitor asks for; on a site that is members-only as well, a script that opts out of one mode still meets the other.
  */
 class MaintenanceModeAddressCest
 {
@@ -50,6 +50,43 @@ class MaintenanceModeAddressCest
 		$I->amOnPage('/sitedown.php');
 
 		$I->seeResponseCodeIs(503);
+	}
+
+	public function onAMembersOnlySiteTheSignInFormsCodeImageIsDrawn(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
+		$I->haveSitePrefUntilAfter('logcode', 1);
+		$I->amOnPage('/login.php');
+		$I->seeResponseCodeIs(200);
+
+		$I->amOnPage($I->grabAttributeFrom('img.secure-image', 'src'));
+
+		$I->seeResponseCodeIs(200);
+		$I->assertStringStartsWith('image/', $I->grabHttpHeader('Content-Type'));
+	}
+
+	public function onAMembersOnlySiteAScriptThatOptsOutOfMaintenanceStillSendsAGuestToSignIn(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
+
+		$I->amOnPage('/e107_plugins/tinymce4/wysiwyg.php');
+
+		$I->seeResponseCodeIs(302);
+		$I->seeRedirectTo('login.php');
+	}
+
+	public function onAMembersOnlySiteAPageThatOptsOutOfMembersOnlyModeIsStillSentToTheMaintenancePage(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
+
+		$this->seeSentToTheMaintenancePage($I, '/fpw.php');
+	}
+
+	public function onAMembersOnlySiteAnOrdinaryPageIsSentToTheMaintenancePageFirst(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('membersonly_enabled', 1);
+
+		$this->seeSentToTheMaintenancePage($I, '/news.php');
 	}
 
 	/**
