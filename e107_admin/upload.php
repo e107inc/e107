@@ -227,7 +227,7 @@ class upload_ui extends e_admin_ui
             if(!$sql->update('upload', 'upload_active = 1 WHERE upload_id='.$id))
             {
                 e107::getMessage()
-                    ->addError(UPLLAN_68.' #'.$sql->getLastErrorNumber().' '.$sql->getLastErrorText(), 'default', $isSession)
+                    ->addError(UPLLAN_68.' #'.$sql->getLastErrorNumber().' '.e107::getParser()->attributeValue($sql->getLastErrorText()), 'default', $isSession)
                     ->addDebug($sql->getLastQuery(), 'default', $isSession);
             }
             else
@@ -334,7 +334,7 @@ class upload_ui extends e_admin_ui
 
 	        if(!$id)
 	        {
-	            $this->getModel()->addValidationError(UPLLAN_68.' #'.$sql->getLastErrorNumber().' '.$sql->getLastErrorText());
+	            $this->getModel()->addValidationError(UPLLAN_68.' #'.$sql->getLastErrorNumber().' '.e107::getParser()->attributeValue($sql->getLastErrorText()));
 	            e107::getMessage()->addDebug($sql->getLastQuery());
 	            return null;
 	        }

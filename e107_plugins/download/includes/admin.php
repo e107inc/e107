@@ -1945,7 +1945,7 @@ $columnInfo = array(
 				}
 				$updateArray['WHERE'] = 'download_id='.intval($id);
 				
-				$mes->addAuto($sql->update('download',$updateArray), 'update', DOWLAN_2." (<a href='".e_PLUGIN."download/download.php?view.".$id."'>".$_POST['download_name']."</a>)");
+				$mes->addAuto($sql->update('download',$updateArray), 'update', DOWLAN_2." (<a href='".e_PLUGIN."download/download.php?view.".$id."'>".$tp->attributeValue($_POST['download_name'])."</a>)");
 	                
 				$dlInfo['download_id'] = $id;
 				$this->downloadLog('DOWNL_06',$dlInfo,$dlMirrors);
@@ -1965,7 +1965,7 @@ $columnInfo = array(
 		       
 		            $mes->add($hooks, E_MESSAGE_SUCCESS);
 		
-		            $mes->addAuto($download_id, 'insert', DOWLAN_1." (<a href='".e_PLUGIN."download/download.php?view.".$download_id."'>".$_POST['download_name']."</a>)");
+		            $mes->addAuto($download_id, 'insert', DOWLAN_1." (<a href='".e_PLUGIN."download/download.php?view.".$download_id."'>".$tp->attributeValue($_POST['download_name'])."</a>)");
 		
 		            $dlInfo['download_id'] = $download_id;
 		            $this->downloadLog('DOWNL_05',$dlInfo,$dlMirrors);
@@ -1978,7 +1978,7 @@ $columnInfo = array(
 		            if ($_POST['remove_upload'])
 		            {
 		               $sql->update("upload", "upload_active='1' WHERE upload_id='".intval($_POST['remove_id'])."'");
-		               $mess = "<br/>".$_POST['download_name']." ".DOWLAN_104;
+		               $mess = "<br/>".$tp->attributeValue($_POST['download_name'])." ".DOWLAN_104;
 		               $mess .= "<br/><br/><a href='".e_ADMIN."upload.php'>".DOWLAN_105."</a>";
 		               $this->show_message($mess);
 		            }
