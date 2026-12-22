@@ -46,7 +46,7 @@ $SIGNIN_TEMPLATE['signout'] = '
 
 		<ul class="navbar-nav navbar-right">
 			{SIGNIN_PM_NAV}
-			<li class="dropdown dropdown-avatar"><a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" data-toggle="dropdown" role="button" aria-expanded="false">{USER_AVATAR: w=30&h=30&crop=1&shape=circle} {SIGNIN_USERNAME} <b class="caret" aria-hidden="true"></b></a>
+			<li class="dropdown dropdown-avatar"><a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" data-toggle="dropdown" role="button" aria-expanded="false" aria-label="{LAN=LAN_SIGNIN_PROFILE}">{USER_AVATAR: w=30&h=30&crop=1&shape=circle} {SIGNIN_USERNAME} <b class="caret" aria-hidden="true"></b></a>
 				<ul class="dropdown-menu dropdown-menu-right dropdown-menu-end">
 				<li>
 					<a class="dropdown-item" href="{SIGNIN_USERSETTINGS_HREF}"><span class="fa fa-cog" aria-hidden="true"></span> {LAN=LAN_SETTINGS}</a>
