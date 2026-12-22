@@ -380,6 +380,8 @@ class e_parse
 	/** @var string[] the tags {@see e_parse::init()} allows only an author with script access, and which {@see e_parse::cleanHtml()} removes from anyone else's */
 	private static $postScriptTags = array('script', 'applet', 'form', 'input', 'button', 'embed', 'object', 'ins', 'select', 'textarea');
 
+	private static $tagNameEnds = " \t\n\f\r/>";
+
 	/** @var string[] what {@see e_parse::cleanHtml()} writes for each ampersand and angle bracket in an attribute value it keeps, and turns into an entity once the document is serialised, whatever libxml2 does with the character */
 	private static $keptAttributeMarkers = array('&' => '__E_PARSER_CLEAN_HTML_AMPERSAND__', '<' => '__E_PARSER_CLEAN_HTML_LESS_THAN__', '>' => '__E_PARSER_CLEAN_HTML_GREATER_THAN__');
 
@@ -3448,7 +3450,7 @@ class e_parse
 	{
 		$read = $this->readAt($html, $offset, $restored);
 
-		return $read[0] !== '' && strpos(" \t\n\f\r/>", $read[0][0]) !== false;
+		return $read[0] !== '' && strpos(self::$tagNameEnds, $read[0][0]) !== false;
 	}
 
 	/**
@@ -8228,7 +8230,7 @@ class e_parse
 	}
 
 	/**
-	 * Remove each comment, and each text a browser reads as raw text, that would end before its own end once {@see e_parse::finishCleanHtml()} has run, or would end an element around it: nothing in it was checked as markup.
+	 * Remove each comment, and each text a browser reads as raw text, that would end before its own end once {@see e_parse::finishCleanHtml()} has run, or would end an element around it, and each processing instruction: nothing in any of them was checked as markup.
 	 *
 	 * @param DOMDocument $doc
 	 * @param DOMNode     $parent
@@ -8271,7 +8273,7 @@ class e_parse
 			$written = $this->finishCleanHtml($doc->saveHTML($node));
 			$endsEarly = $isComment && ($this->commentEnd($written, strlen('<!--'), false) !== strlen($written));
 
-			if ($endsEarly || ($rawText && preg_match('#</(?:' . implode('|', $rawText) . ')[ \t\n\f\r/>]#', eShims::strtolower($written)) !== 0))
+			if ($endsEarly || ($rawText && preg_match('#</(?:' . implode('|', $rawText) . ')[' . self::$tagNameEnds . ']#', eShims::strtolower($written)) !== 0))
 			{
 				$parent->removeChild($node);
 			}
