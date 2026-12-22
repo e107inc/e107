@@ -11,10 +11,14 @@ class AdminUsersExtendedFieldScriptCest
 
 	const MEMBER = 'r7xrawmember';
 
+	/** e_UC_MAINADMIN, a class the delegated administrator here is not in */
+	const MAIN_ADMINS = '250';
+
 	const ROUTE_EDIT = '/e107_admin/users.php?mode=main&action=edit&id=';
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->restoreSitePrefs();
 		$dbh = $I->getDbModule()->_getDbh();
 
 		if($dbh->query("SHOW COLUMNS FROM e107_user_extended LIKE '".self::COLUMN."'")->fetch())
@@ -53,13 +57,19 @@ class AdminUsersExtendedFieldScriptCest
 	 * @example { "type": 12, "choices": "array ('type' => 'text', 'readonly' => true)" }
 	 * @example { "type": 12, "choices": "array ('type' => 'hidden', 'data' => 'json')", "stored": "a:1:{s:1:\"t\";s:35:\"Use &lt;b&gt;, &quot;5&quot; &lt; 6\";}", "saved": "{\n    \"t\": \"Use &lt;b&gt;, &quot;5&quot; &lt; 6\"\n}" }
 	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'array', 'multilan' => true)", "stored": "{\"English\": \"Use &lt;b&gt;, &quot;5&quot; &lt; 6\"}", "saved": "array (\n  'English' => 'Use &lt;b>, \"5\" < 6',\n)" }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "stored": "[code]&lt;b&gt;, 5 &lt; 6[/code]", "saved": "[code]&lt;b>, 5 < 6[/code]" }
+	 * @example { "type": 12, "choices": "array ('type' => 'text', 'readonly' => 1)", "stored": "[code]&lt;b&gt;, 5 &lt; 6[/code]" }
+	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'safestr')", "saved": "Use &lt;b>bold&lt;/b>, 5 < 6", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea', 'readonly' => 2)", "perms": "4." }
 	 */
 	public function aTextStaysATextWhenTheUserEditorSavesItAsItStands(AcceptanceTester $I, \Codeception\Example $example)
 	{
 		$text = isset($example['stored']) ? $example['stored'] : 'Use &lt;b&gt;bold&lt;/b&gt;, 5 &lt; 6';
 		$member = $this->haveMemberWithField($I, $example['type'], isset($example['choices']) ? $example['choices'] : '', $text);
 
-		$I->loginAsAdmin();
+		$I->haveSitePrefUntilAfter('post_html', self::MAIN_ADMINS);
+		isset($example['perms']) ? $I->loginAsDelegatedAdmin(self::HOLDER, $example['perms']) : $I->loginAsAdmin();
 		$I->amOnPage(self::ROUTE_EDIT.$member);
 		$I->submitForm(array('xpath' => "//form[.//input[@name='user_loginname']]"), array('user_signature' => 'saved'), 'etrigger_submit');
 

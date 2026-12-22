@@ -153,6 +153,10 @@ class e_form
 	protected   $_field_warnings = array();
 	private     $_inline_token;
 	private static $_copyable_assets = false;
+
+	/** @var bool whether {@see e_form::createFieldValue()} is reading a field whose save stores what is posted */
+	private $savedAsPosted = false;
+
 	public      $_snippets = false; // use snippets or not. - experimental, and may be removed -  use at own risk.
 	private     $_fontawesome = false;
 	private     $_bootstrap;
@@ -8413,10 +8417,32 @@ var_dump($select_options);*/
 	/**
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
-	 * @param array         $att  the field's declaration
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice or a safestr one through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
+	 * @param array         $att  the field's declaration; a true 'savedAsPosted' says that the save stores what is posted, as it does without a 'validate' rule for the data type json, and for code where the current user may post HTML
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice, or a safestr one that isn't saved as posted, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
 	 */
 	protected function createFieldValue($model, $path, $att)
+	{
+		$outer = $this->savedAsPosted;
+		$data = empty($att['validate']) ? varset($att['data']) : null;
+		$this->savedAsPosted = !empty($att['savedAsPosted']) || $data === 'json' || ($data === 'code' && check_class(e107::getPref('post_html')));
+
+		try
+		{
+			return $this->fieldValue($model, $path, $att);
+		}
+		finally
+		{
+			$this->savedAsPosted = $outer;
+		}
+	}
+
+	/**
+	 * @param e_front_model $model
+	 * @param string        $path
+	 * @param array         $att
+	 * @return mixed as {@see e_form::createFieldValue()}
+	 */
+	private function fieldValue($model, $path, $att)
 	{
 		if (!empty($att['linkAddress']))
 		{
@@ -8430,7 +8456,7 @@ var_dump($select_options);*/
 
 		$type = varset($att['type']);
 
-		if (varset($att['data']) === 'safestr' || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
+		if ((varset($att['data']) === 'safestr' && !$this->savedAsPosted) || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
 		{
 			return $model->getIfPosted($path);
 		}
@@ -8460,13 +8486,13 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the data path of a field shown without an input
 	 * @param array         $att  the field's declaration
-	 * @return mixed the value its hidden box posts, ready for {@see e_form::renderElement()}: as posted, or, until then, each stored text through {@see e_form::keptText()} where renderElement() decodes it, and as stored in any other array; a safestr one through {@see e_front_model::getIfPosted()}
+	 * @return mixed the value its hidden box posts, ready for {@see e_form::renderElement()}: as posted, or, until then, each stored text through {@see e_form::keptText()} where renderElement() decodes it, and as stored in any other array; a safestr one, or a code one without a rule, that isn't saved as posted through {@see e_front_model::getIfPosted()}
 	 */
 	private function keptValue($model, $path, $att)
 	{
 		$stored = $model->getData($path);
 
-		if ($model->getPostedData($path) !== null || $stored === null || varset($att['data']) === 'safestr')
+		if ($model->getPostedData($path) !== null || $stored === null || (!$this->savedAsPosted && (varset($att['data']) === 'safestr' || (varset($att['data']) === 'code' && empty($att['validate'])))))
 		{
 			return $model->getIfPosted($path);
 		}
@@ -8485,7 +8511,7 @@ var_dump($select_options);*/
 
 	/**
 	 * @param mixed $stored
-	 * @return mixed a text encoded once more, so that a box nobody sees posts it as it is stored; one with a [code] block, which {@see e_parse::toDB()} encodes again, as {@see e_form::plainTextValue()} gives it; any other value unchanged
+	 * @return mixed a text encoded once more, so that a box nobody sees posts it as it is stored; one with a [code] block, where the save goes through {@see e_parse::toDB()}, which encodes the block again, as {@see e_form::plainTextValue()} gives it; any other value unchanged
 	 */
 	private function keptText($stored)
 	{
@@ -8494,7 +8520,7 @@ var_dump($select_options);*/
 			return $stored;
 		}
 
-		return (stripos($stored, '[code') === false) ? str_replace('&', '&amp;', $stored) : $this->plainTextValue($stored, true);
+		return ($this->savedAsPosted || stripos($stored, '[code') === false) ? str_replace('&', '&amp;', $stored) : $this->plainTextValue($stored, true);
 	}
 
 	/**
@@ -8694,11 +8720,13 @@ var_dump($select_options);*/
 	 * @param bool     $toForm
 	 * @param int|null $author
 	 * @param bool     $inParts whether the texts in it are saved one by one, so that a code block may begin in one and end in another
-	 * @return mixed as {@see e_form::plainTextValue()}
+	 * @return mixed as {@see e_form::plainTextValue()}; for a field saved as posted, whoever saves it, a code block included
 	 */
 	private function textValue($stored, $toForm, $author, $inParts)
 	{
-		if (!is_string($stored) || !(check_class(e107::getPref('post_html')) || ($author !== null && e107::getSystemUser((int) $author, false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false))))
+		$inParts = $inParts || $this->savedAsPosted;
+
+		if (!is_string($stored) || !($this->savedAsPosted || check_class(e107::getPref('post_html')) || ($author !== null && e107::getSystemUser((int) $author, false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false))))
 		{
 			return $toForm ? $this->tp->toForm($stored) : $stored;
 		}
