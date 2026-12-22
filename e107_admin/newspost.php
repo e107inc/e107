@@ -175,7 +175,7 @@ class news_cat_ui extends e_admin_ui
 	
 		function init()
 		{
-			$this->fields['category_template']['writeParms'] = array('plugin' => 'news', 'id' => 'news', 'merge' => false, 'default' => '('.LAN_OPTIONAL.')');
+			$this->fields['category_template']['writeParms'] = array('plugin' => 'news', 'id' => 'news', 'merge' => false, 'default' => '('.LAN_OPTIONAL.')', 'filter' => '/^(?!related$)/');
 			// $this->newspost = new admin_newspost;
 		}
 
@@ -1452,7 +1452,7 @@ class news_form_ui extends e_admin_form_ui
 				return LAN_DEFAULT;
 			}
 
-			if($tmp = e107::getLayouts('news', 'news_view', 'front', null, false, false))
+			if($tmp = e107::getLayouts('news', 'news_view', 'front', '/^(?!nav$)/', false, false))
 			{
 				return $this->select('news_template', $tmp, $curVal, array('size'=>'xlarge'));
 			}
