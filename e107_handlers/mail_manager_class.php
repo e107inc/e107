@@ -759,7 +759,7 @@ class e107MailManager
 				$this->currentMailBody = $email['mail_body'];
 			}
 
-			$this->currentTextBody = $email['mail_body_alt'];        // May be null
+			$this->currentTextBody = varset($email['mail_body_alt'], null);
 		}
 
 
@@ -805,7 +805,7 @@ class e107MailManager
 
 //		return;			// ************************************************** Temporarily stop DB being updated when line active *****************************
 
-		$addons = array_keys($email['mail_selectors']); // trigger e_mailout.php addons. 'sent' method. 
+		$addons = $this->selectorAddons($email); // trigger e_mailout.php addons. 'sent' method.
 
 		foreach ($addons as $plug)
 		{
@@ -1075,6 +1075,18 @@ class e107MailManager
 		}
 
 		return $result;
+	}
+
+
+	/**
+	 * The mail addons that were on when an email was written on the Mail page: none for any other email.
+	 *
+	 * @param array $email as {@see e107MailManager::dbToBoth()} returns it
+	 * @return array plugin folders, and 'core'
+	 */
+	private function selectorAddons($email)
+	{
+		return isset($email['mail_selectors']) && is_array($email['mail_selectors']) ? array_keys($email['mail_selectors']) : array();
 	}
 
 
@@ -1605,7 +1617,7 @@ class e107MailManager
 						e107::getLog()->add('Unable to update recipient mail_status to bounce on mail_target_id = ' . $vals[2], $bounceInfo, E_LOG_FATAL, 'BOUNCE', LOG_TO_ROLLING);
 					}
 
-					$addons = array_keys($row['mail_selectors']); // trigger e_mailout.php addons. 'bounce' method. 
+					$addons = $this->selectorAddons($row); // trigger e_mailout.php addons. 'bounce' method.
 					foreach ($addons as $plug)
 					{
 						if ($plug == 'core')
