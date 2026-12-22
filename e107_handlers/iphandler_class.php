@@ -1541,8 +1541,6 @@ class banlistManager
 		$defaultHours = is_array($durations) && isset($durations[eIPHandler::BAN_TYPE_IMPORTED]) ? (int) $durations[eIPHandler::BAN_TYPE_IMPORTED] : 0;
 		$defaultExpiry = ($defaultHours > 0) ? time() + ($defaultHours * 3600) : 0;
 
-		$replacedIds = array();
-
 		$lock = $this->takeImportLock();
 
 		if($lock !== true)
@@ -1555,41 +1553,19 @@ class banlistManager
 
 		try
 		{
-			if($replaceImported)
+			$snapshot = $this->readImportSnapshot($replaceImported);
+
+			if($snapshot === false)
 			{
-				if($sql->select('banlist', 'banlist_id', '`banlist_bantype` = '.eIPHandler::BAN_TYPE_IMPORTED))
-				{
-					while($row = $sql->fetch())
-					{
-						$replacedIds[(int) $row['banlist_id']] = true;
-					}
-				}
+				fclose($fh);
+				$result['fatal'] = BANLAN_IMPORT_READ_FAILED;
+
+				return $result;
 			}
 
-			$known = array();
-			$lapsedIds = array();
-			$now = time();
-			if($sql->select('banlist', 'banlist_id, banlist_ip, banlist_banexpires', '`banlist_bantype` != '.eIPHandler::BAN_TYPE_TEMPORARY.' AND `banlist_bantype` < '.eIPHandler::BAN_TYPE_WHITELIST))
-			{
-				while($row = $sql->fetch())
-				{
-					if(isset($replacedIds[(int) $row['banlist_id']]))
-					{
-						continue;
-					}
-
-					$stored = $this->storedBanEntry($row['banlist_ip']);
-					$stored = ($stored === false) ? $row['banlist_ip'] : $stored;
-					if(!self::hasLapsed((int) $row['banlist_banexpires'], $now))
-					{
-						$known[$stored] = true;
-						continue;
-					}
-
-					$lapsedIds[$stored][] = (int) $row['banlist_id'];
-				}
-			}
-
+			$replacedIds = $snapshot['replaced'];
+			$known = $snapshot['known'];
+			$lapsedIds = $snapshot['lapsed'];
 			$supersededIds = array();
 			$insertedIds = array();
 			$overwritten = array();
@@ -1736,6 +1712,47 @@ class banlistManager
 		{
 			$this->releaseImportLock();
 		}
+	}
+
+	/**
+	 *	Read what the ban list holds before an import writes to it.
+	 *
+	 *	@param bool $replaceImported whether the run swaps out the imported rows, which then count as replaced rather than known or lapsed.
+	 *	@return array|false replaced (banlist_id => true), known (stored entry => true), lapsed (stored entry => banlist_id list); false where the read failed.
+	 */
+	private function readImportSnapshot($replaceImported)
+	{
+		$sql = e107::getDb();
+		$snapshot = array('replaced' => array(), 'known' => array(), 'lapsed' => array());
+
+		if($sql->select('banlist', 'banlist_id, banlist_ip, banlist_banexpires, banlist_bantype', '`banlist_bantype` != '.eIPHandler::BAN_TYPE_TEMPORARY.' AND `banlist_bantype` < '.eIPHandler::BAN_TYPE_WHITELIST) === false)
+		{
+			return false;
+		}
+
+		$now = time();
+
+		while($row = $sql->fetch())
+		{
+			if($replaceImported && (int) $row['banlist_bantype'] === eIPHandler::BAN_TYPE_IMPORTED)
+			{
+				$snapshot['replaced'][(int) $row['banlist_id']] = true;
+				continue;
+			}
+
+			$stored = $this->storedBanEntry($row['banlist_ip']);
+			$stored = ($stored === false) ? $row['banlist_ip'] : $stored;
+
+			if(!self::hasLapsed((int) $row['banlist_banexpires'], $now))
+			{
+				$snapshot['known'][$stored] = true;
+				continue;
+			}
+
+			$snapshot['lapsed'][$stored][] = (int) $row['banlist_id'];
+		}
+
+		return $snapshot;
 	}
 
 	/**
