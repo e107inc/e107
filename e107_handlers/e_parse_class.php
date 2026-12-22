@@ -4909,7 +4909,7 @@ class e_parse
 	 * Used by thumbUrl when SEF Image URLS is active. @param $url
 	 *
 	 * @param array $options
-	 * @return string
+	 * @return string|false false when the shipped rewrite rules have no route for the address
 	 * @see e107.htaccess
 	 */
 	public function thumbUrlSEF($url = '', $options = array())
@@ -4932,9 +4932,14 @@ class e_parse
 
 		if (!empty($options['x']) && !empty($options['ext'])) // base64 encoded. Build URL for:  RewriteRule ^media\/img\/([-A-Za-z0-9+/]*={0,3})\.(jpg|gif|png)?$ thumb.php?id=$1
 		{
-			$ext = strtolower($options['ext']);
+			$ext = str_replace('jpeg', 'jpg', strtolower($options['ext']));
 
-			return $base . 'media/img/' . base64_encode($options['thurl']) . '.' . str_replace('jpeg', 'jpg', $ext);
+			if (!in_array($ext, array('jpg', 'gif', 'png'), true))
+			{
+				return false;
+			}
+
+			return $base . 'media/img/' . base64_encode($options['thurl']) . '.' . $ext;
 		}
 		elseif (strpos($url, 'e_MEDIA_IMAGE') !== false) // media images.
 		{

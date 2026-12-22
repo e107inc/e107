@@ -1965,6 +1965,25 @@ EXPECTED;
 
 	}
 
+	/**
+	 * The shipped rewrite rule routes an encoded media/img/ address only when it ends in .jpg, .gif or .png (#5051).
+	 */
+	public function testEncodedThumbUrlFallsBackToThumbPhpForAnExtensionTheRewriteRuleDoesNotRoute()
+	{
+		$size = array('w' => 1024, 'h' => 768, 'x' => 1);
+
+		$this->tp->setmodRewriteMedia(true);
+		$webp = $this->tp->thumbUrl('{e_MEDIA_IMAGE}2023-07/photo.webp', $size);
+		$jpg = $this->tp->thumbUrl('{e_MEDIA_IMAGE}2023-07/photo.jpg', $size);
+		$jpeg = $this->tp->thumbUrl('{e_MEDIA_IMAGE}2023-07/photo.JPEG', $size);
+		$this->tp->setmodRewriteMedia(false);
+
+		self::assertStringEndsWith('thumb.php?id=' . base64_encode('src=e_MEDIA_IMAGE%2F2023-07%2Fphoto.webp&amp;w=1024&amp;h=768'), $webp);
+		self::assertStringNotContainsString('media/img/', $webp);
+		self::assertStringEndsWith('/media/img/' . base64_encode('src=e_MEDIA_IMAGE%2F2023-07%2Fphoto.jpg&amp;w=1024&amp;h=768') . '.jpg', $jpg);
+		self::assertStringEndsWith('/media/img/' . base64_encode('src=e_MEDIA_IMAGE%2F2023-07%2Fphoto.JPEG&amp;w=1024&amp;h=768') . '.jpg', $jpeg);
+	}
+
 	public function testToAttributeReplaceConstants()
 	{
 		$input = "This is e_THEME: {e_THEME}";
