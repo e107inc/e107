@@ -23,21 +23,22 @@ trait MemberRows
 	 * @param string $name the display name, stored as given
 	 * @param string $loginName a login name no other test uses
 	 * @param int|null $joined when the member joined, now when null
+	 * @param array $columns any other user columns to store, column => value
 	 * @return int the member's id
 	 */
-	protected function haveMemberNamed($name, $loginName, $joined = null)
+	protected function haveMemberNamed($name, $loginName, $joined = null, array $columns = array())
 	{
 		$sql = e107::getDb();
 		$sql->delete('user', "user_loginname = '".$sql->escape($loginName)."'");
 
-		$id = (int) $sql->insert('user', array(
+		$id = (int) $sql->insert('user', array_merge(array(
 			'user_name'      => $name,
 			'user_loginname' => $loginName,
 			'user_password'  => '',
 			'user_email'     => $loginName.'@example.invalid',
 			'user_join'      => $joined === null ? time() : (int) $joined,
 			'user_ban'       => 0,
-		));
+		), $columns));
 		self::assertNotEmpty($id, 'the fixture could not plant '.$loginName);
 
 		$this->memberRows[] = $id;

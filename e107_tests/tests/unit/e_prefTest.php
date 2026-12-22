@@ -326,6 +326,56 @@
 			$this->assertSame(array('only' => 'this'), $this->readStored($id));
 		}
 
+		public function simpleSetterProvider()
+		{
+			return array(
+				'set'    => array('set'),
+				'update' => array('update'),
+			);
+		}
+
+		/**
+		 * @dataProvider simpleSetterProvider
+		 * @param string $setter
+		 */
+		public function testASimpleSetterForgetsAPathReadBeneathThePreferenceItReplaces($setter)
+		{
+			$pref = $this->openPref('test_pref_simple_setter_path')->set('branch', array('leaf' => 'old'));
+
+			$this->assertSame('old', $pref->getPref('branch/leaf'), 'precondition: the path has to be read once, or nothing is remembered');
+
+			$pref->$setter('branch', array('leaf' => 'new'));
+
+			$this->assertSame('new', $pref->getPref('branch/leaf'));
+		}
+
+		public function testAPathAddedToAStoredRowIsSaved()
+		{
+			$id = 'test_pref_added_path';
+			$this->openPref($id)->set('seed', 'x')->save(false, true, false);
+
+			$pref = $this->openPref($id);
+			$pref->addPref('branch/leaf', 'v');
+			$pref->save(false, true, false);
+
+			$this->assertSame(array('seed' => 'x', 'branch' => array('leaf' => 'v')), $this->readStored($id));
+		}
+
+		public function testASaveForgetsAPathThatAnotherWriterChanged()
+		{
+			$id = 'test_pref_adopted_path';
+			$this->openPref($id)->set('branch', array('leaf' => 'old'))->save(false, true, false);
+
+			$pref = $this->openPref($id)->set('own', 'mine');
+
+			$this->assertSame('old', $pref->getPref('branch/leaf'), 'precondition');
+
+			$this->openPref($id)->setPref('branch/leaf', 'new')->save(false, true, false);
+			$pref->save(false, true, false);
+
+			$this->assertSame('new', $pref->getPref('branch/leaf'), 'the save took the leaf from storage but kept answering with the one it remembered');
+		}
+
 		/**
 		 * Rows of every kind of value a preference can hold, each with whether JSON carries it exactly.
 		 *
