@@ -72,3 +72,24 @@ class drupal_source_stream
 		return array('size' => strlen(self::$bytes));
 	}
 }
+
+/**
+ * An object somebody left in the source site's database, noting every way it is brought to life.
+ */
+class drupal_avatar_stored_object
+{
+	/** @var string[] */
+	public static $used = array();
+
+	public function __wakeup()
+	{
+		self::$used[] = __FUNCTION__;
+	}
+
+	public function __toString()
+	{
+		self::$used[] = __FUNCTION__;
+
+		return 'files';
+	}
+}
