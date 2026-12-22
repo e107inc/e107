@@ -33,6 +33,17 @@
 			$this->assertSame(array('user_extended_id' => 123), $config['user_extended']['WHERE']);
 		}
 
+		public function testADeletedAccountKeepsNoSignInIdentityAndNoRights()
+		{
+			require_once(e_PLUGIN.'user/e_user.php');
+
+			$provider = new user_user();
+			$config = $provider->delete(123);
+			$kept = array_intersect_key($config['user'], array_flip(array('user_xup', 'user_class', 'user_admin', 'user_perms')));
+
+			$this->assertSame(array('user_xup' => '', 'user_class' => '', 'user_admin' => 0, 'user_perms' => ''), $kept);
+		}
+
 		public function testStructuredWhereBindsThroughBuilder()
 		{
 			// Mirror processUserDelete()'s structured-delete path: a column => value
