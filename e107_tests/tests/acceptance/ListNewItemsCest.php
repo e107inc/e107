@@ -156,6 +156,19 @@ class ListNewItemsCest
 		$I->seeInSource('class="e-url" href="'.self::CHATBOX_MESSAGE.'"');
 	}
 
+	public function aBlockedChatboxMessageIsListedAsBlocked(AcceptanceTester $I)
+	{
+		$I->haveInDatabase('e107_chatbox', array(
+			'cb_nick' => $this->member.'.listheadings', 'cb_message' => 'Fixture blocked message',
+			'cb_datestamp' => time() - 60, 'cb_blocked' => 1, 'cb_ip' => '',
+		));
+
+		$this->amOnTheListPageAsAGuest($I);
+
+		$I->dontSee('Fixture blocked message');
+		$I->see('[blocked by admin]');
+	}
+
 	public function aDisplayNameIsPrintedAsTyped(AcceptanceTester $I)
 	{
 		$I->haveForumMember('e_SYSTEM');
