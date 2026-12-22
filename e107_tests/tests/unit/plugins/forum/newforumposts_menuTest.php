@@ -102,6 +102,15 @@ class newforumposts_menuTest extends \Codeception\Test\Unit
 		self::assertSame(array($printedAs), $this->excerpts($this->renderMenus(array($settings))));
 	}
 
+	public function testEachMenuOnAPageKeepsItsOwnSettings()
+	{
+		$this->haveAPostOf200Letters();
+
+		$printed = $this->renderMenus(array(array('characters' => '20'), array('characters' => '40'), array('characters' => '20')));
+
+		self::assertSame(array(str_repeat('x', 17).'...', str_repeat('x', 37).'...', str_repeat('x', 17).'...'), $this->excerpts($printed));
+	}
+
 	private function haveAPostOf200Letters()
 	{
 		$category = $this->haveForum('e107help menu excerpt category');
