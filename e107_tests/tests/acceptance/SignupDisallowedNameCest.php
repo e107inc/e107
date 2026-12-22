@@ -59,6 +59,6 @@ class SignupDisallowedNameCest
 	private function signUp(AcceptanceTester $I, $chooses, $name, array $more = array())
 	{
 		$I->haveSitePrefUntilAfter('displayname_class', $chooses);
-		$I->signUpAs($name, self::PASSWORD, $more);
+		$I->signUpOnOpenSite($name, self::PASSWORD, $more);
 	}
 }
