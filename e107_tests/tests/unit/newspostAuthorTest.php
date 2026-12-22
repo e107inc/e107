@@ -52,22 +52,11 @@ class newspostAuthorTest extends \Test\Unit
 
 	public function testTheSubmittedNewsListsAuthorColumnPrintsANameCopiedOnSubmittingAsText()
 	{
-		$this->submittedId = (int) e107::getDb()->insert('submitnews', array(
-			'submitnews_name'      => self::storedName(),
-			'submitnews_email'     => 'e107tests_news_author@example.invalid',
-			'submitnews_user'      => $this->authorId,
-			'submitnews_title'     => 'e107tests submitted news author',
-			'submitnews_category'  => 1,
-			'submitnews_item'      => 'e107tests submitted news author',
-			'submitnews_datestamp' => time(),
-			'submitnews_ip'        => '127.0.0.1',
-			'submitnews_auth'      => 0,
-			'submitnews_file'      => '',
-			'submitnews_keywords'  => '',
-			'submitnews_description' => '',
-			'submitnews_summary'   => '',
-			'submitnews_media'     => '',
-		));
+		$this->submittedId = (int) e107::getDb()->insert('submitnews', \Test\Rows::submittedNews(array(
+			'submitnews_name'  => self::storedName(),
+			'submitnews_user'  => $this->authorId,
+			'submitnews_title' => 'e107tests submitted news author',
+		)));
 		self::assertNotEmpty($this->submittedId, 'Could not plant a submitted news item.');
 
 		$page = $this->openAdminPage('e107_admin/newspost.php', 'mode=sub&action=list');
