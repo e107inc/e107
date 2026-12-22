@@ -129,7 +129,9 @@ if(!class_exists('forum_newforumposts_menu'))
 					u.user_image as thread_user_userimage, 
 					u.user_currentvisit as thread_user_usercurrentvisit,
 					fp.forum_class,  fp.forum_sef as forum_parent_sef,
-					lp.user_name AS thread_lastuser_username
+					lp.user_name AS thread_lastuser_username,
+					lp.user_image AS thread_lastuser_userimage,
+					lp.user_currentvisit AS thread_lastuser_usercurrentvisit
 					FROM #forum_thread AS t
 					LEFT JOIN #forum_post AS p ON t.thread_id = p.post_thread
 					LEFT JOIN #user AS u ON t.thread_user = u.user_id
