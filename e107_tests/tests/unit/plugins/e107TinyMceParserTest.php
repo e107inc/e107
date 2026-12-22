@@ -197,16 +197,13 @@ Plain text paragraph 3<br />';
 
 			$saved = $this->tm->toDB('<p><cite title="x&quot; data-q=&quot;y\'s">n</cite></p>');
 			$stored = $tp->toDB($saved);
-			$shown = new DOMDocument();
-			$shown->loadHTML('<body>'.$tp->toHTML($stored, true).'</body>');
-			$cite = $shown->getElementsByTagName('cite')->item(0);
-			$edited = new DOMDocument();
-			$edited->loadHTML('<body>'.str_replace(array('[html]', '[/html]'), '', html_entity_decode($tp->toForm($stored), ENT_QUOTES | ENT_HTML5, 'UTF-8')).'</body>');
+			$cite = self::bodyXPath($tp->toHTML($stored, true))->query('//cite')->item(0);
+			$edited = self::bodyXPath(str_replace(array('[html]', '[/html]'), '', html_entity_decode($tp->toForm($stored), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
 			$this->assertSame('[html]<p><cite title="x&quot; data-q=&quot;y\'s">n</cite></p>[/html]', $saved);
 			$this->assertSame('x" data-q="y\'s', $cite->getAttribute('title'));
 			$this->assertFalse($cite->hasAttribute('data-q'));
-			$this->assertSame('x" data-q="y\'s', $edited->getElementsByTagName('cite')->item(0)->getAttribute('title'));
+			$this->assertSame('x" data-q="y\'s', $edited->query('//cite')->item(0)->getAttribute('title'));
 		}
 
 		function testtoDBOnScriptTags()
@@ -337,11 +334,9 @@ Plain text paragraph 3<br />';
 		public function testTheEditorKeepsABbcodeInsideAnAttributeValueInThatValue()
 		{
 			$this->tm->setHtmlClass(e_UC_ADMIN);
-			$editor = new DOMDocument();
-			$editor->loadHTML('<body>'.$this->tm->toHTML('[html]<p><a href="#" title="[url=http://a.test/]x[/url] y">t</a></p>[/html]').'</body>');
 			$names = array();
 
-			foreach($editor->getElementsByTagName('a')->item(0)->attributes as $attribute)
+			foreach(self::bodyXPath($this->tm->toHTML('[html]<p><a href="#" title="[url=http://a.test/]x[/url] y">t</a></p>[/html]'))->query('//a')->item(0)->attributes as $attribute)
 			{
 				$names[] = $attribute->nodeName;
 			}
@@ -355,13 +350,12 @@ Plain text paragraph 3<br />';
 		public function testTheEditorKeepsTheEntitiesOfHtmlItInsertsAndExpandsItsBbcodes()
 		{
 			$this->tm->setHtmlClass(e_UC_ADMIN);
-			$editor = new DOMDocument();
-			$editor->loadHTML('<body>'.$this->tm->toHTML('<p><a href="#" title="a &quot; data-x=&quot;1">c</a> [b]bold[/b]</p>', true).'</body>');
-			$link = $editor->getElementsByTagName('a')->item(0);
+			$editor = self::bodyXPath($this->tm->toHTML('<p><a href="#" title="a &quot; data-x=&quot;1">c</a> [b]bold[/b]</p>', true));
+			$link = $editor->query('//a')->item(0);
 
 			$this->assertSame('a " data-x="1', $link->getAttribute('title'));
 			$this->assertFalse($link->hasAttribute('data-x'));
-			$this->assertSame('bold', $editor->getElementsByTagName('strong')->item(0)->textContent);
+			$this->assertSame('bold', $editor->query('//strong')->item(0)->textContent);
 		}
 
 		public function testParsingofTable()

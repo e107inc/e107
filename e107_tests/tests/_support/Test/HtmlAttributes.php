@@ -40,4 +40,28 @@ trait HtmlAttributes
 
 		return $found;
 	}
+
+	/**
+	 * Fails the test if $html, read as the body of a page, holds an svg element, an event handler or autofocus attribute, or a javascript: address.
+	 *
+	 * @param string $html
+	 * @param string $label names the case in a failure
+	 * @return void
+	 */
+	protected function assertNoMarkupIn($html, $label)
+	{
+		foreach (self::bodyXPath($html)->query('//*') as $element)
+		{
+			$this->assertNotSame('svg', $element->nodeName, $label.': '.$html);
+
+			foreach ($element->attributes as $attribute)
+			{
+				$this->assertStringStartsNotWith('on', $attribute->name, $label.': '.$html);
+				$this->assertNotSame('autofocus', $attribute->name, $label.': '.$html);
+
+				$value = html_entity_decode($attribute->value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				$this->assertStringStartsNotWith('javascript:', strtolower(preg_replace('/[\x00-\x20]/', '', $value)), $label.': '.$html);
+			}
+		}
+	}
 }

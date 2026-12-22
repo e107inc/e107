@@ -734,6 +734,13 @@ switch($act)
 	case 'install':
 		e107::getPlugin()->install_plugin_xml('forum', 'install');
 		e107::getPlug()->clearCache()->buildAddonPrefLists();
+
+		if(!e107::isInstalled('forum'))
+		{
+			echo "not installed\n";
+			break;
+		}
+
 		// Empty the forum before the run starts.
 		//
 		// Two kinds of row outlive a test: the ones this fixture inserts through
@@ -742,11 +749,12 @@ switch($act)
 		// when they pass, so a run that failed part way through leaves rows that
 		// the next run's assertions count. That turns one real failure into a
 		// second, unrelated-looking one on the next run.
+		$failed = '';
 		foreach(array('forum_post', 'forum_thread', 'forum', 'forum_track') as $table)
 		{
-			e107::getDb()->delete($table);
+			$failed .= e107_test_delete($table);
 		}
-		echo e107::isInstalled('forum') ? "PROBE_OK installed\n" : "not installed\n";
+		echo $failed === '' ? "PROBE_OK installed\n" : $failed;
 		break;
 
 	case 'uninstall':
@@ -764,8 +772,8 @@ switch($act)
 		break;
 
 	case 'reports':
-		e107::getDb()->delete('generic', "gen_type = 'reported_post'");
-		echo "PROBE_OK reports\n";
+		$failed = e107_test_delete('generic', function ($delete) { $delete->where('gen_type', 'reported_post'); });
+		echo $failed === '' ? "PROBE_OK reports\n" : $failed;
 		break;
 
 	case 'attachdir':
@@ -842,11 +850,12 @@ switch($act)
 		break;
 
 	case 'mailreset':
+		$failed = '';
 		foreach(array('mail_recipients', 'mail_content') as $table)
 		{
-			e107::getDb()->delete($table);
+			$failed .= e107_test_delete($table);
 		}
-		echo "PROBE_OK mailreset\n";
+		echo $failed === '' ? "PROBE_OK mailreset\n" : $failed;
 		break;
 
 	case 'plugpref':
@@ -871,6 +880,7 @@ switch($act)
 	default:
 		echo "unknown action\n";
 }
-PHP;
+PHP
+			."\n".Probe::DELETE_FUNCTION;
 	}
 }

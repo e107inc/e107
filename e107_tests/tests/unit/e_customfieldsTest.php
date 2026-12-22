@@ -11,6 +11,7 @@
 
 	class e_customfieldsTest extends \Test\Unit
 	{
+		use \Test\HtmlAttributes;
 
 		/** @var e_customfields  */
 		protected $cf;
@@ -795,14 +796,14 @@
 			});
 
 			$formatting = '//p/b[@id="cfq418b"] | //i[starts-with(@id, "cfq418")]';
-			$xpath = new DOMXPath($this->htmlDocument($printed['formatted']['normal']));
+			$xpath = self::bodyXPath($printed['formatted']['normal']);
 			$this->assertSame(8, $xpath->query($formatting)->length, 'formatting kept');
-			$xpath = new DOMXPath($this->htmlDocument($printed['formatted']['raw']));
+			$xpath = self::bodyXPath($printed['formatted']['raw']);
 			$this->assertSame(2, $xpath->query($formatting)->length, 'formatting kept in raw mode');
 
 			foreach($printed['scripted'] as $mode => $html)
 			{
-				$xpath = new DOMXPath($this->htmlDocument($html));
+				$xpath = self::bodyXPath($html);
 				$label = $mode.': '.$html;
 
 				$kept = $xpath->query('//img[@src="x.png"] | //b[starts-with(@id, "cfq418")]');
@@ -1240,7 +1241,7 @@
 		 */
 		private function postedConfigForm(array $stored)
 		{
-			$xpath = new DOMXPath($this->htmlDocument($this->cf->loadConfig($stored)->renderConfigForm('chapter_fields')));
+			$xpath = self::bodyXPath($this->cf->loadConfig($stored)->renderConfigForm('chapter_fields'));
 			$pairs = array();
 
 			foreach($xpath->query('//input[@name]') as $input)
@@ -1377,7 +1378,7 @@
 				$html .= '<div>'.e107::getForm()->renderElement($name, e107::getParser()->toForm(isset($values[$name]) ? $values[$name] : null), $field).'</div>';
 			}
 
-			return array('fields' => $fields, 'xpath' => new DOMXPath($this->htmlDocument($html)));
+			return array('fields' => $fields, 'xpath' => self::bodyXPath($html));
 		}
 
 		/**
@@ -1431,40 +1432,5 @@
 			}
 
 			return $posted;
-		}
-
-		/**
-		 * @param string $html
-		 * @param string $label
-		 */
-		private function assertNoMarkupIn($html, $label)
-		{
-			foreach($this->htmlDocument($html)->getElementsByTagName('*') as $element)
-			{
-				$this->assertNotSame('svg', $element->nodeName, $label.': '.$html);
-
-				foreach($element->attributes as $attribute)
-				{
-					$this->assertStringStartsNotWith('on', $attribute->name, $label.': '.$html);
-
-					$value = html_entity_decode($attribute->value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-					$this->assertStringStartsNotWith('javascript:', strtolower(preg_replace('/[\x00-\x20]/', '', $value)), $label.': '.$html);
-				}
-			}
-		}
-
-		/**
-		 * @param string $html markup for a page's body
-		 * @return DOMDocument the page as an HTML parser reads it
-		 */
-		private function htmlDocument($html)
-		{
-			$doc = new DOMDocument();
-			$errors = libxml_use_internal_errors(true);
-			$doc->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'.$html.'</body></html>');
-			libxml_clear_errors();
-			libxml_use_internal_errors($errors);
-
-			return $doc;
 		}
 	}

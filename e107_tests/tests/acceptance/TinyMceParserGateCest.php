@@ -51,6 +51,7 @@ class TinyMceParserGateCest
 	{
 		$I->startFollowingRedirects();
 		$I->amOnProbe('p8=cleanup');
+		$I->see('P8_OK cleanup');
 	}
 
 	/**

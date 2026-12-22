@@ -97,13 +97,7 @@ class forumMetaDescriptionTest extends \Test\Unit
 		list($output, ) = $this->bootPluginInCli('forum', '2.0', array('id' => $id), $php);
 		$printed = implode("\n", $output);
 
-		$previous = libxml_use_internal_errors(true);
-		$dom = new DOMDocument();
-		$dom->loadHTML($printed);
-		libxml_clear_errors();
-		libxml_use_internal_errors($previous);
-
-		$metas = (new DOMXPath($dom))->query("//meta[@name='description']");
+		$metas = self::pageXPath($printed)->query("//meta[@name='description']");
 
 		self::assertSame(1, $metas->length, "the page did not print exactly one meta description:\n".$printed);
 
