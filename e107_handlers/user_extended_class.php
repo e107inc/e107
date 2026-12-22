@@ -236,18 +236,31 @@ class e107_user_extended
 	}
 
 	/**
-	 * Whether the member a value belongs to chose to hide it from the current viewer; the member and administrators always see it.
+	 * Whether only the member and administrators may see that member's value in a field: the field is Read Only, or the member chose to hide the value.
 	 *
 	 * @param string $field eg. user_something
 	 * @param array $owner that member's row, as {@see e107::user()} returns it
 	 * @return bool
 	 */
-	public function isHiddenFromViewer($field, $owner)
+	public function isKeptPrivate($field, $owner)
+	{
+		return (int) $this->getFieldAttribute($field, 'read') === e_UC_READONLY
+			|| ($this->canBeHidden($field) && strpos((string) varset($owner['user_hidden_fields']), '^'.$field.'^') !== false);
+	}
+
+	/**
+	 * Whether the current viewer may see a member's value in a field; ask this before printing one.
+	 *
+	 * @param string $field eg. user_something
+	 * @param array $owner that member's row, as {@see e107::user()} returns it
+	 * @return bool
+	 */
+	public function isVisibleToViewer($field, $owner)
 	{
 		$viewer = e107::getUser();
+		$isOwner = $viewer->getId() > 0 && $viewer->getId() === (int) varset($owner['user_id']);
 
-		return !$viewer->isAdmin() && $viewer->getId() !== (int) varset($owner['user_id']) && $this->canBeHidden($field)
-			&& strpos((string) varset($owner['user_hidden_fields']), '^'.$field.'^') !== false;
+		return $this->hasPermission($field) && ($viewer->isAdmin() || $isOwner || !$this->isKeptPrivate($field, $owner));
 	}
 
 

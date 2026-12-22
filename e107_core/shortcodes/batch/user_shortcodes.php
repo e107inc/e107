@@ -733,13 +733,7 @@ class user_shortcodes extends e_shortcode
 
 			$fld = 'user_'.$parm['field'];
 
-			if(!$ext->hasPermission($fld,'read'))
-			{
-			//	e107::getDebug()->log("Wrong permissions for user_euf: ".$fld);
-				return false;
-			}
-
-			if($ext->isHiddenFromViewer($fld, $this->var))
+			if(!$ext->isVisibleToViewer($fld, $this->var))
 			{
 				return false;
 			}
