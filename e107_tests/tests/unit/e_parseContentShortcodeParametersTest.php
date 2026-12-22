@@ -43,6 +43,25 @@ class e_parseContentShortcodeParametersTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider hostileParameters
+	 * @param string $stored
+	 * @param string $markup
+	 */
+	public function testEqualsSignsWrittenAsEntitiesDoNotHideAShortcodesParameters($stored, $markup)
+	{
+		$this->testAShortcodeInTextCannotPrintItsParametersAsMarkup(str_replace('=', '&#61;', $stored), $markup);
+	}
+
+	public function testATypedMarkerDoesNotHideAShortcodesParameters()
+	{
+		$stored = e107::getParser()->toDBWithoutScript("<p>{NEWSIMAGE__E_PARSER_CLEAN_HTML_EQUALS__x' tabindex=1 title='y}</p>");
+		$html = e107::getParser()->toHTML($stored, true, 'BODY');
+
+		self::assertStringContainsString('<img', $html);
+		self::assertStringNotContainsString("' tabindex", $html);
+	}
+
+	/**
 	 * @return array
 	 */
 	public function hostileDisclaimerClasses()

@@ -940,7 +940,9 @@ EXPECTED;
 
 		foreach (array('', 'USER_BODY', 'BODY', 'WYSIWYG') as $modifiers)
 		{
-			self::assertStringContainsString($tag, $this->tp->toHTML($stored, true, $modifiers), "$stored with modifiers '$modifiers'");
+			$shown = str_replace('&#61;', '=', $this->tp->toHTML($stored, true, $modifiers));
+
+			self::assertStringContainsString($tag, $shown, "$stored with modifiers '$modifiers'");
 		}
 	}
 
@@ -4504,7 +4506,110 @@ Your browser does not support the audio tag.
 
 		self::assertStringNotContainsString('<b>', $this->tp->cleanHtml('<span title="&amp;&#123;<b>&#125;">x</span>'));
 		self::assertStringNotContainsString('&#39;', $this->tp->cleanHtml('<a href="/a.php?b=1&amp;c=&amp;&#123;&amp;#39;&#125;">l</a>'));
-		self::assertStringContainsString('&amp;{&#039;} class=q', $this->tp->toHTML($this->tp->toDBWithoutScript('<span title=\'"&amp;&#123;&amp;#039;&#125; class=q\'>s</span>'), false, 'USER_BODY'));
+		self::assertStringContainsString('&amp;{&#039;} class&#61;q', $this->tp->toHTML($this->tp->toDBWithoutScript('<span title=\'"&amp;&#123;&amp;#039;&#125; class=q\'>s</span>'), false, 'USER_BODY'));
+	}
+
+	/**
+	 * The names of the attributes that get a value where a browser reads the first tag of $html.
+	 *
+	 * @param string $html
+	 * @return string[]
+	 */
+	private function attributesGivenAValue($html)
+	{
+		preg_match('#<[a-z]+((?:"[^"]*"|\'[^\']*\'|[^>"\'])*)>#i', $html, $tag);
+		preg_match_all('#([^\s/=]+)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\']\S*)#', $tag[1], $attributes);
+
+		return $attributes[1];
+	}
+
+	/**
+	 * @return array
+	 */
+	public function valuesNamingAnotherAttribute()
+	{
+		return array(
+			'space'           => array('x onx=1 '),
+			'leading space'   => array(' onx=1 '),
+			'around equals'   => array('x onx = 1'),
+			'tab'             => array("x\tonx=1\ty"),
+			'line feed'       => array("x\nonx=1\ny"),
+			'carriage return' => array('x&#13;onx=1&#13;y'),
+			'line feed code'  => array('x&#10;onx=1&#10;y z=1'),
+			'form feed'       => array("x\fonx=1\fy"),
+			'braces'          => array('{X onx=1}'),
+			'quote'           => array('x&quot; onx=1 y'),
+			'line marker'     => array('x__E_PARSER_CLEAN_HTML_LINE_BREAK__onx=1'),
+			'split marker'    => array('x__E_PARSER_CLEAN_HTML_LINE_&#10;BREAK__onx=1'),
+			'no white space'  => array('x/onx=1/y'),
+		);
+	}
+
+	/**
+	 * @dataProvider valuesNamingAnotherAttribute
+	 * @param string $value
+	 */
+	public function testToDBGivesNoOtherAttributeAValueWhereTheTextIsPrintedAsStored($value)
+	{
+		$stored = $this->tp->toDBWithoutScript('<b title="' . $value . '">s</b>');
+
+		self::assertSame(array('title'), $this->attributesGivenAValue($stored), $stored);
+	}
+
+	public function testToDBWritesTheEqualsSignsOfPreAndCodeAttributesAsEntitiesToo()
+	{
+		foreach (array('pre', 'code') as $tag)
+		{
+			foreach (array('class', 'style') as $attribute)
+			{
+				$stored = $this->tp->toDBWithoutScript('<' . $tag . ' ' . $attribute . '="x onx=1 ">s</' . $tag . '>');
+
+				self::assertSame(array($attribute), $this->attributesGivenAValue($stored), $stored);
+			}
+		}
+	}
+
+	public function testToDBGivesBackTheEqualsSignsOfAnAttributeValue()
+	{
+		$html = array(
+			'<b title="E = mc2, a=b">s</b>',
+			'<img src="/a.png?w=1&amp;h=2" alt="one two=three">',
+			'<a href="/a.php?b=1&amp;c=2" title="x y=z">l</a>',
+			'<p style="color: red; width: 10px" class="a b">s</p>',
+		);
+
+		foreach ($html as $written)
+		{
+			$stored = $this->tp->toDBWithoutScript($written);
+			$shown = $this->tp->toHTML($stored, true, 'BODY');
+
+			self::assertSame($written, str_replace('&#61;', '=', $shown));
+			self::assertSame($stored, $this->tp->toDBWithoutScript($shown), 'saved again as shown');
+			self::assertSame($stored, $this->tp->toDBWithoutScript($written), 'saved again as written');
+		}
+
+		self::assertStringContainsString('/a.php?b=1&amp;c=2', $this->tp->toDBWithoutScript($html[2]));
+		self::assertStringContainsString('style=&quot;color: red; width: 10px&quot;', $this->tp->toDBWithoutScript($html[3]));
+	}
+
+	public function testToDBKeepsTheParametersOfAShortcodeInAnAttributeValue()
+	{
+		$stored = $this->tp->toDBWithoutScript('<b title="{SETIMAGE: w=123&amp;h=45}">s</b>');
+		$tp = e107::getParser();
+		$width = $tp->thumbWidth();
+		$height = $tp->thumbHeight();
+
+		try
+		{
+			$shown = $tp->toHTML($stored, true, 'BODY');
+
+			self::assertSame('<b title="">s</b>', $shown);
+			self::assertSame(array(123, 45), array($tp->thumbWidth(), $tp->thumbHeight()));
+		}
+		finally
+		{
+			$tp->setThumbSize($width, $height);
+		}
 	}
 
 	public function testCleanHtmlRemovesAnAttributeOffItsListWhateverTheAttributeIsNamed()
