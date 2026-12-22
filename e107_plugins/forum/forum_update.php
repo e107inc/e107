@@ -1688,6 +1688,20 @@ class forumUpgrade
 		return $ret;
 	}
 
+	/**
+	 * Where a file named in a 1.0 post is, when it sits where the old forum kept attachments and is named as one: the time, the poster's id, then FT and the topic's number.
+	 *
+	 * @param string $name as the post spells it
+	 * @return string|false false for a file that is anywhere else or missing
+	 */
+	private function uploadPath($name)
+	{
+		$folder = e_FILE . 'public/';
+		$path = e107::getFile()->resolveSendPath(str_replace('{e_FILE}', e_FILE, $name), array($folder));
+
+		return ($path !== false && is_file($path) && dirname($path) === realpath($folder) && preg_match('/^\d+_\d+_FT\d+_/', basename($path))) ? $path : false;
+	}
+
 	function moveAttachment($attachment, $post, &$error)
 	{
 
@@ -1712,12 +1726,13 @@ class forumUpgrade
 			"\n",
 			"\r"
 		), '', $attachment['name']);
-		$old = str_replace('{e_FILE}', e_FILE, $attachment['name']);
+		$old = $this->uploadPath($attachment['name']);
+		$oldThumb = $attachment['thumb'] ? $this->uploadPath($attachment['thumb']) : '';
 		$fileInfo = pathinfo($attachment['name']);
 		$new = $newPath . "/" . $fileInfo['basename'];
 		$hash = md5($new);
 
-		if(!file_exists($old))
+		if($old === false)
 		{
 			if(isset($this->attachmentData[$hash]))
 			{
@@ -1727,6 +1742,13 @@ class forumUpgrade
 			{
 				$error = 'Original attachment not found (orphaned?)';
 			}
+
+			return false;
+		}
+
+		if($oldThumb === false)
+		{
+			$error = 'Moving of thumb failed';
 
 			return false;
 		}
@@ -1761,13 +1783,11 @@ class forumUpgrade
 			return false;
 		}
 
-		$oldThumb = '';
 		if($attachment['thumb'])
 		{
 			$tmp = explode('/', $attachment['thumb']);
 			$fileInfo = pathinfo($attachment['thumb']);
 
-			$oldThumb = str_replace('{e_FILE}', e_FILE, $attachment['thumb']);
 			//			$newThumb 	= e_PLUGIN.'forum/attachments/thumb/'.$tmp[1];
 			$newThumb = e_MEDIA . 'files/plugins/forum/attachments/thumb/' . $fileInfo['basename'];
 			$hash = md5($newThumb);
