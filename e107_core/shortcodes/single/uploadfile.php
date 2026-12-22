@@ -36,7 +36,7 @@
  *
  * @todo Human readable *nix like permissions option (upload_final_chmod) e.g. 'rw-rw-r--' --> 0664, 'rwxrwxrwx' --> 0777
  *
- * @param string $parm upload_path|parameters (GET query format)
+ * @param string $parm upload_path|parameters (GET query format); unless a main administrator is uploading, processing stores only inside e_MEDIA or e_UPLOAD, keeps to the site's own file types and size limit, and never overwrites
  * 	Available parameters:
  * 	- trigger [render] (string): name attribute of upload trigger button, default 'uploadfiles'
  * 	- name [render|processing] (string): name of upload (file) field, without array brackets ([]), default 'file_userfile'
@@ -120,15 +120,23 @@ function uploadfile_shortcode($parm)
 	if($parms['process'])
 	{
 		e107_require_once(e_HANDLER.'upload_handler.php');
+
+		$isMainAdmin = getperms('0');
+
+		if(!$isMainAdmin && !e107::getFile()->resolveSendRoot($path, array(e_MEDIA, e_UPLOAD)))
+		{
+			return LANUPLOAD_15;
+		}
+
 		$options = array(
 			'file_mask' => $parms['upload_file_mask'],
-			'filetypes' => $parms['upload_filetypes'],
-			'extra_file_types' => $parms['upload_extra_file_types'] ? true : false,
+			'filetypes' => $isMainAdmin ? $parms['upload_filetypes'] : '',
+			'extra_file_types' => $isMainAdmin && $parms['upload_extra_file_types'],
 			'final_chmod' => $parms['upload_final_chmod'] ? intval(intval($parms['upload_final_chmod']), 8) : 0644,
-			'max_upload_size' => $parms['upload_max_upload_size'],
+			'max_upload_size' => $isMainAdmin ? $parms['upload_max_upload_size'] : file_size_decode($parms['upload_max_upload_size'], calc_max_upload_size(), 'lt'),
 			'file_array_name' => $parms['name'],
 			'max_file_count' => $parms['upload_max_file_count'],
-			'overwrite' => $parms['upload_overwrite'] ? true : false,
+			'overwrite' => $isMainAdmin && $parms['upload_overwrite'],
 		);
 
 		$uploaded = process_uploaded_files($path, false, $options);
