@@ -1865,6 +1865,82 @@ EXPECTED;
 	/**
 	 * @return array
 	 */
+	public function markupHoldingAnHtmlMarker()
+	{
+		return array(
+			'end of a comment'       => array('<!-- -%s-> <b>x</b> -->'),
+			'end of a comment, >'    => array('<!-- --%s> <b>x</b> -->'),
+			'end of a comment, !'    => array('<!-- --%s!> <b>x</b> -->'),
+			'an address'             => array('<a href=&quot;java%sscript:x&quot;>s</a>'),
+			'an address, after tab'  => array("<a href=&quot;java\t%s\nscript:x&quot;>s</a>"),
+			'after a raw bracket'    => array('<a title=&quot;>&quot; href=&quot;java%sscript:x&quot;>s</a>'),
+			'an end tag'             => array('<iframe></i%sframe><b>x</b></iframe>'),
+			'an end tag, last'       => array('<iframe></iframe%s ><b>x</b></iframe>'),
+			'an end tag, before <'   => array('<iframe></iframe%s <b>x</b></iframe>'),
+			'a start tag'            => array('<p>x</p> <%sb>x'),
+			'an attribute name'      => array('<b data%s-x=&quot;y&quot;>x</b>'),
+		);
+	}
+
+	/**
+	 * @dataProvider markupHoldingAnHtmlMarker
+	 * @param string $html
+	 */
+	public function testToEmailTakesNoHtmlMarkerOutOfMarkup($html)
+	{
+		foreach (array('[html]', '[/html]', '[html][/html]', '[[html]html]') as $marker)
+		{
+			$mailed = $this->tp->toEmail(sprintf($html, $marker), false, 'rawtext');
+			$expected = str_replace('&quot;', '"', sprintf($html, $marker));
+
+			self::assertSame($expected, $mailed);
+			self::assertSame($expected, $this->tp->toEmail($mailed, false, 'rawtext'), 'mailed again, as a queued mail is');
+		}
+	}
+
+	/**
+	 * @return array
+	 */
+	public function mailsHoldingHtmlMarkers()
+	{
+		return array(
+			'around markup'         => array('[html]<p>Hello</p>[/html]', '<p>Hello</p>'),
+			'around text'           => array('[html]Hello[/html]', 'Hello'),
+			'in a template'         => array("<html><body><div>[html]<p>Hello</p>[/html]</div>\n</body></html>", "<html><body><div><p>Hello</p></div>\n</body></html>"),
+			'text in a template'    => array('<td>[html]Hello world[/html]</td>', '<td>Hello world</td>'),
+			'on lines of their own' => array("<td>\n[html]Hello world[/html]\n</td>", "<td>\nHello world\n</td>"),
+			'after a greeting'      => array('Hi John, [html]Hello[/html]<br />', 'Hi John, Hello<br />'),
+			'before more text'      => array('Hi John,<br />[html]<p>Hello</p>[/html]To find out more', 'Hi John,<br /><p>Hello</p>To find out more'),
+			'one after another'     => array('[html][html]<p>Hello</p>[/html][/html] ', '<p>Hello</p> '),
+			'text before more text' => array("<div>Hi John, [html]It's here[/html]To find out more</div>", "<div>Hi John, It's hereTo find out more</div>"),
+			'two blocks'            => array("<p>a</p>[/html]\n[html]Hello[/html]\n\n[html]World[/html]", "<p>a</p>\nHello\n\nWorld"),
+			'one word on its line'  => array("<td>[html]Hello![/html]\n</td>", "<td>Hello!\n</td>"),
+			'after a quoted word'   => array("<td>[html]He said \"no\" to me[/html]\n</td>", "<td>He said \"no\" to me\n</td>"),
+		);
+	}
+
+	/**
+	 * @dataProvider mailsHoldingHtmlMarkers
+	 * @param string $html
+	 * @param string $mailed
+	 */
+	public function testToEmailTakesOutTheHtmlMarkersAroundAMail($html, $mailed)
+	{
+		self::assertSame($mailed, $this->tp->toEmail($html, false, 'rawtext'));
+	}
+
+	public function testToEmailReadsALongRunOfHtmlMarkersOnce()
+	{
+		$html = '<p>x</p><' . str_repeat('[html]', 100000) . 'x';
+		$start = microtime(true);
+
+		self::assertSame($html, $this->tp->toEmail($html, false, 'rawtext'));
+		self::assertLessThan(5, microtime(true) - $start);
+	}
+
+	/**
+	 * @return array
+	 */
 	public function encodedAmpersandsInAttributes()
 	{
 		return array(
