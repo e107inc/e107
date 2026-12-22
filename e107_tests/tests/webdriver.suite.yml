@@ -69,6 +69,7 @@ modules:
         # The forum plugin, its rows and its members. Shared with acceptance,
         # because neither the dump nor a fresh install ships forum tables.
         - \Helper\ForumFixture
+        - \Helper\MediaFixture
         # Writes e107_config.php from the dump's DB params so the served app is
         # installed (Acceptance's variant no-ops the write and installs instead).
         - \Helper\Webdriver
