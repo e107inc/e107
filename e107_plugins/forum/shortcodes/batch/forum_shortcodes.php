@@ -228,7 +228,7 @@ class forum_shortcodes extends e_shortcode
 
 	function sc_info()
 	{
-	//	global $forum;
+		global $forum;
 		$allread = false;
 		$total_new_threads = 0;
 		$total_read_threads = 0;
@@ -250,16 +250,14 @@ class forum_shortcodes extends e_shortcode
 			{
 				require_once(e_PLUGIN.'forum/forum_class.php');
 
-				$total_new_threads = e107::getDb()->count('forum_thread', '(*)',
-					"WHERE thread_datestamp > " . (int) USERLV
-					. " AND " . e107forum::threadVisibleSql(''));
-			}
-			$total_read_threads = 0;
+				$newThreads = "WHERE thread_datestamp > " . (int) USERLV
+					. " AND " . e107forum::threadVisibleSql('');
+				$total_new_threads = e107::getDb()->count('forum_thread', '(*)', $newThreads);
 
-			if(defined('USERVIEWED') && defset('USERVIEWED') != "")
-			{
-				$tmp = explode(".", USERVIEWED); // List of numbers, separated by single period
-				$total_read_threads = count($tmp);
+				$reader = is_object($forum) ? $forum : new e107forum();
+				$viewed = $reader->threadGetUserViewed();
+				$total_read_threads = empty($viewed) ? 0 : e107::getDb()->count('forum_thread', '(*)',
+					$newThreads . " AND thread_id IN (" . implode(',', array_map('intval', $viewed)) . ")");
 			}
 			/*
 				else
@@ -322,7 +320,8 @@ class forum_shortcodes extends e_shortcode
 		//if (USER && vartrue($allread) != TRUE && $total_new_threads && $total_new_threads >= $total_read_threads)
 		if (USER && !$allread && $total_new_threads && $total_new_threads >= $total_read_threads)
 		{
-			$text .= "<br /><a href='".e_SELF."?mark.all.as.read'>".LAN_FORUM_0057.'</a>'.(e_QUERY != 'new' ? ", <a href='".e_SELF."?new'>".LAN_FORUM_0058."</a>" : '');
+			$markAllRead = e107::url('forum', 'markread', array('forum_id' => 0), array('query' => array('e-token' => defset('e_TOKEN'))));
+			$text .= "<br /><a href='".$markAllRead."'>".LAN_FORUM_0057.'</a>'.(e_QUERY != 'new' ? ", <a href='".e107::url('forum', 'new')."'>".LAN_FORUM_0058."</a>" : '');
 		}
 
 		if (USER && !empty($this->prefs['track']) && e_QUERY != 'track')
@@ -607,7 +606,7 @@ class forum_shortcodes extends e_shortcode
 
 	function sc_newspostname()
 	{
-		return empty($this->var) || empty($this->var['thread_name']) ? LAN_FORUM_0029 : "<a href='".e107::getUrl()->create('forum/thread/last', $this->var)."'>".e107forum::threadNameHtml($this->var['thread_name'], e107::getParser(), e107::getBB()).'</a>';
+		return empty($this->var) || empty($this->var['thread_name']) ? LAN_FORUM_0029 : "<a href='".e107::url('forum', 'topic', $this->var, array('query' => array('last' => 1)))."'>".e107forum::threadNameHtml($this->var['thread_name'], e107::getParser(), e107::getBB()).'</a>';
 	}
 
 

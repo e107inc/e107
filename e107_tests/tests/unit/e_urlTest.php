@@ -481,8 +481,7 @@ class e_urlTest extends \Codeception\Test\Unit
 		$marker = 'E_URL_ROUTED=';
 
 		$php = "foreach(".var_export($prefs, true)." as \$pref => \$value) { e107::getConfig()->set(\$pref, \$value); } ";
-		$php .= "\$url = new e_url(); ";
-		$php .= "(new e107\\Reflection\\ReflectionProperty('e_url', '_request'))->setValue(\$url, ".var_export($request, true)."); ";
+		$php .= self::routerFor(var_export($request, true));
 		$php .= "(new e107\\Reflection\\ReflectionProperty('e_url', '_config'))->setValue(\$url, array('routeprobe' => ".var_export($routes, true).")); ";
 		$php .= "\$_GET = ".var_export($get, true)."; ";
 		$php .= "\$raised = array(); ";
