@@ -162,6 +162,32 @@ JS
 		$I->assertFalse($I->executeJS(self::RAN));
 	}
 
+	public function undoPutsBackAFormWithAFieldBesideIt(\WebDriverTester $I)
+	{
+		$form = '<form id="f"><p class="word">word <img src="'.self::PICTURE.'" onload="'.self::NOTE.'"></p></form>';
+		$this->haveTheEditorOpenedOn($I, $form.'<p><input form="f" name="parentNode"></p><!-- </iframe> -->');
+
+		$undone = $I->executeJS(<<<'JS'
+var editor = window.tinymce.get(arguments[0]);
+var word = function () { return editor.getDoc().querySelector('.word').textContent; };
+var words = [word()];
+
+editor.undoManager.add();
+editor.getDoc().querySelector('.word').firstChild.data = 'another ';
+editor.undoManager.add();
+words.push(word());
+try { editor.undoManager.undo(); } catch (error) {}
+words.push(word());
+
+return words;
+JS
+			, array(self::EDITOR));
+		$this->waitForThePictures($I);
+
+		$I->assertSame(array('word ', 'another ', 'word '), $undone);
+		$I->assertFalse($I->executeJS(self::RAN));
+	}
+
 	public function theStatusBarShowsAnObjectsNameAsText(\WebDriverTester $I)
 	{
 		$this->haveTheEditorOpenedOn($I, '<p>one <b>two</b></p>');
