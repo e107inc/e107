@@ -110,6 +110,8 @@ class user_import
 			e107::getMessage()->addDebug("Emptied User table");
 		}
 
+		e107::getPasskeys()->forgetDeletedAccounts();
+
 		if($extendedDelete->execute())
 		{
 			e107::getMessage()->addDebug("Emptied User-extended table");

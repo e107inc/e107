@@ -1,0 +1,731 @@
+<?php
+/*
+ * e107 website system
+ *
+ * Copyright (C) 2008-2026 e107 Inc (e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ *
+ */
+
+namespace e107\Passkey;
+
+use e107\Database\ConnectionInterface;
+use e107\Database\QueryBuilder;
+use e107\Security\Base64Url;
+use e107\Security\Random;
+use e107\Security\RandomException;
+use e107\Security\SealedToken;
+use e107\WebAuthn\RelyingParty;
+use e107\WebAuthn\Registration;
+use InvalidArgumentException;
+
+/**
+ * What the rest of core may do with passkeys; {@see \e107::getPasskeys()} builds it for the request.
+ */
+class Passkeys
+{
+	const OBSTACLE_TABLE = 'table';
+
+	const OBSTACLE_ADDRESS = 'address';
+
+	const OBSTACLE_OTHER_ADDRESS = 'other_address';
+
+	const OBSTACLE_OPENSSL = 'openssl';
+
+	const OBSTACLE_OTHER_SIGN_IN = 'alt_auth';
+
+	const MOST_PER_ACCOUNT = 10;
+
+	/** @var string */
+	private static $table = 'passkey';
+
+	/** @var string[] */
+	private static $toldObstacles = array(self::OBSTACLE_OTHER_ADDRESS, self::OBSTACLE_OPENSSL, self::OBSTACLE_OTHER_SIGN_IN);
+
+	/** @var int bytes */
+	private static $largestResponse = 65536;
+
+	/** @var ConnectionInterface */
+	private $db;
+
+	/** @var Tickets */
+	private $tickets;
+
+	/** @var bool */
+	private $switchedOn;
+
+	/** @var callable */
+	private $tell;
+
+	/** @var string[]|null */
+	private $told;
+
+	/** @var RelyingParty|null */
+	private $relyingParty;
+
+	/** @var string */
+	private $siteName;
+
+	/** @var callable */
+	private $clock;
+
+	/** @var callable */
+	private $announce;
+
+	/** @var bool|null */
+	private $hasTable;
+
+	/**
+	 * @internal {@see \e107::getPasskeys()} builds it.
+	 * @param ConnectionInterface $db
+	 * @param SealedToken $sealed for the purpose 'passkey' alone
+	 * @param bool $switchedOn the site's passkeys preference
+	 * @param callable $tell returns the obstacles this class cannot see for itself, of {@see Passkeys::OBSTACLE_OTHER_ADDRESS}, {@see Passkeys::OBSTACLE_OPENSSL} and {@see Passkeys::OBSTACLE_OTHER_SIGN_IN}; called once, by the first {@see Passkeys::getObstacles()}
+	 * @param RelyingParty|null $relyingParty the site's, from {@see Address::relyingParty()}; null when its address cannot use passkeys
+	 * @param string $siteName plain text
+	 * @param callable $clock returns the unix time
+	 * @param callable $announce given 'added' or 'removed', the account id and the {@see Passkey}; whatever it throws is ignored
+	 */
+	public function __construct(ConnectionInterface $db, SealedToken $sealed, $switchedOn, callable $tell, $relyingParty, $siteName, callable $clock, callable $announce)
+	{
+		if(!is_bool($switchedOn) || !is_string($siteName) || ($relyingParty !== null && !$relyingParty instanceof RelyingParty))
+		{
+			throw new InvalidArgumentException('Passkeys takes the switch as a bool, the relying party or null, and the site name as a string.');
+		}
+
+		$this->db = $db;
+		$this->tickets = new Tickets($db, $sealed);
+		$this->switchedOn = $switchedOn;
+		$this->tell = $tell;
+		$this->relyingParty = $relyingParty;
+		$this->siteName = $siteName;
+		$this->clock = $clock;
+		$this->announce = $announce;
+	}
+
+	/**
+	 * @return bool the site's passkeys preference, whatever stands in the way
+	 */
+	public function isSwitchedOn()
+	{
+		return $this->switchedOn;
+	}
+
+	/**
+	 * @return bool whether passkeys are switched on and nothing is in the way, for this request
+	 */
+	public function isAvailable()
+	{
+		return $this->isAvailableDespite(array());
+	}
+
+	/**
+	 * Call it on a page reached at an address other than the Site URL, before pointing the member there.
+	 *
+	 * @return bool whether passkeys are switched on and nothing stands in the way but, at most, this request's address
+	 */
+	public function isAvailableAtSiteUrl()
+	{
+		return $this->isAvailableDespite(array(self::OBSTACLE_OTHER_ADDRESS));
+	}
+
+	/**
+	 * @param string[] $tolerated OBSTACLE_* tokens that may stand in the way
+	 * @return bool whether passkeys are switched on and nothing else stands in the way; asks for no obstacle while they are off
+	 */
+	private function isAvailableDespite(array $tolerated)
+	{
+		return $this->isSwitchedOn() && array() === array_diff($this->getObstacles(), $tolerated);
+	}
+
+	/**
+	 * @return string[] the OBSTACLE_* tokens of what stands in the way whatever the switch says, empty when nothing does
+	 */
+	public function getObstacles()
+	{
+		$found = array();
+
+		if(!$this->hasTable())
+		{
+			$found[] = self::OBSTACLE_TABLE;
+		}
+
+		if($this->relyingParty === null)
+		{
+			$found[] = self::OBSTACLE_ADDRESS;
+		}
+
+		foreach(self::$toldObstacles as $obstacle)
+		{
+			if(in_array($obstacle, $this->told(), true))
+			{
+				$found[] = $obstacle;
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * @return string[] what the constructor's $tell returned, the first time it is asked
+	 */
+	private function told()
+	{
+		if($this->told !== null)
+		{
+			return $this->told;
+		}
+
+		$told = call_user_func($this->tell);
+
+		if(!self::isToldOnly($told))
+		{
+			throw new InvalidArgumentException('Passkeys sees the table and the site\'s address for itself and is told only of a request at another address, OpenSSL and other sign-in plugins.');
+		}
+
+		$this->told = $told;
+
+		return $told;
+	}
+
+	/**
+	 * @param mixed $obstacles
+	 * @return bool whether it is a list of the obstacles this class is told of
+	 */
+	private static function isToldOnly($obstacles)
+	{
+		if(!is_array($obstacles))
+		{
+			return false;
+		}
+
+		foreach($obstacles as $obstacle)
+		{
+			if(!in_array($obstacle, self::$toldObstacles, true))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Call it to show an account its passkeys, whether or not passkeys are available.
+	 *
+	 * @param int $userId
+	 * @return Passkey[] the account's, oldest first, made at every address; empty when they cannot be read
+	 */
+	public function getPasskeysOf($userId)
+	{
+		self::requireId($userId);
+
+		if(!$this->hasTable())
+		{
+			return array();
+		}
+
+		try
+		{
+			$rows = $this->rowsOf($userId, $this->joinOf($userId));
+		}
+		catch(Refusal $refusal)
+		{
+			return array();
+		}
+
+		return array_map(array($this, 'toPasskey'), $rows);
+	}
+
+	/**
+	 * @param Passkey $passkey
+	 * @return bool whether it was made for the site's address, wherever this request is and whatever else stands in the way
+	 */
+	public function isForThisSite(Passkey $passkey)
+	{
+		return $this->relyingParty !== null && $passkey->getRelyingPartyId() === $this->relyingParty->getId();
+	}
+
+	/**
+	 * Call it only once the member has confirmed their current password.
+	 *
+	 * @param int $userId
+	 * @param string $loginName shown by the browser and the passkey provider
+	 * @param string $displayName shown by the browser and the passkey provider
+	 * @param string $sessionKey what ties the ceremony to the session it began in
+	 * @param string $name untrusted: what the member calls the passkey, kept trimmed in the ticket
+	 * @return Ceremony
+	 * @throws Refusal 'unavailable', 'name', 'account', 'cap' or 'storage'
+	 */
+	public function beginRegistration($userId, $loginName, $displayName, $sessionKey, $name)
+	{
+		self::requireId($userId);
+		self::requireSessionKey($sessionKey);
+
+		if(!is_string($loginName) || !is_string($displayName) || !is_string($name))
+		{
+			throw new InvalidArgumentException('A login name, a display name and a name are strings.');
+		}
+
+		if(!$this->isAvailable())
+		{
+			throw new Refusal('unavailable');
+		}
+
+		$name = self::validName($name);
+		$join = $this->joinOf($userId);
+		$rows = $this->rowsOf($userId, $join);
+
+		if(count($rows) >= self::MOST_PER_ACCOUNT)
+		{
+			throw new Refusal('cap');
+		}
+
+		$handle = null;
+		$excluded = array();
+
+		foreach($rows as $row)
+		{
+			if($handle === null && 32 === strlen((string) Base64Url::decode((string) $row['passkey_user_handle'])))
+			{
+				$handle = $row['passkey_user_handle'];
+			}
+
+			if($row['passkey_rp_id'] === $this->relyingParty->getId() && '' !== (string) Base64Url::decode((string) $row['passkey_credential_id']))
+			{
+				$excluded[] = array('type' => 'public-key', 'id' => $row['passkey_credential_id']) + ('' === $row['passkey_transports'] ? array() : array('transports' => explode(',', $row['passkey_transports'])));
+			}
+		}
+
+		if($handle === null)
+		{
+			$handle = Base64Url::encode(self::randomBytes(32));
+		}
+
+		$challenge = Base64Url::encode(self::randomBytes(32));
+		$algorithms = array();
+
+		foreach(Registration::ALGORITHMS as $algorithm)
+		{
+			$algorithms[] = array('type' => 'public-key', 'alg' => $algorithm);
+		}
+
+		return new Ceremony(array(
+			'rp'                     => array('id' => $this->relyingParty->getId(), 'name' => '' === $this->siteName ? $this->relyingParty->getId() : $this->siteName),
+			'user'                   => array('id' => $handle, 'name' => $loginName, 'displayName' => $displayName),
+			'challenge'              => $challenge,
+			'pubKeyCredParams'       => $algorithms,
+			'timeout'                => Tickets::TIMEOUT,
+			'excludeCredentials'     => $excluded,
+			'authenticatorSelection' => array('residentKey' => 'required', 'requireResidentKey' => true, 'userVerification' => 'required'),
+			'attestation'            => 'none',
+		), $this->tickets->issue('register', $challenge, array('u' => $userId, 'j' => $join, 's' => $sessionKey, 'h' => $handle, 'n' => $name)));
+	}
+
+	/**
+	 * The ticket is spent before the browser's answer is read, so a refused answer cannot be sent again.
+	 *
+	 * @param string $ticket untrusted, from {@see Ceremony::getTicket()}
+	 * @param string $response untrusted: the browser's RegistrationResponseJSON
+	 * @param int $userId the signed-in account
+	 * @param string $sessionKey as given to {@see Passkeys::beginRegistration()}
+	 * @return Passkey named as given to {@see Passkeys::beginRegistration()}
+	 * @throws Refusal 'unavailable', 'ticket', 'account', 'cap', 'response', 'duplicate' or 'storage'
+	 */
+	public function finishRegistration($ticket, $response, $userId, $sessionKey)
+	{
+		self::requireId($userId);
+		self::requireSessionKey($sessionKey);
+
+		if(!is_string($ticket) || !is_string($response))
+		{
+			throw new InvalidArgumentException('A ticket and a response are strings.');
+		}
+
+		if(!$this->isAvailable())
+		{
+			throw new Refusal('unavailable');
+		}
+
+		$claims = $this->tickets->open($ticket, 'register');
+
+		if(
+			!isset($claims['u'], $claims['j'], $claims['s'], $claims['h'], $claims['n'])
+			|| $claims['u'] !== $userId
+			|| !is_string($claims['j'])
+			|| !is_string($claims['s'])
+			|| !hash_equals($claims['s'], $sessionKey)
+			|| !is_string($claims['h'])
+			|| 32 !== strlen((string) Base64Url::decode($claims['h']))
+			|| !is_string($claims['n'])
+			|| $claims['n'] !== self::trimmedName($claims['n'])
+		)
+		{
+			throw new Refusal('ticket');
+		}
+
+		$this->tickets->spend($claims);
+
+		$join = $this->joinOf($userId);
+
+		if($join !== $claims['j'])
+		{
+			throw new Refusal('ticket');
+		}
+
+		if(count($this->rowsOf($userId, $join)) >= self::MOST_PER_ACCOUNT)
+		{
+			throw new Refusal('cap');
+		}
+
+		if(strlen($response) > self::$largestResponse)
+		{
+			throw new Refusal('response');
+		}
+
+		try
+		{
+			$credential = Registration::fromJson($response)->verify($this->relyingParty, $claims['c']);
+		}
+		catch(\Exception $e)
+		{
+			throw new Refusal('response');
+		}
+		catch(\Throwable $e)
+		{
+			throw new Refusal('response');
+		}
+
+		$created = (int) call_user_func($this->clock);
+		$signCount = $credential->getSignCount();
+
+		$stored = $this->db->createQueryBuilder()->insert(self::$table)->values(array(
+			'passkey_user_id'         => $userId,
+			'passkey_user_join'       => $join,
+			'passkey_credential_hash' => hash('sha256', $credential->getId()),
+			'passkey_credential_id'   => Base64Url::encode($credential->getId()),
+			'passkey_public_key'      => Base64Url::encode($credential->getPublicKey()),
+			'passkey_algorithm'       => $credential->getAlgorithm(),
+			'passkey_sign_count'      => is_int($signCount) ? $signCount : sprintf('%.0f', $signCount),
+			'passkey_backup_eligible' => $credential->isBackupEligible() ? 1 : 0,
+			'passkey_user_handle'     => $claims['h'],
+			'passkey_rp_id'           => $this->relyingParty->getId(),
+			'passkey_transports'      => implode(',', $credential->getTransports()),
+			'passkey_name'            => $claims['n'],
+			'passkey_created'         => $created,
+			'passkey_last_used'       => 0,
+		))->execute();
+
+		if(1 !== $stored)
+		{
+			throw new Refusal(1062 === (int) $this->db->getLastErrorNumber() ? 'duplicate' : 'storage');
+		}
+
+		$passkey = new Passkey((int) $this->db->lastInsertId(), $userId, $claims['n'], $created, 0, $this->relyingParty->getId());
+		$this->announce('added', $userId, $passkey);
+
+		return $passkey;
+	}
+
+	/**
+	 * @param int $userId
+	 * @param int $passkeyId
+	 * @param string $name untrusted
+	 * @return bool false when the passkey is not that account's or nothing could be stored
+	 * @throws Refusal 'name'
+	 */
+	public function rename($userId, $passkeyId, $name)
+	{
+		self::requireId($userId);
+		self::requireId($passkeyId);
+
+		if(!is_string($name))
+		{
+			throw new InvalidArgumentException('A name is a string.');
+		}
+
+		$name = self::validName($name);
+		$row = $this->ownedRow($userId, $passkeyId);
+
+		return $row !== null && false !== $this->db->createQueryBuilder()->update(self::$table)
+			->set('passkey_name', $name)
+			->where('passkey_id', $passkeyId)
+			->where('passkey_user_id', $userId)
+			->where('passkey_user_join', $row['passkey_user_join'])
+			->execute();
+	}
+
+	/**
+	 * Announces the removal; works whether or not passkeys are available.
+	 *
+	 * @param int $userId
+	 * @param int $passkeyId
+	 * @return bool false when the passkey is not that account's or could not be removed
+	 */
+	public function remove($userId, $passkeyId)
+	{
+		self::requireId($userId);
+		self::requireId($passkeyId);
+
+		$row = $this->ownedRow($userId, $passkeyId);
+
+		if($row === null || 1 !== $this->db->createQueryBuilder()->delete(self::$table)
+			->where('passkey_id', $passkeyId)
+			->where('passkey_user_id', $userId)
+			->where('passkey_user_join', $row['passkey_user_join'])
+			->execute())
+		{
+			return false;
+		}
+
+		$this->announce('removed', $userId, $this->toPasskey($row));
+
+		return true;
+	}
+
+	/**
+	 * For an account that is being deleted: removes the passkeys stored under its id, whoever held the id before, and announces nothing.
+	 *
+	 * @param int $userId
+	 * @return int how many were removed
+	 */
+	public function forgetAccount($userId)
+	{
+		self::requireId($userId);
+
+		if(!$this->hasTable())
+		{
+			return 0;
+		}
+
+		return (int) $this->db->createQueryBuilder()->delete(self::$table)->where('passkey_user_id', $userId)->execute();
+	}
+
+	/**
+	 * After accounts were deleted in bulk: removes every passkey whose account is gone or whose id now belongs to a later account, and announces nothing.
+	 *
+	 * @return int how many were removed
+	 */
+	public function forgetDeletedAccounts()
+	{
+		if(!$this->hasTable())
+		{
+			return 0;
+		}
+
+		$query = $this->db->createQueryBuilder();
+
+		return (int) $query->delete(self::$table)->whereNotExists($query->newSubQuery()
+			->select('user_id')
+			->from('user')
+			->whereColumn('user_id', 'passkey_user_id')
+			->whereColumn('user_join', 'passkey_user_join')
+		)->execute();
+	}
+
+	/**
+	 * @return bool
+	 */
+	private function hasTable()
+	{
+		if($this->hasTable === null)
+		{
+			$this->hasTable = (bool) $this->db->isTable(self::$table);
+		}
+
+		return $this->hasTable;
+	}
+
+	/**
+	 * @param int $userId
+	 * @return string the account's user_join, in decimal
+	 * @throws Refusal 'account' when there is no such account, 'storage' when it cannot be read
+	 */
+	private function joinOf($userId)
+	{
+		$rows = $this->read($this->db->createQueryBuilder()->select('user_join')->from('user')->where('user_id', $userId));
+
+		if(array() === $rows)
+		{
+			throw new Refusal('account');
+		}
+
+		return (string) $rows[0]['user_join'];
+	}
+
+	/**
+	 * @param int $userId
+	 * @param string $join
+	 * @return array[] the account's rows, oldest first
+	 * @throws Refusal 'storage'
+	 */
+	private function rowsOf($userId, $join)
+	{
+		return $this->read($this->db->createQueryBuilder()
+			->select('*')
+			->from(self::$table)
+			->where('passkey_user_id', $userId)
+			->where('passkey_user_join', $join)
+			->orderBy('passkey_created', 'ASC')
+			->addOrderBy('passkey_id', 'ASC'));
+	}
+
+	/**
+	 * @param int $userId
+	 * @param int $passkeyId
+	 * @return array|null the row, when it is the account's
+	 */
+	private function ownedRow($userId, $passkeyId)
+	{
+		if(!$this->hasTable())
+		{
+			return null;
+		}
+
+		try
+		{
+			$rows = $this->read($this->db->createQueryBuilder()
+				->select('*')
+				->from(self::$table)
+				->where('passkey_id', $passkeyId)
+				->where('passkey_user_id', $userId)
+				->where('passkey_user_join', $this->joinOf($userId)));
+		}
+		catch(Refusal $refusal)
+		{
+			return null;
+		}
+
+		return array() === $rows ? null : $rows[0];
+	}
+
+	/**
+	 * @param QueryBuilder $query
+	 * @return array[] every row
+	 * @throws Refusal 'storage'
+	 */
+	private function read(QueryBuilder $query)
+	{
+		if(false === $query->execute())
+		{
+			throw new Refusal('storage');
+		}
+
+		$rows = array();
+
+		while(is_array($row = $this->db->fetch()))
+		{
+			$rows[] = $row;
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * @param array $row
+	 * @return Passkey
+	 */
+	private function toPasskey(array $row)
+	{
+		return new Passkey(
+			(int) $row['passkey_id'],
+			(int) $row['passkey_user_id'],
+			(string) $row['passkey_name'],
+			(int) $row['passkey_created'],
+			(int) $row['passkey_last_used'],
+			(string) $row['passkey_rp_id']
+		);
+	}
+
+	/**
+	 * @param string $event
+	 * @param int $userId
+	 * @param Passkey $passkey
+	 * @return void
+	 */
+	private function announce($event, $userId, Passkey $passkey)
+	{
+		try
+		{
+			call_user_func($this->announce, $event, $userId, $passkey);
+		}
+		catch(\Exception $e)
+		{
+			return;
+		}
+		catch(\Throwable $e)
+		{
+			return;
+		}
+	}
+
+	/**
+	 * @param string $name
+	 * @return string {@see Passkeys::trimmedName()}
+	 * @throws Refusal 'name' when that is null
+	 */
+	private static function validName($name)
+	{
+		$trimmed = self::trimmedName($name);
+
+		if($trimmed === null)
+		{
+			throw new Refusal('name');
+		}
+
+		return $trimmed;
+	}
+
+	/**
+	 * @param string $name
+	 * @return string|null trimmed, or null unless it is then 1 to 100 characters of UTF-8 with a letter, number, punctuation mark or symbol among them that is not a blank filler (U+115F, U+1160, U+3164, U+FFA0, U+2800), and no control, private-use, line or paragraph separator or bidirectional control character
+	 */
+	private static function trimmedName($name)
+	{
+		$name = trim($name);
+
+		return 1 === preg_match('/\A(?=.*(?![\x{115F}\x{1160}\x{3164}\x{FFA0}\x{2800}])[\p{L}\p{N}\p{P}\p{S}])[^\p{Cc}\p{Co}\p{Zl}\p{Zp}\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]{1,100}\z/su', $name) ? $name : null;
+	}
+
+	/**
+	 * @param int $length
+	 * @return string
+	 * @throws Refusal 'storage'
+	 */
+	private static function randomBytes($length)
+	{
+		try
+		{
+			return Random::bytes($length);
+		}
+		catch(RandomException $e)
+		{
+			throw new Refusal('storage');
+		}
+	}
+
+	/**
+	 * @param mixed $id
+	 * @return void
+	 */
+	private static function requireId($id)
+	{
+		if(!is_int($id) || $id < 1)
+		{
+			throw new InvalidArgumentException('An id is a positive integer.');
+		}
+	}
+
+	/**
+	 * @param mixed $sessionKey
+	 * @return void
+	 */
+	private static function requireSessionKey($sessionKey)
+	{
+		if(!is_string($sessionKey) || '' === $sessionKey)
+		{
+			throw new InvalidArgumentException('A session key is a non-empty string.');
+		}
+	}
+}

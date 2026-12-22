@@ -373,6 +373,8 @@ class usersettings_front // Begin Usersettings rewrite.
 
 		}
 
+		e107::getPasskeys()->forgetAccount((int) USERID);
+
 		$alert = defset('LAN_USET_56', "Your account has been successfully deleted.");
 
 		return e107::getMessage()->addSuccess($alert)->render();

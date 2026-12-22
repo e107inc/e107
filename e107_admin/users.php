@@ -721,6 +721,11 @@ class users_admin_ui extends e_admin_ui
 				->where('user_extended_id', (int) $id)
 				->execute();
 
+			if($deleted_check && (int) $id > 0)
+			{
+				e107::getPasskeys()->forgetAccount((int) $id);
+			}
+
 			e107::getCache()->clear('online_menu_member_newest');
 			e107::getCache()->clear('online_menu_member_total');
 

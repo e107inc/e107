@@ -475,6 +475,32 @@ CREATE TABLE page_chapters (
 ) ENGINE=InnoDB;
 # --------------------------------------------------------
 
+#
+# Table structure for table `passkey`
+#
+
+CREATE TABLE passkey (
+  passkey_id int(10) unsigned NOT NULL auto_increment,
+  passkey_user_id int(10) unsigned NOT NULL default '0',
+  passkey_user_join int(10) unsigned NOT NULL default '0',
+  passkey_credential_hash char(64) NOT NULL default '',
+  passkey_credential_id text NOT NULL,
+  passkey_public_key text NOT NULL,
+  passkey_algorithm smallint(6) NOT NULL default '0',
+  passkey_sign_count int(10) unsigned NOT NULL default '0',
+  passkey_backup_eligible tinyint(1) unsigned NOT NULL default '0',
+  passkey_user_handle varchar(86) NOT NULL default '',
+  passkey_rp_id varchar(253) NOT NULL default '',
+  passkey_transports varchar(100) NOT NULL default '',
+  passkey_name varchar(100) NOT NULL default '',
+  passkey_created int(10) unsigned NOT NULL default '0',
+  passkey_last_used int(10) unsigned NOT NULL default '0',
+  PRIMARY KEY  (passkey_id),
+  UNIQUE KEY passkey_credential_hash (passkey_credential_hash),
+  KEY passkey_user_id (passkey_user_id)
+) ENGINE=InnoDB;
+# --------------------------------------------------------
+
 
 
 #
