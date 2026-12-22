@@ -87,7 +87,7 @@ if (empty($rss_type))
 	$rssFeeds = $qb->select('*')->from('rss')
 		->where('rss_class', 0)
 		->where($qb->expr()->gt('rss_limit', 0))
-		->where($qb->expr()->not($qb->expr()->regexp('rss_topicid', "\\\\*")))
+		->where($qb->expr()->not($qb->expr()->regexp('rss_topicid', '\*')))
 		->orderBy('rss_name', 'ASC')
 		->fetchAll();
 
