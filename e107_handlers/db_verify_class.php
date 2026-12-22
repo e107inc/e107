@@ -140,6 +140,9 @@ class db_verify implements EngineCharsetResolverInterface
 	/** @var true[] user_extended columns already reported as refused by the server, keyed by name */
 	private $refusedExtendedFields = array();
 
+	/** @var true[] e_search indexes already reported as impossible to build, keyed by index name */
+	private $refusedSearchIndexes = array();
+
 	var $fieldTypes = array('time', 'timestamp', 'datetime', 'year', 'tinyblob', 'blob',
 		'mediumblob', 'longblob', 'tinytext', 'mediumtext', 'longtext', 'text', 'date', 'json');
 
@@ -681,6 +684,81 @@ class db_verify implements EngineCharsetResolverInterface
 
 
 	/**
+	 * The table's e_search FULLTEXT indexes the server can build: those over char or text columns, under a name an identifier has room for.
+	 *
+	 * @param DeclaredTable $table
+	 * @param string[] $types lowercase column name => type, for every column the table declares.
+	 * @return array as {@see getSearchFieldIndexes()} returns it
+	 */
+	private function buildableSearchIndexes(DeclaredTable $table, array $types)
+	{
+
+		$derived = $this->getSearchFieldIndexes($table->getName());
+
+		foreach($derived as $key => $definition)
+		{
+			$refusal = (strlen($definition['field']) > 64) ? 'its name is longer than 64 characters' : null;
+
+			foreach(self::indexColumnList($definition['keyname']) as $column)
+			{
+				$name = strtolower($column);
+
+				if(!isset($types[$name]) || !preg_match('/^(?:(?:var)?char|(?:tiny|medium|long)?text)\b/i', $types[$name]))
+				{
+					$refusal = 'the table declares no char or text column `' . $column . '`';
+				}
+			}
+
+			if($refusal === null)
+			{
+				continue;
+			}
+
+			unset($derived[$key]);
+
+			if(!isset($this->refusedSearchIndexes[$definition['field']]))
+			{
+				$this->refusedSearchIndexes[$definition['field']] = true;
+				e107::getMessage()->addDebug('Search index `' . $definition['field'] . '` on `' . $table->getName() . '` left out: ' . $refusal . '.');
+			}
+		}
+
+		return $derived;
+	}
+
+
+	/**
+	 * The type of each column in a table's declaration, read from its text before any server has seen it. A column of a search index that {@see getFields()} does not make out counts as text when the declaration names it.
+	 *
+	 * @param DeclaredTable $table
+	 * @return string[] lowercase column name => type
+	 */
+	private function declaredTypes(DeclaredTable $table)
+	{
+
+		$types = array();
+
+		foreach($this->getSearchFieldIndexes($table->getName()) as $definition)
+		{
+			foreach(self::indexColumnList($definition['keyname']) as $column)
+			{
+				if(preg_match('/\b' . preg_quote($column, '/') . '\b/i', $table->getBody()))
+				{
+					$types[strtolower($column)] = 'text';
+				}
+			}
+		}
+
+		foreach($this->getFields($table->getBody() . "\n") as $name => $field)
+		{
+			$types[strtolower($name)] = $field['type'];
+		}
+
+		return $types;
+	}
+
+
+	/**
 	 * The engine and character set this server should build a declared table with, derived indexes included.
 	 *
 	 * @param DeclaredTable $table
@@ -699,7 +777,7 @@ class db_verify implements EngineCharsetResolverInterface
 		$fields = $this->getFields($table->getBody());
 		$indexes = $this->getIndex($table->getBody());
 
-		$derived = $this->getSearchFieldIndexes($table->getName());
+		$derived = $this->buildableSearchIndexes($table, $this->declaredTypes($table));
 
 		if(!empty($derived))
 		{
@@ -938,16 +1016,21 @@ class db_verify implements EngineCharsetResolverInterface
 	{
 
 		$partition = array('surviving' => array(), 'redundant' => array());
-		$derived = $this->getSearchFieldIndexes($table->getName());
 
-		if(empty($derived))
+		if(count($this->getSearchFieldIndexes($table->getName())) === 0)
 		{
 			return $partition;
 		}
 
 		$declared = $this->declaredSchema($table, $intended);
+		$types = array();
 
-		foreach($derived as $key => $definition)
+		foreach($declared->getColumns() as $column)
+		{
+			$types[strtolower($column->getName())] = $column->getColumnType();
+		}
+
+		foreach($this->buildableSearchIndexes($table, $types) as $key => $definition)
 		{
 			$name = empty($definition['field']) ? $key : (string) $definition['field'];
 			$slot = ($this->declaredIndexCovering($declared, $definition) === null) ? 'surviving' : 'redundant';
@@ -983,7 +1066,7 @@ class db_verify implements EngineCharsetResolverInterface
 
 		foreach($declared->getIndexes() as $name => $index)
 		{
-			if($index->getKind() === IndexSchema::KIND_FULLTEXT && $index->getColumnNames() === $columns)
+			if($index->getKind() === IndexSchema::KIND_FULLTEXT && array_map('strtolower', $index->getColumnNames()) === array_map('strtolower', $columns))
 			{
 				return $name;
 			}
