@@ -90,6 +90,15 @@ class e107forum
 	private $moderatorsByClass = array();
 	private $forumData = array();
 
+	/** @var bool whether the post being added opens a topic that {@see e107forum::threadAdd()} announces after it */
+	private $opensTopic = false;
+
+	/** @var string|null the event {@see e107forum::threadAdd()} fires for the topic being added, once {@see e107forum::topicCreatedEvent()} has decided it */
+	private $topicCreatedEvent = null;
+
+	/** @var bool[] keyed by id, the topics {@see e107forum::threadUpdate()} has announced and {@see e107forum::postUpdate()} has not followed yet */
+	private $announcedUpdates = array();
+
 	public function __construct($update= false)
 	{
 
@@ -1330,6 +1339,10 @@ class e107forum
 
 
 		$triggerData = $info['data'];
+		if($this->opensTopic && !$updateThread)
+		{
+			$triggerData['companion_event'] = $this->topicCreatedEvent();
+		}
 	  	e107::getEvent()->trigger('user_forum_post_created', $triggerData);
 
 	  	ob_start(); // precaution so json doesn't break.
@@ -1378,6 +1391,7 @@ class e107forum
 
 			$triggerData = $info['data'];
 			$triggerData['thread_id'] = $postInfo['post_thread'];
+			$triggerData['companion_event'] = 'user_forum_post_created';
 		  	e107::getEvent()->trigger('user_forum_topic_updated', $triggerData);
 		}
 
@@ -1471,14 +1485,18 @@ class e107forum
 
 		if($newThreadId = e107::getDb()->insert('forum_thread', $info))
 		{
+			$this->topicCreatedEvent = null;
+
 			if($postInfo !== false)
 			{
 				$postInfo['post_thread'] = $newThreadId;
 
+				$this->opensTopic = true;
 				if(!$newPostId = $this->postAdd($postInfo, false))
 				{
 					e107::getMessage()->addDebug("There was a problem: ".print_a($postInfo,true));
 				}
+				$this->opensTopic = false;
 			}
 			else
 			{
@@ -1494,18 +1512,25 @@ class e107forum
 			$triggerData['post_id']     = $newPostId;
 
 
-			if (e107::getDb()->count('forum_post', '(post_id)', 'WHERE post_user = "'.USERID.'"') > 1)
-			{
-				e107::getEvent()->trigger('user_forum_topic_created', $triggerData);
-			}
-			else
-			{
-				e107::getEvent()->trigger('user_forum_topic_created_probationary', $triggerData);
-			}
+			e107::getEvent()->trigger($this->topicCreatedEvent(), $triggerData);
 
 			return array('postid' => $newPostId, 'threadid' => $newThreadId, 'threadsef'=>$threadInfo['thread_sef']);
 		}
 		return false;
+	}
+
+
+	/**
+	 * @return string the event that announces the topic being added, decided once its opening post is stored
+	 */
+	private function topicCreatedEvent()
+	{
+		if($this->topicCreatedEvent === null)
+		{
+			$this->topicCreatedEvent = e107::getDb()->count('forum_post', '(post_id)', 'WHERE post_user = "'.USERID.'"') > 1 ? 'user_forum_topic_created' : 'user_forum_topic_created_probationary';
+		}
+
+		return $this->topicCreatedEvent;
 	}
 
 
@@ -1580,6 +1605,7 @@ class e107forum
 
 		$triggerData = $threadInfo;
 		$triggerData['thread_id'] = intval($threadId);
+		$this->announcedUpdates[(int) $threadId] = true;
 	  	e107::getEvent()->trigger('user_forum_topic_updated', $triggerData);
 	}
 
@@ -1604,8 +1630,36 @@ class e107forum
 		}
 
 		$triggerData = $postInfo;
+		if($this->followsTopicUpdate($postId))
+		{
+			$triggerData['companion_event'] = 'user_forum_topic_updated';
+		}
 		$triggerData['post_id'] = intval($postId);
 	  	e107::getEvent()->trigger('user_forum_post_updated', $triggerData);
+	}
+
+
+	/**
+	 * @param int $postId
+	 * @return bool whether this post opens a topic {@see e107forum::threadUpdate()} has just announced, which is answered once
+	 */
+	private function followsTopicUpdate($postId)
+	{
+		if(empty($this->announcedUpdates))
+		{
+			return false;
+		}
+
+		$threadId = (int) e107::getDb()->retrieve('forum_post', 'post_thread', 'post_id = '.(int) $postId);
+
+		if(!isset($this->announcedUpdates[$threadId]) || !$this->threadDetermineInitialPost($postId))
+		{
+			return false;
+		}
+
+		unset($this->announcedUpdates[$threadId]);
+
+		return true;
 	}
 
 

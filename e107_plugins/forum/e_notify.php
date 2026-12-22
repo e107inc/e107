@@ -20,6 +20,9 @@ class forum_notify extends notify
 	/** @var int[] the forums the notification is about */
 	private $forumIds = array();
 
+	/** @var bool[] keyed by event, whether the mail that stays was sent and the other event of its save has not asked yet */
+	private static $mailed = array();
+
 	function config()
 	{
 			
@@ -119,6 +122,41 @@ class forum_notify extends notify
 		});
 	}
 
+
+	/**
+	 * One save can fire two events; the one that gives way names the other in 'companion_event'.
+	 *
+	 * @param string $event
+	 * @param array $data the event's data
+	 * @return bool whether the notification for the companion event went to the recipients of $event, or for a new topic is the forum's own and set to follow
+	 */
+	private function companionTellsTheSame($event, $data)
+	{
+		if(empty($data['companion_event']))
+		{
+			return false;
+		}
+
+		$companion = $data['companion_event'];
+		$told = ($event === 'user_forum_post_created') ? varset($this->notify_prefs['event'][$companion]['include']) === 'forum' : !empty(self::$mailed[$companion]);
+		unset(self::$mailed[$companion]);
+
+		return $told && $this->recipientsOf($companion) !== null && $this->recipientsOf($companion) === $this->recipientsOf($event);
+	}
+
+	/**
+	 * Send the notification for an event that another one of the same save can give way to.
+	 *
+	 * @param string $event
+	 * @param string $subject
+	 * @param string $message
+	 * @param bool   $stays whether it is $event that stays; false where $event itself names a companion
+	 * @return void
+	 */
+	private function sendBesideCompanion($event, $subject, $message, $stays)
+	{
+		self::$mailed[$event] = $this->sendForAuthor(0, $event, $subject, $message) !== false && $stays;
+	}
 
 	private function getData($type, $id)
 	{
@@ -269,6 +307,13 @@ class forum_notify extends notify
 
 	function user_forum_topic_updated($data)
 	{
+		if($this->companionTellsTheSame('user_forum_topic_updated', $data))
+		{
+			return true;
+		}
+
+		$stays = empty($data['companion_event']);
+
 		if (isset($data['id']) && isset($data['data']))
 		{
 			$message = 'Notify test: Thread updated';
@@ -287,7 +332,7 @@ class forum_notify extends notify
 				'thread' => sprintf('<a href="%s">%s</a>', $url, e107::getParser()->attributeValue($data['thread_name']))
 			));
 		}
-		$this->sendForAuthor(0, 'user_forum_topic_updated', LAN_FORUM_NT_12, $message);
+		$this->sendBesideCompanion('user_forum_topic_updated', LAN_FORUM_NT_12, $message, $stays);
 		return true;
 	}
 
@@ -308,6 +353,13 @@ class forum_notify extends notify
 
 	function user_forum_post_created($data)
 	{
+		if($this->companionTellsTheSame('user_forum_post_created', $data))
+		{
+			return true;
+		}
+
+		$stays = empty($data['companion_event']);
+
 		if (isset($data['id']) && isset($data['data']))
 		{
 			$message = 'Notify test: Post created';
@@ -326,12 +378,17 @@ class forum_notify extends notify
 				'post' => e107::getParser()->toHTML($data['post_entry'], true, 'USER_BODY')
 			));
 		}
-		$this->sendForAuthor(0, 'user_forum_post_created', LAN_FORUM_NT_14, $message);
+		$this->sendBesideCompanion('user_forum_post_created', LAN_FORUM_NT_14, $message, $stays);
 		return true;
 	}
 
 	function user_forum_post_updated($data)
 	{
+		if($this->companionTellsTheSame('user_forum_post_updated', $data))
+		{
+			return true;
+		}
+
 		if (isset($data['id']) && isset($data['data']))
 		{
 			$message = 'Notify test: Post updated';
