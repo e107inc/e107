@@ -1,6 +1,7 @@
 <?php
 
 use Codeception\Example;
+use Codeception\Scenario;
 
 /**
  * A site restricted to members opens a page to a guest for its address only when the request gets that page.
@@ -58,6 +59,28 @@ class MembersOnlyClaimedAddressCest
 	}
 
 	/**
+	 * The router reads an address from where the site's folder ends, whatever stands there instead of it.
+	 */
+	public function aGuestIsSentToSignInFromAPageGivenAnExceptionInPlaceOfTheSitesFolder(AcceptanceTester $I, Scenario $scenario)
+	{
+		$folder = $I->siteBasePath();
+
+		if ($folder === '')
+		{
+			$scenario->skip('The site has no folder in its address.');
+		}
+
+		$exception = str_repeat('x', strlen($folder));
+		$I->haveSitePrefUntilAfter('membersonly_exceptions', array($exception));
+
+		$I->haveHttpHeader(self::ADDRESS_HEADER, '/'.$exception.'news');
+		$I->amOnPage('/index.php');
+		$I->deleteHeader(self::ADDRESS_HEADER);
+
+		$this->seeSentToSignIn($I);
+	}
+
+	/**
 	 * @example { "exception": "news", "address": "/news.php", "page": "/news.php" }
 	 * @example { "exception": "news", "address": "/news", "page": "/index.php" }
 	 * @example { "exception": "index.php", "address": "/index.php", "page": "/index.php?route=news/list/items" }
@@ -92,7 +115,7 @@ class MembersOnlyClaimedAddressCest
 
 	private function askAs(AcceptanceTester $I, $address, $page)
 	{
-		$I->haveHttpHeader(self::ADDRESS_HEADER, $address);
+		$I->haveHttpHeader(self::ADDRESS_HEADER, $I->siteBasePath().$address);
 		$I->amOnPage($page);
 		$I->deleteHeader(self::ADDRESS_HEADER);
 	}
