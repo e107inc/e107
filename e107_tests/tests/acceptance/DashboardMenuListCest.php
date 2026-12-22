@@ -79,6 +79,24 @@ class DashboardMenuListCest
 		$I->dontSeeElement($this->radio('p7-copy.orig'));
 	}
 
+	public function layoutsWhoseNamesAreEqualNumbersAreToldApart(AcceptanceTester $I)
+	{
+		foreach(array('1.1', '1.10') as $layout)
+		{
+			$I->writeAppFile(self::LAYOUTS.$layout.'.php', "<?php\n\$FLEXPANEL_LAYOUT = '<div id=\"p7-".$layout."\">{MENU_AREA_01}</div>';\n");
+		}
+
+		$this->loginWithLayout($I, 'p7dashnum', '1.1');
+
+		$I->amOnPage(self::DASHBOARD);
+		$I->seeInSource('id="p7-1.1"');
+
+		$I->amOnPage(self::PICKER);
+		$I->seeElement($this->radio('1.1').'[checked]');
+		$I->seeElement($this->radio('1.10'));
+		$I->dontSeeElement($this->radio('1.10').'[checked]');
+	}
+
 	public function aLayoutThePickerDoesNotOfferGivesTheDefaultOne(AcceptanceTester $I)
 	{
 		foreach(array('p7dashname' => 'p7none', 'p7dashlist' => array('one_col')) as $login => $layout)
@@ -87,6 +105,7 @@ class DashboardMenuListCest
 
 			$I->amOnPage(self::DASHBOARD);
 			$I->seeInSource(self::ONLY_IN_DEFAULT);
+			$I->seeElement('#menu-area-07 [id^="core-infopanel_mye107"]');
 
 			$I->amOnPage(self::PICKER);
 			$I->seeElement($this->radio('default').'[checked]');
