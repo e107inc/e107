@@ -52,7 +52,7 @@ class rss_feed_resolver
 	 */
 	public function resolve($feedKey, $topicId)
 	{
-		$row = $this->fetch($feedKey, $topicId ? $topicId : false);
+		$row = $this->fetchForTopic($feedKey, $topicId);
 
 		if(empty($row) && is_numeric($feedKey))
 		{	// No feed is keyed by this number; ask whoever answers to it now.
@@ -61,13 +61,8 @@ class rss_feed_resolver
 			if(isset($keys[$feedKey]))
 			{
 				$feedKey = $keys[$feedKey]['url'];
-				$row = $this->fetch($feedKey, $topicId ? $topicId : false);
+				$row = $this->fetchForTopic($feedKey, $topicId);
 			}
-		}
-
-		if(empty($row))
-		{	// A wildcard row stands in for any topic id.
-			$row = $this->fetch($feedKey, $topicId ? '*' : false);
 		}
 
 		if(empty($row))
@@ -127,6 +122,23 @@ class rss_feed_resolver
 		}
 
 		return $this->legacy;
+	}
+
+	/**
+	 * @param string $feedKey
+	 * @param string $topicId topic id from the request, empty when absent
+	 * @return array|false the feed's row for that topic, or its * row, which stands in for any topic
+	 */
+	private function fetchForTopic($feedKey, $topicId)
+	{
+		if(!$topicId)
+		{
+			return $this->fetch($feedKey, false);
+		}
+
+		$row = $this->fetch($feedKey, $topicId);
+
+		return empty($row) ? $this->fetch($feedKey, '*') : $row;
 	}
 
 	/**

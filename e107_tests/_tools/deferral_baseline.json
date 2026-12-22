@@ -199,12 +199,6 @@
             "count": 1
         },
         {
-            "file": "e107_plugins/forum/forum_stats.php",
-            "method": "execute",
-            "sql_excerpt": "SHOW TABLE STATUS FROM {$dbIdentifier}",
-            "count": 1
-        },
-        {
             "file": "e107_plugins/import/providers/PHPFusion_import_class.php",
             "method": "gen",
             "sql_excerpt": "SELECT * FROM {expr}user_groups",

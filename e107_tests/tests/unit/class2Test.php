@@ -786,6 +786,41 @@
 		}
 
 
+		/**
+		 * @dataProvider framingChoices
+		 */
+		public function testAConfigurationFileCanLeaveOutTheFramingHeader(array $constants, $sent)
+		{
+			list($output) = $this->runInBootedCliDefining($constants, <<<'PHP'
+class class2TestHeaders extends e_http_header
+{
+	public $sent = array();
+
+	function setHeader($header, $force = false, $response_code = null)
+	{
+		$this->sent[] = $header;
+	}
+}
+$headers = new class2TestHeaders();
+$headers->setContent('page');
+$headers->send();
+echo '@@'.json_encode(in_array('X-Frame-Options: SAMEORIGIN', $headers->sent)).'@@';
+PHP
+			);
+
+			self::assertStringContainsString('@@'.json_encode($sent).'@@', implode("\n", $output));
+		}
+
+		public function framingChoices()
+		{
+			return array(
+				'nothing said'                              => array(array(), true),
+				"the name in the installer's commented line" => array(array('X_FRAME_SAMEORIGIN' => false), false),
+				"the name v2.3's installer used"            => array(array('X-FRAME-SAMEORIGIN' => false), false),
+			);
+		}
+
+
 		public function testACommandLineBootKeepsTheIdentityItsCallerDefined()
 		{
 			$visitor = self::VISITOR;

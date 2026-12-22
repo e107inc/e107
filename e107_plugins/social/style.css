@@ -121,7 +121,8 @@
 .e-social-youtube:before {
   content: "\e913";
 }
-.e-social-pocketpocket:before {
+.e-social-pocketpocket:before,
+.e-social-pocket:before {
   content: "\e914";
 }
 .e-social-rss:before {
@@ -130,7 +131,9 @@
 .e-social-pinterest:before {
   content: "\e916";
 }
-.e-social-instagram:before {
+.e-social-instagram:before,
+.e-social-instagram-1:before,
+.e-social-instagram-filled:before {
   content: "\e917";
 }
 .e-social-linkedin:before {
@@ -139,7 +142,8 @@
 .e-social-export:before {
   content: "\e919";
 }
-.e-social-share:before {
+.e-social-share:before,
+.e-social-spread:before {
   content: "\e91a";
 }
 .e-social-foursquare:before {
@@ -151,7 +155,8 @@
 .e-social-thumbs-up-solid:before {
   content: "\e91d";
 }
-.e-social-mail:before {
+.e-social-mail:before,
+.e-social-email:before {
   content: "\e91e";
 }
 .e-social-mail-alt:before {
@@ -169,7 +174,8 @@
 .e-social-soundcloud:before {
   content: "\e904";
 }
-.e-social-pushpin:before {
+.e-social-pushpin:before,
+.e-social-pinboard:before {
   content: "\e946";
 }
 .e-social-vine:before {
@@ -178,7 +184,8 @@
 .e-social-dribbble:before {
   content: "\eaa7";
 }
-.e-social-blogger:before {
+.e-social-blogger:before,
+.e-social-blogger-rect:before {
   content: "\eab7";
 }
 .e-social-android:before {

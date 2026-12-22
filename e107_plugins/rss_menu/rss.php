@@ -417,7 +417,7 @@ class rssCreate
 	 */
 	private function addonPath($content_type, $row)
 	{
-		$folder = (string) varset($row['rss_path'], '');
+		$folder = explode('|', (string) varset($row['rss_path'], ''))[0];
 
 		if($folder !== '' && is_readable(e_PLUGIN.$folder.'/e_rss.php'))
 		{

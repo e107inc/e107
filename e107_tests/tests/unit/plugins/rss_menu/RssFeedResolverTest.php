@@ -138,6 +138,22 @@ class RssFeedResolverTest extends \Test\Unit
 		$this->assertEquals('forumtopic', $result['key']);
 	}
 
+	public function testANumericWildcardRowServesAnyTopicIdOfItsFeed()
+	{
+		$legacy = array(8 => array('plugin' => 'forum', 'url' => 'forumtopic'));
+		$numeric = $this->row('8', 'forum', '*');
+		$text = $this->row('forumtopic', 'forum', '*');
+
+		foreach(array(array($numeric), array($text, $numeric)) as $rows)
+		{
+			$result = $this->resolver($rows, $legacy)->resolve('8', '42');
+
+			$this->assertNotFalse($result);
+			$this->assertEquals('8', $result['row']['rss_url'], 'the literal row should be served');
+			$this->assertEquals('forumtopic', $result['key']);
+		}
+	}
+
 	public function testExactTopicIdPreferredOverWildcard()
 	{
 		$rows = array(

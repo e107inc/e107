@@ -151,7 +151,8 @@ class siteinfo_shortcodesTest extends \Test\Unit
 			$tp->thumbHeight(0);
 			$tp->thumbCrop(0);
 			$result = $this->sc->sc_logo();
-			$expected = '<img class="logo img-responsive img-fluid" src="https://my.cdn.com/thumb.php?src=e_MEDIA_IMAGE%2Fe107_tests_6358_logo.png&amp;w=100&amp;h=0" alt="e107" srcset="https://my.cdn.com/thumb.php?src=e_MEDIA_IMAGE%2Fe107_tests_6358_logo.png&amp;w=200&amp;h=0 2x" width="100"  />';
+			$original = 'https://my.cdn.com/'.ltrim(e107::getParser()->replaceConstants('{e_MEDIA_IMAGE}e107_tests_6358_logo.png', 'abs'), '/');
+			$expected = '<img class="logo img-responsive img-fluid" src="'.$original.'" alt="e107"  />';
 			self::assertSame($expected, $result);
 
 
@@ -186,6 +187,28 @@ class siteinfo_shortcodesTest extends \Test\Unit
 
 		self::assertSame($seeded, $this->siteinfoState(), 'the shortcode test left a shared setting changed');
 		self::assertFileDoesNotExist($this->logoFile, 'the media logo file was left behind');
+	}
+
+	public function testALogoAskedForWithNoSizeOrNotToBeResizedIsTheOriginalFile()
+	{
+		file_put_contents($this->logoFile, 'dummy image content');
+		e107::getConfig()->set('sitelogo', '{e_MEDIA_IMAGE}e107_tests_6358_logo.png');
+
+		$tp = e107::getParser();
+		$tp->setStaticUrl(null);
+		$tp->thumbWidth(100);
+		$src = 'src="'.$tp->replaceConstants('{e_MEDIA_IMAGE}e107_tests_6358_logo.png', 'abs').'"';
+
+		$plain = $this->sc->sc_logo();
+		self::assertStringContainsString($src, $plain);
+		self::assertStringNotContainsString('width=', $plain);
+
+		$unresized = $this->sc->sc_logo(['h'=>30, 'noresize'=>1]);
+		self::assertStringContainsString($src, $unresized);
+		self::assertStringContainsString('height="30"', $unresized);
+		self::assertStringNotContainsString('srcset=', $unresized);
+
+		self::assertStringContainsString('thumb.php?src=e_MEDIA_IMAGE', $this->sc->sc_logo(['h'=>30]));
 	}
 
 	/**

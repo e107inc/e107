@@ -363,8 +363,8 @@ class gallery_cat_admin_ui extends e_admin_ui
 			'data'       => 'str',
 			'writeParms' => array(
 				'optArray' => array(
-					'media_cat_id ASC'      => LAN_GALLERY_ADMIN_73,
 					'media_cat_id DESC'       => LAN_GALLERY_ADMIN_74,
+					'media_cat_id ASC'      => LAN_GALLERY_ADMIN_73,
 					'media_cat_order ASC'  => LAN_GALLERY_ADMIN_77,
 					'media_cat_order DESC' => LAN_GALLERY_ADMIN_78,
 					'media_cat_title ASC'     => LAN_GALLERY_ADMIN_75,

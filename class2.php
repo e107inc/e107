@@ -2606,7 +2606,7 @@ class e_http_header
 			$this->setHeader('Vary: Accept');
 		}
 
-		if(defset('X-FRAME-SAMEORIGIN') !== false)
+		if(defset('X-FRAME-SAMEORIGIN') !== false && defset('X_FRAME_SAMEORIGIN') !== false)
 		{
 			$this->setHeader('X-Frame-Options: SAMEORIGIN');
 		}
