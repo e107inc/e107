@@ -2903,10 +2903,12 @@ class users_admin_form_ui extends e_admin_form_ui
 
 
 
-			$shown = e107::getUserExt()->renderValue($data, $att['ueType']);
-			$isFormatted = (int) $att['ueType'] === EUF_RICHTEXTAREA || $shown !== $data;
+			$extended = e107::getUserExt();
+			$formattedTypes = array(EUF_RADIO, EUF_DB_FIELD, EUF_DATE, EUF_PREDEFINED, EUF_CHECKBOX, EUF_COUNTRY, EUF_RICHTEXTAREA);
 
-			return $isFormatted ? $shown : $this->storedTextAsHtml($shown);
+			$isPlainInList = $this->getController()->getAction() == 'list' && !in_array((int) $att['ueType'], $formattedTypes, true);
+
+			return $isPlainInList ? $this->storedTextAsHtml($data) : $extended->renderValue($data, $att['ueType']);
 
 
 		}
