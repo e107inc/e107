@@ -2651,6 +2651,8 @@ class e107forum
 	 * exists names nobody, and under the LEFT JOIN this replaced it arrived as a
 	 * recipient with a NULL address.
 	 *
+	 * An account that is banned, not activated or deleted (user_ban 1, 2, 4 or 5) is left out.
+	 *
 	 * @param int $threadId
 	 * @return array user rows, each with user_id, user_name, user_email and
 	 *               user_lastvisit
@@ -2669,7 +2671,8 @@ class e107forum
 		$qb->select('u.user_id', 'u.user_name', 'u.user_email', 'u.user_lastvisit')
 			->from('forum_track', 't')
 			->innerJoin('user', 'u', $qb->expr()->compareColumns('t.track_userid', 'u.user_id'))
-			->where('t.track_thread', (int) $threadId);
+			->where('t.track_thread', (int) $threadId)
+			->whereNotIn('u.user_ban', array(1, 2, 4, 5));
 
 		foreach($classes as $classId)
 		{

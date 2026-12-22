@@ -57,6 +57,9 @@ class ForumTrackDeliveryCest
 	/** USER_EMAIL_BOUNCED. */
 	const BAN_BOUNCED = 3;
 
+	/** Closed accounts, by status: banned, not activated, deleted on the Users page, deleted by the member. */
+	const CLOSED = array('trackbanned' => 1, 'trackpending' => 2, 'trackremoved' => 4, 'trackdeleted' => 5);
+
 	/** e107's "not a member of" form of e_UC_GUEST: every account. */
 	const CLASS_NOT_GUEST = -252;
 
@@ -242,6 +245,11 @@ class ForumTrackDeliveryCest
 		$I->haveForumSubscriber($I->haveForumMember('tracknoclass', ''), $this->threadM);
 		$I->haveForumSubscriber(
 			$I->haveForumMember('trackbounced', '253', null, self::BAN_BOUNCED), $this->threadM);
+
+		foreach (self::CLOSED as $name => $status)
+		{
+			$I->haveForumSubscriber($I->haveForumMember($name, '253', null, $status), $this->threadM);
+		}
 
 		// A member out of the probationary period, so N is closed to them.
 		$this->veteran = $I->haveForumMember('trackveteran', '253',
@@ -486,9 +494,9 @@ class ForumTrackDeliveryCest
 	 * the existence of the row and not from the class list: a member with no
 	 * user_class at all reads it, and so does one whose address has bounced.
 	 *
-	 * Deliverability is not readability. Whether a bounced or banned address is
-	 * worth writing to is e107MailManager's question, and answering it here
-	 * would make delivery depend on which class the forum happens to use.
+	 * Deliverability is not readability. Whether a bounced address is worth
+	 * writing to is e107MailManager's question, and answering it here would make
+	 * delivery depend on which class the forum happens to use.
 	 */
 	public function aMembersOnlyForumIsMailedToEveryAccountThatMayReadIt(AcceptanceTester $I)
 	{
@@ -504,6 +512,24 @@ class ForumTrackDeliveryCest
 			$I->seeInDatabase('e107_mail_recipients', array(
 				'mail_recipient_email' => $name.'@example.com',
 			));
+		}
+	}
+
+	/**
+	 * A banned, deleted or never activated account keeps its subscriptions, and they bring it no mail.
+	 */
+	public function aClosedAccountIsNotMailedTheReply(AcceptanceTester $I)
+	{
+		$this->reply($I, 'a reply for members with an open account', $this->forumM, $this->threadM);
+
+		foreach ($this->readers as $address)
+		{
+			$I->seeInDatabase('e107_mail_recipients', array('mail_recipient_email' => $address));
+		}
+
+		foreach (array_keys(self::CLOSED) as $name)
+		{
+			$I->dontSeeInDatabase('e107_mail_recipients', array('mail_recipient_email' => $name.'@example.com'));
 		}
 	}
 
