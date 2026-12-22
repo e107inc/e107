@@ -436,7 +436,7 @@ class user_shortcodes extends e_shortcode
 
 	function sc_user_birthday($parm='')
 	{
-		if(!empty($this->var['user_birthday']) && $this->var['user_birthday'] != "0000-00-00" && preg_match("/([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})/", $this->var['user_birthday'], $regs))
+		if(!empty($this->var['user_birthday']) && $this->var['user_birthday'] != "0000-00-00" && preg_match("/([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})/", $this->var['user_birthday'], $regs) && e107::getUserExt()->isVisibleToViewer('user_birthday', $this->var))
 		{
 			return "$regs[3].$regs[2].$regs[1]";
 		}

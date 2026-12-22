@@ -90,6 +90,23 @@ class extendedFieldVisibilityTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider hiddenOrRestricted
+	 * @param int $read the field's read class
+	 * @param string $hidden the member's user_hidden_fields
+	 * @param string $viewer visitor, member, owner or administrator
+	 * @param bool $sees whether that viewer sees the value
+	 */
+	public function testABirthdayShowsOnlyToItsReaders($read, $hidden, $viewer, $sees)
+	{
+		$this->haveValue('birthday', 'date', $read, '1980-02-03', self::$mayHide, str_replace('*', 'birthday', $hidden));
+
+		$printed = $this->seenBy($viewer, $this->userId, "\$sc = e107::getScBatch('user'); \$sc->setVars(e107::user(" . $this->userId . ")); "
+			. 'echo $sc->sc_user_birthday();');
+
+		self::assertSame($sees ? '03.02.1980' : '<i>no information</i>', $printed);
+	}
+
+	/**
 	 * @param string $name the field's name, without user_
 	 * @param string $type the field's type, e.g. text
 	 * @param int $read the class that may read it
