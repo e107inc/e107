@@ -4662,6 +4662,12 @@ Your browser does not support the audio tag.
 		self::assertStringNotContainsString('a < b', $this->tp->cleanHtml("<p>x < y</p><script>a &#000\x010060; b</script>"));
 	}
 
+	public function testCleanHtmlKeepsACharacterBeyondTheBasicMultilingualPlane()
+	{
+		self::assertSame('<p title="😀">a 😀 b</p>', $this->tp->cleanHtml('<p title="😀">a 😀 b</p>'));
+		self::assertSame('a 😀 b', $this->tp->toDB('a 😀 b'), 'toDB() cleans plain text through cleanHtml() too');
+	}
+
 	public function testCleanHtmlTreatsABareLessThanAfterTheBodyLikeALetter()
 	{
 		$this->tp->setScriptAccess(e_UC_NOBODY);

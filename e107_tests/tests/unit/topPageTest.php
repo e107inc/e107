@@ -51,6 +51,24 @@ class topPageTest extends \Test\Unit
 		self::assertSame(2, substr_count($page, "href='".e107::getUrl()->create('user/profile/view', array('id' => $id))."'>".self::storedNameAsText().'</a>'), $page);
 	}
 
+	public function testTheTopPostersAreRankedFromOneWhenTheOffsetIsNegative()
+	{
+		$id = $this->haveMemberNamed('e107tests top poster', 'e107tests_top_ranked');
+		e107::getDb()->createQueryBuilder()->insert('user_extended')->values(array('user_extended_id' => $id, 'user_plugin_forum_posts' => 999999))->execute();
+
+		try
+		{
+			$page = $this->renderInBootedCli('top.php', '', '', array('e_QUERY' => '-1.top.forum'));
+		}
+		finally
+		{
+			e107::getDb()->createQueryBuilder()->delete('user_extended')->where('user_extended_id', $id)->execute();
+		}
+
+		self::assertSame(1, preg_match("#class='forumheader3'>(-?\d+)</td>\s*<td[^>]*><a [^>]*>e107tests top poster</a>#", $page, $rank), $page);
+		self::assertSame('1', $rank[1]);
+	}
+
 	public function testTheTopCommentersLinkToAProfileByIdAndPrintANameAsText()
 	{
 		$id = $this->haveMemberNamed(self::storedName(), 'e107tests_top_commenter');

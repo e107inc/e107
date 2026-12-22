@@ -2120,7 +2120,7 @@ class error_handler
 
 		if(!empty($_E107['cli']))
 		{
-			error_reporting(E_ALL & ~E_NOTICE);
+			error_reporting(PHP_VERSION_ID < 80000 ? E_ALL & ~E_STRICT & ~E_NOTICE : E_ALL & ~E_NOTICE);
 			return;
 		}
 

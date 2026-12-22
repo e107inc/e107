@@ -426,20 +426,43 @@
 
 		public function testThumbPhpDiscardsWhatTheConfigPrintsWithoutANoticeWhenPhpOpenedNoBuffer()
 		{
-			$bom = "require_once(".var_export(__DIR__.'/thumb_config_bom_double.php', true)."); thumb_config_bom_double::wrap(); ";
-
-			$sent = $this->thumbPhp('e_THEME/bootstrap5/images/lumen.png', 0, $bom);
+			$sent = $this->thumbPhp('e_THEME/bootstrap5/images/lumen.png', 0, self::servingConfig("\xEF\xBB\xBF".file_get_contents(APP_PATH.'/e107_config.php')));
 
 			self::assertStringStartsNotWith("\xEF\xBB\xBF", $sent['output'], "the BOM the config printed went out first:\n".$sent['output']);
 			self::assertStringNotContainsString('ob_end_clean()', $sent['output'], 'thumb.php logged a notice clearing a buffer it never opened');
 			self::assertStringContainsString("\x89PNG", $sent['output'], 'thumb.php served no PNG');
 		}
 
+		public function testThumbPhpPassesOnThePortAnOldFormatConfigNames()
+		{
+			$config = "<?php\n";
+			foreach(array('server', 'user', 'password', 'defaultdb', 'prefix') as $setting)
+			{
+				$config .= '$mySQL'.$setting.' = '.var_export(e107::getMySQLConfig($setting), true).";\n";
+			}
+			$config .= "\$mySQLport = '3306';\n";
+			$config .= '$E107_CONFIG = '.var_export(array('site_path' => e107::getInstance()->site_path), true).";\n";
+
+			$sent = $this->thumbPhp('e_THEME/bootstrap5/images/lumen.png', 1, self::servingConfig($config));
+
+			self::assertSame('3306', $sent['port'], "thumb.php did not pass on the port the config names:\n".$sent['output']);
+			self::assertSame(16, $sent['width'], 'thumb.php served no thumbnail from the old-format config');
+		}
+
+		/**
+		 * @param string $config the text the child is to read as e107_config.php
+		 * @return string PHP for {@see e_thumbnailTest::thumbPhp()} to run before thumb.php
+		 */
+		private static function servingConfig($config)
+		{
+			return "require_once(".var_export(__DIR__.'/thumb_config_double.php', true)."); thumb_config_double::serve(".var_export($config, true)."); ";
+		}
+
 		/**
 		 * @param string $src a PNG
 		 * @param int $buffers output buffers the child opens before thumb.php runs, as PHP does for a request when output_buffering is on
 		 * @param string $before PHP the child runs just before thumb.php
-		 * @return array 'width', of the PNG thumb.php served for $src at w=16 in a child of its own and left in those buffers, 'connects', how many database connections it opened, and 'output', what the child printed outside those buffers, stderr included
+		 * @return array 'width', of the PNG thumb.php served for $src at w=16 in a child of its own and left in those buffers, 'connects', how many database connections it opened, 'port', the database port it set e107 up with, and 'output', what the child printed outside those buffers, stderr included
 		 */
 		private function thumbPhp($src, $buffers = 1, $before = '')
 		{
@@ -459,7 +482,7 @@
 			$php .= "\$size = (\$png === false) ? false : getimagesizefromstring(substr(\$body, \$png)); ";
 			$php .= "\$who = e107::getSingleton('e107_traffic')->aTrafficWho; ";
 			$php .= "\$connects = isset(\$who['db Connect']) ? count(\$who['db Connect']) : 0; ";
-			$php .= "echo PHP_EOL.'THUMB-SENT:'.json_encode(array('width' => \$size ? \$size[0] : 0, 'connects' => \$connects)).PHP_EOL; }); ";
+			$php .= "echo PHP_EOL.'THUMB-SENT:'.json_encode(array('width' => \$size ? \$size[0] : 0, 'connects' => \$connects, 'port' => e107::getMySQLConfig('port'))).PHP_EOL; }); ";
 			$php .= $before."require(".var_export($script, true)."); ";
 
 			list($output) = $this->runInCli($php);
