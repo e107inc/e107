@@ -457,8 +457,14 @@ $(document).ready(function()
 			// @see https://github.com/e107inc/e107/issues/2351
 			$.each(sourceData, function (index, element)
 			{
-				element.text = $("<div/>").html(element.text).text();
-				sourceData[index] = element;
+				if(!element.isDecoded)
+				{
+					var inert = document.implementation.createHTMLDocument('').createElement('div');
+
+					inert.innerHTML = element.text;
+					element.text = inert.textContent;
+					element.isDecoded = true;
+				}
 			});
 
 			// Display checklist as comma-separated values.
