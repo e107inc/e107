@@ -15,7 +15,7 @@ class adminUiPrefsSaveScopeTest extends \Test\Unit
 	/**
 	 * @param array      $prefs
 	 * @param array      $posted
-	 * @param array|null $before
+	 * @param mixed      $before
 	 * @return AdminUiPrefsSaveConfigRecorder what the save handed over
 	 */
 	private function save(array $prefs, array $posted, $before = null)
@@ -64,6 +64,26 @@ class adminUiPrefsSaveScopeTest extends \Test\Unit
 
 		$this->assertSame(array('admin_page_perpage' => '13'), $config->written,
 			'A key the screen does not declare is not saved because a hook returned it.');
+	}
+
+	public function testABeforePrefsSaveReturnThatIsNotAnArrayLeavesThePostedOptions()
+	{
+		$this->resetDebugMessages();
+
+		$config = $this->save(
+			array(
+				'admin_page_perpage' => array('title' => 'Per page', 'type' => 'number', 'data' => 'int'),
+				'listPages'          => array('title' => 'List pages', 'type' => 'checkbox', 'data' => 'int'),
+			),
+			array('admin_page_perpage' => '13', 'e-token' => 'token', 'etrigger_save' => 'update'),
+			'Width and height cannot both be zero.'
+		);
+
+		$this->assertSame(array('admin_page_perpage' => '13', 'listPages' => null), $config->written,
+			'A hook that hands back something other than the options array must leave the posted options to be saved.');
+		$this->assertTrue($config->saved);
+		$this->assertStringContainsString('AdminUiPrefsSaveProbeFixture::beforePrefsSave()', $this->debugMessages(),
+			'The hook whose return was set aside is named in debug, so whoever wrote it can see why.');
 	}
 
 	public function testAnUnpostedCheckboxOptionIsStillWrittenEmpty()
