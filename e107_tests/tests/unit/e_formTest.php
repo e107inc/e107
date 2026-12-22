@@ -573,6 +573,41 @@ class e_formTest extends \Codeception\Test\Unit
 		);
 	}
 
+	/**
+	 * A browser reads the name lt in a text area even where more letters follow it.
+	 */
+	public function testAPlainBoxWritesOutEveryNameThatBeginsWithLt()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));
+
+		try
+		{
+			$this->withPostClasses(e_UC_PUBLIC, e_UC_NOBODY, function ()
+			{
+				foreach(array('lt', 'LT', 'ltb', 'ltimes', 'ltri', 'lthree', 'ltx1') as $name)
+				{
+					foreach(array('', ';') as $end)
+					{
+						self::assertSame('Use &amp;'.$name.$end.'b', $this->_frm->plainTextValue('Use &'.$name.$end.'b'), $name.$end);
+						self::assertSame('Use &amp;'.$name.$end.'b', $this->_frm->plainTextValue('Use %26'.$name.$end.'b', true), $name.$end.', as a percent code');
+					}
+				}
+
+				foreach(get_html_translation_table(HTML_ENTITIES, ENT_QUOTES | ENT_HTML5) as $characters => $reference)
+				{
+					if(strpos($characters, '<') !== false && $characters !== "<\xE2\x83\x92")
+					{
+						self::assertSame('&lt;', $reference, 'no other name stands for the sign alone');
+					}
+				}
+			});
+		}
+		finally
+		{
+			$restorePrefs();
+		}
+	}
+
 	public function testAPlainBoxKeepsATextWrittenForEachLanguageAText()
 	{
 		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));

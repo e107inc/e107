@@ -8722,7 +8722,7 @@ var_dump($select_options);*/
 	 */
 	private function withTagStartsAsWritten($text, $author, $inParts)
 	{
-		$tagStart = '~&((?:(?:lt|LT)(?![a-zA-Z]++;)|#0*+60(?!\d)|#[xX]0*+3[cC](?![\da-fA-F]));?+)(?![ \t\d=]|\z)~';
+		$tagStart = '~&((?:lt|LT|#0*+60(?!\d)|#[xX]0*+3[cC](?![\da-fA-F]));?+)(?![ \t\d=]|\z)~';
 		$asWritten = preg_replace($tagStart, '&amp;$1', $text);
 
 		if ($inParts || $asWritten === $text || stripos($text, '[/code]') === false)
@@ -8756,13 +8756,21 @@ var_dump($select_options);*/
 
 	/**
 	 * @param string $text a box's text as {@see e_form::plainTextValue()} gives it
-	 * @return string[] what a browser posts for it: printed as it is, decoded by {@see e_form::renderElement()} or through {@see e_parse::attributeValue()}, in a text area and in a one-line box, which drops line breaks
+	 * @return string[] what a browser posts for it: decoded by {@see e_form::renderElement()}, printed as it is or through {@see e_parse::attributeValue()}, in a text area and in a one-line box, which drops line breaks
 	 */
 	private function waysPosted($text)
 	{
+		$read = array(html_entity_decode($text, ENT_QUOTES, 'UTF-8'));
+
+		foreach (array($text, $this->tp->attributeValue($text)) as $printed)
+		{
+			$read[] = $this->asBrowserReads($printed, false);
+			$read[] = $this->asBrowserReads($printed, true);
+		}
+
 		$ways = array();
 
-		foreach (array($this->asBrowserReads($text), html_entity_decode($text, ENT_QUOTES, 'UTF-8'), $this->asBrowserReads($this->tp->attributeValue($text))) as $posted)
+		foreach ($read as $posted)
 		{
 			$ways[] = preg_replace('~\r\n?|\n~', "\r\n", $posted);
 			$ways[] = preg_replace('~\r\n?|\n~', '', $posted);
@@ -8773,23 +8781,47 @@ var_dump($select_options);*/
 
 	/**
 	 * @param string $text
-	 * @return string $text with its character references read as a browser reads them, those without a semicolon included
+	 * @param bool   $inAttribute whether it stands in an attribute, not in a text area
+	 * @return string $text with its character references read as a browser reads them; of those it reads without a semicolon, the numbers and the names of <, >, & and "
 	 */
-	private function asBrowserReads($text)
+	private function asBrowserReads($text, $inAttribute)
 	{
-		$text = preg_replace_callback('~&#(?:[xX]0*+([\da-fA-F]{1,2})(?![\da-fA-F])|0*+(\d{1,3})(?!\d));?~', function ($reference)
+		return preg_replace_callback('~&(?:#(?:[xX]([\da-fA-F]++)|(\d++));?+|([a-zA-Z][a-zA-Z\d]*+;?+))(=?)~', function ($reference) use ($inAttribute)
 		{
-			$code = isset($reference[2]) ? (int) $reference[2] : (int) hexdec($reference[1]);
+			list($asWritten, $hex, $number, $name, $equals) = $reference;
 
-			if ($code === 38)
+			if ($name === '')
 			{
-				return '&amp;';
+				$code = ($hex === '') ? (float) $number : hexdec($hex);
+
+				if ($code < 1 || $code > 0x10FFFF)
+				{
+					return "\xEF\xBF\xBD".$equals;
+				}
+
+				return (($code < 128) ? chr((int) $code) : html_entity_decode('&#'.$code.';', ENT_QUOTES | ENT_HTML5, 'UTF-8')).$equals;
 			}
 
-			return ($code > 0 && $code < 128) ? chr($code) : $reference[0];
-		}, $text);
+			$read = html_entity_decode('&'.$name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-		return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			if ($read !== '&'.$name || !preg_match('~^(?:lt|LT|gt|GT|amp|AMP|quot|QUOT)~', $name, $sign))
+			{
+				return $read.$equals;
+			}
+
+			$rest = (string) substr($name, strlen($sign[0]));
+
+			if ($rest === ';')
+			{
+				$rest = '';
+			}
+			elseif ($inAttribute && $rest.$equals !== '')
+			{
+				return $asWritten;
+			}
+
+			return html_entity_decode('&'.strtolower($sign[0]).';', ENT_QUOTES).$rest.$equals;
+		}, $text);
 	}
 
 	/**
