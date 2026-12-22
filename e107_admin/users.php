@@ -2903,7 +2903,10 @@ class users_admin_form_ui extends e_admin_form_ui
 
 
 
-			return e107::getUserExt()->renderValue($data, $att['ueType']);
+			$shown = e107::getUserExt()->renderValue($data, $att['ueType']);
+			$isFormatted = (int) $att['ueType'] === EUF_RICHTEXTAREA || $shown !== $data;
+
+			return $isFormatted ? $shown : $this->storedTextAsHtml($shown);
 
 
 		}

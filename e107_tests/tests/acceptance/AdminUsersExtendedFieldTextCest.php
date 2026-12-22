@@ -29,6 +29,33 @@ class AdminUsersExtendedFieldTextCest
 		}
 	}
 
+	public function theUserListShowsTagsInATextFieldAsText(AcceptanceTester $I)
+	{
+		$raw = 'Look <img id=r7xlist src=x> here';
+		$this->haveMemberWithField($I, 1, $raw);
+
+		$this->openUserListWithField($I);
+		$I->see($raw);
+		$I->dontSeeElement('#r7xlist');
+	}
+
+	public function theUserListShowsTheFormattingOfARichTextField(AcceptanceTester $I)
+	{
+		$this->haveMemberWithField($I, 14, 'Look <em id=r7xlist>here</em>');
+
+		$this->openUserListWithField($I);
+		$I->see('here', '#r7xlist');
+	}
+
+	private function openUserListWithField(AcceptanceTester $I)
+	{
+		$list = '/e107_admin/users.php?mode=main&action=list';
+
+		$I->loginAsAdmin();
+		$I->sendPostRequest($list, array('etrigger_ecolumns' => 1, 'e-columns' => array('user_name', self::COLUMN), 'e-token' => $I->grabFreshAdminToken($list)));
+		$I->amOnPage($list.'&searchquery=r7xboxmember');
+	}
+
 	public function aMembersTextFieldKeepsTheirTextInsideItsValue(AcceptanceTester $I)
 	{
 		$member = $this->haveMemberWithField($I, 1, self::LINE);
