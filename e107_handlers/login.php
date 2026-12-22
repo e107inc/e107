@@ -11,6 +11,7 @@
 */
 
 use e107\Database\QueryBuilder;
+use e107\SocialLogin\LinkedAccounts;
 
 if (!defined('e107_INIT')) { exit; }
 
@@ -194,7 +195,10 @@ class userlogin
 			}
 		}
 
-		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
+		if ($forceLogin !== 'provider')
+		{
+			$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
+		}
 
 		// Check secure image
 		if (!$forceLogin && !empty($pref[$this->secImageType]) && extension_loaded('gd'))
@@ -416,9 +420,17 @@ class userlogin
 			return FALSE;
 		}
 
-		$qb = e107::getDb()->createQueryBuilder()->select('*')->from('user');
-		$this->applyLookupCriteria($qb, $username, $forceLogin);
-		$rows = $qb->fetchAll();
+		if ($forceLogin === 'provider')
+		{
+			$linkedAccounts = new LinkedAccounts(e107::getDb());
+			$rows = $linkedAccounts->rowsFor($username);
+		}
+		else
+		{
+			$qb = e107::getDb()->createQueryBuilder()->select('*')->from('user');
+			$this->applyLookupCriteria($qb, $username, $forceLogin);
+			$rows = $qb->fetchAll();
+		}
 
 		if (count($rows) !== 1) 	// Handle duplicate emails as well // Invalid user
 		{
@@ -445,12 +457,12 @@ class userlogin
 		$pref = e107::getPref();
 		$tp = e107::getParser();
 
-		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
-		
 		if($forceLogin === 'provider')
 		{
 			return "{$dbAlias}`user_xup`='".$tp->toDB($username)."'";
 		}
+
+		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
 
         $qry[0] = "{$dbAlias}`user_loginname`= '".$tp->toDB($username)."'";  // username only  (default)
 		$qry[1] = "{$dbAlias}`user_email` = '".$tp->toDB($username)."'";   // email only
@@ -476,13 +488,13 @@ class userlogin
 	{
 		$pref = e107::getPref();
 
-		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
-
 		if($forceLogin === 'provider')
 		{
 			$qb->where('user_xup', $username);
 			return;
 		}
+
+		$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
 
 		// 0: username only (default), 1: email only, 2: username or email
 		$mode = (!$forceLogin && varset($pref['allowEmailLogin'], 0)) ? (int) $pref['allowEmailLogin'] : 0;

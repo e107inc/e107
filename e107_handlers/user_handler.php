@@ -1793,27 +1793,27 @@ class e_user_provider
 
 
 			// user_name, user_xup, user_email and user_loginname shouldn't match
+			$linkedAccounts = new \e107\SocialLogin\LinkedAccounts($sql);
+			$linked = $linkedAccounts->rowsFor($userdata['user_xup']);
+
 			$uidQuery = $sql->createQueryBuilder()
 				->select('user_id')
 				->from('user')
-				->where('user_xup', $this->userId());
+				->where('user_loginname', $userdata['user_loginname'])
+				->orWhere('user_name', $userdata['user_name']);
 			if (!empty($userdata['user_email']))
 			{
 				$uidQuery->orWhere('user_email', $userdata['user_email']);
 			}
-			$uid = $uidQuery
-				->orWhere('user_loginname', $userdata['user_loginname'])
-				->orWhere('user_name', $userdata['user_name'])
-				->fetchOne();
 
-			if ($uid)
+			if ($linked || $uidQuery->fetchOne())
 			{
 				// $this->login($redirectUrl); // auto-login
 				if (e107::getUser()->loginProvider($this->userId()))
 				{
 					$this->updateXupProfile($profile);
 				}
-				elseif (!$sql->createQueryBuilder()->select('user_id')->from('user')->where('user_xup', $userdata['user_xup'])->fetchOne())
+				elseif (!$linked)
 				{
 					e107::getMessage()->addError("User already exists but is not connected through this social login provider");
 				}
