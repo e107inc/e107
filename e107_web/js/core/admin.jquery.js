@@ -811,6 +811,12 @@ $(document).ready(function()
 			$(link).closest("li").addClass("active");
 		};
 		
+		var linkTo = function (links, href) {
+			return $(links).filter(function () {
+				return $(this).attr("href") === href;
+			}).first();
+		};
+		
 		var switchPanel = function (link, effect) {
 		 	$(panelLinks).each(function(index) {
 				$(panelOf(this)).hide().removeClass('e-hideme');
@@ -837,7 +843,7 @@ $(document).ready(function()
 		
 		// plugin navigation hash
 		var rememberedPanel = /^#nav-+/.test(window.location.hash)
-			? $(panelLinks + "[href='" + window.location.hash.replace('nav-', '') + "']").first()
+			? linkTo(panelLinks, window.location.hash.replace('nav-', ''))
 			: $();
 		
 		if(rememberedPanel.length) {
@@ -1192,9 +1198,7 @@ $(document).ready(function()
 			});
 
 			if(/^#doc-/.test(window.location.hash)) {
-				showDoc($(docLinks).filter(function () {
-					return $(this).attr("href") === window.location.hash;
-				}).first());
+				showDoc(linkTo(docLinks, window.location.hash));
 			}
 		}
 
