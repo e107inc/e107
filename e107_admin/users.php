@@ -3526,10 +3526,11 @@ class users_admin_form_ui extends e_admin_form_ui
 			"<span class='label label-info label-status'>".LAN_BOUNCED."</span>",
 			"<span class='label label-important label-danger label-status'>".USRLAN_56."</span>", // Deleted
 		);
+		$choices = array_map('strip_tags', $bo);
 
 		if($mode == 'filter' || $mode == 'batch')
 		{
-			return 	$bo;
+			return $choices;
 		}
 
 		$perms = $this->getController()->getModel()->get('user_perms');
@@ -3542,7 +3543,7 @@ class users_admin_form_ui extends e_admin_form_ui
 				return "<div style='width:120px'>".vartrue($bo[$curval],' ')."</div>";
 			}
 
-			return $this->select('user_ban',$bo,$curval);
+			return $this->select('user_ban', $choices, $curval);
 		}	
 
 		return vartrue($bo[$curval],' '); // ($curval == 1) ? ADMIN_TRUE_ICON : '';	
