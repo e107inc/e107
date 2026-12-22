@@ -22,6 +22,81 @@ HUGERTE
 		'serialisation_only' => true,
 		'reason' => 'HugeRTE\'s sanitiser, which stays on, trims the blank the media manager leaves at the end of the class attribute (line 17468 of hugerte.js), so the element keeps the same class.',
 	),
+	'struck_text' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>Some <s>struck</s> text.</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE reads a strike element as s (lines 14919 to 14923 of hugerte.js), and e107\'s save takes an s element out and keeps its text, so once the text is edited the words are no longer struck through. TinyMCE 4 made it a span with text-decoration: line-through (lines 20176 to 20181 of tinymce.js), which the save keeps. Saved untouched, the text keeps its strike, and the Strikethrough button writes the span under both engines (the formats HugeRTE is given).',
+	),
+	'misnested_inline' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>One <b>bold <i>both</i></b><i> italic</i> two.</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE parses with the browser\'s HTML parser (lines 18457 and 18464 of hugerte.js), which goes on with the italic after the bold ends, as the page shows the stored text; TinyMCE 4\'s own parser ended the italic with the bold.',
+	),
+	'link_around_blocks' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<a href="/news.php">
+<div class="card">
+<h3>Head</h3>
+<p>Text</p>
+</div>
+</a>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE\'s schema lets a link hold blocks (line 2823 of hugerte.js) and keeps it, where TinyMCE 4\'s lets it hold phrases alone (line 5472 of tinymce.js) and drops the link around the card.',
+	),
+	'nested_paragraph' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>One</p>
+<div>two</div>
+<p>three.</p>
+<p></p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE parses with the browser\'s HTML parser (lines 18457 and 18464 of hugerte.js), which ends a paragraph where a block starts inside it and makes an empty paragraph of the end tag left over; TinyMCE 4\'s own parser dropped that tag. The e107 plugin drops such a paragraph in a quote only.',
+	),
+	'padded_attributes' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p class="lead" title="A title">Text.</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => true,
+		'reason' => 'HugeRTE\'s sanitiser, which stays on, trims the blanks at both ends of an attribute\'s value (line 17468 of hugerte.js). The class is the same, and so are the words of the title.',
+	),
+	'noscript' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>Text.</p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE\'s sanitiser, which stays on, removes a noscript element that holds an element, with everything in it (line 17178 of hugerte.js). A form whose save keeps an untouched text keeps it until the text is edited; a form that draws an editor area of its own loses it on any save, with nothing touched. One that holds plain text alone stays.',
+	),
+	'object_fallback' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p><object>
+<p>No viewer.</p>
+</object></p>[/html]
+HUGERTE
+		,
+		'serialisation_only' => true,
+		'reason' => 'HugeRTE writes a line break before and after a paragraph inside an object, where TinyMCE 4 wrote none.',
+	),
+	'template_contents' => array(
+		'hugerte' => <<<'HUGERTE'
+[html]<p>Text.</p>
+<div></div>[/html]
+HUGERTE
+		,
+		'serialisation_only' => false,
+		'reason' => 'HugeRTE builds its tree from the child nodes a browser gives an element (line 18300 of hugerte.js), and what a template element holds is not among them, so the element comes out empty; TinyMCE 4\'s own parser read it as the element\'s children. e107 takes the element out under either engine and leaves what it held: as it takes the text from the editor where the author may post script, as here, and in its save for every author. So after an edited save its words are on the page under TinyMCE 4 and gone under HugeRTE. A form that draws an editor area of its own loses them on any save, with nothing touched.',
+	),
 	'typed_before_a_one_letter_word' => array(
 		'hugerte' => "[html]<p>xA paragraph with\xC2\xA0<strong>red text</strong> in it.</p>[/html]",
 		'serialisation_only' => false,

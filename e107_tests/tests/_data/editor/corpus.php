@@ -284,4 +284,122 @@ STORED
 		'needs' => array('prefs' => array('post_script' => 250)),
 		'note' => 'A link with a javascript: address in a row an older editor saved for an author who may post script; a save replaces the address, so this value is written by hand.',
 	),
+	'struck_text' => array(
+		'stored' => <<<'STORED'
+[html]<p>Some <strike>struck</strike> text.</p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'Text struck through with the old strike element, as an older editor or a hand wrote it.',
+	),
+	'misnested_inline' => array(
+		'stored' => <<<'STORED'
+[html]<p>One <b>bold <i>both</b> italic</i> two.</p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'Two inline elements closed in the wrong order, written by hand.',
+	),
+	'link_around_blocks' => array(
+		'stored' => <<<'STORED'
+[html]<a href=&quot;/news.php&quot;><div class=&quot;card&quot;><h3>Head</h3><p>Text</p></div></a>[/html]
+STORED
+		,
+		'todb_identity' => true,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'A link around a whole card, written by hand.',
+	),
+	'nested_paragraph' => array(
+		'stored' => <<<'STORED'
+[html]<p>One <div>two</div> three.</p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'A block inside a paragraph, written by hand.',
+	),
+	'padded_attributes' => array(
+		'stored' => <<<'STORED'
+[html]<p class=&quot; lead &quot; title=&quot; A title &quot;>Text.</p>[/html]
+STORED
+		,
+		'todb_identity' => true,
+		'rewritten_by_tinymce4' => false,
+		'image' => false,
+		'note' => 'Attribute values with blanks at their ends, written by hand.',
+	),
+	'element_ids' => array(
+		'stored' => <<<'STORED'
+[html]<h2 id=&quot;title&quot;>Title</h2>
+<p id=&quot;images&quot;>Images</p>
+<p><a name=&quot;links&quot;></a>Links</p>
+<p id=&quot;about&quot;>About</p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'Ids and an old-style anchor for links into the page, written by hand.',
+	),
+	'noscript' => array(
+		'stored' => <<<'STORED'
+[html]<p>Text.</p>
+<noscript><p>No script.</p></noscript>[/html]
+STORED
+		,
+		'todb_identity' => true,
+		'rewritten_by_tinymce4' => false,
+		'image' => false,
+		'note' => 'What a browser without script shows, written by hand.',
+	),
+	'object_fallback' => array(
+		'stored' => <<<'STORED'
+[html]<p><object data=&quot;/e107_media/manual.pdf&quot; type=&quot;application/pdf&quot; width=&quot;400&quot; height=&quot;300&quot;><p>No viewer.</p></object></p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'An object with a paragraph to show in its place, written by hand.',
+	),
+	'template_contents' => array(
+		'stored' => <<<'STORED'
+[html]<p>Text.</p>
+<div><template><p class=&quot;card&quot;>A card.</p></template></div>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'A template element that a script on the page copies from, written by hand.',
+	),
+	'drawing_title' => array(
+		'stored' => <<<'STORED'
+[html]<p>Text.</p>
+<p><svg width=&quot;9&quot;><title>A <b>drawing</b></title></svg></p>[/html]
+STORED
+		,
+		'todb_identity' => false,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'note' => 'A drawing whose title holds an element, written by hand.',
+	),
+	'contact_form' => array(
+		'stored' => <<<'STORED'
+[html]<p>Write to us.</p>
+<form action=&quot;/contact.php&quot; method=&quot;post&quot;><p><input type=&quot;text&quot; name=&quot;name&quot;> <input type=&quot;text&quot; name=&quot;email&quot;> <input type=&quot;submit&quot; name=&quot;submit&quot; value=&quot;Send&quot;></p></form>[/html]
+STORED
+		,
+		'todb_identity' => true,
+		'rewritten_by_tinymce4' => true,
+		'image' => false,
+		'needs' => array('prefs' => array('post_script' => 250)),
+		'note' => 'A form with fields called like properties of a form, written by hand by an author who may post script.',
+	),
 );
