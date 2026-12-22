@@ -28,4 +28,5 @@ return [
     'LAN_FAQS_014' => "Please [register] and/or login to post a question.",
     'LAN_FAQS_015' => "Not permitted.",
     'LAN_FAQS_016' => "You have requested answers to the following questions:",
+    'LAN_FAQS_QUESTION_TOO_SHORT' => "Your question is too short. Please use at least [x] characters.",
 ];
