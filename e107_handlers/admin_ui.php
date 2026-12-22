@@ -7929,10 +7929,10 @@ class e_admin_ui extends e_admin_controller_ui
 		}
 
 		$_name = $_POST['name'];
-		$_value = $_POST['value'];
-		$_token = $_POST['token'];
+		$_value = varset($_POST['value'], null);
+		$_token = varset($_POST['token'], '');
 
-		$parms = $this->fields[$_name]['readParms'] ? $this->fields[$_name]['readParms'] : '';
+		$parms = varset($this->fields[$_name]['readParms'], '');
 		if(!is_array($parms))
 		{
 			parse_str($parms, $parms);

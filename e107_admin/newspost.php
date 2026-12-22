@@ -216,9 +216,15 @@ class news_cat_ui extends e_admin_ui
 		
 		public function beforeUpdate($new_data, $old_data, $id)
 		{
-			if(isset($new_data['category_sef']) && empty($new_data['category_sef']))
+			if(!isset($new_data['category_sef']))
 			{
-				$new_data['category_sef'] = eHelper::title2sef($new_data['category_name']);
+				return $new_data;
+			}
+
+			if(empty($new_data['category_sef']))
+			{
+				$title = isset($new_data['category_name']) ? $new_data['category_name'] : html_entity_decode($old_data['category_name'], ENT_QUOTES, 'UTF-8');
+				$new_data['category_sef'] = eHelper::title2sef($title);
 			}
 
 			$sef = e107::getParser()->toDB($new_data['category_sef']);
