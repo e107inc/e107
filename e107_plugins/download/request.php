@@ -138,8 +138,7 @@ class download_request
 							$mstr .= $mid . "," . $address . "," . $requests . chr(1);
 						}
 					}
-					$sql->update("download", "download_requested = download_requested + 1, download_mirror = '{$mstr}' WHERE download_id = '" . intval($download_id) . "'");
-					$sql->update("download_mirror", "mirror_count = mirror_count + 1 WHERE mirror_id = '" . intval($mirror_id) . "'");
+					self::countMirrorRequest($download_id, $mirror_id, $mstr);
 
 					if(!empty($gaddress))
 					{
@@ -242,8 +241,7 @@ class download_request
 								$mstr .= $mid . "," . $address . "," . $requests . chr(1);
 							}
 						}
-						$sql->update("download", "download_requested = download_requested + 1, download_mirror = '{$mstr}' WHERE download_id = '" . intval($download_id) . "'");
-						$sql->update("download_mirror", "mirror_count = mirror_count + 1 WHERE mirror_id = '" . intval($mirror_id) . "'");
+						self::countMirrorRequest($download_id, $mirror_id, $mstr);
 						if(!empty($gaddress))
 						{
 							e107::getRedirect()->goOffsite(self::decorate_download_location($gaddress));
@@ -567,6 +565,22 @@ class download_request
 				}
 			}
 		}
+	}
+
+	/**
+	 * Count one request for a download that one of its mirrors serves.
+	 *
+	 * @param int|string $downloadId
+	 * @param int|string $mirrorId
+	 * @param string $mirrorList the download's mirrors with their new counts, as text for the download_mirror column
+	 * @return void
+	 */
+	private static function countMirrorRequest($downloadId, $mirrorId, $mirrorList)
+	{
+		$sql = e107::getDb();
+
+		$sql->update('download', "download_requested = download_requested + 1, download_mirror = '" . $sql->escape($mirrorList) . "' WHERE download_id = " . (int) $downloadId);
+		$sql->update('download_mirror', 'mirror_count = mirror_count + 1 WHERE mirror_id = ' . (int) $mirrorId);
 	}
 
 	private static function decorate_download_location($url)

@@ -1,5 +1,7 @@
 <?php
 
+use Codeception\Example;
+
 /**
  * P6 item 7. request.php has two branches that serve a download, and only one
  * of them asks whether the download is still active.
@@ -95,9 +97,10 @@ class DownloadMirrorActiveCest
 	 * @param AcceptanceTester $I
 	 * @param int $active
 	 * @param int $class download_class
+	 * @param string $addressEnd text after the mirror's address
 	 * @return int download id
 	 */
-	private function haveDownload(AcceptanceTester $I, $active, $class = 0)
+	private function haveDownload(AcceptanceTester $I, $active, $class = 0, $addressEnd = '')
 	{
 		return $I->haveInDatabase('e107_download', array(
 			'download_name'        => 'P6 mirror download '.$this->needle.' '.$active.' '.$class,
@@ -116,7 +119,7 @@ class DownloadMirrorActiveCest
 			'download_comment'     => 0,
 			'download_class'       => $class,
 			// mid,address,requests - the shape request.php parses at :137-148
-			'download_mirror'      => $this->mirrorId.','.$this->mirrorAddress().',0'.chr(1),
+			'download_mirror'      => $this->mirrorId.','.$this->mirrorAddress().$addressEnd.',0'.chr(1),
 			'download_mirror_type' => 0,
 			'download_visible'     => 0,
 		));
@@ -248,6 +251,38 @@ class DownloadMirrorActiveCest
 			'mirror_id'    => $this->mirrorId,
 			'mirror_count' => 1,
 		));
+	}
+
+	/**
+	 * @dataProvider mirrorRequests
+	 */
+	public function anApostropheInAMirrorAddressIsStoredAsText(AcceptanceTester $I, Example $example)
+	{
+		$I->wantTo('count a download whose mirror address holds an apostrophe, asked for '.$example['by']);
+
+		$downloadId = $this->haveDownload($I, 1, 0, "&name=it's");
+
+		$I->stopFollowingRedirects();
+		$I->amOnPage('/e107_plugins/download/request.php?'.sprintf($example['query'], $downloadId, $this->mirrorId));
+		$I->startFollowingRedirects();
+		$I->seeResponseCodeIs(302);
+
+		$I->seeInDatabase('e107_download', array(
+			'download_id'        => $downloadId,
+			'download_requested' => 1,
+			'download_mirror'    => $this->mirrorId.','.$this->mirrorAddress()."&name=it's,1".chr(1),
+		));
+	}
+
+	/**
+	 * @return array
+	 */
+	protected function mirrorRequests()
+	{
+		return array(
+			array('by' => 'through a mirror', 'query' => 'mirror.%1$d.%2$d'),
+			array('by' => 'by its id', 'query' => '%1$d'),
+		);
 	}
 
 	/**
