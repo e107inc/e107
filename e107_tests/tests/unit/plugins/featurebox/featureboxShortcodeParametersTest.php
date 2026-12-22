@@ -37,6 +37,22 @@ class featureboxShortcodeParametersTest extends \Codeception\Test\Unit
 		self::assertStringContainsString('href="'.self::ADDRESS.'"', $printed);
 	}
 
+	public function testTheUrlPrintsTheTextItIsGiven()
+	{
+		self::assertStringEndsWith('>Download</a>', $this->printed('{FEATUREBOX_URL=button=1&text=Download}'));
+		self::assertStringEndsWith('>Download</a>', $this->printed('{FEATUREBOX_URL: button=1&text=Download}'));
+	}
+
+	public function testTheUrlPrintsThePhraseItsTextNames()
+	{
+		self::assertStringEndsWith('>'.LAN_SEARCH.'</a>', $this->printed('{FEATUREBOX_URL=text=LAN_SEARCH}'));
+	}
+
+	public function testTheUrlWithoutTextPrintsMore()
+	{
+		self::assertStringEndsWith('>'.LAN_MORE.'</a>', $this->printed('{FEATUREBOX_URL=button=1}'));
+	}
+
 	public function testTheThumbReadsTheColonForm()
 	{
 		$src = $this->printed('{FEATUREBOX_THUMB=src}');
