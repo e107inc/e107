@@ -1857,7 +1857,7 @@ class e107_user_extended
 
 	/**
 	 * @param string[] $identifiers a DB Table Field's table, then the columns it reads
-	 * @return bool false when the table is one core keeps credentials or logs in, or a column's name says it holds a password, salt, session, token or secret, or it is the address or name members sign in with
+	 * @return bool false when the table is one core keeps credentials or logs in, or a column's name says it holds a password, salt, session, token or secret, or it is the address or name members sign in with or their settings, which hold a second password hash
 	 */
 	private function isReadableDbField(array $identifiers)
 	{
@@ -1868,7 +1868,7 @@ class e107_user_extended
 		{
 			$column = strtolower((string) $column);
 
-			if(preg_match('/passw|pwd|salt|sess|token|secret/', $column) || ($table === 'user' && in_array($column, array('user_email', 'user_loginname'), true)))
+			if(preg_match('/passw|pwd|salt|sess|token|secret/', $column) || ($table === 'user' && in_array($column, array('user_email', 'user_loginname', 'user_prefs'), true)))
 			{
 				$readable = false;
 			}
