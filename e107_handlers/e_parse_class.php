@@ -8675,10 +8675,10 @@ class e_parse
 			$value = str_replace(array('__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__'), array('{{{', '}}}'), $value); // temporarily change {e_XXX} to {{{e_XXX}}}
 
 
-			$newNode = $doc->createElement($node->nodeName);
+			$newNode = $doc->createElement(strpos($node->nodeName, 'pre') === 0 ? 'pre' : 'code');
 			$value = preg_replace_callback('/&#[0-9]{3,7};/', function ($reference)
 			{
-				return mb_decode_numericentity($reference[0], array(0x80, 0xd7ff, 0, 0xffff, 0xe000, 0xfffd, 0, 0xffff), 'UTF-8');
+				return mb_decode_numericentity($reference[0], array(0x80, 0xd7ff, 0, 0x1fffff, 0xe000, 0xfffd, 0, 0x1fffff, 0x10000, 0x10ffff, 0, 0x1fffff), 'UTF-8');
 			}, $value);
 			$newNode->nodeValue = preg_replace('/&(?!(?:amp|lt|gt|quot|#x9|#xA|#xD);)/', '&amp;', $value);
 

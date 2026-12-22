@@ -20,6 +20,36 @@ class e_parse_cleanHtmlUnwrapTest extends \Test\Unit
 		return $tp;
 	}
 
+	public static function namesThatOnlyBeginWithPreOrCode()
+	{
+		return array(
+			'a word with an accent'   => array("O <pre\xC3\xA7o> do livro", 'pre'),
+			'a word with a comma'     => array('O <code,x> do livro', 'code'),
+			'a word with a quote'     => array("O <pre'> do livro", 'pre'),
+			'a word with an emoji'    => array("O <code\xF0\x9F\x98\x80> do livro", 'code'),
+			'a word of letters alone' => array('O <preview> do livro</preview>', 'pre'),
+		);
+	}
+
+	/**
+	 * @dataProvider namesThatOnlyBeginWithPreOrCode
+	 */
+	public function testAWordInAngleBracketsThatBeginsWithPreOrCodeIsRebuiltAsThatElement($typed, $element)
+	{
+		$clean = $this->parserWithoutScriptAccess()->cleanHtml($typed);
+
+		$this->assertSame(1, preg_match('#^O <' . $element . '>[^<]* do livro[^<]*</' . $element . '>$#', $clean), $clean);
+		$this->assertSame($clean, $this->parserWithoutScriptAccess()->cleanHtml($clean));
+	}
+
+	public function testAnEmojiInANameInsidePreIsNotShownAsANumber()
+	{
+		$clean = $this->parserWithoutScriptAccess()->cleanHtml("<pre>List<Gr\xF0\x9F\x98\x80e></pre>");
+
+		$this->assertSame(0, strpos($clean, '<pre>List&lt;gr'), $clean);
+		$this->assertFalse(strpos($clean, '&amp;#'), $clean);
+	}
+
 	public static function inlineTagsOffTheAllowList()
 	{
 		$tags = array('font', 'strike', 's', 'del', 'kbd', 'q', 'tt', 'big', 'var', 'dfn', 'samp', 'acronym', 'mark', 'time', 'bdi', 'center');
