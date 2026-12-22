@@ -80,7 +80,6 @@ class cron_admin_ui extends e_admin_ui
 		
 		// }
 		private $curCrons = array();
-		private $activeCrons = 0;
 				
 		function init()
 		{
@@ -104,17 +103,12 @@ class cron_admin_ui extends e_admin_ui
 				$this->setCronPwd();
 			}
 			
-			$sql->gen("SELECT cron_function,cron_active FROM #cron ");
+			$sql->gen("SELECT cron_function FROM #cron ");
 			while($row = $sql->fetch())
 			{
 				$this->curCrons[] = $row['cron_function'];
-				if($row['cron_active']==1)
-				{
-					$this->activeCrons++;	
-				}
 			}
 			
-			$this->lastRefresh();
 			// Import Core and Plugin e_cron data 
 			
 			$cronDefaults['_system'] = array(
@@ -404,9 +398,11 @@ class cron_admin_ui extends e_admin_ui
 				$when = "<b>".LAN_NEVER."</b>";
 			}
 
+			$activeCrons = (int) e107::getDb()->count('cron', '(*)', 'cron_active = 1');
+
 			$mes->setTitle(LAN_STATUS, E_MESSAGE_INFO);
 			$mes->addInfo("<b>".LAN_STATUS.":</b> ".$status."<br />"
-				."<b>".LAN_CRON_11.":</b> <span class='badge'>".$this->activeCrons."</span><br />"
+				."<b>".LAN_CRON_11.":</b> <span class='badge'>".$activeCrons."</span><br />"
 				."<b>".LAN_CRON_12.":</b> ".$when);
 
 			$refusal = cronScheduler::lastRefusal();
@@ -435,6 +431,21 @@ class cron_admin_ui extends e_admin_ui
 			{
 				$mes->addWarning(str_replace('[x]', $this->setupLink(false), LAN_CRON_NEVER_REPORTED));
 			}
+		}
+
+		public function ListHeader()
+		{
+			$this->lastRefresh();
+		}
+
+		public function EditHeader()
+		{
+			$this->lastRefresh();
+		}
+
+		public function SetupHeader()
+		{
+			$this->lastRefresh();
 		}
 
 		/**
