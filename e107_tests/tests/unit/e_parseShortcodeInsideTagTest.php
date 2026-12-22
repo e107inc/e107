@@ -33,6 +33,12 @@ class e_parseShortcodeInsideTagTest extends \Codeception\Test\Unit
 			'closed after the tag'        => array('<p><b title="{SOCIALSHARE: class=a tabindex=0 autofocus onfocus=alert(1) b&x=">S</b>}</p>'),
 			'closed after the bbcode'     => array('[img]http://x.example/a.png?{PROFILE=x tabindex=1 autofocus onfocus=alert(1) y[/img]}'),
 			'beside a lone quote'         => array('<p><b title="x &quot; y=&quot;{PRINT_ITEM=a tabindex=0 autofocus onfocus=alert(1) b^news.1}&quot; z \'">P</b></p>'),
+			'opened before the tag'       => array('<p>{A<b title="} tabindex=0 autofocus onfocus=alert(1) x">B</b></p>'),
+			'opened before two tags'      => array('<p>{A<i class="a"></i><b title="} tabindex=0 autofocus onfocus=alert(1) x">B</b></p>'),
+			'no name, with a mode'        => array('<p>{A b|<b title="} tabindex=0 autofocus onfocus=alert(1) x">B</b></p>'),
+			'no name, a tag as its mode'  => array('<p>{A b|<b title="x">B</b>} tabindex=0 autofocus onfocus=alert(1) </p>'),
+			'named, over the tag'         => array('<p>{PRINT_ITEM=<b title="} tabindex=0 autofocus onfocus=alert(1) x">B</b></p>'),
+			'named with a mode'           => array('<p>{PRINT_ITEM|<b title="} tabindex=0 autofocus onfocus=alert(1) x">B</b></p>'),
 		);
 	}
 
