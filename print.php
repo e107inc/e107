@@ -105,7 +105,7 @@ else // @todo move to e107_plugins/news/e_print.php
 	require_once(e_HANDLER."news_class.php");
 	$ix = new news;
 
-	$print_text = $ix->render_newsitem($row, 'return', '', $template, null);
+	$print_text = $ix->render_newsitem($row, 'extend', '', $template, array('return' => true, 'current_action' => 'extend'));
 	//$print_text = ob_get_flush();
 
 	$print_text .= "<br /><br /><hr />".
