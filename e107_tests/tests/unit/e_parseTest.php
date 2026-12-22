@@ -4849,20 +4849,18 @@ Your browser does not support the audio tag.
 
 	public function testCleanHtmlKeepsNoCommentOrRawTextThatWouldEndEarlyOnceStored()
 	{
-		$this->tp->setScriptAccess(e_UC_NOBODY);
-
 		foreach (array('<html>', '</html>', '</body>', '</br>', '</source>', "\x01", "\x0C") as $dropped)
 		{
-			foreach (array('<!-- -' . $dropped . '-><b onclick="bad()">h</b> -->', '<iframe src="/x"></ifr' . $dropped . 'ame><b onclick="bad()">h</b></iframe>') as $html)
+			foreach (array('<!-- -' . $dropped . '-><b zz="1">h</b> -->', '<iframe src="/x"></ifr' . $dropped . 'ame><b zz="1">h</b></iframe>') as $html)
 			{
 				$cleaned = $this->tp->cleanHtml('<p>a</p>' . $html . '<p>z</p>');
 
-				self::assertStringNotContainsString('onclick', preg_replace('#<!--.*?-->|<iframe[^>]*>.*?</iframe>#s', '', $cleaned), rawurlencode($html));
+				self::assertStringNotContainsString('zz', preg_replace('#<!--.*?-->|<iframe[^>]*>.*?</iframe>#s', '', $cleaned), rawurlencode($html));
 				self::assertStringEndsWith('<p>z</p>', $cleaned, rawurlencode($html));
 			}
 		}
 
-		self::assertSame('<noscript><b>k</b></noscript>', $this->tp->cleanHtml('<noscript><!--</noscript><b onclick="bad()">h</b>--><b>k</b></noscript>'));
+		self::assertSame('<noscript><b>k</b></noscript>', $this->tp->cleanHtml('<noscript><!--</noscript><b zz="1">h</b>--><b>k</b></noscript>'));
 
 		$comments = '<p>x</p><!-- a < b --><!----><!-- c ---><!--[if !IE]><!--><p>y</p><!--<![endif]-->';
 
