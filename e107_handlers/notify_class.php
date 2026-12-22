@@ -476,17 +476,27 @@ class notify
 				{
 					foreach($value as $k => $v)
 					{
-						$message .= str_replace("user_","",$k).': '.$v.'<br />';
+						$message .= $this->line(str_replace("user_","",$k), $v);
 					}
 				}
 				else
 				{
-					$message .=  $key.': '.$value.'<br />';
+					$message .= $this->line($key, $value);
 				}
 			}
 		}
 
 		$this->sendForAuthor(0, 'usersup', defset('NT_LAN_US_1'), $message);
+	}
+
+	/**
+	 * @param string $name
+	 * @param string $value text as it was posted
+	 * @return string both as text on a line of an HTML mail
+	 */
+	private function line($name, $value)
+	{
+		return htmlspecialchars($name.': '.$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'<br />';
 	}
 
 	/**

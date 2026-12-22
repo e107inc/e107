@@ -54,6 +54,27 @@ class notifyTest extends \Test\Unit
 
 	}
 
+	public function testASignupNoticePrintsWhatWasPostedAsText()
+	{
+		$sent = null;
+		$notify = $this->make('notify', array('sendForAuthor' => function ($author, $event, $subject, $message) use (&$sent)
+		{
+			$sent = $message;
+		}));
+
+		$notify->notify_usersup(array(
+			'loginname'   => 'newcomer',
+			'<i>name</i>' => '<a href="https://example.com/">Sign in</a>',
+			'realname'    => "Jos\xE9",
+			'ue'          => array('user_<b>town</b>' => "O'Hare & <img src=x>"),
+		));
+
+		$this->assertSame('loginname: newcomer<br />'
+			.'&lt;i&gt;name&lt;/i&gt;: &lt;a href=&quot;https://example.com/&quot;&gt;Sign in&lt;/a&gt;<br />'
+			."realname: Jos\xEF\xBF\xBD<br />"
+			.'&lt;b&gt;town&lt;/b&gt;: O&#039;Hare &amp; &lt;img src=x&gt;<br />', $sent);
+	}
+
 	/**
 	 * @return array one stored plugin entry each: its event id, its include, its legacy flag, the folders in e_notify_list and in plug_installed, and the callback it registers, or null
 	 */
