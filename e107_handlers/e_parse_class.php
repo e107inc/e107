@@ -6046,7 +6046,7 @@ class e_parse
 	}
 
 	/**
-	 * html_entity_decode() for HTML that adds no element and no attribute: entities stay as they are in a comment and a tag name, '<' and '>' everywhere, and '"' anywhere but in text or between a tag's attributes; '' if the text cannot be searched.
+	 * html_entity_decode() for HTML that adds no element and no attribute: entities stay as they are in a comment and a tag name, '<' and '>' everywhere, and quotes anywhere but in text or between a tag's attributes; '' if the text cannot be searched.
 	 *
 	 * @param string $text
 	 * @return string
@@ -6061,8 +6061,9 @@ class e_parse
 
 			if ($token[0] === '&')
 			{
-				$character = html_entity_decode($token, ENT_COMPAT, 'UTF-8');
-				$keep = $inside === '<!--' || $character === '<' || $character === '>' || ($character === '"' && $inside !== '' && $inside !== '<');
+				$character = html_entity_decode($token, ENT_QUOTES, 'UTF-8');
+				$isQuote = $character === '"' || $character === "'";
+				$keep = $inside === '<!--' || $character === '<' || $character === '>' || ($isQuote && $inside !== '' && $inside !== '<');
 
 				return $keep ? $token : $character;
 			}

@@ -1909,6 +1909,17 @@ EXPECTED;
 	}
 
 	/**
+	 * toEmail() restores both kinds of stored attribute quote, so a value keeps the delimiters it was cleaned with.
+	 */
+	public function testToEmailRestoresAnAttributeDelimitedByApostrophes()
+	{
+		$stored = '<p title=&#039;x&quot; data-x=1 y&#039; class=&quot;it&#039;s&quot;>it&#039;s</p>';
+
+		self::assertSame('<p title=\'x" data-x=1 y\' class="it\'s">it\'s</p>', $this->tp->toEmail($stored));
+		self::assertSame("<p title='it&#039;s'>x</p>", $this->tp->toEmail("<p title='it&#039;s'>x</p>"));
+	}
+
+	/**
 	 * toRss() prints no tag from a member's encoded text, whether its [html] marker was stored or rebuilt by rendering.
 	 *
 	 * @dataProvider membersEncodedTags
