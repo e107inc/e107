@@ -68,6 +68,18 @@ class AdminSettingWithAnApostropheCest
 		}
 	}
 
+	public function anEmoticonsCodeThatNamesATagIsSavedAsText(AcceptanceTester $I)
+	{
+		$I->loginAsAdmin();
+		$I->probe('act=set&which=tag');
+		$I->amOnPage('/e107_admin/emoticon.php');
+		$I->click('button[name=subPack_default]');
+		$I->seeInField('input[name="grin!png"]', 'Use &lt;b> here');
+		$I->click('button[name=sub_conf]');
+
+		$I->assertStringContainsString('CODES '.self::STORED['tag']."\n", $I->probe('act=codes'));
+	}
+
 	/**
 	 * @return string
 	 */
@@ -89,6 +101,13 @@ if(isset(\$_GET['act']) && \$_GET['act'] === 'label')
 }
 
 \$sql = e107::getDb();
+
+if(isset(\$_GET['act']) && \$_GET['act'] === 'codes')
+{
+	\$saved = e107::unserialize(\$sql->retrieve('core', 'e107_value', "e107_name = 'emote_default'"));
+	exit('CODES '.\$saved['grin!png']."\nPROBE_OK\n");
+}
+
 \$stored = {$stored};
 \$which = isset(\$_GET['which']) ? \$_GET['which'] : '';
 \$label = isset(\$stored[\$which]) ? \$stored[\$which] : '';
