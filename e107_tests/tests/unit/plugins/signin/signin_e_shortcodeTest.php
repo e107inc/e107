@@ -104,7 +104,7 @@ class signin_e_shortcodeTest extends \Test\Unit
 
 		$html = $this->sc->sc_signin();
 
-		self::assertStringContainsString(LAN_SIGNIN_PROFILE, $html);
+		self::assertStringContainsString(' '.LAN_SIGNIN_PROFILE.'</a>', $html);
 	}
 
 	/** Seats the request at the given user id, which is all these shortcodes ask of it. */
