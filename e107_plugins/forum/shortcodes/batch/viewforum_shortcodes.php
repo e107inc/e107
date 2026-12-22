@@ -776,7 +776,7 @@
 			}
 			elseif($this->var['thread_sticky'] == 2)
 			{
-				$ICON = IMAGE_announce;
+				$ICON = ($this->var['thread_active'] ? IMAGE_announce : IMAGE_announceclosed);
 			}
 			elseif(!$this->var['thread_active'])
 			{

@@ -185,4 +185,43 @@ PHP;
 			'loading the forum redefined an icon constant that was already set');
 	}
 
+	/**
+	 * @return array[] whether a theme's icon set has a closed announcement, whether the topic is open, and the icon it gets
+	 */
+	public function announcements()
+	{
+		return array(
+			'open'                            => array(false, 1, 'PROBE-ANNOUNCE'),
+			'closed'                          => array(false, 0, 'PROBE-CLOSED'),
+			'open, the theme has an icon'     => array(true, 1, 'PROBE-ANNOUNCE'),
+			'closed, the theme has an icon'   => array(true, 0, 'PROBE-ANNOUNCE-CLOSED'),
+		);
+	}
+
+	/**
+	 * @dataProvider announcements
+	 * @param bool $themed
+	 * @param int $active
+	 * @param string $icon
+	 */
+	public function testAnAnnouncementWearsItsOwnIconUntilItIsClosed($themed, $active, $icon)
+	{
+		$constants = array('USERLV' => 0, 'IMAGE_announce' => 'PROBE-ANNOUNCE', 'IMAGE_closed' => 'PROBE-CLOSED');
+
+		if($themed)
+		{
+			$constants['IMAGE_announceclosed'] = 'PROBE-ANNOUNCE-CLOSED';
+		}
+
+		$probe = "e107::getConfig()->setPref('plug_installed/forum', '2.0'); ";
+		$probe .= "require_once(e_PLUGIN.'forum/forum_class.php'); ";
+		$probe .= "\$GLOBALS['forum'] = new e107forum(); ";
+		$probe .= "\$topic = array('thread_id' => 1, 'thread_sticky' => 2, 'thread_active' => ".$active.", 'thread_lastpost' => 1, 'thread_total_replies' => 1); ";
+		$probe .= "echo \"\\n".self::ICONS." \".e107::getScBatch('viewforum', 'forum')->setVars(\$topic)->sc_icon(null).'|'.e107::getScBatch('view', 'forum')->setVars(\$topic)->sc_topic_icon().\"\\n\"; ";
+
+		list($output, ) = $this->runInBootedCliDefining($constants, $probe);
+
+		self::assertSame($icon.'|'.$icon, $this->reported($output, self::ICONS));
+	}
+
 }
