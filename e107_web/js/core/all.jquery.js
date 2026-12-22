@@ -1054,23 +1054,30 @@ $(document).ready(function()
 		// visitor answered. Anything that binds its own click alongside one of
 		// these therefore went ahead on Cancel, which in the forum meant a
 		// thread deleted by someone who had just said not to.
-		$('input.delete,button.delete,a[data-confirm]').click(function(e){
-			if(!confirm($(this).attr("data-confirm")))
+		var controls = 'input.delete,button.delete,a[data-confirm]';
+		var askFrom = function(attribute){
+			return function(e){
+				if(!confirm($(this).attr(attribute)))
+				{
+					e.stopImmediatePropagation();
+
+					return false;
+				}
+			};
+		};
+
+		$(controls).filter('.e-ajax[data-confirm]').click(askFrom('data-confirm'));
+
+		e107.behaviors.eConfirm = {
+			attach: function (context, settings)
 			{
-				e.stopImmediatePropagation();
+				$(context).find(controls).not('.e-ajax[data-confirm]').once('delete-confirm').click(askFrom('data-confirm'));
 
-				return false;
+				$(context).find('.e-confirm').once('e-confirm').click(askFrom('title'));
 			}
-		});
+		};
 
-		$(".e-confirm").click(function(e){
-			if(!confirm($(this).attr("title")))
-			{
-				e.stopImmediatePropagation();
-
-				return false;
-			}
-		});
+		e107.behaviors.eConfirm.attach(document, e107.settings);
 
 
 		 //check all
