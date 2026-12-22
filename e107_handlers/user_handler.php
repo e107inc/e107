@@ -946,6 +946,17 @@ Following fields auto-filled in code as required:
 	}
 
 
+	/**
+	 * Whether the current user's settings form offers a display name: to the members displayname_class covers, or to everybody where people sign in by email address alone.
+	 *
+	 * @return bool
+	 */
+	public function mayChooseDisplayName()
+	{
+		return check_class(e107::getPref('displayname_class')) || (int) e107::getPref('allowEmailLogin') === 1;
+	}
+
+
 
 	/**
 	 *	Given an array of user data intended to be written to the DB, adds empty strings (or other default value) for any field which doesn't have a default in the SQL definition.

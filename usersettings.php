@@ -238,6 +238,15 @@ class usersettings_front // Begin Usersettings rewrite.
 		}
 	}
 
+	/** Forget a posted display name that the settings form does not offer this member, so that nothing saves it. */
+	private function discardFieldsNotOffered()
+	{
+		if (!e107::getUserSession()->mayChooseDisplayName())
+		{
+			unset($_POST['username']);
+		}
+	}
+
 	/** Whether the site lets members delete their own accounts. */
 	private function removalAllowed()
 	{
@@ -556,6 +565,8 @@ class usersettings_front // Begin Usersettings rewrite.
 
 			}
 
+
+			$this->discardFieldsNotOffered();
 
 			// Now validate everything - just check everything that's been entered
 			$allData = validatorClass::validateFields($_POST,$userMethods->userVettingInfo, TRUE);		// Do basic validation

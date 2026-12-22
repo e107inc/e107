@@ -53,7 +53,7 @@ class usersettings_shortcodes extends e_shortcode
 		$pref = $this->pref;
 		$dis_name_len = varset($pref['displayname_maxlength'], 15);
 
-		if(check_class($pref['displayname_class']) || $pref['allowEmailLogin'] == 1) // display if email is used for login.
+		if(e107::getUserSession()->mayChooseDisplayName())
 		{
 			$options = array(
 				'title' => LAN_USER_80,
