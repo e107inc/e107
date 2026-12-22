@@ -103,7 +103,7 @@ class submitNews
 		// ==== Process File Upload ====
 		if (FILE_UPLOADS && !empty($_FILES['file_userfile']['name'][0]) && vartrue($pref['subnews_attach']) && e107::getFile()->currentUserMayUsePublicUploads())
 		{
-			$uploaded = e107::getFile()->getUploaded(e_UPLOAD, 'unique', array('file_mask' => 'jpg,gif,png', 'max_file_count' => 3));
+			$uploaded = e107::getFile()->getUploaded(e_UPLOAD, 'unique', array('file_mask' => 'jpg,jpeg,gif,png', 'max_file_count' => 3));
 
 			if (empty($uploaded)) // Non-specific error
 			{

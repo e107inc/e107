@@ -52,6 +52,15 @@ class BanlistImportCest
 		$I->dontSee('_bans.dat');
 	}
 
+	public function anImportOfATypeTheSiteDoesNotListIsRefusedForItsType(AcceptanceTester $I)
+	{
+		$I->haveInstallerFileTypes();
+		$this->import($I, basename(self::UPLOAD));
+
+		$I->see('is not allowed and has been deleted');
+		$I->dontSeeInDatabase('e107_banlist', array('banlist_ip' => self::UPLOADED_ADDRESS));
+	}
+
 	/**
 	 * Post the import form with UPLOAD's bytes under $name.
 	 *
