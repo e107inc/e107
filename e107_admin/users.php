@@ -442,8 +442,12 @@ class users_admin_ui extends e_admin_ui
 						continue;
 					}
 				}
-			
-			
+
+				if(e107::getUserExt()->user_extended_reserved($row['user_extended_struct_name']))
+				{
+					continue;
+				}
+
 				$field = "user_".$row['user_extended_struct_name'];
 				// $title = ucfirst(str_replace("user_","",$field));
 				$label = $tp->toHTML($row['user_extended_struct_text'],false,'defs');

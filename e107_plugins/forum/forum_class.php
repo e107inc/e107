@@ -2124,7 +2124,7 @@ class e107forum
 	{
 		global $currentUser;
 
-		$_tmp = preg_split('#\,+#', $currentUser['user_plugin_forum_viewed']);
+		$_tmp = array_map('intval', preg_split('#\,+#', $currentUser['user_plugin_forum_viewed'], -1, PREG_SPLIT_NO_EMPTY));
 		if(!is_array($threadId)) { $threadId = array($threadId); }
 		foreach($threadId as $tid)
 		{
@@ -2318,7 +2318,7 @@ class e107forum
 
 		if($forumViewed)
 		{
-			$viewed = " AND thread_id NOT IN (".$forumViewed.")";
+			$viewed = " AND thread_id NOT IN (".implode(',', array_map('intval', explode(',', $forumViewed))).")";
 		}
 
 		$_newqry = 	'

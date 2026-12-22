@@ -159,7 +159,7 @@ class e107_user_extended
 						'applicable'    => (int) $row['user_extended_struct_applicable'],
 					);
 				}
-				else
+				elseif(!$this->user_extended_reserved($row['user_extended_struct_name']))
 				{	// Its a field definition
 					$id = 'user_' . $row['user_extended_struct_name'];
 

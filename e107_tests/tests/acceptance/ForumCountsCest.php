@@ -160,6 +160,39 @@ class ForumCountsCest
 	}
 
 	/**
+	 * The stored list of threads a member has read holds ids, and anything else in it is not taken as part of the query.
+	 */
+	public function aReadListThatHoldsMoreThanIdsHidesNoNewPosts(AcceptanceTester $I)
+	{
+		$I->loginToForum('countalice');
+		$I->haveForumThreadsRead($this->alice, array());
+		$I->updateInDatabase('e107_user_extended', array('user_plugin_forum_viewed' => '0) AND (1=0'),
+			array('user_extended_id' => $this->alice));
+
+		$I->amOnPage('/e107_plugins/forum/forum.php');
+
+		$I->seeElement('td a i.fa-star');
+	}
+
+	/**
+	 * Opening a topic adds its id to the list, and keeps only the ids of what was in it.
+	 */
+	public function aReadListThatHoldsMoreThanIdsIsSavedAsIds(AcceptanceTester $I)
+	{
+		$I->loginToForum('countalice');
+		$I->haveForumThreadsRead($this->alice, array());
+		$I->updateInDatabase('e107_user_extended', array('user_plugin_forum_viewed' => "7'x"),
+			array('user_extended_id' => $this->alice));
+
+		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->threadOld);
+
+		$I->seeInDatabase('e107_user_extended', array(
+			'user_extended_id' => $this->alice,
+			'user_plugin_forum_viewed' => '7,'.$this->threadOld,
+		));
+	}
+
+	/**
 	 * @param AcceptanceTester $I
 	 * @param int $threadId the topic page the request is made from
 	 * @param int $postId
