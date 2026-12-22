@@ -59,7 +59,7 @@ class gallery
 			'media_cat_title ASC',
 			'media_cat_title DESC',
 		), 'media_cat_id DESC');
-		$this->catList = e107::getMedia()->getCategories('gallery', $orderBy);
+		$this->catList = e107::getMedia()->getCategoriesOrderedBy('gallery', $orderBy);
 
 		if((vartrue($_GET['cat'])) && isset($this->catList[$_GET['cat']]))
 		{

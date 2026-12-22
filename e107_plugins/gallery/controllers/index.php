@@ -79,7 +79,7 @@ class plugin_gallery_index_controller extends eControllerFront
 		), 'media_cat_id DESC');
 		e107::plugLan('gallery', 'front');
 		e107::css('gallery', 'css/gallery.css');
-		$this->catList = e107::getMedia()->getCategories('gallery', $orderBy);
+		$this->catList = e107::getMedia()->getCategoriesOrderedBy('gallery', $orderBy);
 	}
 
 	public function actionIndex()

@@ -86,11 +86,11 @@
 			$this->assertSame(array('mediatest_b', 'mediatest_a'), array_keys($result));
 
 			// a valid column + direction passes the grammar and is honoured
-			$result = $this->md->getCategories('mediatestowner', 'media_cat_order DESC');
+			$result = $this->md->getCategoriesOrderedBy('mediatestowner', 'media_cat_order DESC');
 			$this->assertSame(array('mediatest_a', 'mediatest_b'), array_keys($result));
 
 			// anything outside the grammar fails closed to the default order
-			$result = $this->md->getCategories('mediatestowner', 'media_cat_order; DROP TABLE `'.MPREFIX."core_media_cat`; --");
+			$result = $this->md->getCategoriesOrderedBy('mediatestowner', 'media_cat_order; DROP TABLE `'.MPREFIX."core_media_cat`; --");
 			$this->assertSame(array('mediatest_b', 'mediatest_a'), array_keys($result));
 
 			// the owner is bound, so a quote in the owner round-trips
