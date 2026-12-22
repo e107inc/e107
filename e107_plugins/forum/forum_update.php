@@ -1773,13 +1773,6 @@ class forumUpgrade
 			return false;
 		}
 
-		if($oldThumb === false)
-		{
-			$error = 'Moving of thumb failed';
-
-			return false;
-		}
-
 		if(!file_exists($new))
 		{
 			$this->log("Copying [{$old}] -> [{$new}]");
@@ -1812,38 +1805,11 @@ class forumUpgrade
 
 		if($attachment['thumb'])
 		{
-			$tmp = explode('/', $attachment['thumb']);
-			$fileInfo = pathinfo($attachment['thumb']);
+			$newThumb = e_MEDIA . 'files/plugins/forum/attachments/thumb/' . basename($attachment['thumb']);
 
-			//			$newThumb 	= e_PLUGIN.'forum/attachments/thumb/'.$tmp[1];
-			$newThumb = e_MEDIA . 'files/plugins/forum/attachments/thumb/' . $fileInfo['basename'];
-			$hash = md5($newThumb);
-
-			if(!file_exists($newThumb))
+			if(!is_file((string) $oldThumb) || !is_dir(dirname($newThumb)) || file_exists($newThumb) || !rename($oldThumb, $newThumb))
 			{
-				$r = rename($oldThumb, $newThumb);
-				//				$r = true;
-			}
-			else
-			{
-				//File already exists, show some sort of error
-				if(isset($this->attachmentData[$hash]))
-				{
-					$error = "Post {$post_id} - Thumb already migrated with post: " . $this->attachmentData[$hash];
-				}
-				else
-				{
-					$error = 'Thumb file already exists';
-				}
-
-				return false;
-			}
-			if(!$r)
-			{
-				//File copy failed
-				$error = 'Moving of thumb failed';
-
-				return false;
+				$this->log("Moved [{$new}] without its smaller copy");
 			}
 		}
 

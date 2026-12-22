@@ -76,7 +76,6 @@ class ForumUpgradeAttachmentPathCest
 			array('file' => self::OUTSIDE, 'entry' => '[lightbox=../../'.self::OUTSIDE.'][img]{e_FILE}public/'.self::THUMB.'[/img][/lightbox]'),
 			array('file' => self::DOWNLOAD, 'entry' => '[file={e_FILE}public/'.basename(self::DOWNLOAD).']prices[/file]'),
 			array('file' => self::AVATAR, 'entry' => '[img:width=60&height=45]{e_FILE}public/avatars/'.basename(self::AVATAR).'[/img]'),
-			array('file' => self::OUTSIDE, 'entry' => '[link={e_FILE}public/'.self::UPLOAD.'][img]{e_FILE}public/../../'.self::OUTSIDE.'[/img][/link]'),
 		);
 	}
 
@@ -134,6 +133,42 @@ class ForumUpgradeAttachmentPathCest
 		}
 
 		$I->seeInDatabase('e107_forum_post', array('post_id' => $id, 'post_attachments like' => '%'.self::UPLOAD.'%'));
+	}
+
+	/**
+	 * @return array the smaller copy a post names, and whether its new folder is there
+	 */
+	protected function smallerCopiesThatCannotBeMoved()
+	{
+		return array(
+			array('thumb' => '1230090820_2_FT0_deleted_.txt', 'folder' => true),
+			array('thumb' => '../../'.self::OUTSIDE, 'folder' => true),
+			array('thumb' => self::UPLOAD, 'folder' => true),
+			array('thumb' => self::THUMB, 'folder' => false),
+		);
+	}
+
+	/**
+	 * The upgrade's next step deletes the attachments left in the old folder, so an image must not wait there for its smaller copy.
+	 *
+	 * @dataProvider smallerCopiesThatCannotBeMoved
+	 */
+	public function anImageOfTheOldForumIsMovedWithoutASmallerCopyThatCannotBe(AcceptanceTester $I, \Codeception\Example $post)
+	{
+		if(!$post['folder'])
+		{
+			$I->removeAppPath($this->thumbs);
+		}
+
+		$id = $this->upgradeAttachmentsOf($I, 'Before [link={e_FILE}public/'.self::UPLOAD.'][img]{e_FILE}public/'.$post['thumb'].'[/img][/link] after');
+
+		$I->amOnPage('/e107_files/public/'.self::UPLOAD);
+		$I->seeResponseCodeIs(404);
+		$I->seeInDatabase('e107_forum_post', array('post_id' => $id, 'post_entry' => 'Before  after', 'post_attachments like' => '%'.self::UPLOAD.'%'));
+
+		$I->amOnPage('/'.self::OUTSIDE);
+		$I->seeResponseCodeIs(200);
+		$I->seeInSource(self::STAYED);
 	}
 
 	/**
