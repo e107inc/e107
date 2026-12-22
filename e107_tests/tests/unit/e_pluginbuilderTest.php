@@ -7,6 +7,7 @@ use e107\Reflection\ReflectionMethod;
  */
 class e_pluginbuilderTest extends \Test\Unit
 {
+	use \Test\HtmlAttributes;
 
 	/** @var e_pluginbuilder */
 	protected $pb;
@@ -443,6 +444,113 @@ class e_pluginbuilderTest extends \Test\Unit
 			@rmdir($dir);
 			unset($_POST['bullets_ui']);
 		}
+	}
+
+	/**
+	 * @param string $xml the plugin.xml to read
+	 * @return string[] the summary box's value, then the description box's text, as {@see e_pluginbuilder::pluginXml()} fills them from $xml
+	 */
+	protected function summaryAndDescriptionFilledFrom($xml)
+	{
+		$name = 'e107pbtest'.bin2hex(random_bytes(4));
+		$this->writeAppFile('e107_plugins/'.$name.'/plugin.xml', $xml);
+		$this->pb->pluginName = $name;
+
+		$form = self::pageXPath($this->pb->pluginXml());
+
+		return array(
+			$form->evaluate("string(//input[@name='xml[summary-summary]']/@value)"),
+			$form->evaluate("string(//textarea[@name='xml[description-description]'])"),
+		);
+	}
+
+	public function testPluginXmlReadsASummaryAndDescriptionWithoutALanAttribute()
+	{
+		list($summary, $description) = $this->summaryAndDescriptionFilledFrom('<?xml version="1.0" encoding="utf-8"?>
+<e107Plugin name="Test" version="1.0" date="2024-01-01" compatibility="2.0">
+	<author name="admin" url="https://example.test" />
+	<summary>Plain summary text</summary>
+	<description>Plain description text</description>
+	<category>misc</category>
+</e107Plugin>');
+
+		$this->assertSame('Plain summary text', $summary);
+		$this->assertSame('Plain description text', $description);
+	}
+
+	public function testPluginXmlReadsTheTextOfASummaryAndDescriptionWithALanAttribute()
+	{
+		list($summary, $description) = $this->summaryAndDescriptionFilledFrom('<?xml version="1.0" encoding="utf-8"?>
+<e107Plugin name="Test" version="1.0" date="2024-01-01" compatibility="2.0">
+	<author name="admin" url="https://example.test" />
+	<summary lan="">Summary text beside a lan attribute</summary>
+	<description lan="">Description text beside a lan attribute</description>
+	<category>misc</category>
+</e107Plugin>');
+
+		$this->assertSame('Summary text beside a lan attribute', $summary);
+		$this->assertSame('Description text beside a lan attribute', $description);
+	}
+
+	/**
+	 * @param string|null $from the directory to run it from, where a relative e_PLUGIN then points; null runs it where it is
+	 * @return string[] the add-ons {@see e_pluginbuilder::addons()} offers a box for, in order, with the warning stack emptied first
+	 */
+	protected function offeredAddons($from = null)
+	{
+		e107::getPlugin();
+		e107::getForm();
+		e107::getMessage()->reset('warning');
+		$addons = new ReflectionMethod('e_pluginbuilder', 'addons');
+		$cwd = getcwd();
+
+		try
+		{
+			chdir($from === null ? $cwd : $from);
+			$html = $addons->invoke($this->pb);
+		}
+		finally
+		{
+			chdir($cwd);
+		}
+
+		return $this->attributesOf($html, "//input[@name='addons[]']/@value");
+	}
+
+	public function testAddonsOffersOnlyTheGeneratedFilesAndWarnsWhenTheBlankPluginIsMissing()
+	{
+		$this->assertStringStartsWith('./', e_PLUGIN,
+			'This test hides _blank by moving the working directory, which needs e_PLUGIN to be relative to it.');
+
+		$root = sys_get_temp_dir().'/e107pbtest'.bin2hex(random_bytes(4));
+		$plugins = $root.'/'.basename(e_PLUGIN);
+		mkdir($plugins, 0700, true);
+
+		try
+		{
+			$offered = $this->offeredAddons($root);
+		}
+		finally
+		{
+			rmdir($plugins);
+			rmdir($root);
+		}
+
+		$warnings = (array) e107::getMessage()->get('warning', 'default', true);
+
+		$this->assertSame(array('_blank_template', '_blank_shortcodes'), $offered);
+		$this->assertCount(1, $warnings);
+		$this->assertStringContainsString('_blank', (string) reset($warnings));
+	}
+
+	public function testAddonsOffersTheBlankPluginsAddonsWhenItIsThere()
+	{
+		$offered = $this->offeredAddons();
+
+		$this->assertContains('_blank_setup', $offered);
+		$this->assertContains('_blank_menu', $offered);
+		$this->assertContains('_blank_template', $offered);
+		$this->assertEmpty(e107::getMessage()->get('warning', 'default', true));
 	}
 
 	public function testBuildAdminUI()

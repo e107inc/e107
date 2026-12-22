@@ -15,6 +15,7 @@ class e_pluginbuilder
 		var $tableList = array();
 		var $createFiles = false;
 		private $buildTable = false;
+		private $skeletonFolder = e_PLUGIN.'_blank/';
 
 
 		function __construct()
@@ -534,7 +535,7 @@ $content .= '}';
 			{
 				$addon     = e107::getParser()->filter($addon, 'file');
 				$addonDest = str_replace("_blank",$this->pluginName,$addon);
-				$source         = e_PLUGIN."_blank/".$addon.".php";
+				$source         = $this->skeletonFolder.$addon.".php";
 				$destination    = e_PLUGIN.$this->pluginName. "/".$addonDest.".php";
 
 				if(file_exists($destination) && empty($this->createFiles))
@@ -601,8 +602,13 @@ $content .= '}';
 
 			array_unshift($list,'_blank', '_blank_setup', '_blank_menu', '_blank_template', '_blank_shortcodes');
 
-			$templateFiles = scandir(e_PLUGIN."_blank");
+			$templateFiles = is_dir($this->skeletonFolder) ? scandir($this->skeletonFolder) : false;
 
+			if($templateFiles === false)
+			{
+				e107::getMessage()->addWarning(e107::getParser()->lanVars(EPL_ADLAN_BUILDER_SKELETON_MISSING, basename($this->skeletonFolder)));
+				$templateFiles = array();
+			}
 
 
 	//print_a($list);
@@ -758,8 +764,8 @@ $content .= '}';
 					"main-lang"					=> varset($p['@attributes']['lan']),
 					"author-name"				=> varset($p['author']['@attributes']['name']),
 					"author-url"				=> varset($p['author']['@attributes']['url']),
-					"description-description"	=> varset($p['description']['@value']),
-					"summary-summary"			=> varset($p['summary'], $p['summary']['@value']),
+					"description-description"	=> $this->xmlText(varset($p['description'])),
+					"summary-summary"			=> $this->xmlText(varset($p['summary'])),
 					"category-category"			=> varset($p['category']),
 					"copyright-copyright"			=> varset($p['copyright']),
 					"keywords-one"				=> varset($p['keywords']['word'][0]),
@@ -798,6 +804,20 @@ $content .= '}';
 			$text .= "</table>";
 
 			return $text;
+		}
+
+		/**
+		 * @param array|string|null $element an element as the advanced XML parser returns it, which is an array only when it carries attributes
+		 * @return string
+		 */
+		private function xmlText($element)
+		{
+			if(is_array($element))
+			{
+				return isset($element['@value']) ? (string) $element['@value'] : '';
+			}
+
+			return (string) $element;
 		}
 
 
@@ -1664,7 +1684,7 @@ TEMPLATE;
 				$icons = [16,32,128];
 				foreach($icons as $size)
 				{
-					@copy(e_PLUGIN.'_blank/images/icon_'.$size.'.png', $imgDir.'/icon_'.$size.'.png');
+					@copy($this->skeletonFolder.'images/icon_'.$size.'.png', $imgDir.'/icon_'.$size.'.png');
 				}
 			}
 
