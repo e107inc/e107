@@ -2481,6 +2481,11 @@ function table_list()
 
 	foreach($tables as $e107tab)
 	{
+		if(e107::getDb()->resolveTableName($e107tab) === false)
+		{
+			continue;
+		}
+
 		$count = (int) e107::getDb()->createQueryBuilder()->from($e107tab)->count();
 
 		if(!empty($count))
