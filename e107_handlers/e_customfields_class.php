@@ -586,14 +586,20 @@ use e107\Http\Request;
 		/**
 		 * @param string $key a field of the loaded data
 		 * @param mixed $value its value as stored
-		 * @return mixed the value as the page form shows it: a string as {@see e_parse::toForm()} gives the form it and
-		 *               {@see e_form::renderElement()} decodes it, an array decoded
+		 * @return mixed the value as the page form shows it: a choice as {@see e_parse::toForm()} gives the form it, any
+		 *               other string as {@see e_form::plainTextValue()} does, and {@see e_form::renderElement()} decodes
+		 *               it, an array decoded
 		 */
 		private function shownValue($key, $value)
 		{
 			$value = $this->formValue($key, $value);
 
-			return $this->decoded(is_string($value) ? e107::getParser()->toForm($value) : $value);
+			if(is_string($value))
+			{
+				$value = $this->isChoice($key) ? e107::getParser()->toForm($value) : e107::getForm()->plainTextValue($value, true);
+			}
+
+			return $this->decoded($value);
 		}
 
 

@@ -11,6 +11,9 @@ class AdminFormStoredTextCest
 	/** As the rich-text editor's box holds the start of STORED, encoded once more so that the editor reads it as text. */
 	const EDITOR_BOX = 'Look &amp;lt;/textarea&amp;gt;&amp;lt;img id=n2q7c';
 
+	/** As a plain box holds the start of STORED for somebody whose text is saved as HTML. */
+	const PLAIN_BOX = 'Look &amp;lt;/textarea&gt;&amp;lt;img id=n2q7c';
+
 	public function aMembersCommentStaysTextInTheCommentsManager(AcceptanceTester $I)
 	{
 		$author = $I->haveMember('n2q7cmember', 'N2q7cMemberPass');
@@ -22,8 +25,12 @@ class AdminFormStoredTextCest
 
 		$I->loginAsAdmin();
 		$I->amOnPage('/e107_admin/comment.php?mode=main&action=edit&id='.$id);
-		$I->seeInSource('Look &lt;/textarea&gt;&lt;img id=n2q7c');
+		$I->seeInSource(self::PLAIN_BOX);
 		$I->dontSeeElement('#n2q7c');
+
+		$I->submitForm('form[id$=-form]', array(), 'etrigger_submit');
+
+		$I->seeInDatabase('e107_comments', array('comment_id' => $id, 'comment_comment' => self::STORED));
 	}
 
 	public function aNewsBodyStaysTextInTheNewsForm(AcceptanceTester $I)

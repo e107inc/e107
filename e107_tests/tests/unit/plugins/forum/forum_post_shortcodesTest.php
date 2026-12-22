@@ -17,7 +17,7 @@
 class forum_post_shortcodesTest extends \Codeception\Test\Unit
 {
 	use \Test\HideGlobals;
-	use \Test\CorePrefs;
+	use \Test\PostClasses;
 
 	/** A link whose title holds both kinds of quote, as e107 stores it in a post. */
 	const QUOTED_LINK = '<p><a href=&quot;#&quot; title=&quot;a &#039; &amp;quot; data-x=1 b=&amp;quot;&quot;>t</a></p>';
@@ -44,6 +44,31 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 	{
 		self::assertStringContainsString("[quote=admin]\n&lt;p&gt;An &lt;b&gt;HTML&lt;/b&gt; reply&lt;/p&gt;\n[/quote]",
 			$this->quoteBox('[html]<p>An <b>HTML</b> reply</p>[/html]'));
+	}
+
+	public function testAPostThatNamesATagStaysATextWhenAnHtmlPosterQuotesOrEditsIt()
+	{
+		foreach(array(array(e_UC_PUBLIC, 'Use &amp;lt;b&gt;, 5 &lt; 6'), array(e_UC_NOBODY, 'Use &lt;b&gt;, 5 &lt; 6')) as $case)
+		{
+			$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));
+			$editor = e107::wysiwyg(null, true);
+
+			try
+			{
+				$boxes = $this->withPostClasses($case[0], e_UC_NOBODY, function ()
+				{
+					return array($this->quoteBox('Use &lt;b&gt;, 5 &lt; 6'), $this->postBox('edit', 'Use &lt;b&gt;, 5 &lt; 6'));
+				});
+
+				self::assertStringContainsString("[quote=admin]\n".$case[1]."\n[/quote]", $boxes[0]);
+				self::assertStringContainsString('>'.$case[1].'</textarea>', $boxes[1]);
+			}
+			finally
+			{
+				e107::wysiwyg($editor);
+				$restorePrefs();
+			}
+		}
 	}
 
 	/**

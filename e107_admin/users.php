@@ -2928,8 +2928,22 @@ class users_admin_form_ui extends e_admin_form_ui
 
 			$userExt = e107::getUserExt();
 			$model = $controller->getModel();
-			$text = in_array((int) $extData[$field]['user_extended_struct_type'], array(EUF_TEXT, EUF_TEXTAREA, EUF_RICHTEXTAREA), true);
-			$value = $text ? $model->get($field, '') : $curval;
+			$type = (int) $extData[$field]['user_extended_struct_type'];
+			$value = $curval;
+
+			if(in_array($type, array(EUF_TEXT, EUF_TEXTAREA, EUF_RICHTEXTAREA), true))
+			{
+				$value = $model->get($field, '');
+
+				if($type !== EUF_RICHTEXTAREA || $this->richTextValue($value) === null)
+				{
+					$value = $this->plainTextValue($value);
+				}
+			}
+			elseif($type === EUF_ADDON)
+			{
+				$value = $this->createFieldValue($model, $field, (array) e107::unserialize($extData[$field]['user_extended_struct_values']));
+			}
 
 			return $userExt->user_extended_edit($extData[$field], $value);
 

@@ -17,7 +17,7 @@ class UploadAcceptDuplicateNameCest
 
 		$I->loginAsAdmin();
 		$I->amOnPage('/e107_admin/upload.php?mode=main&action=edit&id='.$upload);
-		$I->submitForm('form[id$=-form]', array('upload_active' => 1, 'upload_category' => 'download__'.$category), 'etrigger_submit');
+		$I->submitForm('form[id$=-form]', array('upload_name' => $name, 'upload_active' => 1, 'upload_category' => 'download__'.$category), 'etrigger_submit');
 
 		$I->see('Duplicate entry', '.s-message-item');
 		$I->see('<i title=', '.s-message-item');

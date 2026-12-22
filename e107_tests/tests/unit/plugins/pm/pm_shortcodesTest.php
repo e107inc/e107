@@ -16,6 +16,7 @@
 class pm_shortcodesTest extends \Codeception\Test\Unit
 {
 	use \Test\MemberRows;
+	use \Test\PostClasses;
 
 	/** @var plugin_pm_pm_shortcodes */
 	private $sc;
@@ -78,6 +79,31 @@ class pm_shortcodesTest extends \Codeception\Test\Unit
 
 		self::assertStringNotContainsString('<name-x', $list);
 		self::assertStringContainsString('>'.self::storedNameAsText().'</option>', $list);
+	}
+
+	public function testAQuotedReplyKeepsAMessageThatNamesATagAText()
+	{
+		$this->sc->setVars(array('pm_from' => 5, 'from_name' => 'Bea', 'pm_text' => 'Use &lt;b&gt;, 5 &lt; 6'));
+		$_POST['quote'] = 1;
+		$boxes = array();
+
+		try
+		{
+			foreach(array(e_UC_PUBLIC, e_UC_NOBODY) as $class)
+			{
+				$boxes[] = $this->withPostClasses($class, e_UC_NOBODY, function ()
+				{
+					return $this->sc->sc_pm_form_message();
+				});
+			}
+		}
+		finally
+		{
+			unset($_POST['quote']);
+		}
+
+		self::assertStringContainsString("=Bea]\nUse &amp;lt;b&gt;, 5 &lt; 6[/quote", $boxes[0], 'to somebody whose reply is saved as HTML');
+		self::assertStringContainsString("=Bea]\nUse &lt;b&gt;, 5 &lt; 6[/quote", $boxes[1], 'to anybody else');
 	}
 
 	public function testAQuotedReplyPrintsAStoredNameAsTextInTheMessageBox()
