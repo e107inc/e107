@@ -685,6 +685,164 @@ EOF;
 		}
 
 
+		/**
+		 * No server of the test matrix lets a test store text it does not accept in a UTF-8 column, so which column holds such text is given; a shorter column stands in for what the copy would cut.
+		 *
+		 * @dataProvider columnsHoldingTextTheServerCuts
+		 * @param array[] $losing column name => ['copied' => bool, 'changed' => bool]
+		 * @param string $change
+		 * @param bool $done
+		 */
+		public function testAChangeThatWouldCutTextIsRefusedAndAnyOtherIsMadeAsBefore(array $losing, $change, $done)
+		{
+			$sql = e107::getDb();
+			$table = 'db_verify_probe';
+			$mode = $sql->retrieve('SELECT @@SESSION.sql_mode AS sql_mode');
+
+			try
+			{
+				$sql->gen('CREATE TABLE `'.MPREFIX.$table.'` (probe_text VARCHAR(40) DEFAULT NULL, probe_body TEXT) ENGINE=MyISAM DEFAULT CHARSET=utf8');
+				$sql->gen('INSERT INTO `'.MPREFIX.$table."` (probe_text, probe_body) VALUES ('longer than ten', 'longer than ten')");
+
+				$found = new ReflectionProperty('db_verify', 'textToLose');
+				$found->setAccessible(true);
+				$found->setValue($this->dbv, array($table => $losing));
+
+				$this->assertSame($done, $this->dbv->alterWithoutCuttingText($table, 'ALTER TABLE `'.MPREFIX.$table.'` '.$change));
+				$sql->gen('SELECT CONCAT(probe_text, probe_body) AS probe_both FROM `'.MPREFIX.$table.'`');
+				$texts = $sql->fetch();
+				$this->assertSame($done ? 'longer thalonger than ten' : 'longer than tenlonger than ten', $texts['probe_both']);
+				$this->assertSame($mode, $sql->retrieve('SELECT @@SESSION.sql_mode AS sql_mode'), 'The connection goes on in the mode it had.');
+			}
+			finally
+			{
+				\Test\CoreTable::drop($table);
+			}
+		}
+
+		/**
+		 * @return array
+		 */
+		public function columnsHoldingTextTheServerCuts()
+		{
+			$shorter = 'CHANGE `probe_text` `probe_text` VARCHAR(10) DEFAULT NULL';
+			$long = array('copied' => false, 'changed' => true);
+
+			return array(
+				'none' => array(array(), $shorter, true),
+				'a short one' => array(array('probe_text' => array('copied' => true, 'changed' => true)), $shorter, false),
+				'a long one, which the server copies as it is' => array(array('probe_body' => $long), $shorter, true),
+				'a long one that the statement changes' => array(array('probe_body' => $long), $shorter.', CHANGE `probe_body` `probe_body` MEDIUMTEXT', false),
+			);
+		}
+
+		/**
+		 * The repair gives a column the character set of its table. Check Charset could leave a column binary, and an owner can have made one utf8mb4.
+		 *
+		 * @dataProvider textsAndTheCharacterSetOfTheirTable
+		 * @param string $charset of the table
+		 * @param string $type of the column
+		 * @param string $bytes
+		 * @param string $change
+		 * @param bool $done
+		 */
+		public function testAColumnIsChangedOnlyIfTheCharacterSetOfTheTableHoldsItsText($charset, $type, $bytes, $change, $done)
+		{
+			$sql = e107::getDb();
+			$table = 'db_verify_probe';
+
+			try
+			{
+				$sql->gen('CREATE TABLE `'.MPREFIX.$table.'` (probe_text '.$type.' DEFAULT NULL, probe_note VARCHAR(10) DEFAULT NULL) ENGINE=MyISAM DEFAULT CHARSET='.$charset);
+				$sql->gen('INSERT INTO `'.MPREFIX.$table.'` (probe_text) VALUES (0x'.bin2hex($bytes).')');
+
+				$this->assertSame($done, $this->dbv->alterWithoutCuttingText($table, 'ALTER TABLE `'.MPREFIX.$table.'` CHANGE '.$change));
+				$sql->gen("SELECT IF(CHARSET(probe_text) = 'latin1', HEX(CONVERT(probe_text USING utf8mb4)), HEX(probe_text)) AS probe_hex FROM `".MPREFIX.$table.'`');
+				$this->assertSame(array('probe_hex' => strtoupper(bin2hex($bytes))), $sql->fetch());
+			}
+			finally
+			{
+				\Test\CoreTable::drop($table);
+			}
+		}
+
+		/**
+		 * @return array
+		 */
+		public function textsAndTheCharacterSetOfTheirTable()
+		{
+			$text = '`probe_text` `probe_text` VARCHAR(50) DEFAULT NULL';
+			$other = "`probe_note` `probe_note` VARCHAR(10) NOT NULL DEFAULT ''";
+			$umlaut = "M\xC3\xBCller";
+			$latin1 = "M\xFCller";
+			$emoji = "good \xF0\x9F\x98\x80 day";
+
+			return array(
+				'UTF-8 in a binary column' => array('utf8', 'VARBINARY(40)', $umlaut, $text, true),
+				'latin1 in a binary column' => array('utf8', 'VARBINARY(40)', $latin1, $text, false),
+				'latin1 in a binary column, another one changes' => array('utf8', 'VARBINARY(40)', $latin1, $other, true),
+				'latin1 in a column that stays binary' => array('utf8', 'VARBINARY(40)', $latin1, '`probe_text` `probe_text` VARBINARY(50) DEFAULT NULL', true),
+				'an emoji in a binary column' => array('utf8', 'VARBINARY(40)', $emoji, $text, false),
+				'an emoji in a binary column of a utf8mb4 table' => array('utf8mb4', 'VARBINARY(40)', $emoji, $text, true),
+				'an emoji in a utf8mb4 column' => array('utf8', 'VARCHAR(40) CHARACTER SET utf8mb4', $emoji, $text, false),
+				'an emoji in a utf8mb4 column, another one changes' => array('utf8', 'VARCHAR(40) CHARACTER SET utf8mb4', $emoji, $other, true),
+				'an emoji in a utf8mb4 table' => array('utf8mb4', 'VARCHAR(40)', $emoji, $text, true),
+				'an umlaut in a utf8 column of a latin1 table' => array('latin1', 'VARCHAR(40) CHARACTER SET utf8', $umlaut, $text, true),
+				'Cyrillic in a utf8 column of a latin1 table' => array('latin1', 'VARCHAR(40) CHARACTER SET utf8', "\xD0\x98\xD0\xBC\xD1\x8F", $text, false),
+			);
+		}
+
+		public function testATableTheServerWillNotCheckIsChangedInStrictModeAndTheLogSaysSo()
+		{
+			$sql = e107::getDb();
+			$table = 'db_verify_probe';
+			e107::getLog()->clear();
+
+			try
+			{
+				$sql->gen('CREATE TABLE `'.MPREFIX.$table.'` (probe_text VARCHAR(40) DEFAULT NULL) ENGINE=MyISAM DEFAULT CHARSET=utf8');
+				$sql->gen('INSERT INTO `'.MPREFIX.$table."` (probe_text) VALUES (NULL), ('a'), ('b')");
+				$sql->gen('SET SESSION max_join_size = 1');
+
+				$this->assertFalse($this->dbv->alterWithoutCuttingText($table, 'ALTER TABLE `'.MPREFIX.$table."` CHANGE `probe_text` `probe_text` VARCHAR(40) NOT NULL DEFAULT ''"));
+			}
+			finally
+			{
+				$sql->gen('SET SESSION max_join_size = DEFAULT, SESSION sql_big_selects = DEFAULT');
+				\Test\CoreTable::drop($table);
+			}
+
+			e107::getMessage()->reset(false, false);
+			e107::getLog()->flushMessages('db_verifyTest');
+			$this->assertStringContainsString('could not be checked for text', e107::getMessage()->render());
+		}
+
+		public function testTheRepairStillMakesAColumnNotNullWhereAHealthyTableHoldsNull()
+		{
+			$sql = e107::getDb();
+			$table = 'db_verify_probe';
+
+			try
+			{
+				$sql->gen('CREATE TABLE `'.MPREFIX.$table.'` (probe_text VARCHAR(40) DEFAULT NULL, probe_json TEXT) ENGINE=MyISAM DEFAULT CHARSET=utf8');
+				$sql->gen('INSERT INTO `'.MPREFIX.$table."` (probe_text) VALUES (NULL), ('caf\xC3\xA9')");
+
+				$this->dbv->sqlFileTables['probe'] = array(
+					'tables' => array($table),
+					'data' => array("probe_text varchar(40) NOT NULL default '',\n probe_json text"),
+					'engine' => array('MyISAM'),
+				);
+				$this->dbv->runFix(array('probe' => array($table => array('probe_text' => array('alter')))));
+
+				$sql->gen('SELECT probe_text FROM `'.MPREFIX.$table.'` ORDER BY probe_text');
+				$this->assertSame(array('', "caf\xC3\xA9"), array_column($sql->rows(), 'probe_text'));
+			}
+			finally
+			{
+				\Test\CoreTable::drop($table);
+			}
+		}
+
 		public function testPrepareResults()
 		{
 

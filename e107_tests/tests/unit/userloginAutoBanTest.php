@@ -438,6 +438,43 @@ class userloginAutoBanTest extends \Codeception\Test\Unit
 		$this->assertSame('gen_type,gen_datestamp', $this->liveIndexColumns('gen_type_ts'));
 	}
 
+	public function testTheUpgradeRoutineSaysSoWhenTheServerRefusesTheCompositeIndexes()
+	{
+		require_once(e_ADMIN . 'update_routines.php');
+
+		$singleton = 'core/e107/singleton/db_verify';
+		$present = e107::getSingleton('db_verify', e_HANDLER . 'db_verify_class.php');
+		$refusing = $this->createMock('db_verify');
+		$refusing->method('alterWithoutCuttingText')->willReturnCallback(static function()
+		{
+			e107::getLog()->addWarning('the reason the server gives');
+
+			return false;
+		});
+
+		$sql = e107::getDb();
+		$sql->gen("ALTER TABLE `#generic` DROP INDEX `gen_type_ip`");
+		$sql->gen("ALTER TABLE `#generic` DROP INDEX `gen_type_ts`");
+
+		e107::getMessage()->reset(false, false);
+		e107::setRegistry($singleton, $refusing);
+
+		try
+		{
+			update_20x_to_latest('do');
+			$page = e107::getMessage()->render();
+		}
+		finally
+		{
+			e107::setRegistry($singleton, $present);
+			update_20x_to_latest('do');
+		}
+
+		$this->assertStringContainsString('the reason the server gives', $page);
+		$this->assertStringContainsString('so this update is still due', $page);
+		$this->assertSame('gen_type,gen_ip', $this->liveIndexColumns('gen_type_ip'), 'the next run adds them');
+	}
+
 	public function testTheFailedLoginDurationDefaultIsAppliedOnce()
 	{
 		require_once(e_ADMIN . 'update_routines.php');
