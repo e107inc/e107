@@ -544,6 +544,65 @@
 		}
 
 		/**
+		 * @return array the name of the mode's e_session constant, the Sec-Fetch-Site and Origin headers (null sends none), whether a valid token comes along, and the answer
+		 */
+		public function requestsThatMayComeFromAnotherSiteProvider()
+		{
+			$either = 'CSRF_CHECK_TOKEN_OR_SAME_SITE';
+			$token = 'TOKEN_CHECK_ENFORCE';
+			$sameSite = 'CSRF_CHECK_SAME_SITE';
+			$sameOrigin = 'CSRF_CHECK_SAME_ORIGIN';
+			$here = 'https://example.org';
+			$elsewhere = 'https://elsewhere.example';
+
+			return array(
+				'another site'                                    => array($either, 'cross-site', $elsewhere, false, true),
+				'another site, with a valid token'                => array($either, 'cross-site', $elsewhere, true, true),
+				'another site, token-only mode'                   => array($token, 'cross-site', $elsewhere, false, true),
+				'another site, same-site mode'                    => array($sameSite, 'cross-site', $elsewhere, false, true),
+				'another site, same-origin mode'                  => array($sameOrigin, 'cross-site', $elsewhere, false, true),
+				'a sibling host this site does not serve'         => array($either, 'same-site', 'https://users.example.org', false, true),
+				'a sibling host this site serves'                 => array($either, 'same-site', $here, false, false),
+				'a sibling host this site serves, same-origin mode' => array($sameOrigin, 'same-site', $here, false, true),
+				'this site'                                       => array($either, 'same-origin', $here, false, false),
+				'the address bar'                                 => array($either, 'none', null, false, false),
+				'plain HTTP, another origin'                      => array($either, null, $elsewhere, false, true),
+				'plain HTTP, an origin the page withheld'         => array($either, null, 'null', false, true),
+				'plain HTTP, withheld origin and a valid token'   => array($either, null, 'null', true, false),
+				'plain HTTP, another origin and a valid token'    => array($either, null, $elsewhere, true, false),
+				'plain HTTP, this origin'                         => array($either, null, $here, false, false),
+				'a script that says nothing'                      => array($either, null, null, false, false),
+				'log-only mode'                                   => array('TOKEN_CHECK_LOG', 'cross-site', $elsewhere, false, false),
+				'check off'                                       => array('TOKEN_CHECK_OFF', 'cross-site', $elsewhere, false, false),
+			);
+		}
+
+		/**
+		 * @dataProvider requestsThatMayComeFromAnotherSiteProvider
+		 */
+		public function testSentByAnotherSite($mode, $site, $origin, $withToken, $expected)
+		{
+			$session = e107::getSession();
+			$post = $_POST;
+			$previous = e_session::setTokenCheckMode(constant('e_session::'.$mode));
+			$server = array('HTTP_HOST' => 'example.org', 'HTTPS' => 'on', 'REQUEST_METHOD' => 'POST', 'HTTP_SEC_FETCH_SITE' => $site, 'HTTP_ORIGIN' => $origin);
+			$_POST = $withToken ? array('e-token' => $session->getFormToken()) : array();
+
+			try
+			{
+				$this->withRequest(array_filter($server), function() use ($session, $expected)
+				{
+					$this::assertSame($expected, $session->sentByAnotherSite());
+				});
+			}
+			finally
+			{
+				$_POST = $post;
+				e_session::setTokenCheckMode($previous);
+			}
+		}
+
+		/**
 		 * @param int $mode
 		 * @param string $method
 		 * @param string|null $token sent as e-token in the query string, or in the body of a POST; null sends none

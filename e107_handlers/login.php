@@ -34,6 +34,7 @@ define ('LOGIN_BAD_TRIGGER', -9);	// Rejected by trigger event
 define ('LOGIN_BANNED', -10);		// Banned user attempting login
 define ('LOGIN_CHAP_FAIL', -11);	// CHAP login failed
 define ('LOGIN_DB_ERROR', -12);		// Error adding user to main DB
+define ('LOGIN_OTHER_SITE', -13);	// Another website sent the sign-in
 
 /**
  * TODO - use new user model, compact everything in max 2 classes
@@ -116,6 +117,11 @@ class userlogin
 		}
 		
 		$forceLogin = $this->providerLogin ? 'provider' : ($autologin === 'signup');
+
+		if(!$forceLogin && e107::getSession()->sentByAnotherSite())
+		{
+			return $this->invalidLogin($username, LOGIN_OTHER_SITE);
+		}
 
 		if(empty($username) || (empty($userpass) && $forceLogin !== 'provider'))
 		{	// Required fields blank
@@ -615,6 +621,7 @@ class userlogin
 			'LOGIN_BANNED'=> -10,		// Banned user attempting login
 			'LOGIN_CHAP_FAIL'=> -11,	// CHAP login failed
 			'LOGIN_DB_ERROR'=> -12,		// Error adding user to main DB
+			'LOGIN_OTHER_SITE'=> -13,	// Another website sent the sign-in
 		);
 
 		$ret = [];
@@ -711,6 +718,9 @@ class userlogin
 			case LOGIN_BAD_TRIGGER :
 				$message = $extra_text;
 				$this->logNote('LAN_ROLL_LOG_06', $username);
+				break;
+			case LOGIN_OTHER_SITE :
+				$message = LAN_LOGIN_SENT_BY_ANOTHER_SITE;
 				break;
 			case LOGIN_BANNED :
 				$message = LAN_LOGIN_21;        // Just give 'incorrect login' message

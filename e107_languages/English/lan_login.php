@@ -39,4 +39,5 @@ return [
     'LAN_LOGIN_35' => "[Enable it]",
     'LAN_LOGIN_36' => "Emails to [x] are bouncing back. Please [verify your email address is correct].",
     'LAN_LOGIN_37' => "Your account has not been activated by a Site Administrator yet.",
+    'LAN_LOGIN_SENT_BY_ANOTHER_SITE' => "You have not been signed in, because another website sent that sign-in. Please use the sign-in form on this site.",
 ];
