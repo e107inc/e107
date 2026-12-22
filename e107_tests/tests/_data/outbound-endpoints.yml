@@ -139,7 +139,7 @@ player.vimeo.com:
     where: e107_web/lib/jquery.prettyPhoto/js/jquery.prettyPhoto.js
 
 cdnjs.cloudflare.com:
-  - url: /ajax/libs/jquery/3.7.1/, /ajax/libs/twitter-bootstrap/3.4.1/, /ajax/libs/jqueryui/1.13.2/, /ajax/libs/font-awesome/5.15.4/ and 6.7.2/, and with provider cdnjs the jQuery 2, Font Awesome 4, Bootstrap Switch and X-editable copies
+  - url: /ajax/libs/jquery/3.7.1/, /ajax/libs/twitter-bootstrap/3.4.1/, /ajax/libs/jqueryui/1.13.2/, /ajax/libs/font-awesome/5.15.4/ and 6.7.2/, and with provider cdnjs the jQuery 2, jQuery Once, Bootstrap 4, Bootstrap 5, Font Awesome 4, Bootstrap Switch and X-editable copies
     purpose: front-end libraries
     side: browser
     trigger: front-end pages; pref e_jslib_cdn (on by default), pref e_jslib_cdn_provider
@@ -162,7 +162,7 @@ cdnjs.cloudflare.com:
     where: template_data() (install.php)
 
 cdn.jsdelivr.net:
-  - url: /npm/jquery-once@2.2.3/, /npm/bootstrap@5.3.3/, /npm/bootstrap@4.3.1/, and with provider jsdelivr /jquery/2.2.4/, /fontawesome/4.7.0/, /bootstrap.switch/3.3.2/, /bootstrap.editable/1.5.1/
+  - url: with provider jsdelivr /npm/jquery-once@2.2.3/, /npm/bootstrap@5.3.3/, /npm/bootstrap@4.3.1/, /jquery/2.2.4/, /fontawesome/4.7.0/, /bootstrap.switch/3.3.2/, /bootstrap.editable/1.5.1/
     purpose: front-end libraries
     side: browser
     trigger: front-end pages; pref e_jslib_cdn, pref e_jslib_cdn_provider; Bootstrap from a theme's theme.xml library
