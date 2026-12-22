@@ -287,7 +287,9 @@
 		_e107_breakMarks : function(ed) {
 			var marks = new RegExp('(' + ed.serializer.getTempAttrs().concat('data-mce-bogus').join('|') + ')=', 'gi');
 			var unescaped = ed.schema.getSpecialElements();
-			var walker = ed.getDoc().createTreeWalker(ed.getBody(), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT, null, false);
+			var own = this['_e107_own'];
+			var doc = ed.getDoc();
+			var walker = own(doc, 'createTreeWalker').call(doc, own(doc, 'body'), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT, null, false);
 			var node;
 
 			function respell(node, dropInvisible)
@@ -307,20 +309,20 @@
 
 			while ((node = walker.nextNode()))
 			{
-				if (node.nodeType === 1)
+				if (own(node, 'nodeType') === 1)
 				{
-					tinymce.each(tinymce.toArray(node.attributes), function(attribute) {
+					tinymce.each(tinymce.toArray(own(node, 'attributes')), function(attribute) {
 						respell(attribute, false);
 					});
 
-					if (/^mce_marker$/i.test(node.getAttribute('id')) && !node.getAttribute('data-mce-type'))
+					if (/^mce_marker$/i.test(own(node, 'getAttribute').call(node, 'id')) && !own(node, 'getAttribute').call(node, 'data-mce-type'))
 					{
-						node.setAttribute('id', 'mce-marker');
+						own(node, 'setAttribute').call(node, 'id', 'mce-marker');
 					}
 				}
 				else
 				{
-					respell(node, node.nodeType === 8 || !!unescaped[node.parentNode.nodeName.toLowerCase()]);
+					respell(node, node.nodeType === 8 || !!unescaped[own(node.parentNode, 'nodeName').toLowerCase()]);
 				}
 			}
 		},
