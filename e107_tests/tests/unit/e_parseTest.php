@@ -5446,6 +5446,18 @@ Your browser does not support the audio tag.
 		self::assertSame('<iframe src="#---sanitized---#"></iframe>', $this->tp->cleanHtml("<iframe src=\"java__E_PARSER_CLEAN_HTML_LINE\x01_BREAK__script:void(0)\"></iframe>"));
 	}
 
+	public function testCleanHtmlWritesNoReferenceForALetterInANameInsidePreAndCode()
+	{
+		foreach (array('pre', 'code') as $tag)
+		{
+			$cleaned = $this->tp->cleanHtml('<' . $tag . '>List<Größe größe="ö"> x; &amp;#246;</' . $tag . '>');
+
+			self::assertStringNotContainsString('gr&amp;#246;', $cleaned);
+			self::assertStringEndsWith('</' . $tag . '>', $cleaned);
+			self::assertStringContainsString(' x; &amp;#246;', $cleaned);
+		}
+	}
+
 	public function testCleanHtmlLeavesALessThanReferenceTheAuthorTypedAlone()
 	{
 		self::assertStringContainsString('<!-- &#0000060; -->', $this->tp->cleanHtml('<p>x < y</p><!-- &#0000060; -->'));

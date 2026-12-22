@@ -8676,6 +8676,7 @@ class e_parse
 
 
 			$newNode = $doc->createElement($node->nodeName);
+			$value = mb_decode_numericentity($value, array(0x80, 0xd7ff, 0, 0xffff, 0xe000, 0xfffd, 0, 0xffff), 'UTF-8');
 			$newNode->nodeValue = preg_replace('/&(?!(?:amp|lt|gt|quot|#x9|#xA|#xD);)/', '&amp;', $value);
 
 			if ($class = $node->getAttribute('class'))
