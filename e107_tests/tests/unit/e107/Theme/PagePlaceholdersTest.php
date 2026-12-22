@@ -27,6 +27,8 @@ class PagePlaceholdersTest extends \Codeception\Test\Unit
 		return array(
 			'text keeps the markup'          => array('<h1>{---CAPTION---}</h1>{---BREADCRUMB---}', '<h1>'.self::CAPTION.'</h1>'.self::BREADCRUMB),
 			'after an opening bracket'       => array('<{---CAPTION---}> <{---TITLE---}img data-added=1>', '&lt;'.self::CAPTION.'> &lt;img data-added=1>'),
+			'after a bracket in raw text'    => array('<title><{---TITLE---}/title><i title="x"></title>', '<title><{---TITLE---}/title><i title="x"></title>'),
+			'picture given partly as data'   => array('<img src="data:image/png;base64,A+/{---TITLE---}A==">', '<img src="data:image/png;base64,A+/A==">'),
 			'after a bracket, no such name'  => array('<{---NOSUCH---}>', '<{---NOSUCH---}>'),
 			'double-quoted attribute'        => array('<meta content="{---CAPTION---}" />', '<meta content="'.self::CAPTION_IN_ATTRIBUTE.'" />'),
 			'single-quoted attribute'        => array("<input value='{---CAPTION---} z' name='q'>", "<input value='".self::CAPTION_IN_ATTRIBUTE." z' name='q'>"),
