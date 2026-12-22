@@ -5581,7 +5581,7 @@ class e_admin_controller_ui extends e_admin_controller
 
 		$qryField   = $request->getQuery('field');
 		$qryAsc     = $request->getQuery('asc');
-		$qryFrom    = (int) $request->getQuery('from', 0);
+		$qryFrom    = max(0, (int) $request->getQuery('from', 0));
 		$orderField = $request->getQuery('field', $this->getDefaultOrderField());
 		$filterOptions = $request->getQuery('filter_options', '');
 		$searchTerm     =$request->getQuery('searchquery', '');
@@ -8096,7 +8096,7 @@ class e_admin_ui extends e_admin_controller_ui
 
 
 		$step   = $this->orderStep ? (int) $this->orderStep : 1;
-		$from   = !empty($_GET['from']) ? (int) $_GET['from'] * $step : $step;
+		$from   = (max(0, (int) varset($_GET['from'], 0)) * $step) ?: $step;
 
 		$c = $from;
 		$updated = array();
