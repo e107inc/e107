@@ -765,6 +765,11 @@ class user_shortcodes extends e_shortcode
 				return false;
 			}
 
+			if($ext->isHiddenFromViewer($fld, $this->var))
+			{
+				return false;
+			}
+
 			$val = $this->var[$fld];
 			$type = $ext->getFieldType($fld);
 

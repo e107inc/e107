@@ -618,7 +618,7 @@ class usersettings_front // Begin Usersettings rewrite.
 			if (isset($_POST['ue']))
 			{
 				$eufVals = $ue->sanitizeAll($_POST['ue']);
-				$eufVals = $ue->userExtendedValidateAll($eufVals, varset($_POST['hide'],TRUE));		// Validate the extended user fields
+				$eufVals = $ue->userExtendedValidateAll($eufVals, varset($_POST['hide'],TRUE), false, varset($udata['user_hidden_fields']));		// Validate the extended user fields
 				$changedEUFData['data'] = validatorClass::findChanges($eufVals['data'], $udata,FALSE);
 			}
 
