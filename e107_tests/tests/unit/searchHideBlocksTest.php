@@ -42,11 +42,11 @@ class searchHideBlocksTest extends \Test\Unit
 	}
 
 	/**
-	 * @return array[] 1 sorts in the database, 0 in PHP; and the order in which that lists two rows of the same weight
+	 * @return array[] 1 sorts in the database, 0 in PHP
 	 */
 	public function sortingMethods()
 	{
-		return array(array(1, array(1, 2)), array(0, array(2, 1)));
+		return array(array(1), array(0));
 	}
 
 	/**
@@ -79,31 +79,42 @@ class searchHideBlocksTest extends \Test\Unit
 		self::assertSame(array(3), $this->found('questions', $mysqlSort, 'SearchOpeningOneRowFixture'));
 	}
 
+	public function testAWordInABlockIsFoundWithoutAnIndexToo()
+	{
+		e107::getDb()->gen('ALTER TABLE `#search_hide_probe` DROP KEY probe_title, DROP KEY probe_text, ENGINE=InnoDB');
+		$this->haveRows(array(
+			SearchOpeningOneRowFixture::OPEN => array('First entry', 'Opening [hide]pelicanword[/hide] closing'),
+			2 => array('Second entry', 'Opening [hide]pelicanword[/hide] closing'),
+		));
+
+		self::assertSame(array(SearchOpeningOneRowFixture::OPEN), $this->found('pelicanword', 1, 'SearchOpeningOneRowFixture'));
+	}
+
 	/**
 	 * @dataProvider sortingMethods
 	 */
-	public function testABlockChangesNeitherTheOrderNorTheWeightOfARowFoundByItsTitle($mysqlSort, $equals)
+	public function testABlockChangesNeitherTheOrderNorTheWeightOfARowFoundByItsTitle($mysqlSort)
 	{
 		$this->haveRows(array(
 			1 => array('Pelicanword entry', 'Opening [hide]nothing of the kind[/hide] closing'),
 			2 => array('Pelicanword entry', 'Opening [hide]pelicanword pelicanword[/hide] closing'),
 		));
 
-		self::assertSame($equals, $this->found('pelicanword', $mysqlSort));
+		self::assertSame(array(1, 2), $this->found('pelicanword', $mysqlSort));
 		self::assertSame(1, count(array_unique($this->weights)));
 	}
 
 	/**
 	 * @dataProvider sortingMethods
 	 */
-	public function testABlockWithAnUnfinishedTagInItCountsForNothing($mysqlSort, $equals)
+	public function testABlockWithAnUnfinishedTagInItCountsForNothing($mysqlSort)
 	{
 		$this->haveRows(array(
 			1 => array('Pelicanword entry', 'Opening [HIDE]narwhalword [h[/hide] closing'),
 			2 => array('Pelicanword entry', 'Opening [HIDE]nothing of the kind [h[/hide] closing'),
 		));
 
-		self::assertSame($equals, $this->found('pelicanword narwhalword', $mysqlSort));
+		self::assertSame(array(1, 2), $this->found('pelicanword narwhalword', $mysqlSort));
 		self::assertSame(1, count(array_unique($this->weights)));
 	}
 
@@ -114,8 +125,18 @@ class searchHideBlocksTest extends \Test\Unit
 			2 => array('Pelicanword entry', 'Opening [hide]nothing of the kind[/hide] closing'),
 		));
 
-		self::assertSame(array(2, 1), $this->found('pelicanword narwhalword', 0, 'e_search', array('p.title' => 'probe_title', 'p.text' => 'probe_text')));
+		self::assertSame(array(1, 2), $this->found('pelicanword narwhalword', 0, 'e_search', array('p.title' => 'probe_title', 'p.text' => 'probe_text')));
 		self::assertSame(1, count(array_unique($this->weights)));
+	}
+
+	public function testAFieldWithAKeyOfItsOwnKeepsItsWeight()
+	{
+		$this->haveRows(array(
+			1 => array('First entry', 'A pelicanword for everybody'),
+			2 => array('Pelicanword entry', 'Opening nothing closing'),
+		));
+
+		self::assertSame(array(2, 1), $this->found('pelicanword', 0, 'e_search', array('p.title' => 'probe_title', 'p.text' => 'probe_text')));
 	}
 
 	public function testTwoColumnsWithOneIndexAreSearchedAsOne()
@@ -133,14 +154,14 @@ class searchHideBlocksTest extends \Test\Unit
 	/**
 	 * @dataProvider sortingMethods
 	 */
-	public function testAnExcludedWordInABlockExcludesNothing($mysqlSort, $equals)
+	public function testAnExcludedWordInABlockExcludesNothing($mysqlSort)
 	{
 		$this->haveRows(array(
 			1 => array('Narwhalword entry', 'Opening [hide]pelicanword[/hide] closing'),
 			2 => array('Narwhalword entry', 'Opening [hide]nothing of the kind[/hide] closing'),
 		));
 
-		self::assertSame($equals, $this->found('+narwhalword -pelicanword', $mysqlSort));
+		self::assertSame(array(1, 2), $this->found('+narwhalword -pelicanword', $mysqlSort));
 	}
 
 	/**
@@ -264,17 +285,17 @@ class searchHideBlocksTest extends \Test\Unit
 	/**
 	 * @dataProvider sortingMethods
 	 */
-	public function testTheWordsInFrontOfTheFirstBlockAreFound($mysqlSort, $equals)
+	public function testTheWordsInFrontOfTheFirstBlockAreFound($mysqlSort)
 	{
 		$this->haveRows(array(
 			1 => array('First entry', 'A pelicanword and a narwhalword [HIDE]otterword[/HIDE] a walrusword'),
 			2 => array('Second entry', 'A pelicanword and a narwhalword [hide]something else[/hide] a walrusword'),
 		));
 
-		self::assertSame($equals, $this->found('pelicanword', $mysqlSort));
-		self::assertSame($equals, $this->found('pelic*', $mysqlSort));
-		self::assertSame($equals, $this->found('+pelicanword +narwhalword', $mysqlSort));
-		self::assertSame($equals, $this->found('"a narwhalword"', $mysqlSort));
+		self::assertSame(array(1, 2), $this->found('pelicanword', $mysqlSort));
+		self::assertSame(array(1, 2), $this->found('pelic*', $mysqlSort));
+		self::assertSame(array(1, 2), $this->found('+pelicanword +narwhalword', $mysqlSort));
+		self::assertSame(array(1, 2), $this->found('"a narwhalword"', $mysqlSort));
 		self::assertSame(array(), $this->found('pelican', $mysqlSort));
 		self::assertSame(array(), $this->found('+pelicanword +walrusword', $mysqlSort));
 	}
