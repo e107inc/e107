@@ -196,7 +196,7 @@ define("PRFLAN_194", "# alpha[br]. numeric[br]* alphanumeric[br]Other chars used
 // define("PRFLAN_195", "Changed values:");
 define("PRFLAN_196", "Log all page accesses");
 define("PRFLAN_197", "Auto-login new user after clicking on signup link");
-define("PRFLAN_198", "If disabled, user has to explicitly log in after signup");
+define("PRFLAN_198", "Works when the link opens in the same browser session the member signed up in. Otherwise, or if this is disabled, the link activates the account and the member has to log in.");
 //define("PRFLAN_199", "");
 
 //0.8

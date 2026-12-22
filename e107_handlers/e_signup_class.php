@@ -28,6 +28,9 @@ class e_signup
 
 	const IDENTIFIER_MAXLENGTH = 100;
 
+	/** Session key holding the id of the account this browser signed up for. */
+	const SIGNED_UP_HERE = 'signup_user_id';
+
 	private $testMode = false;
 	private $pref;
 
@@ -70,7 +73,7 @@ class e_signup
 					break;
 
 				case "success":
-					$text = "<div class='alert alert-success'>".LAN_SIGNUP_74." <a href='index.php'>".LAN_SIGNUP_22."</a> ".LAN_SIGNUP_23."<br />".LAN_SIGNUP_24." ".SITENAME."</div>";
+					$text = "<div class='alert alert-success'>".LAN_SIGNUP_74." <a href='".e_LOGIN."'>".LAN_SIGNUP_22."</a> ".LAN_SIGNUP_23."<br />".LAN_SIGNUP_24." ".SITENAME."</div>";
 					$ns->tablerender(LAN_SIGNUP_75, $text);
 					break;
 
@@ -481,7 +484,7 @@ class e_signup
 				e107::getEvent()->trigger('user_signup_activated', $row);
 				e107::getEvent()->trigger('userfull', $row);			// 'New' event
 
-				if (!empty($this->pref['autologinpostsignup']) && !e107::isCli())
+				if (!empty($this->pref['autologinpostsignup']) && !e107::isCli() && $this->signedUpHere($row['user_id']))
 				{
 					require_once(e_HANDLER.'login.php');
 					$usr = new userlogin();
@@ -501,6 +504,16 @@ class e_signup
 
 		return 'invalid';
 
+	}
+
+
+	/**
+	 * @param int $userId
+	 * @return bool whether this browser submitted the sign-up form for the account
+	 */
+	private function signedUpHere($userId)
+	{
+		return (int) e107::getSession()->get(self::SIGNED_UP_HERE) === (int) $userId;
 	}
 
 

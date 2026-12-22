@@ -472,6 +472,13 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 			require_once(FOOTERF);
 		}
 
+		$cameWithSession = !empty($_COOKIE[session_name()]);
+
+		if($cameWithSession)
+		{
+			e107::getSession()->set(e_signup::SIGNED_UP_HERE, (int) $nid);
+		}
+
 		$adviseLoginName = '';
 		if (vartrue($pref['predefinedLoginName']) && (int) $pref['allowEmailLogin'] === 0)
 		{
