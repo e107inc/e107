@@ -960,6 +960,7 @@ class news_front
 			$this->addDebug("Cache", 'inactive: '.$this->cacheString);
 		}
 
+		$nameModifiers = 'TITLE';
 		$category = intval($this->subAction);
 		if ($this->action == 'cat' && $category != 0)
 		{
@@ -1023,6 +1024,7 @@ class news_front
 			};
 			$orderBy = array(array('n.news_datestamp', 'DESC'));
 			$category_name = defset('LAN_NEWS_309','Tag').': "'.$tagsearch.'"';
+			$nameModifiers = 'USER_TITLE';
 
 			$tagsearch = $tagsearch2;
 			$this->tagAuthor = $tagsearch;
@@ -1039,6 +1041,7 @@ class news_front
 			};
 			$orderBy = array(array('n.news_datestamp', 'DESC'));
 			$category_name = LAN_AUTHOR.': "'.$authorSearch.'"';
+			$nameModifiers = 'USER_TITLE';
 
 			$this->tagAuthor = $authorSearch;
 
@@ -1200,17 +1203,19 @@ class news_front
 		}
 
 
+		$listName = $tp->toHTML($category_name, false, $nameModifiers);
+
 		if(isset($template['caption'])) // v2.x
 		{
-			$NEWSLISTTITLE = str_replace("{NEWSCATEGORY}",$tp->toHTML($category_name,FALSE,'TITLE'), $template['caption']);
+			$NEWSLISTTITLE = str_replace("{NEWSCATEGORY}", $listName, $template['caption']);
 		}
 		elseif(empty($NEWSLISTTITLE)) // default
 		{
-			$NEWSLISTTITLE = LAN_NEWS_82." '".$tp->toHTML($category_name,FALSE,'TITLE')."'";
+			$NEWSLISTTITLE = LAN_NEWS_82." '".$listName."'";
 		}
 		else // v1.x
 		{
-			$NEWSLISTTITLE = str_replace("{NEWSCATEGORY}",$tp->toHTML($category_name,FALSE,'TITLE'),$NEWSLISTTITLE);
+			$NEWSLISTTITLE = str_replace("{NEWSCATEGORY}", $listName, $NEWSLISTTITLE);
 		}
 
 		if($this->defaultTemplate != 'list' && ($paginationSC === false))
