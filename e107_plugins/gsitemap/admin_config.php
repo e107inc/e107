@@ -185,18 +185,12 @@ class gsitemap_ui extends e_admin_ui
 
 		}
 
-		public function importPage()
+		/**
+		 * @return array[] what the import page offers, each with 'name', 'url', 'type' and 'class'; most have 'table' and 'id', those of a plugin 'plugin'
+		 */
+		private function importable()
 		{
-
-
-
-			global $PLUGINS_DIRECTORY;
-
-			$ns 	= e107::getRender();
-			$sql 	= e107::getDb();
-			//$sql2 	= e107::getDb('sql2'); not used?
-			$frm 	= e107::getForm();
-			$mes 	= e107::getMessage();
+			$sql = e107::getDb();
 
 			$existing = $sql->createQueryBuilder()
 				->select('gsitemap_name')->from('gsitemap')
@@ -273,6 +267,37 @@ class gsitemap_ui extends e_admin_ui
 
 			}
 
+			return $importArray;
+		}
+
+		/**
+		 * @param array $entry one of {@see gsitemap_ui::importable()}
+		 * @return string what its box on the import page posts
+		 */
+		private function importKey($entry)
+		{
+			$key = array();
+
+			foreach(array('name', 'url', 'type', 'plugin', 'table', 'id') as $part)
+			{
+				$key[] = (string) varset($entry[$part]);
+			}
+
+			return md5(implode("\n", $key));
+		}
+
+		public function importPage()
+		{
+
+
+
+			global $PLUGINS_DIRECTORY;
+
+			$ns 	= e107::getRender();
+			$frm 	= e107::getForm();
+			$mes 	= e107::getMessage();
+			$importArray = $this->importable();
+
 			$editArray = $_POST;
 
 			$text = "
@@ -317,7 +342,7 @@ class gsitemap_ui extends e_admin_ui
 				$text .= "
 				<tr>
 					<td class='center'><input id='".$id."' type='checkbox' name='importid[]' 
-					value='".e107::getParser()->attributeValue(e107::getForm()->plainTextValue($ia['name'])."^".$ia['url']."^".$ia['type']."^".$ia['plugin']."^".$ia['table']."^".$ia['id'])."' /></td>
+					value='".$this->importKey($ia)."' /></td>
 					<td><label for='".$id."' style='cursor:pointer' >".$ia['type']."</label></td>
 					<td><label for='".$id."' style='cursor:pointer'>".defset($ia['name'],$ia['name'])."</label></td>
 					<td><span class='smalltext'>".str_replace(SITEURL,"",$ia['url'])."</span></td>
@@ -557,21 +582,40 @@ $text = "
 		$log = e107::getLog();
 
 
+		$offered = array();
+
+		foreach ($this->importable() as $entry)
+		{
+			$offered[$this->importKey($entry)] = $entry;
+		}
+
 		foreach ($_POST['importid'] as $import)
 		{
-			list($name, $url, $type, $plugin, $table, $id) = explode("^", $import);
+			if (!is_string($import) || !isset($offered[$import]))
+			{
+				e107::getMessage()->addError(LAN_CREATED_FAILED);
+				continue;
+			}
+
+			$entry = $offered[$import];
+			$entry['name'] = e107::getForm()->plainTextValue($entry['name']);
+
+			foreach (array('name', 'url', 'type', 'plugin', 'table') as $part)
+			{
+				$entry[$part] = html_entity_decode((string) varset($entry[$part]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			}
 
 			$insert = array(
 				'gsitemap_id'       => 0,
-				'gsitemap_name'     => $tp->toDB($name),
-				'gsitemap_url'      => $tp->toDB($url),
-				'gsitemap_plugin'   => $tp->toDB($plugin),
-				'gsitemap_table'    => $tp->toDB($table),
-				'gsitemap_table_id' => (int) $id,
+				'gsitemap_name'     => $tp->toDB($entry['name']),
+				'gsitemap_url'      => $tp->toDB($entry['url']),
+				'gsitemap_plugin'   => $tp->toDB($entry['plugin']),
+				'gsitemap_table'    => $tp->toDB($entry['table']),
+				'gsitemap_table_id' => (int) varset($entry['id']),
 				'gsitemap_lastmod'  => time(),
 				'gsitemap_freq'     => $_POST['import_freq'],
 				'gsitemap_priority' => $_POST['import_priority'],
-				'gsitemap_cat'      => $type,
+				'gsitemap_cat'      => $entry['type'],
 				'gsitemap_order'    => '0',
 				'gsitemap_img'      => '',
 				'gsitemap_active'   => '0',

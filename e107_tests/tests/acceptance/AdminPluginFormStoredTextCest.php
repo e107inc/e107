@@ -107,15 +107,61 @@ class AdminPluginFormStoredTextCest
 	public function aSiteMapImportKeepsTheNameOfWhatItLists(AcceptanceTester $I)
 	{
 		$this->haveForms($I, 'gsitemap');
-		$news = $I->haveInDatabase('e107_news', \Test\Rows::news(array(
-			'news_title' => self::STORED, 'news_sef' => 'k4w9t', 'news_datestamp' => time() - 3600, 'news_author' => 1, 'news_category' => 1,
-		)));
-
-		$I->amOnPage('/e107_plugins/gsitemap/admin_config.php?mode=main&action=import');
-		$I->checkOption('input[name="importid[]"][value^="'.self::BOX.'^"]');
+		$news = $this->haveNews($I, self::STORED);
+		$address = $this->openImportOf($I, $news);
 		$I->click('import_links');
 
-		$I->seeInDatabase('e107_gsitemap', array('gsitemap_table' => 'news', 'gsitemap_table_id' => $news, 'gsitemap_name' => self::STORED));
+		$I->seeInDatabase('e107_gsitemap', array('gsitemap_table' => 'news', 'gsitemap_table_id' => $news, 'gsitemap_name' => self::STORED, 'gsitemap_plugin' => 'news', 'gsitemap_url like' => '%'.$address));
+	}
+
+	public function aSiteMapImportTakesANameWithAnySignInIt(AcceptanceTester $I)
+	{
+		$this->haveForms($I, 'gsitemap');
+		$news = $this->haveNews($I, 'k4w9t [code]&lt;b id=k4w9t&gt;x^[/code] ^^ R&amp;D &quot;5&quot; 100%');
+		$address = $this->openImportOf($I, $news);
+		$I->click('import_links');
+
+		$I->seeInDatabase('e107_gsitemap', array('gsitemap_table' => 'news', 'gsitemap_table_id' => $news, 'gsitemap_plugin' => 'news', 'gsitemap_url like' => '%'.$address));
+		$name = $I->grabFromDatabase('e107_gsitemap', 'gsitemap_name', array('gsitemap_table_id' => $news, 'gsitemap_table' => 'news'));
+		$I->assertStringStartsWith('k4w9t [code]', $name);
+		$I->assertStringEndsWith('x^[/code] ^^ R&amp;D &quot;5&quot; 100%', $name);
+		$I->assertStringNotContainsString('<', $name);
+	}
+
+	public function aSiteMapImportTakesOnlyWhatItLists(AcceptanceTester $I)
+	{
+		$this->haveForms($I, 'gsitemap');
+		$news = $this->haveNews($I, 'News k4w9t');
+		$this->openImportOf($I, $news);
+		$I->submitForm('#form', array('importid' => array('News k4w9t^https://example.com/^News^news^news^'.$news)), 'import_links');
+
+		$I->dontSeeInDatabase('e107_gsitemap', array('gsitemap_name' => 'News k4w9t'));
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param string           $title as stored
+	 * @return int its id
+	 */
+	private function haveNews(AcceptanceTester $I, $title)
+	{
+		return $I->haveInDatabase('e107_news', \Test\Rows::news(array(
+			'news_title' => $title, 'news_sef' => 'k4w9t', 'news_datestamp' => time() - 3600, 'news_author' => 1, 'news_category' => 1,
+		)));
+	}
+
+	/**
+	 * @param AcceptanceTester $I left on the site map's import page, the news item ticked
+	 * @param int              $news
+	 * @return string the end of the address the page shows for it
+	 */
+	private function openImportOf(AcceptanceTester $I, $news)
+	{
+		$I->amOnPage('/e107_plugins/gsitemap/admin_config.php?mode=main&action=import');
+		$row = "//tr[td[3]//label[contains(., 'k4w9t')]]";
+		$I->checkOption($row."//input[@name='importid[]']");
+
+		return $I->grabTextFrom($row.'/td[4]');
 	}
 
 	public function aFeedImportKeepsTheNameOfWhatItListsInItsDescriptionToo(AcceptanceTester $I)
