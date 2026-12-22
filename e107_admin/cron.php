@@ -624,54 +624,80 @@ class cron_admin_ui extends e_admin_ui
 			
 			list($class_name, $method_name) = explode("::", $class_func);
 			$mes = e107::getMessage();
-			$taskName = $class_name;
-			
-			if ($class_name == '_system')
-			{
-				require_once(e_HANDLER.'cron_class.php');
-			}
-			else
+			$tp = e107::getParser();
+
+			require_once(e_HANDLER.'cron_class.php');
+
+			if ($class_name != '_system')
 			{
 				require_once(e_PLUGIN.$class_name.'/e_cron.php');
 			}
-			$class_name .= '_cron';
-			$status = $this->cronExecuteMethod($class_name, $method_name) ? E_MESSAGE_SUCCESS : E_MESSAGE_ERROR;
-			$mes->add(LAN_CRON_RUNNING.":<b>".e107::getParser()->attributeValue($cron_name)."</b>", $status);
+
+			$running = LAN_CRON_RUNNING.":<b>".$tp->attributeValue($cron_name)."</b>";
+			$task = $this->cronTask($class_name.'_cron', $method_name);
+
+			if ($task === null)
+			{
+				$mes->add($running, E_MESSAGE_ERROR);
+				return;
+			}
+
+			$returned = cronScheduler::messageFromResult(call_user_func($task));
+
+			if ($returned === null)
+			{
+				$mes->add($running, E_MESSAGE_SUCCESS);
+				return;
+			}
+
+			$mes->add($running, E_MESSAGE_WARNING);
+			$mes->add($tp->attributeValue($returned), E_MESSAGE_WARNING);
 		}
 		
 		
 		
 		function cronExecuteMethod($class_name, $method_name, $return = 'boolean')
 		{
-			$mes = e107::getMessage();
-	
-			if (class_exists($class_name))
+			$task = $this->cronTask($class_name, $method_name);
+
+			if ($task === null)
 			{
-				$obj = new $class_name;
-				if (method_exists($obj, $method_name))
-				{
-					$message = str_replace('[x]', $class_name." : ".$method_name, LAN_CRON_62);//Executing config function [b][x][/b]
-					$message = e107::getParser()->toHTML($message,true);
-					$mes->add($message, E_MESSAGE_DEBUG);
-					if ($return == 'boolean')
-					{
-						call_user_func(array($obj, $method_name));
-						return TRUE;
-					}
-					else
-					{
-						return call_user_func(array($obj, $method_name));
-					}
-				}
-				else
-				{
-					$message = str_replace('[x]', $method_name."()", LAN_CRON_63 );//Config function [b][x][/b] NOT found.
-					$message = e107::getParser()->toHTML($message,true);
-					$mes->add($message, E_MESSAGE_DEBUG);
-				}
+				return FALSE;
 			}
-			return FALSE;
-		}		
+
+			$returned = call_user_func($task);
+
+			return ($return == 'boolean') ? TRUE : $returned;
+		}
+
+		/**
+		 * @param string $class_name
+		 * @param string $method_name
+		 * @return callable|null the task's method on a new instance of its class, or null when either is missing
+		 */
+		private function cronTask($class_name, $method_name)
+		{
+			$mes = e107::getMessage();
+
+			if (!class_exists($class_name))
+			{
+				return null;
+			}
+
+			$obj = new $class_name;
+
+			if (!method_exists($obj, $method_name))
+			{
+				$message = str_replace('[x]', $method_name."()", LAN_CRON_63);
+				$mes->add(e107::getParser()->toHTML($message,true), E_MESSAGE_DEBUG);
+				return null;
+			}
+
+			$message = str_replace('[x]', $class_name." : ".$method_name, LAN_CRON_62);
+			$mes->add(e107::getParser()->toHTML($message,true), E_MESSAGE_DEBUG);
+
+			return array($obj, $method_name);
+		}
 
 		function renderHelp()
 		{
