@@ -638,5 +638,19 @@ class faq
 		// require_once (FOOTERF);
 	}
 
+	/**
+	 * Prints the ask-a-question form, which took the place of the add and edit form this method printed before v2.4.0.
+	 *
+	 * @deprecated v2.4.0 Put {FAQ_SUBMIT_QUESTION} ({@see faqs_shortcodes::sc_faq_submit_question()}) in a template instead. Avoid in new code and migrate existing call sites when refactoring; this method remains supported and tested, with no removal planned.
+	 * @param string $action not read
+	 * @param int $id not read
+	 * @param int $idx not read
+	 * @return void
+	 */
+	function add_faq($action, $id, $idx)
+	{
+		e107::getRender()->tablerender(LAN_PLUGIN_FAQS_FRONT_NAME, e107::getScBatch('faqs', true)->sc_faq_submit_question().$this->faq_footer());
+	}
+
 }
 
