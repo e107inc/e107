@@ -1,10 +1,10 @@
 <?php
 
 /**
- * The media picker prints its for, tagid, path and bbcode request values into its markup as text.
+ * The media picker prints its for, tagid, path, bbcode and search request values into its markup as text.
  *
  * @see e107_admin/image.php
- * @see e107_handlers/media_class.php mediaSelectNav(), mediaSelect(), browserCarouselItemSelector()
+ * @see e107_handlers/media_class.php mediaSelectNav(), mediaSelect(), browserCarouselItem(), browserCarouselItemSelector()
  */
 class MediaManagerReflectedGetQueryCest
 {
@@ -71,6 +71,17 @@ class MediaManagerReflectedGetQueryCest
 
 		$I->dontSeeInSource($tagid);
 		$I->seeInSource('getElementById(&quot;'.$escaped.'&quot;)');
+	}
+
+	public function theYoutubeSearchStaysInsideTheItemsAttributes(AcceptanceTester $I)
+	{
+		$I->amOnPage('/e107_admin/image.php?mode=main&action=dialog&iframe=1&youtube=1&for=news&search='.self::twice('video:R3YT"\'x'));
+
+		$I->dontSeeInSource('R3YT"');
+		$I->seeInSource('src="https://i.ytimg.com/vi/R3YT&quot;&#039;x/mqdefault.jpg"');
+		$I->seeInSource("data-src='https://i.ytimg.com/vi/R3YT&quot;&#039;x/mqdefault.jpg'");
+		$I->seeInSource("data-preview='https://i.ytimg.com/vi/R3YT&quot;&#039;x/mqdefault.jpg'");
+		$I->seeInSource("data-path='R3YT&quot;&#039;x.youtube'");
 	}
 
 	/** Encodes the value twice: the form that reaches getQuery() as a raw quote on master and on release/v2.3.x. */

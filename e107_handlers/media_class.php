@@ -1618,9 +1618,11 @@ class e_media
 
 		$style  = varset($data['style']);
 		$class  = varset($data['class']);
+		$tp = e107::getParser();
+		$previewUrl = $tp->attributeValue($data['previewUrl']);
 		$dataPreview = !empty($data['previewHtml']) ? base64_encode($data['previewHtml']) : '';
 
-		return "<a data-toggle='context' data-bs-toggle='context' class='e-media-select ".$select." ".$class."' ".$close." data-id='".$data['id']."' data-width='".$data['width']."' data-height='".$data['height']."' data-src='".$data['previewUrl']."' data-type='".$data['type']."' data-bbcode='".$data['bbcode']."' data-target='".e107::getParser()->attributeValue($data['tagid'])."' data-path='".$data['saveValue']."' data-preview='".$data['previewUrl']."'  data-preview-html='".$dataPreview."' title=\"".$data['title']."\" style='".$style."' href='#' >";
+		return "<a data-toggle='context' data-bs-toggle='context' class='e-media-select ".$select." ".$class."' ".$close." data-id='".$data['id']."' data-width='".$data['width']."' data-height='".$data['height']."' data-src='".$previewUrl."' data-type='".$data['type']."' data-bbcode='".$data['bbcode']."' data-target='".$tp->attributeValue($data['tagid'])."' data-path='".$tp->attributeValue($data['saveValue'])."' data-preview='".$previewUrl."'  data-preview-html='".$dataPreview."' title=\"".$tp->attributeValue($data['title'])."\" style='".$style."' href='#' >";
 
 	}
 
@@ -1716,7 +1718,7 @@ class e_media
 
 						$text .= $linkTag;
 						$text .= "<span>";
-						$text .= '<img class="img-responsive img-fluid" alt="" src="'.$data['thumbUrl'].'" style="display:inline-block" />';
+						$text .= '<img class="img-responsive img-fluid" alt="" src="'.$tp->attributeValue($data['thumbUrl']).'" style="display:inline-block" />';
 						$text .= "</span>";
 						$text .= "\n</a>\n\n";
 
