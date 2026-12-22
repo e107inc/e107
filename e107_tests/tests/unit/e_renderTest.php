@@ -55,4 +55,121 @@ class e_renderTest extends \Codeception\Test\Unit
 		$this->assertStringContainsString('<h2 class="caption">My Caption</h2><p>My Content</p>', $result);
 	}
 
+	public function testABoxReturnedInsideALaterBoxDoesNotNameThePage()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$comments = $this->ns->tablerender('0 Comments', '<ul><li>First!</li></ul>', 'comment', true);
+		$this->printBox('Member Profile', '<div>' . $comments . '</div>', 'user');
+
+		$this->assertSame('Member Profile', $this->ns->getMainCaption());
+	}
+
+	public function testABoxReturnedInsideAReturnedBoxThatALaterBoxHoldsLetsTheOutermostNameThePage()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$form = $this->ns->tablerender('Leave a Comment', '<form></form>', 'comment', true);
+		$comments = $this->ns->tablerender('0 Comments', '<ul></ul>' . $form, 'comment', true);
+		$this->printBox('Member Profile', '<div>' . $comments . '</div>', 'user');
+
+		$this->assertSame('Member Profile', $this->ns->getMainCaption());
+	}
+
+	public function testABoxReturnedInsideABoxWithNoCaptionStillNamesThePage()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$comments = $this->ns->tablerender('0 Comments', '<ul></ul>', 'comment', true);
+		$this->printBox('', '<div>' . $comments . '</div>', 'wrapper');
+
+		$this->assertSame('0 Comments', $this->ns->getMainCaption());
+	}
+
+	public function testABoxPrintedBeforeANestedPairStillNamesThePage()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$this->printBox('Welcome', '<p>Hello</p>', 'wm');
+		$comments = $this->ns->tablerender('0 Comments', '<ul><li>First!</li></ul>', 'comment', true);
+		$this->printBox('Member Profile', '<div>' . $comments . '</div>', 'user');
+
+		$this->assertSame('Welcome', $this->ns->getMainCaption());
+	}
+
+	public function testASecondBoxHoldingTheSameReturnedBoxDoesNotDisplaceTheFirstHolder()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$comments = $this->ns->tablerender('0 Comments', '<ul><li>First!</li></ul>', 'comment', true);
+		$this->printBox('Member Profile', '<div>' . $comments . '</div>', 'user');
+		$this->printBox('Recent Activity', '<div>' . $comments . '</div>', 'activity');
+
+		$this->assertSame('Member Profile', $this->ns->getMainCaption());
+	}
+
+	public function testABoxHoldingOnlyTheTextOfAReturnedBoxDoesNotNameThePage()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$this->ns->tablerender('0 Comments', '<ul><li>First!</li></ul>', 'comment', true);
+		$this->printBox('Member Profile', '<div><ul><li>First!</li></ul></div>', 'user');
+
+		$this->assertSame('0 Comments', $this->ns->getMainCaption());
+	}
+
+	public function testABoxReturnedButNotHeldByALaterBoxStillNamesThePage()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$this->ns->tablerender('Article', '<p>Body</p>', 'news', true);
+		$this->printBox('Related', '<ul><li>Elsewhere</li></ul>', 'related');
+
+		$this->assertSame('Article', $this->ns->getMainCaption());
+	}
+
+	public function testABoxReturnedBlankIsHeldByNoLaterBox()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$notice = $this->ns->tablerender('Notice', ' ', 'notice', true);
+		$this->printBox('Member Profile', '<div>' . $notice . '</div>', 'user');
+
+		$this->assertSame('Notice', $this->ns->getMainCaption());
+	}
+
+	public function testABoxReturnedWithoutItsTextIsHeldByNoLaterBox()
+	{
+		$this->useStubThemeInMainStyle();
+
+		$notice = $this->ns->tablerender('Notice', '<p>Gone</p>', 'hidden', true);
+		$this->printBox('Member Profile', '<div>' . $notice . '</div>', 'user');
+
+		$this->assertSame('Notice', $this->ns->getMainCaption());
+	}
+
+	private function useStubThemeInMainStyle()
+	{
+		$theme = $this->makeEmpty('e_theme_render', array(
+			'tablestyle' => function ($caption, $text, $mode)
+			{
+				echo '<!-- ' . $mode . ' -->';
+
+				if($mode !== 'hidden')
+				{
+					echo '<section>' . $text . '</section>';
+				}
+			},
+		));
+		(new e107\Reflection\ReflectionProperty('e_render', 'thm'))->setValue($this->ns, $theme);
+		$this->ns->setStyle('main');
+	}
+
+	private function printBox($caption, $text, $mode)
+	{
+		ob_start();
+		$this->ns->tablerender($caption, $text, $mode);
+		ob_end_clean();
+	}
+
 }
