@@ -546,14 +546,14 @@ class e_install
 		if($verified !== null)
 		{
 			// Trusted, signature-verified state.
-			// Save unfiltered admin password (#4004) - " are transformed into &#34;
-			$rawAdminPass = isset($verified['admin']['password']) ? $verified['admin']['password'] : null;
-
 			$this->previous_steps = $tp->filter($verified);
 
-			if($rawAdminPass !== null)
+			foreach(array('password', 'email') as $field)
 			{
-				$this->previous_steps['admin']['password'] = $rawAdminPass;
+				if(isset($verified['admin'][$field]))
+				{
+					$this->previous_steps['admin'][$field] = $verified['admin'][$field];
+				}
 			}
 
 			$this->validState = true;
