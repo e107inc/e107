@@ -106,8 +106,13 @@ if((isset($_POST['chat_submit']) || e_AJAX_REQUEST) && $_POST['cmessage'] !== ''
 					}
 					if(!$emessage)
 					{
-						$insertId = $sql->insert('chatbox',
-							"0, '{$nick}', '{$cmessage}', '{$datestamp}', 0, '{$ip}' ");
+						$insertId = $sql->insert('chatbox', array(
+							'cb_nick'      => $nick,
+							'cb_message'   => $cmessage,
+							'cb_datestamp' => $datestamp,
+							'cb_blocked'   => 0,
+							'cb_ip'        => $ip,
+						));
 
 						if($insertId)
 						{
