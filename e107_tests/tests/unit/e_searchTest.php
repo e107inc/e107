@@ -109,14 +109,14 @@
 		 * The second carries only what an unescaped metacharacter would reach; the third holds NULL in a weighted column, as p.page_fields does on an upgraded site.
 		 * Skips the test where $engine cannot carry a FULLTEXT index, as InnoDB cannot on the mysql:5.5 that CI also runs.
 		 */
-		private function buildProbe($engine = 'MyISAM')
+		private function buildProbe($engine = 'MyISAM', $indexed = true)
 		{
 			$sql = e107::getDb();
 			$sql->execute('DROP TABLE IF EXISTS `' . $this->probeTable . '`');
 			$this->probeBuilt = true;
 			$created = $sql->execute('CREATE TABLE `' . $this->probeTable . '` ('
-				. 'probe_id INT NOT NULL, probe_title VARCHAR(255) NOT NULL, probe_summary TEXT NULL,'
-				. ' FULLTEXT KEY probe_title (probe_title), FULLTEXT KEY probe_summary (probe_summary)'
+				. 'probe_id INT NOT NULL, probe_title VARCHAR(255) NOT NULL, probe_summary TEXT NULL'
+				. ($indexed ? ', FULLTEXT KEY probe_title (probe_title), FULLTEXT KEY probe_summary (probe_summary)' : '')
 				. ') ENGINE=' . $engine);
 
 			if($created === false && (int) $sql->getLastErrorNumber() === self::ER_TABLE_CANT_HANDLE_FT)
@@ -145,25 +145,42 @@
 		 */
 		private function searchProbe($searchQuery, $mysqlSort, $boundary, $where = '', $order = array(), $relevance = 0, $engine = 'MyISAM')
 		{
+			$this->buildProbe($engine);
+
+			$ps = $this->parseProbe($searchQuery, array('mysql_sort' => $mysqlSort, 'boundary' => $boundary, 'php_limit' => 10,
+				'relevance' => $relevance), array('probe_title', 'probe_summary'), array(1.2, 0.6), $where, $order);
+
+			return $ps['text'];
+		}
+
+		/**
+		 * Searches the probe table as it stands.
+		 *
+		 * @param string $searchQuery
+		 * @param array $prefs the site's search preferences
+		 * @param string[] $fields
+		 * @param array $weights
+		 * @param string|\e107\Database\SqlFragment $where
+		 * @param array $order
+		 * @param string $return
+		 * @return array what {@see e_search::parsesearch()} answers
+		 */
+		private function parseProbe($searchQuery, array $prefs, array $fields, array $weights, $where = '', $order = array(), $return = 'probe_id, probe_title, probe_summary')
+		{
 			global $query, $search_prefs, $pre_title, $search_chars, $search_res, $result_flag;
 
 			e107::coreLan('search');
-			$this->buildProbe($engine);
 
 			$query = $searchQuery;
-			$search_prefs = array('mysql_sort' => $mysqlSort, 'boundary' => $boundary,
-				'php_limit' => 10, 'relevance' => $relevance);
+			$search_prefs = $prefs;
 			$pre_title = 0;
 			$search_chars = 200;
 			$search_res = 10;
 			$result_flag = 0;
 
 			$search = new e_search($searchQuery);
-			$ps = $search->parsesearch('search_highlight_probe', 'probe_id, probe_title, probe_summary',
-				array('probe_title', 'probe_summary'), array(1.2, 0.6), array($this, 'searchProbeResult'),
-				'nothing found', $where, $order);
 
-			return $ps['text'];
+			return $search->parsesearch('search_highlight_probe', $return, $fields, $weights, array($this, 'searchProbeResult'), 'nothing found', $where, $order);
 		}
 
 		/**
@@ -208,7 +225,7 @@
 
 			$res['link'] = 'index.php';
 			$res['title'] = $row['probe_title'];
-			$res['summary'] = (string) $row['probe_summary'];
+			$res['summary'] = (string) varset($row['probe_summary'], '');
 
 			return $res;
 		}
@@ -364,6 +381,73 @@
 		{
 			self::assertSame(array('Release', 'Second'), $this->innoDbProbeRowsFound('wibbleXwobble ~entry'),
 				'A ~ keyword rates a row lower without excluding it.');
+		}
+
+		/**
+		 * @dataProvider unindexedSearches
+		 * @see https://github.com/e107inc/e107/issues/7544
+		 * @param string $searchQuery
+		 * @param string[] $fields
+		 * @param array $weights
+		 * @param array $order
+		 * @param string[] $expected the first word of each row's title, in the order shown
+		 */
+		public function testAnInnoDbTableWithoutAFullTextIndexIsStillSearched($searchQuery, array $fields, array $weights, array $order, array $expected)
+		{
+			$ps = $this->parseUnindexed($searchQuery, $fields, $weights, $order);
+
+			preg_match_all('/title visit[^>]*>(Release|Second|Third)/', str_replace(array('<mark>', '</mark>'), '', $ps['text']), $shown);
+			self::assertSame($expected, $shown[1]);
+			self::assertSame(count($expected), (int) $ps['results']);
+		}
+
+		public function unindexedSearches()
+		{
+			$columns = array('probe_title', 'probe_summary');
+			$weights = array(1.2, 0.6);
+			$last = array('probe_id' => 'DESC');
+
+			return array(
+				'a title counts for more than a summary'  => array('builds bracket', $columns, $weights, $last, array('Release', 'Second')),
+				'both columns in one entry, the v1 way'   => array('builds bracket', array('probe_title, probe_summary'), array(1.2), $last, array('Second', 'Release')),
+				'column names in backticks'               => array('builds bracket', array('`probe_title`', '`probe_summary`'), $weights, $last, array('Release', 'Second')),
+				'rows of one weight in the order asked for' => array('entry', $columns, $weights, array('probe_id' => 'ASC'), array('Second', 'Third')),
+				'part of a word'                          => array('wibbleX', $columns, $weights, $last, array()),
+			);
+		}
+
+		public function testAFieldThePhpSortCannotNameFindsNothingAndStopsNothing()
+		{
+			$database = e107::getDb()->createQueryBuilder()->selectRaw('DATABASE()')->fromRaw('DUAL')->fetchOne();
+			$ps = $this->parseUnindexed('builds', array($database.'.'.$this->probeTable.'.probe_title'), array(1), array());
+
+			self::assertSame(array('text' => 'nothing found', 'results' => 0), $ps);
+		}
+
+		public function testAnUnindexedTableMayLeaveASearchedColumnOutOfTheResult()
+		{
+			$this->buildProbe('InnoDB', false);
+
+			$ps = $this->parseProbe('bracket', array('mysql_sort' => true, 'relevance' => 0), array('probe_title', 'probe_summary'), array(1.2, 0.6), '', array(), 'probe_id, probe_title');
+
+			self::assertSame(1, (int) $ps['results']);
+		}
+
+		public function testAnUnindexedTableIsReadUpToALimitAndTheSettingsAreLeftAlone()
+		{
+			global $search_prefs;
+
+			$this->parseUnindexed('entry', array('probe_title'), array(1), array());
+
+			self::assertStringContainsString('LIMIT 1000', $this->lastSearchStatement());
+			self::assertSame(array('mysql_sort' => true, 'php_limit' => '', 'relevance' => 0), $search_prefs);
+		}
+
+		private function parseUnindexed($searchQuery, array $fields, array $weights, array $order)
+		{
+			$this->buildProbe('InnoDB', false);
+
+			return $this->parseProbe($searchQuery, array('mysql_sort' => true, 'php_limit' => '', 'relevance' => 0), $fields, $weights, '', $order);
 		}
 
 		/**
