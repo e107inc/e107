@@ -2356,7 +2356,7 @@ class e_parse
 
 
 	/**
-	 * Replace each [hide] block {@see e_bbcode::hideBlocks()} finds in $text, and that lies either within one tag or wholly outside tags, with a marker shaped as a tag, so that no other step of toHTML() can make or break one, and none can carry it into an attribute unencoded; write as an entity the bracket of every other [hide] or [/hide] a tag holds, and look once more for the blocks a refused one held. Each block keeps those {@see e_bbcode::hideBlockTree()} finds nested in its content.
+	 * Replace each [hide] block {@see e_bbcode::hideBlocks()} finds in $text, and that lies either within one attribute value or wholly outside tags, with a marker shaped as a tag, so that no other step of toHTML() can make or break one, and none can carry it into an attribute unencoded; write as an entity the bracket of every other [hide] or [/hide] a tag holds, and look once more for the blocks a refused one held. Each block keeps those {@see e_bbcode::hideBlockTree()} finds nested in its content.
 	 *
 	 * @param string $text
 	 * @param array  $blocks receives the blocks and their markers
@@ -2374,6 +2374,7 @@ class e_parse
 		for ($pass = 1; ; $pass++)
 		{
 			$pieces = $this->tagPieces($text, true);
+			$places = $this->tagPlaces($text);
 			$tree = ($pieces === false) ? array() : e107::getBB()->hideBlockTree($text);
 			$taken = array();
 			$refused = false;
@@ -2388,7 +2389,7 @@ class e_parse
 
 				$number++;
 
-				if ($this->straddlesTag($pieces, $block))
+				if ($this->straddlesTag($pieces, $places, $block))
 				{
 					$refused = true;
 					continue;
@@ -2411,7 +2412,7 @@ class e_parse
 					$next++;
 				}
 
-				if ((!isset($spans[$next]) || ($at < $tree[$spans[$next]]['start'])) && ($pieces === false || $pieces[$this->tagPieceAt($pieces, $at)]['inTag']))
+				if ((!isset($spans[$next]) || ($at < $tree[$spans[$next]]['start'])) && ($pieces === false || $pieces[$this->tagPieceAt($pieces, $at)]['inTag'] || ($this->placeAt($places, $at) !== 0)))
 				{
 					$edits[$at] = array(1, '&#91;');
 				}
@@ -2691,11 +2692,12 @@ class e_parse
 		}
 
 		$pieces = $this->tagPieces($content, true);
+		$places = $this->tagPlaces($content);
 		preg_match_all('#\[(?=/?hide)#i', $content, $brackets, PREG_OFFSET_CAPTURE);
 
 		foreach ($brackets[0] as $match)
 		{
-			if ($pieces === false || $pieces[$this->tagPieceAt($pieces, $match[1])]['inTag'])
+			if ($pieces === false || $pieces[$this->tagPieceAt($pieces, $match[1])]['inTag'] || ($this->placeAt($places, $match[1]) !== 0))
 			{
 				$read['edits'][] = $match[1];
 			}
@@ -2738,7 +2740,7 @@ class e_parse
 
 		foreach ($nested as $index => $block)
 		{
-			if (($block['parent'] >= 0 && isset($refused[$block['parent']])) || $this->straddlesTag($pieces, $block))
+			if (($block['parent'] >= 0 && isset($refused[$block['parent']])) || $this->straddlesTag($pieces, $places, $block))
 			{
 				$refused[$index] = true;
 				continue;
@@ -2749,7 +2751,7 @@ class e_parse
 			$tag = $this->lastBefore($tags, $start);
 
 			if ((isset($tags[$tag]) && ($tags[$tag] + 1 < $end) && ($this->insideSpan($spans, $start) || $this->insideSpan($spans, $end)))
-				|| $this->insideTag($pieces, $start) || $this->insideTag($pieces, $end))
+				|| $this->insideTag($pieces, $start) || $this->insideTag($pieces, $end) || ($this->placeAt($places, $block['start']) !== 0))
 			{
 				$read['own'][$index] = true;
 			}
@@ -2917,18 +2919,21 @@ class e_parse
 
 
 	/**
-	 * Whether $block begins and ends in different pieces of $pieces, either of them a tag.
+	 * Whether $block begins and ends in different pieces of $pieces, either of them a tag, or begins or ends in a tag but not both in one quoted attribute value.
 	 *
 	 * @param array[] $pieces as {@see e_parse::tagPieces()} cuts the text
+	 * @param int[][] $places as {@see e_parse::tagPlaces()} reads it
 	 * @param array   $block with the keys start and length
 	 * @return bool
 	 */
-	private function straddlesTag($pieces, $block)
+	private function straddlesTag($pieces, $places, $block)
 	{
+		$end = $block['start'] + $block['length'] - 1;
 		$first = $this->tagPieceAt($pieces, $block['start']);
-		$last = $this->tagPieceAt($pieces, $block['start'] + $block['length'] - 1);
+		$last = $this->tagPieceAt($pieces, $end);
+		$place = $this->placeAt($places, $block['start']);
 
-		return ($first !== $last) && ($pieces[$first]['tag'] || $pieces[$last]['tag']);
+		return ($place < 0) || ($place !== $this->placeAt($places, $end)) || (($first !== $last) && ($pieces[$first]['tag'] || $pieces[$last]['tag']));
 	}
 
 
@@ -3241,14 +3246,15 @@ class e_parse
 	 * @param int    $until    where its state is wanted
 	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
 	 * @param int    $markupAt set to where the last markup read begins
+	 * @param int[]  $places   receives what {@see e_parse::tagPlaces()} returns of the markup read
 	 * @return int at or before $until where the browser is in its data state there; otherwise past $until, where it next is
 	 */
-	private function dataFrom($html, $from, $until, $restored, &$markupAt)
+	private function dataFrom($html, $from, $until, $restored, &$markupAt, array &$places = array())
 	{
 		while ($from < $until && ($lt = strpos($html, '<', $from)) !== false && $lt < $until)
 		{
 			$markupAt = $lt;
-			$from = $this->markupEnd($html, $lt, $restored);
+			$from = $this->markupEnd($html, $lt, $restored, $places);
 		}
 
 		return $from;
@@ -3276,9 +3282,10 @@ class e_parse
 	 * @param string $html
 	 * @param int    $lt       where a browser reading $html in its data state meets a <
 	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @param int[]  $places   receives what {@see e_parse::tagPlaces()} returns of each tag read
 	 * @return int the offset just past the tag, comment or raw text element a browser reads from $lt, or $lt + 1 where it reads the < as text
 	 */
-	private function markupEnd($html, $lt, $restored)
+	private function markupEnd($html, $lt, $restored, array &$places = array())
 	{
 		$length = strlen($html);
 
@@ -3311,7 +3318,14 @@ class e_parse
 		}
 
 		$nameEnd = $this->readUntil($html, $at, " \t\n\f\r/", $restored);
-		$end = $this->tagEnd($html, $nameEnd, $restored);
+		$read = array($lt => -1);
+		$end = $this->tagEnd($html, $nameEnd, $restored, $read);
+
+		foreach ((end($read) === 0) ? $read : array() as $from => $place)
+		{
+			$places[$from] = $place;
+		}
+
 		$name = strtr((string) substr($html, $at, $nameEnd - $at), $upper, $lower);
 
 		if ($next === '/' || $name === 'math' || $name === 'svg' || strpos('|' . self::ELEMENTS_NOT_READ_AS_HTML . '|', '|' . $name . '|') === false || !$this->endsTagName($html, $nameEnd, $restored))
@@ -3321,16 +3335,17 @@ class e_parse
 
 		$close = ($name === 'plaintext') ? $length : $this->rawTextClose($html, $end - 1, $name, $restored);
 
-		return ($close === $length) ? $length : $this->markupEnd($html, $close, $restored);
+		return ($close === $length) ? $length : $this->markupEnd($html, $close, $restored, $places);
 	}
 
 	/**
 	 * @param string $html
 	 * @param int    $offset   just past a tag name
 	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @param int[]  $places   receives what {@see e_parse::tagPlaces()} returns of the tag's quoted attribute values and of its end, when it has one
 	 * @return int the offset just past the > that ends the tag's attributes, or the end of $html
 	 */
-	private function tagEnd($html, $offset, $restored)
+	private function tagEnd($html, $offset, $restored, array &$places = array())
 	{
 		$length = strlen($html);
 		$i = $offset;
@@ -3339,6 +3354,8 @@ class e_parse
 		{
 			if (($closer = $this->closerAt($html, $i, $restored)) > 0)
 			{
+				$places[$i + $closer] = 0;
+
 				return $i + $closer;
 			}
 
@@ -3355,7 +3372,10 @@ class e_parse
 
 			if ($read[0] === '"' || $read[0] === "'")
 			{
-				$i = $this->quoteEnd($html, $i + strlen($read[1]), $read[0], $restored);
+				$value = $i + strlen($read[1]);
+				$i = $this->quoteEnd($html, $value, $read[0], $restored);
+				$places[$value] = $value;
+				$places[$i] = -1;
 			}
 			elseif ($this->closerAt($html, $i, $restored) === 0)
 			{
@@ -4226,6 +4246,35 @@ class e_parse
 		}
 
 		return $pieces;
+	}
+
+	/**
+	 * What a browser reads from each offset of $text where that changes, once {@see e_parse::restoreEntities()} has run: 0 for anything outside a tag, a tag that is never closed included, the offset where it begins for a quoted attribute value, and -1 for the rest of a tag.
+	 *
+	 * @param string $text
+	 * @return int[][] the offsets, ascending, then what is read from each
+	 */
+	private function tagPlaces($text)
+	{
+		$places = array();
+		$markupAt = -1;
+		$this->dataFrom($text, 0, strlen($text), true, $markupAt, $places);
+
+		return array(array_keys($places), array_values($places));
+	}
+
+	/**
+	 * What a browser reads at byte $at.
+	 *
+	 * @param int[][] $places as {@see e_parse::tagPlaces()} returns them
+	 * @param int     $at
+	 * @return int
+	 */
+	private function placeAt($places, $at)
+	{
+		$change = $this->lastBefore($places[0], $at + 1) - 1;
+
+		return ($change < 0) ? 0 : $places[1][$change];
 	}
 
 	/**
