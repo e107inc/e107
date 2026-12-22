@@ -5458,6 +5458,16 @@ Your browser does not support the audio tag.
 		}
 	}
 
+	/**
+	 * PHP up to 8.1 ends the process when mb_decode_numericentity() reads such a number.
+	 */
+	public function testCleanHtmlReadsNoNumberThatFitsNoCharacterInsidePre()
+	{
+		$cleaned = $this->tp->cleanHtml('<meta charset="utf-7"><pre>+ADw?x &#xFFFFFFFF;?+AD4</pre>');
+
+		self::assertStringEndsWith('</pre>', $cleaned);
+	}
+
 	public function testCleanHtmlLeavesALessThanReferenceTheAuthorTypedAlone()
 	{
 		self::assertStringContainsString('<!-- &#0000060; -->', $this->tp->cleanHtml('<p>x < y</p><!-- &#0000060; -->'));
