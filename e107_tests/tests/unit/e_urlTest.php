@@ -276,6 +276,8 @@ class e_urlTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * The request arrives as {@see e107::set_urls()} leaves e_REQUEST_URI.
+	 *
 	 * @dataProvider routesThatHandTheRequestsQueryOn
 	 * @param string $beforeQuery the address less the site's web path, up to and including the "?" of its query string
 	 * @param string $regex the route's pattern
@@ -286,7 +288,7 @@ class e_urlTest extends \Codeception\Test\Unit
 		$routes = array('probe' => array('regex' => $regex, 'redirect' => APP_PATH.'/page.php'.$redirectQuery));
 		$get = array('q' => '{e_SYSTEM}<b>');
 		$encoded = 'q=%7Be_SYSTEM%7D%3Cb%3E';
-		$request = $beforeQuery.'q='.$get['q'];
+		$request = e107::encodeRequestUrl($beforeQuery.'q='.$get['q']);
 		$matched = $this->route($request, $get, $routes, array(), array('matchRoute'));
 		$routed = $this->route($request, $get, $routes);
 
