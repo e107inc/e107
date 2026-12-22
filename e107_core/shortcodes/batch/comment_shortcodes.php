@@ -428,7 +428,7 @@ class comment_shortcodes extends e_shortcode
 		global $COMMENTEDIT, $comment_edit_query;
 		$pref = e107::getPref();
 
-		if ($pref['allowCommentEdit'] && USER && $this->var['user_id'] == USERID && ($this->var['comment_lock'] < 1))
+		if ($pref['allowCommentEdit'] && USER && $this->var['user_id'] == USERID && ($this->var['comment_lock'] < 1) && (int) $this->var['comment_blocked'] !== 1)
 		{
 			$tp = e107::getParser();
 			$adop_icon = (file_exists(THEME."images/commentedit.png") ? "<img src='".THEME_ABS."images/commentedit.png' alt='".COMLAN_318."' title='".COMLAN_318."' class='icon' />" : LAN_EDIT);
