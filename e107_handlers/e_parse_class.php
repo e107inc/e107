@@ -394,6 +394,9 @@ class e_parse
 	/** @var int how many levels of {...} inside one another {@see e_parse::mayRunScript()} reads before it takes the address for a script */
 	const PLACEHOLDER_LEVELS_READ = 100;
 
+	/** @var string what {@see e_parse::cleanHtml()} writes for an equals sign in an attribute value that holds white space, and turns into `&#61;` once the document is serialised */
+	private static $attributeEqualsMarker = '__E_PARSER_CLEAN_HTML_EQUALS__';
+
 	private $scriptAttributes = array();
 
 	private $blockTags = array();
@@ -8747,8 +8750,8 @@ class e_parse
 	private function finishCleanHtml($html)
 	{
 		return str_replace(
-			array("\n", self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '{{{', '}}}', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', self::$keptAttributeMarkers['&'], self::$keptAttributeMarkers['<'], self::$keptAttributeMarkers['>'], '<body>', '</body>', '<html>', '</html>'),
-			array('', "\n", '&nbsp;', '&#123;', '&#125;', '{', '}', '&amp;', '&lt;', '&gt;', '', '', '', ''),
+			array("\n", self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_NON_BREAKING_SPACE__', '{{{', '}}}', '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__', self::$keptAttributeMarkers['&'], self::$keptAttributeMarkers['<'], self::$keptAttributeMarkers['>'], self::$attributeEqualsMarker, '<body>', '</body>', '<html>', '</html>'),
+			array('', "\n", '&nbsp;', '&#123;', '&#125;', '{', '}', '&amp;', '&lt;', '&gt;', '&#61;', '', '', '', ''),
 			$this->stripVoidClosingTags($html)
 		); // filter out tags.
 	}
@@ -8926,6 +8929,7 @@ class e_parse
 
 	/**
 	 * Set an attribute {@see e_parse::cleanHtml()} keeps, with each ampersand and angle bracket in its value marked to be written as an entity.
+	 * Each equals sign in a value with white space is marked too, so that nothing in it gives another attribute a value where a page prints it with its quotes still written as entities.
 	 *
 	 * @param DOMElement $node
 	 * @param string     $name
@@ -8934,6 +8938,11 @@ class e_parse
 	 */
 	private static function setKeptAttribute($node, $name, $value)
 	{
+		if (preg_match('/\s|' . self::$lineBreakMarker . '/', $value))
+		{
+			$value = str_replace('=', self::$attributeEqualsMarker, $value);
+		}
+
 		$node->setAttribute($name, strtr($value, self::$keptAttributeMarkers));
 	}
 
@@ -9313,6 +9322,8 @@ class e_parse
 
 		return preg_replace_callback('#\{([A-Z][^\x02]*?\S)\}#', function ($match) use ($encoded)
 		{
+			$match = str_replace('&#61;', '=', $match);
+
 			if (preg_match('/^([A-Z_]*\d?):(.*)$/s', $match[1], $form))
 			{
 				$typed = array("'" => $encoded['%27'], '"' => $encoded['%22'], '<' => $encoded['%3C'], '>' => $encoded['%3E'], '{' => $encoded['%7B']);
