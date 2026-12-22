@@ -197,8 +197,13 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		}
 		
 		
+		if(empty($_POST['post']) && $this->var['action'] == 'edit')
+		{
+			return $this->storedPostArea();
+		}
+
 		$editorText = null;
-		$authorPostsHtml = ($this->var['action'] !== 'edit') || e107::getSystemUser((int) $this->var['post_user'], false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false);
+		$authorPostsHtml = ($this->var['action'] !== 'edit') || $this->authorPostsHtml();
 
 		if(!empty($_POST['post']))
 		{
@@ -214,16 +219,65 @@ class plugin_forum_post_shortcodes extends e_shortcode
 			$editorText = str_replace(array('[html]', '[/html]'), array('&#91;html]', '&#91;/html]'), $quote)."\n\n";
 			$this->var['action'] = 'rp';
 		}
-		elseif($this->var['action'] == 'edit')
-		{
-			$text = $tp->toForm($this->var['post_entry']);
-			$editorText = $this->asTheEditorReadsIt($this->var['post_entry']);
-		}
 		else
 		{
 			$text = '';
 		}
 
+		return $this->postArea($text, $editorText, $authorPostsHtml, null);
+
+	}
+
+	/**
+	 * Whether the save of the post's edit form keeps the stored post these shortcodes hold, where its author may post HTML.
+	 *
+	 * @internal
+	 * @param array $posted the request the edit form was posted with
+	 * @return bool true where the post's author may post HTML and {@see e_form::untouchedEditorAreas()} finds the box named post posted back untouched or listed
+	 */
+	public function keepsStoredPost(array $posted)
+	{
+		if(!$this->authorPostsHtml())
+		{
+			return false;
+		}
+
+		$stored = array('post' => $this->var['post_entry']);
+
+		return (bool) e107::getForm()->untouchedEditorAreas(array_intersect_key($posted, $stored), $stored, function ()
+		{
+			$this->storedPostArea();
+		});
+	}
+
+	/**
+	 * @return string the editor area of the stored post these shortcodes hold, as the post's edit form shows it, saying that an untouched save keeps the post where its author may post HTML
+	 */
+	private function storedPostArea()
+	{
+		$stored = $this->var['post_entry'];
+		$authorPostsHtml = $this->authorPostsHtml();
+
+		return $this->postArea(e107::getParser()->toForm($stored), $this->asTheEditorReadsIt($stored), $authorPostsHtml, $authorPostsHtml ? $stored : null);
+	}
+
+	/**
+	 * @return bool whether the author of the post these shortcodes hold may post HTML
+	 */
+	private function authorPostsHtml()
+	{
+		return e107::getSystemUser((int) $this->var['post_user'], false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false);
+	}
+
+	/**
+	 * @param string $text what a plain text area is given
+	 * @param string|null $editorText what the rich-text editor is given, where the box holds a text
+	 * @param bool $authorPostsHtml whether the box may have an editor at all
+	 * @param string|null $stored the stored post the box shows, which an untouched save keeps; null where it shows none
+	 * @return string the post's editor area
+	 */
+	private function postArea($text, $editorText, $authorPostsHtml, $stored)
+	{
 		$editor = is_object($this->forum) ? $this->forum->prefs->get('editor') : null;
 
 		//$wysiwyg = ($editor === 'bbcode') ? false : null;
@@ -235,8 +289,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		}
 
 		//return e107::getForm()->bbarea('post',$text,'forum','_common','large', array('wysiwyg' => $wysiwyg));
-		return e107::getForm()->bbarea('post',$text,'forum','forum','large', array('wysiwyg' => $wysiwyg));
-
+		return e107::getForm()->bbarea('post',$text,'forum','forum','large', array('wysiwyg' => $wysiwyg, 'keepsUntouched' => $stored));
 	}
 
 	/**

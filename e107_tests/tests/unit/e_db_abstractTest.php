@@ -708,6 +708,18 @@ abstract class e_db_abstractTest extends \Test\Unit
 		$this->assertSame(3, $this->deleteTmpRowsStartingWith('qb.set.'));
 	}
 
+	public function testUpdateOrInsertUpdatesTheRowItFinds()
+	{
+		$this->db->createQueryBuilder()->update('tmp')->updateOrInsert(array('tmp_ip' => 'qb.upsert.1'), array('tmp_time' => 3001, 'tmp_info' => 'first'));
+		$this->db->createQueryBuilder()->update('tmp')->updateOrInsert(array('tmp_ip' => 'qb.upsert.1'), array('tmp_time' => 3002, 'tmp_info' => 'second'));
+
+		$qb = $this->db->createQueryBuilder();
+		$stored = $qb->select('tmp_info')->from('tmp')->where($qb->expr()->startsWith('tmp_ip', 'qb.upsert.'))->fetchColumn();
+		$this->deleteTmpRowsStartingWith('qb.upsert.');
+
+		$this->assertSame(array('second'), $stored);
+	}
+
 	/**
 	 * @param array $rows tmp rows, each inserted through the query builder and asserted to add one row
 	 */

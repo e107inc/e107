@@ -511,27 +511,85 @@ e107::css('inline',"
 		function saveRules()
 		{
 			$tp = e107::getParser();
-			$sql = e107::getDb();
+			$stored = $this->rulesTexts($this->rulesRows());
 
-			$guestrules 	= $tp->toDB($_POST['guestrules']);
-			$memberrules 	= $tp->toDB($_POST['memberrules']);
-			$adminrules 	= $tp->toDB($_POST['adminrules']);
+			$kept = e107::getForm()->untouchedEditorAreas(array_intersect_key($_POST, $stored), $stored, function () use ($stored)
+			{
+				$this->rulesAreas($stored);
+			});
 
-			if(!$sql->createQueryBuilder()->update('generic')->set('gen_chardata', $guestrules)->set('gen_intdata', (int) $_POST['guest_active'])->where('gen_type', 'forum_rules_guest')->execute())
+			foreach(array('forum_rules_guest' => 'guest', 'forum_rules_member' => 'member', 'forum_rules_admin' => 'admin') as $type => $box)
 			{
-				$sql->createQueryBuilder()->insert('generic')->values(array('gen_type' => 'forum_rules_guest', 'gen_datestamp' => time(), 'gen_user_id' => 0, 'gen_ip' => '', 'gen_intdata' => (int) $_POST['guest_active'], 'gen_chardata' => $guestrules))->execute();
-			}
-			if(!$sql->createQueryBuilder()->update('generic')->set('gen_chardata', $memberrules)->set('gen_intdata', (int) $_POST['member_active'])->where('gen_type', 'forum_rules_member')->execute())
-			{
-				$sql->createQueryBuilder()->insert('generic')->values(array('gen_type' => 'forum_rules_member', 'gen_datestamp' => time(), 'gen_user_id' => 0, 'gen_ip' => '', 'gen_intdata' => (int) $_POST['member_active'], 'gen_chardata' => $memberrules))->execute();
-			}
-			if(!$sql->createQueryBuilder()->update('generic')->set('gen_chardata', $adminrules)->set('gen_intdata', (int) $_POST['admin_active'])->where('gen_type', 'forum_rules_admin')->execute())
-			{
-				$sql->createQueryBuilder()->insert('generic')->values(array('gen_type' => 'forum_rules_admin', 'gen_datestamp' => time(), 'gen_user_id' => 0, 'gen_ip' => '', 'gen_intdata' => (int) $_POST['admin_active'], 'gen_chardata' => $adminrules))->execute();
+				e107::getDb()->createQueryBuilder()->update('generic')->updateOrInsert(
+					array('gen_type' => $type),
+					array('gen_chardata' => array_key_exists($box.'rules', $kept) ? $kept[$box.'rules'] : $tp->toDB($_POST[$box.'rules']), 'gen_intdata' => (int) varset($_POST[$box.'_active']))
+				);
 			}
 
 			e107::getMessage()->addSuccess(LAN_SAVED);
 			return null;
+		}
+
+		/**
+		 * @return array[] the stored rows of the rules texts that have one, by the name of their box
+		 */
+		private function rulesRows()
+		{
+			$rows = array();
+
+			foreach(array('guestrules' => 'forum_rules_guest', 'memberrules' => 'forum_rules_member', 'adminrules' => 'forum_rules_admin') as $name => $type)
+			{
+				$row = e107::getDb()->createQueryBuilder()->select('*')->from('generic')->where('gen_type', $type)->fetchRow();
+
+				if($row)
+				{
+					$rows[$name] = $row;
+				}
+			}
+
+			return $rows;
+		}
+
+		/**
+		 * @param array[] $rows the stored rows of the rules texts, by the name of their box, as {@see forum_ui::rulesRows()} gives them
+		 * @return string[] the text of each, by the same name
+		 */
+		private function rulesTexts(array $rows)
+		{
+			$texts = array();
+
+			foreach($rows as $name => $row)
+			{
+				$texts[$name] = $row['gen_chardata'];
+			}
+
+			return $texts;
+		}
+
+		/**
+		 * @param array $stored the rules texts as stored, by the name of their box
+		 * @return string[] the three editor areas by name, each saying that an untouched save keeps its text where there is one to keep
+		 */
+		private function rulesAreas(array $stored)
+		{
+			$frm = e107::getForm();
+			$tp = e107::getParser();
+			$texts = array();
+			$areas = array();
+
+			foreach(array('guestrules', 'memberrules', 'adminrules') as $name)
+			{
+				$text = vartrue($stored[$name]);
+				$richText = $frm->richTextValue($text);
+				$texts[$name] = ($richText === null) ? $tp->toForm($text) : $richText;
+			}
+
+			foreach($texts as $name => $text)
+			{
+				$areas[$name] = $frm->bbarea($name, $text, '', '_common', 'large', array('keepsUntouched' => varset($stored[$name], null)));
+			}
+
+			return $areas;
 		}
 
 		function rulesPage()
@@ -553,29 +611,12 @@ e107::css('inline',"
 			list($id, $adminrules, $wm_active6) = $sql->fetch();
 			*/
 
-			if($row = $sql->createQueryBuilder()->select('*')->from('generic')->where('gen_type', 'forum_rules_guest')->fetchRow())
-			{
-				$guest_rules = $row;
-			}
-			if($row = $sql->createQueryBuilder()->select('*')->from('generic')->where('gen_type', 'forum_rules_member')->fetchRow())
-			{
-				$member_rules = $row;
-			}
-			if($row = $sql->createQueryBuilder()->select('*')->from('generic')->where('gen_type', 'forum_rules_admin')->fetchRow())
-			{
-				$admin_rules = $row;
-			}
+			$rows = $this->rulesRows();
+			$guest_rules = varset($rows['guestrules'], array());
+			$member_rules = varset($rows['memberrules'], array());
+			$admin_rules = varset($rows['adminrules'], array());
 
-			$rulesText = function ($stored) use ($frm, $tp)
-			{
-				$richText = $frm->richTextValue($stored);
-
-				return ($richText === null) ? $tp->toForm($stored) : $richText;
-			};
-
-			$guesttext 	= $rulesText(vartrue($guest_rules['gen_chardata']));
-			$membertext = $rulesText(vartrue($member_rules['gen_chardata']));
-			$admintext 	= $rulesText(vartrue($admin_rules['gen_chardata']));
+			$areas = $this->rulesAreas($this->rulesTexts($rows));
 
 			$text = "
 			<form method='post' action='".e_SELF."?mode=main&action=rules'  id='wmform'>
@@ -598,7 +639,7 @@ e107::css('inline',"
 			$text .= "</td>
 
 				<td>
-					".$frm->bbarea('guestrules', $guesttext)."
+					".$areas['guestrules']."
 				</td>
 			</tr>
 
@@ -616,7 +657,7 @@ e107::css('inline',"
 			$text .= "</td>
 
 				<td>
-					".$frm->bbarea('memberrules', $membertext)."
+					".$areas['memberrules']."
 				</td>
 			</tr>
 
@@ -635,7 +676,7 @@ e107::css('inline',"
 
 			$text .= "</td>
 				<td>
-					".$frm->bbarea('adminrules', $admintext)."
+					".$areas['adminrules']."
 				</td>
 			</tr>
 			</table>

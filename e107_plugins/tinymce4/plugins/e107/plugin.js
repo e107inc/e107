@@ -10,262 +10,168 @@
 
 /*global tinymce:true */
 
-(function() {
-	tinymce.create('tinymce.plugins.e107Plugin', {
-		
-		init : function(ed,url) {
+tinymce.PluginManager.add('e107', function (editor, url) {
+	var marked = false, pristine, listing, loaded = false, capturing = false;
 
-			var t = this;
+	function list(untouched) {
+		var field = editor.getElement();
 
-            console.log('Initializing e107 TinyMce Plugin');
+		if (listing && listing.parentNode) {
+			listing.parentNode.removeChild(listing);
+		}
 
-			ed.on('beforeSetContent', function(e)
-			{
-				if (e.format === 'raw')
-				{
-					return;
-				}
+		listing = undefined;
 
-		        e.content = t['_e107_bbcode2html'](e.content, url, e.selection === true);
+		if (untouched) {
+			listing = document.createElement('input');
+			listing.type = 'hidden';
+			listing.name = 'e-untouched[]';
+			listing.value = field.name;
+			field.parentNode.insertBefore(listing, field.nextSibling);
+		}
+	}
 
-			});
+	function unlist() {
+		list(false);
+	}
 
-			ed.on('change', function(e) {
-			//	  console.log('the event object ', e);
-			//	console.log(e);
-           	//	console.log('the editor object ', ed);
-           //		console.log('the content ', ed.getContent());
-			});
+	function convert(content, mode, isHtml) {
+		var data = { content: tinymce.trim(content), mode: mode };
 
+		if (data.content === '') {
+			return '';
+		}
 
-		//	ed.contentCSS.push(url+'/e107.css');
-
-
-			ed.on('postProcess', function(e) {
-
-          //      console.log(e);
-          //      alert(e.content); // remove comment to test.
-
-				if (e.set) {
-					e.content = t['_e107_bbcode2html'](e.content, url);
-				}
-
-				if (e.get) {
-					e.content = t['_e107_html2bbcode'](e.content, url);
-				}
-
-
-			});
-			
-
-		// Emoticons 
-		//	ed.addButton('e107-bbcode', {
-				ed.addMenuItem('e107-bbcode', {
-				text: 'e107 BBcode',
-				context: 'insert',
-				icon: 'code',
-				onclick: function() {
-					// Open window
-										
-					ed.windowManager.open({
-						title: 'Insert e107 BBcode',
-						body: [
-							{type: 'textbox', name: 'code', label: 'BbCode', text: 'widget', size: 80, tooltip: 'eg. [b]bold[/b]', autofocus: true} //,
-                        //    {type: 'textbox', name: 'parm', label: 'Parameters'}
-						],
-						onsubmit: function(e) {
-
-							s = e.data.code;
-							s = s.trim(s);
-
-							var html = $.ajax({
-								type: 'POST',
-								url: url +'/parser.php',
-								data: { content: s, mode: 'tohtml' },
-								async       : false,
-
-								dataType: 'html',
-								success: function(html) {
-								  return html;
-								},
-								error: function (request, status, error) {
-                                    console.log(request.responseText);
-                                }
-							}).responseText;
-
-							html = '<x-bbcode alt=\"'+btoa(s)+'\">' + html + '</x-bbcode>   ' ;
-
-
-
-							
-
-							// Insert content when the window form is submitted
-					//		console.log(url);
-					//		console.log(html);
-							ed.insertContent(html);
-						}
-					});
-				}
-			});
-			
-
-			// Media Manager Button 
-			ed.addButton('e107-image', {
-				text: '',
-				title: 'Insert Media-Manager Image',
-				icon: 'image',
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?image',
-						width: 1050,
-						height: 680,
-						id: 'media-manager'
-					});
-				}
-			});
-			
-					// Media Manager Button 
-			ed.addButton('e107-video', {
-				text: '',
-				title: 'Insert Media-Manager Video',
-				icon: 'media',
-				resizable : 'no',
-                inline : 'yes',
-                close_previous : 'no',
-                
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?video',
-						width: 1050,
-						height: 650,
-						id: 'media-manager'
-					});
-				}
-			});
-			
-			ed.addButton('e107-glyph', {
-				text: '',
-				title: 'Insert Media-Manager Glyph',
-				icon: 'charmap',
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?glyph',
-						width: 1050,
-						height: 650,
-						id: 'media-manager'
-
-					});
-				}
-			});
-
-
-		// TODO place animate.css options in here --------------
-  		ed.addButton('e107-animate', { //TODO  MUST added 'e107-animate' button to templates/mainadmin.xml
-
-            type: 'menubutton',
-
-            text: 'todo',
-
-           icon: 'charmap',
-
-            menu: [
-
-                { text: 'fadeIn', onclick: function() {tinymce.activeEditor.formatter.toggle('alignleft');}}, // TODO get this working to toggle css classes.
-
-                { text: 'fadeInDown', onclick: function() {tinymce.activeEditor.formatter.toggle('aligncenter');}},
-
-                { text: 'fadeInDownBig', onclick: function() {tinymce.activeEditor.formatter.toggle('alignright');}},
-
-                { text: 'fadeInLeft', onclick: function() {tinymce.activeEditor.formatter.toggle('alignjustify');}},
-
-            ]
-
-        });
-
-		// -------------------
-			
-		},
-
-		getInfo: function() {
-			return {
-				longname: 'e107 Parser Plugin',
-				author: 'Moxiecode Systems AB',
-				authorurl: 'http://www.tinymce.com',
-				infourl: 'http://www.tinymce.com/wiki.php/Plugin:bbcode'
-			};
-		},
-
-		// Private methods
-
-		// HTML -> BBCode in PunBB dialect
-		_e107_html2bbcode : function(s, url) {
-			s = tinymce.trim(s);
-
-            if(s === '')
-            {
-                return '';
-            }
-        //    console.log('html2bbcode '+ s);
-
-			var p = $.ajax({
-					type: "POST",
-					url: url + "/parser.php",
-					data: { content: s, mode: 'tobbcode' },
-					async: false,
-
-					dataType: "html",
-					success: function(html) {
-				      return html;
-				    },
-				     error: function (request, status, error) {
-                        console.log(request.responseText);
-                    }
-				}).responseText;
-
-			return p;
-
-			
-		},
-
-		// BBCode -> HTML from PunBB dialect
-		_e107_bbcode2html : function(s, url, isHtml) {
-			s = tinymce.trim(s);
-
-			if(s === '')
-            {
-                return '';
-            }
+		if (isHtml !== undefined) {
+			data.html = isHtml ? 1 : 0;
+		}
 
 		// FIXME mod-security might block the ajax call below with Rules: 942230, 949110, 980130 - reason yet unknown.
-        //    console.log('bbcode2html '+ s);
+		return $.ajax({
+			type: 'POST',
+			url: url + '/parser.php',
+			data: data,
+			async: false,
+			dataType: 'html',
+			error: function (request) {
+				console.log(request.responseText);
+			}
+		}).responseText;
+	}
 
-			var p = $.ajax({
-					type: "POST",
-					url: url + "/parser.php",
-					data: { content: s, mode: 'tohtml', html: isHtml ? 1 : 0 },
-					async: false,
+	function addMediaManagerButton(name, title, icon, query, height) {
+		editor.addButton(name, {
+			text: '',
+			title: title,
+			icon: icon,
+			onclick: function () {
+				editor.windowManager.open({
+					title: 'Media Manager',
+					url: url + '/mediamanager.php?' + query,
+					width: 1050,
+					height: height,
+					id: 'media-manager'
+				});
+			}
+		});
+	}
 
-					dataType: "html",
-					success: function(html) {
-				      return html;
-				    },
-				    error: function (request, status, error) {
-                        console.log(request.responseText);
-                    }
-				}).responseText;
+	function alignmentToggle(text, format) {
+		return {
+			text: text,
+			onclick: function () {
+				tinymce.activeEditor.formatter.toggle(format);
+			}
+		};
+	}
 
-				return p;
+	editor.on('BeforeSetContent', function (e) {
+		var field = e.load && !loaded && editor.getElement();
 
-			
+		if (e.format === 'raw') {
+			return;
+		}
+
+		if (field && field.value === field.defaultValue && field.hasAttribute('data-keeps-untouched')) {
+			marked = true;
+			field.addEventListener('input', unlist);
+			editor.on('remove', unlist);
+		}
+
+		e.content = convert(e.content, 'tohtml', e.selection === true);
+	});
+
+	editor.on('LoadContent', function () {
+		if (loaded) {
+			return;
+		}
+
+		loaded = true;
+
+		if (!marked) {
+			return;
+		}
+
+		capturing = true;
+
+		try {
+			editor.getContent();
+		} finally {
+			capturing = false;
 		}
 	});
 
-	// Register plugin
-	tinymce.PluginManager.add('e107', tinymce.plugins.e107Plugin);
-})();
+	editor.on('PostProcess', function (e) {
+		if (capturing) {
+			pristine = e.content;
+			return;
+		}
+
+		if (e.set) {
+			e.content = convert(e.content, 'tohtml', false);
+		}
+
+		if (e.get && e.save && marked) {
+			list(e.content === pristine);
+		}
+
+		if (e.get) {
+			e.content = convert(e.content, 'tobbcode');
+		}
+	});
+
+	editor.addMenuItem('e107-bbcode', {
+		text: 'e107 BBcode',
+		context: 'insert',
+		icon: 'code',
+		onclick: function () {
+			editor.windowManager.open({
+				title: 'Insert e107 BBcode',
+				body: [
+					{type: 'textbox', name: 'code', label: 'BbCode', text: 'widget', size: 80, tooltip: 'eg. [b]bold[/b]', autofocus: true}
+				],
+				onsubmit: function (e) {
+					var bbcode = tinymce.trim(e.data.code);
+
+					editor.insertContent('<x-bbcode alt="' + btoa(bbcode) + '">' + convert(bbcode, 'tohtml') + '</x-bbcode>   ');
+				}
+			});
+		}
+	});
+
+	addMediaManagerButton('e107-image', 'Insert Media-Manager Image', 'image', 'image', 680);
+	addMediaManagerButton('e107-video', 'Insert Media-Manager Video', 'media', 'video', 650);
+	addMediaManagerButton('e107-glyph', 'Insert Media-Manager Glyph', 'charmap', 'glyph', 650);
+
+	editor.addButton('e107-animate', {
+		type: 'menubutton',
+		text: 'todo',
+		icon: 'charmap',
+		menu: [
+			alignmentToggle('fadeIn', 'alignleft'),
+			alignmentToggle('fadeInDown', 'aligncenter'),
+			alignmentToggle('fadeInDownBig', 'alignright'),
+			alignmentToggle('fadeInLeft', 'alignjustify')
+		]
+	});
+});

@@ -875,7 +875,15 @@ class users_admin_ui extends e_admin_ui
 	{
 		$update = array();
 		$fieldtype = array();
-		foreach($this->extended as $key) // Grab Extended field data.
+		$untouched = e107::getUserExt()->getUntouchedTexts(array_intersect_key((array) varset($new_data['ue']), array_flip($this->extended)), $this->getModel()->getData(), function (array $columns)
+		{
+			foreach($columns as $field)
+			{
+				$this->getUI()->user_extended('', 'write', array('field' => $field));
+			}
+		});
+
+		foreach(array_diff($this->extended, array_keys($untouched)) as $key) // Grab Extended field data.
 		{
 			$update['data'][$key] = vartrue($new_data['ue'][$key],'_NULL_');
 		}
@@ -3385,7 +3393,7 @@ class users_admin_form_ui extends e_admin_form_ui
 			$text = in_array((int) $extData[$field]['user_extended_struct_type'], array(EUF_TEXT, EUF_TEXTAREA, EUF_RICHTEXTAREA), true);
 			$value = $text ? $model->get($field, '') : $curval;
 
-			return $userExt->user_extended_edit($extData[$field], $value).$hide;
+			return $userExt->renderElement($extData[$field], $value, array('keepsUntouched' => empty($controller->getPosted()))).$hide;
 
 		//	return print_a($att,true);
 		}

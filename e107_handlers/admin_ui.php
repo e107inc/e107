@@ -5857,6 +5857,7 @@ class e_admin_controller_ui extends e_admin_controller
 		$old_data = $model->getData();
 
 		$_posted = $this->getPosted();
+		unset($_posted['e-untouched']);
 
 		if(!$this->holdSubmitToRoute($model, $_posted))
 		{
@@ -8478,10 +8479,12 @@ class e_admin_ui extends e_admin_controller_ui
 	 */
 	public function PrefsSaveTrigger()
 	{
+		$this->getConfig()->setParam('unsaved', null);
+
 		$data = $this->getPosted();
 
 		$beforePref = $data;
-		unset($beforePref['e-token'],$beforePref['etrigger_save']);
+		unset($beforePref['e-token'],$beforePref['etrigger_save'],$beforePref['e-untouched']);
 
 		$tmp = $this->beforePrefsSave($beforePref, $this->getConfig()->getPref());
 
@@ -8517,7 +8520,11 @@ class e_admin_ui extends e_admin_controller_ui
 				{
 					$lang = key($val);
 					$value = $val[$lang];
-					$this->getConfig()->setData($key.'/'.$lang, $this->getConfig()->sanitize($key, $value));
+
+					if(!$this->isUntouchedPrefLanguage($key, $lang, $value))
+					{
+						$this->getConfig()->setData($key.'/'.$lang, $this->getConfig()->sanitize($key, $value));
+					}
 				}
 
 			}
@@ -8528,7 +8535,12 @@ class e_admin_ui extends e_admin_controller_ui
 
 		}
 
-		$this->getConfig()->save();
+		$saved = $this->getConfig()->save();
+
+		if($saved === false)
+		{
+			$this->getConfig()->setParam('unsaved', array_intersect_key($data, $this->getPrefs()));
+		}
 
 		$this->afterPrefsSave();
 
@@ -8675,8 +8687,81 @@ class e_admin_ui extends e_admin_controller_ui
 			}*/
 		}
 		$this->_pref->setDataFields($dataFields)->setValidationRules($validateRules);
+		$this->setEditorAreas($this->_pref, true);
 
 		return $this;
+	}
+
+	/**
+	 * @param e_front_model $model the record model, or the preference object
+	 * @param bool          $prefs true for the preference form, false for the record form
+	 * @return Closure draws that form's editor fields for the model, through the form's own loop and in its order
+	 */
+	private function editorAreasDraw($model, $prefs)
+	{
+		return function () use ($model, $prefs)
+		{
+			$tabs = $prefs ? $this->getPrefTabs() : $this->getTabs();
+			$fieldset = array('fields' => $this->editorFields($prefs ? $this->getPrefs() : $this->getFields()));
+
+			foreach(empty($tabs) ? array(false) : array_keys($tabs) as $tab)
+			{
+				$this->getUI()->renderCreateFieldset('', $fieldset, $model, $tab);
+			}
+		};
+	}
+
+	/**
+	 * @param mixed $fields field declarations by key, as the page declares them
+	 * @return array the ones a form draws as an editor area; none where the page declares no array
+	 */
+	private function editorFields($fields)
+	{
+		return is_array($fields) ? array_filter($fields, function ($att)
+		{
+			return is_array($att) && isset($att['type']) && $att['type'] === 'bbarea';
+		}) : array();
+	}
+
+	/**
+	 * Names to the model each editor field its merge stores, so the form marks only those; a field it does not store is named, and marked, only where whoever stores it names it.
+	 *
+	 * @param e_front_model $model the record model, or the preference object, its data fields set
+	 * @param bool          $prefs true for the preference form, false for the record form
+	 * @return void
+	 */
+	private function setEditorAreas($model, $prefs)
+	{
+		$draw = $this->editorAreasDraw($model, $prefs);
+
+		foreach(array_keys(array_intersect_key($this->editorFields($prefs ? $this->getPrefs() : $this->getFields()), $model->getDataFields())) as $key)
+		{
+			$model->setEditorArea($key, $draw);
+		}
+	}
+
+	/**
+	 * @param string $key      a preference that holds one text per language
+	 * @param string $language
+	 * @param mixed  $posted   the text posted for that language
+	 * @return bool whether that text is an editor area's, posted back as the preference form showed it or listed by the editor as left untouched
+	 */
+	private function isUntouchedPrefLanguage($key, $language, $posted)
+	{
+		$config = $this->getConfig();
+		$name = $key.'['.$language.']';
+		$held = $config->getPostedData();
+		$config->removePostedData();
+
+		try
+		{
+			return $config->keepsUntouched($key.'/'.$language)
+				&& $this->getUI()->untouchedEditorAreas(array($name => $posted), array($name => $config->getPref($key.'/'.$language)), $this->editorAreasDraw($config, true)) !== array();
+		}
+		finally
+		{
+			$config->setPostedData($held);
+		}
 	}
 
 	/**
@@ -8772,6 +8857,7 @@ class e_admin_ui extends e_admin_controller_ui
 			->setDataFields($this->dataFields)
 			->setMessageStackName('admin_ui_model_'.$this->table)
 			->setParam('db_query', $this->editQry);
+		$this->setEditorAreas($this->_model, false);
 
 		return $this;
 	}
@@ -9103,11 +9189,46 @@ class e_admin_form_ui extends e_form
 					)
 				)
 		);
-		$models[] = $controller->getConfig();
+		$models[] = $this->configToDraw($controller->getConfig(), $controller->getPrefs());
 
 	//	print_a($forms);
 
 		return $this->renderCreateForm($forms, $models, e_AJAX_REQUEST);
+	}
+
+	/**
+	 * What to draw the preference form from: after a save that did not go through, a copy of the preference object with what was posted, so that drawing the form leaves nothing posted on the object itself.
+	 * Of a preference that holds a text per language the copy has the post only where the current language was posted.
+	 *
+	 * @param e_pref $config
+	 * @param array  $prefs the declared preferences, by key
+	 * @return e_pref
+	 */
+	private function configToDraw($config, $prefs)
+	{
+		$unsaved = $config->getParam('unsaved');
+
+		if($unsaved === null)
+		{
+			return $config;
+		}
+
+		$copy = clone $config;
+		$copy->setParam('unsaved', null);
+
+		foreach($unsaved as $key => $value)
+		{
+			if($value === null || (!empty($prefs[$key]['multilan']) && !isset($value[e_LANGUAGE])))
+			{
+				$copy->removePostedData($key);
+			}
+			else
+			{
+				$copy->setPostedData($key, $value);
+			}
+		}
+
+		return $copy;
 	}
 
 

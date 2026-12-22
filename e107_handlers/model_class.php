@@ -1948,6 +1948,8 @@ class e_front_model extends e_model
     */
     protected $_posted_data = array();
 
+	private $_editor_areas = array();
+
 
     /**
      * DB format array - see db::_getTypes() and db::_getFieldValue() (mysql_class.php)
@@ -2162,6 +2164,143 @@ class e_front_model extends e_model
     }
 
 	/**
+	 * @internal
+	 * @param string   $key  a field its form shows in an editor area, which the form then marks; {@see e_front_model::mergePostedData()} keeps it untouched where it stores the field, and where it does not, the save of whoever names it has to
+	 * @param callable $draw draws the form's editor areas, this field's among them, as the form does and in its order, each from {@see e_front_model::getIfPosted()}; one $draw may be given for several fields
+	 * @return $this
+	 */
+	public function setEditorArea($key, callable $draw)
+	{
+		$this->_editor_areas[$key] = $draw;
+
+		return $this;
+	}
+
+	/**
+	 * False for a preference whose last save did not go through, until one does.
+	 *
+	 * @internal
+	 * @param string $path a field's key, or key/Language for a field that holds one text per language
+	 * @return bool whether the form shows the stored value there in an editor area and its save keeps it when the area is posted back untouched, where {@see e_form::untouchedEditorAreas()} takes it for a text to keep: {@see e_front_model::mergePostedData()} where it stores the field, the save of whoever named it where it does not
+	 */
+	public function keepsUntouched($path)
+	{
+		$key = strstr($path.'/', '/', true);
+		$unsaved = $this->getParam('unsaved', array());
+
+		return !isset($unsaved[$key]) && $this->getPostedData($key) === null && $this->isEditorArea($path);
+	}
+
+	/**
+	 * @param string $path a field's key, or key/Language
+	 * @return bool whether $path is a field {@see e_front_model::setEditorArea()} named, in a record that exists; one language of it only where the field's filter hands an array of texts back as an array
+	 */
+	private function isEditorArea($path)
+	{
+		$key = strstr($path.'/', '/', true);
+
+		return isset($this->_editor_areas[$key])
+			&& (!$this->getFieldIdName() || $this->getId())
+			&& ($key === $path || is_array($this->sanitize($key, array())));
+	}
+
+	/**
+	 * @param array $posted the posted data
+	 * @return array the stored texts whose editor areas were posted back as the form showed them or listed by the editor as left untouched, by field key, of the fields the merge stores: its data fields, or every named field where it has none; for a field posted as one text per language, an array of them by language
+	 */
+	private function untouchedEditorTexts(array $posted)
+	{
+		$areas = $this->getDataFields() ? array_intersect_key($this->_editor_areas, $this->getDataFields()) : $this->_editor_areas;
+		$paths = array();
+		$texts = array();
+
+		foreach(array_intersect_key($posted, $areas) as $key => $value)
+		{
+			foreach(is_array($value) ? $value : array('' => $value) as $language => $text)
+			{
+				$path = is_array($value) ? $key.'/'.$language : $key;
+
+				if($this->isEditorArea($path))
+				{
+					$name = is_array($value) ? $key.'['.$language.']' : $key;
+					$paths[$name] = $path;
+					$texts[$name] = $text;
+				}
+			}
+		}
+
+		if(!$paths)
+		{
+			return array();
+		}
+
+		$draws = array();
+
+		foreach($areas as $draw)
+		{
+			if(!in_array($draw, $draws, true))
+			{
+				$draws[] = $draw;
+			}
+		}
+
+		$held = $this->getPostedData();
+		$this->removePostedData();
+
+		try
+		{
+			$untouched = e107::getForm()->untouchedEditorAreas($texts, array_map(array($this, 'getData'), $paths), function () use ($draws)
+			{
+				array_map('call_user_func', $draws);
+			});
+		}
+		finally
+		{
+			$this->setPostedData($held);
+		}
+
+		$kept = array();
+
+		foreach($untouched as $name => $text)
+		{
+			$path = explode('/', $paths[$name], 2);
+
+			if(isset($path[1]))
+			{
+				$kept[$path[0]][$path[1]] = $text;
+			}
+			else
+			{
+				$kept[$path[0]] = $text;
+			}
+		}
+
+		return $kept;
+	}
+
+	/**
+	 * @param array $posted the posted data
+	 * @param array $kept   what {@see e_front_model::untouchedEditorTexts()} found in it
+	 * @return array the posted data without the texts that are kept
+	 */
+	private function withoutKeptTexts(array $posted, array $kept)
+	{
+		foreach($kept as $key => $texts)
+		{
+			if(is_array($texts))
+			{
+				$posted[$key] = array_diff_key($posted[$key], $texts);
+			}
+			else
+			{
+				unset($posted[$key]);
+			}
+		}
+
+		return $posted;
+	}
+
+	/**
 	 * @param mixed $posted a value as it was posted
 	 * @return mixed a string as {@see e_parse::post_toForm()} gives it with its ampersands written as entities too; an array as {@see e_parse::post_toForm()} gives it
 	 */
@@ -2341,6 +2480,9 @@ class e_front_model extends e_model
 
 		$valid_data = $validate ? $this->getValidator()->getValidData() : array();
 
+		$kept = $this->untouchedEditorTexts($data);
+		$data = $this->withoutKeptTexts($data, $kept);
+
 		if($sanitize)
 		{
 			// search for db_field types
@@ -2366,9 +2508,19 @@ class e_front_model extends e_model
     		// FIX - security issue, toDb required
     		if(isset($valid_data[$field])) $dt = $tp->toDB($valid_data[$field]);
 
+			if(isset($kept[$field]))
+			{
+				$dt = array_replace(array_intersect_key($this->getPostedData($field), $dt + $kept[$field]), $dt, $kept[$field]);
+			}
+
     		$this->setData($field, $dt, $strict)
     			->removePostedData($field);
     	}
+
+		foreach(array_keys(array_diff_key($kept, $data)) as $field)
+		{
+			$this->removePostedData($field);
+		}
 
 
 

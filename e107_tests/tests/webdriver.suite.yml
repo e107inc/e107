@@ -75,6 +75,7 @@ modules:
         # Fixture themes and the site switched onto them, shared with acceptance.
         - \Helper\ThemeFixture
         - \Helper\Probe
+        - \Helper\ExtendedFieldFixture
         - \Helper\PageRequests
         - \Helper\Editor
         - \Helper\NewsForm

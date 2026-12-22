@@ -28,5 +28,6 @@ modules:
         - \Helper\ThemeFixture:
         - \Helper\Probe:
         - \Helper\MemberFixture:
+        - \Helper\ExtendedFieldFixture:
         - \Helper\MediaFixture:
         - \Helper\SocialLoginFixture:

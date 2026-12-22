@@ -414,6 +414,9 @@ $columnInfo = array(
 	 */
 	private $tp;
 
+	/** @var string[] by preference name, the agreement and the denied message as posted to a settings save that failed */
+	private $unsavedTexts = array();
+
 	/**
 	 * @inheritDoc
 	 */
@@ -1223,9 +1226,65 @@ $columnInfo = array(
 				e107::getConfig('core')->removePref('download_security_expression');
 				e107::getConfig('core')->removePref('download_security_link_expiry');
 			}
-			
-			e107::getConfig('core')->setPref($temp)->save(false);
 
+			$frm = e107::getForm();
+			$stored = array('agree_text' => e107::getConfig('core')->get('agree_text'), 'download_denied' => e107::getConfig('core')->get('download_denied'));
+			$temp = array_merge($temp, $frm->untouchedEditorAreas(array_intersect_key($_POST, $stored), $stored, function () use ($frm, $stored)
+			{
+				foreach($stored as $name => $text)
+				{
+					$this->editorArea($frm, $name, $text, true);
+				}
+			}));
+			
+			if(e107::getConfig('core')->setPref($temp)->save(false) === false)
+			{
+				$this->unsavedTexts = array_filter(array_intersect_key($_POST, $stored), 'is_string');
+			}
+		}
+
+		/**
+		 * @param e_form $frm
+		 * @param string $name agree_text or download_denied
+		 * @param mixed $text the stored text
+		 * @return string its editor area on the settings form, showing what was posted where the save of it failed
+		 */
+		private function settingsArea($frm, $name, $text)
+		{
+			if(!isset($this->unsavedTexts[$name]))
+			{
+				return $this->editorArea($frm, $name, $text, true);
+			}
+
+			$posted = new e_front_model();
+
+			return $this->textBox($frm, $name, $posted->setPostedData($this->unsavedTexts)->getIfPosted($name), null);
+		}
+
+		/**
+		 * @param e_form $frm
+		 * @param string $name agree_text, download_denied or download_description
+		 * @param mixed $text what the form shows in it
+		 * @param bool $stored whether that is the stored text, which the form's save keeps when its area is posted back untouched
+		 * @return string its editor area
+		 */
+		private function editorArea($frm, $name, $text, $stored)
+		{
+			$richText = $frm->richTextValue($text);
+
+			return $this->textBox($frm, $name, ($richText === null) ? $text : $richText, $stored ? $text : null);
+		}
+
+		/**
+		 * @param e_form $frm
+		 * @param string $name
+		 * @param mixed $content the box's content, ready for the text area
+		 * @param mixed $kept the stored text the form's save keeps, or null for none
+		 * @return string the editor area every text of this page is drawn in
+		 */
+		private function textBox($frm, $name, $content, $kept)
+		{
+			return $frm->bbarea($name, $content, '', '_common', 'large', array('keepsUntouched' => $kept));
 		}
 
 			
@@ -1273,11 +1332,13 @@ $columnInfo = array(
 	         return;
 	      }
 	      $download_active = 1;
+	      $editsStored = false;
 	      if ($_GET['action'] == "edit" && !$_POST['submit'])
 	      {
 	         if ($row = $sql->createQueryBuilder()->select('*')->from('download')->where('download_id', (int) $_GET['id'])->fetchRow())
 	         {
 	            extract($row);
+	            $editsStored = true;
 	
 	            $mirrorArray = $this->makeMirrorArray($row['download_mirror']);
 	         }
@@ -1463,8 +1524,7 @@ $columnInfo = array(
 	                     <td style='width:20%'>".DOWLAN_18."</td>
 	                     <td style='width:80%'>
 	      ";
-	      $richText = $frm->richTextValue($download_description);
-	      $text .= $frm->bbarea('download_description', ($richText === null) ? $download_description : $richText);
+	      $text .= $this->editorArea($frm, 'download_description', $download_description, $editsStored);
 		  
 	      $text .= "     </td>
 	                  </tr>
@@ -1739,6 +1799,25 @@ $columnInfo = array(
 	         <div>".DOWLAN_LOCAL_PATH."&nbsp;&nbsp;".$frm->text("download_url_local", $typed, 255, array('size' => 'xxlarge'))."</div>";
 	   }
 
+		/**
+		 * @return array the stored description of the download an edit saves, by its column's name, where its form posted that text back untouched; empty otherwise
+		 */
+		private function untouchedDescription()
+		{
+			if(!$this->id || $this->subAction != 'edit')
+			{
+				return array();
+			}
+
+			$frm = e107::getForm();
+			$stored = e107::getDb()->createQueryBuilder()->select('download_description')->from('download')->where('download_id', (int) $this->id)->fetchRow();
+
+			return $frm->untouchedEditorAreas(array_intersect_key($_POST, $stored), $stored, function () use ($frm, $stored)
+			{
+				$this->editorArea($frm, 'download_description', $stored['download_description'], true);
+			});
+		}
+
 	// Actually save a new or edited download to the DB
 	   function submit_download()
 	   {
@@ -1863,6 +1942,7 @@ $columnInfo = array(
 	
 	
 			$dlInfo['download_description'] 		= $tp->toDB($_POST['download_description']);
+			$dlInfo 								= array_merge($dlInfo, $this->untouchedDescription());
 			$dlInfo['download_name'] 				= $tp->toDB($_POST['download_name']);
 			$dlInfo['download_sef'] 				= vartrue($_POST['download_sef']) ? eHelper::secureSef($_POST['download_sef']) : eHelper::title2sef($_POST['download_name']);
 			$dlInfo['download_keywords']				= $tp->toDB($_POST['download_keywords']);
@@ -2237,11 +2317,6 @@ $columnInfo = array(
 			$frm = new e_form(true); //enable inner tabindex counter
 
 			$agree_flag = $pref['agree_flag'];
-		   	$agree_text = $pref['agree_text'];
-			$richText = $frm->richTextValue($agree_text);
-			$agree_text = ($richText === null) ? $agree_text : $richText;
-			$richText = $frm->richTextValue($pref['download_denied']);
-			$download_denied = ($richText === null) ? $pref['download_denied'] : $richText;
 		      $c = $pref['download_php'] ? " checked = 'checked' " : "";
 		      $sacc = (varset($pref['download_incinfo'],0) == '1') ? " checked = 'checked' " : "";
 		      $order_options = array(
@@ -2358,11 +2433,11 @@ $columnInfo = array(
 		            		      </tr>
 		            		      <tr>
 		            		         <td>".DOWLAN_101."</td>
-		               	   	   <td>".$frm->bbarea('agree_text',$agree_text)."</td>
+		               	   	   <td>".$this->settingsArea($frm, 'agree_text', $pref['agree_text'])."</td>
 		            		      </tr>
 		            		      <tr>
 		            		         <td>".DOWLAN_146."</td>
-		            		         <td>".$frm->bbarea('download_denied',$download_denied)."</td>
+		            		         <td>".$this->settingsArea($frm, 'download_denied', $pref['download_denied'])."</td>
 		            		      </tr>
 		            		   </table>
 		            		</div>

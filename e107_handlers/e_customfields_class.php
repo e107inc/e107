@@ -36,6 +36,11 @@ use e107\Http\Request;
 		 */
 		private $_configTrust = array();
 
+		/**
+		 * @var e_admin_ui|null the page {@see e_customfields::setAdminUIConfig()} last put the fields on, whose form and model a save draws its editor fields with
+		 */
+		private $_ui;
+
 		private $_field_limit = 30;
 
 		private $_tab = array();
@@ -598,6 +603,89 @@ use e107\Http\Request;
 
 
 		/**
+		 * @param string $fieldname the column the page form's fields are named after
+		 * @param array  $posted    the page as posted, by name
+		 * @return array by name, the stored text of each field {@see e_customfields::editorFields()} gives that {@see e_form::untouchedEditorAreas()} finds posted back untouched or the editor lists as left untouched; empty where there is none
+		 */
+		private function untouchedEditorFields($fieldname, array $posted)
+		{
+			$fields = array_intersect_key($this->editorFields($fieldname), $posted);
+			$stored = array();
+
+			if(!$fields)
+			{
+				return array();
+			}
+
+			foreach($fields as $name => $key)
+			{
+				$stored[$name] = $this->_data[$key];
+			}
+
+			return e107::getForm()->untouchedEditorAreas(array_intersect_key($posted, $fields), $stored, $this->pageFormDraw(array_keys($fields)));
+		}
+
+
+		/**
+		 * @param string $fieldname the column the page form's fields are named after
+		 * @return array name => key of each loaded bbarea field whose posted name {@see e_customfields::postedKey()} reads back as its key, that the form of the page {@see e_customfields::setAdminUIConfig()} was given declares as a bbarea and draws from {@see e_customfields::formValue()}, for a record the page's model holds with nothing posted for the field; empty without such a page
+		 */
+		private function editorFields($fieldname)
+		{
+			$model = ($this->_ui instanceof e_admin_ui) ? $this->_ui->getModel() : null;
+			$fields = array();
+
+			if(!$model instanceof e_front_model || !$model->getId())
+			{
+				return $fields;
+			}
+
+			foreach($this->_data as $key => $value)
+			{
+				$name = $fieldname.'__'.$key;
+				$type = isset($this->_config[$key]['type']) ? $this->_config[$key]['type'] : null;
+
+				if($this->isFieldKey($key) && $this->postedKey($name) === $key && $type === 'bbarea' && $this->_ui->getFieldAttr($name, 'type') === $type
+					&& $model->getPostedData($name) === null && $model->get($name) === $this->formValue($key, $value))
+				{
+					$fields[$name] = $key;
+				}
+			}
+
+			return $fields;
+		}
+
+
+		/**
+		 * @param string $name a field of the page form, as posted
+		 * @return string|null the key {@see e_customfields::processDataPost()} stores the field's value under, null where the name holds none
+		 */
+		private function postedKey($name)
+		{
+			list(, $key) = array_pad(explode('__', $name), 2, null);
+
+			return $key;
+		}
+
+
+		/**
+		 * @param string[] $names fields of the page form
+		 * @return Closure draws them with the form of the page {@see e_customfields::setAdminUIConfig()} was given, from its model, as the form draws its fields
+		 */
+		private function pageFormDraw(array $names)
+		{
+			$form = $this->_ui->getUI();
+			$model = $this->_ui->getModel();
+			$fields = array_intersect_key($this->_ui->getFields(), array_flip($names));
+
+			return function () use ($form, $fields, $model)
+			{
+				$form->renderCreateFieldset('', array('fields' => $fields), $model, false);
+			};
+		}
+
+
+		/**
 		 * @param mixed $posted a value as posted
 		 * @param mixed $stored the value it replaces as stored, null for none
 		 * @param mixed $shown that stored value as its form element shows it
@@ -916,6 +1004,7 @@ use e107\Http\Request;
 		 */
 		public function setAdminUIConfig($fieldName, e_admin_ui &$ui)
 		{
+			$this->_ui = $ui;
 			$fields = array();
 
 			$tabKey = key($this->_tab);
@@ -957,6 +1046,8 @@ use e107\Http\Request;
 
 
 		/**
+		 * Names each field {@see e_customfields::editorFields()} gives to the model as an editor area where $ui is the page {@see e_customfields::setAdminUIConfig()} was given, so the form marks it and {@see e_customfields::processDataPost()} keeps it.
+		 *
 		 * @param $fieldname
 		 * @param e_admin_ui $ui
 		 * @return $this
@@ -969,6 +1060,17 @@ use e107\Http\Request;
 			foreach($this->_data as $key=>$value)
 			{
 				$ui->getModel()->set($fieldname.'__'.$key, $this->formValue($key, $value));
+			}
+
+			if($ui === $this->_ui)
+			{
+				$fields = $this->editorFields($fieldname);
+				$draw = $this->pageFormDraw(array_keys($fields));
+
+				foreach(array_keys($fields) as $name)
+				{
+					$ui->getModel()->setEditorArea($name, $draw);
+				}
 			}
 
 			return $this;
@@ -1071,18 +1173,20 @@ use e107\Http\Request;
 
 			$len = strlen($fieldname);
 			$levels = array();
+			$kept = $this->untouchedEditorFields($fieldname, $new_data);
 
 			foreach($new_data as $k=>$v)
 			{
 				if(strpos($k, $fieldname) === 0)
 				{
-					list($tmp,$newkey) = array_pad(explode('__', $k), 2, null);
+					$newkey = $this->postedKey($k);
 
 					if($this->isFieldKey($newkey))
 					{
 						$stored = isset($this->_data[$newkey]) ? $this->_data[$newkey] : null;
-						list($new_data[$fieldname][$newkey], $levels[$newkey]) = $this->storedAgain($v, $stored, $this->shownValue($newkey, $stored),
-							$this->levelIn($this->_trust, $newkey), true, $newkey);
+						list($new_data[$fieldname][$newkey], $levels[$newkey]) = array_key_exists($k, $kept)
+							? array($kept[$k], $this->levelIn($this->_trust, $newkey))
+							: $this->storedAgain($v, $stored, $this->shownValue($newkey, $stored), $this->levelIn($this->_trust, $newkey), true, $newkey);
 					}
 
 					unset($new_data[$k]);
