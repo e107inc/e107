@@ -5,9 +5,6 @@
  */
 class ForumSearchForumListCest
 {
-	/** e_UC_ADMIN */
-	const CLASS_ADMINS = 254;
-
 	public function _before(AcceptanceTester $I)
 	{
 		$I->haveForumPluginInstalled();
@@ -15,8 +12,8 @@ class ForumSearchForumListCest
 
 		$category = $I->haveForum('Fixture Public Category', 'fixture-public-category', 0, 0, 1, 0);
 		$I->haveForum('Fixture Open Forum', 'fixture-open-forum', $category, \Helper\ForumFixture::CLASS_MOD_A, 2, 0);
-		$I->haveForum('Fixture Admins Forum', 'fixture-admins-forum', $category, \Helper\ForumFixture::CLASS_MOD_A, 3, self::CLASS_ADMINS);
-		$adminsCategory = $I->haveForum('Fixture Admins Category', 'fixture-admins-category', 0, 0, 4, self::CLASS_ADMINS);
+		$I->haveForum('Fixture Admins Forum', 'fixture-admins-forum', $category, \Helper\ForumFixture::CLASS_MOD_A, 3, \Helper\ForumFixture::CLASS_ADMINS);
+		$adminsCategory = $I->haveForum('Fixture Admins Category', 'fixture-admins-category', 0, 0, 4, \Helper\ForumFixture::CLASS_ADMINS);
 		$I->haveForum('Fixture Forum In The Admins Category', 'fixture-forum-in-admins-category', $adminsCategory,
 			\Helper\ForumFixture::CLASS_MOD_A, 5, 0);
 		$I->purgeForumPermCache();

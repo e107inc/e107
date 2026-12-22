@@ -34,6 +34,9 @@ class ForumFixture extends AppFixture
 	const CLASS_MOD_A = 200;
 	const CLASS_MOD_B = 201;
 
+	/** e_UC_ADMIN */
+	const CLASS_ADMINS = 254;
+
 	/** Members can log in with this. */
 	const MEMBER_PASS = 'Password1234';
 

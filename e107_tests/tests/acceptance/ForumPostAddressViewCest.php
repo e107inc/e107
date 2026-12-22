@@ -10,9 +10,6 @@ class ForumPostAddressViewCest
 	/** e_UC_MEMBER */
 	const CLASS_MEMBERS = 253;
 
-	/** e_UC_ADMIN */
-	const CLASS_ADMINS = 254;
-
 	/** A class nobody below is in. */
 	const CLASS_STAFF = 202;
 
@@ -39,7 +36,7 @@ class ForumPostAddressViewCest
 
 	public function aGuestIsRefusedAPostInAForumTheyMayNotView(AcceptanceTester $I)
 	{
-		$hidden = $this->havePostIn($I, 'Admins', 0, self::CLASS_ADMINS);
+		$hidden = $this->havePostIn($I, 'Admins', 0, \Helper\ForumFixture::CLASS_ADMINS);
 		$I->purgeForumPermCache();
 
 		$I->resetAllCookies();
@@ -58,7 +55,7 @@ class ForumPostAddressViewCest
 
 	public function aGuestIsRefusedAPostWhoseIdNamesAThreadTheyMayView(AcceptanceTester $I)
 	{
-		$hidden = $this->havePostIn($I, 'Admins', 0, self::CLASS_ADMINS);
+		$hidden = $this->havePostIn($I, 'Admins', 0, \Helper\ForumFixture::CLASS_ADMINS);
 		$this->havePostIn($I, 'Public', 0, 0, self::SHARED_ID);
 		$I->haveForumPost('Reply in Admins', $hidden['thread'], $hidden['forum'], 1, null, self::SHARED_ID);
 		$I->purgeForumPermCache();
@@ -75,7 +72,7 @@ class ForumPostAddressViewCest
 
 	public function aGuestWithDebugOutputOnIsRefusedAHiddenThreadAsAMissingOne(AcceptanceTester $I)
 	{
-		$hidden = $this->havePostIn($I, 'Admins', 0, self::CLASS_ADMINS);
+		$hidden = $this->havePostIn($I, 'Admins', 0, \Helper\ForumFixture::CLASS_ADMINS);
 		$I->purgeForumPermCache();
 
 		$I->resetAllCookies();
