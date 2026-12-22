@@ -410,7 +410,7 @@ e107::js('footer-inline', js());
 			$frm = e107::getForm();
 
 			$this->fields['field_include']['writeParms']['default']     =  $frm->plainTextValue($tmp[0]);
-			$this->fields['field_regex']['writeParms']['default']       =  $tmp[1];
+			$this->fields['field_regex']['writeParms']['default']       =  $frm->plainTextValue($tmp[1]);
 			$this->fields['field_regexfail']['writeParms']['default']   =  $frm->plainTextValue($tmp[2]);
 			$this->fields['field_userhide']['writeParms']['default']    =  $tmp[3];
 			$this->fields['field_placeholder']['writeParms']['default'] =  $frm->plainTextValue($tmp[4]);

@@ -90,18 +90,18 @@ class AdminFormStoredTextCest
 
 	public function aRanksNameStaysTextWhenTheRanksAreSaved(AcceptanceTester $I)
 	{
-		$name = 'Use &lt;b id=n2q7c&gt; here';
+		$name = 'Use &lt;b id=n2q7c&gt; here, it%ss new';
 		$I->haveInDatabase('e107_generic', array(
-			'gen_type' => 'user_rank_data', 'gen_datestamp' => 0, 'gen_user_id' => 0, 'gen_ip' => $name, 'gen_intdata' => 1, 'gen_chardata' => 'lev1.png',
+			'gen_type' => 'user_rank_data', 'gen_datestamp' => 0, 'gen_user_id' => 0, 'gen_ip' => sprintf($name, "'"), 'gen_intdata' => 1, 'gen_chardata' => 'lev1.png',
 		));
 
 		$I->loginAsAdmin();
 		$I->amOnPage('/e107_admin/users.php?mode=main&action=ranks');
-		$I->seeInField('input[name="calc_name[1]"]', 'Use &lt;b id=n2q7c> here');
+		$I->seeInField('input[name="calc_name[1]"]', 'Use &lt;b id=n2q7c> here, it\'s new');
 		$I->fillField('input[name="calc_lower[1]"]', '7');
 		$I->click('etrigger_update');
 
-		$I->seeInDatabase('e107_generic', array('gen_type' => 'user_rank_data', 'gen_intdata' => 7, 'gen_ip' => $name));
+		$I->seeInDatabase('e107_generic', array('gen_type' => 'user_rank_data', 'gen_intdata' => 7, 'gen_ip' => sprintf($name, '&#039;')));
 	}
 
 	public function aProfileFieldsChoicesAndNotesStayTextWhenItIsSaved(AcceptanceTester $I)
@@ -109,7 +109,7 @@ class AdminFormStoredTextCest
 		$text = 'Use &lt;b id=n2q7c&gt; here';
 		$stored = array(
 			'user_extended_struct_values' => 'One,'.$text,
-			'user_extended_struct_parms'  => 'title=&quot;'.$text.'&quot;^,^^,^Fail '.$text.'^,^0^,^Hint '.$text.'^,^Tip '.$text,
+			'user_extended_struct_parms'  => 'title=&quot;'.$text.'&quot;^,^/^(?!.*&lt;style&gt;).+/^,^Fail '.$text.'^,^0^,^Hint '.$text.'^,^Tip '.$text,
 		);
 		$field = $I->haveInDatabase('e107_user_extended_struct', \Test\Rows::userExtendedStruct($stored + array(
 			'user_extended_struct_name' => 'n2q7c', 'user_extended_struct_text' => 'Field n2q7c', 'user_extended_struct_type' => 2,
