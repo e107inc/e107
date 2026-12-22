@@ -735,6 +735,7 @@ if(e_AJAX_REQUEST)
 		// print_r($_POST);
 	//	$men->setMenuId($this->menuId);
 		$text = $men->menuSaveAjax($_POST['mode']);
+		e107::getCache()->clear_sys("menus_");
 	}
 		
 	
