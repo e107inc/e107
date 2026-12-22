@@ -8378,7 +8378,7 @@ class e_parse
 
 
 			$newNode = $doc->createElement($node->nodeName);
-			$newNode->nodeValue = $value;
+			$newNode->nodeValue = preg_replace('/&(?!(?:amp|lt|gt|quot|#x9|#xA|#xD);)/', '&amp;', $value);
 
 			if ($class = $node->getAttribute('class'))
 			{
