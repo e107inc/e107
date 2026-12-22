@@ -585,8 +585,7 @@
 				}
 				else
 				{
-					$to_array = explode(",", str_replace(" ", "", $_POST['pm_to']));
-					$to_array = array_unique($to_array);
+					$to_array = array_unique(array_map('trim', explode(',', $_POST['pm_to'])));
 
 					if(count($to_array) == 1)
 					{
