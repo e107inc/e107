@@ -12,16 +12,15 @@
  */
 class userExtendedShortcodeHiddenFieldTest extends \Test\Unit
 {
+	use \Test\ExtendedFieldViewers;
+
 	const NAME = 'uehiddenprobe';
 
 	const FIELD = 'uehiddenprobe';
 
 	const VALUE = 'Flat 4, 12 Example Road';
 
-	/** A field's options as the field editor stores them, "Allow user to hide" on: include text, pattern, pattern message, hide, placeholder, help tip. */
-	const EDITOR_PARMS = '^,^^,^^,^1^,^^,^';
-
-	/** The same options with "Allow user to hide" off. */
+	/** {@see userExtendedShortcodeHiddenFieldTest::$mayHide} with "Allow user to hide" off. */
 	const EDITOR_PARMS_NO_HIDE = '^,^^,^^,^0^,^^,^';
 
 	/** The four options stored before the placeholder and the help tip were added. */
@@ -50,17 +49,7 @@ class userExtendedShortcodeHiddenFieldTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$field = e107::getDb()->createQueryBuilder()->select('user_extended_struct_id')->from('user_extended_struct')
-			->where('user_extended_struct_name', self::FIELD)->where('user_extended_struct_type', '!=', 0)
-			->fetchOne();
-
-		if($field)
-		{
-			e107::getUserExt()->user_extended_remove($field, self::FIELD);
-		}
-
-		e107::getDb()->createQueryBuilder()->delete('user_extended_struct')->where('user_extended_struct_name', self::FIELD)->execute();
-		e107::getDb()->createQueryBuilder()->delete('user_extended')->where('user_extended_id', $this->userId)->execute();
+		$this->dropExtendedFields($this->userId);
 		e107::getDb()->createQueryBuilder()->delete('user')->where('user_id', $this->userId)->execute();
 	}
 
@@ -74,30 +63,16 @@ class userExtendedShortcodeHiddenFieldTest extends \Test\Unit
 	public function testAHiddenValueShowsOnlyToItsOwnerAndAdministrators($parms, $hidden, $viewer, $shown)
 	{
 		$this->addField($parms);
-		$this->storeValue($hidden);
+		$this->haveExtendedValue($this->userId, self::FIELD, self::VALUE, $hidden);
 
 		self::assertSame(array($shown, $shown), $this->printedFor($viewer));
 	}
 
 	public function testAValueStaysHiddenWhenACategoryHasTheFieldsName()
 	{
-		$this->addField(self::EDITOR_PARMS);
-		$this->storeValue('^user_' . self::FIELD . '^');
-		e107::getDb()->createQueryBuilder()->insert('user_extended_struct')->values(array(
-			'user_extended_struct_name'       => self::FIELD,
-			'user_extended_struct_text'       => 'Probe category',
-			'user_extended_struct_type'       => 0,
-			'user_extended_struct_parms'      => '',
-			'user_extended_struct_values'     => '',
-			'user_extended_struct_default'    => '',
-			'user_extended_struct_read'       => e_UC_PUBLIC,
-			'user_extended_struct_write'      => e_UC_MEMBER,
-			'user_extended_struct_required'   => 0,
-			'user_extended_struct_signup'     => 0,
-			'user_extended_struct_applicable' => e_UC_MEMBER,
-			'user_extended_struct_order'      => 0,
-			'user_extended_struct_parent'     => 0,
-		))->execute();
+		$this->addField(self::$mayHide);
+		$this->haveExtendedValue($this->userId, self::FIELD, self::VALUE, '^user_' . self::FIELD . '^');
+		$this->haveExtendedCategory(self::FIELD);
 
 		self::assertSame(array('', ''), $this->printedFor('member'));
 	}
@@ -110,7 +85,7 @@ class userExtendedShortcodeHiddenFieldTest extends \Test\Unit
 	 */
 	public function testSavingTheFormChangesOnlyTheFlagsOfTheFieldsItSends($posted, array $boxes, $stored)
 	{
-		$this->addField(self::EDITOR_PARMS);
+		$this->addField(self::$mayHide);
 		$ue = new e107_user_extended;
 
 		$saved = $ue->userExtendedValidateAll(array($posted => 'anything'), $boxes, false, '^user_' . self::FIELD . '^');
@@ -137,21 +112,7 @@ class userExtendedShortcodeHiddenFieldTest extends \Test\Unit
 	 */
 	private function addField($parms)
 	{
-		$ue = e107::getUserExt();
-		$ue->user_extended_add(self::FIELD, 'Probe', EUF_TEXT, $parms, '', '', 0, e_UC_PUBLIC, e_UC_PUBLIC, e_UC_MEMBER);
-		self::assertNotEmpty($ue->user_extended_field_exist(self::FIELD), 'The field was not added, so nothing below can be trusted.');
-	}
-
-	/**
-	 * @param string $hidden the member's user_hidden_fields
-	 */
-	private function storeValue($hidden)
-	{
-		e107::getDb()->createQueryBuilder()->insert('user_extended')->values(array(
-			'user_extended_id'       => $this->userId,
-			'user_hidden_fields'     => $hidden,
-			'user_' . self::FIELD    => self::VALUE,
-		))->execute();
+		$this->haveExtendedField(self::FIELD, 'text', e_UC_PUBLIC, $parms);
 	}
 
 	/**
@@ -160,15 +121,7 @@ class userExtendedShortcodeHiddenFieldTest extends \Test\Unit
 	 */
 	private function printedFor($viewer)
 	{
-		$php = $this->signedInAs($viewer) . "\$sc = e107::getScBatch('user'); \$sc->setVars(e107::user(" . $this->userId . ")); ";
-		$php .= "echo '@@', e107::getParser()->parseTemplate('{USER_EXTENDED=" . self::FIELD . ".value." . $this->userId . "}', true), '@@'; ";
-		$php .= "echo '##', \$sc->sc_user_euf(array('field' => '" . self::FIELD . "')), '##'; ";
-		list($output) = $this->runInBootedCliDefining($this->viewer($viewer), $php);
-		$output = implode("\n", $output);
-
-		self::assertSame(1, preg_match('/@@(.*?)@@.*?##(.*?)##/s', $output, $printed), $output);
-
-		return array($printed[1], $printed[2]);
+		return explode('##', $this->seenBy($viewer, $this->userId, $this->profileShortcodes(self::FIELD, $this->userId)));
 	}
 
 	/**
@@ -179,51 +132,13 @@ class userExtendedShortcodeHiddenFieldTest extends \Test\Unit
 		$hidden = '^user_' . self::FIELD . '^';
 
 		return array(
-			'a visitor, hidden'                                   => array(self::EDITOR_PARMS, $hidden, 'visitor', ''),
-			'another member, hidden'                              => array(self::EDITOR_PARMS, $hidden, 'member', ''),
+			'a visitor, hidden'                                   => array(self::$mayHide, $hidden, 'visitor', ''),
+			'another member, hidden'                              => array(self::$mayHide, $hidden, 'member', ''),
 			'another member, hidden, options in the older form'   => array(self::OLDER_PARMS, $hidden, 'member', ''),
-			'its owner, hidden'                                   => array(self::EDITOR_PARMS, $hidden, 'owner', self::VALUE),
-			'an administrator, hidden'                            => array(self::EDITOR_PARMS, $hidden, 'administrator', self::VALUE),
-			'another member, not hidden'                          => array(self::EDITOR_PARMS, '', 'member', self::VALUE),
+			'its owner, hidden'                                   => array(self::$mayHide, $hidden, 'owner', self::VALUE),
+			'an administrator, hidden'                            => array(self::$mayHide, $hidden, 'administrator', self::VALUE),
+			'another member, not hidden'                          => array(self::$mayHide, '', 'member', self::VALUE),
 			'another member, hidden before the option was turned off' => array(self::EDITOR_PARMS_NO_HIDE, $hidden, 'member', self::VALUE),
-		);
-	}
-
-	/**
-	 * @param string $who visitor, member, owner or administrator
-	 * @return string PHP that makes {@see e107::getUser()} answer as this viewer in the booted child
-	 */
-	private function signedInAs($who)
-	{
-		$rows = array(
-			'visitor'       => 'array()',
-			'member'        => "array('user_id' => " . ($this->userId + 1000) . ")",
-			'owner'         => 'e107::user(' . $this->userId . ')',
-			'administrator' => "array('user_admin' => 1) + e107::user(USERID)",
-		);
-
-		return 'e107::getUser()->setData(' . $rows[$who] . '); ';
-	}
-
-	/**
-	 * @param string $who visitor, member, owner or administrator
-	 * @return array constants that make the booted child this viewer, rather than the main administrator a CLI run is
-	 */
-	private function viewer($who)
-	{
-		if($who === 'visitor')
-		{
-			return self::VISITOR;
-		}
-
-		if($who === 'administrator')
-		{
-			return array();
-		}
-
-		return array(
-			'USER' => true, 'USERID' => $who === 'owner' ? $this->userId : $this->userId + 1000, 'ADMIN' => false, 'ADMINPERMS' => '',
-			'GUEST' => false, 'USERCLASS_LIST' => '253,251,0',
 		);
 	}
 }

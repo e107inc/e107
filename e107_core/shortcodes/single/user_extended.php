@@ -75,7 +75,7 @@
 
 	//	e107::coreLan('user');
 
-		if($type !== 'icon' && $ue->isHiddenFromViewer('user_' . $fieldname, $udata))
+		if($type !== 'icon' && $ue->isKeptPrivate('user_' . $fieldname, $udata) && !$ue->isVisibleToViewer('user_' . $fieldname, $udata))
 		{
 			return false;
 		}
@@ -92,14 +92,9 @@
 				$ret_cause = 1;
 			}
 
-			if(!check_class($fkeyRead, $udata['user_class']) || !check_class($fkeyRead))
+			if(!check_class($fkeyRead, $udata['user_class']) || !$ue->isVisibleToViewer('user_' . $fieldname, $udata))
 			{
 				$ret_cause = 2;
-			}
-
-			if(($fkeyRead == e_UC_READONLY && (!ADMIN && $udata['user_id'] != USERID)))
-			{
-				$ret_cause = 3;
 			}
 
 			if(!empty($ret_cause))

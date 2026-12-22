@@ -2869,7 +2869,10 @@ class e_user_extended_model extends e_admin_model
 
 		if(!empty($hidden) && $this->getId() !== $editor->getId() && strpos($hidden, '^'.$field.'^') !== false) return false;
 
-		return ($this->checkApplicable($field) && $editor->checkClass($this->_memberlist_access) && $editor->checkClass(varset($this->_struct_index[$field]['read'])));
+		$read = varset($this->_struct_index[$field]['read']);
+		if((int) $read === e_UC_READONLY && !$editor->isAdmin() && $this->getId() !== $editor->getId()) return false;
+
+		return ($this->checkApplicable($field) && $editor->checkClass($this->_memberlist_access) && $editor->checkClass($read));
 	}
 
 	/**
