@@ -357,6 +357,11 @@ class wysiwyg
 		$ret['verify_html']                 = false;
 		$ret['content_security_policy']     = "script-src 'none'";
 
+		if(isset($ret['doctype']))
+		{
+			$ret['doctype'] = preg_match('/^\s*<!DOCTYPE[^>]*>/i', $ret['doctype'], $doctype) ? $doctype[0] : '<!DOCTYPE html>';
+		}
+
 
 		// plugins: "visualblocks",
 

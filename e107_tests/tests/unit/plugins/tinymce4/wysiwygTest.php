@@ -105,6 +105,33 @@ class wysiwygTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @return array[] what a theme's own template gives as the doctype of the editor's frame, and what TinyMCE gets
+	 */
+	public function doctypes()
+	{
+		return array(
+			'plain'               => array('<!DOCTYPE html>', '<!DOCTYPE html>'),
+			'for old browsers'    => array("<!doctype html SYSTEM 'about:legacy-compat'>", "<!doctype html SYSTEM 'about:legacy-compat'>"),
+			'more than a doctype' => array("<!DOCTYPE html>\n<html><head><title>x</title></head><body>", '<!DOCTYPE html>'),
+			'no doctype'          => array('<body>', '<!DOCTYPE html>'),
+		);
+	}
+
+	/**
+	 * TinyMCE writes the head of the frame, with the settings for it, after the doctype.
+	 *
+	 * @dataProvider doctypes
+	 * @param string $given
+	 * @param string $expected
+	 */
+	public function testRenderConfigTakesOnlyTheDoctypeOfTheEditorsFrameFromATheme($given, $expected)
+	{
+		$rendered = $this->optionsRenderedForThemeTemplate('<doctype>'.htmlspecialchars($given).'</doctype>');
+
+		$this->assertSame('"'.$expected.'"', $rendered['doctype']);
+	}
+
+	/**
 	 * A browser that kept a plugin's script from before an update fetches the updated one, since its address changes with the site's script cache token.
 	 */
 	public function testExternalPluginScriptsAreAddressedByTheSitesScriptCacheToken()
