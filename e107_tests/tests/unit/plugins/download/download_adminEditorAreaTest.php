@@ -152,6 +152,54 @@ class download_adminEditorAreaTest extends \Test\Unit
 		self::assertTrue($this->marked($answer, 'agree_text') && $this->marked($answer, 'download_denied'), 'both texts are stored now');
 	}
 
+	public function testASettingsPageDrawnAgainAfterAFailedWriteShowsWhatWasPostedUnmarkedAndItsNextSaveStoresIt()
+	{
+		$stored = array('agree_text' => \Test\EditorCorpus::stored('font'), 'download_denied' => \Test\EditorCorpus::stored('font'));
+		$this->haveSettingsTexts($stored['agree_text'], $stored['download_denied']);
+		$edited = array(
+			'agree_text'      => '[html]<p>It\'s <font color="#ff0000">agreed</font>: &lt;b&gt; &amp;amp; AT&amp;T.</p>[/html]',
+			'download_denied' => '[html]<p>It\'s <font color="#ff0000">denied</font>: &lt;b&gt; &amp;amp; AT&amp;T.</p>[/html]',
+		);
+
+		$answer = $this->saveSettings($edited + $this->settingsForm(), self::lockedCoreTableSeed());
+		self::assertSame($stored, $this->storedSettingsTexts(), "the write was meant to fail:\n".$answer);
+
+		$redrawn = $this->untouchedForm($answer, 'agree_text');
+		$marked = array('agree_text' => $this->marked($answer, 'agree_text'), 'download_denied' => $this->marked($answer, 'download_denied'));
+		$this->saveSettings(array('e-untouched' => array_keys(array_filter($marked))) + $redrawn);
+
+		self::assertSame(array(
+			'shown'  => $edited,
+			'marked' => array('agree_text' => false, 'download_denied' => false),
+			'stored' => array('agree_text' => '[html]<p>It&#039;s agreed: &lt;b&gt; &amp;amp; AT&amp;T.</p>[/html]', 'download_denied' => '[html]<p>It&#039;s denied: &lt;b&gt; &amp;amp; AT&amp;T.</p>[/html]'),
+		), array(
+			'shown'  => array_intersect_key($redrawn, $edited),
+			'marked' => $marked,
+			'stored' => $this->storedSettingsTexts(),
+		));
+	}
+
+	public function testATextWithScriptIsShownAsSourceAfterAFailedWriteAndItsNextSaveStoresTheScript()
+	{
+		$this->haveStoredCorePrefs(array('agree_text' => 'Old.', 'download_denied' => 'Old.', 'post_html' => e_UC_PUBLIC, 'post_script' => e_UC_PUBLIC));
+		$edited = array(
+			'agree_text'      => '[html]<p onclick="go()">I agree.</p><script>count("agree")</script>[/html]',
+			'download_denied' => '[html]<p onclick="go()">Denied.</p><script>count("denied")</script>[/html]',
+		);
+
+		$answer = $this->saveSettings($edited + $this->settingsForm(), self::lockedCoreTableSeed());
+		self::assertSame(array('agree_text' => 'Old.', 'download_denied' => 'Old.'), $this->storedSettingsTexts(), "the write was meant to fail:\n".$answer);
+
+		$redrawn = $this->untouchedForm($answer, 'agree_text');
+		$this->saveSettings($redrawn);
+		$afterTheRedraw = $this->storedSettingsTexts();
+		$this->saveSettings($edited + $redrawn);
+
+		self::assertSame($edited, array_intersect_key($redrawn, $edited));
+		self::assertStringContainsString('<script>', $afterTheRedraw['agree_text']);
+		self::assertSame($this->storedSettingsTexts(), $afterTheRedraw);
+	}
+
 	public function testADescriptionSavedUntouchedKeepsItsStoredText()
 	{
 		$id = $this->haveDownload(\Test\EditorCorpus::stored('font'));
@@ -260,11 +308,12 @@ class download_adminEditorAreaTest extends \Test\Unit
 
 	/**
 	 * @param array $post
+	 * @param string $seed PHP to run first
 	 * @return string the page that answers
 	 */
-	private function saveSettings(array $post)
+	private function saveSettings(array $post, $seed = '')
 	{
-		return $this->page(self::SETTINGS, array('updatedownlaodoptions' => 'update') + $post);
+		return $this->page(self::SETTINGS, array('updatedownlaodoptions' => 'update') + $post, $seed);
 	}
 
 	/**
@@ -322,10 +371,11 @@ class download_adminEditorAreaTest extends \Test\Unit
 	/**
 	 * @param string $query
 	 * @param array|null $post what to post to the download admin, or null to fetch the page
+	 * @param string $seed PHP to run first
 	 * @return string the page
 	 */
-	private function page($query, $post = null)
+	private function page($query, $post = null, $seed = '')
 	{
-		return $this->openAdminPage(self::SCRIPT, $query, '0', self::editorSeed().self::postSeed($post));
+		return $this->openAdminPage(self::SCRIPT, $query, '0', $seed.self::editorSeed().self::postSeed($post));
 	}
 }

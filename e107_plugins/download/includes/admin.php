@@ -414,6 +414,9 @@ $columnInfo = array(
 	 */
 	private $tp;
 
+	/** @var string[] by preference name, the agreement and the denied message as posted to a settings save that failed */
+	private $unsavedTexts = array();
+
 	/**
 	 * @inheritDoc
 	 */
@@ -1235,8 +1238,26 @@ $columnInfo = array(
 				}
 			}));
 			
-			e107::getConfig('core')->setPref($temp)->save(false);
+			if(e107::getConfig('core')->setPref($temp)->save(false) === false)
+			{
+				$this->unsavedTexts = array_filter(array_intersect_key($_POST, $stored), 'is_string');
+			}
+		}
 
+		/**
+		 * @param e_form $frm
+		 * @param string $name agree_text or download_denied
+		 * @param mixed $text the stored text
+		 * @return string its editor area on the settings form, showing what was posted where the save of it failed
+		 */
+		private function settingsArea($frm, $name, $text)
+		{
+			if(!isset($this->unsavedTexts[$name]))
+			{
+				return $this->editorArea($frm, $name, $text, true);
+			}
+
+			return $this->textBox($frm, $name, $this->getUI()->postedText($this->unsavedTexts[$name]), null);
 		}
 
 		/**
@@ -1250,7 +1271,19 @@ $columnInfo = array(
 		{
 			$richText = $frm->richTextValue($text);
 
-			return $frm->bbarea($name, ($richText === null) ? $frm->plainTextValue($text, false, null, $name === 'download_description') : $richText, '', '_common', 'large', array('keepsUntouched' => $stored ? $text : null));
+			return $this->textBox($frm, $name, ($richText === null) ? $frm->plainTextValue($text, false, null, $name === 'download_description') : $richText, $stored ? $text : null);
+		}
+
+		/**
+		 * @param e_form $frm
+		 * @param string $name
+		 * @param mixed $content the box's content, ready for the text area
+		 * @param mixed $kept the stored text the form's save keeps, or null for none
+		 * @return string the editor area every text of this page is drawn in
+		 */
+		private function textBox($frm, $name, $content, $kept)
+		{
+			return $frm->bbarea($name, $content, '', '_common', 'large', array('keepsUntouched' => $kept));
 		}
 
 			
@@ -2399,11 +2432,11 @@ $columnInfo = array(
 		            		      </tr>
 		            		      <tr>
 		            		         <td>".DOWLAN_101."</td>
-		               	   	   <td>".$this->editorArea($frm, 'agree_text', $pref['agree_text'], true)."</td>
+		               	   	   <td>".$this->settingsArea($frm, 'agree_text', $pref['agree_text'])."</td>
 		            		      </tr>
 		            		      <tr>
 		            		         <td>".DOWLAN_146."</td>
-		            		         <td>".$this->editorArea($frm, 'download_denied', $pref['download_denied'], true)."</td>
+		            		         <td>".$this->settingsArea($frm, 'download_denied', $pref['download_denied'])."</td>
 		            		      </tr>
 		            		   </table>
 		            		</div>
@@ -2603,7 +2636,19 @@ $columnInfo = array(
 
 class download_main_admin_form_ui extends e_admin_form_ui
 {
-	
+	/**
+	 * @internal
+	 * @param string $text a text as it was posted
+	 * @return string it as the content of an editor area, which opens it as source where it holds script
+	 */
+	public function postedText($text)
+	{
+		$this->boxShows($text);
+		$model = new e_front_model();
+
+		return $model->setPostedData('text', $text)->getIfPosted('text');
+	}
+
 	function download_category($curVal,$mode) // not really necessary since we can use 'dropdown' - but just an example of a custom function.
 	{
 		if($mode == 'read')
