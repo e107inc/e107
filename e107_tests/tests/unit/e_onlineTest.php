@@ -624,4 +624,35 @@ PHP;
 		self::assertStringContainsString('@@LISTUSERSON=array:0@@', $printed,
 			"online.php counts and iterates this global, which is fatal on PHP 8 when the early return never set it:\n".$printed);
 	}
+
+	public function testAFriendlyPathIsWhatAnAddressHoldsWhenItIsNoScriptOfTheSite()
+	{
+		foreach(array(
+			''                            => '',
+			'news.php?extend.1'           => '',
+			'comment.php.comment.news.5'  => '',
+			'news/a-title?p=2'            => 'news/a-title',
+			'index.php/news/a-title.html' => 'news/a-title.html',
+			'page/90/a-name.php'          => 'page/90/a-name.php',
+			'forum//7/a-topic/'           => 'forum//7/a-topic',
+		) as $address => $path)
+		{
+			self::assertSame($path, e_online::getFriendlyPath(e_HTTP.$address), $address);
+		}
+	}
+
+	public function testAPathIsTheForumsOnlyOnASiteThatHasTheForum()
+	{
+		$config = e107::getConfig();
+		$was = $config->getPref('plug_installed/forum');
+
+		$config->setPref('plug_installed/forum', '2.0');
+		$with = array(e_online::isForumPath('forum/a-name'), e_online::isForumPath('forum'), e_online::isForumPath('shop/forum/a-name'));
+		$config->setPref('plug_installed/forum', null);
+		$without = e_online::isForumPath('forum/a-name');
+		$config->setPref('plug_installed/forum', $was);
+
+		self::assertSame(array(true, true, false), $with);
+		self::assertFalse($without);
+	}
 }
