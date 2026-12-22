@@ -198,4 +198,15 @@ class faqs_shortcodesTest extends \Test\Unit
 			}
 		}
 	}
+
+	public function testTheSchemaTemplateGetsAnAnswerAsPlainText()
+	{
+		$this->sc->addVars(array('faq_answer' => '<p>One &amp; <b>two</b><br />three</p>'));
+
+		self::assertStringContainsString('<b>two</b>', $this->sc->sc_faq_answer());
+
+		$this->sc->setScVar('answerAsText', true);
+
+		self::assertSame("One &amp; two\nthree", $this->sc->sc_faq_answer());
+	}
 }
