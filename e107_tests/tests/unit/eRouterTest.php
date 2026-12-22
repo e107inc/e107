@@ -13,6 +13,35 @@ class eRouterTest extends \Codeception\Test\Unit
 	use \Test\CorePrefs;
 
 	/**
+	 * news is a core URL module and also a bundled plugin folder, so the pass that
+	 * drops overrides belonging to uninstalled plugins used to drop this one too.
+	 */
+	public function testAdminReadModulesKeepsAnOverrideForACoreModuleThatIsAlsoAPluginFolder()
+	{
+		$this->writeOverrideConfig('news', 'sef');
+
+		$modules = eRouter::adminReadModules();
+
+		self::assertContains('news', $modules['core']);
+		self::assertContains('news', $modules['override']);
+
+		$locations = eRouter::adminBuildLocations($modules);
+		self::assertContains('override/sef', $locations['news']);
+		self::assertNotContains('core/sef', $locations['news']);
+	}
+
+	public function testAdminReadModulesStillDropsAnOverrideForAnUninstalledPlugin()
+	{
+		$plugin = $this->anUninstalledPluginFolder();
+		$this->writeOverrideConfig($plugin, 'sef');
+
+		$modules = eRouter::adminReadModules();
+
+		self::assertNotContains($plugin, $modules['plugin']);
+		self::assertNotContains($plugin, $modules['override']);
+	}
+
+	/**
 	 * user.php reads its query string positionally as from.records.order, so a
 	 * member-list URL that carries only the offset used to leave the record
 	 * count at zero and the listing came back as LIMIT 0. It also hands the
@@ -96,6 +125,22 @@ class eRouterTest extends \Codeception\Test\Unit
 		$class = eDispatcher::getConfigClassName($module, 'override/' . $profile);
 		file_put_contents($file, "<?php\nclass {$class} extends eUrlConfig\n{\n\tpublic function config()\n\t{\n\t\treturn {$config};\n\t}\n}\n");
 		$this->written[] = $file;
+	}
+
+	/**
+	 * @return string a bundled plugin folder that needs installing and is not installed
+	 */
+	private function anUninstalledPluginFolder()
+	{
+		foreach(e107::getFile()->get_dirs(e_PLUGIN) as $plugin)
+		{
+			if(is_readable(e_PLUGIN . $plugin . '/plugin.xml') && !e107::isInstalled($plugin))
+			{
+				return $plugin;
+			}
+		}
+
+		self::markTestSkipped('every bundled plugin is installed');
 	}
 
 	/**
