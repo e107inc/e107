@@ -1,0 +1,74 @@
+{
+	"name": "es256-backup-eligible-backed-up",
+	"description": "Chrome's virtual platform authenticator with defaultBackupEligibility and defaultBackupState true, as a synced passkey reports",
+	"captured": "2026-12-20T07:47:26+00:00",
+	"userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.45 Safari/537.36",
+	"serialisation": "Every binary field is base64url without padding, encoded by the capturing page with String.fromCharCode and btoa rather than by PublicKeyCredential.toJSON(); what the page returned from JSON.stringify() is kept here unchanged.",
+	"rpId": "sb1.web.test",
+	"origin": "https://sb1.web.test",
+	"userHandle": "WWNOM-anMkBefRYk9NMz_uskai-bg6bYF1YIEnGPHQE",
+	"authenticatorOptions": {
+		"protocol": "ctap2",
+		"transport": "internal",
+		"hasResidentKey": true,
+		"hasUserVerification": true,
+		"isUserVerified": true,
+		"automaticPresenceSimulation": true,
+		"defaultBackupEligibility": true,
+		"defaultBackupState": true
+	},
+	"registration": {
+		"challenge": "O94Sx_swMn5PXbTJnipxv30FZBjkw9UVDH0AayCWhps",
+		"response": {
+			"id": "4oQgwM0eWGJiYq5k5mYuLffEv6tmiYqJMPBCebVF2_U",
+			"rawId": "4oQgwM0eWGJiYq5k5mYuLffEv6tmiYqJMPBCebVF2_U",
+			"type": "public-key",
+			"authenticatorAttachment": "platform",
+			"clientExtensionResults": {},
+			"response": {
+				"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiTzk0U3hfc3dNbjVQWGJUSm5pcHh2MzBGWkJqa3c5VVZESDBBYXlDV2hwcyIsIm9yaWdpbiI6Imh0dHBzOi8vc2IxLndlYi50ZXN0IiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+				"attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVikd4BGw9edpyX3yE_Xh2Egx0bcI3QeYQKST8yt812I3k9dAAAAAQECAwQFBgcIAQIDBAUGBwgAIOKEIMDNHlhiYmKuZOZmLi33xL-rZomKiTDwQnm1Rdv1pQECAyYgASFYICepdUZUbYL4zwlqRyzf3_EjAQWgGWly5U1m87WIDxSrIlggbEruLl5L3eaOCDCofF79ypRm4ttxuKyoztDB1oR1WAY",
+				"transports": [
+					"internal"
+				],
+				"authenticatorData": "d4BGw9edpyX3yE_Xh2Egx0bcI3QeYQKST8yt812I3k9dAAAAAQECAwQFBgcIAQIDBAUGBwgAIOKEIMDNHlhiYmKuZOZmLi33xL-rZomKiTDwQnm1Rdv1pQECAyYgASFYICepdUZUbYL4zwlqRyzf3_EjAQWgGWly5U1m87WIDxSrIlggbEruLl5L3eaOCDCofF79ypRm4ttxuKyoztDB1oR1WAY",
+				"publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ6l1RlRtgvjPCWpHLN_f8SMBBaAZaXLlTWbztYgPFKtsSu4uXkvd5o4IMKh8Xv3KlGbi23G4rKjO0MHWhHVYBg",
+				"publicKeyAlgorithm": -7
+			}
+		}
+	},
+	"authentications": [
+		{
+			"challenge": "cZPX9Ixqag7iVazsddfuM4dLrXFq3bGFA7IUq9IowPQ",
+			"response": {
+				"id": "4oQgwM0eWGJiYq5k5mYuLffEv6tmiYqJMPBCebVF2_U",
+				"rawId": "4oQgwM0eWGJiYq5k5mYuLffEv6tmiYqJMPBCebVF2_U",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"clientExtensionResults": {},
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY1pQWDlJeHFhZzdpVmF6c2RkZnVNNGRMclhGcTNiR0ZBN0lVcTlJb3dQUSIsIm9yaWdpbiI6Imh0dHBzOi8vc2IxLndlYi50ZXN0IiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+					"authenticatorData": "d4BGw9edpyX3yE_Xh2Egx0bcI3QeYQKST8yt812I3k8dAAAAAg",
+					"signature": "MEYCIQDvYQpAFm10SITXF7H6uovW0O5NwNeRJv_b0fXRLN64CAIhAKVny_RKdTjO_3X_Hd8_W9u7Ze2M6P3KPfZh6YM8ZbDl",
+					"userHandle": "WWNOM-anMkBefRYk9NMz_uskai-bg6bYF1YIEnGPHQE"
+				}
+			}
+		},
+		{
+			"challenge": "nHoS3kU4Hkcfndf1PSUtFxYUMp6N3wPF17FqMS0mQZw",
+			"response": {
+				"id": "4oQgwM0eWGJiYq5k5mYuLffEv6tmiYqJMPBCebVF2_U",
+				"rawId": "4oQgwM0eWGJiYq5k5mYuLffEv6tmiYqJMPBCebVF2_U",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"clientExtensionResults": {},
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibkhvUzNrVTRIa2NmbmRmMVBTVXRGeFlVTXA2TjN3UEYxN0ZxTVMwbVFadyIsIm9yaWdpbiI6Imh0dHBzOi8vc2IxLndlYi50ZXN0IiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+					"authenticatorData": "d4BGw9edpyX3yE_Xh2Egx0bcI3QeYQKST8yt812I3k8dAAAAAw",
+					"signature": "MEUCIQCqfAvkxys5P-98nkahzCQjqUY256ujzHXAQQC6FZ-kgQIgRunsE2IAC0RtZ4cs6ZrJ-Z2m4xz67k7Hdr8JRox14TQ",
+					"userHandle": "WWNOM-anMkBefRYk9NMz_uskai-bg6bYF1YIEnGPHQE"
+				}
+			}
+		}
+	]
+}
