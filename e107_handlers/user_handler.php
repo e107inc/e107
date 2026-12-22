@@ -1691,7 +1691,8 @@ class e_user_provider
 			// TODO - auto login name, shouldn't be used if system set to user_email login...
 			$userdata['user_loginname'] = $this->getProvider() . $userMethods->generateUserLogin(e107::getPref('predefinedLoginName', '_..#..#..#'));
 			$email = $this->providerEmail($profile);
-			$userdata['user_email'] = $this->emailError($email) ? '' : $email;
+			$emailError = $this->emailError($email);
+			$userdata['user_email'] = $emailError ? '' : $email;
 			$userdata['user_name'] = $sql->escape($this->vetDisplayName($profile->displayName));
 			$userdata['user_login'] = $userdata['user_name'];
 			if ($userdata['user_name'] === '')
@@ -1749,6 +1750,18 @@ class e_user_provider
 
 				return false;
 				// throw new Exception( "Signup failed! User already exists. Please use 'login' instead.", 3);
+			}
+
+			if (in_array($emailError, array(ERR_BANNED_EMAIL, ERR_BANNED_USER), true))
+			{
+				e107::getMessage()->addError(constant('USER_ERR_'.$emailError));
+
+				if ($redirectUrl)
+				{
+					$this->redirectAndForwardMessages($redirectUrl);
+				}
+
+				return false;
 			}
 
 			if (empty($userdata['user_email']) && e107::getPref('disable_emailcheck', 0) == 0) // Allow it if set-up that way.
@@ -1894,7 +1907,7 @@ class e_user_provider
 	}
 
 	/**
-	 * A provider's display name, refused when it has tags, as the signup and profile settings forms refuse one.
+	 * A provider's display name, refused when it has tags or, as a page would show it, is one the site disallows.
 	 *
 	 * @param string|null $name
 	 * @return string the name, or '' when it is refused
@@ -1903,7 +1916,10 @@ class e_user_provider
 	{
 		$name = trim((string) $name);
 
-		return strip_tags($name) === $name ? $name : '';
+		$vetted = array('data' => array('user_name' => html_entity_decode($name, ENT_QUOTES, 'UTF-8')));
+		$rules = array('user_name' => array('vetMethod' => '2', 'vetParam' => 'signup_disallow_text'));
+
+		return strip_tags($name) === $name && validatorClass::dbValidateArray($vetted, $rules, 'user') ? $name : '';
 	}
 
 	/**
