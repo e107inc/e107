@@ -387,6 +387,70 @@ class DbVerifyRoundTripTest extends \Test\Unit
 	}
 
 	/**
+	 * A plugin's e_search config may search a column its table lacks, or one that holds no text; the server refuses an index over either.
+	 */
+	public function testASearchFieldTheTableCannotIndexDoesNotKeepTheTableFromBeingRepaired()
+	{
+
+		$this->skipWithoutFulltext();
+		$this->snapshot('rate');
+		$this->runStatement('ALTER TABLE `' . MPREFIX . 'rate` CONVERT TO CHARACTER SET utf8, DROP COLUMN `rate_down`');
+
+		$searched = array('RATE_TABLE', 'rate_nothing', 'rate_votes');
+		$dbv = $this->verifierSearching('rate', $searched);
+		$dbv->compare('core');
+
+		$this->assertArrayHasKey('rate', $dbv->getTableDiffs(), 'The table must be compared, not given up on.');
+
+		$dbv->compileResults();
+		$dbv->runFix();
+
+		$this->assertSame(self::$declaredRateColumns, $this->columnNames('rate'));
+		$this->assertSame(array('rate_table'), $this->indexColumns('rate', 'ft_rate_RATE_TABLE'), 'A search field the table declares as text keeps its index.');
+
+		$settled = $this->verifierSearching('rate', $searched);
+		$settled->compare('core');
+		$this->assertFalse($settled->getTableDiffs()['rate']->hasDrift(), 'The repaired table must verify clean.');
+	}
+
+	public function testATableDeclaredOnOneLineKeepsItsSearchIndexes()
+	{
+
+		$this->skipWithoutFulltext();
+		$this->snapshot('rate');
+
+		$dbv = $this->verifierSearching('rate', array('rate_table', 'rate_voters'));
+		$file = $dbv->sqlFileTables;
+		$file['core']['data'] = array_map(function ($body) { return preg_replace('/\s+/', ' ', $body); }, $file['core']['data']);
+		$dbv->sqlFileTables = $file;
+
+		$dbv->compare('core');
+		$dbv->compileResults();
+		$dbv->runFix();
+
+		$this->assertSame(array('rate_table'), $this->indexColumns('rate', 'ft_rate_rate_table'));
+		$this->assertSame(array('rate_voters'), $this->indexColumns('rate', 'ft_rate_rate_voters'));
+	}
+
+	/**
+	 * {@see DbVerifyRoundTripTest::verifierFor()} for a table a plugin searches by the columns given.
+	 *
+	 * @param string $table
+	 * @param string[] $columns
+	 * @return db_verify
+	 */
+	private function verifierSearching($table, array $columns)
+	{
+
+		require_once(__DIR__ . '/fixtures/FakeFulltextIndexerFixture.php');
+
+		$dbv = $this->verifierFor($table);
+		FakeFulltextIndexerFixture::giveTo($dbv, array($table => $columns));
+
+		return $dbv;
+	}
+
+	/**
 	 * `indexdrop` is what the screen's checkbox for a redundant index posts, per {@see \db_verify::$modes}.
 	 */
 	public function testTheFormPathDropsARedundantIndexAndNothingElse()
