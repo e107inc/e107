@@ -823,15 +823,28 @@ class eIPHandler
 	 * Retrieve & cache host name
 	 *
 	 * @param string $ip_address
-	 * @return string host name
+	 * @return string host name, the address itself when it has none, or '' when it is malformed
 	 */
 	public function get_host_name($ip_address)
 	{
 		if(!isset($this->_host_name_cache[$ip_address]))
 		{
-			$this->_host_name_cache[$ip_address] = gethostbyaddr($ip_address);
+			$host = (string) $this->askForHostName($ip_address);
+			$this->_host_name_cache[$ip_address] = preg_match('/^[a-z0-9._:-]*$/iD', $host) ? $host : $ip_address;
 		}
 		return $this->_host_name_cache[$ip_address];
+	}
+
+
+	/**
+	 * What the resolver answers for an address, unchecked: the owner of the address writes the text.
+	 *
+	 * @param string $ip_address
+	 * @return string|false the address itself when it has no name, false when it is malformed
+	 */
+	protected function askForHostName($ip_address)
+	{
+		return gethostbyaddr($ip_address);
 	}
 
 

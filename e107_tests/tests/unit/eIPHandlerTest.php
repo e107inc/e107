@@ -847,5 +847,31 @@ class eIPHandlerTest extends \Test\Unit
 		self::assertSame($laterExpiry, $this->expiryOf($live),
 			'a ban that has not run out has to survive the clearing of one that has');
 	}
-}
 
+	public static function resolverAnswers()
+	{
+		return array(
+			'a host name' => array('host-1.example.test', 'host-1.example.test'),
+			'a name with an underscore' => array('a_b.example.test', 'a_b.example.test'),
+			'no name, so the address comes back' => array(self::STRANGER, self::STRANGER),
+			'a malformed address' => array(false, ''),
+			'markup' => array('<b title=x>.example.test', self::STRANGER),
+			'a quote' => array("a'b.example.test", self::STRANGER),
+			'a line break at the end' => array("host.example.test\n", self::STRANGER),
+		);
+	}
+
+	/**
+	 * @dataProvider resolverAnswers
+	 * @param string|false $answer
+	 * @param string $expected
+	 */
+	public function testAHostNameIsMadeOfHostNameCharactersOnly($answer, $expected)
+	{
+		$handler = $this->make('eIPHandler', array(
+			'askForHostName' => function() use ($answer) { return $answer; },
+		));
+
+		$this->assertSame($expected, $handler->get_host_name(self::STRANGER));
+	}
+}
