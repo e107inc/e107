@@ -190,6 +190,13 @@ class PlanBuilderTest extends \Test\Unit
 		);
 	}
 
+	public function testEveryConversionRunsWhereTheServerRefusesToCutText()
+	{
+		$this->assertTrue((new ConvertTable('core', 'news', 'InnoDB', 'utf8mb4'))->mayLoseData());
+		$this->assertTrue((new ConvertTable('core', 'news', null, 'utf8mb4'))->mayLoseData());
+		$this->assertTrue((new ConvertTable('core', 'news', 'InnoDB'))->mayLoseData(), 'a change of engine copies every row as well');
+	}
+
 	public function testCreateTableReEmitsTheStatementTheServerAlreadyAccepted()
 	{
 		$change = new CreateTable('core', 'news', $this->newsTable(array('news_id', 'news_title')));

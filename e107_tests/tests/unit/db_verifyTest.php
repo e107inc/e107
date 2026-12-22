@@ -1659,6 +1659,51 @@ DATA;
 	}
 
 	/**
+	 * Making a column NOT NULL outside strict mode turns NULL into an empty string, so it shows whether anything
+	 * still rewrites the rows of a table whose conversion was refused.
+	 */
+	public function testNothingRewritesTheRowsOfATableWhoseConversionWasRefused()
+	{
+
+		$sql = e107::getDb();
+		$table = MPREFIX . 'dbvtest_refusal';
+
+		$sql->gen('DROP TABLE IF EXISTS `' . $table . '`');
+		$sql->gen('CREATE TABLE `' . $table . "` (id int NOT NULL, s varchar(20) NOT NULL DEFAULT '', n varchar(20) DEFAULT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		$sql->gen('INSERT INTO `' . $table . "` (id, s, n) VALUES (1, CONCAT('x', 0xF09F9880, 'y'), NULL)");
+
+		try
+		{
+			$this->dbv->sqlFileTables['dbvtest'] = array(
+				'tables'  => array('dbvtest_refusal'),
+				'data'    => array("id int NOT NULL,\n  s varchar(20) NOT NULL DEFAULT '',\n  n varchar(20) NOT NULL DEFAULT '',\n  PRIMARY KEY (id)"),
+				'engine'  => array('InnoDB'),
+				'charset' => array('latin1'),
+			);
+
+			$before = $sql->getMode();
+
+			$this->dbv->compare('dbvtest');
+			$this->dbv->compileResults();
+
+			self::assertCount(2, $this->dbv->getFixPlan()->getChanges(), 'the conversion and the NOT NULL change are both planned');
+
+			$this->dbv->runFix();
+
+			self::assertSame($before, $sql->getMode(), 'the session sql_mode is put back afterwards');
+
+			$sql->gen('SELECT HEX(s) AS h, n FROM `' . $table . '` WHERE id = 1');
+			$row = $sql->fetch();
+			self::assertSame('78F09F988079', $row['h'], 'the conversion was refused');
+			self::assertNull($row['n'], 'the change after it left the row alone too');
+		}
+		finally
+		{
+			$sql->gen('DROP TABLE IF EXISTS `' . $table . '`');
+		}
+	}
+
+	/**
 	 * The probe has to agree with what the server builds: a 1000-byte utf8mb4 primary key is exactly what a
 	 * 767-byte server refuses with error 1071 and a 3072-byte server takes without a word.
 	 */

@@ -2558,7 +2558,7 @@ class db_verify implements EngineCharsetResolverInterface
 
 
 	/**
-	 * Run a plan, in order, and report what each table's changes did. When a table's character set conversion is refused, the column restores planned after it are left out.
+	 * Run a plan, in order, and report what each table's changes did. When a table's conversion is refused, the column restores planned after it are left out and its other changes run in strict mode.
 	 *
 	 * @param FixPlan $plan
 	 * @return array table => ['applied' => int, 'failed' => int]
@@ -2600,7 +2600,7 @@ class db_verify implements EngineCharsetResolverInterface
 				continue;
 			}
 
-			$mode = $change->mayLoseData() ? $this->enterStrictMode($sql) : null;
+			$mode = ($change->mayLoseData() || isset($unconverted[$table])) ? $this->enterStrictMode($sql) : null;
 
 			try
 			{
@@ -2624,7 +2624,7 @@ class db_verify implements EngineCharsetResolverInterface
 						$log->addWarning($sql->getLastErrorText()); // PDO compatible.
 						$outcome[$table]['failed']++;
 
-						if($change instanceof ConvertTable && $change->getCharset() !== null && $query === $last)
+						if($change instanceof ConvertTable && $query === $last)
 						{
 							$unconverted[$table] = true;
 						}
