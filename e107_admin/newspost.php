@@ -134,6 +134,22 @@ class news_admin extends e_admin_dispatcher
 
 	}
 
+	/**
+	 * A form opened from a news submission also takes the permission for submitted news.
+	 */
+	public function checkAccess()
+	{
+		if(!empty($_GET['sub']) && !$this->hasRouteAccess('sub/list'))
+		{
+			$this->getRequest()->setAction('e403');
+			e107::getMessage()->addError(LAN_NO_PERMISSIONS);
+
+			return false;
+		}
+
+		return parent::checkAccess();
+	}
+
 
 }
 
