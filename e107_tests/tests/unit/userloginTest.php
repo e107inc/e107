@@ -136,7 +136,7 @@
 		 */
 		public function testAnAccountItsOwnerDeletedDoesNotSignInThroughItsProvider()
 		{
-			$xup = 'Facebook_100000000000004';
+			$xup = 'Facebook_100000000000014';
 			$id = $this->haveProviderUser('xupdeleted', $xup);
 			e107::getDb()->createQueryBuilder()->update('user')->set('user_ban', 5)->where('user_id', $id)->execute();
 
