@@ -579,7 +579,7 @@ class e107
 	 * @param array $e107_config_override
 	 * @return e107
 	 */
-	public function initCore($e107_paths, $e107_root_path, $e107_config_mysql_info=array(), $e107_config_override = array())
+	public function initCore($e107_paths, $e107_root_path, $e107_config_mysql_info, $e107_config_override = array())
 	{
 		$e107_paths = self::expandShortPathKeys($e107_paths);
 
@@ -4313,14 +4313,13 @@ class e107
 	 *
 	 * @param string $path  The full path to the language file (e.g., 'e107_languages/English/lan_admin.php' or 'folder/Spanish/Spanish_global.php').
 	 * @param bool   $force [optional] If true, forces inclusion with include() instead of include_once(). Defaults to false.
-	 * @param string $lang  [optional] Not read: the file's language is the one its path names.
 	 * @return bool|int|string Returns:
 	 *                      - false if the file is not readable,
 	 *                      - int (typically 1) for successful inclusion of old-style files,
 	 *                      - true for successful processing of new-style array-based files,
 	 *                      - string (empty '') if the include result is unset for old-style files.
 	 */
-	public static function includeLan($path, $force = false, $lang = '')
+	public static function includeLan($path, $force = false)
 	{
 		$fallback = self::getLanguageFallback();
 		$adminLanguage = self::getPref('adminlanguage');
