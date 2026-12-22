@@ -223,7 +223,7 @@ class private_msg_ui extends e_admin_ui
 				if($_POST['inbox_count'][$id] == '' && $_POST['outbox_count'][$id] == '' && $_POST['inbox_size'][$id] == '' && $_POST['outbox_size'][$id] == '')
 				{
 					//All entries empty - Remove record
-					if($sql->createQueryBuilder()->delete('generic')->where('gen_id', (int) $id)->execute())
+					if($sql->createQueryBuilder()->delete('generic')->where('gen_type', 'pm_limit')->where('gen_id', (int) $id)->execute())
 					{
 						e107::getLog()->add('PM_ADM_07', 'ID: '.$id);
 						$mes->addSuccess($id.ADLAN_PM_9);
@@ -251,7 +251,7 @@ class private_msg_ui extends e_admin_ui
 						$updType = isset($updTypes[$updCol]) ? $updTypes[$updCol] : (isset($updTypes['_DEFAULT']) ? $updTypes['_DEFAULT'] : 'string');
 						$updQry->setTyped($updCol, $updVal, $updType);
 					}
-					if ($updQry->where('gen_id', (int) $id)->execute())
+					if ($updQry->where('gen_type', 'pm_limit')->where('gen_id', (int) $id)->execute())
 					{
 						e107::getLog()->addArray($limArray)->save('PM_ADM_06');
 						$mes->addSuccess($id.ADLAN_PM_11);
