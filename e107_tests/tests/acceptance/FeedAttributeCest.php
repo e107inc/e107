@@ -53,9 +53,9 @@ class FeedAttributeCest
 		$this->haveFeed($I, 'forumtopic', 'forum', '*');
 		$I->purgeForumPermCache();
 
-		foreach(array(2, 4) as $type)
+		foreach(array(2 => '/rss/', 4 => '/atom/') as $type => $address)
 		{
-			$I->assertStringEndsWith('/atom/'.$ids['threadA'], $this->selfLinkIn($I, $ids['threadA'], $type)->getAttribute('href'));
+			$I->assertStringEndsWith($address.$ids['threadA'], $this->selfLinkIn($I, $ids['threadA'], $type)->getAttribute('href'));
 		}
 	}
 

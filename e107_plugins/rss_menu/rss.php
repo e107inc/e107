@@ -246,6 +246,8 @@ class rssCreate
 
 	private $limit;
 
+	private $feedKey;
+
 	public function __construct($content_type, $rss_type, $topic_id, $row)
 	{	// Constructor
 		$sql_rs = new db;
@@ -261,6 +263,7 @@ class rssCreate
 		$this -> topicid = $topic_id;
 		$this -> limit = $row['rss_limit'];
 		$this -> contentType = $row['rss_name'];
+		$this -> feedKey = $row['rss_url'];
 
 		if(!is_numeric($content_type))
 		{
@@ -539,7 +542,7 @@ class rssCreate
 				<ttl>60</ttl>";
 
 				echo "
-				<atom:link href=\"".$tp->attributeValue(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'))."\" rel=\"self\" type=\"application/rss+xml\" />\n";
+				<atom:link href=\"".$tp->attributeValue(e107::url('rss_menu','rss', array('rss_url'=>$this->feedKey, 'rss_topicid'=>$this->topicid),'full'))."\" rel=\"self\" type=\"application/rss+xml\" />\n";
 
 				if (trim(SITEBUTTON))
 				{
@@ -722,7 +725,7 @@ class rssCreate
 						echo "
 						<uri>https://e107.org/</uri>\n
 					</author>\n
-					<link rel='self' href='".$tp->attributeValue(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'))."' />\n";
+					<link rel='self' href='".$tp->attributeValue(e107::url('rss_menu','atom', array('rss_url'=>$this->feedKey, 'rss_topicid'=>$this->topicid),'full'))."' />\n";
 
 					// Optional
 				//	include(e_ADMIN."ver.php");
