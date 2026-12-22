@@ -626,6 +626,20 @@
 
 
 		}
+
+		public function testThePickerShowsAnItemsTitleAsText()
+		{
+			$html = $this->md->browserCarouselItem(array(
+				'type'     => 'image',
+				'title'    => 'Harbour &amp; <b title=&quot;x tabindex=1 y&quot;>quay</b>',
+				'tooltip'  => 'harbour.png (1 x 1)',
+				'thumbUrl' => 'harbour.png',
+			));
+
+			$this->assertStringContainsString('Harbour &amp; &lt;b title=&quot;x tabindex=1 y&quot;&gt;quay&lt;/b&gt;', $html);
+			$this->assertStringNotContainsString('<b title', $html);
+		}
+
 		public function testGetPath()
 		{
 			$result = $this->md->getPath('image/jpeg');

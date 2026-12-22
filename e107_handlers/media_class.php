@@ -1672,7 +1672,7 @@ class e_media
 			<div class='well clearfix media-carousel-item-container'>\n";
 
 
-				$caption = $data['title'];
+				$caption = $tp->attributeValue($data['title']);
 
 				if(!empty($data['tooltip']))
 				{
