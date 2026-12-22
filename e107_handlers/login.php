@@ -132,6 +132,16 @@ class userlogin
 //		$this->e107->check_ban("banlist_ip='{$this->userIP}' ",FALSE);			// This will exit if a ban is in force
 		e107::getIPHandler()->checkBan("banlist_ip='{$this->userIP}' ",FALSE);			// This will exit if a ban is in force
 		
+		// Check secure image
+		if (!$forceLogin && !empty($pref[$this->secImageType]) && extension_loaded('gd'))
+		{
+			if ($secImgResult = e107::getSecureImg()->invalidCode($_POST['rand_num'], $_POST['code_verify'], secure_image::FORM_LOGIN)) // Invalid code
+			{
+				return $this->invalidLogin($username, LOGIN_BAD_CODE, $secImgResult);
+			}
+
+		}
+
 		$autologin = intval($autologin);		// Will decode to zero if forced login
 		$authorized = false;
 		if (!$forceLogin && e107::isInstalled('alt_auth'))
@@ -204,16 +214,6 @@ class userlogin
 		if ($forceLogin !== 'provider')
 		{
 			$username = preg_replace("/\sOR\s|\=|\#/", "", $username);
-		}
-
-		// Check secure image
-		if (!$forceLogin && !empty($pref[$this->secImageType]) && extension_loaded('gd'))
-		{
-			if ($secImgResult = e107::getSecureImg()->invalidCode($_POST['rand_num'], $_POST['code_verify'], secure_image::FORM_LOGIN)) // Invalid code
-			{
-				return $this->invalidLogin($username, LOGIN_BAD_CODE, $secImgResult);
-			}
-
 		}
 
 		if (empty($this->userData))		// May have retrieved user data earlier
