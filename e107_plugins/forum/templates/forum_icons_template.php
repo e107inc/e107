@@ -69,6 +69,9 @@ $icons = array(
 
 $icons += array(
 
+// Thread info
+	'IMAGE_announceclosed'      => function() { return IMAGE_closed; },
+
 // User info
 	'IMAGE_website'             => function() { return '<img src="'.img_path('website.png').'" alt="'.LAN_FORUM_2034.'" title="'.LAN_FORUM_2034.'" />'; },
 	'IMAGE_email'               => function() { return '<img src="'.img_path('email.png').'" alt="'.LAN_FORUM_2044.'" title="'.LAN_FORUM_2044.'" class="icon S16 action" />'; },

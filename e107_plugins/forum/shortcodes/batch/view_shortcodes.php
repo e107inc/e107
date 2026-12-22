@@ -265,7 +265,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 		}
 		elseif($this->var['thread_sticky'] == 2)
 		{
-			$ICON = defset('IMAGE_announce');
+			$ICON = ($this->var['thread_active'] ? defset('IMAGE_announce') : defset('IMAGE_announceclosed'));
 		}
 		elseif(!$this->var['thread_active'])
 		{
