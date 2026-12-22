@@ -52,7 +52,7 @@ class faqs_sitelink // include plugin-folder in the name.
 		
 		$rows = $sql->createQueryBuilder()
 			->select('*')->from('faqs_info')
-			->where('faq_info_id', '!=', '')
+			->where(\e107\Userclass\Membership::current()->predicate('faq_info_class'))
 			->orderBy('faq_info_order')
 			->fetchAll();
 
