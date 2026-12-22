@@ -19,6 +19,8 @@ class usersettingsPasskeysTest extends \Test\Unit
 
 	const SERVICE = 'core/e107/passkeys';
 
+	const USER_EXTENDED = 'core/e107/singleton/e107_user_extended';
+
 	/** @var string[] core's settings template packs, as folders under e107_core/templates/ */
 	private static $packs = array('', 'bootstrap4/', 'legacy/');
 
@@ -27,6 +29,9 @@ class usersettingsPasskeysTest extends \Test\Unit
 
 	/** @var callable */
 	private $restorePrefs;
+
+	/** @var e107_user_extended */
+	private $sharedUserExtended;
 
 	/** @var array[] */
 	private $calls;
@@ -49,6 +54,11 @@ class usersettingsPasskeysTest extends \Test\Unit
 		$this->server = $_SERVER;
 		$this->signedIn = e107::getUser()->getData();
 		e107::getUser()->setData(e107::user(USERID));
+		$this->sharedUserExtended = e107::getUserExt();
+		$noFields = clone $this->sharedUserExtended;
+		$noFields->fieldDefinitions = array();
+		$noFields->catDefinitions = array();
+		e107::setRegistry(self::USER_EXTENDED, $noFields);
 		$this->calls = array();
 		$this->refusals = array();
 		$this->sc = clone e107::getScBatch('usersettings');
@@ -58,6 +68,7 @@ class usersettingsPasskeysTest extends \Test\Unit
 	protected function _after()
 	{
 		e107::setRegistry(self::SERVICE, null);
+		e107::setRegistry(self::USER_EXTENDED, $this->sharedUserExtended);
 		e107::getUser()->setData($this->signedIn);
 		call_user_func($this->restorePrefs);
 		$_SERVER = $this->server;

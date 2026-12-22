@@ -1981,6 +1981,7 @@ DATA;
 		}
 
 		e107::setRegistry('core/userextended/structure');
+		e107::setRegistry('core/e107/singleton/e107_user_extended');
 	}
 
 	/**
