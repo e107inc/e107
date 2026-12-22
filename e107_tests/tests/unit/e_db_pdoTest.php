@@ -296,6 +296,26 @@ class e_db_pdoTest extends e_db_abstractTest
 			'a failed backup has to say why');
 	}
 
+	public function testABackupKeepsFourByteCharacters()
+	{
+		$phrase = "Backed up \xF0\x9F\x98\x80 and \xF0\xA0\xAE\xB7";
+		$this->db->execute('CREATE TABLE `'.MPREFIX.'backup_probe` (probe_text VARCHAR(50) NOT NULL) DEFAULT CHARSET=utf8mb4');
+
+		try
+		{
+			$this->db->execute('INSERT INTO `'.MPREFIX.'backup_probe` VALUES (:text)', array('text' => $phrase));
+			$file = $this->db->backup('backup_probe', null, array('gzip' => false));
+			$dump = file_get_contents($file);
+			unlink($file);
+		}
+		finally
+		{
+			$this->db->execute('DROP TABLE `'.MPREFIX.'backup_probe`');
+		}
+
+		$this->assertStringContainsString("('".$phrase."')", $dump);
+	}
+
 	public function testABackupLeavesNoConnectionOfItsOwn()
 	{
 		$poll = new ReflectionClass('Test\Poll');
