@@ -472,11 +472,22 @@ class faqs_shortcodes extends e_shortcode
 	}
 
 	
+	/**
+	 * Leads from the category in the shortcode's variables back to all the FAQs.
+	 */
+	public function breadcrumb()
+	{
+		e107::breadcrumb(array($this->allFaqsCrumb(), array('url'=> null, 'text'=>e107::getParser()->toHTML($this->var['faq_info_title']))));
+	}
+
+	private function allFaqsCrumb()
+	{
+		return array('url'=> e107::url('faqs','index'), 'text'=>defset('LAN_PLUGIN_FAQS_NAME'));
+	}
+
 	function sc_faq_breadcrumb() //TODO Category Detection. and proper SEF Urls with category names. 
 	{
-		$array = array();
-	//	$array[0] = array('url'=> e_REQUEST_SELF, 'text'=>LAN_PLUGIN_FAQS_NAME);
-		$array[0] = array('url'=> e107::url('faqs','index'), 'text'=>defset('LAN_PLUGIN_FAQS_NAME'));
+		$array = array($this->allFaqsCrumb());
 
 		if(!empty($_GET['srch']))
 		{
