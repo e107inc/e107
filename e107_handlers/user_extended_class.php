@@ -1366,7 +1366,7 @@ class e107_user_extended
 				foreach($this->radioChoices($choices) as $pair)
 				{
 					list($val, $label) = $pair;
-					$label = deftrue($label, $label);
+					$label = $this->withoutScript(deftrue($label, $label));
 					
 					if(deftrue('BOOTSTRAP'))
 					{
@@ -1391,7 +1391,15 @@ class e107_user_extended
 					$curval = e107::unserialize($curval);
 				}
 
-				return e107::getForm()->checkboxes($fname.'[]',$choices, $curval, array('useLabelValues'=>1));
+				$ticked = is_array($curval) ? $tp->toDB($curval) : explode(',', (string) $curval);
+				$ret = '';
+
+				foreach($choices as $choice)
+				{
+					$ret .= $frm->checkbox($fname.'[]', $choice, in_array($choice, $ticked), array('label' => $this->withoutScript($choice)));
+				}
+
+				return "<div id='".$frm->name2id($fname.'[]')."-container' class='checkboxes checkbox' style='display:inline-block'>".$ret."</div>";
 
 			break;
 
@@ -1403,7 +1411,7 @@ class e107_user_extended
 				$choice = trim($choice);
 				$choice = deftrue($choice, $choice);
 				$sel = ($curval == $choice) ? " selected='selected' " : "";
-				$ret .= "<option value='{$choice}' {$sel}>{$choice}</option>\n";
+				$ret .= "<option value='".$tp->attributeValue($choice)."' {$sel}>".$this->optionText($choice)."</option>\n";
 			  }
 			  $ret .= "</select>\n";
 			  return $ret;

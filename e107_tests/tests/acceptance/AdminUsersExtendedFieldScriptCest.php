@@ -45,11 +45,27 @@ class AdminUsersExtendedFieldScriptCest
 	}
 
 	/**
+	 * @example { "type": 2, "value": "one|" }
+	 * @example { "type": 3, "value": "" }
+	 * @example { "type": 10, "value": "" }
+	 */
+	public function aChoiceIsOfferedToMembersWithoutScript(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$this->haveMemberWithField($I, $example['type'], $example['value'].'Bold<img src=&quot;x&quot; alt=&quot;a onerror=alert(1) id=r7xraw b&quot;>');
+
+		$I->loginAsMember(self::MEMBER, self::MEMBER);
+		$I->amOnPage('/usersettings.php');
+		$I->seeInSource('Bold');
+		$I->dontSeeElement('#r7xraw[onerror]');
+	}
+
+	/**
 	 * @param AcceptanceTester $I
 	 * @param int $type the field's EUF_* type
+	 * @param string $choices the choices it offers, as stored
 	 * @return int user_id of a member with a field of $type
 	 */
-	private function haveMemberWithField(AcceptanceTester $I, $type)
+	private function haveMemberWithField(AcceptanceTester $I, $type, $choices = '')
 	{
 		$I->getDbModule()->_getDbh()->exec('ALTER TABLE e107_user_extended ADD '.self::COLUMN.' TEXT');
 
@@ -57,6 +73,7 @@ class AdminUsersExtendedFieldScriptCest
 			'user_extended_struct_name'       => substr(self::COLUMN, 5),
 			'user_extended_struct_text'       => 'Field r7xraw',
 			'user_extended_struct_type'       => $type,
+			'user_extended_struct_values'     => $choices,
 			'user_extended_struct_write'      => 253,
 			'user_extended_struct_applicable' => 253,
 		)));
