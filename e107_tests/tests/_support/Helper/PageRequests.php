@@ -3,12 +3,38 @@
 namespace Helper;
 
 use Codeception\Module;
+use Facebook\WebDriver\Exception\WebDriverException;
+use Test\Poll;
 
 /**
- * Records the XMLHttpRequests the current window opens, so a test can tell what a page's scripts asked for and when they were answered.
+ * Follows what the current window requests: the XMLHttpRequests its scripts open, and the page a submit loads.
  */
 class PageRequests extends Module
 {
+	/**
+	 * Runs $script in the current window until it returns something truthy, through any page load under way; waitForJS() fails outright on a poll that lands while the old page unloads.
+	 *
+	 * @param string    $script  returns a truthy value once whatever is awaited has happened
+	 * @param int|float $timeout seconds
+	 * @return mixed the first truthy value $script returned, or false once the deadline passed
+	 */
+	public function grabJSAcrossPageLoad($script, $timeout)
+	{
+		$browser = $this->getModule('WebDriver');
+
+		return Poll::until(function () use ($browser, $script)
+		{
+			try
+			{
+				return $browser->executeJS($script);
+			}
+			catch (WebDriverException $e)
+			{
+				return false;
+			}
+		}, $timeout);
+	}
+
 	/**
 	 * Start recording in the current window: every address opened, and how many of those requests have ended.
 	 *
