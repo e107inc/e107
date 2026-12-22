@@ -27,6 +27,7 @@ class NewsPaginationCest
 
 	public function _before(AcceptanceTester $I)
 	{
+		$I->haveSitePrefUntilAfter('news_default_template', 'default');
 		$I->haveSitePrefUntilAfter('news_pagination', 'page');
 		$I->haveSitePrefUntilAfter('newsposts', 1);
 

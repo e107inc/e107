@@ -263,15 +263,18 @@ class news_front
 
 		$opt = array('default'=>'', 'list'=>'all');
 
-		if (e_QUERY) //TODO add support for $_GET['cat'] and $_GET['mode'] and phase-out the x.x.x format.
+		$positionalQuery = strstr(e_QUERY.'&', '&', true);
+
+		if ($positionalQuery && strpos(strstr($positionalQuery.'.', '.', true), '=') === false) //TODO add support for $_GET['cat'] and $_GET['mode'] and phase-out the x.x.x format.
 		{
 
-			$tmp = explode(".",e_QUERY);
+			$positionalQuery = rtrim($positionalQuery, '=');
+			$tmp = explode(".",$positionalQuery);
 			$action = $tmp[0];						// At least one parameter here
 			$sub_action = varset($tmp[1]);			// Usually a numeric category, or numeric news item number, but don't presume yet
 			//	$id = varset($tmp[2],'');					// ID of specific news item where required
 			$this->from = intval(varset($tmp[2],0));	// Item number for first item on multi-page lists
-			$this->cacheString = 'news.php_'.e_QUERY;
+			$this->cacheString = 'news.php_'.$positionalQuery;
 
 			if($action === 'default')
 			{
@@ -379,32 +382,18 @@ class news_front
 
 		$tp = e107::getParser();
 
-		if(vartrue($_GET['tag']) || substr($this->action,0,4) == 'tag=')
+		if(vartrue($_GET['tag']))
 		{
 
 			$this->route = 'news/list/tag';
-			if(!vartrue($_GET['tag']))
-			{
-				list($this->action,$word) = explode("=",$this->action,2);
-				$_GET['tag'] = $word;
-				unset($word,$tmp);
-			}
-
 			$this->newsUrlparms['tag'] = $tp->filter($_GET['tag']);
 			$this->from = intval(varset($_GET['page'],0));
 		}
 
-		if(!empty($_GET['author']) || substr($this->action,0,4) == 'author=')
+		if(!empty($_GET['author']))
 		{
 
 			$this->route = 'news/list/author';
-			if(!vartrue($_GET['author']))
-			{
-				list($action,$author) = explode("=",$this->action,2);
-				$_GET['author'] = $author;
-				unset($author,$tmp);
-			}
-
 			$this->newsUrlparms['author'] = $tp->filter($_GET['author']);
 			$this->from = intval(varset($_GET['page'],0));
 
@@ -1168,7 +1157,7 @@ class news_front
 		}
 		else // No News - empty.
 		{
-			$text .= "<div class='news-empty'><div class='alert alert-info'>".(strpos(e_QUERY, "month") !== false ? LAN_NEWS_462 : LAN_NEWS_83)."</div></div>";
+			$text .= "<div class='news-empty'><div class='alert alert-info'>".LAN_NEWS_83."</div></div>";
 		}
 
 
