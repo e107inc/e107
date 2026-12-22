@@ -71,6 +71,21 @@ class extendedFieldVisibilityTest extends \Test\Unit
 	}
 
 	/**
+	 * @dataProvider viewers
+	 * @param int $read the field's read class
+	 * @param string $viewer visitor, member, owner or administrator
+	 * @param bool $sees whether that viewer sees the value
+	 */
+	public function testACategoryWithTheFieldsNameLeavesTheValueToItsReaders($read, $viewer, $sees)
+	{
+		$this->haveValue(self::FIELD, 'text', $read, self::VALUE);
+		$this->haveExtendedCategory(self::FIELD);
+		$shown = $sees ? self::VALUE : '';
+
+		self::assertSame($shown . '##' . $shown, $this->seenBy($viewer, $this->userId, $this->profileShortcodes(self::FIELD, $this->userId)));
+	}
+
+	/**
 	 * @dataProvider hiddenOrRestricted
 	 * @param int $read the field's read class
 	 * @param string $hidden the member's user_hidden_fields
