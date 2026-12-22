@@ -180,6 +180,21 @@ class PmRecipientsCest
 		$I->assertStringContainsString(self::NOT_FOUND, $page);
 	}
 
+	/**
+	 * @example {"to": "pmrcpt dave"}
+	 * @example {"to": " pmrcpt dave , pmrcpt dave"}
+	 */
+	public function aTypedNameKeepsTheSpaceInsideIt(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$I->haveForumMember('pmrcptdave');
+		$dave = $I->haveForumMember('pmrcpt dave');
+		$this->reset($I, array());
+
+		$this->send($I, array('pm_to' => $example['to']));
+
+		$I->assertSame(array($dave), $this->delivered($I));
+	}
+
 	public function aSendToAClassLeavesOutTheVipsTheSenderMayNotWriteTo(AcceptanceTester $I)
 	{
 		$this->reset($I, $this->classSends(array('sendall_class' => self::CLASS_MEMBER, 'vip_class' => self::CLASS_STAFF)));
