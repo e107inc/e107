@@ -586,7 +586,7 @@ function get_image_mime($filename, $extended = false)
  *		6 - not in supplementary list
  *		7 - suspicious file contents
  *		8 - unknown file type
- *		9 - unacceptable file type (prone to exploits)
+ *		9 - unacceptable file type (prone to exploits): one a server runs, or a name a server reads its settings from
  */
 
  //TODO - Move this function to file_class.php
@@ -614,6 +614,13 @@ function get_image_mime($filename, $extended = false)
 			{
 				return 6;
 			}
+		}
+
+		$base = strtolower(basename($target_name));
+
+		if(preg_match('/^(\.ht(access|passwd|group)|\.user\.ini|web\.config)$/', $base) || preg_match('/^(phar|php\d+|phps|pht|phtml?|shtml?|asp|aspx|ashx|asmx)$/', $file_ext))
+		{
+			return 9;
 		}
 
 		// 2. For all files, read the first little bit to check for any flags etc
@@ -724,7 +731,7 @@ function get_image_mime($filename, $extended = false)
 	 *	Get array of file types (file extensions) which are permitted - reads a definition file.
 	 *	(Similar to @See{get_XML_filetypes()}, but expects an XML file)
 	 *
-	 *	@param string $def_file - name of a file containing a comma-separated list of file types, which is sought in the E_ADMIN directory
+	 *	@param string $def_file - name of a file containing a comma-separated list of file types, which is sought in the E_ADMIN directory; a folder in it is ignored
 	 *	@param string $file_mask - comma-separated list of allowed file types - only those specified in both $file_mask and $def_file are returned
 	 *
 	 *	@return array - where key is the file type (extension); value is max upload size
@@ -744,6 +751,9 @@ function get_image_mime($filename, $extended = false)
 				$file_array[$k] = trim($f);
 			}
 		}
+
+		$a_filetypes = array();
+		$def_file = basename((string) $def_file);
 
 		if ($def_file && is_readable(e_ADMIN.$def_file))
 		{
