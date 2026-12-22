@@ -39,6 +39,25 @@ class topPageTest extends \Test\Unit
 		$this->assertActiveTopicsPagedOverTwoThreads($page);
 	}
 
+	public function testTheActiveThreadsLinkToTheThreadAndToItsForum()
+	{
+		$forumId = $this->haveForum('e107tests top forum', $this->haveForum('e107tests top category'));
+		$threadId = $this->haveForumThread('e107tests active thread', $forumId);
+
+		$addresses = array(
+			1 => array('forum/e107tests-top-forum/'.$threadId.'/e107tests-active-thread/', 'forum/e107tests-top-forum/'),
+			0 => array('e107_plugins/forum/forum_viewtopic.php?id='.$threadId, 'e107_plugins/forum/forum_viewforum.php?id='.$forumId),
+		);
+
+		foreach($addresses as $friendly => $address)
+		{
+			$page = $this->renderInBootedCli('top.php', "e107::getConfig()->setPref('e_url_list/forum', ".$friendly."); ", '', array('e_QUERY' => '0.active'));
+
+			self::assertStringContainsString("<a href='".e_HTTP.$address[0]."'>e107tests active thread</a>", $page);
+			self::assertStringContainsString("<a href='".e_HTTP.$address[1]."'>e107tests top forum</a>", $page);
+		}
+	}
+
 	public function testTheActiveThreadsLinkTheirStarterAndLastPosterByIdAndPrintANameAsText()
 	{
 		$id = $this->haveMemberNamed(self::storedName(), 'e107tests_top_poster');

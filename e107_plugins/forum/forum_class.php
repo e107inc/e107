@@ -3041,9 +3041,10 @@ class e107forum
 
 		//  issue #3337 fixed usage of old v1 table names
 		$qb = $sql->createQueryBuilder();
-		$qb->select('t.*', 'u.user_name')
+		$qb->select('t.*', 'u.user_name', 'f.forum_sef')
 			->from('forum_thread', 't')
 			->leftJoin('user', 'u', $qb->expr()->compareColumns('u.user_id', 't.thread_lastuser'))
+			->leftJoin('forum', 'f', $qb->expr()->compareColumns('f.forum_id', 't.thread_forum_id'))
 			->where('t.thread_lastpost', '>', (int) defset('USERLV', 0))
 			->whereIn('t.thread_forum_id', $visible);
 		if(!empty($viewedList))
