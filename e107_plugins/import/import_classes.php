@@ -54,6 +54,49 @@ class base_import_class
 	}
 
 	/**
+	 * Encode text from the source site the way e107 stores what a visitor without the right to post HTML types.
+	 *
+	 * @param string $text as the source site stored it, encoded or not
+	 * @return string
+	 */
+	private static function sourceText($text)
+	{
+		$text = preg_replace('#<br\s*/?>\r?\n?#i', "\n", str_replace(array('&quot;', '&nbsp;'), array('"', "\xC2\xA0"), $text));
+		$parts = preg_split('#(?=\[/code\b[^\]]*+\])#i', $text);
+
+		for ($i = 0; $i < count($parts) - 1; $i++)
+		{
+			$block = preg_split('#(\[code\b[^\]]*+\])#i', $parts[$i], 2, PREG_SPLIT_DELIM_CAPTURE);
+			$code = isset($block[2]) ? html_entity_decode($block[2], ENT_QUOTES, 'UTF-8') : '';
+
+			if ($code !== '' && stripos($code, '[/code') === false)
+			{
+				$parts[$i] = $block[0].$block[1].$code;
+			}
+		}
+
+		return e107::getParser()->toDB(implode('', $parts), true, false, 'no_php', 0);
+	}
+
+	/**
+	 * @param array    $row
+	 * @param string[] $asGiven names of the fields that are not text
+	 * @return array $row with {@see base_import_class::sourceText()} applied to every other string that is not a number
+	 */
+	public static function sourceRow($row, $asGiven = array())
+	{
+		foreach ($row as $field => $value)
+		{
+			if (is_string($value) && !is_numeric($value) && !in_array($field, $asGiven))
+			{
+				$row[$field] = self::sourceText($value);
+			}
+		}
+
+		return $row;
+	}
+
+	/**
 	 * Set up a query for the specified task.  If $blank_user is TRUE, user ID Data in source data is ignored
 	 * @return boolean TRUE on success. FALSE on error
 	*/

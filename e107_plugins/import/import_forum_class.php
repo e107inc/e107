@@ -9,6 +9,8 @@
  */
 
 
+require_once(__DIR__.'/import_classes.php');
+
 class forum_import
 {
 	var $error;
@@ -78,6 +80,8 @@ class forum_import
 	 */
 	function saveData($row)
 	{	
+		$row = base_import_class::sourceRow($row);
+
 		if(!$result = e107::getDb('forum')->insert('forum',$row))
 		{
 	     	return 4;
@@ -182,6 +186,8 @@ class forumthread_import
 	 */
 	function saveData($row)
 	{	
+		$row = base_import_class::sourceRow($row, array('thread_options'));
+
 		if(!$result = e107::getDb('forum')->insert('forum_thread',$row))
 		{
 	     	return 4;
@@ -292,6 +298,8 @@ class forumpost_import
 	 */
 	function saveData($row)
 	{	
+		$row = base_import_class::sourceRow($row, array('post_attachments', 'post_options'));
+
 		if(!$result = e107::getDb('forum')->insert('forum_post',$row))
 		{
 	     	return 4;

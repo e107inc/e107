@@ -9,7 +9,7 @@
  */
 
 /**
- * Where {@see user_import::saveData()} writes an imported user's extended fields when the record carries no user_id of its own.
+ * {@see user_import::saveData()}: the extended row of an imported user without a user_id of its own, and how the member's text is stored.
  */
 class import_userTest extends \Codeception\Test\Unit
 {
@@ -21,8 +21,14 @@ class import_userTest extends \Codeception\Test\Unit
 	/** @var array the main admin's extended row before the test, empty when there is none */
 	private $adminExtended;
 
+	/** @var mixed $_E107['phpunit'] before the test: without it check_class() grants a CLI caller everything */
+	private $phpunit;
+
 	protected function _before()
 	{
+		$this->phpunit = isset($GLOBALS['_E107']['phpunit']) ? $GLOBALS['_E107']['phpunit'] : null;
+		$GLOBALS['_E107']['phpunit'] = true;
+
 		require_once(e_PLUGIN.'import/import_user_class.php');
 
 		e107::getDb()->gen('ALTER TABLE `'.MPREFIX.'user_extended` ADD `'.self::FIELD.'` VARCHAR(255) NULL');
@@ -32,6 +38,8 @@ class import_userTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
+		$GLOBALS['_E107']['phpunit'] = $this->phpunit;
+
 		$sql = e107::getDb();
 
 		$ids = array_filter(array_map(array($this, 'userId'), $this->names));
@@ -93,5 +101,72 @@ class import_userTest extends \Codeception\Test\Unit
 		}
 
 		self::assertSame($this->adminExtended, $this->extendedRow(1), "The main admin's extended row must be left as it was");
+	}
+
+	/**
+	 * @dataProvider memberText
+	 * @param string $source
+	 * @param string $stored
+	 */
+	public function testTheMembersTextIsStoredEncoded($source, $stored)
+	{
+		$import = new user_import();
+		$import->actualExtended[] = self::FIELD;
+
+		$user = $import->getDefaults();
+		$user['user_name'] = $this->names[0];
+		$user['user_loginname'] = $this->names[0];
+		$user['user_password'] = '$H$9"<\'&hash';
+		$user['user_prefs'] = 'a:1:{s:4:"note";s:3:"<i>";}';
+		$user['user_signature'] = $source;
+		$user['user_email'] = $source;
+		$user[self::FIELD] = $source;
+
+		self::assertTrue($import->saveData($user));
+
+		$row = e107::getDb()->retrieve('user', '*', "user_name = '".$this->names[0]."'");
+		$extended = $this->extendedRow($row['user_id']);
+
+		self::assertSame($stored, $row['user_signature']);
+		self::assertSame($stored, $row['user_email']);
+		self::assertSame($stored, $extended[self::FIELD]);
+		self::assertSame($user['user_password'], $row['user_password']);
+		self::assertSame($user['user_prefs'], $row['user_prefs']);
+	}
+
+	public function testADisplayNameIsStoredEncodedAndALoginNameAsGiven()
+	{
+		$loginName = "importprobe_o'neill";
+		$this->names[] = "importprobe_o&#039;neill";
+
+		$import = new user_import();
+		$user = $import->getDefaults();
+		$user['user_name'] = $loginName;
+		$user['user_loginname'] = $loginName;
+		$user['user_password'] = 'not-a-hash';
+
+		self::assertTrue($import->saveData($user));
+
+		$row = e107::getDb()->retrieve('user', '*', "user_name = 'importprobe_o&#039;neill'");
+
+		self::assertNotEmpty($row, 'the display name must be stored encoded');
+		self::assertSame($loginName, $row['user_loginname']);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function memberText()
+	{
+		return array(
+			'plain text'            => array('Regards, Jo [b]Smith[/b]', 'Regards, Jo [b]Smith[/b]'),
+			'an element'            => array('<svg onload=x></svg><i>Regards</i>', 'Regards'),
+			'a quote'               => array("o'neill\"x@example.com", 'o&#039;neill&quot;x@example.com'),
+			'a php block'           => array('[php]x[/php]', '&#91;php]x[/php]'),
+			'a line break'          => array('Jo<br />Smith', "Jo\nSmith"),
+			'encoded in a code block' => array('[code]&lt;i&gt;[/code]', '[code]&lt;i&gt;[/code]'),
+			'an ampersand'          => array('Jo & Co', 'Jo &amp; Co'),
+			'text encoded already'  => array('Jo &amp; &quot;Co&quot; &lt;i&gt; it&#039;s', 'Jo &amp; &quot;Co&quot; &lt;i&gt; it&#039;s'),
+		);
 	}
 }
