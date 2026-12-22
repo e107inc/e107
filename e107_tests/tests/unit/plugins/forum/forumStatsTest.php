@@ -172,6 +172,26 @@ class forumStatsTest extends \Test\Unit
 	}
 
 	/**
+	 * A configuration file in the array format v2.4's installer writes sets no $mySQLdefaultdb.
+	 */
+	public function testTheDatabaseSizeIsShownUnderEitherFormatOfConfigurationFile()
+	{
+		$this->haveForumTables();
+
+		$forumId = $this->haveForum('e107help stats probe forum', $this->haveForum('e107help stats probe category'));
+		$this->haveForumPost('e107help stats probe post', $this->haveForumThread('e107help stats probe thread', $forumId), $forumId);
+
+		foreach(array('null', var_export(e107::getMySQLConfig('defaultdb'), true)) as $name)
+		{
+			$page = $this->renderInBootedCli('e107_plugins/forum/forum_stats.php',
+				"\$GLOBALS['mySQLdefaultdb'] = ".$name."; e107::getConfig()->setPref('plug_installed/forum', '2.0'); ", self::BUFFERED);
+
+			self::assertSame(1, preg_match('#Database size \(forum tables only\):</b>.*?<td[^>]*>([^<]*)</td>#s', $page, $found), $page);
+			self::assertGreaterThan(0, (float) $found[1], $found[0]);
+		}
+	}
+
+	/**
 	 * The most active threads name a thread and the forum it sits in, and both
 	 * are links. The two URLs behind them were commented out when the rest of
 	 * the row moved to the URL builder, leaving every row with two links that
