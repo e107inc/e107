@@ -125,6 +125,45 @@
 
 		}
 
+		public function testClearCacheForgetsAnInstalledPluginWhoseFolderIsGone()
+		{
+			$restore = $this->withCorePrefs(array('plug_installed' => array('missing_path_5550' => '1.0') + (array) e107::getConfig()->get('plug_installed')));
+
+			try
+			{
+				e107::getConfig()->saveWithoutLog(false, true, false);
+				self::assertArrayHasKey('missing_path_5550', (array) self::storedPrefsArray('SitePrefs')['plug_installed']);
+
+				$this->ep->clearCache();
+
+				self::assertFalse(e107::isInstalled('missing_path_5550'));
+				self::assertArrayNotHasKey('missing_path_5550', (array) self::storedPrefsArray('SitePrefs')['plug_installed']);
+				self::assertTrue(e107::isInstalled('user'));
+			}
+			finally
+			{
+				$restore();
+			}
+		}
+
+		public function testClearCacheKeepsTheInstalledEntryOfAFolderItCannotParse()
+		{
+			$this->writeAppFile('e107_plugins/temptest/plugin.php', "\n");
+			$restore = $this->withCorePrefs(array('plug_installed' => array('temptest' => '1.0') + (array) e107::getConfig()->get('plug_installed')));
+
+			try
+			{
+				$this->ep->clearCache();
+
+				self::assertNotContains('temptest', $this->ep->getDetected());
+				self::assertTrue(e107::isInstalled('temptest'));
+			}
+			finally
+			{
+				$restore();
+			}
+		}
+
 		public function testBuildAddonPrefList()
 		{
 			$this->havePluginInstalled('gallery');
