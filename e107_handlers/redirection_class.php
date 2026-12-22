@@ -359,7 +359,7 @@ class redirection
 		$asked = rtrim(e_REQUEST_HTTP, '/').'/';
 
 		return e_SELF === e_LOGIN && !isset($_GET['route']) && !$this->hasAddressOfAnotherScript()
-			&& substr(rtrim(e_SELF, '/').'/', -strlen($asked)) === $asked;
+			&& (string) substr(rtrim(e_SELF, '/').'/', -strlen($asked)) === $asked;
 	}
 
 	/**

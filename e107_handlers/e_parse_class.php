@@ -8887,8 +8887,10 @@ class e_parse
 	 */
 	private static function escapeTagsWithMoreAttributesThan($most, $html, $lessThan)
 	{
-		foreach (self::$tagReadings as list($tagStart, $attribute))
+		foreach (self::$tagReadings as $tagReading)
 		{
+			$tagStart = $tagReading[0];
+			$attribute = $tagReading[1];
 			$following = array();
 			$furthest = 0;
 			$escaped = '';
@@ -8926,7 +8928,7 @@ class e_parse
 				if ($tooMany)
 				{
 					$from = $start + strcspn($html, '>', $start);
-					$escaped .= substr($html, $done, $start - $done) . preg_replace('#<(?!/)#', $lessThan, substr($html, $start, $from - $start));
+					$escaped .= substr($html, $done, $start - $done) . preg_replace('#<(?!/)#', $lessThan, (string) substr($html, $start, $from - $start));
 					$done = $from;
 				}
 			}
