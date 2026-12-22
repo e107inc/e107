@@ -14,12 +14,14 @@ namespace Test;
  */
 trait EditorEngineCases
 {
-	/** @var string[][] by engine: XPath to the editor whose frame has the id in %s, and to its menubar, toolbar, open menu and open dialog */
+	/** @var string[][] by engine: XPath to the editor whose frame has the id in %s, to its menubar, toolbar and list of styles, and to the items of an open menu, one of them by its label, and the open dialog */
 	private static $drawn = array(
 		'tinymce4' => array(
 			'editor'  => '//iframe[@id="%s_ifr"]/ancestor::div[contains(@class,"mce-tinymce")][1]',
 			'menubar' => '//div[contains(@class,"mce-menubar")]//button',
 			'button'  => '//div[contains(@class,"mce-toolbar")]//div[@aria-label="%s"]//button',
+			'styles'  => '//div[contains(@class,"mce-toolbar")]//button[normalize-space(.)="Formats"]',
+			'item'    => '//div[contains(concat(" ",@class," ")," mce-menu-item ")][.//span[contains(@class,"mce-text") and normalize-space(.)="%s"]]',
 			'items'   => '//div[contains(concat(" ",@class," ")," mce-menu ") and not(contains(@style,"display: none"))]//span[contains(@class,"mce-text")]',
 			'dialog'  => '//div[contains(@class,"mce-window")]',
 		),
@@ -27,6 +29,8 @@ trait EditorEngineCases
 			'editor'  => '//iframe[@id="%s_ifr"]/ancestor::div[contains(@class,"tox-hugerte")][1]',
 			'menubar' => '//div[contains(@class,"tox-menubar")]//button',
 			'button'  => '//div[contains(@class,"tox-toolbar")]//button[@aria-label="%s"]',
+			'styles'  => '//div[contains(@class,"tox-toolbar")]//button[contains(@class,"tox-tbtn--bespoke")]',
+			'item'    => '//div[contains(@class,"tox-collection__item")][.//div[contains(@class,"tox-collection__item-label") and normalize-space(.)="%s"]]',
 			'items'   => '//div[contains(@class,"tox-menu")]//div[contains(@class,"tox-collection__item-label")]',
 			'dialog'  => '//div[contains(@class,"tox-dialog")]',
 		),
@@ -263,6 +267,50 @@ trait EditorEngineCases
 	{
 		$this->openEditorMenu($I, $engine, $id, $menu);
 		$I->click(self::$drawn[$engine]['items'].'[normalize-space(.)="'.$item.'"]');
+	}
+
+	/**
+	 * Point at an item of an open menu, which opens the menu below it.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $engine
+	 * @param string $item the item's label
+	 * @return void
+	 */
+	protected function pointAtEditorMenuItem(\WebDriverTester $I, $engine, $item)
+	{
+		$I->waitForElementVisible(sprintf(self::$drawn[$engine]['item'], $item), 10);
+		$I->moveMouseOver(sprintf(self::$drawn[$engine]['item'], $item));
+	}
+
+	/**
+	 * Choose from the menu below an item of the menu that is open.
+	 *
+	 * @param \WebDriverTester $I
+	 * @param string $engine
+	 * @param string $group the item's label
+	 * @param string $item the label of the item below it
+	 * @return void
+	 */
+	protected function chooseFromEditorSubmenu(\WebDriverTester $I, $engine, $group, $item)
+	{
+		$this->pointAtEditorMenuItem($I, $engine, $group);
+		$this->pointAtEditorMenuItem($I, $engine, $item);
+		$I->click(sprintf(self::$drawn[$engine]['item'], $item));
+	}
+
+	/**
+	 * @param \WebDriverTester $I
+	 * @param string $engine
+	 * @param string $id the editor area's id
+	 * @param string $group the label of a group in the toolbar's list of styles
+	 * @param string $style the label of a style in it
+	 * @return void
+	 */
+	protected function chooseEditorStyle(\WebDriverTester $I, $engine, $id, $group, $style)
+	{
+		$I->click($this->inEditor($engine, $id, 'styles'));
+		$this->chooseFromEditorSubmenu($I, $engine, $group, $style);
 	}
 
 	/**
