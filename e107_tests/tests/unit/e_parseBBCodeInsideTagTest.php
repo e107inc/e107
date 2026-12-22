@@ -58,6 +58,15 @@ class e_parseBBCodeInsideTagTest extends \Codeception\Test\Unit
 			'opened in a title, a quote after the tag'  => array(false, '<p><b title=&quot;x [hide]y&quot;>B</b> [/hide] &quot; tabindex=0 autofocus onfocus=alert(1) x </p><p class=&quot;z&quot;>after</p>'),
 			'opened before a tag, closed in its title'  => array(true, '<p>[hide]x <b title=&quot;y[/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b></p>'),
 			'holding a tag left open, shown'            => array(true, '<p>[hide]<p>x <b title=&quot;y</p>[/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]</p>'),
+			'opened in a title, closed in the next attribute'               => array(false, '<p><b title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
+			'opened in a title, closed in the next attribute, quotes typed' => array(false, '<p><b title="[hide]" class=\'[/hide]" onclick=alert(1) x=\'>B</b><i title="\'">z</i></p>'),
+			'the same, a comment later in the tag' => array(false, '<p><b title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=<!---->&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
+			'the same, a comment earlier in the tag' => array(false, '<p><b lang=&quot;<!---->&quot; title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
+			'the same, a script macro later in the tag' => array(false, '<p><b title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&{<}&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
+			'the same, a script macro earlier in the tag' => array(false, '<p><b lang=&quot;&{>}&quot; title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
+			'the same, quotes typed, an apostrophe after the tag' => array(false, '<p><b title="[hide]" class=\'[/hide]" onclick=alert(1) x=\' ">B</b> it\'s <b>z</b></p>'),
+			'the same, inside a block it may show' => array(true, '[hide]<p><b lang=&quot;<!---->&quot; title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b></p>[/hide]'),
+			'the same, for a reader who may see it' => array(true, '<p><b title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
 		);
 	}
 
@@ -114,6 +123,44 @@ class e_parseBBCodeInsideTagTest extends \Codeception\Test\Unit
 		}
 
 		self::assertStringNotContainsString('secret', $html);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function hiddenPartsOfAnAttributeValue()
+	{
+		return array(
+			'as stored'                     => array('<p><b title=&quot;x [hide]secret[/hide] y&quot; class=&quot;c&quot;>B</b></p>'),
+			'quotes typed'                  => array('<p><b title="x [hide]secret[/hide] y" class="c">B</b></p>'),
+			'holding an apostrophe'         => array('<p><b title=&quot;x [hide]it&#039;s secret[/hide] y&quot; class=&quot;c&quot;>B</b></p>'),
+			'after another attribute'       => array('<p><b class=c title=&#039;x [hide]secret[/hide] y&#039;>B</b></p>'),
+			'spaces around the equals sign' => array('<p><b class="c" title = "x [hide]secret[/hide] y">B</b></p>'),
+			'after a comment in the tag'    => array('<p><b class=&quot;c&quot; lang=&quot;<!---->&quot; title=&quot;x [hide]secret[/hide] y&quot;>B</b></p>'),
+			'beside a comment in the value' => array('<p><b class=&quot;c&quot; title=&quot;x [hide]secret[/hide] <!----> y&quot;>B</b></p>'),
+		);
+	}
+
+	/**
+	 * @dataProvider hiddenPartsOfAnAttributeValue
+	 * @param string $stored
+	 */
+	public function testAHiddenPartOfAnAttributeValueStaysHidden($stored)
+	{
+		$this->holdHideGlobals();
+
+		try
+		{
+			$this->allowHiddenContent(false);
+			$html = e107::getParser()->toHTML($stored, true, 'BODY');
+		}
+		finally
+		{
+			$this->restoreHideGlobals();
+		}
+
+		self::assertStringNotContainsString('secret', $html);
+		self::assertSame(array('c'), $this->attributesOf($html, '//b/@class'), $html);
 	}
 
 	/**
