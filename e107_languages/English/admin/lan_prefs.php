@@ -175,7 +175,7 @@ return [
     'PRFLAN_194' => "# alpha[br]. numeric[br]* alphanumeric[br]Other chars used as entered.",
     'PRFLAN_196' => "Log all page accesses",
     'PRFLAN_197' => "Auto-login new user after clicking on signup link",
-    'PRFLAN_198' => "If disabled, user has to explicitly log in after signup",
+    'PRFLAN_198' => "Works when the link opens in the same browser session the member signed up in. Otherwise, or if this is disabled, the link activates the account and the member has to log in.",
     'PRFLAN_154a' => "If 'Admin Approval' is selected, it is recommended that you enable email notification on user signup [here].",
     'PRFLAN_196a' => "Log directory:",
     'PRFLAN_199' => "Show Admin Sub-links",
