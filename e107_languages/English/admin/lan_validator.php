@@ -16,7 +16,7 @@ return [
     'LAN_VALIDATE_102' => "Unexpected value type",
     'LAN_VALIDATE_103' => "Invalid characters found",
     'LAN_VALIDATE_104' => "Not a valid email address",
-    'LAN_VALIDATE_105' => "Fields don\\\"t match",
+    'LAN_VALIDATE_105' => "Fields don't match",
     'LAN_VALIDATE_131' => "String too short",
     'LAN_VALIDATE_132' => "String too long",
     'LAN_VALIDATE_133' => "Number too low",
