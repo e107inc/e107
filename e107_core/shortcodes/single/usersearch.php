@@ -53,7 +53,7 @@ function usersearch_shortcode($parm)
 	if($emailSrch) $info_field = 'user_email';
 	foreach($rows as $row)
 	{
-		$ret .= "<li id='{$row['user_id']}'>{$row[$search_field]}<span class='informal'> [{$row['user_id']}] ".$row[$info_field].$email." </span></li>";
+		$ret .= "<li id='{$row['user_id']}'>".$tp->attributeValue($row[$search_field])."<span class='informal'> [{$row['user_id']}] ".$tp->attributeValue($row[$info_field]).$email." </span></li>";
 	}
 	$ret .= "</ul>";
 	return $ret;

@@ -928,7 +928,6 @@ Following fields auto-filled in code as required:
 			else
 			{	// See if email address banned
 				$wc = e107::getIPHandler()->makeEmailQuery($v);		// Generate the query for the ban list
-				if ($wc) { $wc = "`banlist_ip`='{$v}' OR ".$wc;  }
 				if (($wc === false) || !e107::getIPHandler()->checkBan($wc, false, TRUE))
 				{
 //					echo "Email banned<br />";
@@ -1759,7 +1758,8 @@ class e_user_provider
 
 			// TODO - auto login name, shouldn't be used if system set to user_email login...
 			$userdata['user_loginname'] = $this->getProvider() . $userMethods->generateUserLogin(e107::getPref('predefinedLoginName', '_..#..#..#'));
-			$userdata['user_email'] = ($profile->emailVerified ? $profile->emailVerified : $profile->email) ?: '';
+			$email = $this->providerEmail($profile);
+			$userdata['user_email'] = $this->emailError($email) ? '' : $email;
 			$userdata['user_name'] = $this->vetDisplayName($profile->displayName);
 			$userdata['user_login'] = $userdata['user_name'];
 			if ($userdata['user_name'] === '')
@@ -1983,6 +1983,54 @@ class e_user_provider
 	}
 
 	/**
+	 * @param \Hybridauth\User\Profile $profile
+	 * @return string the email address the provider verified, else the one it did not, else ''
+	 */
+	private function providerEmail(\Hybridauth\User\Profile $profile)
+	{
+		return trim((string) ($profile->emailVerified ? $profile->emailVerified : $profile->email));
+	}
+
+	/**
+	 * Why the signup form would refuse an email address.
+	 *
+	 * @param string $email
+	 * @return string|int 0 when it would not, else one of the ERR_ codes {@see UserHandler::userValidation()} gives
+	 */
+	private function emailError($email)
+	{
+		require_once(e_HANDLER.'validator_class.php');
+
+		$vetted = array('data' => array('user_email' => $email));
+
+		if (!e107::getUserSession()->userValidation($vetted))
+		{
+			return $vetted['errors']['user_email'];
+		}
+
+		return strpbrk($email, '<>"') === false ? 0 : ERR_INVALID_EMAIL;
+	}
+
+	/**
+	 * A provider's email address for an account that has none.
+	 *
+	 * @param string $email
+	 * @return string as stored, or '' when the signup form would refuse it or another account has it
+	 */
+	private function vetEmail($email)
+	{
+		if ($this->emailError($email))
+		{
+			return '';
+		}
+
+		$vetted = array('data' => array('user_email' => e107::getParser()->toDB($email)));
+		$rules = array('user_email' => array('vetMethod' => '1'));
+
+		return validatorClass::dbValidateArray($vetted, $rules, 'user') ? $vetted['data']['user_email'] : '';
+	}
+
+	/**
 	 * @param $redirectUrl
 	 */
 	private function redirectAndForwardMessages($redirectUrl)
@@ -2007,7 +2055,7 @@ class e_user_provider
         $userdata = array(
             'user_name'  => $this->vetDisplayName($profile->displayName),
             'user_image' => $profile->photoURL,
-            'user_email' => $profile->email,
+            'user_email' => $this->providerEmail($profile),
         );
 
         $user = $sql->createQueryBuilder()
@@ -2020,6 +2068,10 @@ class e_user_provider
             if ($userdata['user_name'] === '')
             {
                 $userdata['user_name'] = $user['user_name'];
+            }
+            if (empty($user['user_email']))
+            {
+                $userdata['user_email'] = $this->vetEmail($userdata['user_email']);
             }
             $spref = e107::pref('social');
 

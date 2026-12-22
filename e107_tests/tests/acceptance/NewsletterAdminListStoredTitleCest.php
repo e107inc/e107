@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The newsletter admin page prints a stored title and an issue number as text.
+ * The newsletter admin page prints a stored title, an issue number and a subscriber's email address as text.
  */
 class NewsletterAdminListStoredTitleCest
 {
@@ -32,6 +32,19 @@ class NewsletterAdminListStoredTitleCest
 		$I->seeInSource('<td>Plain q7l</td>');
 		$I->seeInSource('<td>12</td>');
 		$I->seeInSource('<td>[ '.$plain.' ] Plain issue q7l</td>');
+	}
+
+	public function aSubscribersEmailAddressIsPrintedAsText(AcceptanceTester $I)
+	{
+		$I->havePluginInstalled('newsletter');
+		$member = $I->haveMember('q7lsubscriber', 'CorrectHorse1', array('user_email' => 'Emailq7l <b title="q7l">E</b>'));
+		$letter = $I->haveInDatabase('e107_newsletter', array('newsletter_subscribers' => (string) $member) + $this->row('Letter q7l', 0, ''));
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_plugins/newsletter/admin_config.php?vs.'.$letter);
+
+		$I->see('Emailq7l <b title="q7l">E</b>');
+		$I->dontSeeElement('b[title=q7l]');
 	}
 
 	/**

@@ -3251,6 +3251,16 @@ class users_admin_ui extends e_admin_ui
 
 class users_admin_form_ui extends e_admin_form_ui
 {
+	/**
+	 * {@inheritdoc}
+	 *
+	 * Tags in it stay text here: members, and the services they sign in with, wrote what this list shows.
+	 */
+	protected function storedTextAsHtml($value)
+	{
+		return is_string($value) ? e107::getParser()->attributeValue($value) : parent::storedTextAsHtml($value);
+	}
+
 	function user_image($curval,$mode, $att)
 	{
 		if($mode === 'read')
