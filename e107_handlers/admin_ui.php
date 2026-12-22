@@ -7916,16 +7916,17 @@ class e_admin_ui extends e_admin_controller_ui
 
 			if(!empty($this->prefs[$key]['multilan']))
 			{
+				$val = is_array($val) ? $val : array(e_LANGUAGE => $val);
+				$lang = key($val);
+				$value = $this->getConfig()->sanitize($key, $val[$lang]);
 
 				if(is_string($this->getConfig()->get($key))) // most likely upgraded to multilan=>true, so reset to an array structure.
 				{
-					$this->getConfig()->setPostedData($key, array(e_LANGUAGE => $val));
+					$this->getConfig()->setData($key, array($lang => $value));
 				}
 				else
 				{
-					$lang = key($val);
-					$value = $val[$lang];
-					$this->getConfig()->setData($key.'/'.$lang, $this->getConfig()->sanitize($key, $value));
+					$this->getConfig()->setData($key.'/'.$lang, $value);
 				}
 
 			}
