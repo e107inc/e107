@@ -320,8 +320,8 @@ if (!empty($_POST['pwsubmit']))
 	$fpwGate->record(FPW_FLOOD_KIND, $fpwSource);
 
 	$email 			= $_POST['email'];
-	$clean_email 	= check_email($tp->toDB($_POST['email']));
-	$clean_username = $tp->toDB(varset($_POST['username'], ''));
+	$clean_email 	= check_email($tp->toDB(\e107\Http\Request::getStringParam($_POST, 'email')));
+	$clean_username = $tp->toDB(\e107\Http\Request::getStringParam($_POST, 'username'));
 
 	if(empty($clean_email))
 	{

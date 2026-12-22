@@ -10,6 +10,7 @@
 
 use e107\Database\QueryBuilder;
 use e107\Database\SqlFragment;
+use e107\Http\Request;
 
 // news rewrite for v2.x
 
@@ -315,6 +316,8 @@ class news_front
 			$action = 'tag';
 			$sub_action = $_GET['tag'];
 		}
+
+		$_GET['author'] = Request::getStringParam($_GET, 'author');
 
 		if(!empty($_GET['author']))
 		{

@@ -200,7 +200,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		$editorText = null;
 		$authorPostsHtml = ($this->var['action'] !== 'edit') || e107::getSystemUser((int) $this->var['post_user'], false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false);
 
-		if(!empty($_POST['post']))
+		if(!empty(\e107\Http\Request::getStringParam($_POST, 'post')))
 		{
 			$text = $tp->post_toForm($_POST['post']);
 			$editorText = (string) $_POST['post'];
