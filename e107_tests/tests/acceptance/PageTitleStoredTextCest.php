@@ -43,6 +43,7 @@ class PageTitleStoredTextCest
 		$I->amOnPage(self::CREATE);
 		$I->submitForm('#myform', array(
 			'download_name'        => self::NAME.' '.uniqid(),
+			'download_category'    => $I->grabFromDatabase('e107_download_category', 'download_category_id', array('download_category_name' => 'Ttlq4 category')),
 			'download_description' => 'fixture',
 		), 'submit_download');
 
