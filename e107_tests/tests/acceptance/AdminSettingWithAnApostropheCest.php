@@ -52,7 +52,7 @@ class AdminSettingWithAnApostropheCest
 		$I->seeInField('input[name=pre_title_alt]', 'Use &lt;b> here');
 		$I->click('update_handler');
 
-		$I->assertStringContainsString("'".self::STORED['tag']."'", $I->grabFromDatabase('e107_core', 'e107_value', array('e107_name' => 'search_prefs')));
+		$I->assertStringContainsString('LABEL '.self::STORED['tag']."\n", $I->probe('act=label'));
 	}
 
 	public function anEmoticonsCodesFillTheirField(AcceptanceTester $I)
@@ -82,6 +82,11 @@ class AdminSettingWithAnApostropheCest
 require_once(__DIR__.'/class2.php');
 {{E107_TEST_PROBE_GUARD}}
 header('Content-Type: text/plain');
+
+if(isset(\$_GET['act']) && \$_GET['act'] === 'label')
+{
+	exit('LABEL '.e107::getConfig('search')->getPref('core_handlers/news/pre_title_alt')."\nPROBE_OK\n");
+}
 
 \$sql = e107::getDb();
 \$stored = {$stored};

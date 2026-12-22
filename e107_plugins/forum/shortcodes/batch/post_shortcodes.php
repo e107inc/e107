@@ -202,7 +202,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 
 		if(!empty($_POST['post']))
 		{
-			$text = $tp->post_toForm($_POST['post']);
+			$text = $tp->post_toForm(str_replace('&', '&amp;', (string) $_POST['post']));
 			$editorText = (string) $_POST['post'];
 		}
 		elseif($this->var['action'] == 'quote')

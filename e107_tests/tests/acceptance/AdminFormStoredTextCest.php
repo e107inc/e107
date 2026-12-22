@@ -88,6 +88,41 @@ class AdminFormStoredTextCest
 		$I->assertSame(self::STORED, $I->haveSitePref('maintainance_text'));
 	}
 
+	public function aRanksNameStaysTextWhenTheRanksAreSaved(AcceptanceTester $I)
+	{
+		$name = 'Use &lt;b id=n2q7c&gt; here';
+		$I->haveInDatabase('e107_generic', array(
+			'gen_type' => 'user_rank_data', 'gen_datestamp' => 0, 'gen_user_id' => 0, 'gen_ip' => $name, 'gen_intdata' => 1, 'gen_chardata' => 'lev1.png',
+		));
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_admin/users.php?mode=main&action=ranks');
+		$I->seeInField('input[name="calc_name[1]"]', 'Use &lt;b id=n2q7c> here');
+		$I->fillField('input[name="calc_lower[1]"]', '7');
+		$I->click('etrigger_update');
+
+		$I->seeInDatabase('e107_generic', array('gen_type' => 'user_rank_data', 'gen_intdata' => 7, 'gen_ip' => $name));
+	}
+
+	public function aProfileFieldsChoicesAndNotesStayTextWhenItIsSaved(AcceptanceTester $I)
+	{
+		$text = 'Use &lt;b id=n2q7c&gt; here';
+		$stored = array(
+			'user_extended_struct_values' => 'One,'.$text,
+			'user_extended_struct_parms'  => 'title=&quot;'.$text.'&quot;^,^^,^Fail '.$text.'^,^0^,^Hint '.$text.'^,^Tip '.$text,
+		);
+		$field = $I->haveInDatabase('e107_user_extended_struct', \Test\Rows::userExtendedStruct($stored + array(
+			'user_extended_struct_name' => 'n2q7c', 'user_extended_struct_text' => 'Field n2q7c', 'user_extended_struct_type' => 2,
+		)));
+
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_admin/users_extended.php?mode=main&action=edit&id='.$field);
+		$I->seeInField('field_regexfail', 'Fail Use &lt;b id=n2q7c> here');
+		$I->submitForm('form[id$=-form]', array('user_extended_struct_text' => 'Field n2q7c again'), 'etrigger_submit');
+
+		$I->seeInDatabase('e107_user_extended_struct', array('user_extended_struct_id' => $field, 'user_extended_struct_text' => 'Field n2q7c again') + $stored);
+	}
+
 	public function aPageBodyStaysTextInThePageForm(AcceptanceTester $I)
 	{
 		$page = $I->haveInDatabase('e107_page', array(

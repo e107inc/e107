@@ -2553,7 +2553,7 @@ class users_admin_ui extends e_admin_ui
 				<td>".USRLAN_212."</td>
 				<td>
 					<input type='hidden' name='field_id[{$k}]' value='1' />
-					<input class='tbox' type='text' name='calc_name[$k]' value='{$r['name']}' />
+					<input class='tbox' type='text' name='calc_name[$k]' value='".$tp->attributeValue($frm->plainTextValue($r['name']))."' />
 				</td>
 				<td>".$frm->number("calc_lower[{$k}]", $r['thresh'])."</td>
 				<td>".$frm->checkbox("calc_pfx[{$k}]", 1, $r['lan_pfx'] ? true : false)."</td>

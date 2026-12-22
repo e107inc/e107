@@ -118,7 +118,7 @@ class AdminPluginFormStoredTextCest
 		$I->seeInDatabase('e107_gsitemap', array('gsitemap_table' => 'news', 'gsitemap_table_id' => $news, 'gsitemap_name' => self::STORED));
 	}
 
-	public function aFeedImportKeepsTheNameOfWhatItLists(AcceptanceTester $I)
+	public function aFeedImportKeepsTheNameOfWhatItListsInItsDescriptionToo(AcceptanceTester $I)
 	{
 		$this->haveForms($I, 'rss_menu');
 		$category = $I->haveInDatabase('e107_news_category', array('category_name' => self::STORED, 'category_sef' => 'k4w9t', 'category_icon' => '', 'category_meta_description' => '', 'category_meta_keywords' => ''));
@@ -128,8 +128,10 @@ class AdminPluginFormStoredTextCest
 		$I->checkOption(str_replace('topic_id', 'importid', $box));
 		$I->click('import_rss');
 
-		$name = $I->grabFromDatabase('e107_rss', 'rss_name', array('rss_topicid' => $category));
-		$I->assertStringContainsString(self::STORED, $name);
+		foreach(array('rss_name', 'rss_text') as $column)
+		{
+			$I->assertStringContainsString(self::STORED, $I->grabFromDatabase('e107_rss', $column, array('rss_topicid' => $category)));
+		}
 	}
 
 	/**

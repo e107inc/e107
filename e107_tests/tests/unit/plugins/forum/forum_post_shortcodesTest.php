@@ -74,6 +74,27 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testAPostComesBackFromAPreviewAsItWasTyped()
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => false));
+		$editor = e107::wysiwyg(null, true);
+		$posted = $_POST;
+		$typed = "Use &lt;b>, &amp;lt; and <i>, it's 5 & \"6\"";
+		$_POST['post'] = $typed;
+
+		try
+		{
+			self::assertSame(1, preg_match('#<textarea[^>]*>(.*?)</textarea>#s', $this->postBox('rp', ''), $box));
+			self::assertSame($typed, html_entity_decode($box[1], ENT_QUOTES, 'UTF-8'));
+		}
+		finally
+		{
+			$_POST = $posted;
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
 	/**
 	 * An edited post is saved with its author's rights, whoever edits it.
 	 */
