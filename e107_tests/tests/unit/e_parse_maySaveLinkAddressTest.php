@@ -62,6 +62,8 @@ class e_parse_maySaveLinkAddressTest extends \Test\Unit
 			'a shortcode'                            => array('{USER_EXTENDED=homepage.value.1}'),
 			'a shortcode inside the scheme'          => array('java{SITENAME}script:void(0)'),
 			'an encoded shortcode'                   => array('&#123;SITEURL&#125;'),
+			'a brace whole once a constant is gone'  => array('{e_CORE&#{e_HANDLER}125;javascript:void(0)//}'),
+			'constants nested past reading'          => array(str_repeat('{e_CORE', 200) . str_repeat('}', 200) . 'news.php'),
 		);
 	}
 
@@ -74,6 +76,7 @@ class e_parse_maySaveLinkAddressTest extends \Test\Unit
 			'a page'                       => array('news.php'),
 			'a constant'                   => array('{e_PLUGIN}forum/forum.php'),
 			'a constant before a page'     => array('{e_BASE}news.php'),
+			'a constant inside a constant' => array('{e_PLUGIN{e_CORE}}forum/forum.php'),
 			'a web address'                => array('https://e107.org/'),
 			'mail'                         => array('mailto:admin@example.com'),
 			'a phone number'               => array('tel:+15550100'),
