@@ -1745,6 +1745,22 @@ EXPECTED;
 
 	}
 
+	/**
+	 * The shipped rewrite rule routes an encoded media/img/ address only when it ends in .jpg, .gif or .png (#5051).
+	 */
+	public function testEncodedThumbUrlSefRefusesAnExtensionTheRewriteRuleDoesNotRoute()
+	{
+		$thurl = 'src=e_MEDIA_IMAGE%2F2023-07%2Fphoto&amp;w=1024&amp;h=768';
+		$encoded = array('w' => 1024, 'h' => 768, 'x' => 1, 'thurl' => $thurl);
+
+		$this->assertFalse($this->tp->thumbUrlSEF('e_MEDIA_IMAGE/2023-07/photo.webp', $encoded + array('ext' => 'ebp')));
+		$this->assertFalse($this->tp->thumbUrlSEF('e_MEDIA_IMAGE/2023-07/photo.webp', $encoded + array('ext' => 'webp')));
+		$this->assertFalse($this->tp->thumbUrlSEF('e_MEDIA_IMAGE/2023-07/photo.jpeg', $encoded + array('ext' => 'peg')));
+		$this->assertStringEndsWith('/media/img/' . base64_encode($thurl) . '.jpg', $this->tp->thumbUrlSEF('e_MEDIA_IMAGE/2023-07/photo.JPG', $encoded + array('ext' => 'JPG')));
+		$this->assertStringEndsWith('/media/img/' . base64_encode($thurl) . '.jpg', $this->tp->thumbUrlSEF('e_MEDIA_IMAGE/2023-07/photo.jpeg', $encoded + array('ext' => 'jpeg')));
+		$this->assertStringEndsWith('/media/img/' . base64_encode($thurl) . '.png', $this->tp->thumbUrlSEF('e_MEDIA_IMAGE/2023-07/photo.png', $encoded + array('ext' => 'png')));
+	}
+
 	public function testToAttributeReplaceConstants()
 	{
 		$input = "This is e_THEME: {e_THEME}";
