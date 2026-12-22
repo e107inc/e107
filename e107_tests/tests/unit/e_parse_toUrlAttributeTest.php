@@ -47,6 +47,11 @@ class e_parse_toUrlAttributeTest extends \Test\Unit
 			'vbscript'              => array('vbscript:msgbox(1)'),
 			'data html'             => array('data:text/html;base64,PHNjcmlwdD4='),
 			'unknown scheme'        => array('chrome://settings'),
+			'after a hide marker'   => array('<e_hide_7_0>javascript:alert(1)'),
+			'after a typed marker'  => array('%3Ce_hide_7_0%3Ejavascript:alert(1)'),
+			'after an entity one'   => array('&lt;e_hide_7_0&gt;javascript:alert(1)'),
+			'line break in one'     => array("%3Ce_hi\x02de_7_0%3Ejavascript:alert(1)"),
+			'marker inside'         => array('java%3Ce_hide_7_0%3Escript:alert(1)'),
 		);
 	}
 
@@ -104,6 +109,7 @@ class e_parse_toUrlAttributeTest extends \Test\Unit
 			'relative'            => array('news.php', 'news.php'),
 			'protocol relative'   => array('//example.com/a', '//example.com/a'),
 			'fragment'            => array('#top', '#top'),
+			'after a hide marker' => array('<e_hide_7_0>http://example.com/a', '&lt;e_hide_7_0&gt;http://example.com/a'),
 			'colon in the query'  => array('/a.php?t=12:30', '/a.php?t=12:30'),
 			'ampersand encoded'   => array('/a.php?x=1&y=2', '/a.php?x=1&amp;y=2'),
 			'quote encoded'       => array("/a.php?x=1' onmouseover='alert(1)",

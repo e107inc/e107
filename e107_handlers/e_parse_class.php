@@ -394,6 +394,9 @@ class e_parse
 	/** @var int how many levels of {...} inside one another {@see e_parse::mayRunScript()} reads before it takes the address for a script */
 	const PLACEHOLDER_LEVELS_READ = 100;
 
+	/** @var string a [hide] marker as typed, entity-encoded or percent-encoded, each with its set number and its number in the set */
+	private static $hideMarkerPattern = '#<e_hide_(\d+)_(\d+)>|&lt;e_hide_(\d+)_(\d+)(?:&gt;|&\#x3E;)|%3Ce_hide_(\d+)_(\d+)%3E#';
+
 	/** @var string what {@see e_parse::cleanHtml()} writes for an equals sign in an attribute value that holds white space, and turns into `&#61;` once the document is serialised */
 	private static $attributeEqualsMarker = '__E_PARSER_CLEAN_HTML_EQUALS__';
 
@@ -3058,7 +3061,7 @@ class e_parse
 			return $html;
 		}
 
-		return preg_replace_callback('#<e_hide_(\d+)_(\d+)>|&lt;e_hide_(\d+)_(\d+)(?:&gt;|&\#x3E;)|%3Ce_hide_(\d+)_(\d+)%3E#', function ($match) use ($sets)
+		return preg_replace_callback(self::$hideMarkerPattern, function ($match) use ($sets)
 		{
 			$at = ($match[1] !== '') ? 1 : ((isset($match[3]) && $match[3] !== '') ? 3 : 5);
 
@@ -4279,12 +4282,12 @@ class e_parse
 
 	/**
 	 * @param string $url
-	 * @return string the scheme a browser reads at the start of the URL, in lower case, or '' when it names none
+	 * @return string the scheme a browser reads at the start of the URL once {@see e_parse::withoutMarkers()} has put a space for each marker, in lower case, or '' when it names none
 	 */
 	private function urlScheme($url)
 	{
 		// Browsers skip control characters and whitespace while reading a scheme.
-		$probe = eShims::strtolower(preg_replace('/[\x00-\x20\x7F]/', '', $url));
+		$probe = eShims::strtolower(preg_replace(self::$hideMarkerPattern, '', preg_replace('/[\x00-\x20\x7F]/', '', $url)));
 
 		return preg_match('#^([a-z][a-z0-9+.\-]*):#', $probe, $match) ? $match[1] : '';
 	}
