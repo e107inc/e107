@@ -21,6 +21,12 @@ class adminUiEditorFieldTest extends \Test\Unit
 	/** What an untouched form posts for the aside of the mode unstored, recorded with master's handlers. */
 	const ASIDE_POSTED = '[html]<p>The aside, <font color="#0000ff">kept by the page</font>.</p>[/html]';
 
+	/** An edited text as the editor posts it, with a tag and an ampersand its author typed and an element the filter drops. */
+	const EDITED = '[html]<p>It\'s <font color="#ff0000">edited</font>: &lt;b&gt; &amp;amp; AT&amp;T.</p>[/html]';
+
+	/** What a save stores of {@see adminUiEditorFieldTest::EDITED}. */
+	const EDITED_FILTERED = '[html]<p>It&#039;s edited: &lt;b&gt; &amp;amp; AT&amp;T.</p>[/html]';
+
 	/** @var callable puts the stored core preferences back */
 	private $restorePrefs;
 
@@ -263,6 +269,234 @@ class adminUiEditorFieldTest extends \Test\Unit
 		self::assertStringContainsString(" name='etrigger_save' ", $page);
 	}
 
+	/**
+	 * @return array[] the mode of the fixture page, the value posted for the preference with a rule, and PHP that runs before the save
+	 */
+	public function preferenceSavesThatDoNotGoThrough()
+	{
+		return array(
+			'refused by the rule of another preference' => array('ruled', '', ''),
+			'refused by the database'                   => array('main', 'given', self::lockedCoreTableSeed()),
+		);
+	}
+
+	/**
+	 * What the next save stores is the control here: with no list in the post it stores the edit whether or not the box was marked.
+	 *
+	 * @dataProvider preferenceSavesThatDoNotGoThrough
+	 * @param string $mode
+	 * @param string $ruled
+	 * @param string $seed
+	 */
+	public function testAPreferenceFormDrawnAgainAfterASaveThatDidNotGoThroughShowsWhatWasPostedUnmarkedAndItsNextSaveStoresIt($mode, $ruled, $seed)
+	{
+		$stored = $this->haveEditorPreferences();
+		$query = 'mode='.$mode.'&action=prefs';
+		$edited = array('k4w2_ef_note' => self::EDITED, 'k4w2_ef_notes' => array('English' => self::EDITED));
+
+		$answer = $this->save($query, array('k4w2_ruled' => $ruled) + $edited + $this->form($query, 'k4w2_ef_note'), 'etrigger_save', $seed);
+		self::assertSame($stored, $this->prefs(), "the save was meant not to go through:\n".$answer);
+
+		$redrawn = $this->untouchedForm($answer, 'k4w2_ef_note');
+		$this->save($query, array('k4w2_ruled' => 'given') + $redrawn, 'etrigger_save');
+
+		self::assertSame(array(
+			'shown'  => $edited,
+			'marked' => array('k4w2_ef_note' => false, 'k4w2_ef_notes[English]' => false, 'k4w2_ef_packed[English]' => false),
+			'stored' => array('k4w2_ef_note' => self::EDITED_FILTERED, 'k4w2_ef_notes' => array('English' => self::EDITED_FILTERED, 'French' => $stored['k4w2_ef_notes']['French'])),
+		), array(
+			'shown'  => array_intersect_key($redrawn, $edited),
+			'marked' => $this->marks($answer),
+			'stored' => $this->prefs(),
+		));
+	}
+
+	/**
+	 * Posts the form back as the editor does, with every marked box listed.
+	 *
+	 * @dataProvider preferenceSavesThatDoNotGoThrough
+	 * @param string $mode
+	 * @param string $ruled
+	 * @param string $seed
+	 */
+	public function testAnEditTheEditorWouldListAsUntouchedOnAFormDrawnAgainIsStored($mode, $ruled, $seed)
+	{
+		$stored = $this->haveEditorPreferences();
+		$query = 'mode='.$mode.'&action=prefs';
+		$edited = array('k4w2_ef_note' => self::EDITED, 'k4w2_ef_notes' => array('English' => self::EDITED));
+
+		$answer = $this->save($query, array('k4w2_ruled' => $ruled) + $edited + $this->form($query, 'k4w2_ef_note'), 'etrigger_save', $seed);
+		self::assertSame($stored, $this->prefs(), "the save was meant not to go through:\n".$answer);
+
+		$listed = array('e-untouched' => array_keys(array_filter($this->marks($answer))));
+		$this->save($query, $listed + array('k4w2_ruled' => 'given') + $this->untouchedForm($answer, 'k4w2_ef_note'), 'etrigger_save');
+		$prefs = $this->prefs();
+
+		self::assertSame(array(self::EDITED_FILTERED, self::EDITED_FILTERED), array($prefs['k4w2_ef_note'], $prefs['k4w2_ef_notes']['English']));
+	}
+
+	/**
+	 * @dataProvider preferenceSavesThatDoNotGoThrough
+	 * @param string $mode
+	 * @param string $ruled
+	 * @param string $seed
+	 */
+	public function testAPreferenceFormDrawnAgainInAnotherLanguageThanItWasPostedInShowsAndKeepsTheStoredText($mode, $ruled, $seed)
+	{
+		$stored = $this->haveEditorPreferences();
+		$query = 'mode='.$mode.'&action=prefs';
+		$form = $this->form($query, 'k4w2_ef_note');
+
+		$answer = $this->save($query, array('k4w2_ruled' => $ruled, 'k4w2_ef_notes' => array('French' => self::EDITED)) + $form, 'etrigger_save', $seed);
+		$redrawn = $this->untouchedForm($answer, 'k4w2_ef_note');
+		$marks = $this->marks($answer);
+		$this->save($query, array('k4w2_ruled' => 'given') + $redrawn, 'etrigger_save');
+		$prefs = $this->prefs();
+
+		self::assertSame(array($form['k4w2_ef_notes'], true, $stored['k4w2_ef_notes']), array($redrawn['k4w2_ef_notes'], $marks['k4w2_ef_notes[English]'], $prefs['k4w2_ef_notes']));
+	}
+
+	/**
+	 * @return array[] a stored text
+	 */
+	public function storedTexts()
+	{
+		return array(
+			'with an element the filter drops' => array(\Test\EditorCorpus::stored('center')),
+			'stored as HTML' => array('[html]<p>L&#039;autre &amp; lui</p>[/html]'),
+			'plain'          => array('L&#039;autre &amp; lui'),
+		);
+	}
+
+	/**
+	 * @dataProvider storedTexts
+	 * @param string $french
+	 */
+	public function testALaterSaveOfTheSameRequestStoresEveryLanguageOfAPreferenceWhoseWriteFailed($french)
+	{
+		$this->haveStoredCorePrefs(array('k4w2_ef_note' => '', 'k4w2_ef_notes' => array('English' => \Test\EditorCorpus::stored('font'), 'French' => $french)));
+		$query = 'mode=main&action=prefs';
+		$later = "register_shutdown_function(function () { echo '<!-- stored before the later save: '.base64_encode(e107::getDb()->createQueryBuilder()->select('e107_value')->from('core')->where('e107_name', 'SitePrefs')->fetchOne()).' -->'; \\Test\\CoreTableLock::release(); e107::getConfig()->save(); }); ";
+
+		$answer = $this->save($query, array('k4w2_ef_notes' => array('English' => self::EDITED)) + $this->form($query, 'k4w2_ef_note'), 'etrigger_save', self::lockedCoreTableSeed().$later);
+		self::assertSame(1, preg_match('#<!-- stored before the later save: (.*?) -->#', $answer, $before), "the later save did not run:\n".$answer);
+		$before = e107::unserialize(base64_decode($before[1]));
+		self::assertSame(array('English' => \Test\EditorCorpus::stored('font'), 'French' => $french), $before['k4w2_ef_notes'], 'the first write was meant to fail');
+		$prefs = $this->prefs();
+
+		self::assertSame(array('English' => self::EDITED_FILTERED, 'French' => $french), $prefs['k4w2_ef_notes']);
+	}
+
+	/**
+	 * @return array[] when the page saves a preference of its own, as the mode later of the fixture page takes it
+	 */
+	public function laterSaves()
+	{
+		return array(
+			'in the hook after the save' => array('hook'),
+			'before the form is drawn'   => array('page'),
+		);
+	}
+
+	/**
+	 * @dataProvider laterSaves
+	 * @param string $when
+	 */
+	public function testAPreferenceFormDrawnAfterALaterSaveWentThroughShowsAndMarksTheTextsNowStored($when)
+	{
+		$stored = $this->haveEditorPreferences();
+		$query = 'mode=later&action=prefs';
+		$edited = array('k4w2_ef_note' => self::EDITED, 'k4w2_ef_notes' => array('English' => self::EDITED));
+
+		$answer = $this->save($query, array('k4w2_later' => $when) + $edited + $this->form($query, 'k4w2_ef_note'), 'etrigger_save', self::lockedCoreTableSeed());
+		self::assertStringContainsString('Settings not saved.', $answer, 'the first write was meant to fail');
+		$prefs = self::storedPrefsArray('SitePrefs');
+		$page = $this->page($query);
+
+		self::assertSame(array(
+			'own'    => "the page's own",
+			'stored' => array('k4w2_ef_note' => self::EDITED_FILTERED, 'k4w2_ef_notes' => array('English' => self::EDITED_FILTERED, 'French' => $stored['k4w2_ef_notes']['French'])),
+			'marked' => array('k4w2_ef_note' => true, 'k4w2_ef_notes[English]' => true, 'k4w2_ef_packed[English]' => false),
+			'shown'  => array($this->textArea($page, 'k4w2_ef_note'), $this->textArea($page, 'k4w2_ef_notes[English]')),
+		), array(
+			'own'    => $prefs['k4w2_own'],
+			'stored' => $this->prefs(),
+			'marked' => $this->marks($answer),
+			'shown'  => array($this->textArea($answer, 'k4w2_ef_note'), $this->textArea($answer, 'k4w2_ef_notes[English]')),
+		));
+	}
+
+	/**
+	 * @return array[] the value posted for the preference with a rule, and PHP that runs before the save
+	 */
+	public function savesOfAFormThePageDrawsThatDoNotGoThrough()
+	{
+		return array(
+			'refused by the rule of another preference' => array('', ''),
+			'refused by the database'                   => array('given', self::lockedCoreTableSeed()),
+		);
+	}
+
+	/**
+	 * @dataProvider savesOfAFormThePageDrawsThatDoNotGoThrough
+	 * @param string $ruled
+	 * @param string $seed
+	 */
+	public function testAPreferenceFormAPagesOwnFormClassDrawsAgainAfterASaveThatDidNotGoThroughIsUnmarkedAndItsNextSaveStoresTheEdit($ruled, $seed)
+	{
+		$stored = $this->haveEditorPreferences();
+		$query = 'mode=drawn&action=prefs';
+		$page = $this->page($query);
+		$marked = $this->marks($page);
+		self::assertTrue($marked['k4w2_ef_note'] && $marked['k4w2_ef_notes[English]'], "the form was meant to mark its stored texts:\n".$page);
+
+		$edited = array('k4w2_ruled' => $ruled, 'k4w2_ef_note' => self::EDITED, 'k4w2_ef_notes' => array('English' => self::EDITED));
+		$answer = $this->save($query, $edited + $this->untouchedForm($page, 'k4w2_ef_note'), 'etrigger_save', $seed);
+		self::assertSame($stored, $this->prefs(), "the save was meant not to go through:\n".$answer);
+
+		$marks = $this->marks($answer);
+		$listed = array('e-untouched' => array_keys(array_filter($marks)));
+		$this->save($query, $listed + array('k4w2_ruled' => 'given') + $this->untouchedForm($answer, 'k4w2_ef_note'), 'etrigger_save');
+
+		self::assertSame(array(
+			'marked' => array('k4w2_ef_note' => false, 'k4w2_ef_notes[English]' => false, 'k4w2_ef_packed[English]' => false),
+			'stored' => array('k4w2_ef_note' => self::EDITED_FILTERED, 'k4w2_ef_notes' => array('English' => self::EDITED_FILTERED, 'French' => $stored['k4w2_ef_notes']['French'])),
+		), array(
+			'marked' => $marks,
+			'stored' => $this->prefs(),
+		));
+	}
+
+	public function testATextPostedForOneLanguageIsShownAsPostedOnARecordFormDrawnAgainAndItsNextSaveStoresIt()
+	{
+		$id = $this->seed('A body', 'An intro', '{"English":"Before"}');
+		$query = 'mode=languages&action=edit&id='.$id;
+		$typed = array('English' => 'It\'s &lt;b&gt; &amp;amp; AT&T');
+
+		$answer = $this->save($query, array('ef_title' => '', 'ef_extra' => $typed) + $this->form($query, 'ef_title'));
+		$redrawn = $this->untouchedForm($answer, 'ef_title');
+		self::assertSame('{"English":"Before"}', $this->storedExtra($id), "the save was meant to be refused:\n".$answer);
+
+		$this->save($query, array('ef_title' => 'retitled') + $redrawn);
+
+		self::assertSame(array('shown' => $typed, 'stored' => $typed), array('shown' => $redrawn['ef_extra'], 'stored' => json_decode($this->storedExtra($id), true)));
+	}
+
+	public function testAPreferenceFormDrawnAgainAfterItsSaveMarksTheTextsNowStored()
+	{
+		$this->haveEditorPreferences();
+		$query = 'mode=main&action=prefs';
+
+		$answer = $this->save($query, array('k4w2_ef_note' => self::EDITED, 'k4w2_ef_notes' => array('English' => self::EDITED)) + $this->form($query, 'k4w2_ef_note'), 'etrigger_save');
+		$page = $this->page($query);
+
+		self::assertSame(array('k4w2_ef_note' => true, 'k4w2_ef_notes[English]' => true, 'k4w2_ef_packed[English]' => false), $this->marks($answer));
+		self::assertSame(
+			array($this->textArea($page, 'k4w2_ef_note'), $this->textArea($page, 'k4w2_ef_notes[English]')),
+			array($this->textArea($answer, 'k4w2_ef_note'), $this->textArea($answer, 'k4w2_ef_notes[English]'))
+		);
+	}
+
 	public function testAnEditorPreferenceSavedUntouchedKeepsItsStoredText()
 	{
 		$this->haveStoredCorePrefs(array('k4w2_ef_note' => \Test\EditorCorpus::stored('font'), 'k4w2_ef_notes' => array('English' => \Test\EditorCorpus::stored('font'), 'French' => \Test\EditorCorpus::stored('center'))));
@@ -408,6 +642,17 @@ class adminUiEditorFieldTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array the note and the notes of the fixture page, stored as {@see adminUiEditorFieldTest::prefs()} reads them
+	 */
+	private function haveEditorPreferences()
+	{
+		$prefs = array('k4w2_ef_note' => \Test\EditorCorpus::stored('font'), 'k4w2_ef_notes' => array('English' => \Test\EditorCorpus::stored('font'), 'French' => \Test\EditorCorpus::stored('center')));
+		$this->haveStoredCorePrefs($prefs);
+
+		return $prefs;
+	}
+
+	/**
 	 * @return array the note and the notes of the fixture page, as stored
 	 */
 	private function prefs()
@@ -420,13 +665,14 @@ class adminUiEditorFieldTest extends \Test\Unit
 	/**
 	 * @param string     $query the query string of the fixture page
 	 * @param array|null $post  what to post to it, or null to fetch it
+	 * @param string     $seed  PHP to run first
 	 * @return string the page
 	 */
-	private function page($query, $post = null)
+	private function page($query, $post = null, $seed = '')
 	{
 		putenv('QUERY_STRING='.$query);
 
-		return $this->editorPage(self::PAGE, $post);
+		return $this->editorPage(self::PAGE, $post, $seed);
 	}
 
 	/**
@@ -443,11 +689,12 @@ class adminUiEditorFieldTest extends \Test\Unit
 	 * @param string $query
 	 * @param array  $post
 	 * @param string $trigger the name of the button that saves the form
+	 * @param string $seed    PHP to run first
 	 * @return string the page that answers
 	 */
-	private function save($query, array $post, $trigger = 'etrigger_submit')
+	private function save($query, array $post, $trigger = 'etrigger_submit', $seed = '')
 	{
-		return $this->page($query, self::adminUiSave($post, $trigger));
+		return $this->page($query, self::adminUiSave($post, $trigger), $seed);
 	}
 
 	/**

@@ -112,6 +112,14 @@ trait EditorAreas
 	}
 
 	/**
+	 * @return string PHP for a booted child's seed that takes the {@see CoreTableLock}
+	 */
+	protected static function lockedCoreTableSeed()
+	{
+		return 'require_once('.var_export(__DIR__.'/CoreTableLock.php', true).'); \Test\CoreTableLock::take(); ';
+	}
+
+	/**
 	 * @param array $prefs core preferences to store, through the preference object in a booted child
 	 * @return void
 	 */

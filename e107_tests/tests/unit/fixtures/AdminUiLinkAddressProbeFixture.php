@@ -137,6 +137,11 @@ class AdminUiLinkAddressModelStub
 		return 'probe_id';
 	}
 
+	public function setParam($key, $value)
+	{
+		return $this;
+	}
+
 	public function setPostedData($data)
 	{
 		return $this;

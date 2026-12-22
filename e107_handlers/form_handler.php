@@ -8577,13 +8577,20 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
 	 * @param array         $att  the field's declaration
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, an editor box as {@see e_form::bbareaValue()} gives it, any other value through {@see e_front_model::getIfPosted()}
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, a multi-language field whose text for the current language was posted as that text alone, by language, an editor box as {@see e_form::bbareaValue()} gives it, any other value through {@see e_front_model::getIfPosted()}
 	 */
 	private function createFieldValue($model, $path, $att)
 	{
 		if (!empty($att['linkAddress']))
 		{
 			return $model->getPostedData($path, $model->getData($path));
+		}
+
+		$language = $path.'/'.e_LANGUAGE;
+
+		if (!empty($att['multilan']) && is_string($model->getPostedData($language)))
+		{
+			return array(e_LANGUAGE => $model->getIfPosted($language));
 		}
 
 		return (varset($att['type']) === 'bbarea' && empty($att['readonly'])) ? $this->bbareaValue($model, $path) : $model->getIfPosted($path);

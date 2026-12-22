@@ -8479,6 +8479,8 @@ class e_admin_ui extends e_admin_controller_ui
 	 */
 	public function PrefsSaveTrigger()
 	{
+		$this->getConfig()->setParam('unsaved', null);
+
 		$data = $this->getPosted();
 
 		$beforePref = $data;
@@ -8533,7 +8535,12 @@ class e_admin_ui extends e_admin_controller_ui
 
 		}
 
-		$this->getConfig()->save();
+		$saved = $this->getConfig()->save();
+
+		if($saved === false)
+		{
+			$this->getConfig()->setParam('unsaved', array_intersect_key($data, $this->getPrefs()));
+		}
 
 		$this->afterPrefsSave();
 
@@ -9182,11 +9189,46 @@ class e_admin_form_ui extends e_form
 					)
 				)
 		);
-		$models[] = $controller->getConfig();
+		$models[] = $this->configToDraw($controller->getConfig(), $controller->getPrefs());
 
 	//	print_a($forms);
 
 		return $this->renderCreateForm($forms, $models, e_AJAX_REQUEST);
+	}
+
+	/**
+	 * What to draw the preference form from: after a save that did not go through, a copy of the preference object with what was posted, so that drawing the form leaves nothing posted on the object itself.
+	 * Of a preference that holds a text per language the copy has the post only where the current language was posted.
+	 *
+	 * @param e_pref $config
+	 * @param array  $prefs the declared preferences, by key
+	 * @return e_pref
+	 */
+	private function configToDraw($config, $prefs)
+	{
+		$unsaved = $config->getParam('unsaved');
+
+		if($unsaved === null)
+		{
+			return $config;
+		}
+
+		$copy = clone $config;
+		$copy->setParam('unsaved', null);
+
+		foreach($unsaved as $key => $value)
+		{
+			if($value === null || (!empty($prefs[$key]['multilan']) && !isset($value[e_LANGUAGE])))
+			{
+				$copy->removePostedData($key);
+			}
+			else
+			{
+				$copy->setPostedData($key, $value);
+			}
+		}
+
+		return $copy;
 	}
 
 
