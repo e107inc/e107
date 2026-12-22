@@ -1945,7 +1945,7 @@ class e_core_session extends e_session
 	{
 		$details  = "METHOD: POST\n";
 		$details .= "URI: " . (isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '') . "\n";
-		$details .= "REFERER: " . (isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '') . "\n";
+		$details .= "REFERER: " . (isset($_SERVER['HTTP_REFERER']) ? e107::getRedirect()->stripToken($_SERVER['HTTP_REFERER']) : '') . "\n";
 		$details .= "FIELDS: " . implode(', ', array_keys($_POST)) . "\n";
 		$details .= "SESSION: " . substr(sha1((string) $this->getSessionId()), 0, 12) . "\n";
 		$details .= "ACTION: allowed, log-only mode (csrf_enforce " . (int) $mode . ")\n";

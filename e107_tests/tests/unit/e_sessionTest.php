@@ -469,6 +469,18 @@
 			}
 		}
 
+		public function testAMissingTokenIsLoggedWithoutTheOneInTheReferer()
+		{
+			$referer = array('HTTP_REFERER' => 'https://example.org/e107_admin/plugin.php?mode=installed&e-token=TokenOfTheReferer');
+
+			$this::assertTrue($this->attest(e_session::TOKEN_CHECK_LOG, 'POST', null, array(), array('SERVER' => $referer)));
+
+			$entry = e107::getLog()->getLastLog();
+			$this::assertSame('CSRF_01', $entry['dblog_eventcode']);
+			$this::assertStringContainsString('plugin.php?mode=installed', $entry['dblog_remarks']);
+			$this::assertStringNotContainsString('TokenOfTheReferer', $entry['dblog_remarks']);
+		}
+
 		/**
 		 * @param int $mode
 		 * @param string $method

@@ -474,7 +474,7 @@ class e_admin_log
 			$title = 'User Audit Event-Type Failure: ';
 			$title .= (string) $event_type;
 			$debug = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,4);
-			$debug[0] = e_REQUEST_URI;
+			$debug[0] = e107::getRedirect()->stripToken(e_REQUEST_URI);
 
 			$this->addEvent(4, $debug[1]['file']. '|' .$debug[1]['function']. '@' .$debug[1]['line'], 'USERAUDIT', $title, $debug, FALSE);
 			return false;
