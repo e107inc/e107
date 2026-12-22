@@ -231,9 +231,10 @@ class page_chapters_ui extends e_admin_ui
 
 	protected $listQry = "SELECT a.*, 
                          CASE WHEN a.chapter_parent = 0 THEN a.chapter_order ELSE b.chapter_order + ((a.chapter_order)/1000) END AS Sort,
-                         (SELECT COUNT(*) FROM `#page` p WHERE p.page_chapter = a.chapter_id) AS chapter_page_count 
+                         COALESCE(p.pages, 0) AS chapter_page_count 
                          FROM `#page_chapters` AS a 
-                         LEFT JOIN `#page_chapters` AS b ON a.chapter_parent = b.chapter_id ";
+                         LEFT JOIN `#page_chapters` AS b ON a.chapter_parent = b.chapter_id 
+                         LEFT JOIN (SELECT page_chapter, COUNT(*) AS pages FROM `#page` GROUP BY page_chapter) AS p ON p.page_chapter = a.chapter_id ";
 
 		protected $listOrder		= 'Sort,chapter_order ';
 	//	protected $listOrder 	= ' COALESCE(NULLIF(chapter_parent,0), chapter_id), chapter_parent > 0, chapter_order '; //FIXME works with parent/child but doesn't respect parent order.
