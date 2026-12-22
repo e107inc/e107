@@ -6285,8 +6285,7 @@ class e_parse
 
 		if ($this->isHtml($text))
 		{
-			$text = str_replace(array('[html]', '[/html]'), '', $text);
-			$text = $this->decodeEntitiesKeepingMarkup($text);
+			$text = $this->decodeEntitiesKeepingMarkup($this->withoutHtmlMarkers($text));
 		}
 		else
 		{
@@ -6295,6 +6294,25 @@ class e_parse
 		}
 
 		return $text;
+	}
+
+	/**
+	 * $html without its [html] and [/html] markers, but for those that may stand in a tag or a comment, or hold two halves of one apart.
+	 *
+	 * @param string $html
+	 * @return string '' if the text cannot be searched
+	 */
+	private function withoutHtmlMarkers($html)
+	{
+		$textLength = strcspn($html, '<');
+		$text = str_replace(array('[html]', '[/html]'), '', (string) substr($html, 0, $textLength));
+		$marker = '(?:\[/?html\])++';
+		$inText = '(?:>|\G)(?:[^<>"\'=&\[]++|\[(?!/?html\])|(?<=\w)\'(?=\w))*+(?<!-)(?<!-!)\K' . $marker;
+		$beforeTag = '(?<!\[html\])(?<!\[/html\])' . $marker . '(?=<|\s*+\z)';
+		$afterWord = '[\s>][^\s<>"\'=\[]*+\K' . $marker . '(?=\s++<)';
+		$markup = preg_replace('~' . $inText . '|' . $beforeTag . '|' . $afterWord . '~', '', (string) substr($html, $textLength));
+
+		return ($markup === null) ? '' : $text . $markup;
 	}
 
 	/**
