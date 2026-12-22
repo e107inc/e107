@@ -255,15 +255,163 @@ class alt_auth_loginTest extends \Test\Unit
 	 */
 	public function testTheCheckHoldsWhenAnExtendedFieldIsCopied()
 	{
-		self::assertNotFalse(e107::getDb()->gen("ALTER TABLE `".MPREFIX."user_extended` ADD `user_p7aafield` varchar(20) NOT NULL default ''"));
+		self::assertNotFalse(e107::getDb()->gen("ALTER TABLE `".MPREFIX."user_extended` ADD `user_p7aaraw` varchar(20) NOT NULL default ''"));
 		$this->renameRemoteAccount('p7aa=member');
 		$id = $this->addLocalAccount();
 
-		$result = $this->signInAs('p7aa=member', 'otherdb', array('otherdb_xf_x_p7aafield' => 'user_name'));
-		e107::getDb()->gen("ALTER TABLE `".MPREFIX."user_extended` DROP `user_p7aafield`");
+		$result = $this->signInAs('p7aa=member', 'otherdb', array('otherdb_xf_x_p7aaraw' => 'user_name'));
+		e107::getDb()->gen("ALTER TABLE `".MPREFIX."user_extended` DROP `user_p7aaraw`");
 
 		self::assertSame('-1', $result);
 		self::assertSame(md5(self::LOCAL_PASSWORD), $this->storedPassword($id));
+	}
+
+	/**
+	 * The child process of a sign-in here is the main administrator, who may post HTML, so nothing but the copying itself can take it out.
+	 *
+	 * @return array<string, string[]> the other database's text, and what is stored for it here
+	 */
+	public function copiedText()
+	{
+		return array(
+			'plain'                          => array('Ann Example', 'Ann Example'),
+			'an accent'                      => array("Zo\xC3\xAB Example", "Zo\xC3\xAB Example"),
+			'an ampersand'                   => array('Ann & Bob', 'Ann &amp; Bob'),
+			'quotes'                         => array('Ann "O\'Neil"', 'Ann &quot;O&#039;Neil&quot;'),
+			'tags'                           => array('<b title="x">Ann</b> Example', '&lt;b title=&quot;x&quot;&gt;Ann&lt;/b&gt; Example'),
+			'less than'                      => array('Ann &lt;3', 'Ann &lt;3'),
+			'converted by another e107 site' => array('Ann &amp; &quot;O&#039;Neil&quot;', 'Ann &amp; &quot;O&#039;Neil&quot;'),
+		);
+	}
+
+	/**
+	 * @dataProvider copiedText
+	 * @param string $theirs
+	 * @param string $stored
+	 */
+	public function testCopiedTextIsStoredAsAFormWouldStoreIt($theirs, $stored)
+	{
+		$this->setRemote('user_login', $theirs);
+		$id = $this->addLocalAccount();
+
+		self::assertSame('accepted', $this->signInAs(self::LOGIN, 'otherdb', array('otherdb_xf_user_login' => 'user_login')));
+		self::assertSame($stored, $this->stored('user_login', $id));
+	}
+
+	public function testCopiedTextIsConvertedForANewAccountToo()
+	{
+		$this->setRemote('user_login', '<b title="x">Ann</b> "Example"');
+
+		self::assertSame('accepted', $this->signInAs(self::LOGIN, 'otherdb', array('otherdb_xf_user_login' => 'user_login')));
+
+		$id = e107::getDb()->createQueryBuilder()->select('user_id')->from('user')->where('user_loginname', self::LOGIN)->fetchOne();
+		self::assertSame('&lt;b title=&quot;x&quot;&gt;Ann&lt;/b&gt; &quot;Example&quot;', $this->stored('user_login', $id));
+	}
+
+	public function testADisplayNameIsCopied()
+	{
+		$this->setRemote('user_name', 'Ann Example');
+		$id = $this->addLocalAccount();
+
+		self::assertSame('accepted', $this->signInAs(self::LOGIN, 'otherdb', array('otherdb_xf_user_name' => 'user_name')));
+		self::assertSame('Ann Example', $this->stored('user_name', $id));
+	}
+
+	public function testADisplayNameWithTagsIsNotCopied()
+	{
+		$this->setRemote('user_name', '<b title="x">Ann</b>');
+		$id = $this->addLocalAccount();
+
+		self::assertSame('accepted', $this->signInAs(self::LOGIN, 'otherdb', array('otherdb_xf_user_name' => 'user_name')));
+		self::assertSame(self::LOGIN, $this->stored('user_name', $id));
+	}
+
+	/**
+	 * @return array<string, array{bool, bool}> whether the account is already here, and whether it has an extended record
+	 */
+	public function accountsToCopyAnExtendedFieldTo()
+	{
+		return array(
+			'a new account'                 => array(false, false),
+			'one with no extended record'   => array(true, false),
+			'one with an extended record'   => array(true, true),
+		);
+	}
+
+	/**
+	 * @dataProvider accountsToCopyAnExtendedFieldTo
+	 * @param bool $isHere
+	 * @param bool $hasRecord
+	 */
+	public function testTextCopiedIntoAnExtendedFieldIsStoredAsAFormWouldStoreIt($isHere, $hasRecord)
+	{
+		$stored = $this->copiedToAnExtendedField(EUF_TEXT, '<b title="x">Ann</b> "Example"', $isHere, $hasRecord);
+
+		self::assertSame('&lt;b title=&quot;x&quot;&gt;Ann&lt;/b&gt; &quot;Example&quot;', $stored);
+	}
+
+	/**
+	 * @return array<string, array{string, array}> what the other database has, and the list e107 should read back
+	 */
+	public function listsToCopy()
+	{
+		return array(
+			'without tags'              => array('["A & B","C"]', array('A & B', 'C')),
+			'with text like a tag'      => array('["a<b","c"]', array('a&lt;b', 'c')),
+			'with tags spelt in codes'  => array('["\\u003ci\\u003ea\\u003c/i\\u003e"]', array('&lt;i&gt;a&lt;/i&gt;')),
+			'with tags in a name'       => array('{"<i>a</i>":"b"}', array('&lt;i&gt;a&lt;/i&gt;' => 'b')),
+			'with tags in a lost value' => array('{"a":"<i>b</i>","a":"c"}', array('a' => 'c')),
+			'as e107 stores one'        => array("array (\n  0 => '<i>a</i>',\n)", array('&lt;i&gt;a&lt;/i&gt;')),
+		);
+	}
+
+	/**
+	 * @dataProvider listsToCopy
+	 * @param string $theirs
+	 * @param array $list
+	 */
+	public function testAListCopiedIntoAnExtendedFieldStaysOneWithItsTagsAsText($theirs, array $list)
+	{
+		$stored = $this->copiedToAnExtendedField(EUF_CHECKBOX, $theirs);
+
+		self::assertSame($list, e107::unserialize($stored));
+		self::assertSame(strip_tags($stored), $stored);
+	}
+
+	/**
+	 * @param int $type an EUF_ type
+	 * @param string $theirs what the other database has for it
+	 * @param bool $isHere whether the account is already here
+	 * @param bool $hasRecord whether it has an extended record
+	 * @return string what is stored after a sign-in
+	 */
+	private function copiedToAnExtendedField($type, $theirs, $isHere = false, $hasRecord = false)
+	{
+		e107::getUserExt()->user_extended_add('p7aafield', 'Probe', $type, '', '', '', 0, e_UC_PUBLIC, e_UC_PUBLIC, e_UC_MEMBER);
+		$this->setRemote('user_login', $theirs);
+		$id = $isHere ? $this->addLocalAccount() : 0;
+		if($hasRecord)
+		{
+			e107::getDb()->createQueryBuilder()->insert('user_extended')->values(array('user_extended_id' => $id, 'user_p7aafield' => $theirs))->execute();
+		}
+
+		$result = $this->signInAs(self::LOGIN, 'otherdb', array('otherdb_xf_x_p7aafield' => 'user_login'));
+		$id = $isHere ? $id : (int) e107::getDb()->createQueryBuilder()->select('user_id')->from('user')->where('user_loginname', self::LOGIN)->fetchOne();
+		$stored = e107::getDb()->createQueryBuilder()->select('user_p7aafield')->from('user_extended')->where('user_extended_id', $id)->fetchOne();
+		e107::getDb()->createQueryBuilder()->delete('user_extended')->where('user_extended_id', $id)->execute();
+		self::assertSame('accepted', $result);
+
+		return $stored;
+	}
+
+	/**
+	 * @param string $column
+	 * @param string $value the other database's value for {@see alt_auth_loginTest::LOGIN}
+	 */
+	private function setRemote($column, $value)
+	{
+		$sql = e107::getDb();
+		self::assertNotFalse($sql->gen("UPDATE `".self::PREFIX."user` SET `".$column."` = '".$sql->escape($value)."'"));
 	}
 
 	/**
@@ -282,7 +430,17 @@ class alt_auth_loginTest extends \Test\Unit
 	 */
 	private function storedPassword($id)
 	{
-		return e107::getDb()->createQueryBuilder()->select('user_password')->from('user')->where('user_id', $id)->fetchOne();
+		return $this->stored('user_password', $id);
+	}
+
+	/**
+	 * @param string $column
+	 * @param int $id
+	 * @return string
+	 */
+	private function stored($column, $id)
+	{
+		return e107::getDb()->createQueryBuilder()->select($column)->from('user')->where('user_id', $id)->fetchOne();
 	}
 
 	/**
@@ -369,7 +527,8 @@ PHP;
 
 	private function forget()
 	{
+		e107::getUserExt()->user_extended_remove('p7aafield', 'p7aafield');
 		e107::getDb()->gen('DROP TABLE IF EXISTS `'.self::PREFIX.'user`');
-		e107::getDb()->createQueryBuilder()->delete('user')->where('user_name', self::LOGIN)->execute();
+		e107::getDb()->createQueryBuilder()->delete('user')->where('user_name', self::LOGIN)->orWhere('user_loginname', self::LOGIN)->execute();
 	}
 }

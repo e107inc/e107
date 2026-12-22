@@ -191,15 +191,15 @@ class alt_login extends alt_auth_base
 				if (strpos($k,'x_') === 0)
 				{	// Extended field
 					$k = (string) substr($k,2);
-					$xFields['user_'.$k] = $v;
+					$xFields['user_'.$k] = $this->toStoredExtendedField('user_'.$k, $v);
 				}
 				else
 				{	// Normal user table
 					if (strpos($k,'user_' !== 0)) $k = 'user_'.$k;			// translate the field names (but latest handlers don't need translation)
 					$k = strtolower(trim($k));
-					if (preg_match('/^[a-z0-9_]+$/', $k))
+					if (preg_match('/^[a-z0-9_]+$/', $k) && !($k === 'user_name' && strip_tags((string) $v) !== (string) $v))
 					{
-						$db_vals[$k] = $v;
+						$db_vals[$k] = is_string($v) ? $this->toStoredText($v) : $v;
 					}
 				}
 			}
@@ -283,6 +283,7 @@ class alt_login extends alt_auth_base
 					if ($row['user_extended_id'])
 					{
 						$ue->addFieldTypes($xArray);		// Add in the data types for storage
+						$xArray['_FIELD_TYPES'] = $this->withoutConversion($xArray['_FIELD_TYPES']);
 						$xArray['WHERE'] = '`user_extended_id`='.intval($row['user_id']);
 						if (AA_DEBUG) $this->e107->admin_log->addEvent(10,debug_backtrace(),"DEBUG","Alt auth login","User xtnd update: ".print_r($xFields,TRUE),FALSE,LOG_TO_ROLLING);
 						$qb = $aa_sql->createQueryBuilder()->update('user_extended');
@@ -376,6 +377,83 @@ class alt_login extends alt_auth_base
 		}
 		$this->loginResult = LOGIN_ABORT;			// catch-all just in case
 		return;
+	}
+
+
+	/**
+	 * Converts a detail an external source gave to what e107's own forms would have stored for it from someone who may not post HTML. Text that another e107 site already converted is not converted twice.
+	 *
+	 * @param string $text
+	 * @return string
+	 */
+	private function toStoredText($text)
+	{
+		return e107::getParser()->toDB(str_replace('&quot;', '"', $text), false, false, 'no_html');
+	}
+
+
+	/**
+	 * {@see alt_login::toStoredText()} for an extended field. A list, in JSON or as e107 writes one, stays a list, and only the texts and names in it that have tags are converted.
+	 *
+	 * @param string $field its column, e.g. 'user_country'
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	private function toStoredExtendedField($field, $value)
+	{
+		if (!is_string($value))
+		{
+			return $value;
+		}
+
+		$type = strtolower((string) e107::getUserExt()->getDBFieldType($field));
+
+		$mayBeList = in_array($type, array('array', 'json'), true) && preg_match('/^(\[|\{|array\b)/i', $value);
+		$list = $mayBeList ? e107::unserialize($value) : null;
+		if (!is_array($list))
+		{
+			return $this->toStoredText($value);
+		}
+
+		$stored = $this->toStoredList($list);
+
+		return ($stored === $list && strip_tags($value) === $value) ? $value : (string) json_encode($stored);
+	}
+
+
+	/**
+	 * @param array $list
+	 * @return array
+	 */
+	private function toStoredList(array $list)
+	{
+		$stored = array();
+		foreach ($list as $name => $item)
+		{
+			$stored[$this->withTagsAsText($name)] = is_array($item) ? $this->toStoredList($item) : $this->withTagsAsText($item);
+		}
+
+		return $stored;
+	}
+
+
+	/**
+	 * @param mixed $item
+	 * @return mixed
+	 */
+	private function withTagsAsText($item)
+	{
+		return (is_string($item) && strip_tags($item) !== $item) ? $this->toStoredText($item) : $item;
+	}
+
+
+	/**
+	 * @param array $types storage type by column, for values {@see alt_login::toStoredText()} has already converted
+	 * @return array the same, with none that converts them a second time
+	 */
+	private function withoutConversion(array $types)
+	{
+		return array_replace($types, array_fill_keys(array_keys($types, 'todb', true), 'string'));
 	}
 
 
