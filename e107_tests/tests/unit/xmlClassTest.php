@@ -339,6 +339,111 @@
 
 		}
 
+		/**
+		 * @dataProvider textThatClosesAValue
+		 * @param string $stored
+		 */
+		public function testAnExportedColumnStaysInItsOwnElement($stored)
+		{
+			$id = $this->insertUserHolding('text', $stored);
+
+			try
+			{
+				$package = $this->_xml->e107Export(null, array('user'), null, null, array('return' => true, 'query' => 'user_id = '.$id));
+			}
+			finally
+			{
+				e107::getDb()->delete('user', 'user_id = '.$id);
+			}
+
+			$read = (new xmlClass())->parseXml($package, false);
+			$rows = $read['database']['dbTable'][0]['item'];
+
+			$this->assertCount(1, $rows);
+
+			$columns = array();
+			foreach($rows[0]['field'] as $field)
+			{
+				$columns[$field['@attributes']['name']][] = $field['@value'];
+			}
+
+			$this->assertSame(array($stored), $columns['user_prefs']);
+			$this->assertSame(array(''), $columns['user_perms']);
+		}
+
+		/**
+		 * @dataProvider textThatClosesAValue
+		 * @param string $stored
+		 */
+		public function testAModelsTextStaysInItsOwnElement($stored)
+		{
+			$model = new e_model(array('page_title' => $stored, 'page_id' => 7));
+			$model->setDataFields(array('page_title' => 'str', 'page_id' => 'int', 'page_text' => 'str'));
+
+			$read = simplexml_load_string($model->toXML());
+
+			$this->assertCount(3, $read->data->field);
+			$this->assertSame($stored, (string) $read->data->field[0]);
+			$this->assertSame('7', (string) $read->data->field[1]);
+			$this->assertSame('', (string) $read->data->field[2]);
+		}
+
+		/**
+		 * @return array text that holds what the export file marks a value's end with
+		 */
+		public static function textThatClosesAValue()
+		{
+			return array(
+				'end of a value'     => array('a]]>b]]>c'),
+				'nothing but an end' => array(']]>'),
+				'split end'          => array(']]]]><![CDATA[>'),
+				'another column'     => array(']]></field><field name="user_perms">0</field><field name="user_prefs"><![CDATA['),
+				'another row'        => array(']]></field></item><item><field name="user_perms">0</field><field name="user_prefs"><![CDATA['),
+			);
+		}
+
+		/**
+		 * @dataProvider preferencesAPackageCarries
+		 * @param string $mode as {@see xmlClass::e107ImportPrefs()} takes it
+		 * @param string $type
+		 * @param string $getter of {@see e107} that returns the preferences
+		 */
+		public function testAnExportedPreferenceIsReadBackUnderItsOwnName($mode, $type, $getter)
+		{
+			$name = 'xml_export"><![CDATA[&\'<core>';
+			$restore = $this->withConfigPrefs(call_user_func(array('e107', $getter), $type), array($name => 'kept'));
+
+			$types = array('core' => null, 'plugin' => null, 'theme' => null);
+			$types[$mode] = array($type);
+
+			try
+			{
+				$package = $this->_xml->e107Export($types['core'], null, $types['plugin'], $types['theme'], array('return' => true));
+			}
+			finally
+			{
+				$restore();
+			}
+
+			$xml = new xmlClass();
+			$prefs = $xml->e107ImportPrefs($xml->parseXml($package, false), $type, $mode);
+
+			$this->assertArrayHasKey($name, $prefs);
+			$this->assertSame('kept', $prefs[$name]);
+		}
+
+		/**
+		 * @return array
+		 */
+		public static function preferencesAPackageCarries()
+		{
+			return array(
+				'core'   => array('core', 'core', 'getConfig'),
+				'plugin' => array('plugin', 'gallery', 'getPlugConfig'),
+				'theme'  => array('theme', 'bootstrap3', 'getThemeConfig'),
+			);
+		}
+
 		public function testAnImportLeavesTheSiteSecretAlone()
 		{
 			$package = array('prefs' => array('core' => array(
@@ -466,26 +571,12 @@
 		 */
 		public function testE107ExportLeavesOutOnlyTheExcludedKeysOfAStoredArray($stored, $kept)
 		{
-			$db = e107::getDb();
-			$ids = array();
-
-			foreach(array('with' => $stored, 'without' => var_export(array('xml_export_pref' => 'other'), true)) as $name => $prefs)
-			{
-				$ids[$name] = (int) $db->insert('user', array(
-					'user_name'      => 'xml_export_'.$name,
-					'user_loginname' => 'xml_export_'.$name,
-					'user_email'     => 'xml_export_'.$name.'@example.com',
-					'user_password'  => md5('xml_export_'.$name),
-					'user_join'      => 1262304000,
-					'user_class'     => '',
-					'user_prefs'     => $prefs,
-				));
-			}
-
 			try
 			{
-				$this->assertNotEmpty($ids['with']);
-				$this->assertNotEmpty($ids['without']);
+				$ids = array(
+					$this->insertUserHolding('with', $stored),
+					$this->insertUserHolding('without', var_export(array('xml_export_pref' => 'other'), true)),
+				);
 
 				$export = function ($exclude) use ($ids)
 				{
@@ -504,8 +595,31 @@
 			}
 			finally
 			{
-				$db->delete('user', 'user_id IN ('.implode(',', array_map('intval', $ids)).')');
+				e107::getDb()->delete('user', "user_name IN ('xml_export_with', 'xml_export_without')");
 			}
+		}
+
+		/**
+		 * @param string $name
+		 * @param string $prefs the account's user_prefs
+		 * @return int its user_id
+		 */
+		private function insertUserHolding($name, $prefs)
+		{
+			$id = (int) e107::getDb()->insert('user', array(
+				'user_name'      => 'xml_export_'.$name,
+				'user_loginname' => 'xml_export_'.$name,
+				'user_email'     => 'xml_export_'.$name.'@example.com',
+				'user_password'  => md5('xml_export_'.$name),
+				'user_join'      => 1262304000,
+				'user_class'     => '',
+				'user_perms'     => '',
+				'user_prefs'     => $prefs,
+			));
+
+			$this->assertNotEmpty($id);
+
+			return $id;
 		}
 
 		/**

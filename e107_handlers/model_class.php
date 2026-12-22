@@ -1816,7 +1816,7 @@ class e_model extends e_object
 		foreach ($this->getDataFields() as $field => $type)
 		{
 			$ret .= "\t\t<field name=\"{$field}\" type=\"{$type}\">";
-			$ret .= $type == 'str' || $type == 'string' ? "<![CDATA[".$this->getData($field)."]]>" : $this->getData($field);
+			$ret .= $type == 'str' || $type == 'string' ? e107::getXml()->cdata($this->getData($field)) : $this->getData($field);
 			$ret .= "</field>\n";
 		}
 		$ret .= "\t</data>\n";

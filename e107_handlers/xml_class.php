@@ -933,12 +933,21 @@ class xmlClass
 
 		if((strpos($val,"<")!==FALSE) || (strpos($val,">")!==FALSE) || (strpos($val,"&")!==FALSE))
 		{
-			return "<![CDATA[". $val."]]>";
+			return $this->cdata($val);
 		}
 
 		$val = str_replace(chr(1),'{\u0001}',$val);
 
 		return $val;
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text as character data that cannot end the element it is written in
+	 */
+	public function cdata($text)
+	{
+		return '<![CDATA['.str_replace(']]>', ']]]]><![CDATA[>', (string) $text).']]>';
 	}
 
 	/**
@@ -957,6 +966,8 @@ class xmlClass
 	//	error_reporting(0);
 	//	$e107info = array();
 	//	require_once(e_ADMIN."ver.php");
+
+		$tp = e107::getParser();
 
 		$text = "<?xml version='1.0' encoding='utf-8' ?".">\n";
 		$text .= "<e107Export version=\"".e_VERSION."\" timestamp=\"".time()."\" >\n";
@@ -996,7 +1007,7 @@ class xmlClass
 
 					if(isset($val))
 					{
-						$text .= "\t\t<".$type." name=\"".$key."\">".$this->e107ExportValue($val)."</".$type.">\n";
+						$text .= "\t\t<".$type." name=\"".$tp->toAttribute($key, true)."\">".$this->e107ExportValue($val)."</".$type.">\n";
 					}
 				}
 			}
@@ -1016,7 +1027,7 @@ class xmlClass
 				{
 					if(isset($val))
 					{
-						$text .= "\t\t<".$plug." name=\"".$key."\">".$this->e107ExportValue($val)."</".$plug.">\n";
+						$text .= "\t\t<".$plug." name=\"".$tp->toAttribute($key, true)."\">".$this->e107ExportValue($val)."</".$plug.">\n";
 					}
 
 				}
@@ -1038,7 +1049,7 @@ class xmlClass
 				{
 					if(isset($val))
 					{
-						$text .= "\t\t<".$plug." name=\"".$key."\">".$this->e107ExportValue($val)."</".$plug.">\n";
+						$text .= "\t\t<".$plug." name=\"".$tp->toAttribute($key, true)."\">".$this->e107ExportValue($val)."</".$plug.">\n";
 					}
 
 				}
