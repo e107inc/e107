@@ -635,7 +635,7 @@ console.log('Bbcode: '+bbcode);
 		}
 		else if(type === 'file')
 		{
-			preview = name;
+			preview = name && $('<span/>').text(name).html();
 		}
 		else // image
 		{
