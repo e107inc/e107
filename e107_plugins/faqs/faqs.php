@@ -354,6 +354,12 @@ class faq
 		$sc->tag = htmlspecialchars(varset($tag), ENT_QUOTES, 'utf-8');
 		$sc->category = varset($category);
 
+		if(!$tagged && !empty($requestedCategory))
+		{
+			$sc->setVars($data[0]);
+			$sc->breadcrumb();
+		}
+
 		 if(!empty($_GET['id'])) // expand one specific FAQ.
 		{
 			$sc->item =intval($_GET['id']);
