@@ -59,6 +59,23 @@ class ForumQuoteCest
 		$I->seeInDatabase('e107_forum_post', array('post_thread' => $this->ids['threadA'], 'post_entry like' => "[quote=admin]%Use &lt;b id=q8r2k&gt; here,%"));
 	}
 
+	public function aReplyThatQuotesACharacterNameStaysTextWhenItsAuthorSavesItAgain(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('wysiwyg', '0');
+		$I->logoutFromForum();
+		$I->loginAsAdmin();
+
+		$this->pressQuote($I, 'Use %26ltb; id=q8r3k%26gt; here');
+		$I->click('reply');
+		$reply = $I->grabFromDatabase('e107_forum_post', 'post_id', array('post_thread' => $this->ids['threadA'], 'post_entry like' => '[quote=admin]%q8r3k%'));
+
+		$I->amOnPage('/e107_plugins/forum/forum_post.php?f=edit&id='.$this->ids['threadA'].'&post='.$reply);
+		$I->seeInSource('Use &amp;ltb; id=q8r3k');
+		$I->click('update_reply');
+
+		$I->seeInDatabase('e107_forum_post', array('post_id' => $reply, 'post_entry like' => '[quote=admin]%Use &amp;ltb; id=q8r3k&gt; here%'));
+	}
+
 	public function hiddenContentIsNotQuoted(AcceptanceTester $I)
 	{
 		$box = $this->pressQuote($I, 'Shown [HIDE=x]kept back[/HIDE] as well');
