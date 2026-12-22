@@ -224,7 +224,7 @@ foreach($plugins as $folder)
 	}
 	elseif($act === 'uninstall' && e107::isInstalled($folder))
 	{
-		$plugin->install_plugin_xml($folder, 'uninstall', array('delete_tables' => true));
+		$plugin->install_plugin_xml($folder, 'uninstall', array('delete_tables' => true, 'delete_xfields' => true));
 	}
 }
 
