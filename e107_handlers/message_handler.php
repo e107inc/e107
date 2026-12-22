@@ -1072,7 +1072,7 @@ class eMessage
 				break;
 			}
 
-			$text = ($failed ? $failed : $msg." - ".LAN_TRY_AGAIN)."<br />".LAN_ERROR." ".$sql->getLastErrorNumber().": ".$sql->getLastErrorText();
+			$text = ($failed ? $failed : $msg." - ".LAN_TRY_AGAIN)."<br />".LAN_ERROR." ".$sql->getLastErrorNumber().": ".e107::getParser()->attributeValue($sql->getLastErrorText());
 			$this->add($text, E_MESSAGE_ERROR);
 		}
 

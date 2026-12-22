@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The download admin's edit form keeps a stored name, file size or author's details inside its value attribute.
+ * The download admin's edit form keeps a stored name, file size or author's details inside its value attribute, and saving it names the download as text.
  */
 class DownloadAdminNameAttributeCest
 {
@@ -58,6 +58,44 @@ class DownloadAdminNameAttributeCest
 		$this->openTheEditPage($I, array('download_author' => 'Tom &amp; Jo O&#039;Neill'));
 
 		$I->seeInField('input[name=download_author]', "Tom & Jo O'Neill");
+	}
+
+	public function savingADownloadNamesItAsTextInTheMessage(AcceptanceTester $I)
+	{
+		$name = 'Dl '.uniqid().' a & b <i data-dl="1">';
+		$this->openTheEditPage($I, array('download_name' => htmlspecialchars($name)));
+
+		$I->submitForm('#myform', array(), 'submit_download');
+
+		$I->see($name, '.s-message-item a');
+		$I->dontSeeElement('.s-message-item [data-dl]');
+	}
+
+	public function addingADownloadNamesItAsTextInTheMessage(AcceptanceTester $I)
+	{
+		$name = 'Dl '.uniqid().' a & b <i data-dl="1">';
+		$this->openTheEditPage($I, array());
+		$category = $I->grabValueFrom('select[name=download_category]');
+
+		$I->amOnPage('/e107_plugins/download/admin_download.php?mode=main&action=create');
+		$I->submitForm('#myform', array('download_name' => $name, 'download_category' => $category, 'download_url_external' => 'https://example.com/a.zip', 'download_filesize_external' => '1', 'download_filesize_unit' => 'KB'), 'submit_download');
+
+		$I->see($name, '.s-message-item a');
+		$I->dontSeeElement('.s-message-item [data-dl]');
+	}
+
+	public function aNameAnotherDownloadHasIsTextInTheError(AcceptanceTester $I)
+	{
+		$name = 'Dl '.uniqid().' <i title="a data-dl=1 b">x</i>';
+		$this->openTheEditPage($I, array('download_name' => htmlspecialchars($name)));
+		$I->submitForm('#myform', array(), 'submit_download');
+
+		$this->openTheEditPage($I, array('download_name' => htmlspecialchars($name)));
+		$I->submitForm('#myform', array(), 'submit_download');
+
+		$I->see('Duplicate entry', '.s-message-item');
+		$I->see('<i title=', '.s-message-item');
+		$I->dontSeeElement('.s-message-item [data-dl]');
 	}
 
 	/**
