@@ -290,8 +290,7 @@ class pageClass
 		{
 			$layout 	= e107::getPref('listBooksTemplate','default'); 		
 			$tml 		= e107::getCoreTemplate('chapter','', true, true); // always merge	
-			$tmpl 		= varset($tml[$layout]);
-			$template 	= $tmpl['listBooks'];
+			$template 	= isset($tml[$layout]['listBooks']) ? $tml[$layout]['listBooks'] : $tml['default']['listBooks'];
 			
 			$text = $tp->parseTemplate($template['start']);
 			
@@ -376,22 +375,23 @@ class pageClass
 		
 		if($this->displayAllMode === true)
 		{
-			$layout = e107::getPref('listBooksTemplate');	
+			$layout = e107::getPref('listBooksTemplate', 'default');	
 		}
 
-		if(empty($layout) && ADMIN)
+		$tml = e107::getCoreTemplate('chapter','', true, true); // always merge	
+
+		if(!isset($tml[$layout]))
 		{
-			e107::getMessage()->addError("Admin Only Message: The chapter template is empty. Reverting to 'default'."); // NO LAN
+			if(ADMIN)
+			{
+				$problem = empty($layout) ? "is empty" : "'".htmlspecialchars($layout, ENT_QUOTES, 'UTF-8')."' was not found";
+				e107::getMessage()->setUnique()->addError("Admin Only Message: The chapter template ".$problem.". Reverting to 'default'."); // NO LAN
+			}
+
 			$layout = 'default';
 		}
 
-
-		$tml = e107::getCoreTemplate('chapter','', true, true); // always merge	
-		
-		$error = array('listChapters' => array('start'=>"Chapter template not found: ".$layout));
-		$tmpl = varset($tml[$layout],$error );
-		
-		$template = $tmpl['listChapters'];
+		$template = $tml[$layout]['listChapters'];
 		
 		$bvar = array(
 				'BOOK_NAME' 		=> $tp->toHTML($brow['chapter_name']),
@@ -570,7 +570,7 @@ class pageClass
 
 		if($this->displayAllMode === true)
 		{
-			$layout = e107::getPref('listBooksTemplate');	
+			$layout = e107::getPref('listBooksTemplate', 'default');	
 		}
 		else 
 		{
