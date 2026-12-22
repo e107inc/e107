@@ -376,6 +376,35 @@
 		}
 
 		/**
+		 * @dataProvider offsetsInTheAddress
+		 * @param string $from
+		 * @param int $expected
+		 */
+		public function testAListNeverStartsBeforeItsFirstRow($from, $expected)
+		{
+			require_once(__DIR__ . '/fixtures/AdminUiFilterResponseProbeFixture.php');
+
+			$fields = array('user_name' => array('title' => 'Name', '__tableField' => 'u.user_name', 'type' => 'text', 'data' => 'safestr'));
+			$list = new AdminUiFilterResponseProbeFixture($fields, '');
+
+			list($raw, $sql) = $list->listQueriesFrom($from);
+
+			$this::assertSame($expected, $raw['limitFrom']);
+			$this::assertStringEndsWith(' LIMIT ' . $expected . ', 50', $sql);
+		}
+
+		/**
+		 * @return array what the address holds as from, and the offset the list is read from
+		 */
+		public function offsetsInTheAddress()
+		{
+			return array(
+				'below the first row' => array('-10', 0),
+				'a later page'        => array('40', 40),
+			);
+		}
+
+		/**
 		 * Builds a list query in a child at the SQL debug level, the only level the date and query lines print at, for a list with a custom search handler for user_name.
 		 *
 		 * @param array $fields the list's field declarations
