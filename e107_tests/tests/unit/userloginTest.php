@@ -138,10 +138,10 @@
 		public function testUpgradingTheUserPluginClearsAccountsDeletedBefore()
 		{
 			$xup = 'Facebook_100000000000005';
-			$deleted = $this->haveProviderUser('Deleted-Login-0', $xup);
-			$member = $this->haveProviderUser('xupkept', 'Facebook_100000000000006');
+			$deleted = $this->haveProviderUser('xupcleared', $xup);
+			$member = $this->haveProviderUser('Deleted-Login-0', 'Facebook_100000000000006');
 			$sql = e107::getDb();
-			$sql->update('user', "user_ban=5, user_class='3', user_admin=1, user_perms='4' WHERE user_id=".$deleted);
+			$sql->update('user', "user_loginname='Deleted-Login-".$deleted."', user_ban=3, user_class='3', user_admin=1, user_perms='4' WHERE user_id=".$deleted);
 			$sql->update('user', "user_class='3' WHERE user_id=".$member);
 
 			require_once(e_PLUGIN.'user/user_setup.php');
@@ -155,6 +155,17 @@
 			$this->assertSame('||0|', implode('|', $row));
 			$row = $sql->retrieve('user', $columns, 'user_id='.$member);
 			$this->assertSame('Facebook_100000000000006|3|0|', implode('|', $row));
+
+			$closed = $sql->retrieve('user', 'user_ban, user_email, user_password', 'user_id='.$deleted);
+			$this->assertSame('5|', $closed['user_ban'].'|'.$closed['user_email']);
+			$this->assertNotSame(md5(self::FIXTURE_PASS), $closed['user_password']);
+
+			$sql->update('user', "user_class='3', user_ban=".USER_VALIDATED." WHERE user_id=".$deleted);
+			$this->assertTrue($setup->upgrade_required());
+			$setup->upgrade_post();
+			$row = $sql->retrieve('user', $columns, 'user_id='.$deleted);
+			$this->assertSame('||0|', implode('|', $row));
+			$this->assertSame(USER_VALIDATED, (int) $sql->retrieve('user', 'user_ban', 'user_id='.$deleted));
 		}
 
 		/**
