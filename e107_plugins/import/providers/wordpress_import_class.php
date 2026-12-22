@@ -258,7 +258,7 @@ class wordpress_import extends base_import_class
 			$target['news_allow_comments']		= ($source['comment_status']=='open') ? 0 : 1;
 			$target['news_start']				= '';
 			$target['news_end']					= '';
-			$target['news_class']				= $this->newsClass($source['post_status']);
+			$target['news_class']				= $this->newsClass($source['post_status'], $source['post_password']);
 		//	$target['news_render_type']			= '0';
 			$target['news_comment_total']		= $source['comment_count'];
 			$target['news_summary']				= $this->convertText($source['post_excerpt']);
@@ -273,13 +273,16 @@ class wordpress_import extends base_import_class
 
 
 
-	// Convert Wordpress Status to e107 News visibility class. 
-	function newsClass($status)
+	/**
+	 * Convert Wordpress Status to e107 News visibility class.
+	 *
+	 * @param string $status post_status of a WordPress post
+	 * @param string $password post_password, which a news item has no place for
+	 * @return int e_UC_PUBLIC for a published post without a password, e_UC_NOBODY for any other
+	 */
+	function newsClass($status, $password = '')
 	{
-		$convert = array('publish'=> e_UC_PUBLIC, 'inherit' => e_UC_NOBODY, 'draft' => e_UC_NOBODY);
-		
-		return intval($convert[$status]);
-	
+		return ($status === 'publish' && (string) $password === '') ? e_UC_PUBLIC : e_UC_NOBODY;
 	}
 
 	/**
@@ -300,7 +303,7 @@ class wordpress_import extends base_import_class
 				trash - post is in trashbin (available with 2.9)
 		*/
 		
-		if($source['post_status']=='private' || $source['post_status']=='future' || $source['post_status'] == 'draft')
+		if($source['post_status'] !== 'publish')
 		{
 			$target['page_class']	 = e_UC_ADMIN;	
 		}
