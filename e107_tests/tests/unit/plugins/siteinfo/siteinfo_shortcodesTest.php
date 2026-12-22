@@ -112,6 +112,57 @@ class siteinfo_shortcodesTest extends \Test\Unit
 		self::assertStringContainsString('http', $result);
 	}
 
+	public function testAButtonInTheImagesFolderPrintsItsAddress()
+	{
+		self::assertStringContainsString('<img src="'.e_IMAGE_ABS.'button.png"', $this->buttonStoredAs('{e_IMAGE}button.png'));
+	}
+
+	public function testAButtonFromTheMediaManagerPrintsItsAddress()
+	{
+		self::assertStringContainsString('<img src="'.e_MEDIA_IMAGE_ABS.'2026-12/button.png"', $this->buttonStoredAs('{e_MEDIA_IMAGE}2026-12/button.png'));
+	}
+
+	public function testAButtonOnAnotherSitePrintsItsAddress()
+	{
+		self::assertStringContainsString('<img src="https://example.test/button.png"', $this->buttonStoredAs('https://example.test/button.png'));
+	}
+
+	public function testAButtonStoredByVersionOneIsFoundFromTheImagesFolder()
+	{
+		foreach(array('button.png', 'buttons/button.png', '../e107_files/public/button.png', '/button.png') as $stored)
+		{
+			self::assertStringContainsString('<img src="'.e_IMAGE_ABS.$stored.'"', $this->buttonStoredAs($stored));
+		}
+	}
+
+	public function testASiteWithoutAButtonPrintsNone()
+	{
+		self::assertSame('', $this->buttonStoredAs(''));
+	}
+
+	public function testAButtonStoredByTheAddressOfTheImagesFolderKeepsIt()
+	{
+		self::assertStringContainsString('<img src="'.e_IMAGE_ABS.'button.png"', $this->buttonStoredAs(e_IMAGE_ABS.'button.png'));
+	}
+
+	/**
+	 * @param string $stored the sitebutton preference, which the child holds from its boot on
+	 * @param array $parm the shortcode's parameters
+	 * @return string what {SITEBUTTON} prints
+	 */
+	private function buttonStoredAs($stored, array $parm = array())
+	{
+		$php = "e107::getConfig()->set('sitebutton', ".var_export($stored, true)."); ";
+		$php .= "require_once(e_PLUGIN.'siteinfo/e_shortcode.php'); ";
+		$php .= "\$sc = new siteinfo_shortcodes(); echo '@@', \$sc->sc_sitebutton(".var_export($parm, true)."), '@@'; ";
+
+		$printed = $this->outputOfBootedCli($php, '', array('SITEBUTTON' => e107::getParser()->replaceConstants($stored, 'abs')));
+
+		self::assertSame(1, preg_match('/@@(.*)@@/s', $printed, $match), $printed);
+
+		return $match[1];
+	}
+
 	public function testSc_sitelogo()
 	{
 		$result = $this->sc->sc_sitelogo(['w'=>100]);
