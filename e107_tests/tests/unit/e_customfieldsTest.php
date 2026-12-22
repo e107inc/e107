@@ -462,8 +462,10 @@
 
 				foreach(array(e_UC_PUBLIC, e_UC_NOBODY) as $saver)
 				{
-					$resaved = $this->withPostClasses($saver, $saver, function () use ($stored, $posted)
+					$resaved = $this->withPostClasses($saver, $saver, function () use ($stored)
 					{
+						$posted = $this->postedBack($stored);
+
 						return $this->cf->loadData(json_encode($stored))->processDataPost('page_fields', $posted);
 					});
 
