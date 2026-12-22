@@ -34,6 +34,11 @@ class UsersettingsConfirmationPayloadCest
 		$I->resetAllCookies();
 	}
 
+	public function _after(AcceptanceTester $I)
+	{
+		$I->restoreSitePrefs();
+	}
+
 	/**
 	 * The escalation, end to end, exactly as an ordinary member could drive it.
 	 *
@@ -206,6 +211,7 @@ class UsersettingsConfirmationPayloadCest
 	{
 		$I->wantTo('Report a confirmed change the database refused');
 
+		$I->haveSitePrefUntilAfter('displayname_class', 253);
 		$userId = $this->haveMember($I, 'failedwrite');
 		$I->loginAsMember('failedwrite', self::MEMBER_PASS);
 

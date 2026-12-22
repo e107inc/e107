@@ -90,6 +90,7 @@ class UsersettingsPasswordReauthCest
 	{
 		$I->wantTo('Keep the email confirmation when a validation error rides along with the password');
 
+		$I->haveSitePrefUntilAfter('displayname_class', 253);
 		$userId = $this->haveMember($I, 'errored');
 		$I->loginAsMember('errored', self::MEMBER_PASS);
 		$before = $this->grabHash($I, $userId);
@@ -230,6 +231,7 @@ class UsersettingsPasswordReauthCest
 	{
 		$I->wantTo('Report a validation error rather than ask to confirm a change that cannot be saved');
 
+		$I->haveSitePrefUntilAfter('displayname_class', 253);
 		$userId = $this->haveMember($I, 'baddata');
 		$I->loginAsMember('baddata', self::MEMBER_PASS);
 		$before = $this->grabHash($I, $userId);
