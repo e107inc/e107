@@ -580,7 +580,7 @@ class news_admin_ui extends e_admin_ui
 
 
 		$tmp = explode(chr(35), $new_data['news_author']);
-		$new_data['news_author'] = intval($tmp[0]);
+		$new_data['news_author'] = $this->mayChooseAuthor() ? intval($tmp[0]) : $this->ownAuthor();
 
 		if(E107_DBG_SQLQUERIES)
 		{
@@ -588,6 +588,29 @@ class news_admin_ui extends e_admin_ui
 		}
 
 		return $new_data;
+	}
+
+	/**
+	 * @return bool whether the current administrator may credit a news item to someone else
+	 */
+	public function mayChooseAuthor()
+	{
+		return getperms('0') || check_class(e107::getPref('news_editauthor'));
+	}
+
+	/**
+	 * @return int the member whose waiting submission is being published, or else the current administrator
+	 */
+	private function ownAuthor()
+	{
+		$sender = 0;
+
+		if(!empty($_GET['sub']) && getperms('N'))
+		{
+			$sender = (int) e107::getDb()->retrieve('submitnews', 'submitnews_user', 'submitnews_id='.(int) $_GET['sub'].' AND submitnews_auth=0');
+		}
+
+		return $sender ? $sender : (int) e107::getUser()->getId();
 	}
 
 	/**
@@ -644,6 +667,11 @@ class news_admin_ui extends e_admin_ui
 
 		$this->checkSEFSimilarity($new_data);
 
+		if(isset($new_data['news_author']) && !$this->mayChooseAuthor())
+		{
+			$new_data['news_author'] = $old_data['news_author'];
+		}
+
 		if(!empty($new_data['news_author']))
 		{
 			$tmp = explode(chr(35), $new_data['news_author']);
@@ -681,6 +709,34 @@ class news_admin_ui extends e_admin_ui
 		}
 
 
+	}
+
+
+	/**
+	 * Outside the author class each item is copied by itself, so that the copy's id is known and it can be credited to the current administrator.
+	 */
+	protected function handleListCopyBatch($selected)
+	{
+		if($this->mayChooseAuthor())
+		{
+			parent::handleListCopyBatch($selected);
+
+			return;
+		}
+
+		foreach($selected as $id)
+		{
+			$copy = $this->getTreeModel()->copy(array($id));
+
+			if($copy)
+			{
+				e107::getDb()->update('news', 'news_author = '.(int) e107::getUser()->getId().' WHERE news_id = '.(int) $copy);
+			}
+		}
+
+		$this->getTreeModel()->setMessages();
+		e107::getMessage()->moveToSession();
+		$this->redirect();
 	}
 
 
@@ -947,7 +1003,7 @@ class news_admin_ui extends e_admin_ui
 
 		//	e107::getMessage()->addDebug(print_a($_POST,true));
 
-		if($this->getAction() == 'create' ||  $this->getAction() == 'edit')
+		if(in_array($this->getRequest()->canonicalizeAction($this->getAction()), array('create', 'edit'), true))
 		{
 			uksort($this->fields, array($this, 'ukfield'));
 
@@ -1504,7 +1560,7 @@ class news_form_ui extends e_admin_form_ui
 
 		$text = "";
 
-		if(!getperms('0') && !check_class($pref['news_editauthor']))
+		if(!$this->getController()->mayChooseAuthor())
 		{
 
 			$auth = ($curVal) ? intval($curVal) : USERID;
