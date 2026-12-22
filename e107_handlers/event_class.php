@@ -20,7 +20,52 @@ class e107_event
 	var $functions = array();
 	var $includes = array();
 
-	protected $coreEvents;
+	/** @var array the core events the notification settings offer, by category, each with the language term that describes it */
+	protected $coreEvents = array(
+
+		'session'	=> array(
+
+			'user_signup_submitted'		=> 'NU_LAN_2',
+			'user_signup_activated'		=> 'NU_LAN_3',
+			'login' 					=> 'NU_LAN_4',
+			'logout'					=> 'NU_LAN_5',
+			'user_xup_login'			=> 'NU_LAN_6',
+			'user_xup_signup'			=> 'NU_LAN_7',
+			'user_ban_flood'			=> 'NS_LAN_2',
+			'user_ban_failed_login'		=> 'NS_LAN_3',
+			'user_profile_display'      => 'NU_LAN_8',
+			'user_profile_edit'         => 'NU_LAN_9',
+			'user_ip_changed'           => 'NU_LAN_10'
+
+		),
+
+		'administrators'	=> array(
+			'admin_password_update'		=> 'NA_LAN_1',
+			'admin_user_created'		=> 'NA_LAN_2',
+			'admin_user_activated'		=> 'NA_LAN_3'
+
+		),
+
+		'news'	=> array(
+
+			'admin_news_created'	=> 'NN_LAN_3',
+			'admin_news_updated'	=> 'NN_LAN_4',
+			'admin_news_deleted'	=> 'NN_LAN_5',
+			'admin_news_notify'     => 'NN_LAN_6',
+			'user_news_submit'		=> 'NN_LAN_2',
+
+		),
+
+		'mail'	=> array(
+
+			'maildone'			=> 'NM_LAN_2',
+		),
+
+		'file'	=> array(
+			'user_file_upload'	=> 'NF_LAN_2',
+		),
+
+	);
 	private $triggered = array();
 
 	protected $oldCoreEvents = array(
@@ -82,56 +127,34 @@ class e107_event
 	function coreList()
 	{
 
-		$this->coreEvents = array( // used by e_notify admin area.
+		$described = array();
 
-			'session'	=> array(
+		foreach($this->coreEvents as $category => $events)
+		{
+			foreach($events as $event => $description)
+			{
+				$described[$category][$event] = defset($description, $event);
+			}
+		}
 
-				'user_signup_submitted'		=> NU_LAN_2,
-				'user_signup_activated'		=> NU_LAN_3,
-				'login' 					=> NU_LAN_4,
-				'logout'					=> NU_LAN_5,
-				'user_xup_login'			=> NU_LAN_6,
-				'user_xup_signup'			=> NU_LAN_7,
-				'user_ban_flood'			=> NS_LAN_2,
-				'user_ban_failed_login'		=> NS_LAN_3,
-				'user_profile_display'      => NU_LAN_8,
-				'user_profile_edit'         => NU_LAN_9,
-				'user_ip_changed'           => defset('NU_LAN_10', 'User IP changed')
+		return $described; 	
+	}
 
-			),
+	/**
+	 * @param string $eventname
+	 * @return bool whether the notification settings offer this core event, under its present name or its former one
+	 */
+	public function isCoreEvent($eventname)
+	{
+		foreach($this->coreEvents as $events)
+		{
+			if(isset($events[$eventname]))
+			{
+				return true;
+			}
+		}
 
-			'administrators'	=> array(
-				'admin_password_update'		=> NA_LAN_1,
-				'admin_user_created'		=> NA_LAN_2,
-				'admin_user_activated'		=> NA_LAN_3
-
-			),
-
-			'news'	=> array(
-
-				'admin_news_created'	=> NN_LAN_3,
-				'admin_news_updated'	=> NN_LAN_4,
-				'admin_news_deleted'	=> NN_LAN_5,
-				'admin_news_notify'     => NN_LAN_6,
-				'user_news_submit'		=> NN_LAN_2,
-
-			),
-
-			'mail'	=> array(
-
-				'maildone'			=> NM_LAN_2,
-			),
-
-			'file'	=> array(
-
-				//		'fileupload'		=> NF_LAN_2,
-				'user_file_upload'	=> NF_LAN_2,
-			),
-
-		);
-
-
-		return $this->coreEvents; 	
+		return isset($this->oldCoreEvents[$eventname]);
 	}
 
 	/**
@@ -228,11 +251,22 @@ class e107_event
 					try
 					{
 					
-						if (!class_exists($class)) // stale notify_prefs entry: plugin class removed/renamed
+						$missing = null;
+
+						if(!class_exists($class)) // stale notify_prefs entry: plugin class removed/renamed
 						{
-							$logError = array('name'=>$eventname,'location'=>$location,'class'=>$class,'method'=>$method,'error'=>'class does not exist');
+							$missing = 'class does not exist';
+						}
+						elseif(strpos($method, '::') === false && !method_exists($class, $method) && !method_exists($class, '__call'))
+						{
+							$missing = 'method does not exist';
+						}
+
+						if($missing !== null)
+						{
+							$logError = array('name'=>$eventname,'location'=>$location,'class'=>$class,'method'=>$method,'error'=>$missing);
 							e107::getLog()->add('Event Trigger failed',$logError,E_LOG_WARNING,'EVENT_01');
-							trigger_error('Event Trigger failed: class does not exist: '.print_r($logError,true), E_USER_WARNING);
+							trigger_error('Event Trigger failed: '.$missing.': '.print_r($logError,true), E_USER_WARNING);
 							continue;
 						}
 
@@ -246,12 +280,12 @@ class e107_event
 					}
 					catch(Exception $e)
 					{
-						e107::getLog()->add('Event Trigger failed',array('name'=>$eventname,'location'=>$location,'class'=>$class,'method'=>$method,'error'=>$e),E_LOG_WARNING,'EVENT_01');
+						e107::getLog()->add('Event Trigger failed',array('name'=>$eventname,'location'=>$location,'class'=>$class,'method'=>$method,'error'=>$this->describeFailure($e)),E_LOG_WARNING,'EVENT_01');
 						continue;
 					}
 					catch(\Throwable $e) // PHP7+: also catch \Error; never reached on PHP5.6 where \Exception catches every throwable
 					{
-						e107::getLog()->add('Event Trigger failed',array('name'=>$eventname,'location'=>$location,'class'=>$class,'method'=>$method,'error'=>$e),E_LOG_WARNING,'EVENT_01');
+						e107::getLog()->add('Event Trigger failed',array('name'=>$eventname,'location'=>$location,'class'=>$class,'method'=>$method,'error'=>$this->describeFailure($e)),E_LOG_WARNING,'EVENT_01');
 						continue;
 					}
 				}
@@ -271,6 +305,17 @@ class e107_event
 			}
 		}
 		return (isset($ret) ? $ret : false);
+	}
+
+	/**
+	 * What a failed callback is logged as: its trace would hold the event's data.
+	 *
+	 * @param \Exception|\Throwable $failure
+	 * @return string
+	 */
+	private function describeFailure($failure)
+	{
+		return get_class($failure).': '.$failure->getMessage().' in '.$failure->getFile().':'.$failure->getLine();
 	}
 
 	/**
