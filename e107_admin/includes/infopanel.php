@@ -38,7 +38,64 @@ class adminstyle_infopanel
 			return;
 		}
 
+		$gate = e107::getOutboundGate();
 
+		$updateChecks = e107::getUser()->isMainAdmin() ? $this->updateChecks($gate) : '';
+
+		$cache = e107::getCache();
+		$xml = e107::getXml();
+		$tp = e107::getParser();
+
+		$more = "<div class='right'><a rel='external' href='".ADMINFEEDMORE."'>".LAN_MORE."</a></div>";
+
+		$this->feeds = array(
+			'e-adminfeed'        => array('query' => 'mode=core&type=feed', 'tab' => 'coreFeed', 'caption' => LAN_GENERAL, 'style' => " style='min-height:300px'", 'more' => $more, 'feed' => new e107\Admin\DashboardFeed('core', $cache, $gate, $xml, $tp)),
+			'e-adminfeed-plugin' => array('query' => 'mode=addons&type=plugin', 'tab' => 'pluginFeed', 'caption' => LAN_PLUGIN, 'style' => '', 'more' => '', 'feed' => new e107\Admin\DashboardFeed('plugin', $cache, $gate, $xml, $tp)),
+			'e-adminfeed-theme'  => array('query' => 'mode=addons&type=theme', 'tab' => 'themeFeed', 'caption' => LAN_THEMES, 'style' => '', 'more' => '', 'feed' => new e107\Admin\DashboardFeed('theme', $cache, $gate, $xml, $tp)),
+		);
+
+		$feedRenewals = '';
+
+		foreach($this->feeds as $id => $panel)
+		{
+			if($panel['feed']->isDue())
+			{
+				$feedRenewals .= "$('#".$id."').load('".e_ADMIN."admin.php?".$panel['query']."&e-token=".defset('e_TOKEN')."');\n";
+			}
+		}
+
+		$code = "
+		jQuery(function($){
+  			".$feedRenewals."
+  		    ".$updateChecks."
+
+		});
+		";
+
+
+
+
+
+
+
+
+		e107::js('inline',$code,'jquery');
+
+		if (isset($_POST['submit-mye107']) || varset($_POST['submit-mymenus']))
+		{
+			$this->savePref('core-infopanel-mye107', $_POST['e-mye107']);
+			$this->savePref('core-infopanel-menus', $_POST['e-mymenus']);
+		}
+
+		$this->iconlist = e107::getNav()->adminLinks();
+	}
+
+	/**
+	 * @param \e107\Outbound\Gate $gate
+	 * @return string the dashboard script asking whether the core or the add-ons need updating, which boot.php answers for the main admin alone
+	 */
+	private function updateChecks($gate)
+	{
 		$coreUpdateCheck = '';
 		$addonUpdateCheck = '';
 
@@ -88,8 +145,6 @@ class adminstyle_infopanel
 			$coreUpdateCheck = (e107::getSession()->get('core-update-status') === true) ? $coreUpdateFound : $coreUpdateNone;
 		}
 
-		$gate = e107::getOutboundGate();
-
 		if($gate->permitsUnprompted(e107\Outbound\Endpoints::ADDON_CATALOGUE) && (new e107\Admin\AddonUpdateStatus(e107::getCache(), e107::getSession()))->get() === null)
 		{
 			$addonUpdateCheck = "
@@ -98,55 +153,7 @@ class adminstyle_infopanel
 
 		}
 
-
-
-		$cache = e107::getCache();
-		$xml = e107::getXml();
-		$tp = e107::getParser();
-
-		$more = "<div class='right'><a rel='external' href='".ADMINFEEDMORE."'>".LAN_MORE."</a></div>";
-
-		$this->feeds = array(
-			'e-adminfeed'        => array('query' => 'mode=core&type=feed', 'tab' => 'coreFeed', 'caption' => LAN_GENERAL, 'style' => " style='min-height:300px'", 'more' => $more, 'feed' => new e107\Admin\DashboardFeed('core', $cache, $gate, $xml, $tp)),
-			'e-adminfeed-plugin' => array('query' => 'mode=addons&type=plugin', 'tab' => 'pluginFeed', 'caption' => LAN_PLUGIN, 'style' => '', 'more' => '', 'feed' => new e107\Admin\DashboardFeed('plugin', $cache, $gate, $xml, $tp)),
-			'e-adminfeed-theme'  => array('query' => 'mode=addons&type=theme', 'tab' => 'themeFeed', 'caption' => LAN_THEMES, 'style' => '', 'more' => '', 'feed' => new e107\Admin\DashboardFeed('theme', $cache, $gate, $xml, $tp)),
-		);
-
-		$feedRenewals = '';
-
-		foreach($this->feeds as $id => $panel)
-		{
-			if($panel['feed']->isDue())
-			{
-				$feedRenewals .= "$('#".$id."').load('".e_ADMIN."admin.php?".$panel['query']."&e-token=".defset('e_TOKEN')."');\n";
-			}
-		}
-
-		$code = "
-		jQuery(function($){
-  			".$feedRenewals."
-  		    ".$coreUpdateCheck."
-  		    ".$addonUpdateCheck."
-
-		});
-		";
-
-
-
-
-
-
-
-
-		e107::js('inline',$code,'jquery');
-
-		if (isset($_POST['submit-mye107']) || varset($_POST['submit-mymenus']))
-		{
-			$this->savePref('core-infopanel-mye107', $_POST['e-mye107']);
-			$this->savePref('core-infopanel-menus', $_POST['e-mymenus']);
-		}
-
-		$this->iconlist = e107::getNav()->adminLinks();
+		return $coreUpdateCheck.$addonUpdateCheck;
 	}
 
 	/**
