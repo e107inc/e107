@@ -584,7 +584,7 @@ class userlogin
 
 
 	/**
-	 * Hand a password check made outside {@see userlogin::login()} to the failure arm a wrong login takes, without the LOGINMESSAGE a login menu on the same page would show.
+	 * Hand a password check made outside {@see userlogin::login()} to the failure arm a wrong login takes, without the messages a sign-in form would show; the caller says what went wrong.
 	 * @param string $username - as entered
 	 * @return bool always false, so a caller can return it directly
 	 */
@@ -592,7 +592,10 @@ class userlogin
 	{
 		defined('LOGINMESSAGE') or define('LOGINMESSAGE', '');
 
-		return $this->invalidLogin($username, LOGIN_BAD_PW);
+		$this->invalidLogin($username, LOGIN_BAD_PW);
+		e107::getMessage()->reset();
+
+		return false;
 	}
 
 

@@ -224,6 +224,38 @@ class UsersettingsPasswordReauthCest
 
 
 	/**
+	 * The confirmation says whether a password is right, as the sign-in form does, so guesses made there count towards the same ban.
+	 */
+	public function aWrongCurrentPasswordCountsAsAFailedLogin(AcceptanceTester $I)
+	{
+		$I->resetFloodProtection();
+		$this->haveMember($I, 'countedguess');
+		$I->loginAsMember('countedguess', self::MEMBER_PASS);
+		$failures = array('gen_type' => 'failed_login', 'gen_chardata' => 'User attempted to login with incorrect password ::: User name: countedguess');
+
+		$this->postSettings($I, 'countedguess', array('email' => 'countedguess-new@example.test'));
+		list($action, $fields) = $this->confirmationForm($I);
+		$fields['currentpassword'] = 'NotTheCurrentPassword!';
+		$I->sendPostRequest($action, $fields);
+		$I->see('Incorrect Password');
+		$I->dontSee("details don't match any registered user");
+		$I->sendPostRequest($action, $fields);
+		$I->seeNumRecords(2, 'e107_generic', $failures);
+
+		$fields['currentpassword'] = '';
+		$I->sendPostRequest($action, $fields);
+		$I->see('Incorrect Password');
+		$I->seeNumRecords(2, 'e107_generic', $failures);
+
+		$fields['currentpassword'] = self::MEMBER_PASS;
+		$I->sendPostRequest($action, $fields);
+		$I->seeNumRecords(2, 'e107_generic', $failures);
+
+		$I->updateInDatabase('e107_generic', array('gen_datestamp' => 1), $failures);
+	}
+
+
+	/**
 	 * The confirmation page has nowhere to show a validation error, so a submission
 	 * that has one is answered with the errors and saves nothing.
 	 */
