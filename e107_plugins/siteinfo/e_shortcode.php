@@ -42,7 +42,7 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 
 			if(defined('e_MEDIA') && is_writable(e_MEDIA."temp/") && ($resized = e107::getMedia()->resizeImage($path, e_MEDIA."temp/".basename($realPath),'h='.$h)))
 			{
-				$path = e107::getParser()->createConstants($resized);
+				$path = e107::getParser()->createConstants($resized, 'mix');
 			}
 		}
 

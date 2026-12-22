@@ -15,6 +15,12 @@
 class siteinfo_shortcodesTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\ScratchFiles;
+
+	protected function _after()
+	{
+		$this->removeScratch();
+	}
 
 	public function testAButtonInTheImagesFolderPrintsItsAddress()
 	{
@@ -42,6 +48,22 @@ class siteinfo_shortcodesTest extends \Codeception\Test\Unit
 	public function testASiteWithoutAButtonPrintsNone()
 	{
 		self::assertSame('', $this->buttonStoredAs(''));
+	}
+
+	public function testTheButtonInAnEmailLeavesItsFolderForTheMailerToFillIn()
+	{
+		$copy = $this->makeMediaTemp().'800x61_button.png';
+
+		try
+		{
+			$printed = $this->buttonStoredAs('{e_IMAGE}button.png', array('type' => 'email', 'h' => 61));
+		}
+		finally
+		{
+			self::removeFiles(array($copy));
+		}
+
+		self::assertStringContainsString('<img src="{e_MEDIA}temp/800x61_button.png"', $printed);
 	}
 
 	/**
