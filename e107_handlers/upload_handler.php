@@ -382,7 +382,7 @@ function process_uploaded_files($uploaddir, $fileinfo = FALSE, $options = NULL)
 						$error = LANUPLOAD_10;
 					break;
 					case 251: // File type not allowed (our error code)
-						$error = LANUPLOAD_1." ".$files['type'][$key]." ".LANUPLOAD_2." ({$file_status})";
+						$error = LANUPLOAD_1." ".$tp->attributeValue($files['type'][$key])." ".LANUPLOAD_2." ({$file_status})";
 					break;
 					case 252: // File uploaded OK, but couldn't save it
 						$error = LANUPLOAD_4." [".str_replace("../", "", $uploaddir)."]";
