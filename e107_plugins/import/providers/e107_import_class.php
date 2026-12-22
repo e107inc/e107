@@ -36,6 +36,9 @@ class e107_import extends base_import_class
 	public $description	= 'Reads 0.7 and 0.8 version files';
 	public $supported	= array('users', 'page', 'pagechapter');
 	public $mprefix		= 'e107_';
+
+	/** @var array[] categories of the old Content plugin, by id, each with its content_parent, content_class and dates */
+	private $contentCategories = array();
 	
 	function init()
 	{
@@ -77,6 +80,17 @@ class e107_import extends base_import_class
 			break;
 
 		    case 'page' :
+		  	    $this->contentCategories = array();
+		  	    $query =  "SELECT content_id, content_parent, content_class, content_datestamp, content_enddate FROM {$this->DBPrefix}pcontent WHERE `content_parent` = '0' OR `content_parent` LIKE '0.%'";
+		        $result = $this->ourDB->gen($query);
+
+				if ($result === false) return false;
+
+				while($row = $this->ourDB->fetch())
+				{
+					$this->contentCategories[(int) $row['content_id']] = $row;
+				}
+
 		  	    $query =  "SELECT * FROM {$this->DBPrefix}pcontent WHERE `content_parent` > 0";
 		        $result = $this->ourDB->gen($query);
 
@@ -126,7 +140,7 @@ class e107_import extends base_import_class
 			$target['page_rating_flag']     = (int) $source['content_rate'];
 		//	$target['page_password']		= $source['post_password'];
 			$target['page_order']           = (int) $source['content_order'];
-			$target['page_class']	        = (int) $source['content_class'];
+			$target['page_class']	        = $this->pageClass($source);
 
 
 
@@ -135,6 +149,99 @@ class e107_import extends base_import_class
 
 	}
 
+
+	/**
+	 * @param array $source a pcontent row, an item or a category
+	 * @return int the class that could read it in the old Content plugin; e_UC_NOBODY when nobody could, and when it took membership of two classes
+	 */
+	private function pageClass($source)
+	{
+		if($source['content_refer'] === 'sa' || !$this->isWithinDates($source))
+		{
+			return e_UC_NOBODY;
+		}
+
+		$classes = array($source['content_class']);
+		$seen = array();
+		$parent = $source['content_parent'];
+
+		while(($id = $this->contentParentId($parent)) !== 0)
+		{
+			if(!isset($this->contentCategories[$id]) || isset($seen[$id]) || !$this->isWithinDates($this->contentCategories[$id]))
+			{
+				return e_UC_NOBODY;
+			}
+
+			$seen[$id] = true;
+			$classes[] = $this->contentCategories[$id]['content_class'];
+			$parent = $this->contentCategories[$id]['content_parent'];
+		}
+
+		return $this->commonClass($classes);
+	}
+
+	/**
+	 * @param array $row a pcontent row
+	 * @return bool false before its start and from its end on
+	 */
+	private function isWithinDates($row)
+	{
+		$now = time();
+
+		return $row['content_datestamp'] <= $now && ($row['content_enddate'] == 0 || $row['content_enddate'] > $now);
+	}
+
+	/**
+	 * @param string[] $classes
+	 * @return int the one class whose members are in all of $classes, e_UC_NOBODY when no single class says that
+	 */
+	private function commonClass($classes)
+	{
+		if(in_array('', $classes, true))
+		{
+			return e_UC_NOBODY;
+		}
+
+		$classes = array_unique(array_map('intval', $classes));
+
+		if(array_intersect($classes, array(e_UC_NOBODY, e_UC_NEWUSER, e_UC_BOTS)))
+		{
+			return e_UC_NOBODY;
+		}
+
+		$implied = array(e_UC_PUBLIC, e_UC_READONLY);
+
+		if(!in_array(e_UC_GUEST, $classes))
+		{
+			$implied[] = e_UC_MEMBER;
+		}
+
+		if(in_array(e_UC_MAINADMIN, $classes))
+		{
+			$implied[] = e_UC_ADMIN;
+		}
+
+		foreach($implied as $class)
+		{
+			if(count($classes) > 1)
+			{
+				$classes = array_diff($classes, array($class));
+			}
+		}
+
+		return count($classes) === 1 ? (int) reset($classes) : e_UC_NOBODY;
+	}
+
+	/**
+	 * @param string $parent content_parent: "5" on an item in category 5, "0.5" on a category in it, "0" on a top category
+	 * @return int the category's id, 0 for none
+	 */
+	private function contentParentId($parent)
+	{
+		$parts = explode('.', $parent);
+
+		return (int) end($parts);
+	}
 
 	private function checkHtml($text)
 	{
@@ -165,7 +272,7 @@ class e107_import extends base_import_class
 		$target['chapter_icon']                 = $source['content_icon'];
 		$target['chapter_order']                = 0;
 		// $target['chapter_template']        = '';
-		// $target['chapter_visibility']      = 0;
+		$target['chapter_visibility']           = $this->pageClass($source);
 		// $target['chapter_fields']          = '';
 
 		return $target;  // comment out to debug
