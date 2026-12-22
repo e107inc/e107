@@ -205,14 +205,15 @@ trait BootedCli
 	 * @param string $version the version plug_installed carries for it
 	 * @param array $get the query string the child is opened with, as e_QUERY and as $_GET
 	 * @param string $php statements to run once the plugin is installed
+	 * @param array $constants name => value, defined before class2.php could
 	 * @return array the output lines, stdout and stderr interleaved, then the exit status
 	 */
-	protected function bootPluginInCli($plugin, $version, array $get, $php)
+	protected function bootPluginInCli($plugin, $version, array $get, $php, array $constants = array())
 	{
 		$seed = "error_reporting(E_ALL); \$_GET = ".var_export($get, true)."; ";
 		$seed .= "e107::getConfig()->setPref('plug_installed/".$plugin."', '".$version."'); ";
 
-		return $this->runInBootedCliDefining(array('e_QUERY' => http_build_query($get)), $seed.$php);
+		return $this->runInBootedCliDefining(array('e_QUERY' => http_build_query($get)) + $constants, $seed.$php);
 	}
 
 	/**
