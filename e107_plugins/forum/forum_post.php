@@ -1750,7 +1750,7 @@ class forum_post_handler
 
 
 	/**
-	 * @return plugin_forum_post_shortcodes the post shortcodes, set to the forum, the thread and the post this page handles
+	 * @return e_shortcode the forum's post shortcodes, or the class a site keeps in their place, set to the forum, the thread and the post this page handles
 	 */
 	private function postShortcodes()
 	{
@@ -1763,7 +1763,9 @@ class forum_post_handler
 	 */
 	private function withoutUntouchedPost(array $postVals)
 	{
-		if($this->action === 'edit' && $this->postShortcodes()->keepsStoredPost($_POST))
+		$sc = $this->postShortcodes();
+
+		if($this->action === 'edit' && method_exists($sc, 'keepsStoredPost') && $sc->keepsStoredPost($_POST))
 		{
 			unset($postVals['post_entry']);
 		}

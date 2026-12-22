@@ -16,6 +16,9 @@ class ForumPostEditorAreaCest
 	/** An edit holding markup, which a save filters by the class of the post's author. */
 	const EDITED = 'Edited <b title=k4w2>bold</b> <img src=x data-feb=6> and [b]code[/b]';
 
+	/** Where a site keeps its own class of the forum's post shortcodes. */
+	const OWN_SHORTCODES = 'e107_core/override/shortcodes/batch/forum_post_shortcodes.php';
+
 	/** @var array ids from {@see \Helper\ForumFixture::haveForumStructure()} */
 	private $ids;
 
@@ -36,6 +39,7 @@ class ForumPostEditorAreaCest
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->restoreSitePrefs();
 		$I->dropForumProbe();
 	}
 
@@ -103,6 +107,28 @@ class ForumPostEditorAreaCest
 		$I->submitForm('#dataform', array('post' => \Test\EditorFixtures::FONT_EDITED), 'update_reply');
 
 		$I->assertSame(\Test\EditorFixtures::FONT_EDITED_FILTERED, $this->stored($I, $this->adminsPost));
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param \Codeception\Example $edit
+	 * @example { "button": "update_reply" }
+	 * @example { "button": "update_thread" }
+	 */
+	public function anEditedPostIsStoredAsBeforeWhereTheSiteHasItsOwnPostShortcodes(AcceptanceTester $I, \Codeception\Example $edit)
+	{
+		$thread = $I->haveForumThread('Fixture Thread Own', $this->ids['forumA'], 1);
+		$first = $I->haveForumPost(\Test\EditorCorpus::stored('font'), $thread, $this->ids['forumA'], 1);
+		$form = \Helper\ForumFixture::POST_FORM.'edit&id='.$thread.'&post='.$first;
+		$I->writeAppFile(self::OWN_SHORTCODES, "<?php\nclass override_plugin_forum_post_shortcodes extends e_shortcode\n{\n\tpublic function sc_forum_post_breadcrumb()\n\t{\n\t\treturn 'k4w2 own shortcodes';\n\t}\n}\n");
+		$I->haveSitePrefUntilAfter('sc_batch_override', 'forum_post_shortcodes');
+		$I->loginAsAdmin();
+		$I->amOnPage($form);
+		$I->see('k4w2 own shortcodes');
+
+		$this->post($I, $form, array('subject' => 'Fixture Thread Own', 'post' => \Test\EditorFixtures::FONT_EDITED, $edit['button'] => 'Update'));
+
+		$I->assertSame(\Test\EditorFixtures::FONT_EDITED_FILTERED, $this->stored($I, $first));
 	}
 
 	public function aMembersEditedPostIsFilteredAsBefore(AcceptanceTester $I)
