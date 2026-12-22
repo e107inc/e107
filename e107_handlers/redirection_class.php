@@ -393,6 +393,57 @@ class redirection
 
 	
 	/**
+	 * Tells whether this request gets the page of one of the self exceptions. Of these, index.php can only serve an e_LOGIN that e107_config.php sets.
+	 *
+	 * @return bool
+	 */
+	private function servesSelfException()
+	{
+		if(!in_array(e_SELF, $this->self_exceptions))
+		{
+			return false;
+		}
+
+		if(!deftrue('e_SINGLE_ENTRY'))
+		{
+			return basename(e_SELF) === defset('e_PAGE');
+		}
+
+		$asked = rtrim(e_REQUEST_HTTP, '/').'/';
+
+		return e_SELF === e_LOGIN && !isset($_GET['route']) && !$this->hasAddressOfAnotherScript()
+			&& substr(rtrim(e_SELF, '/').'/', -strlen($asked)) === $asked;
+	}
+
+	/**
+	 * @return bool whether this request has the address of a script of the site other than the one that runs
+	 */
+	private function hasAddressOfAnotherScript()
+	{
+		$script = preg_replace('#\.php.*$#i', '.php', str_replace(SITEURL, '', e_SELF));
+		$runs = deftrue('e_SINGLE_ENTRY') ? $script === 'index.php' : basename($script) === defset('e_PAGE');
+
+		return !$runs && is_file(e_ROOT.$script);
+	}
+
+	/**
+	 * Tells whether a members-only exception covers this request. One that matches index.php covers every route asked for there.
+	 *
+	 * @param string $exception
+	 * @return bool
+	 */
+	private function isCoveredBy($exception)
+	{
+		if(strpos(e_SELF, $exception) === false || $this->hasAddressOfAnotherScript())
+		{
+			return false;
+		}
+
+		return !deftrue('e_SINGLE_ENTRY') || !isset($_GET['route'])
+			|| in_array(e_SELF, array(SITEURL, SITEURL.'index.php', SITEURL.'index.php/'));
+	}
+
+	/**
 	 * Check if user is logged in.
 	 *
 	 * @return void
@@ -417,7 +468,7 @@ class redirection
 		{
 			return;
 		}
-		if(in_array(e_SELF, $this->self_exceptions))
+		if($this->servesSelfException())
 		{
 			return;
 		}
@@ -428,7 +479,7 @@ class redirection
 		foreach (e107::getPref('membersonly_exceptions') as $val)
 		{
 			$srch = trim($val);
-			if(!empty($srch) && strpos(e_SELF, $srch) !== false)
+			if(!empty($srch) && $this->isCoveredBy($srch))
 			{
 				return;
 			}
