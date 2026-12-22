@@ -205,6 +205,22 @@ class forum_view_shortcodesTest extends \Codeception\Test\Unit
 		}
 	}
 
+	/** A member's address with curly brackets in it stays one address in the topic's e-mail link. */
+	public function testAnAddressWithCurlyBracketsOpensNoShortcode()
+	{
+		$this->sc->setScVar('postInfo', array('user_name' => 'ann', 'user_hideemail' => 0, 'user_email' => 'a}{SITENAME}{A=b@example.com'));
+
+		self::assertStringContainsString("'mailto:a}{SITENAME}{A=b@example.com'", $this->sc->sc_emailimg());
+	}
+
+	/** An ordinary address prints the e-mail link it always has. */
+	public function testAnOrdinaryAddressPrintsTheSameEmailLink()
+	{
+		$this->sc->setScVar('postInfo', array('user_name' => 'ann', 'user_hideemail' => 0, 'user_email' => 'ann@example.com'));
+
+		self::assertStringContainsString("<a href='mailto:ann@example.com'>", $this->sc->sc_emailimg());
+	}
+
 	/** A member's display name stored with markup prints as text wherever a topic names the member. */
 	public function testAMembersNameStoredWithMarkupPrintsAsText()
 	{

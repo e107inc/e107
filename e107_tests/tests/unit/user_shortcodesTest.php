@@ -397,4 +397,15 @@ class user_shortcodesTest extends \Codeception\Test\Unit
 			$this->assertStringContainsString(self::storedNameAsText(), $html);
 		}
 	}
+
+	/** The address link prints the address, curly brackets included. */
+	public function testAnAddressLinkPrintsTheAddressAndOpensNoShortcode()
+	{
+		foreach(array('a}{SITENAME}{A=b@example.com', 'ann@example.com') as $address)
+		{
+			$this->sc->setVars(array('user_hideemail' => 0, 'user_email' => $address));
+
+			$this->assertSame($address, $this->sc->sc_user_email_link());
+		}
+	}
 }
