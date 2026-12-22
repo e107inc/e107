@@ -23,6 +23,7 @@ class ForumIndexViewListCest
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->dropThemeFixtures();
 		$I->purgeForumPermCache();
 		$I->dropForumProbe();
 	}
@@ -77,12 +78,41 @@ class ForumIndexViewListCest
 	}
 
 	/**
+	 * A category is listed for its sub-forums even when the forum they sit under belongs to another category.
+	 */
+	public function aSectionListedForItsSubForumsAloneIsClosedLikeAnyOther(AcceptanceTester $I)
+	{
+		$I->writeAppFile('e107_themes/bootstrap5/templates/forum/forum_template.php', <<<'PHP'
+<?php
+$FORUM_TEMPLATE['main']['start'] = "<div id='fixture-index'>";
+$FORUM_TEMPLATE['main']['parent_start'] = "<section><h3>{PARENTNAME}</h3>";
+$FORUM_TEMPLATE['main']['forum'] = "<p>{FORUMNAME}</p>";
+$FORUM_TEMPLATE['main']['parent_end'] = "<hr></section>";
+$FORUM_TEMPLATE['main']['end'] = "</div>";
+PHP
+		);
+		$I->haveSiteTheme('bootstrap5');
+		$host = $this->haveForumIn($I, 'Public', 0);
+		$left = $I->haveForum('Fixture Left Category', 'fixture-left-category', 0, 0, 3);
+		$I->haveForum('Fixture Sub-forum', 'fixture-sub-forum', $left, \Helper\ForumFixture::CLASS_MOD_A, 4, 0, null, null, $host);
+		$I->purgeForumPermCache();
+
+		$I->resetAllCookies();
+		$I->amOnPage(self::INDEX);
+
+		$I->see('Fixture Public Forum', '#fixture-index p');
+		$I->see('Fixture Left Category', '#fixture-index h3');
+		$I->seeNumberOfElements('#fixture-index h3', 2);
+		$I->seeNumberOfElements('#fixture-index hr', 2);
+	}
+
+	/**
 	 * A category open to $categoryClass holding a forum, a thread and a post open to everyone.
 	 *
 	 * @param AcceptanceTester $I
 	 * @param string $label
 	 * @param int $categoryClass
-	 * @return void
+	 * @return int the forum's id
 	 */
 	private function haveForumIn(AcceptanceTester $I, $label, $categoryClass)
 	{
@@ -92,5 +122,7 @@ class ForumIndexViewListCest
 		$forum = $I->haveForum('Fixture '.$label.' Forum', $sef.'-forum', $category, \Helper\ForumFixture::CLASS_MOD_A, 2);
 		$thread = $I->haveForumThread('Fixture '.$label.' Thread', $forum, 1);
 		$I->haveForumPost('Opening post in '.$label, $thread, $forum, 1);
+
+		return $forum;
 	}
 }
