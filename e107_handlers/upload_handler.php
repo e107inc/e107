@@ -230,6 +230,11 @@ function process_uploaded_files($uploaddir, $fileinfo = FALSE, $options = NULL)
 				{
 					$first_error = 4; // Standard error code for zero size file
 				}
+				elseif (!$allowed_filetypes)
+				{
+					$first_error = 251;
+					$file_status = 1;
+				}
 				elseif ($files['size'][$key] > $max_upload_size)
 				{
 					$first_error = 254;
@@ -810,7 +815,9 @@ function get_image_mime($filename, $extended = false)
 	{
 		trigger_error(__METHOD__.' is deprecated. Use e107::getFile()->getAllowedFileTypes(); instead.', E_USER_DEPRECATED);
 
-		return e107::getFile()->getAllowedFileTypes();
+		$types = e107::getFile()->getAllowedFileTypes();
+
+		return $file_mask ? array_intersect_key($types, array_flip(explode(',', preg_replace('/[\s.]+/', '', strtolower($file_mask))))) : $types;
 	}
 
 
