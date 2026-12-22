@@ -16,8 +16,16 @@
 		/** @var string|null online_user_id of a row a test put on the online list */
 		private $onlineUserId;
 
+		/** @var int[] accounts a test added */
+		private $userIds = array();
+
 		protected function _after()
 		{
+			if($this->userIds)
+			{
+				e107::getDb()->createQueryBuilder()->delete('user')->whereIn('user_id', $this->userIds)->execute();
+			}
+
 			if(null !== $this->onlineUserId)
 			{
 				e107::getDb()->createQueryBuilder()->delete('online')->where('online_user_id', $this->onlineUserId)->execute();
@@ -165,6 +173,65 @@
 		}
 
 		/**
+		 * @dataProvider namesStoredInTwoForms
+		 */
+		public function testAMemberSignsInByWhatTheyTypeHoweverItIsStored($allowEmailLogin, $typed, array $stored)
+		{
+			$id = $this->haveUser($stored + array('user_name' => 'maryobrien', 'user_loginname' => 'maryobrien', 'user_email' => 'mary@example.test'));
+
+			$this->assertSame($id, $this->signedInAs($allowEmailLogin, $typed));
+		}
+
+		public function namesStoredInTwoForms()
+		{
+			$encoded = array('user_loginname' => 'mary&#039;s', 'user_email' => 'mary.o&#039;brien@example.test');
+
+			return array(
+				'an address stored encoded, where only that is allowed' => array(1, "mary.o'brien@example.test", $encoded),
+				'an address stored encoded, where both are allowed'     => array(2, "mary.o'brien@example.test", $encoded),
+				'a login name stored encoded'                           => array(0, "mary's", $encoded),
+				'a login name with an ampersand'                        => array(0, 'mary&co', array('user_loginname' => 'mary&amp;co')),
+				'an imported address stored as typed'                   => array(1, "mary.o'brien@example.test", array('user_email' => "mary.o'brien@example.test")),
+			);
+		}
+
+		public function testTheEncodedAccountIsTheOneThatSignsInWhereBothFormsExist()
+		{
+			$this->haveUser(array('user_name' => 'imported', 'user_loginname' => "mary's", 'user_email' => 'imported@example.test'));
+			$id = $this->haveUser(array('user_name' => 'edited', 'user_loginname' => 'mary&#039;s', 'user_email' => 'edited@example.test'));
+
+			$this->assertSame($id, $this->signedInAs(0, "mary's"));
+		}
+
+		/**
+		 * @param int $allowEmailLogin the preference
+		 * @param string $typed login name or address
+		 * @return int|null id of the member who is signed in
+		 */
+		private function signedInAs($allowEmailLogin, $typed)
+		{
+			$restore = $this->withCorePrefs(array('allowEmailLogin' => $allowEmailLogin));
+
+			try
+			{
+				$lg = new userlogin();
+
+				if(!$lg->login($typed, self::FIXTURE_PASS, 0, '', true))
+				{
+					return null;
+				}
+
+				$data = $lg->getUserData();
+
+				return (int) $data['user_id'];
+			}
+			finally
+			{
+				$restore();
+			}
+		}
+
+		/**
 		 * @param string $name
 		 * @param string $xup
 		 * @param int|null $join defaults to now
@@ -172,19 +239,31 @@
 		 */
 		private function haveProviderUser($name, $xup, $join = null)
 		{
-			$id = e107::getDb()->insert('user', array(
+			return $this->haveUser(array(
 				'user_name'      => $name,
 				'user_loginname' => $name,
 				'user_login'     => $name,
 				'user_email'     => $name.'@example.com',
-				'user_password'  => md5(self::FIXTURE_PASS),
 				'user_join'      => $join === null ? time() : $join,
-				'user_ban'       => USER_VALIDATED,
-				'user_class'     => '',
 				'user_xup'       => $xup,
 			));
+		}
+
+		/**
+		 * @param array $fields column => value, over an active member's
+		 * @return int user id
+		 */
+		private function haveUser(array $fields)
+		{
+			$id = e107::getDb()->createQueryBuilder()->insert('user')->insertGetId(\Test\Rows::user($fields + array(
+				'user_password' => md5(self::FIXTURE_PASS),
+				'user_join'     => time(),
+				'user_ban'      => USER_VALIDATED,
+				'user_class'    => '',
+			)));
 
 			$this->assertNotEmpty($id);
+			$this->userIds[] = (int) $id;
 
 			return (int) $id;
 		}
