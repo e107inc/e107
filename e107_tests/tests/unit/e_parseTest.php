@@ -1043,6 +1043,16 @@ EXPECTED;
 	}
 
 
+			public function testASchemaTemplateThatIsNotJsonLeavesLaterShortcodesTheirAttributes()
+			{
+				$sc = e107::getScBatch('news')->setScVar('news_item', array('news_id' => 1, 'news_title' => 'Test', 'news_sef' => 'test', 'news_datestamp' => 1735689600));
+				$link = $this->tp->parseTemplate('{NEWS_TITLE: link=1}', true, $sc);
+
+				self::assertStringContainsString('style=', $link);
+				self::assertFalse($this->tp->parseSchemaTemplate('{"@type": "FAQPage", ', true, $sc));
+				self::assertSame($link, $this->tp->parseTemplate('{NEWS_TITLE: link=1}', true, $sc));
+			}
+
 			public function testCreateConstants()
 			{
 				$tests = [
