@@ -30,7 +30,7 @@ $ns = e107::getRender();
 
 require_once(HEADERF);
 
-$pagerSelf = strtr(e_REQUEST_SELF, array(',' => '%2C', '=' => '%3D', '{' => '%7B', '}' => '%7D'));
+$pagerSelf = e107::encodeNextprevUrl(e_REQUEST_SELF);
 
 
 $action = 'exit';
