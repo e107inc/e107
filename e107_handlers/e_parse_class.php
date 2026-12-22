@@ -8200,6 +8200,11 @@ class e_parse
 		}
 		*/
 
+		if ($doc->documentElement === null)
+		{
+			return '';
+		}
+
 		$this->removeTextThatEndsEarly($doc, $doc);
 
 		$cleaned = $doc->saveHTML($doc->documentElement); // $doc->documentElement fixes utf-8/entities issue. @see http://stackoverflow.com/questions/8218230/php-domdocument-loadhtml-not-encoding-utf-8-correctly
