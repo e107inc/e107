@@ -189,9 +189,14 @@ if (isset($_POST['updatelimits']))
 			$message .= DOWLAN_126."<br/>";
 		}
 	}
+	$limitIds = $sql->createQueryBuilder()->select('gen_id')->from('generic')->where('gen_type', 'download_limit')->fetchColumn();
 	foreach(array_keys($_POST['count_num']) as $idLim)
 	{
 		$idLim = intval($idLim);
+		if (!in_array($idLim, $limitIds))
+		{
+			continue;
+		}
 		if (!$_POST['count_num'][$idLim] && !$_POST['count_days'][$idLim] && !$_POST['bw_num'][$idLim] && !$_POST['bw_days'][$idLim])
 		{
 			//All entries empty - Remove record
