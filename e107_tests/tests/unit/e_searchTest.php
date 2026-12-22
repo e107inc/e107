@@ -458,8 +458,6 @@
 		/**
 		 * Renders the search page for the news handler, over a news item seeded in the child.
 		 *
-		 * Word boundaries stay off so that the one regular expression path runs the same on MySQL 5.7 and 8.
-		 *
 		 * @param int $preTitle the pre_title pref: 0 none, 1 the handler's own, 2 the text in $preTitleAlt
 		 * @param string $preTitleAlt the pre_title_alt pref
 		 * @return string the page
@@ -467,8 +465,7 @@
 		private function renderNewsResults($preTitle, $preTitleAlt)
 		{
 			$seed = self::seedNewsItem();
-			$seed .= "e107::getConfig('search')->setPref('mysql_sort', 0); ";
-			$seed .= "e107::getConfig('search')->setPref('boundary', 0); ";
+			$seed .= self::phpSortedSeed();
 
 			$this->newsSeeded = true;
 
