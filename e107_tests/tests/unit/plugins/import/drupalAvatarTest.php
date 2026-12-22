@@ -135,6 +135,52 @@ class drupalAvatarTest extends \Test\Unit
 			'The source site chooses the address, so the admin page must show it as text');
 	}
 
+	public function testADrupal7PictureIsAskedForInTheSourceSitesFilesFolder()
+	{
+		self::assertSame(array('http://drupal.example.net/sites/default/files/pictures/picture-5.png'),
+			$this->requestedWithFilesPath('s:19:"sites/default/files";'));
+	}
+
+	/** Drupal stores the folder as one serialized text, so nothing else in that row may be decoded. */
+	public function testAFilesPathThatIsNotOneTextIsLeftOut()
+	{
+		$withoutFolder = array('http://drupal.example.net//pictures/picture-5.png');
+
+		foreach(array(null, '', 'files', 'i:5;', 'a:1:{i:0;s:5:"files";}', 's:9:"files";', 's:5:"files";i:5;') as $stored)
+		{
+			self::assertSame($withoutFolder, $this->requestedWithFilesPath($stored), var_export($stored, true));
+		}
+	}
+
+	public function testAnObjectInTheSourceDatabaseIsNeverBuilt()
+	{
+		$stored = 'O:27:"drupal_avatar_stored_object":0:{}';
+
+		drupal_avatar_stored_object::$used = array();
+
+		self::assertSame(array('http://drupal.example.net//pictures/picture-5.png'), $this->requestedWithFilesPath($stored));
+		self::assertSame(array(), drupal_avatar_stored_object::$used, 'The source site must not choose which classes run here');
+	}
+
+	/**
+	 * @param string|null $stored the source site's `file_public_path` row, as its database holds it
+	 * @return array the addresses the importer asked for
+	 */
+	private function requestedWithFilesPath($stored)
+	{
+		$_POST = array('version' => 7, 'baseUrl' => 'drupal.example.net');
+
+		$this->drupal = new drupal_avatar_double();
+		$this->drupal->init();
+		$this->drupal->fileSaveAvatar(array(
+			'uid'              => 12,
+			'uri'              => 'public://pictures/picture-5.png',
+			'public_file_path' => $stored,
+		));
+
+		return $this->drupal->requested;
+	}
+
 	/**
 	 * Save an avatar the source site answers with nothing for.
 	 *

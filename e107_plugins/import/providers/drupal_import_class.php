@@ -348,7 +348,7 @@ class drupal_import extends base_import_class
 
 			case 7:
 				$src_uri = $row['uri'];
-				$src_pth = unserialize($row['public_file_path']);
+				$src_pth = $this->variableText($row['public_file_path']);
 				$src_pth = $this->fileCreateUrl($src_uri, $src_pth);
 				break;
 
@@ -394,6 +394,23 @@ class drupal_import extends base_import_class
 		$local_path = '-upload-' . $file_name;
 
 		return $local_path;
+	}
+
+
+	/**
+	 * The text kept in a row of Drupal's `variable` table, which stores every value serialized.
+	 *
+	 * @param string|null $stored
+	 * @return string empty when the row is missing or holds anything but one text
+	 */
+	private function variableText($stored)
+	{
+		if (!preg_match('/^s:(\d+):"(.*)";$/sD', (string) $stored, $match) || strlen($match[2]) !== (int) $match[1])
+		{
+			return '';
+		}
+
+		return $match[2];
 	}
 
 

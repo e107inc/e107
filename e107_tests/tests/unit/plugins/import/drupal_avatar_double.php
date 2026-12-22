@@ -30,3 +30,24 @@ class drupal_avatar_double extends drupal_import
 		return file_put_contents(e_TEMP.$localName, $this->bytes) !== false;
 	}
 }
+
+/**
+ * An object somebody left in the source site's database, noting every way it is brought to life.
+ */
+class drupal_avatar_stored_object
+{
+	/** @var string[] */
+	public static $used = array();
+
+	public function __wakeup()
+	{
+		self::$used[] = __FUNCTION__;
+	}
+
+	public function __toString()
+	{
+		self::$used[] = __FUNCTION__;
+
+		return 'files';
+	}
+}
