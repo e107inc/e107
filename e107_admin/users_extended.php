@@ -551,6 +551,39 @@ e107::js('footer-inline', js());
 		}
 
 
+		/**
+		 * Says why when the name is refused.
+		 *
+		 * @param string $name
+		 * @param string $current the field's name so far, empty for a new field
+		 * @return bool false for a name that can't be a column's, a column of the user table, or the name of another field
+		 */
+		private function mayTakeName($name, $current = '')
+		{
+			$ue = e107::getUserExt();
+
+			if(!preg_match('/^[A-Za-z0-9_]+$/D', $name))
+			{
+				e107::getMessage()->addError("Field name may only contain letters, numbers and underscores.");
+				return false;
+			}
+
+			if($name !== $current && $ue->user_extended_reserved($name))
+			{
+				e107::getMessage()->addError("Field name is reserved. Please try a different name.");
+				return false;
+			}
+
+			if(strcasecmp($name, $current) !== 0 && $ue->user_extended_field_exist($name))
+			{
+				e107::getMessage()->addError("Field name already exists");
+				return false;
+			}
+
+			return true;
+		}
+
+
 		// ------- Customize Create --------
 
 		public function beforeCreate($new_data, $old_data)
@@ -560,15 +593,8 @@ e107::js('footer-inline', js());
 			$mes = e107::getMessage();
 
 
-			if($ue->user_extended_field_exist($new_data['user_extended_struct_name']))
+			if(!$this->mayTakeName($new_data['user_extended_struct_name']))
 			{
-				$mes->addError("Field name already exists");
-				return false;
-			}
-
-			if($ue->user_extended_reserved($new_data['user_extended_struct_name']))
-			{
-				$mes->addError("Field name is reserved. Please try a different name.");
 				return false;
 			}
 
@@ -669,6 +695,11 @@ e107::js('footer-inline', js());
 
 			$ue = e107::getUserExt();
 			$mes = e107::getMessage();
+
+			if(isset($new_data['user_extended_struct_name']) && !$this->mayTakeName($new_data['user_extended_struct_name'], $old_data['user_extended_struct_name']))
+			{
+				return false;
+			}
 
 			$new_data = $this->compileData($new_data);
 
@@ -781,8 +812,15 @@ e107::js('footer-inline', js());
 			$ue = e107::getUserExt();
 
 			$ret = "";
+			$preList = $ue->parse_extended_xml('getfile');
+
 			foreach(array_keys($_POST['deactivate']) as $f)
 			{
+				if(!isset($preList[$f]))
+				{
+					continue;
+				}
+
 				// $f becomes part of a SQL table identifier (DROP TABLE ...user_extended_$f)
 				// which cannot be bound; restrict it to identifier-safe characters.
 				$f = preg_replace('/[^a-z0-9_]/i', '', $tp->filter($f));
@@ -1030,7 +1068,7 @@ e107::js('footer-inline', js());
 			{
 				case 'read': // List Page
 
-					return str_replace('plugin_', "<span class='label label-primary'>".LAN_PLUGIN."</span> ",$curVal);
+					return str_replace('plugin_', "<span class='label label-primary'>".LAN_PLUGIN."</span> ", htmlspecialchars($curVal, ENT_QUOTES, 'UTF-8'));
 					break;
 
 				case 'write': // Edit Page
@@ -1240,7 +1278,7 @@ e107::js('footer-inline', js());
 		             'user_extended_struct_id' =>   array ( 'title' => LAN_ID, 'data' => 'int', 'width' => 'auto', 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
 		             'user_extended_struct_name' =>   array ( 'title' => LAN_NAME, 'type' => 'text', 'data' => 'str', 'width' => 'auto', 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
 		             'user_extended_struct_text' =>   array ( 'title' => EXTLAN_79, 'type' => 'text', 'data' => 'str', 'width' => 'auto', 'inline' => true, 'help' => '', 'readParms' => 'constant=1', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
-		             'user_extended_struct_type' =>   array ( 'title' => EXTLAN_2, 'type' => 'hidden', 'nolist'=>true, 'data' => 'int', 'width' => 'auto', 'batch' => true, 'filter' => true, 'help' => '', 'readParms' => '', 'writeParms' => array('default'=>0), 'class' => 'left', 'thclass' => 'left',  ),
+		             'user_extended_struct_type' =>   array ( 'title' => EXTLAN_2, 'type' => 'hidden', 'nolist'=>true, 'data' => 'int', 'width' => 'auto', 'filter' => true, 'help' => '', 'readParms' => '', 'writeParms' => array('default'=>0), 'class' => 'left', 'thclass' => 'left',  ),
 		      //       'user_extended_struct_values' =>   array ( 'title' => "Values", 'type' => 'method', 'nolist'=>true, 'data' => 'str', 'width' => 'auto', 'inline' => true, 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
               //       'user_extended_struct_default' =>   array ( 'title' => LAN_DEFAULT, 'type' => 'text', 'data' => 'str', 'width' => 'auto', 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
 
@@ -1277,7 +1315,23 @@ e107::js('footer-inline', js());
 
 		public function beforeCreate($new_data, $old_data)
 		{
-			return $new_data;
+			return $this->asCategory($new_data);
+		}
+
+		public function beforeUpdate($new_data, $old_data, $id)
+		{
+			return $this->asCategory($new_data);
+		}
+
+		/**
+		 * @param array $data a posted row
+		 * @return array the row with the type of a category, whatever type was posted
+		 */
+		private function asCategory($data)
+		{
+			$data['user_extended_struct_type'] = 0;
+
+			return $data;
 		}
 /*
 		public function afterCreate($new_data, $old_data, $id)
@@ -1290,13 +1344,6 @@ e107::js('footer-inline', js());
 			// do something
 		}
 
-
-		// ------- Customize Update --------
-
-		public function beforeUpdate($new_data, $old_data, $id)
-		{
-			return $new_data;
-		}
 
 		public function afterUpdate($new_data, $old_data, $id)
 		{

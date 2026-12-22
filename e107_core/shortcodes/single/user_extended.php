@@ -42,6 +42,11 @@
 		$sc_style['USER_EXTENDED']['pre'] = (isset($sc_style['USER_EXTENDED'][$key]['pre']) ? $sc_style['USER_EXTENDED'][$key]['pre'] : '');
 		$sc_style['USER_EXTENDED']['post'] = (isset($sc_style['USER_EXTENDED'][$key]['post']) ? $sc_style['USER_EXTENDED'][$key]['post'] : '');
 
+		if($type !== 'icon' && $ue->user_extended_reserved($fieldname))
+		{
+			return false;
+		}
+
 		$uid = (int) $user;
 
 		if($uid === 0)
