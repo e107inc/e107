@@ -223,6 +223,7 @@ class gallery_cat_admin_ui extends e_admin_ui
 		'media_cat_title'    => array(
 			'title'    => LAN_TITLE,
 			'type'     => 'text',
+			'data'     => 'str',
 			'width'    => 'auto',
 			'thclass'  => 'left',
 			'readonly' => false,
@@ -231,6 +232,7 @@ class gallery_cat_admin_ui extends e_admin_ui
 		'media_cat_sef'      => array(
 			'title'   => LAN_SEFURL,
 			'type'    => 'text',
+			'data'    => 'str',
 			'inline'  => true,
 			'width'   => 'auto',
 			'thclass' => 'left',
@@ -238,6 +240,7 @@ class gallery_cat_admin_ui extends e_admin_ui
 		'media_cat_diz'      => array(
 			'title'     => LAN_DESCRIPTION,
 			'type'      => 'bbarea',
+			'data'      => 'str',
 			'width'     => '30%',
 			'readParms' => 'expand=...&truncate=150&bb=1',
 			'readonly'  => false,

@@ -97,13 +97,13 @@ class faq_cat_ui extends e_admin_ui
 			'checkboxes'				=> array('title'=> '',				'type' => null, 			'width' =>'5%', 'forced'=> TRUE, 'thclass'=>'center', 'class'=>'center'),
 			'faq_info_icon' 			=> array('title'=> LAN_ICON,		'type' => 'icon',			'width' => '5%', 'thclass' => 'left', 'writeParms'=>'glyphs=1' ),	 
 			'faq_info_id'				=> array('title'=> LAN_ID,			'type' => 'number',			'width' =>'5%', 'forced'=> TRUE),     		
-         	'faq_info_title' 			=> array('title'=> LAN_TITLE,		'type' => 'text',			'width' => 'auto', 'thclass' => 'left', 'readParms'=>'editable=1'), 
-         	'faq_info_about' 			=> array('title'=> LAN_DESCRIPTION,	'type' => 'bbarea',			'width' => '30%', 'readParms' => 'expand=...&truncate=50&bb=1'), // Display name
+         	'faq_info_title' 			=> array('title'=> LAN_TITLE,		'type' => 'text', 'data' => 'str',			'width' => 'auto', 'thclass' => 'left', 'readParms'=>'editable=1'), 
+         	'faq_info_about' 			=> array('title'=> LAN_DESCRIPTION,	'type' => 'bbarea', 'data' => 'str',			'width' => '30%', 'readParms' => 'expand=...&truncate=50&bb=1'), // Display name
 		 	'faq_info_parent' 			=> array('title'=> LAN_CATEGORY,	'type' => 'dropdown',		'width' => '5%', 'writeParms'=>''),		
 			'faq_info_class' 			=> array('title'=> LAN_VISIBILITY,	'type' => 'userclass',		'width' => 'auto', 'data' => 'int', 'inline'=>true),
-			'faq_info_metad' 			=> array('title'=> LAN_META_DESCRIPTION,	'type' => 'text',			'width' => 'auto', 'thclass' => 'left', 'readParms'=>'editable=1'),
-			'faq_info_metak' 			=> array('title'=> LANA_FAQ_METAK,	'type' => 'tags',			'width' => 'auto', 'thclass' => 'left', 'readParms'=>'editable=1'), 				
-			'faq_info_sef' 				=> array('title'=> LAN_SEFURL,		'type' => 'text',			'width' => 'auto', 'thclass' => 'left', 'inline'=>true, 'writeParms'=>'size=xxlarge'), 				
+			'faq_info_metad' 			=> array('title'=> LAN_META_DESCRIPTION,	'type' => 'text', 'data' => 'str',			'width' => 'auto', 'thclass' => 'left', 'readParms'=>'editable=1'),
+			'faq_info_metak' 			=> array('title'=> LANA_FAQ_METAK,	'type' => 'tags', 'data' => 'str',			'width' => 'auto', 'thclass' => 'left', 'readParms'=>'editable=1'), 				
+			'faq_info_sef' 				=> array('title'=> LAN_SEFURL,		'type' => 'text', 'data' => 'str',			'width' => 'auto', 'thclass' => 'left', 'inline'=>true, 'writeParms'=>'size=xxlarge'), 				
 	
 			'faq_info_order' 			=> array('title'=> LAN_ORDER,		'type' => 'number',			'width' => '5%', 'thclass' => 'left' ),	
 			'options' 					=> array('title'=> LAN_OPTIONS,		'type' => null,				'width' => '10%', 'forced'=>TRUE, 'thclass' => 'center last', 'class' => 'center','readParms'=>array('sort'=>1))
