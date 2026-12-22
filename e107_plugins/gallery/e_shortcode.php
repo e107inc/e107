@@ -50,7 +50,9 @@ class gallery_shortcodes extends e_shortcode
 
 		if(vartrue($this->curCat))
 		{
-			$breadcrumb[] = array('text' => $this->sc_gallery_cat_title('title'), 'url' => e107::getUrl()->create('gallery/index/list', array('media_cat_sef' => $this->curCat, 'from' => $this->from)));
+			$sef = !empty($this->var['media_cat_sef']) ? $this->var['media_cat_sef'] : $this->curCat;
+			$address = array_filter(array('media_cat_sef' => $sef, 'from' => $this->from));
+			$breadcrumb[] = array('text' => $this->sc_gallery_cat_title('title'), 'url' => e107::getUrl()->create('gallery/index/list', $address));
 		}
 
 		//var_dump($breadcrumb);
