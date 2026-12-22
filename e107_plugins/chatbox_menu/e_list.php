@@ -17,6 +17,8 @@ class list_chatbox_menu
 
 	function __construct($parent)
 	{
+		e107::lan('chatbox_menu', e_LANGUAGE);
+
 		$this->parent = $parent;
 	}
 
