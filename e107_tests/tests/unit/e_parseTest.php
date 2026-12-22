@@ -1876,6 +1876,8 @@ EXPECTED;
 			'before a placeholder' => array('<a href=&quot;x&amp;{X}colon;y&quot;>s</a>', '<a href="x&amp;{X}colon;y">s</a>'),
 			'around a placeholder' => array('<a href=&quot;x&amp;col{X}on;y&quot;>s</a>', '<a href="x&amp;col{X}on;y">s</a>'),
 			'encoded twice'        => array('<a href=&quot;x&amp;amp;colon;y&quot;>s</a>', '<a href="x&amp;amp;colon;y">s</a>'),
+			'a double quote'       => array('<b title=&quot;x&amp;quot; y=1&quot;>s</b>', '<b title="x&quot; y=1">s</b>'),
+			'an apostrophe'        => array('<b title=&#039;x&amp;#039; y=1&#039;>s</b>', "<b title='x&#039; y=1'>s</b>"),
 			'a query string'       => array('<a href=&quot;/a.php?b=1&amp;c=2&quot;>s</a>', '<a href="/a.php?b=1&c=2">s</a>'),
 			'text'                 => array('<p>x&amp;colon;y &amp; z</p>', '<p>x&colon;y & z</p>'),
 		);
