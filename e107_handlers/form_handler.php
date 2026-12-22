@@ -4570,6 +4570,7 @@ var_dump($select_options);*/
 				case 'title':
 				case 'label':
 				case 'maxlength':
+				case 'minlength':
 				case 'wrap':
 				case 'autocomplete':
 				case 'pattern':
@@ -4779,6 +4780,7 @@ var_dump($select_options);*/
 			'other' 		=> '',
 			'autocomplete' 	=> '',
 			'maxlength'		=> '',
+			'minlength'		=> '',
 			'wrap'          => '',
 			'multiple'      => '',
 
