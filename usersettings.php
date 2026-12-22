@@ -728,6 +728,11 @@ class usersettings_front // Begin Usersettings rewrite.
 				if ($userMethods->CheckPassword($_POST['currentpassword'], $udata['user_loginname'], $udata['user_password']) === false) // Use old data to validate
 				{  // Invalid password
 
+					if(!empty($_POST['currentpassword']))
+					{
+						(new userlogin())->noteFailedPassword($udata['user_loginname']);
+					}
+
 					$mes->addError("<p>".LAN_INCORRECT_PASSWORD."</p>");
 					$mes->addError("<a class='btn btn-danger' href='".e107::getUrl()->create('user/myprofile/edit')."'>".LAN_BACK."</a>");
 
