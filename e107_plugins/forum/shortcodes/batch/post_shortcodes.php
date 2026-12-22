@@ -284,21 +284,21 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		{
 			if(!empty($this->var['initial_post']))
 			{
-				return $ret . "<input class='btn btn-primary button' type='submit' name='update_thread' value='".LAN_FORUM_3023."' />";
+				return $ret . "<input class='btn btn-primary button' type='submit' name='update_thread' data-disable='true' value='".LAN_FORUM_3023."' />";
 			}
 			else // editing a reply.
 			{
-				return $ret . "<input class='btn btn-primary button' type='submit' name='update_reply' value='".LAN_FORUM_3024."' />";
+				return $ret . "<input class='btn btn-primary button' type='submit' name='update_reply' data-disable='true' value='".LAN_FORUM_3024."' />";
 			}
 		}
 
 		if ($this->var['action'] == 'nt') // new thread.
 		{
-			$ret .= "<input class='btn btn-primary button' type='submit' name='newthread' value='".LAN_FORUM_2005."' />";
+			$ret .= "<input class='btn btn-primary button' type='submit' name='newthread' data-disable='true' value='".LAN_FORUM_2005."' />";
 		}
 		else // new reply or quoted reply.
 		{
-			$ret .= "<input class='btn btn-primary button' type='submit' name='reply' value='".LAN_FORUM_2006."' />";
+			$ret .= "<input class='btn btn-primary button' type='submit' name='reply' data-disable='true' value='".LAN_FORUM_2006."' />";
 		}
 
 		return $ret;
