@@ -43,8 +43,8 @@
  * separated by '|', if present they will be used as lablels instead page numbers; language constants are supported
  * - plugin (string) [optional]: plugin name used for template loading
  * - tmpl_prefix (string) [optional]: template keys prefix; core supported are 'default' and 'dropdown', default depends on 'old_np' pref
- * - navcount (int) [optional]: number of navigation items to be shown, minimal allowed value is 4, default is 10
- * - nonavcount (no value) [optional]: if is set it'll disable navigation counting (navcount will be ignored)
+ * - navcount (int) [optional]: number of navigation items to be shown, minimal allowed value is 4, maximal 1000, default is 10
+ * - nonavcount (no value) [optional]: if is set every page is listed, up to 1000 (navcount will be ignored)
  * - bullet (string) [optional]: currently it should contain the markup to be prepended to the navigation item title
  *
  * WARNING: You have to do rawuldecode() on url, caption and title parameter values (before passing them to the shortcode)
@@ -261,15 +261,16 @@ function nextprev_shortcode($parm = null)
 		if(isset($parm['nonavcount']))
 		{
 			$navcount = $total_pages;
-			$navmid = 0;
 		}
 		else
 		{
 			// navigation number settings
 			$navcount = abs(intval(vartrue($parm['navcount'], 10))); // prevent infinite loop!
 			if($navcount < 4) $navcount = 4;
-			$navmid = floor($navcount/2);
 		}
+
+		$navcount = min($navcount, 1000);
+		$navmid = floor($navcount/2);
 		
 
 		// get template - nextprev_template.php, support for plugin template locations - myplug/templates/nextprev_template.php
@@ -373,7 +374,7 @@ function nextprev_shortcode($parm = null)
 		$e_vars_loop = new e_vars();
 		$e_vars_loop->bullet = stripslashes($bullet); // fix magicquotes 
 		$ret_items = array();
-		for($c = $loop_start; $c < $loop_end; $c++)
+		for($c = $loop_start, $listed = 0; $c < $loop_end && $listed < $navcount; $c++, $listed++)
 		{
 			$label = '';
 			if(varset($pagetitle[$c]))
