@@ -193,6 +193,15 @@ class import_main_ui extends e_admin_ui
 
 	//	print_a($_POST);
 
+		$type = isset($_GET['type']) && is_string($_GET['type']) ? $_GET['type'] : '';
+
+		if(!isset($this->providers[$type]))
+		{
+			$this->listPage();
+
+			return;
+		}
+
 		if(!empty($_POST['import_delete_existing_data']))
 		{
 			$this->deleteExisting = varset($_POST['import_delete_existing_data'],0);
@@ -222,7 +231,7 @@ class import_main_ui extends e_admin_ui
 
 
 
-		$this->showImportOptions($_GET['type']);	
+		$this->showImportOptions($type);
 
 	}
 
