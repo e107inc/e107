@@ -1239,6 +1239,44 @@
 			$this->assertStringContainsString('>Hi&lt;/textarea&gt;&lt;b&gt;</textarea>', $html);
 		}
 
+		public function choiceFields()
+		{
+			return array(
+				'radio'    => array('radio', 'one|', '<b>Bold</b>'),
+				'checkbox' => array('checkbox', '', '<b>Bold</b>'),
+				'dropdown' => array('dropdown', '', 'Bold'),
+			);
+		}
+
+		/**
+		 * @dataProvider choiceFields
+		 * @param string $name
+		 * @param string $value
+		 * @param string $shown
+		 */
+		public function testRenderElementShowsAChoiceWithoutScript($name, $value, $shown)
+		{
+			$struct = $this->haveFieldValues($name, $value.'<b>Bold</b><img src=&quot;x&quot; alt=&quot;a onerror=alert(1) b&quot;>');
+
+			$html = preg_replace('/ value=(["\']).*?\1/s', '', $this->ue->renderElement($struct, ''));
+
+			$this->assertStringContainsString($shown, $html);
+			$this->assertStringNotContainsString('onerror=', $html);
+		}
+
+		/** Choices that look like numbers, each beside one it equals only loosely. */
+		public function testACheckboxFieldTicksOnlyTheStoredChoices()
+		{
+			$choices = array('0', 'Red', '3', '3 or more', 'Tom &amp; Jerry', 'O&#039;Brien');
+			$ticked = array('Red', '3 or more', "O'Brien");
+			$struct = $this->haveFieldValues('checkbox', implode(',', $choices));
+
+			$html = $this->ue->renderElement($struct, e107::serialize($ticked));
+
+			$this->assertSame(3, substr_count($html, ' checked='));
+			$this->assertSame(e107::getForm()->checkboxes('ue[user_checkbox][]', $choices, $ticked, array('useLabelValues' => 1)), $html);
+		}
+
 		public function testRenderElementKeepsAStoredEncodedValueAsItWas()
 		{
 			$html = $this->ue->renderElement($this->ue->getFields()['text'], 'O&#039;Brien &amp; co');
