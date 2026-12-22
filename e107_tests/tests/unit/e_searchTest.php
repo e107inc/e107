@@ -936,13 +936,8 @@
 		 */
 		private static function removeNewsItem()
 		{
-			$php = "\$gone = e107::getDb()->delete('news', \"news_title = '" . self::NEWS_TITLE
-				. "'\") !== false; ";
-			$php .= "\$gone = e107::getDb()->delete('news_category', \"category_name = '" . self::CATEGORY_NAME
-				. "'\") !== false && \$gone; ";
-			$php .= "if(!\$gone) { echo 'The seeded news item outlived the case that put it there.'; exit(1); } ";
-
-			return $php;
+			return \Test\NewsSeed::removal(self::NEWS_TITLE, array("e107::getDb()->delete('news_category', \"category_name = '"
+				. self::CATEGORY_NAME . "'\")"));
 		}
 
 		/**

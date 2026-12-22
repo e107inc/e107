@@ -16,6 +16,7 @@
 class socialProviderNameAdminTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 
 	/** A name holding a quote and a markup tag, as a hand-made post could store before the save refused names no provider has. */
 	const POSTED_NAME = "Old'Provider<b>";
@@ -256,7 +257,7 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	 */
 	private function serverFieldFlags($page)
 	{
-		$fields = $this->query($page, '//input[@name="social_login[Mastodon][url]"]');
+		$fields = self::pageXPath($page)->query('//input[@name="social_login[Mastodon][url]"]');
 
 		self::assertSame(1, $fields->length, "The page did not print one url field for Mastodon:\n".$page);
 
@@ -345,7 +346,7 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	 */
 	private function onlyRow($page)
 	{
-		$rows = $this->query($page, '//tr[starts-with(@id, "social-login-row-")]');
+		$rows = self::pageXPath($page)->query('//tr[starts-with(@id, "social-login-row-")]');
 
 		self::assertSame(1, $rows->length, "The page did not print one provider row:\n".$page);
 
@@ -358,27 +359,11 @@ class socialProviderNameAdminTest extends \Codeception\Test\Unit
 	 */
 	private function onlySuccessOf($messages)
 	{
-		$items = $this->query($messages, '//div[contains(@class, "alert-success")]//div[@class="s-message-item"]');
+		$items = self::pageXPath($messages)->query('//div[contains(@class, "alert-success")]//div[@class="s-message-item"]');
 
 		self::assertSame(1, $items->length, "The update did not leave one success message:\n".$messages);
 
 		return $items->item(0);
-	}
-
-	/**
-	 * @param string $html
-	 * @param string $xpath
-	 * @return DOMNodeList what $xpath finds in $html, parsed as a browser would
-	 */
-	private function query($html, $xpath)
-	{
-		$dom = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$dom->loadHTML('<?xml encoding="utf-8"?>'.$html);
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
-
-		return (new DOMXPath($dom))->query($xpath);
 	}
 
 	/**

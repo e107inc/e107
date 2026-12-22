@@ -14,6 +14,7 @@
 class searchAuthorFilterTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Helper\SearchPage;
 
 	const KEYWORD = 'quokkaprobe';
@@ -38,16 +39,15 @@ class searchAuthorFilterTest extends \Codeception\Test\Unit
 	{
 		if($this->seeded)
 		{
-			$this->outputOfBootedCli(
-				"e107::getDb()->delete('comments', \"comment_comment LIKE '".self::KEYWORD."%'\"); "
-				. "e107::getDb()->delete('news', \"news_title = '".self::NEWS_TITLE."'\"); "
-			);
+			$this->outputOfBootedCli(\Test\NewsSeed::removal(self::NEWS_TITLE, array(
+				"e107::getDb()->delete('comments', \"comment_comment LIKE '".self::KEYWORD."%'\")"
+			)));
 		}
 	}
 
 	public function testTheAuthorFieldSendsThePickedMemberUnderTheKeyTheSearchAreasRead()
 	{
-		$xpath = $this->searchPageXPath($this->renderSearchPage('_blank'));
+		$xpath = self::pageXPath($this->renderSearchPage('_blank'));
 
 		$this->assertSame(1, $xpath->query("//*[@id='search-advanced']//input[@name='author']")->length,
 			'The author field must send the member it picked as author, which is what every search area reads.');

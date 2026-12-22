@@ -18,6 +18,7 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 {
 	use \Test\HideGlobals;
 	use \Test\CorePrefs;
+	use \Test\PageXPath;
 
 	/** A link whose title holds both kinds of quote, as e107 stores it in a post. */
 	const QUOTED_LINK = '<p><a href=&quot;#&quot; title=&quot;a &#039; &amp;quot; data-x=1 b=&amp;quot;&quot;>t</a></p>';
@@ -218,9 +219,7 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 		require_once(e_PLUGIN.'tinymce4/plugins/e107/parser.php');
 		$converter = $this->make('e107TinyMceParser');
 		$converter->setHtmlClass(e_UC_PUBLIC);
-		$editor = new DOMDocument();
-		$editor->loadHTML('<body>'.$converter->toHTML($this->richTextBox('quote', $entry, $author)).'</body>');
-		$quoted = $editor->getElementsByTagName('a')->item(0);
+		$quoted = self::bodyXPath($converter->toHTML($this->richTextBox('quote', $entry, $author)))->query('//a')->item(0);
 
 		self::assertSame('a \' " data-x=1 b="', $quoted->getAttribute('title'), $entry);
 		self::assertFalse($quoted->hasAttribute('data-x'), $entry);

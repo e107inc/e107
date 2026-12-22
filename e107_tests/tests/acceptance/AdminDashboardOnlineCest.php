@@ -46,6 +46,7 @@ class AdminDashboardOnlineCest
 		$I->startFollowingRedirects();
 		$I->amOnPage('/'.\Helper\P8Fixture::PROBE_FILE.'?p8=cleanup');
 		$I->deleteAppFile(\Helper\P8Fixture::PROBE_FILE);
+		$I->see('P8_OK cleanup');
 	}
 
 	/**
