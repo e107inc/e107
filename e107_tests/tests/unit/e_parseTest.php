@@ -1049,8 +1049,56 @@ EXPECTED;
 				$link = $this->tp->parseTemplate('{NEWS_TITLE: link=1}', true, $sc);
 
 				self::assertStringContainsString('style=', $link);
-				self::assertFalse($this->tp->parseSchemaTemplate('{"@type": "FAQPage", ', true, $sc));
+				self::assertSame('{"@type": "FAQPage", ', $this->tp->parseSchemaTemplate('{"@type": "FAQPage", ', true, $sc));
 				self::assertSame($link, $this->tp->parseTemplate('{NEWS_TITLE: link=1}', true, $sc));
+				self::assertFalse($this->tp->parseSchemaTemplate('{"@type": "FAQPage", ', true, $sc, array()));
+				self::assertSame($link, $this->tp->parseTemplate('{NEWS_TITLE: link=1}', true, $sc));
+			}
+
+			/**
+			 * @dataProvider schemaPieces
+			 * @param string $expected
+			 * @param string $piece
+			 */
+			public function testAPieceOfASchemaIsFilledFromTheValuesGivenWithIt($expected, $piece)
+			{
+				$vars = new e_vars(array('PROBE' => 'filled'));
+
+				$filled = $this->tp->parseSchemaTemplate($piece, true, null, $vars);
+
+				self::assertIsString($filled);
+				self::assertSame($expected, preg_replace('/\s+/', '', $filled));
+			}
+
+			/**
+			 * @return string[][]
+			 */
+			public function schemaPieces()
+			{
+				return array(
+					'a start'    => array('{"name":"filled","mainEntity":[', '{"name":"{PROBE}","mainEntity":['),
+					'an item'    => array('{"name":"filled"}', '{"name":"{PROBE}"}'),
+					'an end'     => array(']}', ']}'),
+					'no text'    => array('', ''),
+				);
+			}
+
+			public function testAShortcodeThatThrowsLeavesTheParserOutOfSchemaMode()
+			{
+				$sc = $this->make('e_shortcode', array('getWrapperID' => function () { throw new RuntimeException('probe'); }));
+				$mode = new \e107\Reflection\ReflectionProperty('e_parse_shortcode', 'mode');
+
+				try
+				{
+					$this->tp->parseSchemaTemplate('{"name": "{PROBE}", ', true, $sc);
+					self::fail('precondition: the shortcode batch throws');
+				}
+				catch(RuntimeException $e)
+				{
+					self::assertSame('probe', $e->getMessage());
+				}
+
+				self::assertSame('default', $mode->getValue(e107::getScParser()));
 			}
 
 			public function testCreateConstants()
