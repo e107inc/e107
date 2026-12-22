@@ -21,6 +21,15 @@ if (!defined('e107_INIT')) { exit; }
  */
 class rss_addons
 {
+	/** @var int what a v1 addon reads as $this->limit while {@see rss_addons::includeAddon()} includes it */
+	private $limit = 0;
+
+	/** @var string what it reads as $this->topicid */
+	private $topicid = '';
+
+	/** @var string what it reads as $this->parm */
+	private $parm = '';
+
 	/**
 	 * Every feed the installed plugins declare, flattened across plugins.
 	 *
@@ -59,13 +68,14 @@ class rss_addons
 	{
 		static $v1feeds = array(); // include_once only runs the file the first time
 
+		$reader = new self();
 		$ret = array();
 
 		self::loadLan();
 
 		foreach(self::folders() as $plugin)
 		{
-			$v1feed = self::includeAddon($plugin);
+			$v1feed = $reader->includeAddon($plugin);
 
 			if($v1feed === false)
 			{
@@ -114,11 +124,12 @@ class rss_addons
 	 */
 	public static function legacyKeys()
 	{
+		$reader = new self();
 		$ret = array();
 
 		foreach(self::folders() as $plugin)
 		{
-			if(self::includeAddon($plugin) === false)
+			if(!self::declaresClass($plugin) || $reader->includeAddon($plugin) === false)
 			{
 				continue;
 			}
@@ -170,16 +181,48 @@ class rss_addons
 	}
 
 	/**
+	 * Whether a plugin's addon declares a class, as every addon since v1 does and one with old numbers must.
+	 *
+	 * @param string $plugin folder
+	 * @return bool
+	 */
+	private static function declaresClass($plugin)
+	{
+		$filepath = e_PLUGIN.$plugin.'/e_rss.php';
+
+		if(class_exists($plugin.'_rss', false) || !function_exists('token_get_all'))
+		{
+			return true;
+		}
+
+		if(!is_readable($filepath))
+		{
+			return false;
+		}
+
+		foreach(token_get_all(file_get_contents($filepath)) as $token)
+		{
+			if(is_array($token) && $token[0] === T_CLASS)
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Includes a plugin's addon, returning what a v1 addon assigned while it ran.
 	 *
 	 * A v1 addon declares its feeds by assigning to $eplug_rss_feed at include
 	 * time rather than returning them, so the include has to happen where that
-	 * variable can be read.
+	 * variable can be read. It builds the feed's items in the same run, from
+	 * $sql, $tp and the $this of the object that includes it.
 	 *
 	 * @param string $plugin folder
 	 * @return array|false false when the folder ships no addon
 	 */
-	private static function includeAddon($plugin)
+	private function includeAddon($plugin)
 	{
 		$filepath = e_PLUGIN.$plugin.'/e_rss.php';
 
@@ -188,6 +231,8 @@ class rss_addons
 			return false;
 		}
 
+		$sql = e107::getDb();
+		$tp = e107::getParser();
 		$eplug_rss_feed = array();
 
 		include_once($filepath);
