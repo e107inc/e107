@@ -141,4 +141,5 @@ return [
     'LAN_NEWS_112' => "Select the URL format. Either record count (eg. page=20, page=40, page=60 etc.) or page number (eg. page=1, page=2, page=3 etc.). Warning: If modified some news URLs will need to be re-indexed by search engines.",
     'LAN_NEWS_113' => "Limit to self-authored news posts only",
     'LAN_NEWS_114' => "Enable this preference to restrict group members from viewing and editing news posts authored by other administrators.",
+    'LAN_NEWS_NOTIFY_ITEM_NOT_READABLE' => "No email notification was sent, because visitors cannot read this news item at the moment. Check its visibility, start date and end date.",
 ];

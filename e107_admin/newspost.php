@@ -776,14 +776,18 @@ class news_admin_ui extends e_admin_ui
 	{
 		$visibility = explode(",", $new_data['news_class']);
 
-		if(in_array(e_UC_PUBLIC, $visibility))
+		if(!in_array(e_UC_PUBLIC, $visibility))
 		{
-			e107::getEvent()->trigger('admin_news_notify',$new_data);
-			e107::getMessage()->addSuccess(LAN_NEWS_105);
+			e107::getMessage()->addWarning(LAN_NEWS_106);
+		}
+		elseif(!e_news_item::isVisibleTo($new_data, array(e_UC_PUBLIC)))
+		{
+			e107::getMessage()->addWarning(LAN_NEWS_NOTIFY_ITEM_NOT_READABLE);
 		}
 		else
 		{
-			e107::getMessage()->addWarning(LAN_NEWS_106);
+			e107::getEvent()->trigger('admin_news_notify',$new_data);
+			e107::getMessage()->addSuccess(LAN_NEWS_105);
 		}
 
 

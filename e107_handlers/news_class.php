@@ -36,14 +36,19 @@ class news {
 	protected static $_rewrite_map = null;
 
 	/**
-	 * The author whose news items alone the current administrator may edit, which news_limit_to_self decides.
+	 * The author whose news items alone an administrator may list and edit, which news_limit_to_self decides.
 	 *
+	 * @param e_user_model|null $user the administrator, null for the current one
 	 * @return int that author's user id, or 0 when news_limit_to_self does not limit this administrator
 	 */
-	public function limitedToAuthor()
+	public function limitedToAuthor($user = null)
 	{
 		$class = (int) e107::getPref('news_limit_to_self', 0);
-		$user = e107::getUser();
+
+		if($user === null)
+		{
+			$user = e107::getUser();
+		}
 
 		if($class && $user->checkClass($class, false) && !$user->isMainAdmin())
 		{
@@ -783,6 +788,23 @@ class e_news_item extends e_front_model
 	public static function visibleToClasses($classes, $alias = 'n')
 	{
 		return self::visibleTo(\e107\Userclass\Membership::fromList($classes), $alias);
+	}
+
+	/**
+	 * Whether a member of $classes may read this version of a news item now, by the rule of {@see e_news_item::visibleTo()}; for an item already read, or a version the news table no longer holds.
+	 *
+	 * @param array $item news_class, news_start and news_end
+	 * @param int[] $classes the member's class ids
+	 * @return bool
+	 */
+	public static function isVisibleTo(array $item, array $classes)
+	{
+		$now = time();
+
+		return $item['news_start'] < $now
+			&& (empty($item['news_end']) || $item['news_end'] > $now)
+			&& !in_array((string) e_UC_NOBODY, explode(',', $item['news_class']), true)
+			&& check_class($item['news_class'], $classes);
 	}
 
 	/**
