@@ -226,6 +226,11 @@ if (isset($_POST['register']) && intval($pref['user_reg']) === 1)
 			$_POST['password2'] = $_POST['password1'];
 		}
 
+		if(!$userMethods->maySetSignatureAtSignup())
+		{
+			unset($_POST['signature']);
+		}
+
 		// posted class subscription - check it's only from the public classes.
 		if(!empty($_POST['class']))
 		{
