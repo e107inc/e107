@@ -467,6 +467,12 @@ class phpbb3_import extends base_import_class
 			$text = str_replace($hash,'',$text);
 		}
 
+		if(preg_match('#^<[rt]>#', $text)) // phpBB 3.2 and later wrap the BBCode in XML.
+		{
+			$text = strip_tags($text);
+		}
+
+		$text 		= str_replace(array('&lt;', '&gt;'), array('&amp;lt;', '&amp;gt;'), $text);
 		$text 		= html_entity_decode($text,ENT_NOQUOTES,'UTF-8');
 
 		$detected 	= mb_detect_encoding($text); // 'ISO-8859-1'

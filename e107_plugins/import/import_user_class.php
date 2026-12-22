@@ -28,6 +28,8 @@ To use:
 		c) Call saveUser($userRecord) to write the record to the DB
 */
 
+require_once(__DIR__.'/import_classes.php');
+
 class user_import
 {
 	var $userDB = NULL;
@@ -75,6 +77,9 @@ class user_import
 		'user_name', 'user_loginname', 'user_password'
 	);
   	
+	/** @var string[] what login and the preferences compare or read as it is stored */
+	private $storedAsGiven = array('user_loginname', 'user_password', 'user_prefs');
+
 	// Array is set up with the predefined extended fields which are actually in use
 	var $actualExtended = array();
 
@@ -214,6 +219,9 @@ class user_import
 		
 		$userRecord['user_realm'] 		= '';		// Never carry across these fields
 	    $userRecord['user_pwchange'] 	= 0;
+
+		$userRecord 	= base_import_class::sourceRow($userRecord, $this->storedAsGiven);
+		$extendedFields = base_import_class::sourceRow($extendedFields);
 	
 		if(!$this->userDB->createQueryBuilder()->insert('user')->valuesTyped($userRecord)->execute())
 		{

@@ -9,6 +9,8 @@
  */
 
 
+require_once(__DIR__.'/import_classes.php');
+
 class forum_import
 {
 	var $error;
@@ -78,6 +80,8 @@ class forum_import
 	 */
 	function saveData($row)
 	{	
+		$row = base_import_class::sourceRow($row);
+
 		$result = e107::getDb('forum')->createQueryBuilder()->insert('forum')
 			->valuesTyped($row)->execute();
 		if($result === false)
@@ -184,6 +188,8 @@ class forumthread_import
 	 */
 	function saveData($row)
 	{	
+		$row = base_import_class::sourceRow($row, array('thread_options'));
+
 		$result = e107::getDb('forum')->createQueryBuilder()->insert('forum_thread')
 			->valuesTyped($row)->execute();
 		if($result === false)
@@ -296,6 +302,8 @@ class forumpost_import
 	 */
 	function saveData($row)
 	{	
+		$row = base_import_class::sourceRow($row, array('post_attachments', 'post_options'));
+
 		$result = e107::getDb('forum')->createQueryBuilder()->insert('forum_post')
 			->valuesTyped($row)->execute();
 		if($result === false)
