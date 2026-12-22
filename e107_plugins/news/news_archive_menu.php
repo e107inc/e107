@@ -37,6 +37,8 @@ if(ADMIN && empty($template))
 	$text = "Missing Template. Check that your theme's news_menu_template.php file contains an 'archive' template. ";
 }
 
+$start = $tp->parseTemplate($template['start'], true);
+
 foreach($arr as $year=>$val)
 {
 	if($year == date('Y'))
@@ -60,7 +62,7 @@ foreach($arr as $year=>$val)
 
    );
 
-  $text .=  $tp->simpleParse($template['year_start'], $var);
+  $text .=  $tp->parseTemplate($template['year_start'], true, null, new e_vars($var));
 
 		foreach($val as $month=>$items)
 		{
@@ -73,7 +75,7 @@ foreach($arr as $year=>$val)
                    'MONTH_COUNT'=> count($items),
       );
 
-			$text .=  $tp->simpleParse($template['month_start'], $var);
+			$text .=  $tp->parseTemplate($template['month_start'], true, null, new e_vars($var));
 
       /*
 			if(!empty($parm['badges'])) // param only (no menu-manager config. To be replaced by template.
@@ -89,17 +91,16 @@ foreach($arr as $year=>$val)
 		        $var = array('ITEM_URL'   => $url,
 		                     'ITEM_TITLE' => $tp->toHTML($row['news_title'],false,$tp->shortcodeModifiersForAuthor('TITLE', varset($row['news_author'], 0))),
 		        );
-		        $text .=  $tp->simpleParse($template['item'], $var);
+		        $text .=  $tp->parseTemplate($template['item'], true, null, new e_vars($var));
 			}
-			$text .= $template['month_end'];
+			$text .= $tp->parseTemplate($template['month_end'], true);
 		}
 
-	$text .= $template['year_end'];
+	$text .= $tp->parseTemplate($template['year_end'], true);
 
 }
 
-$start =  $template['start'];   
-$end = $template['end']; ;
+$end = $tp->parseTemplate($template['end'], true);
 
 e107::plugLan('news');
 
