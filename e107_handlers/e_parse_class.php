@@ -6818,7 +6818,7 @@ class e_parse
 		$loading = !empty($options['loading']) ? " loading='" . $options['loading'] . "'" : " loading='lazy'"; // default to lazy.
 
 		$text = $linkStart;
-		$text .= '<img ' . $id . "class='" . $class . $classOnline . "' alt=\"" . $title . "\" src='" . $url . "'  width='" . $width . "' " . $heightInsert . $style . $loading . ' />';
+		$text .= '<img ' . $id . "class='" . $class . $classOnline . "' alt=\"" . $tp->attributeValue($title) . "\" src='" . $tp->attributeValue($url) . "'  width='" . $width . "' " . $heightInsert . $style . $loading . ' />';
 		$text .= $linkEnd;
 
 		//	return $url;

@@ -3159,6 +3159,24 @@ EXPECTED;
 
 	}
 
+	public function testToAvatarPrintsARemoteAddressAsText()
+	{
+		$address = 'https://example.com/a.png?s=1&t=2\'"><b>';
+
+		$image = $this->avatarTag($this->tp->toAvatar(array('user_image' => $address, 'user_name' => 'Anna'), array('w' => 50, 'h' => 50)));
+
+		$this->assertSame($address, $image->getAttribute('src'));
+		$this->assertSame($address, $image->getAttribute('alt'));
+		$this->assertNull($image->nextSibling);
+	}
+
+	public function testToAvatarPrintsItsAltOptionAsTextOnce()
+	{
+		$image = $this->avatarTag($this->tp->toAvatar(array('user_image' => 'https://example.com/a.png'), array('w' => 50, 'h' => 50, 'alt' => 'A & "B"')));
+
+		$this->assertSame('A & "B"', $image->getAttribute('alt'));
+	}
+
 	/**
 	 * The hd option doubles an avatar's dimensions, a default height included.
 	 * @see https://github.com/e107inc/e107/issues/6060
