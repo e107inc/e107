@@ -811,9 +811,22 @@
 
 		public function testBootingRaisesNoDatabaseDeprecationNoticeAgainstCore()
 		{
-			list($output) = $this->runInBootedCli('');
+			list($output) = $this->runInBootedCli('', '', array('cli' => true, 'debug' => true));
 
 			self::assertSame(array(), array_values(preg_grep('/\$sql->\w+\(\) is deprecated/', $output)), implode("\n", $output));
+		}
+
+
+		public function testAScheduledTaskThatCallsAnOlderDatabaseMethodPrintsNoNotice()
+		{
+			$task = "\$sql = e107::getDb(); \$sql->select('user', 'user_id', 'user_id = 1'); echo PHP_EOL.'DONE'.PHP_EOL;";
+
+			list($output) = $this->runInBootedCli($task);
+			self::assertContains('DONE', $output);
+			self::assertSame(array(), array_values(preg_grep('/is deprecated/', $output)));
+
+			list($output) = $this->runInBootedCli($task, '', array('cli' => true, 'debug' => true));
+			self::assertNotEmpty(preg_grep('/\$sql->select\(\) is deprecated/', $output), 'a developer who debugs the task still reads it');
 		}
 
 
