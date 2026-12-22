@@ -854,6 +854,26 @@
 			);
 		}
 
+		/**
+		 * A theme.xml that lists no screenshot leaves the theme with '' where the others have a list of pictures.
+		 */
+		public function testRenderThemeInfoShowsAThemeWithoutAScreenshot()
+		{
+			e107::coreLan('theme', true);
+
+			$html = $this->th->renderThemeInfo(array(
+				'id'            => 1,
+				'name'          => 'Plain',
+				'author'        => 'Somebody',
+				'compatibility' => '2.0',
+				'path'          => 'plain',
+				'preview'       => '',
+			));
+
+			self::assertStringContainsString('Somebody', $html);
+			self::assertStringNotContainsString('<img', $html);
+		}
+
 		public function testFindDefault()
 		{
 			$result = $this->th->findDefault('bootstrap3');
