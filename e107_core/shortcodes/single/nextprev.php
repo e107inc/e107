@@ -178,7 +178,7 @@ function nextprev_shortcode($parm = null)
 		{
 			case 'page':
 				$perpage = 1;
-				$current_page = $current_start;
+				$current_page = max(1, $current_start);
 				$first_page = 1;
 				$next_page = $current_page + 1;
 				$prev_page = $current_page - 1;
@@ -191,11 +191,12 @@ function nextprev_shortcode($parm = null)
 				{
 					return '';
 				}
+				$current_start = max(0, $current_start);
 				$total_pages = ceil($total_items/$perpage);
 				$last_page = ceil($total_pages*$perpage)-$perpage;
 				$current_page = ($current_start/$perpage) + 1;
 				$next_page = $current_page*$perpage;
-				$prev_page = $current_start-$perpage;
+				$prev_page = max(0, $current_start-$perpage);
 				$first_page = 0;
 				$index_add = 0;
 			break;
@@ -466,7 +467,7 @@ function nextprev_shortcode($parm = null)
 			{
 				return '';
 			}
-			$current_start = intval($p[2]);
+			$current_start = max(0, intval($p[2]));
 			$current_page = ($current_start/$perpage) + 1;
 			$total_pages = ceil($total_items/$perpage);
 			$index_add = 0;
@@ -475,7 +476,7 @@ function nextprev_shortcode($parm = null)
 		{
 			$perpage = 1;
 			$exp            = explode(':', $p[2], 2);
-			$current_start = intval(array_pop($exp));
+			$current_start = max(1, intval(array_pop($exp)));
 			$current_page = $current_start;
 			$total_pages = $total_items;
 			$index_add = 1;
@@ -631,7 +632,7 @@ function nextprev_shortcode($parm = null)
 		$next='';
 		if($current_page > 1)
 		{
-			$prevstart = ($current_start - $perpage);
+			$prevstart = max(0, $current_start - $perpage);
 
 			if(substr($url, 0, 5) == 'url::')
 			{

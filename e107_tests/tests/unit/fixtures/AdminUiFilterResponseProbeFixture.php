@@ -59,4 +59,16 @@ class AdminUiFilterResponseProbeFixture extends e_admin_ui
 
 		return $this->_modifyListQry(false, false, false, false, $this->listQry);
 	}
+
+	/**
+	 * @param string $from the offset the address names
+	 * @return array{0: array, 1: string} the list's raw query parts, then its SQL, at 50 rows a page
+	 */
+	public function listQueriesFrom($from)
+	{
+		$this->getRequest()->setAction('list');
+		$this->getRequest()->setQuery('from', $from);
+
+		return array($this->_modifyListQry(true, false, false, 50, ''), $this->_modifyListQry(false, false, false, 50, $this->listQry));
+	}
 }
