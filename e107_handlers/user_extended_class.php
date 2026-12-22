@@ -1240,7 +1240,7 @@ class e107_user_extended
 	/**
 	 * @param array $struct
 	 * @param mixed $curval
-     * @param array $opts
+     * @param array $opts 'shown' goes with a plugin's field, see {@see e_form::withShownValue()}
 	 * @return array|string
 	 */
 	public function renderElement($struct, $curval, $opts=array())
@@ -1312,7 +1312,7 @@ class e107_user_extended
 
 				$attributes['method'] = 'user_'.$struct['user_extended_struct_name'];
 
-				return $form->renderElement($fname,$curval, $attributes);
+				return $form->renderElement($fname, $curval, array_intersect_key((array) $opts, array('shown' => true)) + $attributes);
 			break;
 
 

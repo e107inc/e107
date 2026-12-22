@@ -6798,22 +6798,62 @@ var_dump($select_options);*/
 	}
 
 	/**
-	 * A field as {@see e_form::renderValue()} shows it, with hidden inputs posting its value back, an array element by element; its writeParms stand in for its readParms.
+	 * @param array $attributes field attributes
+	 * @return mixed the field's writeParms, a JSON or a query string parsed
+	 */
+	private function writeParmsOf($attributes)
+	{
+		$parms = vartrue($attributes['writeParms'], array());
+
+		if($fromJson = $this->tp->isJSON($parms))
+		{
+			$parms = $fromJson;
+		}
+
+		if(is_string($parms))
+		{
+			parse_str($parms, $parms);
+		}
+
+		return $parms;
+	}
+
+	/**
+	 * @param string $type field type
+	 * @param mixed $parms parsed writeParms of the field
+	 * @param string $field field name
+	 * @return bool whether the type offers what its optArray holds and $parms have none it can use
+	 */
+	private function lacksOptArray($type, $parms, $field)
+	{
+		return in_array($type, array('dropdown', 'radio', 'checkboxes', 'comma', 'image', 'video'), true) && !$this->hasUsableOptArray($parms, $field);
+	}
+
+	/**
+	 * A field as {@see e_form::renderValue()} shows it, with hidden inputs posting its value back, an array element by element, unless it is read-only in mode 3; its writeParms stand in for its readParms.
 	 *
 	 * @param string $key
 	 * @param mixed $stored the value as stored
 	 * @param mixed $value the value as the form posts it
-	 * @param array $attributes field attributes
+	 * @param array $attributes field attributes; 'shown' replaces $stored, see {@see e_form::withShownValue()}
 	 * @return string
 	 */
 	private function renderReadonlyElement($key, $stored, $value, $attributes)
 	{
+		$stored = isset($attributes['shown']) ? $attributes['shown'] : $stored;
+		unset($attributes['shown']);
+
 		if(!empty($attributes['writeParms']))
 		{
 			$attributes['readParms'] = $attributes['writeParms'];
 		}
 
 		$ret = $this->renderValue($key, $stored, $attributes);
+
+		if(varset($attributes['readonly']) === 3)
+		{
+			return $ret;
+		}
 
 		if(!is_array($value))
 		{
@@ -6890,18 +6930,7 @@ var_dump($select_options);*/
 		$tp = $this->tp;
 		$ret = '';
 
-		$parms = vartrue($attributes['writeParms'], array());
-
-		if($tmpOpt = $tp->isJSON($parms))
-		{
-			$parms = $tmpOpt;
-			unset($tmpOpt);
-		}
-
-		if(is_string($parms))
-		{
-			parse_str($parms, $parms);
-		}
+		$parms = $this->writeParmsOf($attributes);
 
 		$ajaxParms = array();
 
@@ -6938,8 +6967,8 @@ var_dump($select_options);*/
 			$value = html_entity_decode($value, ENT_QUOTES);
 		}
 
-		// Two modes of read-only. 1 = read-only, but only when there is a value, 2 = read-only regardless.
-		if(!empty($attributes['readonly']) && (!empty($value) || vartrue($attributes['readonly'])===2)) // quick fix (maybe 'noedit'=>'readonly'?)
+		// Three modes of read-only. 1 = read-only, but only when there is a value, 2 = read-only regardless, 3 = as 2, and the form does not post the field.
+		if(!empty($attributes['readonly']) && (!empty($value) || in_array($attributes['readonly'], array(2, 3), true))) // quick fix (maybe 'noedit'=>'readonly'?)
 		{
 			return $this->renderReadonlyElement($key, $stored, $value, $attributes);
 		}
@@ -6979,7 +7008,7 @@ var_dump($select_options);*/
 
 
 		// XXX Fixes For the above.  - use optArray variable. eg. $field['key']['writeParms']['optArray'] = array('one','two','three');
-		if(in_array($attributes['type'], array('dropdown', 'radio', 'checkboxes', 'comma', 'image', 'video'), true) && !$this->hasUsableOptArray($parms, $key))
+		if($this->lacksOptArray($attributes['type'], $parms, $key))
 		{
 			return $this->renderReadonlyElement($key, $stored, $value, $attributes);
 		}
@@ -8295,7 +8324,7 @@ var_dump($select_options);*/
 
 				if(empty($writeParms['show'])) // hidden field and not displayed. Render element after the field-set.
 				{
-					$hidden_fields[] = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $att, varset($model_required[$key], array()));
+					$hidden_fields[] = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $this->withShownValue($model, $valPath, $att), varset($model_required[$key], array()));
 
 					continue;
 				}
@@ -8340,7 +8369,7 @@ var_dump($select_options);*/
 				$leftCell = "<span{$required_class}>".defset(vartrue($att['title']), vartrue($att['title'])). '</span>' .$required.$label;
 
 				$leftCell .= $this->help(varset($att['help']));
-				$rightCell = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $att, varset($model_required[$key], array()), $model->getId());
+				$rightCell = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $this->withShownValue($model, $valPath, $att), varset($model_required[$key], array()), $model->getId());
 
 
 				$att['writeParms'] = $writeParms;
@@ -8385,7 +8414,7 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
 	 * @param array         $att  the field's declaration
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, an editor box as {@see e_form::bbareaValue()} gives it, a choice, a read-only or a safestr one through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice or a safestr one through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
 	 */
 	protected function createFieldValue($model, $path, $att)
 	{
@@ -8394,9 +8423,14 @@ var_dump($select_options);*/
 			return $model->getPostedData($path, $model->getData($path));
 		}
 
+		if ($this->isShownWithoutInput($path, $att))
+		{
+			return $this->keptValue($model, $path, $att);
+		}
+
 		$type = varset($att['type']);
 
-		if (!empty($att['readonly']) || varset($att['data']) === 'safestr' || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
+		if (varset($att['data']) === 'safestr' || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
 		{
 			return $model->getIfPosted($path);
 		}
@@ -8410,6 +8444,83 @@ var_dump($select_options);*/
 		}
 
 		return ($type === 'hidden') ? $stored : $this->storedArrayValue($stored);
+	}
+
+	/**
+	 * @param string $path the field's data path
+	 * @param array  $att  the field's declaration
+	 * @return bool whether {@see e_form::renderElement()} may show the field through {@see e_form::renderReadonlyElement()}
+	 */
+	private function isShownWithoutInput($path, $att)
+	{
+		return !empty($att['readonly']) || $this->lacksOptArray(varset($att['type']), $this->writeParmsOf($att), $path);
+	}
+
+	/**
+	 * @param e_front_model $model
+	 * @param string        $path the data path of a field shown without an input
+	 * @param array         $att  the field's declaration
+	 * @return mixed the value its hidden box posts, ready for {@see e_form::renderElement()}: as posted, or, until then, each stored text through {@see e_form::keptText()} where renderElement() decodes it, and as stored in any other array; a safestr one through {@see e_front_model::getIfPosted()}
+	 */
+	private function keptValue($model, $path, $att)
+	{
+		$stored = $model->getData($path);
+
+		if ($model->getPostedData($path) !== null || $stored === null || varset($att['data']) === 'safestr')
+		{
+			return $model->getIfPosted($path);
+		}
+
+		$packed = is_string($stored) && in_array(varset($att['data']), array('array', 'json'), true);
+
+		if (empty($att['multilan']))
+		{
+			return $packed ? $stored : $this->keptText($stored);
+		}
+
+		$value = $packed ? e107::unserialize($stored) : $stored;
+
+		return is_array($value) ? array_map(array($this, 'keptText'), $value) : $this->keptText($value);
+	}
+
+	/**
+	 * @param mixed $stored
+	 * @return mixed a text encoded once more, so that a box nobody sees posts it as it is stored; one with a [code] block, which {@see e_parse::toDB()} encodes again, as {@see e_form::plainTextValue()} gives it; any other value unchanged
+	 */
+	private function keptText($stored)
+	{
+		if (!is_string($stored))
+		{
+			return $stored;
+		}
+
+		return (stripos($stored, '[code') === false) ? str_replace('&', '&amp;', $stored) : $this->plainTextValue($stored, true);
+	}
+
+	/**
+	 * @param e_front_model $model
+	 * @param string        $path the field's data path
+	 * @param array         $att  the field's declaration
+	 * @return array $att, with the value to show under 'shown' where {@see e_form::keptValue()} gives the field's box another
+	 */
+	protected function withShownValue($model, $path, $att)
+	{
+		if (!$this->isShownWithoutInput($path, $att) || !empty($att['linkAddress']))
+		{
+			return $att;
+		}
+
+		$value = $model->getIfPosted($path);
+
+		if (is_string($value) && in_array(varset($att['data']), array('array', 'json'), true) && $model->getPostedData($path) === null)
+		{
+			$array = e107::unserialize($model->getData($path));
+			$value = is_array($array) ? array_map(array($this->tp, 'toForm'), $array) : $value;
+		}
+
+		$value = (!empty($att['multilan']) && is_array($value)) ? varset($value[e_LANGUAGE]) : $value;
+
+		return empty($value) ? $att : array('shown' => $value) + $att;
 	}
 
 	/**
