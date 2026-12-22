@@ -1679,6 +1679,20 @@ class e_parse
 
 
 	/**
+	 * @param string   $pattern
+	 * @param callable $replacement
+	 * @param string   $text
+	 * @return string $text with what $pattern matches replaced, or as it is when it defeats the pattern engine
+	 */
+	private static function replaceOrKeep($pattern, $replacement, $text)
+	{
+		$replaced = preg_replace_callback($pattern, $replacement, $text);
+
+		return ($replaced === null) ? $text : $replaced;
+	}
+
+
+	/**
 	 * Obfuscate every email address in a fragment that is known to carry no markup.
 	 *
 	 * @param string $text
@@ -1693,24 +1707,12 @@ class e_parse
 			return $text;
 		}
 
-		preg_match_all("#(?:[\n\r ]|^)?([a-z0-9\-_.]+?)@([\w\-]+\.([\w\-\.]+\.)*[\w]+)#i", $text, $match);
+		$address = '#(?:\G|(?<![a-z0-9\-_.]))[a-z0-9\-_.]++@[\w\-]++\.(?:[\w\-.]+\.)?\w++#i';
 
-		if (empty($match[0]))
+		return self::replaceOrKeep($address, function ($match) use ($textReplace)
 		{
-			return $text;
-		}
-
-		$srch = array();
-		$repl = array();
-
-		foreach ($match[0] as $eml)
-		{
-			$email = trim($eml);
-			$srch[] = $email;
-			$repl[] = $this->emailObfuscate($email, $textReplace);
-		}
-
-		return str_replace($srch, $repl, $text);
+			return $this->emailObfuscate($match[0], $textReplace);
+		}, $text);
 	}
 
 
@@ -1740,20 +1742,20 @@ class e_parse
 			return '<a class="e-url" href="' . $href . '" ' . $target . '>' . (!empty($textReplace) ? $textReplace : $address) . '</a>';
 		};
 
-		$text = preg_replace_callback("/(" . $start . "[" . $break . " \(])([\w]*?)([\w]*?:\/\/[\w]+[^ \,\"" . $break . "\r\t<]*)/is", function ($match) use ($anchor)
+		$text = self::replaceOrKeep("/(" . $start . "[" . $break . " \(])([\w]*+:\/\/[\w]+[^ \,\"" . $break . "\r\t<]*)/is", function ($match) use ($anchor)
 		{
-			if ($this->toUrlAttribute($match[3]) === '')
+			if ($this->toUrlAttribute($match[2]) === '')
 			{
 				return $match[0];
 			}
 
-			return $match[1] . $match[2] . $anchor($match[3], $match[3]);
+			return $match[1] . $anchor($match[2], $match[2]);
 		}, $text);
-		$text = preg_replace_callback("/(" . $start . "[" . $break . " \(])([\w]*?)((www)\.[^ \,\"\t" . $break . "\r\)<]*)/is", function ($match) use ($anchor)
+		$text = self::replaceOrKeep("/(" . $start . "[" . $break . " \(])([\w]*?)((www)\.[^ \,\"\t" . $break . "\r\)<]*)/is", function ($match) use ($anchor)
 		{
 			return $match[1] . $match[2] . $anchor('http://' . $match[3], $match[3]);
 		}, $text);
-		$text = preg_replace_callback("/(" . $start . "[" . $break . " ])([\w]*?)((ftp)\.[^ \,\"\t" . $break . "\r<]*)/is", function ($match) use ($anchor)
+		$text = self::replaceOrKeep("/(" . $start . "[" . $break . " ])([\w]*?)((ftp)\.[^ \,\"\t" . $break . "\r<]*)/is", function ($match) use ($anchor)
 		{
 			return $match[1] . $match[2] . $anchor($match[4] . '://' . $match[3], $match[3]);
 		}, $text);
