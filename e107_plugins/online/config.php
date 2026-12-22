@@ -81,7 +81,7 @@ $text = "
 	<td colspan='2'>".LAN_ONLINE_ADMIN_1."</td></tr>
 <tr>
 	<td>".LAN_ONLINE_ADMIN_2.":</td>
-	<td><input class='tbox' type='text' name='online_ls_caption' size='30' value='".e107::getParser()->toHTML($menu_pref['online_ls_caption'],"","defs")."' maxlength='200' /></td>
+	<td><input class='tbox' type='text' name='online_ls_caption' size='30' value='".e107::getParser()->attributeValue(e107::getParser()->toHTML($menu_pref['online_ls_caption'],"","defs"))."' maxlength='200' /></td>
 </tr>
 <tr>
 	<td>".LAN_ONLINE_ADMIN_3.":</td>
@@ -103,7 +103,7 @@ $text = "
 </tr>
 <tr>
 	<td>".LAN_ONLINE_ADMIN_5.":</td>
-	<td><input class='tbox' type='text' name='online_caption' size='30' value='".e107::getParser()->toHTML($menu_pref['online_caption'],"","defs")."' maxlength='200' /></td>
+	<td><input class='tbox' type='text' name='online_caption' size='30' value='".e107::getParser()->attributeValue(e107::getParser()->toHTML($menu_pref['online_caption'],"","defs"))."' maxlength='200' /></td>
 </tr>
 <tr>
 	<td>".LAN_ONLINE_ADMIN_10."</td>

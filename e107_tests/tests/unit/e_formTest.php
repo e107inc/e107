@@ -1969,4 +1969,18 @@ class e_formTest extends \Test\Unit
 		self::assertStringContainsString('related_date_probe_page', $text);
 	}
 
+	/**
+	 * A group's label and an IP address's tooltip are read as written, quotes and entities included.
+	 */
+	public function testALabelOrTooltipIsReadAsWritten()
+	{
+		foreach(array("What's \"new\" & old" => "What's \"new\" & old", 'What&#039;s new &amp; old' => "What's new & old") as $written => $read)
+		{
+			$page = $this->parsedCell('<select>'.$this->_frm->optgroup_open($written).'</optgroup></select>'.$this->_frm->renderValue('ban_ip', $written, array('type' => 'ip')));
+
+			self::assertSame($read, $page->getElementsByTagName('optgroup')->item(0)->getAttribute('label'), $written);
+			self::assertSame($read, $page->getElementsByTagName('span')->item(0)->getAttribute('title'), $written);
+		}
+	}
+
 }

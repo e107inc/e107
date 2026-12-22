@@ -1680,6 +1680,7 @@ i.e-cat_users-32{ background-position: -555px 0; width: 32px; height: 32px; }
 		if (getperms($perms))
 		{
 			$description = strip_tags($description);
+			$tooltip = $tp->attributeValue($description);
 			if ($mode === 'adminb')
 			{
 				$text = "<tr><td class='forumheader3'>
@@ -1708,28 +1709,28 @@ i.e-cat_users-32{ background-position: -555px 0; width: 32px; height: 32px; }
 				{
 					case 'default':
 						$text .= "<td class='td' style='text-align:left; vertical-align:top; width:20%; white-space:nowrap'>
-						 <a class='core-mainpanel-link-icon e-tip' href='".$link."' title='{$description}'>".$icon." ".$tp->toHTML($title,FALSE,"defs, emotes_off")."</a></td>";
+						 <a class='core-mainpanel-link-icon e-tip' href='".$link."' title='{$tooltip}'>".$icon." ".$tp->toHTML($title,FALSE,"defs, emotes_off")."</a></td>";
 					break;
 					
 					case 'classis':
-						$text .= "<td style='text-align:center; vertical-align:top; width:20%'><a class='core-mainpanel-link-icon' href='".$link."' title='{$description}'>".$icon."</a><br />
-						<a class='core-mainpanel-link-text' href='".$link."' title='{$description}'><b>".$tp->toHTML($title,FALSE,"defs, emotes_off")."</b></a></td>";			
+						$text .= "<td style='text-align:center; vertical-align:top; width:20%'><a class='core-mainpanel-link-icon' href='".$link."' title='{$tooltip}'>".$icon."</a><br />
+						<a class='core-mainpanel-link-text' href='".$link."' title='{$tooltip}'><b>".$tp->toHTML($title,FALSE,"defs, emotes_off")."</b></a></td>";			
 					break;
 						
 					case 'beginner':
 						 $text .= "<td style='text-align:center; vertical-align:top; width:20%' ><a class='core-mainpanel-link-icon' href='".$link."' >".$icon."</a>
 						<div style='padding:5px'>
-						<a class='core-mainpanel-link-text' href='".$link."' title='".$description."'><b>".$tp->toHTML($title,FALSE,"defs, emotes_off")."</b></a></div><br /><br /><br /></td>";		
+						<a class='core-mainpanel-link-text' href='".$link."' title='".$tooltip."'><b>".$tp->toHTML($title,FALSE,"defs, emotes_off")."</b></a></div><br /><br /><br /></td>";		
 					break;
 						
 					case 'div':
-						$text .= "<div class='core-mainpanel-block col-md-2'><a data-toggle='tooltip' data-bs-toggle='tooltip' class='core-mainpanel-link-icon btn btn-default btn-secondary muted' href='".$link."' title='{$description}'>".$icon."
+						$text .= "<div class='core-mainpanel-block col-md-2'><a data-toggle='tooltip' data-bs-toggle='tooltip' class='core-mainpanel-link-icon btn btn-default btn-secondary muted' href='".$link."' title='{$tooltip}'>".$icon."
 						<small class='core-mainpanel-link-text'>".$tp->toHTML($title,FALSE,"defs, emotes_off")."</small></a>	
 						</div>";					
 					break;
 					
 					case 'div-icon-only':
-						$text .= "<div class='core-mainpanel-block  e-tip' title='{$description}'><a class='core-mainpanel-link-icon btn btn-default btn-secondary e-tip' href='".$link."' >".$icon."</a></div>";
+						$text .= "<div class='core-mainpanel-block  e-tip' title='{$tooltip}'><a class='core-mainpanel-link-icon btn btn-default btn-secondary e-tip' href='".$link."' >".$icon."</a></div>";
 					break;
 					
 					default:
