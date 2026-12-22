@@ -525,7 +525,7 @@ class rssCreate
 				<ttl>60</ttl>";
 
 				echo "
-				<atom:link href=\"".$tp->toRssForAuthor(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'), 0)."\" rel=\"self\" type=\"application/rss+xml\" />\n";
+				<atom:link href=\"".$tp->attributeValue(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'))."\" rel=\"self\" type=\"application/rss+xml\" />\n";
 
 				if (trim(SITEBUTTON))
 				{
@@ -708,7 +708,7 @@ class rssCreate
 						echo "
 						<uri>https://e107.org/</uri>\n
 					</author>\n
-					<link rel='self' href='".$tp->toRssForAuthor(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'), 0)."' />\n";
+					<link rel='self' href='".$tp->attributeValue(e107::url('rss_menu','atom', array('rss_url'=>$this->contentType, 'rss_topicid'=>$this->topicid),'full'))."' />\n";
 
 					// Optional
 				//	include(e_ADMIN."ver.php");
@@ -754,7 +754,7 @@ class rssCreate
 						// Optional
 						if(!empty($value['category_name']))
 						{
-							echo "<category term='".$tp->toRssForAuthor($value['category_name'], 0)."'/>\n";
+							echo "<category term='".$tp->attributeValue($tp->toRssForAuthor($value['category_name'], 0))."'/>\n";
 						}
 						//<contributor>
 						//	<name>Jane Doe</name>
