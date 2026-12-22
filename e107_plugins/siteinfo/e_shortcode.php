@@ -177,6 +177,7 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 		}
 
 		$dimensions = array();
+		$original = !empty($parm['noresize']);
 		
 		if((isset($parm['w']) || isset($parm['h'])))
 		{
@@ -184,14 +185,19 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 			$dimensions[0] = isset($parm['w']) ? $parm['w'] : 0;
 			$dimensions[1] = !empty($parm['h']) ? $parm['h'] : 0;
 
-			if(empty($parm['noresize']) && !empty($logopref)) // resize by default - avoiding large files.
+			if(!$original && !empty($logopref)) // resize by default - avoiding large files.
 			{
 				 $logo = $logopref;
 			}
 		}
-		elseif(!deftrue('BOOTSTRAP'))
+		else
 		{
-			$dimensions = @getimagesize($path);
+			$original = true;
+
+			if(!deftrue('BOOTSTRAP'))
+			{
+				$dimensions = @getimagesize($path);
+			}
 		}
 
 		$class = 'logo img-responsive img-fluid';
@@ -221,6 +227,11 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 		elseif(varset($parm['type']) == 'email')
 		{
 			return $logo;
+		}
+
+		if($original && $logo === $logopref)
+		{
+			$logo = $tp->staticUrl($logopref);
 		}
 
 		$image = $tp->toImage($logo,$opts);
