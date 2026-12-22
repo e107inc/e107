@@ -8306,6 +8306,11 @@ class e_parse
 		// Set it up for processing.
 
 		libxml_use_internal_errors(true);
+		if (!function_exists('mb_encode_numericentity'))
+		{
+			$html = self::encodeNumericReferences($html);
+		}
+
 		if (function_exists('mb_encode_numericentity'))
 		{
 			$html = mb_encode_numericentity($html, array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
@@ -8621,6 +8626,35 @@ class e_parse
 		$alone->appendChild($alone->importNode($node, true));
 
 		return $alone->C14N();
+	}
+
+	/**
+	 * @param string $html UTF-8
+	 * @return string $html with each character above U+007F as a numeric reference, and each byte that belongs to none as "?"
+	 */
+	private static function encodeNumericReferences($html)
+	{
+		$character = '/[\xC2-\xDF][\x80-\xBF]|(?:\xE0[\xA0-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]|\xED[\x80-\x9F])[\x80-\xBF]'
+			. '|(?:\xF0[\x90-\xBF]|[\xF1-\xF3][\x80-\xBF]|\xF4[\x80-\x8F])[\x80-\xBF]{2}|[\x80-\xFF]/';
+
+		return preg_replace_callback($character, function ($match)
+		{
+			$length = strlen($match[0]);
+
+			if ($length === 1)
+			{
+				return '?';
+			}
+
+			$code = ord($match[0]) & (0x7F >> $length);
+
+			for ($i = 1; $i < $length; $i++)
+			{
+				$code = ($code << 6) | (ord($match[0][$i]) & 0x3F);
+			}
+
+			return '&#' . $code . ';';
+		}, $html);
 	}
 
 	const MOST_ATTRIBUTES_READ = 1000;

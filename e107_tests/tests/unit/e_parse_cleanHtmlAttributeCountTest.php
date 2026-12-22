@@ -75,6 +75,16 @@ class e_parse_cleanHtmlAttributeCountTest extends \Codeception\Test\Unit
 		$this->assertStringContainsString('+ADw-b' . $many, $this->parserWithoutScriptAccess()->cleanHtml('<meta charset="utf-7">+ADw-b' . $many . ' +AD4-x'));
 	}
 
+	public function testTheReferencesWrittenWithoutMbstringAreTheSame()
+	{
+		$text = "<b>a\xC2\x80 \xC3\xB6 \xE2\x82\xAC \xEF\xBF\xBD \xF0\x9F\x98\x80 \xF4\x8F\xBF\xBF</b>";
+		$encode = new ReflectionMethod('e_parse', 'encodeNumericReferences');
+		$encode->setAccessible(true);
+
+		$this->assertSame('<b>a&#128; &#246; &#8364; &#65533; &#128512; &#1114111;</b>', $encode->invoke(null, $text));
+		$this->assertSame('L??', $encode->invoke(null, "L\xE9\x82"));
+	}
+
 	public static function textAfterATagWithTooManyAttributes()
 	{
 		$many = self::attributes(1100);
