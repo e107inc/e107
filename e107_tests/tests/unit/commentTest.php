@@ -81,6 +81,7 @@
 				'a title as the news form stores it' => array('It&#039;s &quot;The&quot; Best &amp; more', 'It&#039;s "The" Best &amp; more', 'It\'s "The" Best & more'),
 				'a name from a social login'         => array("Miles O'Neill", 'Miles O&#039;Neill', "Miles O'Neill"),
 				'a title written as HTML'            => array('[html]It&#039;s here[/html]', '[html]It&#039;s here[/html]', "[html]It's here[/html]"),
+				'a name its column cut short'        => array('[html]It&#039;s longer[/htm', '[html]It&#039;s longer[/htm', "[html]It's longer[/htm"),
 			);
 		}
 
