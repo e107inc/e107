@@ -44,6 +44,11 @@ class e_parseBBCodeInsideTagTest extends \Codeception\Test\Unit
 			'hide block across lines, scode opened in a title beside a hidden block' => array("[hide=a\nb]<b title=&quot;x [scode][hide]s[/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b>[/scode][/hide]"),
 			'hide opener left unpaired, closed in a title'      => array("<p>[hide=a\nb]<b title=&quot;x [/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b></p>"),
 			'a hide word, closed in a title'                    => array('<p>see [hide later <b title=&quot;x [/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b></p>'),
+			'link in a title after a comment' => array('<p><b lang=&quot;<!---->&quot; title=&quot;x [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b></p>'),
+			'html block in a title after a comment' => array('<p><b lang=&quot;<!---->&quot; title=&quot;x [html]a [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url][/html]&quot;>B</b></p>'),
+			'table block in a title after a comment' => array('<p><b lang=&quot;<!---->&quot; title=&quot;x [table][tr][td][url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url][/td][/tr][/table]&quot;>B</b></p>'),
+			'code block in a title after a comment' => array('<p><b lang=&quot;<!---->&quot; title=&quot;x [code]a[/code] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b></p>'),
+			'scode block in a title after a comment' => array('<p><b lang=&quot;<!---->&quot; title=&quot;x [scode]a[/scode] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b></p>'),
 			'code opener broken by a line, around an open quote' => array("<p>[code=\n]<b x=\" [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]>B[/code]</p>"),
 		);
 	}
@@ -57,6 +62,8 @@ class e_parseBBCodeInsideTagTest extends \Codeception\Test\Unit
 			'opened in a title, a bbcode after the tag' => array(false, '<p><b title=&quot;x [hide]y&quot;>B</b> [/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]</p>'),
 			'opened in a title, a quote after the tag'  => array(false, '<p><b title=&quot;x [hide]y&quot;>B</b> [/hide] &quot; tabindex=0 autofocus onfocus=alert(1) x </p><p class=&quot;z&quot;>after</p>'),
 			'opened before a tag, closed in its title'  => array(true, '<p>[hide]x <b title=&quot;y[/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]&quot;>B</b></p>'),
+			'holding a tag in a title, shown'           => array(true, '<p>[hide]<b title=&quot;&{<b tabindex=0 autofocus onfocus=alert(1) }&quot;>B</b>[/hide]</p>'),
+			'holding a tag in a title, shown, nested'   => array(true, '<p>[hide]a [hide]<b title=&quot;&{<b tabindex=0 autofocus onfocus=alert(1) }&quot;>B</b>[/hide][/hide]</p>'),
 			'holding a tag left open, shown'            => array(true, '<p>[hide]<p>x <b title=&quot;y</p>[/hide] [url]http://e107.org/ tabindex=0 autofocus onfocus=alert(1) x[/url]</p>'),
 			'opened in a title, closed in the next attribute'               => array(false, '<p><b title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
 			'opened in a title, closed in the next attribute, quotes typed' => array(false, '<p><b title="[hide]" class=\'[/hide]" onclick=alert(1) x=\'>B</b><i title="\'">z</i></p>'),
