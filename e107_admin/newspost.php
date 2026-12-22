@@ -1312,25 +1312,19 @@ class news_admin_ui extends e_admin_ui
 	}
 	
 
-	private function processSubmittedMedia($data)
+	/**
+	 * A news submission's media addresses as text for the news body, each held to what its submitter may post.
+	 *
+	 * @param string $data submitnews_media as stored
+	 * @param int $submitter user id, 0 for a guest
+	 * @return string
+	 */
+	private function processSubmittedMedia($data, $submitter)
 	{
-		if(empty($data))
-		{
-			return false;
-		}
+		$media = array_filter((array) json_decode((string) $data, true), 'is_string');
+		$media = array_filter(e107::getParser()->toDB($media, false, false, false, (int) $submitter));
 
-		$row = json_decode($data,true);
-		$text = '';
-		foreach($row as $k)
-		{
-			if(!empty($k))
-			{
-				$text .= $k."\n\n";
-			}
-		}
-
-		return $text;
-
+		return $media ? implode("\n\n", $media)."\n\n" : '';
 	}
 
 
@@ -1347,7 +1341,7 @@ class news_admin_ui extends e_admin_ui
 			$data['news_category'] = intval( $row['submitnews_category']);
 			$data['news_body'] .= "\n[[b]".NWSLAN_49." {$row['submitnews_name']}[/b]]";
 
-			if($mediaData = $this->processSubmittedMedia($row['submitnews_media']))
+			if($mediaData = $this->processSubmittedMedia($row['submitnews_media'], $row['submitnews_user']))
 			{
 				$data['news_body'] .= "\n\n---\n\n".$mediaData;
 			}
