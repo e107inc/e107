@@ -861,7 +861,78 @@
 				'a url'          => array('[url]java[hide]x[/hide]script:alert(1)[/url]'),
 				'a link'         => array('[link]java[hide]x[/hide]script:alert(1)[/link]'),
 				'another scheme' => array('[url]vb[hide]x[/hide]script:msgbox(1)[/url]'),
+				'before a url'   => array('[url][hide]x[/hide]javascript:alert(1)[/url]'),
+				'before a link'  => array('[link][hide]x[/hide]javascript:alert(1)[/link]'),
+				'external link'  => array('[link=external][hide]x[/hide]javascript:alert(1)[/link]'),
+				'nested blocks'  => array('[link][hide]x[hide]y[/hide][/hide]javascript:alert(1)[/link]'),
+				'two blocks'     => array('[link][hide]x[/hide][hide]y[/hide]data:text/html,x[/link]'),
 			);
+		}
+
+
+		public function testABlockBeforeAnOrdinaryAddressKeepsTheLink()
+		{
+			$this->holdHideGlobals();
+
+			try
+			{
+				$this->allowHiddenContent(false);
+
+				foreach(array('[url][hide]x[/hide]http://example.com/a?b=1[/url]', '[link][hide]x[/hide]http://example.com/a?b=1[/link]') as $text)
+				{
+					$html = e107::getParser()->toHTML($text, true);
+
+					self::assertSame(1, preg_match('#href=["\'] http://example\.com/a\?b=1["\']#', $html), $html);
+				}
+			}
+			finally
+			{
+				$this->restoreHideGlobals();
+			}
+		}
+
+
+		/**
+		 * A title is shown without its line breaks, so one typed inside a marker is gone when the markers are replaced.
+		 */
+		public function testAMarkerTypedWithALineBreakInItHidesNoScheme()
+		{
+			$typed = '';
+
+			foreach(range(1, 3000) as $set)
+			{
+				$typed .= '[link]%3Ce_hi' . E_NL . 'de_' . $set . '_0%3Ejavascript:alert(1)[/link]';
+			}
+
+			$this->holdHideGlobals();
+
+			try
+			{
+				$this->allowHiddenContent(false);
+
+				self::assertStringNotContainsString("href=' javascript:", e107::getParser()->toHTML('[hide]x[/hide]' . $typed, true, 'USER_TITLE'));
+			}
+			finally
+			{
+				$this->restoreHideGlobals();
+			}
+		}
+
+
+		public function testABlockBeforeAMovieAddressHidesNoScheme()
+		{
+			$this->holdHideGlobals();
+
+			try
+			{
+				$this->allowHiddenContent(false);
+
+				self::assertStringNotContainsString("=' javascript:", e107::getParser()->toHTML('[flash][hide]x[/hide]javascript:alert(1)[/flash]', true));
+			}
+			finally
+			{
+				$this->restoreHideGlobals();
+			}
 		}
 
 
