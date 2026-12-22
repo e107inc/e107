@@ -22,6 +22,9 @@ final class PagePlaceholders
 {
 	const PLACEHOLDER = '\{---[A-Z_-]++\}';
 
+	/** In raw text, where &lt; may not stand for a bracket, a value could make an end tag with the one before it. */
+	const NOT_AFTER_BRACKET = '(?<!<)';
+
 	const NAME_END = '(?=[\t\n\f\r />])';
 
 	const RAW_TEXT_START = '(?:(?<r>textarea|style|xmp|noembed|noframes)|(?<ti>t[iI]tle)|(?<if>[iI]frame))' . self::NAME_END . e_token_injector::TAG_REST;
@@ -119,14 +122,14 @@ final class PagePlaceholders
 
 				if(!empty($match['script']))
 				{
-					return $this->fillTag($match['script']) . $this->replace($match['code'], 'toScriptText');
+					return $this->fillTag($match['script']) . $this->replace($match['code'], 'toScriptText', self::NOT_AFTER_BRACKET);
 				}
 
 				if(!empty($match['raw']))
 				{
 					$isStyle = (strcasecmp($match['r'], 'style') === 0);
 
-					return $this->fillTag($match['raw']) . $this->replace($match['text'], $isStyle ? 'toStyleText' : 'toAttributeText');
+					return $this->fillTag($match['raw']) . $this->replace($match['text'], $isStyle ? 'toStyleText' : 'toAttributeText', self::NOT_AFTER_BRACKET);
 				}
 
 				return $match[0];
@@ -187,7 +190,7 @@ final class PagePlaceholders
 	private function fillAttribute($name, $value, $isImage)
 	{
 		$isAddress = $this->parser->isAddressAttribute($name);
-		$runsScript = (stripos($name, 'on') === 0 || ($isAddress && $this->isScriptAddress($value)));
+		$runsScript = (stripos($name, 'on') === 0 || ($isAddress && $this->isScriptAddress($value, $isImage)));
 		$filled = $this->replace($value, $runsScript ? 'toScriptText' : 'toAttributeText');
 
 		if($value[0] !== '"' && $value[0] !== "'")
@@ -195,31 +198,30 @@ final class PagePlaceholders
 			$filled = ($filled === '') ? '""' : strtr($filled, array("\t" => '&#9;', "\n" => '&#10;', "\f" => '&#12;', "\r" => '&#13;', ' ' => '&#32;'));
 		}
 
-		if($runsScript || !$isAddress || ($isImage && preg_match('~^["\']?data:image/~i', $filled)))
-		{
-			return $filled;
-		}
-
-		return $this->isScriptAddress($filled) ? $value : $filled;
+		return ($isAddress && !$runsScript && $this->isScriptAddress($filled, $isImage)) ? $value : $filled;
 	}
 
 	/**
 	 * @param string $value quotes included
+	 * @param bool $isImage
 	 * @return bool
 	 */
-	private function isScriptAddress($value)
+	private function isScriptAddress($value, $isImage)
 	{
-		return $this->parser->isScriptAddress(trim($value, '"\''));
+		$address = trim($value, '"\'');
+
+		return !($isImage && stripos($address, 'data:image/') === 0) && $this->parser->isScriptAddress($address);
 	}
 
 	/**
 	 * @param string $text
 	 * @param string $encoding the method that encodes a value for the text
+	 * @param string $condition a pattern to hold where a placeholder starts
 	 * @return string
 	 */
-	private function replace($text, $encoding)
+	private function replace($text, $encoding, $condition = '')
 	{
-		return preg_replace_callback('~' . self::PLACEHOLDER . '~', function ($match) use ($encoding)
+		return preg_replace_callback('~' . $condition . self::PLACEHOLDER . '~', function ($match) use ($encoding)
 		{
 			$placeholder = $match[0];
 
