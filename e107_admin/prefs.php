@@ -148,6 +148,12 @@ if(isset($_POST['updateprefs']))
 		unset($_POST['csrf_enforce']);
 	}
 
+	if(isset($_POST['passkeys']))
+	{
+		$core_pref->set('passkeys', $_POST['passkeys'] === '1' ? 1 : 0);
+		unset($_POST['passkeys']);
+	}
+
 	// session_cookie_samesite: seeded via set() for the same reason. Anything
 	// the browsers do not recognise is stored as an empty string, i.e. no attribute.
 	if(isset($_POST['session_cookie_samesite']))
@@ -1611,6 +1617,11 @@ $text .= "
 					</tr>
 
 					<tr>
+						<td><label for='passkeys'>".PRFLAN_PASSKEYS."</label>".$frm->help(PRFLAN_PASSKEYS_HELP)."</td>
+						".prefs_passkeys_cell($frm, $pref, e107::getPasskeys()->getObstacles(), prefs_passkeys_notes($pref, SITEURLBASE.e_HTTP))."
+					</tr>
+
+					<tr>
 						<td><label for='cookie-name'>".PRFLAN_55."</label>".$frm->help(PRFLAN_263)."</td>
 						<td >".$frm->text('cookie_name', varset($pref['cookie_name']), 20)."
 						</td>
@@ -2264,6 +2275,50 @@ function prefs_disallow_multi_login_cell($frm, $pref)
 	}
 
 	return "<td class='has-warning'>".$switch."<div class='text-warning'>".PRFLAN_MULTI_LOGIN_NEEDS_DATABASE_UPDATE."</div></td>";
+}
+
+/**
+ * The cell holding the Passkeys switch, with a note under it for each obstacle that has one, whether the switch is on or off.
+ *
+ * @param e_form $frm
+ * @param array $pref
+ * @param string[] $obstacles from {@see \e107\Passkey\Passkeys::getObstacles()}
+ * @param array<string, string> $notes HTML by obstacle; an obstacle without one shows nothing
+ * @return string
+ */
+function prefs_passkeys_cell($frm, $pref, array $obstacles, array $notes)
+{
+	$switch = $frm->radio_switch('passkeys', varset($pref['passkeys'], 0), LAN_YES, LAN_NO);
+	$shown = '';
+
+	foreach($obstacles as $obstacle)
+	{
+		if(isset($notes[$obstacle]))
+		{
+			$shown .= "<div class='text-warning'>".$notes[$obstacle]."</div>";
+		}
+	}
+
+	return '' === $shown ? "<td>".$switch."</td>" : "<td class='has-warning'>".$switch.$shown."</td>";
+}
+
+/**
+ * @param array $pref
+ * @param string $here the address this page was requested at
+ * @return array<string, string> the note for each obstacle to passkeys, as HTML
+ */
+function prefs_passkeys_notes($pref, $here)
+{
+	return array(
+		\e107\Passkey\Passkeys::OBSTACLE_TABLE         => PRFLAN_PASSKEYS_NEEDS_DATABASE_UPDATE,
+		\e107\Passkey\Passkeys::OBSTACLE_ADDRESS       => PRFLAN_PASSKEYS_NEED_HTTPS_SITE_URL,
+		\e107\Passkey\Passkeys::OBSTACLE_OPENSSL       => PRFLAN_PASSKEYS_NEED_OPENSSL,
+		\e107\Passkey\Passkeys::OBSTACLE_OTHER_SIGN_IN => PRFLAN_PASSKEYS_OFF_WHILE_ALT_AUTH,
+		\e107\Passkey\Passkeys::OBSTACLE_OTHER_ADDRESS => strtr(PRFLAN_PASSKEYS_ONLY_AT_THE_SITE_ADDRESS, array(
+			'[x]' => htmlspecialchars((string) varset($pref['siteurl'], ''), ENT_QUOTES, 'UTF-8'),
+			'[y]' => htmlspecialchars((string) $here, ENT_QUOTES, 'UTF-8'),
+		)),
+	);
 }
 
 /**

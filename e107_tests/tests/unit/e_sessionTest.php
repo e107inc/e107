@@ -950,5 +950,74 @@
 			$this->assertStringContainsString('@@1@@', implode("\n", $output));
 		}
 
+		public function testAGuestHasNoSignInToken()
+		{
+			$this->withSignInToken(null, function ()
+			{
+				$this::assertEquals(new \e107\User\SignInToken(0, ''), $this->sess->getSignInToken());
+			});
+		}
+
+		public function testTheSignInTokenIsTheStoredOneAndCastsBackToIt()
+		{
+			foreach(array('7.0123456789abcdef0123456789abcdef.handle', '7.0123456789abcdef0123456789abcdef') as $stored)
+			{
+				$this->withSignInToken($stored, function () use ($stored)
+				{
+					$token = $this->sess->getSignInToken();
+
+					$this::assertSame(7, $token->accountId(), $stored);
+					$this::assertSame($stored, (string) $token);
+				});
+			}
+		}
+
+		public function testAStoredValueThatIsNotAStringIsNoSignInToken()
+		{
+			foreach(array(7, 7.5, true, array('7.0123456789abcdef0123456789abcdef')) as $stored)
+			{
+				$this->withSignInToken($stored, function () use ($stored)
+				{
+					$this::assertEquals(new \e107\User\SignInToken(0, ''), $this->sess->getSignInToken(), var_export($stored, true));
+				});
+			}
+		}
+
+		/**
+		 * @param mixed $stored what the session keeps under the cookie name; null for nothing
+		 * @param callable $check
+		 * @return void
+		 */
+		private function withSignInToken($stored, callable $check)
+		{
+			$had = isset($_SESSION) && array_key_exists(e_COOKIE, $_SESSION);
+			$was = $had ? $_SESSION[e_COOKIE] : null;
+
+			if(null === $stored)
+			{
+				unset($_SESSION[e_COOKIE]);
+			}
+			else
+			{
+				$_SESSION[e_COOKIE] = $stored;
+			}
+
+			try
+			{
+				call_user_func($check);
+			}
+			finally
+			{
+				if($had)
+				{
+					$_SESSION[e_COOKIE] = $was;
+				}
+				else
+				{
+					unset($_SESSION[e_COOKIE]);
+				}
+			}
+		}
+
 		/* Commented tests remain unchanged */
 	}

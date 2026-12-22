@@ -310,4 +310,11 @@ return [
     'PRFLAN_317' => "Answer from the same address",
     'PRFLAN_318' => "Refuse a code answered from a different network address than it was drawn to. It stops a code being solved elsewhere and passed on, and it also refuses a genuine visitor whose address changes between the two requests, which happens on mobile data, on carrier-grade NAT, with rotating IPv6 privacy addresses and over Tor.",
     'LAN_PREFS_CSRF_NO_PROOF_REFUSE_WRONG_TOKEN' => "No proof required, but a wrong security token is refused",
+    'PRFLAN_PASSKEYS' => "Passkeys",
+    'PRFLAN_PASSKEYS_HELP' => "Lets members sign in with a passkey, using their fingerprint, face or device PIN instead of typing a password. Members add passkeys on their settings page. Passwords keep working. Needs HTTPS.",
+    'PRFLAN_PASSKEYS_NEEDS_DATABASE_UPDATE' => "The passkeys table does not exist yet. Run the database update, then come back.",
+    'PRFLAN_PASSKEYS_NEED_HTTPS_SITE_URL' => "Passkeys need the Site URL (under Site Information) to be this site's full address, starting with https:// and using a domain name, not an IP address. If the site is also reached at a second domain, list that domain under Trusted Hosts on the same page before you save.",
+    'PRFLAN_PASSKEYS_NEED_OPENSSL' => "Passkeys need PHP's OpenSSL extension. On this server it is missing or cannot check a passkey's signature.",
+    'PRFLAN_PASSKEYS_OFF_WHILE_ALT_AUTH' => "The Alternate Authentication plugin decides who may sign in, so passkeys stay off while it is installed.",
+    'PRFLAN_PASSKEYS_ONLY_AT_THE_SITE_ADDRESS' => "Passkeys work only at the site's own address, [x]. You are at [y].",
 ];
