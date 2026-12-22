@@ -11,6 +11,7 @@
 namespace e107\User;
 
 use e107\Passkey\Passkeys;
+use e107\Passkey\Refusal;
 use InvalidArgumentException;
 
 /**
@@ -27,15 +28,15 @@ final class PasswordChangeNotice
 	/**
 	 * @internal usersettings.php and fpw.php build it.
 	 * @param Passkeys $passkeys
-	 * @param array $template the 'password_changed' entry of passkey_template.php: 'one' and 'many', where [x] stands for how many and [y] for the link; 'link', the link's words; 'wrapper', the block around {---}
+	 * @param array $template the 'password_changed' entry of passkey_template.php: 'one' and 'many', and 'required_one' and 'required_many' for an account that always asks for a passkey, where [x] stands for how many and [y] for the link; 'link', the link's words; 'wrapper', the block around {---}
 	 */
 	public function __construct(Passkeys $passkeys, array $template)
 	{
-		foreach(array('one', 'many', 'link', 'wrapper') as $key)
+		foreach(array('one', 'many', 'required_one', 'required_many', 'link', 'wrapper') as $key)
 		{
 			if(!isset($template[$key]) || !is_string($template[$key]))
 			{
-				throw new InvalidArgumentException('The notice needs its texts for one, many and the link, and its wrapper.');
+				throw new InvalidArgumentException('The notice needs its texts for one and many, with and without always asking for a passkey, and for the link, and its wrapper.');
 			}
 		}
 
@@ -70,8 +71,24 @@ final class PasswordChangeNotice
 		}
 
 		$link = "<a href='".htmlspecialchars($href, ENT_QUOTES, 'UTF-8')."'>".$this->template['link'].'</a>';
-		$notice = str_replace(array('[x]', '[y]'), array((string) $count, $link), $this->template[1 === $count ? 'one' : 'many']);
+		$notice = str_replace(array('[x]', '[y]'), array((string) $count, $link), $this->template[($this->alwaysAsks($userId) ? 'required_' : '').(1 === $count ? 'one' : 'many')]);
 
 		return str_replace('{---}', $notice, $this->template['wrapper']);
+	}
+
+	/**
+	 * @param int $userId
+	 * @return bool whether the account always asks for a passkey; false when that cannot be read
+	 */
+	private function alwaysAsks($userId)
+	{
+		try
+		{
+			return $this->passkeys->isRequiredFor($userId);
+		}
+		catch(Refusal $refusal)
+		{
+			return false;
+		}
 	}
 }

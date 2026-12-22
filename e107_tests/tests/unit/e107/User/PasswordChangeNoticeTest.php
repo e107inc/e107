@@ -60,12 +60,38 @@ class PasswordChangeNoticeTest extends \Test\Unit
 		self::assertStringContainsString('Your account also has 2 passkeys. If you changed your password because someone else may have got in, review them: <a ', $this->notice(true)->render($this->member, self::HREF));
 	}
 
+	public function testAnAccountThatAlwaysAsksForAPasskeyIsToldItsNewPasswordAloneDoesNotSignItIn()
+	{
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+
+		self::assertSame("<div class='passkey-password-notice'>Your account also has a passkey and always asks for it: your new password alone does not sign you in. If you changed your password because someone else may have got in, review it: <a href='/e107/index.php?passkeys&amp;x=&#039;&lt;b&gt;'>".LAN_PASSKEY_MANAGE.'</a></div>', $this->notice(true)->render($this->member, self::HREF));
+
+		$this->plantPasskey($this->member, self::JOINED);
+
+		self::assertStringContainsString('Your account also has 2 passkeys, and it always asks for one of them: your new password alone does not sign you in. If you changed your password because someone else may have got in, review them: <a ', $this->notice(true)->render($this->member, self::HREF));
+	}
+
+	public function testWhenWhetherTheAccountAlwaysAsksCannotBeReadTheNoticeSaysNothingOfIt()
+	{
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$calls = array();
+		$refusals = array('isRequiredFor' => new \e107\Passkey\Refusal('storage'));
+		$passkeys = new \Test\RecordingPasskeys($this->examplePasskeys(true), $calls, $refusals);
+
+		self::assertStringStartsWith("<div class='passkey-password-notice'>Your account also has a passkey. If you changed", (new PasswordChangeNotice($passkeys, \e107::getCoreTemplate('passkey', 'password_changed', false)))->render($this->member, self::HREF));
+		self::assertSame(array(array('isRequiredFor', $this->member)), array_values(array_filter($calls, function (array $call) { return 'isRequiredFor' === $call[0]; })));
+	}
+
 	public function testTheTextsAndTheWrapperComeFromTheTemplate()
 	{
 		$this->plantPasskey($this->member, self::JOINED);
-		$template = array('one' => '[x] key, [y]', 'many' => '[x] keys, [y]', 'link' => '<i>see</i>', 'wrapper' => '<p>{---}</p>');
+		$template = array('one' => '[x] key, [y]', 'many' => '[x] keys, [y]', 'required_one' => '[x] asking key, [y]', 'required_many' => '[x] asking keys, [y]', 'link' => '<i>see</i>', 'wrapper' => '<p>{---}</p>');
 
 		self::assertSame("<p>1 key, <a href='/passkeys'><i>see</i></a></p>", (new PasswordChangeNotice($this->examplePasskeys(true), $template))->render($this->member, '/passkeys'));
+
+		$this->examplePasskeys(true)->requireFor($this->member);
+
+		self::assertSame("<p>1 asking key, <a href='/passkeys'><i>see</i></a></p>", (new PasswordChangeNotice($this->examplePasskeys(true), $template))->render($this->member, '/passkeys'));
 	}
 
 	public function testWithTheSwitchOffNothingIsSaid()

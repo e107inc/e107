@@ -74,6 +74,16 @@ final class RecordingPasskeys extends Passkeys
 		return $this->call(__FUNCTION__, func_get_args());
 	}
 
+	public function requireFor($userId)
+	{
+		return $this->call(__FUNCTION__, func_get_args());
+	}
+
+	public function stopRequiringFor($userId)
+	{
+		return $this->call(__FUNCTION__, func_get_args());
+	}
+
 	public function beginRegistration($userId, $loginName, $displayName, $sessionKey, $name)
 	{
 		return $this->call(__FUNCTION__, func_get_args());
