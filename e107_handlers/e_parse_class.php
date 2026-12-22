@@ -8451,7 +8451,13 @@ class e_parse
 
 
 			$newNode = $doc->createElement($node->nodeName);
-			$value = mb_decode_numericentity($value, array(0x80, 0xd7ff, 0, 0xffff, 0xe000, 0xfffd, 0, 0xffff), 'UTF-8');
+			if (function_exists('mb_decode_numericentity'))
+			{
+				$value = preg_replace_callback('/&#[0-9]{3,7};/', function ($reference)
+				{
+					return mb_decode_numericentity($reference[0], array(0x80, 0xd7ff, 0, 0x1fffff, 0xe000, 0xfffd, 0, 0x1fffff, 0x10000, 0x10ffff, 0, 0x1fffff), 'UTF-8');
+				}, $value);
+			}
 			$newNode->nodeValue = preg_replace('/&(?!(?:amp|lt|gt|quot|#x9|#xA|#xD);)/', '&amp;', $value);
 
 			if ($class = $node->getAttribute('class'))
