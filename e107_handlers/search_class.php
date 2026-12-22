@@ -192,7 +192,7 @@ class e_search
 				foreach ($search_fields as $field)
 				{
 					$field_condition = $expr->regexp($field, $regexp);
-					$field_conditions[] = $negate ? $expr->not($field_condition) : $field_condition;
+					$field_conditions[] = $negate ? $expr->anyOf($expr->isNull($field), $expr->not($field_condition)) : $field_condition;
 				}
 
 				$key_group = ($key_operator == 'OR ') ? $expr->anyOf(...$field_conditions) : $expr->allOf(...$field_conditions);
