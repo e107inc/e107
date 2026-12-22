@@ -213,6 +213,18 @@ class search_front extends e_shortcode
 		 }	
 	}
 	
+	/**
+	 * A switch between the basic and the advanced search form.
+	 *
+	 * @deprecated v2.4.0 Use {@see search_front::sc_search_main()}, whose menu shows the same advanced options. Avoid in new code and migrate existing templates when refactoring; this method remains supported and tested, with no removal planned.
+	 * @param string $parm
+	 * @return string
+	 */
+	function sc_search_type_sel($parm='')
+	{
+		return e107::getForm()->radio_switch('adv', vartrue($_GET['adv']), LAN_SEARCH_30, LAN_SEARCH_29, array('class'=>'e-expandit','reverse'=>1, 'data-target'=>'search-advanced'));
+	}
+
 	function sc_search_dropdown($parm = '')
 	{
 		return $this->selectElement('dropdown');

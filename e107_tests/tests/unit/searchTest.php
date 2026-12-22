@@ -17,6 +17,17 @@ class searchTest extends \Test\Unit
 	const NO_MATCH_QUERY = 'zzqqxxnomatchzz';
 
 	/**
+	 * A v2.3 theme's search template may still print the switch, which no shipped template does (#7328).
+	 */
+	public function testAThemeTemplateMayStillPrintTheAdvancedSwitch()
+	{
+		$switch = self::echoedAfterPage($this->renderSearchPage('news', self::echoAfterPage("echo e107::getParser()->parseTemplate('{SEARCH_TYPE_SEL}', true, new search_front);")));
+
+		self::assertSame(2, substr_count($switch, "name='adv'"), $switch);
+		self::assertStringContainsString("data-target='search-advanced'", $switch);
+	}
+
+	/**
 	 * The range clause is empty whenever nothing matched, and its two fixed spaces used to survive it.
 	 *
 	 * @see https://github.com/e107inc/e107/issues/6298
