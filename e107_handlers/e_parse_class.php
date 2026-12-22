@@ -1067,32 +1067,57 @@ class e_parse
 	/**
 	 * Parses a JSON schema template, processes placeholders, and reconstructs the JSON with optional main entity and extra codes.
 	 *
-	 * @param string      $text         The JSON schema template to be parsed.
-	 * @param bool        $parseSCFiles Whether to enable the parsing of shortcode files. Defaults to true.
-	 * @param object|null $extraCodes   Optional extra codes object for placeholder parsing.
-	 * @param array|null  $mainEntity   Optional data array to replace the 'mainEntity' structure in the schema.
-	 * @return string|false The processed JSON schema string on success, or false if the input JSON is invalid.
+	 * @param string            $text         The JSON schema template to be parsed, or a piece of one, such as the start or the end of a list.
+	 * @param bool              $parseSCFiles Whether to enable the parsing of shortcode files. Defaults to true.
+	 * @param object|null       $extraCodes   Optional extra codes object for placeholder parsing.
+	 * @param array|object|null $mainEntity   Optional data array to replace the 'mainEntity' structure in the schema, or an e_vars object whose values fill simple placeholders.
+	 * @return string|false The processed JSON schema string. Text that is not valid JSON comes back as it is with its placeholders filled, or false when $mainEntity is an array.
 	 */
 	public function parseSchemaTemplate($text, $parseSCFiles = true, $extraCodes = null, $mainEntity = null)
 	{
-
-		// Initialize the parser
 		$parse = e107::getScParser();
-		$parse->setMode('schema'); // Set parsing mode for schema
+		$parse->setMode('schema');
+
+		try
+		{
+			return $this->fillSchema($parse, $text, $parseSCFiles, $extraCodes, $mainEntity);
+		}
+		finally
+		{
+			$parse->setMode('default');
+		}
+	}
+
+	/**
+	 * @param e_parse_shortcode $parse
+	 * @param string            $text
+	 * @param bool              $parseSCFiles
+	 * @param object|null       $extraCodes
+	 * @param array|object|null $mainEntity
+	 * @return string|false
+	 */
+	private function fillSchema($parse, $text, $parseSCFiles, $extraCodes, $mainEntity)
+	{
+		$eVars = is_array($mainEntity) ? null : $mainEntity;
 
 		// Step 1: Decode the JSON input into an array
 		$jsonArray = json_decode($text, true);
 
 		// Step 2: Validate JSON decoding
-		if(json_last_error() !== JSON_ERROR_NONE)
+		if($jsonArray === null)
 		{
+			if(!is_array($mainEntity))
+			{
+				return str_replace('<!-- >', '', $parse->parseCodes($text, $parseSCFiles, $extraCodes, $eVars));
+			}
+
 			 error_log('Invalid JSON: ' . json_last_error_msg());
 			 return false;
 
 		}
 
 		// Step 3: Recursive function to process the JSON structure
-		$processItems = function (&$item) use (&$processItems, $parse, $parseSCFiles, $extraCodes, $mainEntity)
+		$processItems = function (&$item) use (&$processItems, $parse, $parseSCFiles, $extraCodes, $eVars, $mainEntity)
 		{
 
 			if(is_array($item))
@@ -1152,7 +1177,7 @@ class e_parse
 				if(strpos($item, '{') !== false)
 				{
 
-					$item = $parse->parseCodes($item, $parseSCFiles, $extraCodes);
+					$item = $parse->parseCodes($item, $parseSCFiles, $extraCodes, $eVars);
 					$item = str_replace('&amp;', '&', $item);
 					$item = html_entity_decode($item, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 					 $item = strip_tags($item);
@@ -1164,9 +1189,6 @@ class e_parse
 
 		// Step 4: Initiate processing for the entire JSON structure
 		$processItems($jsonArray);
-
-		// Reset the parse mode after processing
-		$parse->setMode('default');
 
 		// Step 5: Encode the final result back into JSON
 		return json_encode($jsonArray, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
