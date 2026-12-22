@@ -8864,8 +8864,9 @@ class e_parse
 	}
 
 	/**
-	 * Encode the quotes and angle brackets, typed or percent-encoded, in the parameters of each shortcode named in text that is not a template, so that no shortcode can print them as markup.
+	 * Encode the quotes and angle brackets, typed or percent-encoded, in the parameters, and in a mode before them, of each shortcode named in text that is not a template, so that no shortcode can print them as markup; braces without parameters are left as they are.
 	 * An opening brace, typed or percent-encoded, and a percent-encoded closing brace are encoded the same way.
+	 * Braces whose shortcode name holds a tag name no shortcode and are left as they are, since encoding a quote of that tag would open its attribute value.
 	 *
 	 * @param string $text
 	 * @return string
@@ -8883,9 +8884,16 @@ class e_parse
 			}
 			elseif (strpos($match[1], '=') !== false)
 			{
-				$form = array(0, strstr($match[1], '=', true), (string) substr(strstr($match[1], '='), 1));
+				$nameEnds = strcspn($match[1], '|=');
+				$separator = $match[1][$nameEnds];
+				$form = array(0, (string) substr($match[1], 0, $nameEnds), (string) substr($match[1], $nameEnds + 1));
+
+				if (strpos($form[1], '<') !== false)
+				{
+					return $match[0];
+				}
+
 				$typed = array("'" => '&#x27;', '"' => '&#x22;', '<' => '&lt;', '>' => '&#x3E;', '{' => '&#x7B;');
-				$separator = '=';
 			}
 			else
 			{
