@@ -131,7 +131,7 @@ class user_mailout
 		$res = array();
 		foreach ($this->selectFields as $k)
 		{
-			if (vartrue($_POST[$k]))
+			if (varset($_POST[$k], '') !== '')
 			{
 				$res[$k] = $tp->toDB($_POST[$k]);
 			}
@@ -188,36 +188,25 @@ class user_mailout
 
 		}
 
-		if (vartrue($selectVals['extended_1_name']) && vartrue($selectVals['extended_1_value']))
+		require_once(e_HANDLER.'mailout_admin_class.php');
+		$searches = mailoutAdminClass::recipientSearches($selectVals, e107::getUserExt());
+
+		if ($searches === false)
 		{
-			// Column name comes from POST; validate as an identifier (fail-closed)
-			// before naming it; the value is bound.
-			if($sql->quoteIdentifier($selectVals['extended_1_name']) !== false)
-			{
-				$qb->where($qb->expr()->eq($selectVals['extended_1_name'], $selectVals['extended_1_value']));
-				$incExtended[] = $selectVals['extended_1_name'];
-				$hasPredicate = true;
-			}
+			return 0;
 		}
 
-		if (vartrue($selectVals['extended_2_name']) && vartrue($selectVals['extended_2_value']))
+		foreach ($searches['extended'] as $search)
 		{
-			if($sql->quoteIdentifier($selectVals['extended_2_name']) !== false)
-			{
-				$qb->where($qb->expr()->eq('ue.'.$selectVals['extended_2_name'], $selectVals['extended_2_value']));
-				$incExtended[] = $selectVals['extended_2_name'];
-				$hasPredicate = true;
-			}
+			$qb->where($qb->expr()->eq($search['column'], $search['value']));
+			$incExtended[] = $search['column'];
+			$hasPredicate = true;
 		}
 
-		if (vartrue($selectVals['user_search_name']) && vartrue($selectVals['user_search_value']))
+		foreach ($searches['user'] as $search)
 		{
-			// Restrict the search column to the fixed set offered by the UI.
-			if(in_array($selectVals['user_search_name'], array('user_name','user_loginname','user_email'), true))
-			{
-				$qb->where($qb->expr()->contains('u.'.$selectVals['user_search_name'], $selectVals['user_search_value']));
-				$hasPredicate = true;
-			}
+			$qb->where($qb->expr()->contains('u.'.$search['column'], $search['value']));
+			$hasPredicate = true;
 		}
 
 		if (!empty($selectVals['last_visit_match']) && !empty($selectVals['last_visit_date']))
@@ -261,7 +250,7 @@ class user_mailout
 		$qb->select('u.user_id', 'u.user_name', 'u.user_email', 'u.user_loginname', 'u.user_sess', 'u.user_lastvisit');
 		foreach ($incExtended as $if)
 		{
-			$qb->addSelect('ue.'.$if);
+			$qb->addSelect($if);
 		}
 
 		$qb->from('user', 'u');
@@ -347,7 +336,7 @@ class user_mailout
 
 		if ($allow_edit)
 		{
-			$u_array = array('user_name'=>LAN_MAILOUT_43,'user_login'=>LAN_MAILOUT_44,'user_email'=>LAN_MAILOUT_45);
+			$u_array = mailoutAdminClass::userSearchColumns();
 
 			$var[0]['html'] 	= $admin->userClassesTotals('email_to', varset($selectVals['email_to'], ''));
 			$var[1]['html'] 	= $frm->select('user_search_name', $u_array, varset($selectVals['user_search_name'], ''),'',TRUE)."  ".LAN_MAILOUT_47." ".$frm->text('user_search_value', varset($selectVals['user_search_value'], ''));
@@ -389,7 +378,7 @@ class user_mailout
 			}
 
 			$var[0]['html'] = $var_0;
-			if (vartrue($selectVals['user_search_name']) && vartrue($selectVals['user_search_value']))
+			if (vartrue($selectVals['user_search_name']) && varset($selectVals['user_search_value'], '') !== '')
 			{
 				$var[1]['html'] = $selectVals['user_search_name'].'  '.$selectVals['user_search_value'];
 				$var[1]['caption'] 	= LAN_MAILOUT_46;   // User Search Field.
@@ -402,12 +391,12 @@ class user_mailout
 			$extFields	= $admin->ret_extended_field_list('extended_1_name', varset($selectVals['extended_1_name'], ''), TRUE);
 			if ($extFields !== FALSE)
 			{
-				if (vartrue($selectVals['extended_1_name']) && vartrue($selectVals['extended_1_value']))
+				if (vartrue($selectVals['extended_1_name']) && varset($selectVals['extended_1_value'], '') !== '')
 				{
 					$var[3]['html'] = $selectVals['extended_1_name'].' '.$selectVals['extended_1_value'];
 					$var[3]['caption'] 	= LAN_MAILOUT_46;	// Extended user field
 				}
-				if (vartrue($selectVals['extended_2_name']) && vartrue($selectVals['extended_2_value']))
+				if (vartrue($selectVals['extended_2_name']) && varset($selectVals['extended_2_value'], '') !== '')
 				{
 					$var[4]['html'] = $selectVals['extended_2_name'].' '.$selectVals['extended_2_value'];
 					$var[4]['caption'] 	= LAN_MAILOUT_46;	// Extended user field
