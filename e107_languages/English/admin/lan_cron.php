@@ -68,9 +68,7 @@ return [
     'LAN_CRON_63' => "Config function [b][x][/b] NOT found.",
     'LAN_CRON_64' => "An administrator can automate tasks using e107 Schedule Tasks.[br]
 Nothing here runs until your server calls [b]cron.php[/b] once a minute. The Setup tab shows how to arrange that, and gives you the command to copy.[br]
-
 In the Manage tab you can edit, delete and run tasks.[br]
-
 When you edit a task you can set the minutes, hours, days, month or day of the week on which it runs. Use * for every period, and the Active property to enable the task.[br]
 
 Note: You are advised not to delete the standard tasks.[br]",

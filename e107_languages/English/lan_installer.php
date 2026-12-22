@@ -32,7 +32,7 @@ return [
     'LANINS_015' => "PHP Version",
     'LANINS_017' => "PASS",
     'LANINS_018' => "Ensure all the listed files exist and are writable by the server. This normally involves CHMODing them 777, but environments vary - contact your host if you have any problems.",
-    'LANINS_019' => "The version of PHP installed on your server isn't capable of running e107. e107 requires a PHP version of at least \".MIN_PHP_VERSION.\" to run correctly. Either upgrade your PHP version, or contact your host for an upgrade.",
+    'LANINS_019' => "The version of PHP installed on your server isn't capable of running e107. e107 requires a PHP version of at least [x] to run correctly. Either upgrade your PHP version, or contact your host for an upgrade.",
     'LANINS_021' => "2",
     'LANINS_022' => "MySQL Server Details",
     'LANINS_023' => "Please enter your MySQL settings here.
@@ -47,7 +47,7 @@ If you do not know your MySQL details contact your web host.",
     'LANINS_027' => "MySQL Database:",
     'LANINS_028' => "Create Database?",
     'LANINS_029' => "Table prefix:",
-    'LANINS_030' => "The MySQL server you would like e107 to use. It can also include a port number. e.g. 'hostname:port' or a path to a local socket e.g. \\\":/path/to/socket\\\" for the localhost.",
+    'LANINS_030' => "The MySQL server you would like e107 to use. It can also include a port number. e.g. 'hostname:port' or a path to a local socket e.g. \":/path/to/socket\" for the localhost.",
     'LANINS_031' => "The username you wish e107 to use to connect to your MySQL server",
     'LANINS_032' => "The Password for the user you just entered. Must not contain single or double quotes.",
     'LANINS_033' => "The MySQL database you wish e107 to reside in, sometimes referred to as a schema. If the user has database create permissions you can opt to create the database automatically if it doesn't already exist.",
@@ -72,9 +72,11 @@ If you do not know your MySQL details contact your web host.",
     'LANINS_055' => "Install Confirmation",
     'LANINS_056' => "6",
     'LANINS_057' => "e107 now has all the information it needs to complete the installation.
+
 Please click the button to create the database tables and save all your settings.",
     'LANINS_058' => "7",
     'LANINS_060' => "Unable to read the sql datafile
+
 Please ensure the file [b]core_sql.php[/b] exists in the [b]/e107_core/sql[/b] directory.",
     'LANINS_061' => "e107 was unable to create all of the required database tables.
 Please clear the database and rectify any problems before trying again.",
@@ -83,6 +85,7 @@ For security reasons you should now set the file permissions on the [b]e107_conf
 
 Also please delete install.php from your server after you have clicked the button below.",
     'LANINS_070' => "e107 was unable to save the main config file to your server.
+
 Please ensure the [b]e107_config.php[/b] file has the correct permissions",
     'LANINS_071' => "Installation Complete",
     'LANINS_072' => "Admin Username",

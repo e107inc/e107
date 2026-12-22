@@ -19,7 +19,7 @@ return [
     'TPVLAN_12' => "No preview available",
     'TPVLAN_13' => "Upload theme (.zip or .tar.gz format)",
     'TPVLAN_14' => "Upload Theme",
-    'TPVLAN_15' => "The file could not be uploaded as the \".e_THEME.\" folder does not have the correct permissions - please CHMOD to 777 and re-upload the file.",
+    'TPVLAN_15' => "The file could not be uploaded as the ".e_THEME." folder does not have the correct permissions - please CHMOD to 777 and re-upload the file.",
     'TPVLAN_16' => "Admin Message",
     'TPVLAN_17' => "That file does not appear to be a valid .zip or .tar archive.",
     'TPVLAN_18' => "An error has occurred, unable to un-archive the file",

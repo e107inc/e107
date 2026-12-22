@@ -408,33 +408,9 @@ class PhraseFileTest extends \Test\Unit
 	 */
 	public function shippedEnglishFiles()
 	{
-		$root = APP_PATH;
-		$files = array();
+		$files = self::englishLanguageFiles();
 
-		foreach(array('e107_languages/English', 'e107_plugins/*/languages', 'e107_themes/*/languages') as $pattern)
-		{
-			foreach(glob($root.'/'.$pattern, GLOB_ONLYDIR) as $dir)
-			{
-				$iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
-
-				foreach($iterator as $file)
-				{
-					$relative = (string) substr($file->getPathname(), strlen($root) + 1);
-
-					if(substr($relative, -4) !== '.php' || strpos($relative, '/help/') !== false
-						|| (strpos($relative, '/English/') === false && strpos(basename($relative), 'English') !== 0))
-					{
-						continue;
-					}
-
-					$files[$relative] = array($relative);
-				}
-			}
-		}
-
-		ksort($files);
-
-		return $files;
+		return array_combine($files, array_map(function ($file) { return array($file); }, $files));
 	}
 
 	/**
