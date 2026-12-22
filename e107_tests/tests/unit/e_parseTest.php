@@ -4720,6 +4720,22 @@ Your browser does not support the audio tag.
 		self::assertStringNotContainsString('<b>', $this->tp->cleanHtml('<span title="&amp;&#123;<b>&#125;">x</span>'));
 	}
 
+	public function testCleanHtmlRemovesAnAttributeOffItsListWhateverTheAttributeIsNamed()
+	{
+		$this->tp->setScriptAccess(e_UC_NOBODY);
+		self::assertSame('<b title="t">x</b>', $this->tp->cleanHtml('<b xmlns="a" title="t" xmlns:x="b" xml:lang="c" x:y="d">x</b>'));
+
+		$shown = $this->tp->toHTML($this->tp->toDBWithoutScript('<b xmlns=\'"&amp;&#123;&amp;#039; onclick=bad() x=&#125;\'>s</b>'), false, 'USER_BODY');
+
+		self::assertSame('<b>s</b>', $shown);
+
+		$this->tp->addAllowedAttribute('b', array('title', 'xml:lang'));
+		$cleaned = $this->tp->cleanHtml('<b xml:lang="<!--<i>-->" title="t">s</b>');
+
+		self::assertStringContainsString('xml:lang="&lt;!--&lt;i&gt;--&gt;"', $cleaned);
+		self::assertSame(1, substr_count($cleaned, 'xml:lang'));
+	}
+
 	public function testCleanHtmlLeavesALessThanReferenceTheAuthorTypedAlone()
 	{
 		self::assertStringContainsString('<!-- &#0000060; -->', $this->tp->cleanHtml('<p>x < y</p><!-- &#0000060; -->'));
