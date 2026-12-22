@@ -234,8 +234,7 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 	 */
 	private function richTextBox($action, $entry, $author = 'admin')
 	{
-		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => true, 'wysiwyg_list' => array('tinymce4' => 'TinyMce4'), 'post_html' => e_UC_PUBLIC));
-		$editor = e107::wysiwyg(null, true);
+		$restore = $this->withRichTextEditor(array('post_html' => e_UC_PUBLIC));
 
 		try
 		{
@@ -243,8 +242,7 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 		}
 		finally
 		{
-			e107::wysiwyg($editor);
-			$restorePrefs();
+			$restore();
 		}
 
 		self::assertSame(1, preg_match('#<textarea[^>]*>(.*?)</textarea>#s', $box, $match), $box);
