@@ -382,9 +382,9 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 							}
 							
 							var caption = "<i class='fa fa-spin " + type + " fa-fw'></i>";
-							caption += "<span>" + $button.text() + "</span>";
+							var text = $button.text();
 
-							$button.html(caption);
+							$button.html(caption).append($('<span/>').text(text));
 
 							if($button.attr('data-disable') == 'true')
 							{

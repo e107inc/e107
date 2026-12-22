@@ -73,7 +73,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 
                             if(!buttonCaption && buttonObj.val())
                             {
-                                buttonCaption = buttonObj.val(); // copy when it's an <input type='submit'..
+                                buttonCaption = $('<span/>').text(buttonObj.val()).html(); // copy when it's an <input type='submit'..
                             }
 
 
@@ -264,7 +264,7 @@ $(document).ready(function()
 			  	var orig = $(this).text();
 			  	var spin = "<i class='fa fa-spin fa-spinner fa-fw'></i>";
 
-				$(this).html(orig + spin);
+				$(this).text(orig).append(spin);
             });
 
 
@@ -306,9 +306,8 @@ $(document).ready(function()
 			  	var orig = $(this).text();
 
 				var caption = "<i class='fa fa-spin " + type + " fa-fw'></i>";
-				caption += "<span>" + orig + "</span>";
 
-				$(this).html(caption);
+				$(this).html(caption).append($('<span/>').text(orig));
 
 				  $('#e-modal-iframe').on('load', function(){
 
@@ -1153,7 +1152,7 @@ $(document).ready(function()
 			highlightNavLink(layoutLinks, this);
 
 			var text = $(this).text();
-			$(this).html(text + ' <i class="e-mm-select-loading fa fa-spin fa-spinner"></i>');
+			$(this).text(text).append(' <i class="e-mm-select-loading fa fa-spin fa-spinner"></i>');
 
 			$("#menu_iframe").attr("src",link);
 
