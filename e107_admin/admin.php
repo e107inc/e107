@@ -213,6 +213,9 @@ class admin_start
 		e107::getDebug()->logTime('Check Password Encryption');
 		$this->checkPasswordEncryption();
 
+		e107::getDebug()->logTime('Check Sign-in Methods');
+		$this->checkSignInMethods();
+
 		//Check if developer mode is enabled
 		$this->checkDeveloperMode(); 
 
@@ -310,6 +313,21 @@ class admin_start
 		)));
 	}
 
+
+	private function checkSignInMethods()
+	{
+		if(!e107::isInstalled('alt_auth'))
+		{
+			return;
+		}
+
+		$notice = new \e107\Admin\SignInMethodNotice(new \e107\User\SignInMethodHealth(e107::getDb('sign_in_method_health')), e107::getPref(), e107::getParser());
+
+		foreach($notice->messages() as $warning)
+		{
+			e107::getMessage()->addWarning($warning);
+		}
+	}
 
 	private function checkCoreVersion()
 	{

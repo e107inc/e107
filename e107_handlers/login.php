@@ -191,7 +191,7 @@ class userlogin
 						{
 							require_once(e_PLUGIN.'alt_auth/alt_auth_login_class.php');
 							$al = new alt_login($method, $username, $userpass); 
-							$result = $al->loginResult; 
+							$result = $this->judgeLostMethod($method, $al->loginResult);
 							switch ($result)
 							{
 								case LOGIN_ABORT :
@@ -420,6 +420,29 @@ class userlogin
 		}
 	}
 
+
+	/**
+	 * Lets the "Failed connection action" setting decide once a method this site relied on is lost, e.g. because a PHP extension is missing.
+	 *
+	 * @param string $method
+	 * @param int|bool $result {@see alt_login::$loginResult}
+	 * @return int|bool
+	 */
+	private function judgeLostMethod($method, $result)
+	{
+		$health = new \e107\User\SignInMethodHealth(e107::getDb('sign_in_method_health'));
+
+		if($result === LOGIN_CONTINUE)
+		{
+			$health->worked($method);
+		}
+		elseif(defined('AUTH_NOT_AVAILABLE') && $result === AUTH_NOT_AVAILABLE && $health->lost($method))
+		{
+			return e107::getPref('auth_noconn', true) ? LOGIN_TRY_OTHER : LOGIN_ABORT;
+		}
+
+		return $result;
+	}
 
 	/**
 	 * @return array
