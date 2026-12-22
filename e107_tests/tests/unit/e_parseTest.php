@@ -4795,13 +4795,17 @@ Your browser does not support the audio tag.
 		self::assertSame($reserved, html_entity_decode($obfuscated, ENT_QUOTES, 'UTF-8'));
 	}
 
-	public function testEmailObfuscateKeepsAnAddressWithAnApostropheInItsLink()
+	/**
+	 * @dataProvider storedApostrophes
+	 * @param string $address as it is stored
+	 */
+	public function testEmailObfuscateKeepsAnAddressWithAnApostropheInItsLink($address)
 	{
 		$html = '';
 
 		for ($i = 0; $i < 50; $i++)
 		{
-			$html .= $this->tp->emailObfuscate("o'neill@example.com");
+			$html .= $this->tp->emailObfuscate($address);
 		}
 
 		$document = new DOMDocument();
@@ -4815,6 +4819,17 @@ Your browser does not support the audio tag.
 			self::assertSame("mailto:o'neill@example.com", $link->getAttribute('href'));
 			self::assertSame("o'neill", $link->getAttribute('data-user'));
 		}
+	}
+
+	/**
+	 * @return array
+	 */
+	public function storedApostrophes()
+	{
+		return array(
+			'as it was typed' => array("o'neill@example.com"),
+			'encoded'         => array('o&#039;neill@example.com'),
+		);
 	}
 
 	public function testMakeClickablePrintsTheSubstituteLinkTextAsWritten()

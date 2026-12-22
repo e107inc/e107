@@ -6362,6 +6362,7 @@ class e_parse
 			$subject = '?subject=' . $subject;
 		}
 
+		$email = html_entity_decode($email, ENT_QUOTES, 'UTF-8');
 		list($name, $address) = explode('@', $email, 2);
 
 		if (empty($words))
