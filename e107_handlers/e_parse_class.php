@@ -6194,7 +6194,7 @@ class e_parse
 
 
 	/**
-	 * Obfuscate text from bots using Randomized encoding.
+	 * Obfuscate text from bots using Randomized encoding; the result can stand in a quoted attribute, as quotes, angle brackets and ampersands are always encoded.
 	 *
 	 * @param $text
 	 * @return string
@@ -6205,7 +6205,7 @@ class e_parse
 		$ret = '';
 		foreach (str_split($text) as $letter)
 		{
-			switch (mt_rand(1, 3))
+			switch (mt_rand(1, strpbrk($letter, '\'"<>&') === false ? 3 : 2))
 			{
 				// HTML entity code
 				case 1:
