@@ -6660,6 +6660,7 @@ class e107
 		if ($no_cbrace)
 		{
 			$e_QUERY = str_replace(array('{', '}', '%7B', '%7b', '%7D', '%7d'), '', rawurldecode($e_QUERY));
+			$e_QUERY = preg_replace('/(?<!%)%++(?=7[BbDd])/', '', $e_QUERY);
 		}
 
 		$replacements = array(

@@ -7856,7 +7856,7 @@ var_dump($select_options);*/
 
 
 			$amount = $options['perPage'];
-			$from = vartrue($options['from'], 0);
+			$from = (int) vartrue($options['from'], 0);
 			$field = vartrue($options['field'], $options['pid']);
 			$asc = strtoupper(vartrue($options['asc'], 'asc'));
 			$elid = $fid;//$options['id'];
@@ -8021,7 +8021,7 @@ var_dump($select_options);*/
 			$total = $tree_model->getTotal();
 
 			$amount = $options['perPage'];
-			$from = vartrue($options['from'], 0);
+			$from = (int) vartrue($options['from'], 0);
 			$field = vartrue($options['field'], $options['pid']);
 			$asc = strtoupper(vartrue($options['asc'], 'asc'));
 			$elid = $fid;//$options['id'];
