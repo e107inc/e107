@@ -76,20 +76,20 @@ trait TinyMceConfig
 
 	/**
 	 * @param string $rendered what {@see \wysiwyg::renderConfig()} returned
-	 * @return array 'title' of the template, the 'statements' before the call, one a line, the 'function' called, and its 'options' as rendered, by name; the test fails where an option is rendered without a value
+	 * @return array 'title' of the template, the 'statements' before the call, one a line, the 'function' called, what it takes its options 'through', empty where nothing, and its 'options' as rendered, by name; the test fails where an option is rendered without a value
 	 */
 	private function initCall($rendered)
 	{
-		$this->assertSame(1, preg_match('#^\n /\* TinyMce Config: ([^\n]+) \*/\n\n((?:[^\n]*\n)*?)([\w.]+)\(\{\n(.*)\n\}\);$#Ds', $rendered, $call), 'not one init call under a title');
+		$this->assertSame(1, preg_match('#^\n /\* TinyMce Config: ([^\n]+) \*/\n\n((?:[^\n]*\n)*?)([\w.]+)\((?:([^\n]+)\()?\{\n(.*)\n\}(?(4)\))\);$#Ds', $rendered, $call), 'not one init call under a title');
 
 		$options = array();
 
-		foreach(preg_split('/,\n(?=\w+: )/', $call[4]) as $option)
+		foreach(preg_split('/,\n(?=\w+: )/', $call[5]) as $option)
 		{
 			$this->assertSame(1, preg_match('/^(\w+): (.+)$/Ds', $option, $named), 'an option rendered without a value: '.$option);
 			$options[$named[1]] = $named[2];
 		}
 
-		return array('title' => $call[1], 'statements' => preg_split('/\n/', $call[2], -1, PREG_SPLIT_NO_EMPTY), 'function' => $call[3], 'options' => $options);
+		return array('title' => $call[1], 'statements' => preg_split('/\n/', $call[2], -1, PREG_SPLIT_NO_EMPTY), 'function' => $call[3], 'through' => $call[4], 'options' => $options);
 	}
 }

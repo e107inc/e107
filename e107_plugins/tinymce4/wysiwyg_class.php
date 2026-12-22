@@ -12,13 +12,14 @@ class wysiwyg
 	private static $defaultEngine = 'tinymce4';
 
 	/**
-	 * @var array<string, array{script: string, global: string, preInit: string, aliases: string[], insertCommand: string}> engine, its folder under `engines/` => what a page needs to run it
+	 * @var array<string, array{script: string, global: string, preInit: string, aliases: string[], insertCommand: string, options: string}> engine, its folder under `engines/` => what a page needs to run it
 	 *
 	 * `script`: the file in its folder that a page loads.
 	 * `global`: what the script names itself, and whose init() starts it.
 	 * `preInit`: the global the script reads its base and suffix from.
 	 * `aliases`: the globals callers name an engine by, set to this one unless an engine already holds them.
 	 * `insertCommand`: the editor command that inserts HTML a dialog hands over.
+	 * `options`: a function, in JavaScript, that takes the options and returns what init() is given; empty where init() is given them as they are.
 	 */
 	private static $engines = array(
 		'tinymce4' => array(
@@ -27,6 +28,7 @@ class wysiwyg
 			'preInit'       => 'tinyMCEPreInit',
 			'aliases'       => array(),
 			'insertCommand' => 'mceInsertRawHTML',
+			'options'       => '',
 		),
 		'hugerte'  => array(
 			'script'        => 'hugerte.min.js',
@@ -34,6 +36,7 @@ class wysiwyg
 			'preInit'       => 'hugerte',
 			'aliases'       => array('tinymce', 'tinyMCE'),
 			'insertCommand' => 'mceInsertContent',
+			'options'       => '(function(options) { var setup = options.setup; if(typeof setup === "function") { options.setup = function(editor) { try { setup.call(this, editor); } catch(error) { window.console.error(error); } }; } return options; })',
 		),
 	);
 
@@ -124,7 +127,7 @@ class wysiwyg
 			$text .= 'if(!window.'.$alias.' || typeof window.'.$alias.'.init !== "function") { window.'.$alias.' = '.$engine['global']."; }\n";
 		}
 
-		$text .= $engine['global'].".init({\n";
+		$text .= $engine['global'].'.init('.($engine['options'] === '' ? '' : $engine['options'].'(')."{\n";
 /*
 		$text .= "save_onsavecallback: function() {console.log('Save'); },\n";
 
@@ -137,7 +140,7 @@ class wysiwyg
 
 		$text .= $this->config; // Moc: temporary fix for BC with PHP 5.3: https://github.com/e107inc/e107/issues/614
 
-		$text .= "\n});";
+		$text .= "\n}".($engine['options'] === '' ? '' : ')').');';
 
 
 

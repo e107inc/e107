@@ -568,6 +568,39 @@ class wysiwygEngineTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] what a theme's own template holds as `setup`, and how it is rendered
+	 */
+	public function setupsOfATheme()
+	{
+		$function = "function(ed){ ed.addButton('x', {text: 'X', onclick: function(){}}); }";
+		$lines = "function(ed)\n{\n\ted.on('init', function(){});\n}";
+
+		return array(
+			'a function'                       => array($function, $function),
+			'a function over several lines'    => array($lines, $lines),
+			'a function and one option more'   => array($function.', min_height: 321', $function.', min_height: 321'),
+			'a name'                           => array('mySetup', '"mySetup"'),
+			'what is rendered as text instead' => array('function (ed) {}', '"function (ed) {}"'),
+		);
+	}
+
+	/**
+	 * @dataProvider setupsOfATheme
+	 * @param string $setup
+	 * @param string $rendered
+	 */
+	public function testAThemesSetupIsRenderedAlikeAndHugerteAloneTakesItsOptionsThroughAFunction($setup, $rendered)
+	{
+		$says = '<setup>'.$setup.'</setup>';
+		$tinymce = $this->themeCall(new wysiwyg(), $says);
+		$hugerte = $this->hugerteOfATheme($says);
+
+		$this->assertSame(array($rendered, $rendered), array($tinymce['options']['setup'], $hugerte['options']['setup']));
+		$this->assertSame('', $tinymce['through']);
+		$this->assertStringStartsWith('(function(options) {', $hugerte['through']);
+	}
+
+	/**
 	 * @param string $says what the theme's own public template says besides its toolbar
 	 * @param string $toolbar
 	 * @return array {@see \Test\TinyMceConfig::themeCall()} of what HugeRTE is then given
