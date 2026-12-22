@@ -259,10 +259,11 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 
 
 		// --------------------- User Selected Menus ----------------------
-		if(varset($user_pref['core-infopanel-menus']))
+		$menus = $this->chosenMenus();
+		if(!empty($menus))
 		{
 			$ns->setStyle('flexpanel');
-			foreach($user_pref['core-infopanel-menus'] as $val)
+			foreach($menus as $val)
 			{
 				// Custom menu.
 				if(is_numeric($val))
@@ -313,6 +314,12 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 		}
 
 		$layout = varset($user_pref['core-flexpanel-layout'], 'default');
+
+		if(!is_string($layout) || !preg_match('/^\w+$/D', $layout))
+		{
+			$layout = 'default';
+		}
+
 		$layout_file = e_ADMIN . 'includes/layouts/flexpanel_' . $layout . '.php';
 
 		if(is_readable($layout_file))

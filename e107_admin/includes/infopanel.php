@@ -104,7 +104,11 @@ class adminstyle_infopanel
 		if (isset($_POST['submit-mye107']) || varset($_POST['submit-mymenus']))
 		{
 			$this->savePref('core-infopanel-mye107', $_POST['e-mye107']);
-			$this->savePref('core-infopanel-menus', $_POST['e-mymenus']);
+
+			if(getperms('0'))
+			{
+				$this->savePref('core-infopanel-menus', $_POST['e-mymenus']);
+			}
 		}
 
 		$this->iconlist = e107::getNav()->adminLinks();
@@ -330,23 +334,20 @@ class adminstyle_infopanel
 	// --------------------- User Selected Menus -------------------
 
 
-		if(varset($user_pref['core-infopanel-menus']))
+		foreach($this->chosenMenus() as $val)
 		{
-			foreach($user_pref['core-infopanel-menus'] as $val)
+			// Custom menu (core).
+			if(is_numeric($val))
 			{
-				// Custom menu (core).
-				if(is_numeric($val))
-				{
-					$inc = e107::getMenu()->renderMenu($val, null, null, true);
-				}
-				// Plugin defined menu.
-				else
-				{
-					$inc = $tp->parseTemplate("{PLUGIN=$val|TRUE}");
-				}
-
-				$text .= $inc;
+				$inc = e107::getMenu()->renderMenu($val, null, null, true);
 			}
+			// Plugin defined menu.
+			else
+			{
+				$inc = $tp->parseTemplate("{PLUGIN=$val|TRUE}");
+			}
+
+			$text .= $inc;
 		}
 
 
@@ -678,6 +679,44 @@ class adminstyle_infopanel
 
 
 
+	/**
+	 * The menus a main administrator may put on the dashboard.
+	 *
+	 * @return array menu name => page id of a custom menu, or folder and name of a plugin's menu
+	 */
+	private function offeredMenus()
+	{
+		$menus = array();
+		$rows = e107::getDb()->retrieve('SELECT * FROM #menus WHERE menu_id!= 0  GROUP BY menu_name ORDER BY menu_name', true);
+
+		foreach($rows as $row)
+		{
+			$menus[$row['menu_name']] = is_numeric($row['menu_path']) ? $row['menu_path'] : $row['menu_path'].$row['menu_name'];
+		}
+
+		return $menus;
+	}
+
+
+	/**
+	 * The menus saved for the dashboard, leaving out whatever {@see offeredMenus()} does not hold: an earlier version saved any text.
+	 *
+	 * @return string[]
+	 */
+	protected function chosenMenus()
+	{
+		$user_pref = $this->getUserPref();
+		$saved = varset($user_pref['core-infopanel-menus']);
+
+		if(empty($saved) || !is_array($saved))
+		{
+			return array();
+		}
+
+		return preg_grep('#^[\w-]+(/[\w-]+)*$#D', array_intersect(array_filter($saved, 'is_scalar'), $this->offeredMenus()));
+	}
+
+
 	function render_infopanel_menu_options()
 	{
 		if(!getperms('0'))
@@ -690,30 +729,15 @@ class adminstyle_infopanel
 
 
 		$text = "<div style='padding-left:20px'>";
-		$menu_qry = 'SELECT * FROM #menus WHERE menu_id!= 0  GROUP BY menu_name ORDER BY menu_name';
 		$settings = varset($user_pref['core-infopanel-menus'],array());
 
-		if (e107::getDb()->gen($menu_qry))
+		foreach($this->offeredMenus() as $name => $path_to_menu)
 		{
-			while ($row = e107::getDb()->fetch())
-			{
-				// Custom menu (core).
-				if(is_numeric($row['menu_path']))
-				{
-					$path_to_menu = $row['menu_path'];
-				}
-				// Plugin defined menu.
-				else
-				{
-					$path_to_menu = $row['menu_path'].$row['menu_name'];
-				}
-
-				$label = str_replace("_menu","",$row['menu_name']);
-				$checked = ($settings && in_array($path_to_menu, $settings)) ? true : false;
-				$text .= "\n<div class='left f-left list field-spacer' style='display:block;height:24px;width:200px;'>";
-				$text .= $frm->checkbox_label($label, "e-mymenus[]",$path_to_menu, $checked);
-				$text .= "</div>";
-			}
+			$label = str_replace("_menu","",$name);
+			$checked = ($settings && in_array($path_to_menu, $settings)) ? true : false;
+			$text .= "\n<div class='left f-left list field-spacer' style='display:block;height:24px;width:200px;'>";
+			$text .= $frm->checkbox_label($label, "e-mymenus[]",$path_to_menu, $checked);
+			$text .= "</div>";
 		}
 
 		$text .= "</div><div class='clear'>&nbsp;</div>";

@@ -8,7 +8,7 @@
  */
 
 /**
- * While dashboard preferences apply to all administrators, the dashboard's menus are chosen by one who may alter site preferences.
+ * While dashboard preferences apply to all administrators, the dashboard's menus are chosen by a main administrator, the only one offered the form.
  */
 class infopanelSharedDashboardTest extends \Codeception\Test\Unit
 {
@@ -37,9 +37,16 @@ class infopanelSharedDashboardTest extends \Codeception\Test\Unit
 		$this->assertNotContains(self::MENU, $this->storedMenus());
 	}
 
-	public function testOneWhoMayAlterSitePreferencesChoosesTheSharedMenus()
+	public function testOneWhoMayAlterSitePreferencesChangesNoSharedMenus()
 	{
 		$this->postMenus('1');
+
+		$this->assertNotContains(self::MENU, $this->storedMenus());
+	}
+
+	public function testAMainAdministratorChoosesTheSharedMenus()
+	{
+		$this->postMenus('0');
 
 		$this->assertContains(self::MENU, $this->storedMenus());
 	}
