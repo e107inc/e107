@@ -564,7 +564,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 		if(!empty($this->postInfo['user_name']))
 		{
-			return (!$this->postInfo['user_hideemail'] ? e107::getParser()->parseTemplate("{EMAILTO={$this->postInfo['user_email']}}") : '');
+			return (!$this->postInfo['user_hideemail'] ? e107::getParser()->parseTemplate("{EMAILTO=" . str_replace(array('{', '}'), array('[[', ']]'), $this->postInfo['user_email']) . "}") : '');
 		}
 
 		return '';
