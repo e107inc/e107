@@ -348,7 +348,7 @@ class e_session
  */
 public function get($key, $clear = false)
 {
-    $result = [];
+    $result = isset($this->_data[$key]) && is_array($this->_data[$key]) ? $this->_data[$key] : [];
 
     // Check for keys starting with $key/
     foreach ($this->_data as $dataKey => $value) {
@@ -360,7 +360,7 @@ public function get($key, $clear = false)
             $subKeys = array_filter($subKeys, function($k) { return $k !== ''; });
             $current = &$result;
             foreach ($subKeys as $k) {
-                if (!isset($current[$k])) {
+                if (!isset($current[$k]) || !is_array($current[$k])) {
                     $current[$k] = [];
                 }
                 $current = &$current[$k];
@@ -369,13 +369,8 @@ public function get($key, $clear = false)
         }
     }
 
-    // Merge with direct key value if it exists
-    if (isset($this->_data[$key])) {
-        if (is_array($this->_data[$key]) && is_array($result)) {
-            $result = array_merge_recursive($this->_data[$key], $result);
-        } else {
-            $result = $this->_data[$key];
-        }
+    if (isset($this->_data[$key]) && !is_array($this->_data[$key])) {
+        $result = $this->_data[$key];
     }
 
     // Return null if no data found
@@ -440,9 +435,9 @@ public function getData($key = null, $clear = false)
     {
         $result = [];
         foreach ($array as $key => $value) {
-            $newKey = $prefix ? $prefix . '/' . $key : $key;
-            if (is_array($value)) {
-                $result = array_merge($result, $this->flattenArray($value, $newKey));
+            $newKey = $prefix !== '' ? $prefix . '/' . $key : $key;
+            if (is_array($value) && $value) {
+                $result += $this->flattenArray($value, $newKey);
             } else {
                 $result[$newKey] = $value;
             }
