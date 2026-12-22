@@ -788,15 +788,22 @@ class e_formTest extends \Test\Unit
 	}
 
 	/**
-	 * The data types code and json are saved in ways of their own, which a validation rule changes again.
+	 * The data types code, json and safestr are saved in ways of their own, which a validation rule changes again. What the model holds decides, not the declaration.
 	 */
-	public function testACodeOrJsonFieldKeepsItsTextWhoeverSavesTheForm()
+	public function testACodeJsonOrSafestrFieldKeepsItsTextWhoeverSavesTheForm()
 	{
 		$texts = array('Use &lt;b&gt;x&lt;/b&gt;', 'R&amp;D, 5 &lt; 6', '[code]&lt;b&gt;x[/code]', '[code]x[/code] &lt;i&gt; %26lt;u&gt;');
 		$fields = array(
-			'code'             => array('data' => 'code'),
-			'code with a rule' => array('data' => 'code', 'validate' => true),
-			'json'             => array('data' => 'json', 'multilan' => true),
+			'safestr with a rule'               => array('data' => 'safestr', 'modelRule' => 'required'),
+			'safestr with an optional rule'     => array('data' => 'safestr', 'modelRule' => 'optional'),
+			'safestr that the model has as str' => array('data' => 'safestr', 'modelType' => 'str'),
+			'safestr that the model lacks'      => array('data' => 'safestr', 'modelType' => null),
+			'code'                              => array('data' => 'code'),
+			'code with a rule'                  => array('data' => 'code', 'modelRule' => 'required'),
+			'code with an optional rule'        => array('data' => 'code', 'modelRule' => 'optional'),
+			'json'                              => array('data' => 'json', 'multilan' => true),
+			'json, its rule not in the model'   => array('data' => 'json', 'multilan' => true, 'validate' => true),
+			'json that is declared as str'      => array('data' => 'str', 'multilan' => true, 'modelType' => 'json'),
 		);
 		$editor = e107::wysiwyg(null, true);
 		e107::wysiwyg(false);
@@ -821,7 +828,7 @@ class e_formTest extends \Test\Unit
 								self::assertSame($rows[1], $rows[2], $case);
 								self::assertSame(0, preg_match('/<[a-z]/', $rows[2]), $case);
 
-								if($readonly && ($kind === 'json' || ($kind === 'code' && $class === e_UC_PUBLIC)))
+								if($readonly && (strpos($kind, 'json') === 0 || ($kind === 'code' && $class === e_UC_PUBLIC)))
 								{
 									self::assertSame($stored, $rows[2], $case);
 								}
@@ -834,6 +841,10 @@ class e_formTest extends \Test\Unit
 					$restorePrefs();
 				}
 			}
+
+			$form = $this->fieldsetOf(json_encode(array(e_LANGUAGE => 'R&amp;D &quot;x&quot;')), array('data' => 'json', 'multilan' => true, 'modelType' => 'str', 'type' => 'text'));
+
+			self::assertSame(array('R&D "x"'), $this->attributesOf($form, '//input[@name="body['.e_LANGUAGE.']"]/@value'), 'json that the model has as str');
 		}
 		finally
 		{
@@ -857,9 +868,8 @@ class e_formTest extends \Test\Unit
 			$boxes = $this->attributesOf($form, '//input[@name="body'.$language.'"]/@value');
 			self::assertCount(1, $boxes, $form);
 
-			$model = new e_admin_model();
-			$model->setDataFields(array('body' => $field['data']));
-			$model->setValidationRules(empty($field['validate']) ? array() : array('body' => array('str', '1:', 'Body', '')));
+			$model = $this->modelThatSaves($field);
+			$model->setPostedData('other', 'Aragon');
 			$model->setPostedData('body', $language ? array(e_LANGUAGE => $boxes[0]) : $boxes[0]);
 			$model->mergePostedData(false, true, true);
 
@@ -870,6 +880,24 @@ class e_formTest extends \Test\Unit
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * @param array $field the declaration of the field body; 'modelType' is the data type the model holds for it instead, null for a model without any, and 'modelRule' is 'required' or 'optional'
+	 * @return e_admin_model with a rule for another field in any case
+	 */
+	private function modelThatSaves(array $field)
+	{
+		$type = array_key_exists('modelType', $field) ? $field['modelType'] : varset($field['data'], 'str');
+		$held = varset($field['modelRule']);
+		$rule = array('str', '1:', 'Body', '');
+
+		$model = new e_admin_model();
+		$model->setDataFields($type === null ? array() : array('body' => $type, 'other' => 'str'));
+		$model->setValidationRules(array('other' => $rule) + ($held === 'required' ? array('body' => $rule) : array()));
+		$model->setOptionalRules($held === 'optional' ? array('body' => $rule) : array());
+
+		return $model;
 	}
 
 	public function testAReadOnlyFieldInModeThreeIsShownAndNotPosted()
@@ -890,7 +918,7 @@ class e_formTest extends \Test\Unit
 	 */
 	private function fieldsetOf($stored, array $field)
 	{
-		$model = new e_admin_model();
+		$model = $this->modelThatSaves($field);
 		$model->setData(array('body' => $stored));
 
 		return $this->_frm->renderCreateFieldset('only-shown', array('fields' => array('body' => $field + array('title' => 'Body', 'data' => 'str'))), $model);
@@ -1003,13 +1031,13 @@ class e_formTest extends \Test\Unit
 	/**
 	 * @param string $stored
 	 * @param string $type the field's type
-	 * @param string $data the field's data type
+	 * @param string $data the field's data type; the model holds none for an array, and so gives it as it is stored
 	 * @param bool   $savedWhole as the field declares it
 	 * @return string the field's value in a create form, as the browser reads it
 	 */
 	private function shownInPlainBox($stored, $type, $data = 'str', $savedWhole = false)
 	{
-		$model = new e_admin_model();
+		$model = $this->modelThatSaves(array('data' => $data) + (in_array($data, array('array', 'json'), true) ? array('modelType' => null) : array()));
 		$model->setData(array('body' => $stored));
 
 		$fields = array('body' => array('title' => 'Body', 'type' => $type, 'data' => $data, 'savedWhole' => $savedWhole, 'method' => 'ArrayFieldProbe::draw'));
