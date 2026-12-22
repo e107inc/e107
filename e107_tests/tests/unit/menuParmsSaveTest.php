@@ -14,11 +14,9 @@ class menuParmsSaveTest extends \Codeception\Test\Unit
 {
 	use \Test\HtmlAttributes;
 	use \Test\PostClasses;
+	use \Test\MenuRows;
 
 	const LEGACY = '<i class="fa fa-star"></i> Legacy';
-
-	/** @var int[] menus rows this test placed */
-	private $placed = array();
 
 	protected function _before()
 	{
@@ -27,10 +25,7 @@ class menuParmsSaveTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		if($this->placed)
-		{
-			e107::getDb()->delete('menus', 'menu_id IN ('.implode(',', $this->placed).')');
-		}
+		$this->removePlacedMenus();
 	}
 
 	public function testACaptionIsStoredAtItsSaversLevelAndAnUntouchedOneAsItWas()
@@ -278,19 +273,7 @@ class menuParmsSaveTest extends \Codeception\Test\Unit
 	 */
 	private function place($path, $name, $parms)
 	{
-		$id = (int) e107::getDb()->insert('menus', array(
-			'menu_name'     => $name,
-			'menu_location' => 0,
-			'menu_order'    => 0,
-			'menu_class'    => '0',
-			'menu_pages'    => '',
-			'menu_path'     => $path,
-			'menu_layout'   => '',
-			'menu_parms'    => $parms,
-		));
-		self::assertGreaterThan(0, $id, 'the menu was not placed');
-
-		return $this->placed[] = $id;
+		return $this->placeMenu(array('menu_name' => $name, 'menu_path' => $path, 'menu_parms' => $parms));
 	}
 
 	/**
