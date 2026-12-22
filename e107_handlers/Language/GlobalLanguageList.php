@@ -102,38 +102,50 @@ class GlobalLanguageList
 	}
 
 	/**
-	 * Builds its own {@see \e_plugin} because {@see \e_plugin::load()} moves the
-	 * shared instance off the plugin its caller is working on. See issue 3531.
+	 * Does this plugin folder ship a global language file, in either layout?
 	 *
-	 * An answer is only cached when both the plugin table and the folder scan
-	 * had something to say, so a failed read stays a miss rather than becoming
-	 * an empty list held for the whole of {@see GlobalLanguageList::CACHE_TIME}.
+	 * @param string $plugin plugin folder name, installed or not
+	 * @return bool
+	 */
+	public static function ships($plugin)
+	{
+		return file_exists(e_PLUGIN.$plugin.'/languages/English/English_global.php') || file_exists(e_PLUGIN.$plugin.'/languages/English_global.php');
+	}
+
+	/**
+	 * Reads folder names from the plugin table and tests for files, running no plugin's code.
+	 *
+	 * An answer is only cached when the plugin table had something to say and every
+	 * installed plugin has its plugin.xml or plugin.php in place, so one made while a
+	 * folder is away does not stand for {@see GlobalLanguageList::CACHE_TIME}.
 	 *
 	 * @return string[]
 	 */
 	private static function rebuild()
 	{
-		$plug      = new \e_plugin();
-		$installed = array_keys($plug->getInstalled());
-		$list      = array();
+		$installed = \e107::getDb()->createQueryBuilder()
+			->select('plugin_path')->from('plugin')
+			->where('plugin_installflag', '>', 0)
+			->orderBy('plugin_path')
+			->fetchColumn();
 
-		if(empty($installed) || !$plug->getDetected())
+		if(!$installed)
 		{
-			return $list;
+			return array();
 		}
 
-		foreach($installed as $path)
+		$present = array_filter($installed, function($path)
 		{
-			if($plug->load($path)->hasLanGlobal())
-			{
-				$list[] = (string) $path;
-			}
+			return file_exists(e_PLUGIN.$path.'/plugin.xml') || file_exists(e_PLUGIN.$path.'/plugin.php');
+		});
+
+		self::$memo = array_values(array_filter($present, array(__CLASS__, 'ships')));
+
+		if($present === $installed)
+		{
+			\e107::getCache()->set(self::CACHE_TAG, json_encode(self::$memo), true, true, true);
 		}
 
-		\e107::getCache()->set(self::CACHE_TAG, json_encode($list), true, true, true);
-
-		self::$memo = $list;
-
-		return $list;
+		return self::$memo;
 	}
 }

@@ -115,6 +115,41 @@ namespace e107\Language;
 				'a request that starts with an empty cache has to rebuild the list and load the language files');
 		}
 
+		public function testABootWithNoCacheIncludesNoPluginPhp()
+		{
+			$this->writeAppFile('e107_plugins/'.self::SENTINEL.'/plugin.php', '<?php exit;');
+			\e107::getCache()->clear(\e_plugin::CACHETAG, true);
+
+			list($output, $status) = $this->runInBootedCli("echo 'BOOTED '.defined('LAN_PLUGIN_NEWS_NAME');");
+
+			$this->assertSame(array('BOOTED 1', 0), array(end($output), $status), implode("\n", $output));
+		}
+
+		public function testARebuildLeavesTheRowOfAPluginThatIsNotInPlaceAlone()
+		{
+			$this->writeAppFile('e107_plugins/'.self::SENTINEL.'/index.html', '');
+			$sql = \e107::getDb();
+			$id = (int) $sql->createQueryBuilder()->insert('plugin')->insertGetId(array(
+				'plugin_name' => self::SENTINEL, 'plugin_version' => '1.0', 'plugin_path' => self::SENTINEL,
+				'plugin_installflag' => 1, 'plugin_addons' => '', 'plugin_category' => 'misc',
+			));
+
+			try
+			{
+				GlobalLanguageList::invalidate();
+				\e107::getCache()->clear(\e_plugin::CACHETAG, true);
+
+				$this->assertNotContains(self::SENTINEL, GlobalLanguageList::plugins());
+				$this->assertSame($id, (int) $sql->createQueryBuilder()->select('plugin_id')->from('plugin')->where('plugin_path', self::SENTINEL)->fetchOne());
+				$this->assertFalse(\e107::getCache()->retrieve(GlobalLanguageList::CACHE_TAG, GlobalLanguageList::CACHE_TIME, true, true),
+					'a list made while a plugin is being uploaded must not outlive the request');
+			}
+			finally
+			{
+				$sql->createQueryBuilder()->delete('plugin')->where('plugin_path', self::SENTINEL)->execute();
+			}
+		}
+
 		/**
 		 * @param string $payload
 		 */
