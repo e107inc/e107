@@ -1868,7 +1868,7 @@ class e107forum
 			$viewed = isset($tmp['user_plugin_forum_viewed']) ? $tmp['user_plugin_forum_viewed'] : '';
 			unset($tmp);
 		}
-		return explode(',', (string) $viewed);
+		return array_filter(explode(',', (string) $viewed), 'strlen');
 	}
 
 
@@ -3036,14 +3036,15 @@ class e107forum
 		$viewedList = array();
 		if($unread)
 		{
-			$viewedList = array_filter($this->threadGetUserViewed($uid), 'strlen');
+			$viewedList = $this->threadGetUserViewed($uid);
 		}
 
 		//  issue #3337 fixed usage of old v1 table names
 		$qb = $sql->createQueryBuilder();
-		$qb->select('t.*', 'u.user_name')
+		$qb->select('t.*', 'u.user_name', 'f.forum_sef')
 			->from('forum_thread', 't')
 			->leftJoin('user', 'u', $qb->expr()->compareColumns('u.user_id', 't.thread_lastuser'))
+			->leftJoin('forum', 'f', $qb->expr()->compareColumns('f.forum_id', 't.thread_forum_id'))
 			->where('t.thread_lastpost', '>', (int) defset('USERLV', 0))
 			->whereIn('t.thread_forum_id', $visible);
 		if(!empty($viewedList))
@@ -3051,9 +3052,16 @@ class e107forum
 			$qb->whereNotIn('t.thread_id', $viewedList);
 		}
 
-		return $qb->orderBy('t.thread_lastpost', 'DESC')
+		$rows = $qb->orderBy('t.thread_lastpost', 'DESC')
 			->setFirstResult(0)->setMaxResults((int)$count)
 			->fetchAll();
+
+		foreach($rows as $k => $row)
+		{
+			$rows[$k]['thread_sef'] = $this->getThreadSef($row);
+		}
+
+		return $rows;
 	}
 
 
