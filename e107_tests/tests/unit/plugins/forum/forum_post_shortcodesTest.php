@@ -16,6 +16,7 @@
  */
 class forum_post_shortcodesTest extends \Test\Unit
 {
+	use \Test\ForumRows;
 	use \Test\HideGlobals;
 
 	/** A link whose title holds both kinds of quote, as e107 stores it in a post. */
@@ -24,12 +25,20 @@ class forum_post_shortcodesTest extends \Test\Unit
 	/** A class the user of these tests is not in. */
 	const HTML_CLASS = 77;
 
+	/** @var int the id of the post being quoted or edited, in thread 7 */
+	private $post = 11;
+
 	protected function _before()
 	{
 		e107::lan('forum', 'front', true);
 
 		require_once(e_PLUGIN.'forum/forum_class.php');
 		require_once(e_PLUGIN.'forum/shortcodes/batch/post_shortcodes.php');
+	}
+
+	protected function _after()
+	{
+		$this->dropForumRows();
 	}
 
 	public function testQuotingAPostKeepsItsBbcodeInsideAQuoteBlock()
@@ -171,6 +180,8 @@ class forum_post_shortcodesTest extends \Test\Unit
 
 	public function testHiddenBlocksAreSealedAndTheRestIsQuotedAsWritten()
 	{
+		$this->haveForumTables();
+		$this->post = $this->haveForumPost('e107help quoted post', 7, 1);
 		$box = $this->quoteBox('Before [hide]FIRST[/hide] between [b]bold[/b] [hide=x]SECOND[/hide] after');
 
 		self::assertSame(1, preg_match('#\[quote=admin\]\nBefore \[hide\]([\w.-]+)\[/hide\] between \[b\]bold\[/b\] \[hide\]([\w.-]+)\[/hide\] after\n\[/quote\]#', $box, $sealed), $box);
@@ -306,7 +317,7 @@ class forum_post_shortcodesTest extends \Test\Unit
 			'action'         => $action,
 			'post_entry'     => $entry,
 			'post_thread'    => 7,
-			'post_id'        => 11,
+			'post_id'        => $this->post,
 			'post_user'      => 1,
 			'user_name'      => $author,
 			'post_user_anon' => '',
