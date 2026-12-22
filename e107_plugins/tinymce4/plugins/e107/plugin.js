@@ -88,6 +88,15 @@
 				}
 			});
 
+			ed.on('BeforeAddUndo', function(e) {
+				if (e.level.type === 'fragmented')
+				{
+					e.level.type = 'complete';
+					e.level.content = e.level.fragments.join('');
+					e.level.fragments = null;
+				}
+			});
+
 			ed.on('PreInit', function() {
 				ed.serializer.addNodeFilter('noscript', function(nodes) {
 					tinymce.each(nodes, function(node) {
