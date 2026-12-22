@@ -227,6 +227,17 @@ class usersettings_front // Begin Usersettings rewrite.
 		return SITEURL.'usersettings.php?del='.$code;
 	}
 
+	/** Forget each uploaded file the site does not take from members, so that nothing stores it. */
+	private function discardUploadsNotAllowed()
+	{
+		$allowed = array_filter(array('avatar' => e107::getPref('avatar_upload'), 'photo' => e107::getPref('photo_upload')));
+
+		foreach (varset($_FILES['file_userfile'], array()) as $part => $values)
+		{
+			$_FILES['file_userfile'][$part] = array_intersect_key((array) $values, $allowed);
+		}
+	}
+
 	/** Whether the site lets members delete their own accounts. */
 	private function removalAllowed()
 	{
@@ -508,8 +519,9 @@ class usersettings_front // Begin Usersettings rewrite.
 			}
 
 			e107::getMessage()->addDebug("_FILES".print_a($_FILES,true));
+			$this->discardUploadsNotAllowed();
 			// Uploaded avatar and/or photo
-			if (varset($_FILES['file_userfile']['error']['avatar'], false) === UPLOAD_ERR_OK || varset($_FILES['file_userfile']['error']['photo'], false) == UPLOAD_ERR_OK)
+			if (array_diff((array) varset($_FILES['file_userfile']['error'], array()), array(UPLOAD_ERR_NO_FILE)))
 			{
 				e107::getMessage()->addDebug("Uploaded File Detected");
 				require_once (e_HANDLER.'resize_handler.php');
