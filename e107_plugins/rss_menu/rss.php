@@ -853,6 +853,6 @@ class rssCreate
 	function nospam($text)
 	{
 		$tmp = explode("@",$text);
-		return ($tmp[0] != "") ? $tmp[0].RSS_LAN_2 : RSS_LAN_3;
+		return ($tmp[0] != "") ? e107::getParser()->attributeValue($tmp[0]).RSS_LAN_2 : RSS_LAN_3;
 	}
 } // End class rssCreate
