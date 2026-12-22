@@ -27,6 +27,11 @@ class AnnouncerTest extends \Test\Unit
 		'removed_by_admin_subject' => 'Removed by an administrator',
 		'removed_by_admin_body'    => 'An administrator removed [x]passkeys on [y] at [z].',
 		'removed_by_admin_closing' => 'Did not ask? <a href="#">Tell us</a>.',
+		'required_subject'         => 'Always asks',
+		'required_body'            => 'Always asks[x] on [y] at [z].',
+		'required_closing'         => 'Not you? Ask an <b>administrator</b>.',
+		'not_required_subject'     => 'No longer always asks',
+		'not_required_body'        => 'No longer always asks[x] on [y] at [z].',
 	);
 
 	/** @var int */
@@ -95,6 +100,42 @@ class AnnouncerTest extends \Test\Unit
 		self::assertSame('Removed by an administrator', $this->sent[0][2]['subject']);
 		self::assertSame('<p>An administrator removed passkeys on Example &amp; &lt;Co&gt; at 20 December 2026 &lt;noon&gt;.</p><p>Did not ask? <a href="#">Tell us</a>.</p>', $this->sent[0][2]['body']);
 		self::assertSame(array(), $this->reported);
+	}
+
+	public function testSwitchingOnIsMailedWithItsOwnPhrasesAndEndsTheAccountsOtherSessions()
+	{
+		$sessions = $this->sessions();
+		$current = $sessions->begin($this->member);
+		$sessions->begin($this->member);
+		$theirs = $sessions->begin($this->other);
+
+		$this->announcer(new SignInToken($this->member, 'digest', $current))->__invoke('required', $this->member);
+
+		self::assertSame(array($current), $this->handlesOf($this->member));
+		self::assertSame(array($theirs), $this->handlesOf($this->other));
+		self::assertCount(1, $this->sent);
+		self::assertSame('Always asks', $this->sent[0][2]['subject']);
+		self::assertSame('<p>Always asks on Example &amp; &lt;Co&gt; at 20 December 2026 &lt;noon&gt;.</p><p>Not you? Ask an <b>administrator</b>.</p>', $this->sent[0][2]['body']);
+		self::assertSame(array(), $this->reported);
+	}
+
+	public function testSwitchingOffIsMailedWithItsOwnPhrasesAndEndsNoSession()
+	{
+		$sessions = $this->sessions();
+		$current = $sessions->begin($this->member);
+		$elsewhere = $sessions->begin($this->member);
+
+		$this->announcer(new SignInToken($this->member, 'digest', $current))->__invoke('not_required', $this->member);
+
+		$expected = array($current, $elsewhere);
+		$kept = $this->handlesOf($this->member);
+		sort($expected);
+		sort($kept);
+
+		self::assertSame($expected, $kept);
+		self::assertCount(1, $this->sent);
+		self::assertSame('No longer always asks', $this->sent[0][2]['subject']);
+		self::assertSame('<p>No longer always asks on Example &amp; &lt;Co&gt; at 20 December 2026 &lt;noon&gt;.</p><p>Not you? <a href="#">Tell us</a>.</p>', $this->sent[0][2]['body']);
 	}
 
 	public function testARemovalEndsTheAccountsOtherSessionsAndKeepsTheCurrentOne()
@@ -265,6 +306,9 @@ class AnnouncerTest extends \Test\Unit
 			function () { $this->announcer(new SignInToken(0, ''))->__invoke('added', $this->member); },
 			function () { $this->announcer(new SignInToken(0, ''))->__invoke('removed', $this->member, 'Phone'); },
 			function () { $this->announcer(new SignInToken(0, ''))->__invoke('removed_by_admin', $this->member, $this->passkey('Phone')); },
+			function () { $this->announcer(new SignInToken(0, ''))->__invoke('required', $this->member, $this->passkey('Phone')); },
+			function () { $this->announcer(new SignInToken(0, ''))->__invoke('not_required', $this->member, $this->passkey('Phone')); },
+			function () { $this->announcer(new SignInToken(0, ''))->__invoke(array('added'), $this->member, $this->passkey('Phone')); },
 		));
 		self::assertSame(array(), $this->sent);
 	}

@@ -12,7 +12,10 @@
 
 use e107\Database\QueryBuilder;
 use e107\Passkey\Passkey;
+use e107\Passkey\Passkeys;
 use e107\Passkey\Refusal;
+use e107\User\PasskeyPages;
+use e107\User\PasskeySignIn;
 
 if (!defined('e107_INIT')) { exit; }
 
@@ -36,6 +39,7 @@ define ('LOGIN_BANNED', -10);		// Banned user attempting login
 define ('LOGIN_CHAP_FAIL', -11);	// CHAP login failed
 define ('LOGIN_DB_ERROR', -12);		// Error adding user to main DB
 define ('LOGIN_PASSKEY_REFUSED', -13);
+define ('LOGIN_PASSKEY_REQUIRED', -14);
 
 /**
  * TODO - use new user model, compact everything in max 2 classes
@@ -223,6 +227,8 @@ class userlogin
 		}
 
 
+		$bounced = false;
+
 		// Check user status
 		switch ($this->userData['user_ban'])
 		{
@@ -233,13 +239,23 @@ class userlogin
 			case USER_VALIDATED :		// Valid user
 				break;			// Nothing to do ATM
 			case USER_EMAIL_BOUNCED:
-				$bounceLAN      = LAN_LOGIN_36;
-				$bounceMessage  =  $tp->lanVars($bounceLAN, $this->userData['user_email'],true );
-				$bounceMessage  = str_replace(array('[',']'),array("<a href='".e_HTTP."usersettings.php'>","</a>"), $bounceMessage);
-
-				e107::getMessage()->addWarning($bounceMessage, 'default', true);
+				$bounced = true;
 				break;
 			default :			// May want to pick this up
+		}
+
+		if($forceLogin !== 'passkey' && $this->stopsForAPasskey($username, !$noredirect && empty($_E107['cli'])))
+		{
+			return false;
+		}
+
+		if($bounced)
+		{
+			$bounceLAN      = LAN_LOGIN_36;
+			$bounceMessage  =  $tp->lanVars($bounceLAN, $this->userData['user_email'],true );
+			$bounceMessage  = str_replace(array('[',']'),array("<a href='".e_HTTP."usersettings.php'>","</a>"), $bounceMessage);
+
+			e107::getMessage()->addWarning($bounceMessage, 'default', true);
 		}
 
 
@@ -438,6 +454,81 @@ class userlogin
 		{
 			$this->answeringPasskey = null;
 		}
+	}
+
+
+	/**
+	 * Stops a sign-in by any way but a passkey while passkeys are switched on, no other sign-in plugin is installed, and the account always asks for a passkey or that cannot be read.
+	 *
+	 * @param string $username as given
+	 * @param bool $redirect whether to send the visitor on to the passkey sign-in page at the Site URL, when the account asks and passkeys can be used here
+	 * @return bool whether the sign-in stopped, with userData cleared and the notice queued
+	 */
+	private function stopsForAPasskey($username, $redirect)
+	{
+		$passkeys = e107::getPasskeys();
+
+		if(!$passkeys->isSwitchedOn() || e107::isInstalled('alt_auth'))
+		{
+			return false;
+		}
+
+		try
+		{
+			$asks = $passkeys->isRequiredFor((int) $this->userData['user_id']);
+		}
+		catch(Refusal $refusal)
+		{
+			$asks = null;
+		}
+
+		if(false === $asks)
+		{
+			return false;
+		}
+
+		$this->invalidLogin($username, LOGIN_PASSKEY_REQUIRED, null === $asks ? LAN_LOGIN_TRY_AGAIN : LAN_LOGIN_PASSKEY_REQUIRED.$this->whyNoPasskeyHere($passkeys));
+
+		if($redirect && true === $asks && $passkeys->isAvailable())
+		{
+			e107::getMessage()->moveToSession();
+			e107::getRedirect()->redirect(PasskeyPages::addressAtSiteUrl($this->siteUrl(), PasskeySignIn::RELATIVE_URL));
+		}
+
+		return true;
+	}
+
+
+	/**
+	 * @param Passkeys $passkeys
+	 * @return string '' while passkeys can be used at this request, else a space and why they cannot, as plain text
+	 */
+	private function whyNoPasskeyHere(Passkeys $passkeys)
+	{
+		if($passkeys->isAvailable())
+		{
+			return '';
+		}
+
+		e107::coreLan('passkey');
+
+		if(!$passkeys->isAvailableAtSiteUrl())
+		{
+			return ' '.LAN_PASSKEY_UNAVAILABLE;
+		}
+
+		return ' '.str_replace('[x]', htmlspecialchars($this->siteUrl(), ENT_QUOTES, 'UTF-8'), LAN_PASSKEY_OTHER_ADDRESS);
+	}
+
+
+	/**
+	 * @return string the Site URL preference, '' when it is no string
+	 */
+	private function siteUrl()
+	{
+		$siteUrl = e107::getPref('siteurl');
+
+		return is_string($siteUrl) ? $siteUrl : '';
 	}
 
 
@@ -723,6 +814,7 @@ class userlogin
 			'LOGIN_CHAP_FAIL'=> -11,	// CHAP login failed
 			'LOGIN_DB_ERROR'=> -12,		// Error adding user to main DB
 			'LOGIN_PASSKEY_REFUSED'=> -13,
+			'LOGIN_PASSKEY_REQUIRED'=> -14,
 		);
 
 		$ret = [];
@@ -830,6 +922,9 @@ class userlogin
 				$this->genNote($username, str_replace('[x]', $extra_text, LAN_LOGIN_PASSKEY_NOTE));
 				$this->logNote('LAN_ROLL_LOG_PASSKEY_REFUSED', $extra_text);
 				$doCheck = true;
+				break;
+			case LOGIN_PASSKEY_REQUIRED :
+				$message = $extra_text;
 				break;
 			default :        // Something's gone wrong!
 				$message = LAN_LOGIN_21;        // Just give 'incorrect login' message

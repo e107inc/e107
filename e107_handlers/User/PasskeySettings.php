@@ -19,9 +19,9 @@ use e107\Passkey\Refusal;
 use InvalidArgumentException;
 
 /**
- * A member's passkeys page: lists them, adds one once the current password is confirmed, renames and removes them.
+ * A member's passkeys page: lists them, adds one once the current password is confirmed, renames and removes them, and switches whether the account always asks for a passkey.
  *
- * Every POST is refused unless it carries the session's form token, which this class checks itself; adding and removing also need the current password.
+ * Every POST is refused unless it carries the session's form token, which this class checks itself; adding, removing and the switch also need the current password.
  */
 final class PasskeySettings implements RequestHandlerInterface
 {
@@ -195,17 +195,26 @@ final class PasskeySettings implements RequestHandlerInterface
 			return null === $passkey ? $this->refuse('not_found') : Response::page($this->pages->removal($passkey));
 		}
 
+		$forThisSite = array();
 		$notForThisSite = array();
 
-		foreach($available || $atAnotherAddress ? $passkeys : array() as $passkey)
+		foreach($passkeys as $passkey)
 		{
-			if(!$this->passkeys->isForThisSite($passkey))
+			if($this->passkeys->isForThisSite($passkey))
+			{
+				$forThisSite[] = $passkey;
+			}
+			elseif($available || $atAnotherAddress)
 			{
 				$notForThisSite[] = $passkey->getId();
 			}
 		}
 
-		return Response::page($this->pages->listing($passkeys, $notForThisSite, $available, $atAnotherAddress, count($passkeys) >= Passkeys::MOST_PER_ACCOUNT));
+		$alwaysAsks = $this->alwaysAsks();
+		$offered = true === $alwaysAsks || (false === $alwaysAsks && $available && array() !== $forThisSite);
+		$kept = true === $alwaysAsks && 1 === count($forThisSite) ? $forThisSite[0]->getId() : null;
+
+		return Response::page($this->pages->listing($passkeys, $notForThisSite, $available, $atAnotherAddress, count($passkeys) >= Passkeys::MOST_PER_ACCOUNT, $offered ? $alwaysAsks : null, $kept));
 	}
 
 	/**
@@ -226,6 +235,12 @@ final class PasskeySettings implements RequestHandlerInterface
 
 			case 'remove':
 				return $this->remove();
+
+			case 'always_ask':
+				return $this->switchAlwaysAsking(true);
+
+			case 'stop_asking':
+				return $this->switchAlwaysAsking(false);
 		}
 
 		return Response::redirect($this->pages->address());
@@ -327,7 +342,61 @@ final class PasskeySettings implements RequestHandlerInterface
 			return $this->refuse('not_found');
 		}
 
-		return $this->passkeys->remove($this->userId, $passkey->getId()) ? $this->succeed('removed', $passkey->getName()) : $this->refuse('not_removed');
+		try
+		{
+			$removed = $this->passkeys->remove($this->userId, $passkey->getId());
+		}
+		catch(Refusal $refusal)
+		{
+			return $this->refuse('required' === $refusal->getReason() ? 'last_kept' : 'not_removed');
+		}
+
+		return $removed ? $this->succeed('removed', $passkey->getName()) : $this->refuse('not_removed');
+	}
+
+	/**
+	 * @param bool $on
+	 * @return Response
+	 */
+	private function switchAlwaysAsking($on)
+	{
+		if(true !== call_user_func($this->confirmPassword, $this->posted('passkey_password')))
+		{
+			return $this->refuse('wrong_password');
+		}
+
+		try
+		{
+			if($on)
+			{
+				$this->passkeys->requireFor($this->userId);
+			}
+			else
+			{
+				$this->passkeys->stopRequiringFor($this->userId);
+			}
+		}
+		catch(Refusal $refusal)
+		{
+			return $this->refuse('required' === $refusal->getReason() ? 'add_one_first' : 'not_switched');
+		}
+
+		return $this->succeed($on ? 'now_asks' : 'no_longer_asks', '');
+	}
+
+	/**
+	 * @return bool|null whether the account always asks for a passkey; null when that cannot be read
+	 */
+	private function alwaysAsks()
+	{
+		try
+		{
+			return $this->passkeys->isRequiredFor($this->userId);
+		}
+		catch(Refusal $refusal)
+		{
+			return null;
+		}
 	}
 
 	/**

@@ -41,4 +41,6 @@ return [
     'LAN_LOGIN_37' => "Your account has not been activated by a Site Administrator yet.",
     'LAN_LOGIN_PASSKEY_REFUSED' => "You could not be signed in with that passkey.",
     'LAN_LOGIN_PASSKEY_NOTE' => "Passkey sign-in refused ([x])",
+    'LAN_LOGIN_PASSKEY_REQUIRED' => "This account always asks for a passkey.",
+    'LAN_LOGIN_TRY_AGAIN' => "You could not be signed in just now. Try again.",
 ];

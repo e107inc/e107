@@ -18,7 +18,7 @@ use InvalidArgumentException;
 class Refusal extends \Exception
 {
 	/** @var string[] */
-	private static $reasons = array('unavailable', 'account', 'ticket', 'name', 'cap', 'response', 'duplicate', 'storage');
+	private static $reasons = array('unavailable', 'account', 'ticket', 'name', 'cap', 'response', 'duplicate', 'storage', 'required');
 
 	/** @var string */
 	private $reason;
@@ -42,7 +42,7 @@ class Refusal extends \Exception
 	/**
 	 * Never give 'duplicate' a message of its own: it would tell a member that someone has that passkey stored.
 	 *
-	 * @return string 'unavailable' (passkeys cannot be used now), 'account' (no such account, or not the one the passkey was made for), 'ticket' (the ticket does not open for this account and session, or was spent), 'name', 'cap' (the account holds the most passkeys it may), 'response' (the browser's answer does not hold), 'duplicate' (that passkey is stored already) or 'storage' (the database, a stored passkey or the random number generator failed)
+	 * @return string 'unavailable' (passkeys cannot be used now), 'account' (no such account, or not the one the passkey was made for), 'ticket' (the ticket does not open for this account and session, or was spent), 'name', 'cap' (the account holds the most passkeys it may), 'response' (the browser's answer does not hold), 'duplicate' (that passkey is stored already), 'storage' (the database, a stored passkey or the random number generator failed) or 'required' (always asking for a passkey needs one made for the site's address: the account has none, or would be left with none)
 	 */
 	public function getReason()
 	{

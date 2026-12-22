@@ -21,6 +21,7 @@ class FpwResetCodeCest
 	const EXPIRED_CODE = 'MnPqRsTuVwXy';
 	const REPLAY_CODE = 'ZaBcDeFgHiJk';
 	const PASSKEYS_CODE = 'PkQrStUvWxYz';
+	const ALWAYS_ASKS_CODE = 'AaBbCcDdEeFf';
 
 	public function _before(AcceptanceTester $I)
 	{
@@ -98,6 +99,25 @@ class FpwResetCodeCest
 		$I->stopFollowingRedirects();
 		$I->click('Manage passkeys', '.passkey-password-notice');
 		$I->seeCurrentSiteUrlEquals('/index.php?passkeys');
+	}
+
+	public function theNewPasswordLeavesAnAccountAskingForAPasskeyAndSaysSo(AcceptanceTester $I)
+	{
+		$userId = $this->haveProbeUser($I, 'fpwalwaysasks');
+		$join = (int) $I->grabFromDatabase('e107_user', 'user_join', array('user_id' => $userId));
+		$I->haveInDatabase('e107_passkey', array('passkey_required' => 1) + \Test\Rows::passkey($userId, $join, 'Phone'));
+		$I->haveSitePrefUntilAfter('passkeys', 1);
+
+		$I->haveInDatabase('e107_tmp', array(
+			'tmp_ip'   => 'pwreset',
+			'tmp_time' => time() + 600,
+			'tmp_info' => $userId . '#fpwalwaysasks#' . self::ALWAYS_ASKS_CODE,
+		));
+
+		$I->amOnPage('/fpw.php?' . self::ALWAYS_ASKS_CODE);
+
+		$I->see('Your account also has a passkey and always asks for it: your new password alone does not sign you in.', '.passkey-password-notice');
+		$I->seeInDatabase('e107_passkey', array('passkey_user_id' => $userId, 'passkey_required' => 1));
 	}
 
 	public function aLiveCodeSaysNothingOfPasskeysWhileTheyAreSwitchedOff(AcceptanceTester $I)

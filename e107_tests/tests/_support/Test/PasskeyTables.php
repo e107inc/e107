@@ -55,6 +55,33 @@ trait PasskeyTables
 	}
 
 	/**
+	 * Opens $path to read the address it is at.
+	 *
+	 * @param \Codeception\Actor $I
+	 * @param string $path below the site's address
+	 * @return string $path below the folder the site is served from, as its pages write it
+	 */
+	private function addressOf(\Codeception\Actor $I, $path)
+	{
+		$I->amOnPage($path);
+
+		return $I->grabFromCurrentUrl();
+	}
+
+	/**
+	 * @param \Codeception\Actor $I
+	 * @param int $userId
+	 * @return int $userId, whose account now holds one passkey made for example.org and always asks for a passkey
+	 */
+	private function haveAnAccountThatAlwaysAsks(\Codeception\Actor $I, $userId)
+	{
+		$join = $I->grabFromDatabase('e107_user', 'user_join', array('user_id' => $userId));
+		$I->haveInDatabase('e107_passkey', array('passkey_required' => 1) + Rows::passkey($userId, $join, 'Phone'));
+
+		return (int) $userId;
+	}
+
+	/**
 	 * @param \Codeception\Actor $I
 	 * @param string $scheme
 	 * @return string a Site URL with $scheme at the host the probe was asked at and the site's path below it

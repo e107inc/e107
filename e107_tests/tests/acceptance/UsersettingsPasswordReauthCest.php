@@ -156,6 +156,26 @@ class UsersettingsPasswordReauthCest
 		$I->assertStringContainsString("<div class='passkey-password-notice'>Your account also has 2 passkeys. If you changed your password because someone else may have got in, review them: <a href='".$I->grabFromCurrentUrl()."'>Manage passkeys</a></div>", $body);
 	}
 
+	public function aPasswordChangeLeavesAnAccountAskingForAPasskeyAndSaysSo(AcceptanceTester $I)
+	{
+		$userId = $this->haveMember($I, 'alwaysasks');
+		$I->haveInDatabase('e107_passkey', \Test\Rows::passkey($userId, (int) $I->grabFromDatabase('e107_user', 'user_join', array('user_id' => $userId)), 'Phone'));
+		$I->loginAsMember('alwaysasks', self::MEMBER_PASS);
+		$I->updateInDatabase('e107_passkey', array('passkey_required' => 1), array('passkey_user_id' => $userId));
+		$I->haveSitePrefUntilAfter('passkeys', 1);
+
+		$this->postSettings($I, 'alwaysasks', array(
+			'password1' => self::NEW_PASS,
+			'password2' => self::NEW_PASS,
+		));
+		$this->confirmWith($I, self::MEMBER_PASS);
+
+		$body = $I->grabResponseBody();
+		$I->assertStringContainsString(self::SAVED_MARKER, $body);
+		$I->assertStringContainsString("<div class='passkey-password-notice'>Your account also has a passkey and always asks for it: your new password alone does not sign you in.", $body);
+		$I->seeInDatabase('e107_passkey', array('passkey_user_id' => $userId, 'passkey_required' => 1));
+	}
+
 	public function aSettingsChangeThatLeavesThePasswordSaysNothingOfPasskeys(AcceptanceTester $I)
 	{
 		$userId = $this->haveMember($I, 'keptpassword');

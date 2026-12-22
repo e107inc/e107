@@ -3,7 +3,7 @@
 /** The Users list's Remove passkeys item asks before it acts, and a cancelled question sends nothing. */
 class UsersAdminRemovePasskeysAskCest
 {
-	use \Test\PasskeyTables;
+	use \Test\PasskeyBrowser;
 	use \Test\MembersWithPasskeys;
 
 	const PROBE = 'e107_tests_users_remove_passkeys_ask_probe.php';
@@ -62,21 +62,6 @@ class UsersAdminRemovePasskeysAskCest
 
 		$I->waitForText(\Test\RemovePasskeysText::removed(count(self::PASSKEYS)), 15);
 		$I->assertSame('PROBE_OK count 0', trim($I->probe('act=count&user='.$member)));
-	}
-
-	/**
-	 * Open the member's row menu and choose Remove passkeys, as the administrator would.
-	 *
-	 * @param \WebDriverTester $I
-	 * @param int $member
-	 * @return void
-	 */
-	private function chooseRemovePasskeys(\WebDriverTester $I, $member)
-	{
-		$item = 'li.user-action-removepasskeys a[data-action-user="'.$member.'"]';
-		$I->click('#user-action-indicator-'.$member);
-		$I->waitForElementVisible($item, 10);
-		$I->click($item);
 	}
 
 	/**
