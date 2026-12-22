@@ -6273,7 +6273,7 @@ class e_parse
 	}
 
 	/**
-	 * html_entity_decode() for HTML that adds no element and no attribute: entities stay as they are in a comment and a tag name, '<' and '>' everywhere, and quotes anywhere but in text or between a tag's attributes; '' if the text cannot be searched.
+	 * html_entity_decode() for HTML that adds no element and no attribute: entities stay as they are in a comment and a tag name, '<' and '>' everywhere, quotes anywhere but in text or between a tag's attributes, and '&' in a tag where it could start another entity; '' if the text cannot be searched.
 	 *
 	 * @param string $text
 	 * @return string
@@ -6282,7 +6282,7 @@ class e_parse
 	{
 		$inside = '';
 
-		$html = preg_replace_callback('/<!---?>|<!--|--!?>|<\/?[a-z!&][^\s\/<>"\']*|>|"|\'|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i', function ($match) use (&$inside)
+		$html = preg_replace_callback('/<!---?>|<!--|--!?>|<\/?[a-z!&][^\s\/<>"\']*|>|"|\'|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);(?=(#|[a-z0-9]*[;{&|\[])?)/i', function ($match) use (&$inside)
 		{
 			$token = $match[0];
 
@@ -6290,7 +6290,8 @@ class e_parse
 			{
 				$character = html_entity_decode($token, ENT_QUOTES, 'UTF-8');
 				$isQuote = $character === '"' || $character === "'";
-				$keep = $inside === '<!--' || $character === '<' || $character === '>' || ($isQuote && $inside !== '' && $inside !== '<');
+				$mayStartAnotherEntity = $character === '&' && $inside !== '' && !empty($match[1]);
+				$keep = $inside === '<!--' || $character === '<' || $character === '>' || $mayStartAnotherEntity || ($isQuote && $inside !== '' && $inside !== '<');
 
 				return $keep ? $token : $character;
 			}
