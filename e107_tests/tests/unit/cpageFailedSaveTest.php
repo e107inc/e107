@@ -12,6 +12,7 @@
  */
 class cpageFailedSaveTest extends \Test\Unit
 {
+	use \Test\KeptMenus;
 	use \Test\PageChapters;
 	use \Test\CoreColumns;
 
@@ -49,7 +50,61 @@ class cpageFailedSaveTest extends \Test\Unit
 
 	public function testAnUntouchedCustomFieldSurvivesARefusedSave()
 	{
-		$this->open('mode=page&action=create', array(
+		$this->open('mode=page&action=create', $this->newPage(), "e107::getConfig()->set('post_html', e_UC_NOBODY)->set('post_script', e_UC_NOBODY); ");
+
+		$written = $this->stored();
+		self::assertNotNull($written, 'the page was not saved');
+
+		$id = (int) $written['page_id'];
+		$shown = $this->untouchedSubmission($this->open(self::EDIT.$id), 'page_title');
+		self::assertStringContainsString('&lt;i id=cfx&gt;', $shown['page_fields__typed'], 'the edit form has to show the value with an entity in it');
+
+		$refused = $this->open(self::EDIT.$id, array('page_title' => '', 'menu_name' => '') + $shown);
+		self::assertSame($written, $this->stored(), "the save was meant to be refused:\n".$refused);
+
+		$back = $this->untouchedSubmission($refused, 'page_title');
+		self::assertNotNull($back, "the edit form did not come back:\n".$refused);
+		self::assertSame($shown['page_fields__typed'], $back['page_fields__typed'], 'the form that comes back must show exactly what was posted');
+
+		$this->open(self::EDIT.$id, array('page_title' => self::TITLE, 'menu_name' => self::TITLE) + $back);
+
+		self::assertSame($written['page_fields'], $this->stored()['page_fields'], 'the untouched value has to be kept as its author stored it');
+	}
+
+	public function testSavingAPageLeavesAPluginMenuWhoseFolderStartsWithThePagesNumberAlone()
+	{
+		$restoreMenus = $this->keepMenus();
+
+		try
+		{
+			$next = 1 + (int) e107::getDb()->createQueryBuilder()->insert('page')->insertGetId(\Test\Rows::page(array('page_title' => self::TITLE)));
+			e107::getDb()->createQueryBuilder()->delete('page')->where('page_id', $next - 1)->execute();
+
+			$plugin = $next.'star_menu/';
+			e107::getDb()->createQueryBuilder()->insert('menus')->insertGetId(\Test\Rows::menu(array('menu_name' => self::TITLE.'Plugin', 'menu_path' => $plugin)));
+
+			$created = $this->open('mode=page&action=create', $this->newPage());
+			self::assertSame($next, (int) $this->stored()['page_id'], "the page was not saved under the number this test expects:\n".$created);
+			self::assertSame(array(self::TITLE), $this->menuNames((string) $next), 'a new page must get a menu row of its own');
+
+			$form = $this->untouchedSubmission($this->open(self::EDIT.$next), 'page_title');
+			$this->open(self::EDIT.$next, array('menu_name' => self::TITLE.'Renamed') + $form);
+
+			self::assertSame(array(self::TITLE.'Renamed'), $this->menuNames((string) $next));
+			self::assertSame(array(self::TITLE.'Plugin'), $this->menuNames($plugin));
+		}
+		finally
+		{
+			$restoreMenus();
+		}
+	}
+
+	/**
+	 * @return array what the form for a new page posts
+	 */
+	private function newPage()
+	{
+		return array(
 			'etrigger_submit'    => 'create',
 			'page_title'         => self::TITLE,
 			'page_subtitle'      => '',
@@ -78,25 +133,16 @@ class cpageFailedSaveTest extends \Test\Unit
 			'menu_icon'          => '',
 			'menu_image'         => '',
 			'page_fields__typed' => self::TYPED,
-		), "e107::getConfig()->set('post_html', e_UC_NOBODY)->set('post_script', e_UC_NOBODY); ");
+		);
+	}
 
-		$written = $this->stored();
-		self::assertNotNull($written, 'the page was not saved');
-
-		$id = (int) $written['page_id'];
-		$shown = $this->untouchedSubmission($this->open(self::EDIT.$id), 'page_title');
-		self::assertStringContainsString('&lt;i id=cfx&gt;', $shown['page_fields__typed'], 'the edit form has to show the value with an entity in it');
-
-		$refused = $this->open(self::EDIT.$id, array('page_title' => '', 'menu_name' => '') + $shown);
-		self::assertSame($written, $this->stored(), "the save was meant to be refused:\n".$refused);
-
-		$back = $this->untouchedSubmission($refused, 'page_title');
-		self::assertNotNull($back, "the edit form did not come back:\n".$refused);
-		self::assertSame($shown['page_fields__typed'], $back['page_fields__typed'], 'the form that comes back must show exactly what was posted');
-
-		$this->open(self::EDIT.$id, array('page_title' => self::TITLE, 'menu_name' => self::TITLE) + $back);
-
-		self::assertSame($written['page_fields'], $this->stored()['page_fields'], 'the untouched value has to be kept as its author stored it');
+	/**
+	 * @param string $path
+	 * @return string[] the menu_name of every menus row with exactly this menu_path
+	 */
+	private function menuNames($path)
+	{
+		return e107::getDb()->createQueryBuilder()->select('menu_name')->from('menus')->where('menu_path', $path)->fetchColumn('menu_name');
 	}
 
 	/**

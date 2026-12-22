@@ -1331,7 +1331,7 @@ class page_admin_ui extends e_admin_ui
 			$mes = e107::getMessage();
 
 			$menu_name = $tp->toDB(varset($new_data['menu_name'], '')); // not to be confused with menu-caption.
-			$menu_path = intval($id);
+			$menu_path = (string) (int) $id;
 
 			if (!e107::getDb()->createQueryBuilder()->from('menus')
 				->where('menu_path', $menu_path)->count())
@@ -1447,10 +1447,10 @@ class page_admin_ui extends e_admin_ui
 			$menu_name = $tp->toDB($new_data['menu_name']); // not to be confused with menu-caption.
 
 			if (e107::getDb()->createQueryBuilder()->from('menus')
-				->where('menu_path', $id)->count())
+				->where('menu_path', (string) (int) $id)->count())
 			{
 				if(e107::getDb()->createQueryBuilder()->update('menus')
-					->set('menu_name', $menu_name)->where('menu_path', $id)->execute() !== false)
+					->set('menu_name', $menu_name)->where('menu_path', (string) (int) $id)->execute() !== false)
 				{
 					$mes->addDebug(CUSLAN_74);
 					return true;
@@ -1475,11 +1475,12 @@ class page_admin_ui extends e_admin_ui
 			}
 
 			if (e107::getDb()->createQueryBuilder()->from('menus')
-				->where('menu_path', $id)->count())
+				->where('menu_path', (string) (int) $id)->count())
 			{
 				if(e107::getDb()->createQueryBuilder()->delete('menus')
-					->where('menu_path', (int) $id)->execute() !== false)
+					->where('menu_path', (string) (int) $id)->execute() !== false)
 				{
+					e107::getCache()->clear_sys('menus_');
 					e107::getMessage()->addDebug(CUSLAN_76."".$id." ".CUSLAN_77);
 					return true;
 				}
