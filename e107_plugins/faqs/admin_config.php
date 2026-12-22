@@ -76,6 +76,7 @@ class faq_admin extends e_admin_dispatcher
 			'cat/create'    => varset($pref['admin_cat_create'],   e_UC_ADMIN),
 			'cat/edit'      => varset($pref['admin_cat_edit'],     e_UC_ADMIN),
 			'cat/delete'    => varset($pref['admin_cat_delete'],   e_UC_ADMIN),
+			'main/prefs'    => e_UC_MAINADMIN,
 		);
 
 	}
