@@ -8420,15 +8420,26 @@ var_dump($select_options);*/
 	/**
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
-	 * @param array         $att  the field's declaration; a true 'savedAsPosted' says that the save stores what is posted, as it does without a 'validate' rule for the data type json, and for code where the current user may post HTML; 'savedWhole' as {@see e_form::plainTextValue()} takes it
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice, or a safestr one that isn't saved as posted, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
+	 * @param array         $att  the field's declaration, whose 'data' says how $model gives an array, and how the save reads the field only where $model holds no data type for it; a true 'savedAsPosted' says that the save stores what is posted, whatever $model holds, as it does without a rule for the data type json, and for code where the current user may post HTML; 'savedWhole' as {@see e_form::plainTextValue()} takes it
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice, or one that $model saves as safestr without a rule, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
 	 */
 	protected function createFieldValue($model, $path, $att)
 	{
 		$outer = array($this->savedAsPosted, $this->savedWhole);
-		$data = empty($att['validate']) ? varset($att['data']) : null;
+		$types = $model->getDataFields();
+		$known = isset($types[$path]) && empty($att['savedAsPosted']);
+		$data = $known ? $types[$path] : varset($att['data']);
+		$rules = $model->getValidationRules();
+		$rules = $rules ? $rules + $model->getOptionalRules() : array();
+		$hasRule = isset($rules[$path]);
+
 		$this->savedWhole = !empty($att['savedWhole']);
-		$this->savedAsPosted = !empty($att['savedAsPosted']) || $data === 'json' || ($data === 'code' && check_class(e107::getPref('post_html')));
+		$this->savedAsPosted = !empty($att['savedAsPosted']) || (!$hasRule && ($data === 'json' || ($data === 'code' && check_class(e107::getPref('post_html')))));
+
+		if (!in_array(varset($att['data']), array('array', 'json'), true))
+		{
+			$att['data'] = (($hasRule && $data === 'code') || (($hasRule || !$known) && $data === 'safestr')) ? 'str' : $data;
+		}
 
 		try
 		{
@@ -8460,7 +8471,7 @@ var_dump($select_options);*/
 
 		$type = varset($att['type']);
 
-		if ((varset($att['data']) === 'safestr' && !$this->savedAsPosted) || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
+		if (varset($att['data']) === 'safestr' || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
 		{
 			return $model->getIfPosted($path);
 		}
@@ -8490,13 +8501,13 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the data path of a field shown without an input
 	 * @param array         $att  the field's declaration
-	 * @return mixed the value its hidden box posts, ready for {@see e_form::renderElement()}: as posted, or, until then, each stored text through {@see e_form::keptText()} where renderElement() decodes it, and as stored in any other array; a safestr one, or a code one without a rule, that isn't saved as posted through {@see e_front_model::getIfPosted()}
+	 * @return mixed the value its hidden box posts, ready for {@see e_form::renderElement()}: as posted, or, until then, each stored text through {@see e_form::keptText()} where renderElement() decodes it, and as stored in any other array; a safestr or code one without a rule that isn't saved as posted through {@see e_front_model::getIfPosted()}
 	 */
 	private function keptValue($model, $path, $att)
 	{
 		$stored = $model->getData($path);
 
-		if ($model->getPostedData($path) !== null || $stored === null || (!$this->savedAsPosted && (varset($att['data']) === 'safestr' || (varset($att['data']) === 'code' && empty($att['validate'])))))
+		if ($model->getPostedData($path) !== null || $stored === null || (!$this->savedAsPosted && in_array(varset($att['data']), array('safestr', 'code'), true)))
 		{
 			return $model->getIfPosted($path);
 		}
