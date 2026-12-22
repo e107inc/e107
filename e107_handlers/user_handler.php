@@ -901,6 +901,31 @@ Following fields auto-filled in code as required:
 	}
 
 
+	/**
+	 * Whether signature_access lets the current user have a signature.
+	 *
+	 * @return bool
+	 */
+	public function maySetSignature()
+	{
+		return check_class(e107::getPref('signature_access', e_UC_PUBLIC));
+	}
+
+
+	/**
+	 * Whether signup offers a signature: signup_option_signature is on, and signature_access covers a new member's classes.
+	 *
+	 * @return bool
+	 */
+	public function maySetSignatureAtSignup()
+	{
+		$uc = e107::getUserClass();
+		$classes = $uc->get_all_user_classes(e_UC_PUBLIC.','.e_UC_MEMBER.','.$uc->classesTakingMembers(e107::getPref('initial_user_classes')));
+
+		return (bool) e107::getPref('signup_option_signature') && check_class(e107::getPref('signature_access', e_UC_PUBLIC), $classes);
+	}
+
+
 
 	/**
 	 *	Given an array of user data intended to be written to the DB, adds empty strings (or other default value) for any field which doesn't have a default in the SQL definition.

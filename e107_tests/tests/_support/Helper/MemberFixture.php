@@ -77,6 +77,36 @@ class MemberFixture extends AppFixture
 	}
 
 	/**
+	 * Sign up a visitor on a site that takes the account at once: no verification, code, flood window or limit per address. {@see ForumFixture::restoreSitePrefs()} puts the preferences back; the account stays, since the site wrote it.
+	 *
+	 * @param string $name login name and the local part of the address
+	 * @param string $password
+	 * @param array $fields further form fields
+	 * @return void
+	 */
+	public function signUpAs($name, $password, array $fields = array())
+	{
+		foreach (array('user_reg' => 1, 'auth_method' => 'e107', 'user_reg_veri' => 0, 'signcode' => 0, 'use_coppa' => 0, 'antiflood1' => 0, 'signup_maxip' => 100) as $pref => $value)
+		{
+			$this->getModule('\Helper\ForumFixture')->haveSitePrefUntilAfter($pref, $value);
+		}
+
+		$this->app()->resetAllCookies();
+		$this->browser()->amOnPage('/signup.php');
+		$this->browser()->seeElement('input[name=loginname]');
+		$this->app()->sendPostRequest('/signup.php', $fields + array(
+			'loginname'     => $name,
+			'email'         => $name.'@example.com',
+			'email_confirm' => $name.'@example.com',
+			'password1'     => $password,
+			'password2'     => $password,
+			'hideemail'     => '1',
+			'e-token'       => $this->getModule('\Helper\AdminLogin')->grabToken(),
+			'register'      => 'Register',
+		));
+	}
+
+	/**
 	 * Save the settings form as the member signed in, changing nothing but what $fields and $files say; user_hideemail becomes 0, which shows the save went through.
 	 *
 	 * @param string $email the member's stored address, since another one asks for the password first

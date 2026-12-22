@@ -298,7 +298,7 @@ class usersettings_shortcodes extends e_shortcode
 	function sc_signature($parm = null)
 	{
 
-		if(!check_class(varset($this->pref['signature_access'], 0)))
+		if(!e107::getUserSession()->maySetSignature())
 		{
 			return;
 		}

@@ -234,12 +234,19 @@ class usersettings_front // Begin Usersettings rewrite.
 		}
 	}
 
-	/** Forget a posted display name that the settings form does not offer this member, so that nothing saves it. */
+	/** Forget a posted display name or signature that the settings form does not offer this member, so that nothing saves it. */
 	private function discardFieldsNotOffered()
 	{
-		if (!e107::getUserSession()->mayChooseDisplayName())
+		$userMethods = e107::getUserSession();
+
+		if (!$userMethods->mayChooseDisplayName())
 		{
 			unset($_POST['username']);
+		}
+
+		if (!$userMethods->maySetSignature())
+		{
+			unset($_POST['signature']);
 		}
 	}
 

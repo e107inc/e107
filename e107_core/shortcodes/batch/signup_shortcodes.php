@@ -560,9 +560,7 @@ class signup_shortcodes extends e_shortcode
 	
 	function sc_signup_signature()
 	{
-		$sigActive = e107::pref('core','signup_option_signature'); 
-		
-		if($sigActive)
+		if(e107::getUserSession()->maySetSignatureAtSignup())
 		{
 			$frm = e107::getForm();
 			return $frm->bbarea('signature', '', 'signature','helpb', 'tiny');
