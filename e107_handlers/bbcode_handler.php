@@ -1199,9 +1199,6 @@ class e_bbcode
 
 		$arr = $tp->getTags($html,'img');
 
-		$srch = array("?","&");
-		$repl = array("\?","&amp;");
-
 		if(defined('TINYMCE_DEBUG'))
 		{
 			print_a($arr);
@@ -1215,7 +1212,7 @@ class e_bbcode
 				continue;
 			}
 
-			$regexp = '#(<img[^>]*src="'.str_replace($srch, $repl, $img['src']).'"[^>]*>)#';
+			$regexp = '#<!--.*?-->(*SKIP)(*F)|<img[^>]*\ssrc="'.preg_quote(str_replace('&', '&amp;', $img['src']), '#').'"[^>]*>#s';
 
 			$qr = $tp->thumbUrlDecode($img['src']); // extract width/height and src from thumb URLs.
 
@@ -1277,7 +1274,8 @@ class e_bbcode
 
 			$replacement = '[img'.$parms.']'.$code_text.'[/img]';
 
-			$html = preg_replace($regexp, $replacement, $html);
+			$converted = preg_replace_callback($regexp, function () use ($replacement) { return $replacement; }, $html, 1);
+			$html = $converted === null ? $html : $converted;
 
 		}
 

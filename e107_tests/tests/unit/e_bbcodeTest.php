@@ -154,6 +154,42 @@
 			$this->assertSame('<p>[img title=test]{e_MEDIA_IMAGE}2025-06/test.svg[/img]</p>', $this->bb->imgToBBcode($html));
 		}
 
+		public function testImgToBBcodeReadsEverySignOfAPicturesAddressAsItself()
+		{
+			$addresses = array('https://example.com/i.php?a=1&amp;b=2' => 'https://example.com/i.php?a=1&b=2');
+
+			foreach(array('sea.svg#logo', 'sea+sky.png', 'sea(1).png', 'sea(1.png', 'sea[1].png', 'sea[1.png', 'sea$1.png', 'sea\\1.png', 'sea|sky.png', '^sea*{2}.png') as $name)
+			{
+				$addresses['https://example.com/'.$name] = 'https://example.com/'.$name;
+				$addresses[e_MEDIA_IMAGE_ABS.'2026-12/'.$name] = '{e_MEDIA_IMAGE}2026-12/'.$name;
+			}
+
+			$this->assertAddressesInImgBBcode($addresses);
+		}
+
+		public function testImgToBBcodeKeepsWhatEachOfTwoEqualPicturesHas()
+		{
+			$html = '<!-- <img src="https://example.com/sea.png"> --><p><img src="https://example.com/sea.png" title="one"> <img src="https://example.com/sea.png" title="two"></p>';
+			$expected = '<!-- <img src="https://example.com/sea.png"> --><p>[img title=one]https://example.com/sea.png[/img] [img title=two]https://example.com/sea.png[/img]</p>';
+
+			$this->assertSame($expected, $this->bb->imgToBBcode($html));
+		}
+
+		/**
+		 * @param string[] $addresses what a picture's src holds => what the bbcode holds
+		 */
+		private function assertAddressesInImgBBcode($addresses)
+		{
+			foreach($addresses as $src => $address)
+			{
+				$html = '<p>Sea <img src="'.$src.'" alt="sea"> and sky</p>';
+				$expected = '<p>Sea [img ]'.$address.'[/img] and sky</p>';
+
+				$this->assertSame($expected, $this->bb->imgToBBcode($html));
+				$this->assertSame($expected, $this->bb->imgToBBcode(str_replace('"', '&quot;', $html), true));
+			}
+		}
+
 		public function testParseBBCodes()
 		{
 			$codes = array (
