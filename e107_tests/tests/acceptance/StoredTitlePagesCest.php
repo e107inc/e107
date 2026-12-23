@@ -78,8 +78,10 @@ class StoredTitlePagesCest
 
 		$I->amOnPage('/e107_plugins/download/download.php?action=view&id='.$downloads['picture']);
 		$I->seeElement('a[title$=\'<iframe src="/tea.html"></iframe>\']');
-		$I->updateInDatabase('e107_download', array('download_datestamp' => time() - 7200), array('download_id' => $downloads['picture']));
-		$I->amOnPage('/e107_plugins/download/download.php?action=view&id='.$downloads['picture']);
+		$I->updateInDatabase('e107_download', array('download_name' => 'k7t'), array('download_id' => $downloads['picture']));
+		$I->updateInDatabase('e107_download', array('download_name' => self::PICTURE), array('download_id' => $downloads['handler']));
+		$I->updateInDatabase('e107_download', array('download_name' => self::HANDLER), array('download_id' => $downloads['picture']));
+		$I->amOnPage('/e107_plugins/download/download.php?action=view&id='.$downloads['handler']);
 		$I->seeElement('a[title$=\'<iframe src="/tea.html"></iframe>\']');
 
 		$this->showsTitles($I, '/e107_plugins/download/admin_download.php');

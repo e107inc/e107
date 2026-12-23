@@ -12,7 +12,7 @@
  */
 class storedTitleTest extends \Codeception\Test\Unit
 {
-	use \Test\CorePrefs, \Test\HtmlAttributes, \Test\NewsRows;
+	use \Test\CorePrefs, \Test\HtmlAttributes, \Test\NewsRows, \Test\RenderStyle;
 
 	const PICTURE = '<img src=&quot;/tea.png&quot; title=&quot;x onload=go() y&quot;>';
 
@@ -163,7 +163,9 @@ class storedTitleTest extends \Codeception\Test\Unit
 	{
 		foreach($this->titleContexts() as $context)
 		{
-			self::assertSame('Tea &lt;b title=&quot;x onmouseover=go() y&quot;&gt;now&lt;/b&gt; < 5', e107::getParser()->toHTML('Tea <b title=&quot;x onmouseover=go() y&quot;>now</b> < 5', false, $context.',er_on'), $context);
+			self::assertSame('Tea &lt;b title=&quot;x onmouseover=go() y&quot;&gt;now&lt;/b&gt; &lt; 5', e107::getParser()->toHTML('Tea <b title=&quot;x onmouseover=go() y&quot;>now</b> < 5', false, $context.',er_on'), $context);
+			self::assertSame(array(), $this->handlerAttributes(e107::getParser()->toHTML('Tea <{NOSUCHCODE}b onclick=go()>now</b>', false, $context.',er_on').'>'), $context);
+			self::assertSame(array(), $this->handlerAttributes(e107::getParser()->toHTML("Tea <\x02b onclick=go()>now</b>", false, $context.',value').'>'), $context);
 		}
 	}
 
@@ -237,12 +239,12 @@ class storedTitleTest extends \Codeception\Test\Unit
 		$news->setScVar('news_item', $shown);
 		$news->setScVar('param', $settings);
 
-		return $printed + $this->printedFromNews($stored);
+		return $printed + $this->printedFromNews($stored) + $this->printedByOldPlugins($stored) + array('the box to share it' => $this->shareBox($stored));
 	}
 
 	/**
 	 * @param string $stored
-	 * @return string[] the HTML of what a published news item with $stored for its title and its summary gives a menu, the featurebox and the related list
+	 * @return string[] the HTML of what a published news item with $stored for its title and its summary gives a menu, the featurebox, the related list and the theme
 	 */
 	private function printedFromNews($stored)
 	{
@@ -260,6 +262,7 @@ class storedTitleTest extends \Codeception\Test\Unit
 		$link = current($links->last_ten());
 		$box = array_column((array) $boxes->process(), 'body', 'url');
 		$tag->row = array('download_id' => 5, 'download_name' => $stored);
+		$given = $this->givenToTheTheme($id);
 
 		return array(
 			'a menu of news'           => $link['link_name'],
@@ -267,6 +270,121 @@ class storedTitleTest extends \Codeception\Test\Unit
 			'the featurebox'           => $box['{e_BASE}news.php?extend.'.$id],
 			'the related list'         => (string) e107::getForm()->renderRelated(array('types' => 'news'), $marker, array('news' => 0)),
 			'the tag words'            => $tag->getLink(5),
+			'the title for a theme'    => $given['title'],
+			'the text for a theme'     => $given['text'],
 		);
+	}
+
+	/**
+	 * @param int $id a news item's
+	 * @return string[] the title and the text that the item's page gives the theme's tablestyle
+	 */
+	private function givenToTheTheme($id)
+	{
+		$this->loadPageScript(e_PLUGIN.'news/news.php');
+
+		$open = Closure::bind(function ($id)
+		{
+			$news = new news_front();
+			$news->subAction = $id;
+			$news->renderViewTemplate();
+
+			return $news->getRenderId();
+		}, null, 'news_front');
+
+		$ns = e107::getRender();
+		ob_start();
+		$ns->setUniqueId($open($id));
+		ob_end_clean();
+		$given = $ns->getContent();
+		$ns->setUniqueId(null);
+
+		return $given;
+	}
+
+	/**
+	 * @param string $stored
+	 * @return string[] the HTML of $stored as the title of a featurebox in an old theme, and as the heading of a section of the old content plugin
+	 */
+	private function printedByOldPlugins($stored)
+	{
+		require_once(e_PLUGIN.'list_new/list_class.php');
+
+		$db = e107::getDb();
+		$box = (int) $db->insert('featurebox', array('fb_title' => $stored, 'fb_text' => '', 'fb_mode' => 1, 'fb_class' => 0, 'fb_rendertype' => 0));
+		$sections = (new ReflectionClass('listclass'))->newInstanceWithoutConstructor();
+		$sections->sections = array();
+		$sections->titles = array();
+		$installed = isset($GLOBALS['pref']['plug_installed']) ? $GLOBALS['pref']['plug_installed'] : null;
+		$GLOBALS['pref']['plug_installed']['content'] = '1';
+		$db->gen('CREATE TABLE `#pcontent` (content_id int, content_heading text, content_parent varchar(50), content_datestamp int, content_enddate int)');
+
+		try
+		{
+			$db->insert('pcontent', array('content_id' => 5, 'content_heading' => $stored, 'content_parent' => '0', 'content_datestamp' => 0, 'content_enddate' => 0));
+			$sections->getContentSections('add');
+			$featurebox = $this->oldFeaturebox();
+		}
+		finally
+		{
+			$db->gen('DROP TABLE `#pcontent`');
+			$db->delete('featurebox', 'fb_id='.$box);
+			$GLOBALS['pref']['plug_installed'] = $installed;
+		}
+
+		return array('an old featurebox' => $featurebox, 'a section of content' => implode($sections->titles));
+	}
+
+	/**
+	 * @param string $stored
+	 * @return string the box an administrator sees after saving a news item whose title and description the form left as they were
+	 */
+	private function shareBox($stored)
+	{
+		require_once(e_PLUGIN.'social/e_admin.php');
+
+		$model = $this->make('e_admin_model', array('dataHasChanged' => true, 'getData' => $stored));
+		$form = $this->make('e_admin_ui', array(
+			'getPosted'    => array('news_class' => '0', 'news_meta_keywords' => '', 'news_thumbnail' => array('')),
+			'getAction'    => 'edit',
+			'getEventName' => 'news',
+			'getModel'     => $model,
+		));
+		$message = e107::getMessage();
+		$waiting = $message->get(E_MESSAGE_INFO, 'default', true);
+
+		$social = Closure::bind(function ()
+		{
+			$social = new social_admin();
+			$social->_default_providers = array();
+
+			return $social;
+		}, null, 'social_admin');
+		$social()->process($form, 5);
+
+		$box = implode((array) $message->get(E_MESSAGE_INFO, 'default', true));
+		$message->setTitle('', E_MESSAGE_INFO);
+
+		foreach((array) $waiting as $text)
+		{
+			$message->addInfo($text);
+		}
+
+		return $box;
+	}
+
+	/**
+	 * @return string
+	 */
+	private function oldFeaturebox()
+	{
+		$sql = e107::getDb();
+		$tp = e107::getParser();
+		$ns = e107::getRender();
+
+		ob_start();
+		require(e_PLUGIN.'featurebox/featurebox.php');
+
+		return ob_get_clean();
 	}
 }
