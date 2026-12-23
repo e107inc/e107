@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The search on the FAQ page finds no answer by the text of a [hide] block in it, and the site search prints none of that text.
+ * The search on the FAQ page finds an answer by the text in front of its [hide] block and not by the text in it, and the site search prints none of that text.
  *
  * @see e107_plugins/faqs/faqs.php faq::view_all_query()
  * @see e107_plugins/faqs/e_search.php
@@ -35,6 +35,9 @@ class FaqsHiddenTextSearchCest
 		$this->search($I, 'otterword');
 		$I->see('Narwhalquestion');
 		$I->dontSee('Quokkaquestion');
+
+		$this->search($I, 'wombatword');
+		$I->see('Quokkaquestion');
 
 		$this->search($I, 'quokkaquestion');
 		$I->see('Quokkaquestion');

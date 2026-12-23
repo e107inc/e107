@@ -276,10 +276,7 @@ class faq
 
 			foreach(array('f.faq_question', 'f.faq_answer') as $column)
 			{
-				$found[] = $qb->expr()->allOf(
-					$qb->expr()->like($column, '%'.$srch.'%'),
-					$qb->expr()->not($qb->raw(e107::getBB()->closedHideBlockSql($column)))
-				);
+				$found[] = $qb->raw(e107::getBB()->comparisonOfReadableTextSql($column, '', 'LIKE '.$qb->createNamedParameter('%'.$srch.'%')));
 			}
 
 			$searchPredicate = $qb->expr()->anyOf(

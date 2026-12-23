@@ -118,6 +118,91 @@ class e_search
 
 
 	/**
+	 * Whether a text with a [hide] block closed to the reader can be found by the part in front of it: in a search of two fields or more, for up to eight words, with none of them left out.
+	 *
+	 * @param string[] $search_fields
+	 * @return bool
+	 */
+	private function findsTextBeforeHide($search_fields)
+	{
+		return count($search_fields) > 1 && count($this->keywords['match']) <= 8 && !in_array('-', $this->keywords['boolean'], true);
+	}
+
+
+	/**
+	 * Whether the part of a text in front of its first [hide block is found by the words searched for, and with which weight. A word of fewer than four letters, which not every index holds, counts for nothing; a search that requires one finds none.
+	 *
+	 * @param string $field developer SQL
+	 * @param \e107\Database\QueryBuilder $qb
+	 * @return string[] two SQL expressions, 'found' and 'weight'
+	 */
+	private function frontTextSql($field, $qb)
+	{
+		$part = e107::getBB()->textBeforeHideTagSql($field);
+		$none = array('found' => '0', 'weight' => '0');
+		$words = array();
+		$required = array();
+		$optional = array();
+
+		foreach ($this->keywords['match'] as $k_key => $word)
+		{
+			if ($this->keywords['wildcard'][$k_key] || e107::getParser()->ustrlen($word) >= 4)
+			{
+				$words[$k_key] = $word;
+			}
+			elseif ($this->keywords['boolean'][$k_key] === '+')
+			{
+				return $none;
+			}
+		}
+
+		if (!$words)
+		{
+			return $none;
+		}
+
+		foreach ($words as $k_key => $word)
+		{
+			$found = '('.$part.' '.$qb->getPlatform()->getRegexpOperator().' '.$qb->createNamedParameter('(^|[^[:alnum:]_])'.$qb->quoteRegexpLiteral($word).($this->keywords['wildcard'][$k_key] ? '' : '([^[:alnum:]_]|$)')).')';
+
+			if ($this->keywords['boolean'][$k_key] === '+')
+			{
+				$required[] = $found;
+			}
+			else
+			{
+				$optional[] = $found;
+			}
+		}
+
+		$found = '('.($required ? implode(' AND ', $required) : implode(' OR ', $optional)).')';
+
+		return array('found' => $found, 'weight' => $this->countedWeightSql($found, $optional, (bool) $required));
+	}
+
+
+	/**
+	 * The weight MyISAM gives a text: one for each word of a plain search; one for all the +words together, and a third for each other word.
+	 *
+	 * @param string   $found    whether the text is a hit, as an SQL expression
+	 * @param string[] $optional whether it holds each of the words without a +, as SQL expressions
+	 * @param bool     $required whether the search has a +word
+	 * @return string
+	 */
+	private function countedWeightSql($found, array $optional, $required)
+	{
+		if (!$optional || (!$required && count($optional) === 1))
+		{
+			return $found;
+		}
+
+		$held = implode(' + ', $optional);
+
+		return '('.$found.' * '.($required ? '(1 + ('.$held.') / 3)' : 'GREATEST(1, '.$held.')').')';
+	}
+
+
+	/**
 	 * Whether MATCH ... AGAINST weighs a row by its own words alone, as MyISAM and Aria do.
 	 *
 	 * @param string $table the tables of a search, each after a # but the first
@@ -170,14 +255,7 @@ class e_search
 			}
 		}
 
-		if (!$words || (!$required && count($words) === 1))
-		{
-			return '('.$match.' <> 0)';
-		}
-
-		$held = implode(' + ', $words);
-
-		return '(('.$match.' <> 0) * '.($required ? '(1 + ('.$held.') / 3)' : 'GREATEST(1, '.$held.')').')';
+		return $this->countedWeightSql('('.$match.' <> 0)', $words, $required);
 	}
 
 
@@ -219,6 +297,8 @@ class e_search
 			$hideOpen[$field_key] = $this->hideBlocksOpenSql($field);
 			$closedColumns .= ', '.e107::getBB()->closedHideBlockSql($field, $hideOpen[$field_key]).' AS hide_blocks_closed_'.(count($hideOpen) - 1);
 		}
+
+		$findsTextBeforeHide = $this->findsTextBeforeHide($search_fields);
 
 		if (!$search_prefs['mysql_sort'])
 		{
@@ -275,8 +355,8 @@ class e_search
 
 				foreach ($search_fields as $field_key => $field)
 				{
-					$searched = e107::getBB()->readableTextSql($field, $hideOpen[$field_key]);
-					$field_condition = $qb->raw($searched.' '.$qb->getPlatform()->getRegexpOperator().' '.$qb->createNamedParameter($regexp));
+					$matches = $qb->getPlatform()->getRegexpOperator().' '.$qb->createNamedParameter($regexp);
+					$field_condition = $qb->raw(e107::getBB()->comparisonOfReadableTextSql($field, $hideOpen[$field_key], $matches, $findsTextBeforeHide));
 					$field_conditions[] = $negate ? $expr->not($field_condition) : $field_condition;
 				}
 
@@ -342,8 +422,9 @@ class e_search
 			{
 				$closed = e107::getBB()->closedHideBlockSql($field, $hideOpen[$field_key]);
 				$match = "MATCH(".$field.") AGAINST (".$keyword." IN BOOLEAN MODE)";
-				$search_query[] = "(". varset($weights[$field_key],0.6)." * IF(".$closed.", 0, ".($weighsRowsAlone ? $match : $this->weightSql($field, $match, $qb))."))";
-				$field_query[] = "(".$match." AND NOT ".$closed.")";
+				$front = ($findsTextBeforeHide && strpos($field, ',') === false) ? $this->frontTextSql($field, $qb) : null;
+				$search_query[] = "(". varset($weights[$field_key],0.6)." * IF(".$closed.", ".($front ? $front['weight'] : '0').", ".($weighsRowsAlone ? $match : $this->weightSql($field, $match, $qb))."))";
+				$field_query[] = $front ? "IF(".$closed.", ".$front['found'].", ".$match.")" : "(".$match." AND NOT ".$closed.")";
 			}
 
 			$match_query = implode(' + ', $search_query);
@@ -400,7 +481,13 @@ class e_search
 					$endweight = FALSE;
 					foreach ($crop_fields as $field_key => $field) 
 					{
-						$this -> text = empty($row['hide_blocks_closed_'.$field_key]) ? (string) $row[$field] : '';
+						$this -> text = (string) $row[$field];
+
+						if (!empty($row['hide_blocks_closed_'.$field_key]))
+						{
+							$this -> text = $findsTextBeforeHide ? (string) substr($this -> text, 0, (int) stripos($this -> text, '[hide')) : '';
+						}
+
 						foreach ($this -> keywords['match'] as $k_key => $this -> query) 
 						{
 							if (stripos($this->text, $this->query) !== false)

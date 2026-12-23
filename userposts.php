@@ -199,11 +199,11 @@ elseif ($action == 'forums')
 
 	if ($f_query !== '')
 	{
-		$searched = e107::getBB()->readableTextSql('p.post_entry', $forum->hideBlocksOpenSql());
-		$qb->where(function($q) use ($f_query, $searched)
+		$hideOpen = $forum->hideBlocksOpenSql();
+		$qb->where(function($q) use ($f_query, $hideOpen)
 		{
 			$q->where($q->expr()->regexp('t.thread_name', $f_query))
-				->orWhere($q->raw($searched.' '.$q->getPlatform()->getRegexpOperator().' '.$q->createNamedParameter($f_query)));
+				->orWhere($q->raw(e107::getBB()->comparisonOfReadableTextSql('p.post_entry', $hideOpen, $q->getPlatform()->getRegexpOperator().' '.$q->createNamedParameter($f_query))));
 		});
 	}
 
