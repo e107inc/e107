@@ -86,6 +86,20 @@ class MediaAvatarHandlersPermCest
 		$I->assertStringContainsString('UNUSED=missing', $this->postDeleteAll($I, self::MEDIA_PERMS, self::AVATAR_ROUTE, self::AVATAR_ROUTE));
 	}
 
+	public function thePostOfTheFormerAvatarReportChecksNoAvatar(AcceptanceTester $I)
+	{
+		$I->wantTo('Show the whole Media Manager page for the post that used to open every avatar on the server and to break off');
+
+		$I->haveMember(self::MEMBER, self::MEMBER, array('user_image' => self::AVATAR));
+
+		$this->loginHolding($I, self::MEDIA_PERMS);
+		$this->post($I, self::REPORT_ROUTE, array('check_avatar_sizes' => 1), self::REPORT_ROUTE);
+
+		$I->seeResponseCodeIs(200);
+		$I->seeInSource('</html>');
+		$I->dontSeeInSource('core-image-check-avatar');
+	}
+
 	/** Seed the member, then post the report's delete of their avatar to $route as an administrator holding $perms. */
 	private function postAvatarDelete(AcceptanceTester $I, $perms, $route, $tokenRoute)
 	{
