@@ -699,7 +699,7 @@ e107::css('inline',"
 			{
 				$txt .= "
 			<tr>
-				<td colspan='2' ><strong>".$tp->toHTML($p['forum_name'])."</strong></td>
+				<td colspan='2' ><strong>".$tp->toHTML($tp->storedHtmlWithoutScript($p['forum_name'], false))."</strong></td>
 			</tr>
 			";
 
@@ -812,7 +812,7 @@ e107::css('inline',"
 					foreach($fList as $f)
 					{
 						$key = 'forumlist['.$f['forum_id'].']';
-						$txt .= $frm->checkbox($key, 1, false, array('label'=>$tp->toHTML($f['forum_name'])));
+						$txt .= $frm->checkbox($key, 1, false, array('label'=>$tp->toHTML($tp->storedHtmlWithoutScript($f['forum_name'], false))));
 					//	$txt .= "<input type='checkbox' name='forumlist[{$f['forum_id']}]' value='1' /> ".$tp->toHTML($f['forum_name'])."<br />";
 					}
 					$txt .= "<hr />";

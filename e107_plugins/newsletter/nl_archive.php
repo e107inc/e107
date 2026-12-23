@@ -63,7 +63,7 @@ else
 			->where('newsletter_id', $action_parent_id)->fetchRow();
 		if ($row)
 		{
-			$parent_newsletter_title  = $tp->toHTML($row['newsletter_title'],true);
+			$parent_newsletter_title  = $tp->toHTML($tp->storedHtmlWithoutScript($row['newsletter_title'], false),true);
 			$parent_newsletter_text   = $tp->toHTML($row['newsletter_text'],true);
 			$parent_newsletter_header = $tp->toHTML($row['newsletter_header'],true);
 			$parent_newsletter_footer = $tp->toHTML($row['newsletter_footer'],true);
@@ -94,7 +94,7 @@ else
 								".$tp->attributeValue($row['newsletter_issue'])."
 							</td>
 							<td>
-								<a href='".e_PLUGIN."newsletter/nl_archive.php?show.".$action_parent_id.".".$row['newsletter_id']."'>".$tp->toHTML($row['newsletter_title'],true)."</a>
+								<a href='".e_PLUGIN."newsletter/nl_archive.php?show.".$action_parent_id.".".$row['newsletter_id']."'>".$tp->toHTML($tp->storedHtmlWithoutScript($row['newsletter_title'], false),true)."</a>
 							</td>
 							<td>
 								".$newsletter_datestamp."
@@ -126,7 +126,7 @@ else
 				$ga = new convert();
 				$newsletter_datestamp = $ga->convert_date($row['newsletter_datestamp'], "long");		
 				$text .= $newsletter_datestamp."<br />". 
-						 $tp->toHTML($row['newsletter_title'],true)."<br />
+						 $tp->toHTML($tp->storedHtmlWithoutScript($row['newsletter_title'], false),true)."<br />
 						 <div style='text-align: left;'>".$tp->toHTML($row['newsletter_text'],true)."</div><br /><br />"; 
 				// Display parent footer
 				$text .= "$parent_newsletter_footer<br />";

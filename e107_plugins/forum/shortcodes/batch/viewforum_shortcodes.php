@@ -448,7 +448,7 @@
 
 		function sc_sub_forumtitle()
 		{
-			$forumName = e107::getParser()->toHTML($this->var['forum_name'], true);
+			$forumName = e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->var['forum_name'], false), true);
 			return "<a href='" .  e107::url('forum', 'forum', $this->var) . "'>".$forumName."</a>";
 		}
 

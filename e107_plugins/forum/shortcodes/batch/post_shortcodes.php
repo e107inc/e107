@@ -568,7 +568,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		if($this->var['action'] == "nt")
 		{
 			$pre = LAN_FORUM_1001;
-			$name = $tp->toHTML($this->var['forum_name'], false, 'no_hook, emotes_off');
+			$name = $tp->toHTML($tp->storedHtmlWithoutScript($this->var['forum_name'], false), false, 'no_hook, emotes_off');
 			$url = e107::url('forum', 'forum', $this->var);
 			$post = LAN_FORUM_2005;
 		}

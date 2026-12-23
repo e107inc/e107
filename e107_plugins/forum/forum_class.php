@@ -3348,7 +3348,7 @@ class e107forum
 			$FORUM_CRUMB['forums']['value'] = str_replace($search, $replace, $FORUM_CRUMB['forums']['value']);
 
 			$search 	= array('{PARENT_TITLE}', '{PARENT_HREF}');
-			$replace 	= array($tp->toHTML($forumInfo['parent_name']), e107::url('forum','index')."#".$frm->name2id($forumInfo['parent_name']));
+			$replace 	= array($tp->toHTML($tp->storedHtmlWithoutScript($forumInfo['parent_name'], false)), e107::url('forum','index')."#".$frm->name2id($forumInfo['parent_name']));
 			$FORUM_CRUMB['parent']['value'] = str_replace($search, $replace, $FORUM_CRUMB['parent']['value']);
 
 
@@ -3430,7 +3430,7 @@ class e107forum
 				$forum_sub_parent = (substr($subParentName, 0, 1) == '*' ? (string) substr($subParentName, 1) : $subParentName);
 		}
 		
-		$breadcrumb[]	= array('text'=>$tp->toHTML($forumInfo['parent_name'])		, 'url'=> e107::url('forum', 'index')."#".$frm->name2id($forumInfo['parent_name']));
+		$breadcrumb[]	= array('text'=>$tp->toHTML($tp->storedHtmlWithoutScript($forumInfo['parent_name'], false))		, 'url'=> e107::url('forum', 'index')."#".$frm->name2id($forumInfo['parent_name']));
 	
 		if($forumInfo['forum_sub'])
 		{

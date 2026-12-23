@@ -254,7 +254,7 @@ elseif ($action == 'forums')
 			$vars->USERPOSTS_FORUM_TOPIC_HREF_PRE = "<a href='".$postUrl."'>"; //$e107->url->getUrl('forum', 'thread', "func=post&id={$row['post_id']}")
 			$vars->USERPOSTS_FORUM_TOPIC = e107forum::threadNameHtml($row['thread_name'], $tp, e107::getBB());
 			$vars->USERPOSTS_FORUM_NAME_HREF_PRE = "<a href='".$forumUrl."'>"; //$e107->url->getUrl('forum', 'forum', "func=view&id={$row['post_forum']}")
-			$vars->USERPOSTS_FORUM_NAME = $tp->toHTML($row['forum_name'], true, 'USER_BODY', $id);
+			$vars->USERPOSTS_FORUM_NAME = $tp->toHTML($tp->storedHtmlWithoutScript($row['forum_name'], false), true, 'USER_BODY', $id);
 			$vars->USERPOSTS_FORUM_THREAD = $tp->toHTML($row['post_entry'], true, 'USER_BODY', $id);
 			$vars->USERPOSTS_FORUM_DATESTAMP = UP_LAN_11." ".$datestamp;
 

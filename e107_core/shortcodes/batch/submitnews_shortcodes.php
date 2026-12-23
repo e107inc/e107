@@ -81,7 +81,7 @@ class submitnews_shortcodes extends e_shortcode
 		foreach($categories as $cat)
 		{
 			$selected = ((string) varset($_POST['cat_id'], '') === (string) $cat['category_id']) ? "selected='selected'" : "";
-			$text .= "<option value='".$cat['category_id']."' ".$selected.">".$tp->toHTML($cat['category_name'], false, 'defs')."</option>";
+			$text .= "<option value='".$cat['category_id']."' ".$selected.">".$tp->toHTML($tp->storedTextWithoutTags($cat['category_name']), false, 'defs')."</option>";
 		}
 
 		return $text."</select>";

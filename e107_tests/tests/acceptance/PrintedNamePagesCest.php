@@ -18,6 +18,10 @@ class PrintedNamePagesCest
 
 	const UNFINISHED = 'k7n <b title=&quot;x';
 
+	const PRINTED = 'k7n Tom\'s "tea" &amp; <b>more</b>';
+
+	const OLDER = 'k7n <b title=&quot;x ontoggle=go() y&quot; ontoggle=go()>:-) [b]a[/b]</b><svg onload=go()></svg>';
+
 	/** @var string[] the plugins a test installed */
 	private $plugins = array();
 
@@ -162,10 +166,153 @@ class PrintedNamePagesCest
 	/**
 	 * @param AcceptanceTester $I
 	 */
+	public function theBookPagesNameTheirBooksAndChapters(AcceptanceTester $I)
+	{
+		$I->haveSiteTheme('bootstrap5');
+		$I->haveSitePrefUntilAfter('listBooks', 1);
+		$I->haveSitePrefUntilAfter('listBooksTemplate', 'default');
+
+		$this->seeEachNameOn($I, function ($name) use ($I)
+		{
+			$page = $this->havePage($I, array('book' => $name, 'chapter' => $name, 'page' => $name));
+			$chapter = $I->grabFromDatabase('e107_page', 'page_chapter', array('page_id' => $page));
+			$I->updateInDatabase('e107_page_chapters', array('chapter_template' => 'default'), array('chapter_name' => $name));
+
+			return array('/page.php?bk='.$I->grabFromDatabase('e107_page_chapters', 'chapter_parent', array('chapter_id' => $chapter)), '/page.php?ch='.$chapter, '/page.php');
+		});
+	}
+
+	public function theNavigationNamesPagesChaptersAndCategories(AcceptanceTester $I)
+	{
+		$I->haveSiteTheme('bootstrap5');
+
+		foreach(array('page::pageNav', 'news::news_category_list') as $n => $function)
+		{
+			$I->haveInDatabase('e107_links', array('link_name' => 'k7n menu', 'link_url' => '#', 'link_description' => '', 'link_button' => '', 'link_category' => 1, 'link_order' => 90 + $n, 'link_parent' => 0, 'link_open' => 0, 'link_class' => 0, 'link_function' => $function, 'link_sefurl' => '', 'link_rel' => '', 'link_owner' => ''));
+		}
+
+		$this->seeEachNameOn($I, function ($name) use ($I)
+		{
+			$this->havePage($I, array('book' => $name, 'chapter' => $name, 'page' => $name));
+			$this->haveNewsCategory($I, $name);
+
+			return array('/contact.php');
+		}, 2);
+	}
+
+	public function theNewsNamesItsCategory(AcceptanceTester $I)
+	{
+		$this->seeEachNameOn($I, function ($name) use ($I)
+		{
+			$category = $this->haveNewsCategory($I, $name);
+			$news = $I->haveInDatabase('e107_news', \Test\Rows::publishedNews('k7n item', array('news_category' => $category)));
+
+			return array('/news.php?extend.'.$news, '/news.php?list.'.$category);
+		});
+	}
+
+	public function theSubmitFormOffersEachNewsCategoryByItsText(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('subnews_class', 0);
+		$this->haveNewsCategory($I, self::ORDINARY);
+		$this->haveNewsCategory($I, self::OLDER);
+
+		$I->amOnPage('/submitnews.php');
+
+		$I->seeInSource('>k7n Tom\'s "tea" &amp; more</option>');
+		$I->seeInSource('>k7n :-) [b]a[/b]</option>');
+	}
+
+	public function theForumPagesNameEveryForum(AcceptanceTester $I)
+	{
+		$I->haveForumPluginInstalled();
+		$I->haveSiteTheme('bootstrap5');
+		$I->loginAsAdmin();
+
+		$this->seeEachNameOn($I, function ($name) use ($I)
+		{
+			$parent = $I->haveForum($name, uniqid('k7n-', false), 0, 0);
+			$forum = $I->haveForum($name, uniqid('k7n-', false), $parent, 0);
+			$sub = $I->haveForum($name, uniqid('k7n-', false), $parent, 0, 1, 0, null, null, $forum);
+			$thread = $I->haveForumThread('k7n thread', $sub, 1);
+			$I->haveForumPost('words', $thread, $sub, 1);
+			$I->purgeForumPermCache();
+
+			return array(
+				'/e107_plugins/forum/forum.php',
+				'/e107_plugins/forum/forum_viewforum.php?id='.$forum,
+				'/e107_plugins/forum/forum_viewtopic.php?id='.$thread,
+				'/e107_plugins/forum/forum_post.php?f=nt&id='.$sub,
+				'/userposts.php?0.forums.1',
+			);
+		});
+
+		$I->purgeForumPermCache();
+		$I->dropForumProbe();
+	}
+
+	public function theFaqNamesItsCategory(AcceptanceTester $I)
+	{
+		$this->plugins[] = 'faqs';
+		$I->havePluginInstalled('faqs');
+		$order = 0;
+
+		$this->seeEachNameOn($I, function ($name) use ($I, &$order)
+		{
+			$category = $I->haveInDatabase('e107_faqs_info', array('faq_info_title' => $name, 'faq_info_about' => '', 'faq_info_parent' => 0, 'faq_info_class' => 0, 'faq_info_order' => ++$order, 'faq_info_icon' => '', 'faq_info_metad' => '', 'faq_info_metak' => '', 'faq_info_sef' => uniqid('k7n-', false)));
+			$I->haveInDatabase('e107_faqs', array('faq_parent' => $category, 'faq_question' => 'k7n question', 'faq_answer' => 'k7n answer', 'faq_comment' => 0, 'faq_datestamp' => time(), 'faq_author' => 1, 'faq_author_ip' => '', 'faq_tags' => '', 'faq_order' => 0));
+
+			return array('/e107_plugins/faqs/faqs.php');
+		});
+	}
+
+	public function theNewsletterArchiveNamesEachNewsletter(AcceptanceTester $I)
+	{
+		$this->plugins[] = 'newsletter';
+		$I->havePluginInstalled('newsletter');
+		$I->loginAsAdmin();
+
+		$this->seeEachNameOn($I, function ($name) use ($I)
+		{
+			$row = array('newsletter_datestamp' => time(), 'newsletter_title' => $name, 'newsletter_text' => '', 'newsletter_header' => '', 'newsletter_footer' => '', 'newsletter_subscribers' => '', 'newsletter_parent' => 0, 'newsletter_flag' => 0, 'newsletter_issue' => '');
+			$newsletter = $I->haveInDatabase('e107_newsletter', $row);
+			$issue = $I->haveInDatabase('e107_newsletter', array('newsletter_parent' => $newsletter, 'newsletter_flag' => 1) + $row);
+
+			return array('/e107_plugins/newsletter/nl_archive.php?show.'.$newsletter, '/e107_plugins/newsletter/nl_archive.php?show.'.$newsletter.'.'.$issue);
+		}, 2);
+	}
+
+	/**
+	 * @param AcceptanceTester $I
+	 * @param Closure          $having given a stored name, makes what carries it and returns the pages that print it
+	 * @param int              $times how often each page prints it at least
+	 */
+	private function seeEachNameOn(AcceptanceTester $I, Closure $having, $times = 1)
+	{
+		foreach($having(self::ORDINARY) as $page)
+		{
+			$I->amOnPage($page);
+			$I->assertGreaterThanOrEqual($times, substr_count($I->grabPageSource(), self::PRINTED), $page);
+		}
+
+		foreach($having(self::OLDER) as $page)
+		{
+			$I->amOnPage($page);
+			$I->seeElement('b[title="x ontoggle=go() y"]');
+			$this->seeNoHandler($I);
+		}
+	}
+
+	private function haveNewsCategory(AcceptanceTester $I, $name)
+	{
+		return $I->haveInDatabase('e107_news_category', array('category_name' => $name, 'category_sef' => uniqid('k7n-', false), 'category_meta_description' => '', 'category_meta_keywords' => '', 'category_manager' => 254, 'category_icon' => '', 'category_order' => 0, 'category_template' => ''));
+	}
+
 	private function seeNoHandler(AcceptanceTester $I)
 	{
 		$I->seeInSource('</html>');
 		$I->dontSeeElement('[onload="go()"]');
+		$I->dontSeeElement('[ontoggle]');
 	}
 
 	/**

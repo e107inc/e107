@@ -202,7 +202,7 @@ class submitnews_shortcodesTest extends \Test\Unit
 
 		self::assertStringStartsWith("<select name='cat_id' class='tbox form-control'>", $select);
 		self::assertStringContainsString("<option value='3' >".$tp->toHTML('Announcements', false, 'defs')."</option>", $select);
-		self::assertStringContainsString("<option value='7' selected='selected'>".$tp->toHTML('Site & <b>news</b>', false, 'defs')."</option>", $select);
+		self::assertStringContainsString("<option value='7' selected='selected'>".$tp->toHTML('Site & news', false, 'defs')."</option>", $select);
 		self::assertStringEndsWith('</select>', $select);
 	}
 

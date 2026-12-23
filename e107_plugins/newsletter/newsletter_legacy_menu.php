@@ -98,7 +98,7 @@ foreach($newsletterArray as $nl)
 	$text .= "<div style='text-align: center; margin-left: auto; margin-right: auto;'>
 	<form method='post' action='".e_SELF."'>
 	<b>".
-	$tp->toHTML($nl['newsletter_title'], TRUE)."</b><br />
+	$tp->toHTML($tp->storedHtmlWithoutScript($nl['newsletter_title'], false), TRUE)."</b><br />
 	<span class='smalltext'>".
 	$tp->toHTML($nl['newsletter_text'], TRUE)."</span><br /><br />
 	";

@@ -61,7 +61,7 @@ class news_archive_shortcodes extends e_shortcode
 
 	function sc_archive_category()
 	{
-		return !empty($this->var['category_name']) ? e107::getParser()->toHTML($this->var['category_name'], FALSE, 'defs') : '';
+		return !empty($this->var['category_name']) ? e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->var['category_name'], false), FALSE, 'defs') : '';
 	}
 
 

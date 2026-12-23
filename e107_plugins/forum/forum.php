@@ -594,7 +594,7 @@ class forum_front
 			$urlData['parent_sef'] = $forumList['all'][$sub['forum_sub']]['forum_sef']; //   = array('parent_sef'=>
 			$suburl = e107::url('forum', 'forum', $urlData);
 
-			$ret['text'] .= "<a href='{$suburl}'>" . $tp->toHTML($sub['forum_name']) . '</a>';
+			$ret['text'] .= "<a href='{$suburl}'>" . $tp->toHTML($tp->storedHtmlWithoutScript($sub['forum_name'], false)) . '</a>';
 			$ret['threads'] += $sub['forum_threads'];
 			$ret['replies'] += $sub['forum_replies'];
 			$tmp = explode('.', $sub['forum_lastpost_info']);

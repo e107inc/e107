@@ -74,7 +74,7 @@ class news_archive_shortcodesTest extends \Test\Unit
 		$result = $this->sc->sc_archive_category();
 
 		// Matches the sibling sc_newscategory() parser call.
-		self::assertEquals($tp->toHTML($this->hostileCategory, FALSE, 'defs'), $result);
+		self::assertEquals($tp->toHTML($tp->storedHtmlWithoutScript($this->hostileCategory, false), FALSE, 'defs'), $result);
 
 		// No longer returned raw, and the event-handler is neutralised.
 		self::assertNotEquals($this->hostileCategory, $result);
