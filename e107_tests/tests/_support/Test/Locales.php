@@ -28,4 +28,15 @@ trait Locales
 			setlocale($category, $saved);
 		};
 	}
+
+	/**
+	 * {@see Locales::withLocale()} for the Turkish locale.
+	 *
+	 * @param int $category an LC_* constant
+	 * @return callable
+	 */
+	protected function withTurkishLocale($category)
+	{
+		return $this->withLocale($category, array('tr_TR.UTF-8', 'tr_TR.utf8'));
+	}
 }

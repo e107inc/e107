@@ -5,6 +5,7 @@ class redirectionTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\CorePrefs;
+	use \Test\Locales;
 
 	/** @var redirection */
 	protected $rd;
@@ -586,6 +587,22 @@ class redirectionTest extends \Codeception\Test\Unit
 		{
 			self::assertSame($expected, $this->rd->stripSecrets($url));
 		}
+	}
+
+	public function testStripSecretsKnowsAPageInCapitalsWhateverTheLocale()
+	{
+		$restore = $this->withTurkishLocale(LC_CTYPE);
+
+		try
+		{
+			$stripped = array($this->rd->stripSecrets('/SIGNUP.PHP?Ab12'), $this->rd->stripSecrets('/UNSUBSCRIBE.PHP?Ab12'), $this->rd->stripSecrets('/USERSETTINGS.PHP?Ab12'));
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame(array('/SIGNUP.PHP', '/UNSUBSCRIBE.PHP', '/USERSETTINGS.PHP'), $stripped);
 	}
 
 	public function testStripTokenKeepsTheRestOfTheAddress()

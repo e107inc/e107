@@ -11,6 +11,8 @@
 
 	class e_mediaTest extends \Codeception\Test\Unit
 	{
+		use \Test\Locales;
+
 		use \Test\ScratchFiles;
 
 		use \Test\Images;
@@ -698,5 +700,28 @@
 			{
 				$sql->delete('core_media', 'media_id = '.$id);
 			}
+		}
+
+		public function testAProgramOfTheServerIsNotSentWhateverTheLocale()
+		{
+			$dir = $this->makeScratchDir('media-request', e_MEDIA);
+			$file = e107::getFile();
+			$sent = array('a.txt' => true, 'a.cgi' => false, 'a.CGI' => false);
+			$found = array();
+			$restore = $this->withTurkishLocale(LC_CTYPE);
+
+			try
+			{
+				foreach(array_keys($sent) as $name)
+				{
+					$found[$name] = (e_media::resolveRequestPath($file, $this->writeScratchFile($dir.$name, 'a')) !== false);
+				}
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertSame($sent, $found);
 		}
 	}

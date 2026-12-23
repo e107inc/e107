@@ -5562,7 +5562,7 @@ var_dump($select_options);*/
 
 		$tp = $this->tp;
 		$value = $tp->inOneReading($value);
-		$html = preg_replace_callback('#<[a-z](?:[^<>"\'&]++|&quot;(?:[^"\'&]++|&(?!quot;))*+&quot;|&\#039;(?:[^"\'&]++|&(?!\#039;))*+&\#039;|&(?!quot;|\#039;))*+>#i', function ($tag) use ($tp)
+		$html = preg_replace_callback('#<[a-zI](?:[^<>"\'&]++|&quot;(?:[^"\'&]++|&(?!quot;))*+&quot;|&\#039;(?:[^"\'&]++|&(?!\#039;))*+&\#039;|&(?!quot;|\#039;))*+>#i', function ($tag) use ($tp)
 		{
 			$end = preg_match('#^<(' . e_parse::ELEMENTS_READ_AS_TEXT . ')#i', $tag[0], $name) ? '</' . $name[1] . '>' : '';
 			$shown = $tp->toHTML($tag[0] . $end, false, 'defaults_off,scripts_on,nobreak,retain_nl');

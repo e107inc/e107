@@ -20,8 +20,6 @@ class StrcollTest extends \Codeception\Test\Unit
 
 	const CAPTIONS = array('Users', 'Re-send', 'Administrators', 'User Classes', 'Read more', 'Admin password');
 
-	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
-
 	public function testStrcollDefault()
 	{
 		$this->runStrcollImplementation(array(InternalShims::class, 'strcoll'));
@@ -45,7 +43,7 @@ class StrcollTest extends \Codeception\Test\Unit
 		}
 
 		$words = array('Zebra', "a\xFF", 'about', "\xFEb", 'Émoticônes');
-		$restore = $this->withLocale(LC_COLLATE, self::TURKISH_LOCALE);
+		$restore = $this->withTurkishLocale(LC_COLLATE);
 		$exceptions = ini_set('intl.use_exceptions', '1');
 
 		try
@@ -89,7 +87,7 @@ class StrcollTest extends \Codeception\Test\Unit
 			$this->markTestSkipped('intl is not loaded.');
 		}
 
-		$restore = $this->withLocale(LC_COLLATE, self::TURKISH_LOCALE);
+		$restore = $this->withTurkishLocale(LC_COLLATE);
 
 		try
 		{

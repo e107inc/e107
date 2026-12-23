@@ -16,8 +16,6 @@ class e_parseTest extends \Codeception\Test\Unit
 	use \Test\HtmlAttributes;
 	use \Test\Locales;
 
-	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
-
 	/** @var e_parse */
 	private $tp;
 
@@ -2327,7 +2325,7 @@ EXPECTED;
 	public function testAnEndTagInCapitalsEndsAnIframeWhateverTheLocale()
 	{
 		$stored = "<p>a</p><iframe></IFRAME\n><b d=&quot;e&quot;>c</b></iframe>";
-		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+		$restore = $this->withTurkishLocale(LC_CTYPE);
 
 		try
 		{
@@ -2343,6 +2341,77 @@ EXPECTED;
 			self::assertStringContainsString('<p>a</p><iframe>', $html);
 			self::assertStringNotContainsString('<b d=', $html);
 		}
+	}
+
+	/**
+	 * @return array[] stored texts with a name in capitals
+	 */
+	public function namesInCapitals()
+	{
+		return array(
+			'entities in a tag'          => array('<p>a</p></B&#32;></I&#10;><I&#9;>b'),
+			'an address over two lines'  => array("<a href=&quot;JAVASCRI\nPT:b&quot;>c</a>"),
+			'the name of an address'     => array("<form ACTION=&quot;java\nscript:b&quot;>c</form>"),
+			'an iframe'                  => array('<IFRAME><b>c</b></IFRAME>'),
+			'an iframe over two lines'   => array("<iframe src=&quot;/b&quot;></IFRAME\n><p>c</p>"),
+			'an iframe in a noscript'    => array('<noscript><IFRAME></noscript><b>c</b></IFRAME></noscript>'),
+			'a comment in a noscript'    => array('<NOSCRIPT><!-- </NOSCRIPT><b>c</b> --></NOSCRIPT>'),
+			'a noscript'                 => array('<NOSCRIPT><p title=&quot;</NOSCRIPT><b>c</b>&quot;>d</p></NOSCRIPT>'),
+			'a comment in a title'       => array('<TITLE><!-- </TITLE><b>c</b> --></TITLE>'),
+			'a comment in a value'       => array('<I title=&quot;<!-- b&quot;>c</I> -->'),
+			'a bbcode in a value'        => array('<I title=&quot;[newpage][b]c[/b]&quot;>d</I>[newpage]'),
+			'a bbcode in a tag'          => array('<I[b]'),
+			'a bbcode in an open value'  => array('<I title=&quot;[newpage]>'),
+			'a bbcode in a noscript'     => array('<NOSCRIPT><a href=&quot;/b[newpage]?<i lang=c&quot;>d</a></NOSCRIPT>'),
+			'a marker in a name'         => array('<iframe></I<!-- bbcode-html-start -->FRAME><b>c</b></iframe>'),
+			'a constant in a name'       => array('<iframe></IFR{e_CORE}AME><b>c</b></iframe>'),
+			'an entity in capitals'      => array('<p>&Igrave;&amp;Iuml;</p>'),
+			'a constant in a value'      => array('<I title=&quot;{e_CORE}&quot;>c</I>'),
+			'a picture of the site'      => array('<P ALIGN="center"><IMG SRC="{e_MEDIA_IMAGE}b.png" /></P>'),
+			'a script and a style'       => array('<SCRIPT>b</SCRIPT>c<STYLE>d</STYLE>'),
+		);
+	}
+
+	/**
+	 * @dataProvider namesInCapitals
+	 * @param string $text
+	 */
+	public function testANameInCapitalsIsReadTheSameWhateverTheLocale($text)
+	{
+		$read = function () use ($text)
+		{
+			return array($this->tp->toHTML($text, true, 'BODY'), $this->tp->toEmail($text), $this->tp->toRss($text, true), $this->tp->cleanHtml($text), $this->tp->readyToSplit($text, 'newpage'), $this->tp->storedHtmlWithoutScript($text, false));
+		};
+
+		$expected = $read();
+		$restore = $this->withTurkishLocale(LC_CTYPE);
+
+		try
+		{
+			$shown = $read();
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame($expected, $shown);
+	}
+
+	public function testAnAddressIsReadBehindAHideBlockWhateverTheLocale()
+	{
+		$restore = $this->withTurkishLocale(LC_CTYPE);
+
+		try
+		{
+			$html = $this->tp->cleanHtml('<a href="[HIDE]b[/HIDE]java{e_CORE}script:c">d</a>');
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame('<a href="#---sanitized---#">d</a>', $html);
 	}
 
 	public function testAMailWithManyCommentStartsInAStyleIsReadOnce()

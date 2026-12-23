@@ -11,6 +11,7 @@
 
 	class e107_user_extendedTest extends \Codeception\Test\Unit
 	{
+		use \Test\Locales;
 
 		private $structTypes;
 		private $structLabels;
@@ -1035,6 +1036,24 @@
 			}
 
 			$this->assertStringContainsString('>Size &lt;10 cm</option>', $form);
+		}
+
+		public function testADropDownOffersATextWithATagInCapitalsTheSameWhateverTheLocale()
+		{
+			$struct = $this->haveFieldValues('dropdown', 'a <I>b</I>');
+			e107::getForm();
+			$restore = $this->withTurkishLocale(LC_CTYPE);
+
+			try
+			{
+				$form = $this->ue->renderElement($struct, '');
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertStringContainsString('>a b</option>', $form);
 		}
 
 		/** Store this signature, as it is, for the main administrator and return the one it replaces. */

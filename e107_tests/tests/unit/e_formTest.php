@@ -12,6 +12,7 @@
 class e_formTest extends \Codeception\Test\Unit
 {
 	use \Test\HtmlAttributes;
+	use \Test\Locales;
 	use \Test\PostClasses;
 	use \Test\UserClasses;
 	use \Test\MemberRows;
@@ -2302,6 +2303,26 @@ class e_formTest extends \Codeception\Test\Unit
 		{
 			self::assertSame($test[1], $this->_frm->renderValue('page_title', $test[0], $text, 5), $name);
 		}
+	}
+
+	public function testAListCellShowsATagInCapitalsTheSameWhateverTheLocale()
+	{
+		$text = array('type' => 'text', 'title' => 'Title');
+		$stored = 'a<BR title=&quot;b&quot; /><I title=&quot;c&quot;>d</I>';
+		$expected = $this->_frm->renderValue('page_title', $stored, $text, 5);
+		$restore = $this->withTurkishLocale(LC_CTYPE);
+
+		try
+		{
+			$cell = $this->_frm->renderValue('page_title', $stored, $text, 5);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertStringContainsString('title="c"', $expected);
+		self::assertSame($expected, $cell);
 	}
 
 	/**

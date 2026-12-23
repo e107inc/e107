@@ -2760,7 +2760,7 @@ class e_parse
 				}
 			}
 
-			if (preg_match_all('#<[a-z]#i', $piece['text'], $found, PREG_OFFSET_CAPTURE))
+			if (preg_match_all('#<[a-zA-Z]#', $piece['text'], $found, PREG_OFFSET_CAPTURE))
 			{
 				foreach ($found[0] as $tag)
 				{
@@ -3242,8 +3242,9 @@ class e_parse
 		$noscript = array(-1, -1, -1);
 		$closes = array();
 		$found = array();
+		$lower = eShims::strtolower($html);
 
-		while ($starts = array_filter(array($this->nextAt($html, '<script', $pos, $found), $this->nextAt($html, '<style', $pos, $found)), 'is_int'))
+		while ($starts = array_filter(array($this->nextAt($lower, '<script', $pos, $found), $this->nextAt($lower, '<style', $pos, $found)), 'is_int'))
 		{
 			$lt = min($starts);
 			$pos = $lt + 1;
@@ -3298,7 +3299,7 @@ class e_parse
 	 * @param string $needle
 	 * @param int    $from
 	 * @param array  $found  the last answer for each needle, so that searches that only move forward read $html once
-	 * @return int|false where stripos() finds $needle in $html at or after $from
+	 * @return int|false where strpos() finds $needle in $html at or after $from
 	 */
 	private function nextAt($html, $needle, $from, array &$found)
 	{
@@ -3306,7 +3307,7 @@ class e_parse
 
 		if ($from < $last[0] || ($last[1] !== false && $from > $last[1]))
 		{
-			$found[$needle] = $last = array($from, stripos($html, $needle, $from));
+			$found[$needle] = $last = array($from, strpos($html, $needle, $from));
 		}
 
 		return $last[1];
@@ -3778,7 +3779,7 @@ class e_parse
 	 */
 	private function pastTag($html, $lt)
 	{
-		if (!preg_match('#\G</?[a-z]#i', $html, $found, 0, $lt))
+		if (!preg_match('#\G</?[a-zA-Z]#', $html, $found, 0, $lt))
 		{
 			return $this->markupEnd($html, $lt, true);
 		}
@@ -3842,7 +3843,7 @@ class e_parse
 		$pos = 0;
 		$iframeClose = null;
 		$unclosed = false;
-		$hasNoscript = (stripos($text, '<noscript') !== false);
+		$hasNoscript = (strpos(eShims::strtolower($text), '<noscript') !== false);
 		$noscriptEnd = $codesFollow ? '#<[/{[|<\x00-\x1f]#' : '#<[/{[\x00-\x1f]#';
 
 		while (true)
@@ -3893,9 +3894,9 @@ class e_parse
 				$past = $lt + 1;
 			}
 
-			if ($iframeClose === null && preg_match('~\G<(/?)(noembed|noframes|noscript|textarea|title|xmp)(?=[\s/>])~i', $text, $match, 0, $lt))
+			if ($iframeClose === null && preg_match('~\G<(/?)(noembed|noframes|noscr[iI]pt|textarea|t[iI]tle|xmp)(?=[\s/>])~i', $text, $match, 0, $lt))
 			{
-				$name = strtolower($match[2]);
+				$name = eShims::strtolower($match[2]);
 
 				if ($match[1] === '')
 				{
@@ -4023,7 +4024,7 @@ class e_parse
 			return $text;
 		}
 
-		$brokenScheme = '#(?<=' . implode('|', self::$addressAttributes) . ')\s*+=\s*+(?:"|\'|&quot;|&\#0?39;)[\x00-\x20\x7F]*+(?:[jvd][a-z]*+)?+(?:[\x00-\x20\x7F]|&(?!quot;|\#0?39;))#i';
+		$brokenScheme = '#(?<=' . str_replace('i', '[iI]', implode('|', self::$addressAttributes)) . ')\s*+=\s*+(?:"|\'|&quot;|&\#0?39;)[\x00-\x20\x7F]*+(?:[jvd][a-zI]*+)?+(?:[\x00-\x20\x7F]|&(?!quot;|\#0?39;))#i';
 
 		if (preg_match($brokenScheme, $text))
 		{
@@ -4033,7 +4034,7 @@ class e_parse
 			}, 'strval');
 		}
 
-		if (!preg_match('#<(?:!--|iframe|noscript)|&(?:\{|&\#123;)#i', $text))
+		if (!preg_match('#<(?:!--|[iI]frame|noscr[iI]pt)|&(?:\{|&\#123;)#i', $text))
 		{
 			return $text;
 		}
@@ -4452,7 +4453,7 @@ class e_parse
 	 */
 	private static function withoutLeadingBlocks($value)
 	{
-		$lower = strtolower($value);
+		$lower = eShims::strtolower($value);
 		$start = 0;
 
 		while (preg_match('#\G(?:\s|\{[^{}]*+\})*+\[(/?)hide[^\]]*+\]#', $lower, $tag, 0, $start))
@@ -4570,7 +4571,7 @@ class e_parse
 		{
 			$piece = $pieces[$this->tagPieceAt($pieces, $match[1])];
 			$place = $this->placeAt($places, $match[1]) ?: $this->placeAt($unscripted, $match[1]);
-			$inTag = $unreadToo ? $piece['inTag'] : ($piece['tag'] && preg_match('#^<[a-z/!?]#i', $piece['text']));
+			$inTag = $unreadToo ? $piece['inTag'] : ($piece['tag'] && preg_match('#^<[a-zA-Z/!?]#', $piece['text']));
 
 			if (($place > 0) || ($tagsToo && ($place < 0)) || ($inTag && ($tagsToo || !$piece['tag'])))
 			{
@@ -4607,7 +4608,7 @@ class e_parse
 				'text'   => $segment,
 				'offset' => $offset,
 				'tag'    => $tag,
-				'inTag'  => $tag || (preg_match('#<[a-z]#i', $segment) === 1 && (!$codeRead || preg_match('#<[a-z]#i', (string) preg_replace(self::$codeBlockPattern, '', self::blankBracketsBeginningNoBBCodeTag($segment))) === 1)),
+				'inTag'  => $tag || (preg_match('#<[a-zA-Z]#', $segment) === 1 && (!$codeRead || preg_match('#<[a-zA-Z]#', (string) preg_replace(self::$codeBlockPattern, '', self::blankBracketsBeginningNoBBCodeTag($segment))) === 1)),
 			);
 			$offset += strlen($segment);
 		}
@@ -4624,7 +4625,7 @@ class e_parse
 	 */
 	private function tagPlacesWithoutScripting($text, $places)
 	{
-		return (stripos($text, '<noscript') === false) ? $places : $this->tagPlaces(str_ireplace('<noscript', '<unscript', $text));
+		return preg_match('~<noscr[iI]pt~i', $text) ? $this->tagPlaces(preg_replace('~<noscr[iI]pt~i', '<unscript', $text)) : $places;
 	}
 
 	/**
@@ -4714,12 +4715,12 @@ class e_parse
 		{
 			$segment = $segments[$i] = $piece['text'];
 
-			if (strpos($segment, $marker) === false || !$piece['inTag'] || !preg_match('#<[a-z]#i', $segment))
+			if (strpos($segment, $marker) === false || !$piece['inTag'] || !preg_match('#<[a-zA-Z]#', $segment))
 			{
 				continue;
 			}
 
-			if (!$piece['tag'] || !preg_match('#^</?[a-z]#i', $segment))
+			if (!$piece['tag'] || !preg_match('#^</?[a-zA-Z]#', $segment))
 			{
 				$segments[$i] = str_replace($marker, $inert, $segment);
 				continue;
@@ -6509,11 +6510,11 @@ class e_parse
 		{
 			list($text, $names, $isComment) = $part;
 
-			$ends = ($isComment ? '^-?>|--!?>|' : '') . '</(?:' . (empty($names) ? '(?!)' : implode('|', array_keys($names))) . ')(?=[\s/>])';
+			$ends = ($isComment ? '^-?>|--!?>|' : '') . '</(?:' . (empty($names) ? '(?!)' : str_replace('i', '[iI]', implode('|', array_keys($names)))) . ')(?=[\s/>])';
 
 			if ($codesFollow)
 			{
-				$ends .= ($isComment ? '|[|}][-!]*+>|<(?=[^<>]*+\z)[^<>]*?(?:bbcode|[|{])' : '') . (empty($names) ? '' : '|<(?:/[a-z]*+)?+[|{<[]');
+				$ends .= ($isComment ? '|[|}][-!]*+>|<(?=[^<>]*+\z)[^<>]*?(?:bbcode|[|{])' : '') . (empty($names) ? '' : '|<(?:/[a-zA-Z]*+)?+[|{<[]');
 			}
 
 			if (preg_match('~' . $ends . '~i', $text) !== 0)
@@ -6555,7 +6556,7 @@ class e_parse
 		$isInComment = false;
 		$inside = '';
 
-		$html = preg_replace_callback('/<!--(?:-?!?>)?|--!?>|<\/?[a-z!&][^\s\/<>"\'-]*+(?:-(?!-!?>)[^\s\/<>"\'-]*+)*+|>|"|\'|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);(?=(quot;|#0*39;)?)(?=((?!(?:quot|#0*39);)(?:#|[a-z0-9]*[;{&|\[]))?)/i', function ($match) use (&$isInComment, &$inside)
+		$html = preg_replace_callback('/<!--(?:-?!?>)?|--!?>|<\/?[a-zI!&][^\s\/<>"\'-]*+(?:-(?!-!?>)[^\s\/<>"\'-]*+)*+|>|"|\'|&(?:#\d+|#x[0-9a-f]+|[a-zI][a-zI0-9]*);(?=(quot;|#0*39;)?)(?=((?!(?:quot|#0*39);)(?:#|[a-zI0-9]*[;{&|\[]))?)/i', function ($match) use (&$isInComment, &$inside)
 		{
 			$token = $match[0];
 			$isQuoted = $inside === '"' || $inside === "'";
@@ -8809,7 +8810,7 @@ class e_parse
 			$and = '&(?:amp;(?!\#|[a-z0-9]+;)|(?=[a-z_][a-z0-9_]*=))';
 			$letter = '[^\x00-\x1F\x7F"\'<>\\\\\[\]{}&]';
 			$text = '(?:' . $letter . '|' . $and . ')*+';
-			$address = '(?:https?://' . $text . '|(?:\{(?:' . implode('|', self::$webPathConstants) . ')\})?+(?:(?!:)' . $letter . '|' . $and . ')*+)';
+			$address = '(?:https?://' . $text . '|(?:\{(?:' . eShims::strtolower(implode('|', self::$webPathConstants)) . ')\})?+(?:(?!:)' . $letter . '|' . $and . ')*+)';
 
 			$quoted = function ($value)
 			{
@@ -8840,7 +8841,7 @@ class e_parse
 			self::$plainFormatting = '#^(?>[^<]++|<(?:[0-9]|\ ++[^\s<\[{]|' . implode('|', $tags) . '))*+$#iD';
 		}
 
-		return preg_match('//u', $html) === 1 && preg_match(self::$plainFormatting, $html) === 1;
+		return preg_match('//u', $html) === 1 && preg_match(self::$plainFormatting, eShims::strtolower($html)) === 1;
 	}
 
 	/**
@@ -8865,7 +8866,7 @@ class e_parse
 			$html = str_replace(array('<', '>'), array('&lt;', '&gt;'), $html);
 		}
 
-		$html = preg_replace('#(</iframe)\s+>#i', '$1>', $html);
+		$html = preg_replace('#(</[iI]frame)\s+>#i', '$1>', $html);
 
 		// prevent replacement of &nbsp; with spaces.
 		// Workaround for https://bugs.php.net/bug.php?id=76285

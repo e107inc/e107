@@ -6,7 +6,6 @@ class PagePlaceholdersTest extends \Codeception\Test\Unit
 {
 	use \Test\Locales;
 
-	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
 	const CAPTION = 'Tag: "x\' data-added=1 >y"';
 	const CAPTION_IN_ATTRIBUTE = 'Tag: &quot;x&#039; data-added=1 &gt;y&quot;';
 	const CAPTION_UNQUOTED = 'Tag:&#32;&quot;x&#039;&#32;data-added=1&#32;&gt;y&quot;';
@@ -87,7 +86,7 @@ class PagePlaceholdersTest extends \Codeception\Test\Unit
 
 	public function testTagsAndAddressesAreReadWithoutRegardToTheLocale()
 	{
-		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+		$restore = $this->withTurkishLocale(LC_CTYPE);
 
 		try
 		{

@@ -22,7 +22,7 @@ use Intervention\Image\ImageManagerStatic as Intervension;
 class e_media
 {
 	/** @var string names {@see e_media::resolveRequestPath()} refuses for the file or any folder below the permitted one: server-side scripts, and dot names such as .htaccess or .git */
-	const UNSENT_NAME = '/^\.|\.(?:phar|php\d?|phps|phtml|pht|shtml|cgi)$/i';
+	const UNSENT_NAME = '/^\.|\.(?:phar|php\d?|phps|phtml|pht|shtml|cg[iI])$/i';
 
 	protected $imagelist = array();
 	
