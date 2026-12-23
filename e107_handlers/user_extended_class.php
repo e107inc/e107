@@ -1936,17 +1936,22 @@ class e107_user_extended
 	{
 		$columns = array_slice(is_array($values) ? $values : explode(',', (string) $values), 0, 4);
 		$columns = array_map('strtolower', array_map('trim', $columns));
-		$table = $this->ownTableName((string) array_shift($columns));
+		$table = (string) array_shift($columns);
 		$columns = array_filter($columns, 'strlen');
+		$names = array_merge(array($table), $columns);
+		$valid = preg_grep('/^[a-z0-9_]{1,64}$/D', $names) === $names;
+		$table = $valid ? $this->ownTableName($table) : '';
 
 		if($namesOnly)
 		{
 			return isset(self::$publicDbFields[$table]) && !array_diff($columns, self::$publicDbFields[$table]);
 		}
 
-		$private = varset(self::$privateDbFields[$table], array());
-		$readable = $private !== true && !array_intersect($columns, $private) && !preg_grep('/passw|pwd|salt|sess|token|secret/', $columns)
-			&& !preg_grep('/[^a-z0-9_]/', array_merge(array($table), $columns));
+		$private = isset(self::$privateDbFields[$table]) ? self::$privateDbFields[$table] : array();
+		$readable = $valid
+			&& $private !== true
+			&& !array_intersect($columns, $private)
+			&& preg_grep('/^(?!.*(passw|pwd|salt|sess|token|secret))/', $columns) === $columns;
 
 		if(!$readable)
 		{
@@ -1984,9 +1989,24 @@ class e107_user_extended
 	 */
 	private function ownTableName($table)
 	{
-		$owned = implode('|', array_keys(self::$privateDbFields + self::$publicDbFields));
+		$parts = explode('_', $table);
 
-		return preg_replace('/^lan_.+_('.$owned.')$/', '$1', $table);
+		if($parts[0] !== 'lan')
+		{
+			return $table;
+		}
+
+		for($i = 2; $i < count($parts); $i++)
+		{
+			$name = implode('_', array_slice($parts, $i));
+
+			if(isset(self::$privateDbFields[$name]) || isset(self::$publicDbFields[$name]))
+			{
+				return $name;
+			}
+		}
+
+		return $table;
 	}
 
 
