@@ -99,8 +99,7 @@ class e_parse_shortcode
 	protected $scBatchOverride      = array();  // Array of codes found in override/shortcodes/batch dir
 	protected $ignoreCodes          = array();  // Shortcodes to be ignored and remain unchanged. (ie. {THEME}, {e_PLUGIN} etc. )
 	protected $addonOverride        = array();  // Overrides coming from e_shortcode.php
-	private   $legacyBatch          = array();  // List of legacy batch file codes. eg. using SC_BEGIN etc.
-	private   $legacyBatchFile       = null;
+	private   $legacyBatch          = array();  // The legacy batch file each code was read from, by shortcode name and code. eg. using SC_BEGIN etc.
 	private   $debug_legacy         = array();
 
 	/** @var e_vars  */
@@ -1179,11 +1178,10 @@ class e_parse_shortcode
 
 		//	$ret = $this->addedCodes[$code];
 
-		//$this->legacyBatch
-			if(in_array($code,$this->legacyBatch))
+			if($this->isLegacyCode($code, $this->addedCodes[$code]))
 			{
 				$_type = 'legacy batch';
-				$_path = $this->legacyBatchFile;
+				$_path = $this->legacyBatch[$code][$this->addedCodes[$code]];
 				$scCode =  $this->addedCodes[$code];
 			}
 			else
@@ -1505,6 +1503,17 @@ class e_parse_shortcode
 		$this->mode = (string) $mode;
 	}
 
+	/**
+	 * Whether $value is a code that {@see e_parse_shortcode::parse_scbatch()} returned under the name $code.
+	 * @param string $code
+	 * @param mixed $value
+	 * @return bool
+	 */
+	private function isLegacyCode($code, $value)
+	{
+		return is_string($value) && isset($this->legacyBatch[$code][$value]);
+	}
+
 
 	/**
 	 * Logs a legacy shortcode that failed to the debug panel, with $detail after its code.
@@ -1516,6 +1525,12 @@ class e_parse_shortcode
 	private function logLegacyFailure($code, $scCode, $detail = array())
 	{
 		$error = $this->debug_legacy;
+
+		if($this->isLegacyCode($code, $scCode))
+		{
+			$error['path'] = $this->legacyBatch[$code][$scCode];
+		}
+
 		$error['code'] = $code;
 		$error['problem'] = $scCode;
 		e107::getDebug()->logCode(-2, $code, null, print_a($error + $detail, true));
@@ -1748,6 +1763,9 @@ class e_parse_shortcode
 	 * $fname as trusted input and never derive it from a request. Callers should
 	 * pass `__FILE__`, which is what every known caller does.
 	 *
+	 * Pass the bodies on as they are, merged with others if need be: a value that
+	 * is not exactly the body returned under its name is printed as text.
+	 *
 	 * In file mode the path is confined to the directories a site extends e107
 	 * from ({@see e_parse_shortcode::scBatchRoots()}). Stream wrappers and paths
 	 * outside those roots are refused and yield an empty array.
@@ -1839,8 +1857,10 @@ class e_parse_shortcode
 		}
 
 
-		$this->legacyBatch = array_keys($cur_shortcodes);
-		$this->legacyBatchFile = str_replace(e_ROOT, '', $fname);
+		foreach ($cur_shortcodes as $cur_sc => $body)
+		{
+			$this->legacyBatch[$cur_sc][$body] = $this->debug_legacy['path'];
+		}
 
 		return $cur_shortcodes;
 	}
