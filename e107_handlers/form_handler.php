@@ -163,6 +163,9 @@ class e_form
 	/** @var bool whether {@see e_form::createFieldValue()} is reading a field that is declared 'savedWhole' */
 	private $savedWhole = false;
 
+	/** @var bool|null whether the field that {@see e_form::createFieldValue()} is reading has a box that drops line breaks; null where that isn't known */
+	private $inOneLine;
+
 	public      $_snippets = false; // use snippets or not. - experimental, and may be removed -  use at own risk.
 	private     $_fontawesome = false;
 	private     $_bootstrap;
@@ -8569,7 +8572,7 @@ var_dump($select_options);*/
 	 */
 	protected function createFieldValue($model, $path, $att)
 	{
-		$outer = array($this->savedAsPosted, $this->savedWhole);
+		$outer = array($this->savedAsPosted, $this->savedWhole, $this->inOneLine);
 		$types = $model->getDataFields();
 		$known = isset($types[$path]) && empty($att['savedAsPosted']);
 		$data = $known ? $types[$path] : varset($att['data']);
@@ -8577,6 +8580,8 @@ var_dump($select_options);*/
 		$rules = $rules ? $rules + $model->getOptionalRules() : array();
 		$hasRule = isset($rules[$path]);
 
+		$kinds = array('text' => true, 'textarea' => false, 'bbarea' => false, 'hidden' => false);
+		$this->inOneLine = isset($att['type'], $kinds[$att['type']]) ? $kinds[$att['type']] : null;
 		$this->savedWhole = !empty($att['savedWhole']);
 		$this->savedAsPosted = !empty($att['savedAsPosted']) || (!$hasRule && ($data === 'json' || ($data === 'code' && check_class(e107::getPref('post_html')))));
 
@@ -8591,7 +8596,7 @@ var_dump($select_options);*/
 		}
 		finally
 		{
-			list($this->savedAsPosted, $this->savedWhole) = $outer;
+			list($this->savedAsPosted, $this->savedWhole, $this->inOneLine) = $outer;
 		}
 	}
 
@@ -8615,13 +8620,15 @@ var_dump($select_options);*/
 
 		$type = varset($att['type']);
 
-		if (varset($att['data']) === 'safestr' || in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true))
+		$isChoice = in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true);
+		$stored = $model->getData($path);
+
+		if ($isChoice || varset($att['data']) === 'safestr')
 		{
-			return $model->getIfPosted($path);
+			return $isChoice ? $model->getIfPosted($path) : $this->postedOrStored($model, $path);
 		}
 
 		$value = ($type === 'bbarea') ? $this->bbareaValue($model, $path) : $this->unlessPosted($model, $path, !empty($att['multilan']));
-		$stored = $model->getData($path);
 
 		if (!in_array(varset($att['data']), array('array', 'json'), true) || !is_string($value) || !is_string($stored) || $model->getPostedData($path) !== null)
 		{
@@ -8645,7 +8652,7 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the data path of a field shown without an input
 	 * @param array         $att  the field's declaration
-	 * @return mixed the value its hidden box posts, ready for {@see e_form::renderElement()}: as posted, or, until then, each stored text through {@see e_form::keptText()} where renderElement() decodes it, and as stored in any other array; a safestr or code one without a rule that isn't saved as posted through {@see e_front_model::getIfPosted()}
+	 * @return mixed the value its hidden box posts, ready for {@see e_form::renderElement()}: as posted, or, until then, each stored text through {@see e_form::keptText()} where renderElement() decodes it, and as stored in any other array; a safestr or code one without a rule that isn't saved as posted through {@see e_form::postedOrStored()}
 	 */
 	private function keptValue($model, $path, $att)
 	{
@@ -8653,7 +8660,7 @@ var_dump($select_options);*/
 
 		if ($model->getPostedData($path) !== null || $stored === null || (!$this->savedAsPosted && in_array(varset($att['data']), array('safestr', 'code'), true)))
 		{
-			return $model->getIfPosted($path);
+			return $this->postedOrStored($model, $path);
 		}
 
 		$packed = is_string($stored) && in_array(varset($att['data']), array('array', 'json'), true);
@@ -8695,12 +8702,12 @@ var_dump($select_options);*/
 			return $att;
 		}
 
-		$value = $model->getIfPosted($path);
+		$value = $this->postedOrStored($model, $path);
 
 		if (is_string($value) && in_array(varset($att['data']), array('array', 'json'), true) && $model->getPostedData($path) === null)
 		{
 			$array = e107::unserialize($model->getData($path));
-			$value = is_array($array) ? array_map(array($this->tp, 'toForm'), $array) : $value;
+			$value = is_array($array) ? array_map(array($this, 'toFormWithCodes'), $array) : $value;
 		}
 
 		$value = (!empty($att['multilan']) && is_array($value)) ? varset($value[e_LANGUAGE]) : $value;
@@ -8872,7 +8879,7 @@ var_dump($select_options);*/
 	 * @param bool     $toForm     whether the box gets the text through {@see e_parse::toForm()}, which is then done here
 	 * @param int|null $author     the id of the user whose rights the text is saved with, 0 for a guest; null for the current user
 	 * @param bool     $savedWhole true only where nothing changes the text between here and the box, and the save gives everything the box posts, and nothing else, to one {@see e_parse::toDB()}: a "<" that a [code] block or the character after it keeps from beginning a tag then shows as it was written; false where the save splits, joins, trims or rewrites it, or where that isn't known
-	 * @return mixed the text for the box, still encoded as it was; where the author or the current user may post HTML, each character reference to "<" encoded once more
+	 * @return mixed the text for the box, still encoded as it was; where the author or the current user may post HTML, each character reference to "<", each one to ">" that is a number, and each one in a comment or a tag's name, but for its quotes, encoded once more, or, where saving that would add to its markup, the text it was saved from, or its tags as text
 	 */
 	public function plainTextValue($stored, $toForm = false, $author = null, $savedWhole = false)
 	{
@@ -8892,18 +8899,224 @@ var_dump($select_options);*/
 
 		if (!is_string($stored) || !($this->savedAsPosted || check_class(e107::getPref('post_html')) || ($author !== null && e107::getSystemUser((int) $author, false)->checkClass(e107::getPref('post_html', e_UC_MAINADMIN), false))))
 		{
-			return $toForm ? $this->tp->toForm($stored) : $stored;
+			return $toForm ? $this->toFormWithCodes($stored) : $stored;
 		}
 
-		if (!$toForm)
+		$formText = $toForm ? $this->toFormWithCodes($stored) : '';
+		$ampersand = $this->markMissingFrom($stored.$formText);
+		$text = $this->withCodesMarked($stored, $ampersand);
+
+		if ($toForm)
 		{
-			return $this->withTagStartsAsWritten($stored, $author, $savedWhole);
+			$mark = $this->markMissingFrom($text.$formText);
+			$text = str_replace($mark, '<', $this->toFormWithCodes(str_replace('<', $mark, $text)));
 		}
 
-		$mark = $this->markMissingFrom($stored.$this->tp->toForm($stored));
-		$text = str_replace($mark, '<', $this->tp->toForm(str_replace('<', $mark, $stored)));
+		$text = str_replace($ampersand, '&amp;', $text);
+		$text = $this->withTagStartsAsWritten($text, $author, $savedWhole);
 
-		return str_replace('<', '&lt;', $this->withTagStartsAsWritten($text, $author, $savedWhole));
+		return $this->storingTheSame($toForm ? str_replace('<', '&lt;', $text) : $text, $stored, $author);
+	}
+
+	/**
+	 * @param string $stored
+	 * @param string $mark
+	 * @return string $stored with $mark for the "&" of each code that a browser doesn't read, in a comment or a tag's name, but for those of the quotes that {@see e_parse::toDB()} writes, and of each ">" written as a number
+	 */
+	private function withCodesMarked($stored, $mark)
+	{
+		$text = preg_replace('~&(?=#0*+62(?!\d)|#[xX]0*+3[eE](?![\da-fA-F]))~', $mark, $stored);
+
+		if (!preg_match('~<(?:[!?]|/[^a-zA-Z]|[^\s<>&]++&)~', $text))
+		{
+			return $text;
+		}
+
+		foreach (array_reverse($this->tp->markupIn($text)) as $markup)
+		{
+			$unread = ($markup['tag'] === '') ? $markup['comment'] : '<'.$markup['tag'];
+
+			if (strpos($unread, '&') !== false)
+			{
+				$written = (string) substr($text, $markup['at'], strlen($unread));
+				$text = substr_replace($text, preg_replace('~&(?!quot;|#039;)~', $mark, $written), $markup['at'], strlen($unread));
+			}
+		}
+
+		return $text;
+	}
+
+	/**
+	 * @param e_front_model $model
+	 * @param string        $path
+	 * @return mixed as {@see e_front_model::getIfPosted()}, a stored text through {@see e_form::toFormWithCodes()}
+	 */
+	private function postedOrStored($model, $path)
+	{
+		$stored = $model->getData($path);
+
+		return (!is_string($stored) || $model->getPostedData($path) !== null) ? $model->getIfPosted($path) : $this->toFormWithCodes($stored);
+	}
+
+	/**
+	 * @param mixed $stored
+	 * @return mixed $stored through {@see e_parse::toForm()}, a percent code such as %20 in a text left as it is stored
+	 */
+	private function toFormWithCodes($stored)
+	{
+		if (!is_string($stored))
+		{
+			return $this->tp->toForm($stored);
+		}
+
+		$mark = $this->markMissingFrom($stored);
+
+		return str_replace($mark, '%', $this->tp->toForm(str_replace('%', $mark, $stored)));
+	}
+
+	/**
+	 * @param string   $text   a box's text, encoded
+	 * @param string   $stored the text as saved
+	 * @param int|null $author as {@see e_form::plainTextValue()} takes it
+	 * @return string $text, or, where saving it would add to the markup of $stored, the first of these that doesn't: the text $stored was saved from, the same with a space for each line break in a tag or a comment, the same with its tags written out
+	 */
+	private function storingTheSame($text, $stored, $author)
+	{
+		if (!$this->addsMarkupTo($stored, $text, $author))
+		{
+			return $text;
+		}
+
+		$typed = $this->savedAsPosted ? $stored : $this->tp->textStoredAs($stored, $author);
+		$inOneLine = $typed;
+
+		foreach ($this->tp->markupIn($typed) as $markup)
+		{
+			$inTag = (string) substr($typed, $markup['at'], $markup['length']);
+			$inOneLine = substr_replace($inOneLine, strtr($inTag, "\r\n", '  '), $markup['at'], $markup['length']);
+		}
+
+		foreach (array_unique(array($typed, $inOneLine)) as $source)
+		{
+			$text = htmlspecialchars($source, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+			if ($text !== '' && !$this->addsMarkupTo($stored, $text, $author))
+			{
+				return $text;
+			}
+		}
+
+		return str_replace('&lt;', '&amp;lt;', htmlspecialchars($typed, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+	}
+
+	/**
+	 * @param string   $stored
+	 * @param string   $text a box's text, encoded
+	 * @param int|null $author
+	 * @return bool whether a browser would read more markup in $text, as it posts it, or in what is stored for that, than in $stored, a comment that reads differently included; the paragraphs that a save puts round loose text don't count
+	 */
+	private function addsMarkupTo($stored, $text, $author)
+	{
+		if (!preg_match('~<|&(?:lt|#)~i', $text))
+		{
+			return false;
+		}
+
+		$held = null;
+
+		foreach ($this->waysPosted($text, $this->inOneLine) as $posted)
+		{
+			$saved = $this->savedAsPosted ? $posted : $this->tp->toDBWithoutWarning($posted, $author);
+
+			if ($saved === $stored || strpos($saved, '<') === false)
+			{
+				continue;
+			}
+
+			$shown = $this->savedAsPosted ? $posted : $this->tp->preFilter($posted);
+			$kept = $this->savedAsPosted ? $posted : $this->tp->htmlAsWritten($saved);
+			$held = ($held === null) ? $this->markupCounts($this->savedAsPosted ? $stored : $this->tp->htmlAsWritten($stored), !$this->savedAsPosted) : $held;
+			$counts = $this->markupCounts($shown);
+
+			if ($this->holdsMore($counts[0], $held[0]) || $this->holdsMore($counts[1], $held[1]))
+			{
+				return true;
+			}
+
+			$counts = ($kept === $shown) ? $counts : $this->markupCounts($kept);
+			unset($counts[0]['0p'], $counts[0]['1p']);
+
+			if ($this->holdsMore($counts[0], $held[0]))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @param int[] $counts
+	 * @param int[] $held
+	 * @return bool whether one of $counts is higher than the one of $held under the same key
+	 */
+	private function holdsMore($counts, $held)
+	{
+		foreach ($counts as $name => $times)
+		{
+			if (!isset($held[$name]) || $times > $held[$name])
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @param string $html
+	 * @param bool   $filtered whether each comment counts as {@see e_parse::preFilter()} leaves it, too
+	 * @return int[][] how often each part of its markup stands in $html, line breaks and the white space in comments aside, for a browser that runs scripts and for one that doesn't: first the tags and the names of their attributes, then the attributes with their values, the end tags and the comments
+	 */
+	private function markupCounts($html, $filtered = false)
+	{
+		$names = $parts = array();
+
+		foreach (array_unique(array($html, preg_replace('~<noscr[iI]pt~i', '<unscript', $html))) as $reading => $read)
+		{
+			foreach ($this->tp->markupIn($read) as $markup)
+			{
+				if ($markup['tag'] === '')
+				{
+					$comments = array($markup['comment'], $filtered ? $this->tp->preFilter($markup['comment']) : $markup['comment']);
+
+					foreach (array_unique(preg_replace('~\s++~', '', $comments)) as $comment)
+					{
+						$parts[] = $reading.$comment;
+					}
+
+					continue;
+				}
+
+				if ($markup['tag'][0] === '/')
+				{
+					$parts[] = $reading.$markup['tag'];
+					continue;
+				}
+
+				$names[] = $reading.$markup['tag'];
+
+				foreach ($markup['attributes'] as $attribute)
+				{
+					$name = $names[] = $reading.$markup['tag'].' '.eShims::strtolower($attribute[0]);
+					$value = trim($attribute[1], '"\'');
+					$value = (strpos($value, '&') === false) ? $value : $this->asBrowserReads($value, true);
+					$parts[] = $name.'='.str_replace(array("\r", "\n"), '', $value);
+				}
+			}
+		}
+
+		return array(array_count_values($names), array_count_values($parts));
 	}
 
 	/**
@@ -8947,14 +9160,17 @@ var_dump($select_options);*/
 	}
 
 	/**
-	 * @param string $text a box's text as {@see e_form::plainTextValue()} gives it
-	 * @return string[] what a browser posts for it: decoded by {@see e_form::renderElement()}, printed as it is or through {@see e_parse::attributeValue()}, in a text area and in a one-line box, which drops line breaks
+	 * @param string    $text      a box's text as {@see e_form::plainTextValue()} gives it
+	 * @param bool|null $inOneLine whether the box drops line breaks; null for both kinds
+	 * @return string[] what a browser posts for it: decoded by {@see e_form::renderElement()}, printed as it is or through {@see e_parse::attributeValue()}
 	 */
-	private function waysPosted($text)
+	private function waysPosted($text, $inOneLine = null)
 	{
 		$read = array(html_entity_decode($text, ENT_QUOTES, 'UTF-8'));
 
-		foreach (array($text, $this->tp->attributeValue($text)) as $printed)
+		$readAlike = preg_match('~&(?!(?:lt|gt|amp|quot|#0?39);)~u', $text) === 0;
+
+		foreach ($readAlike ? array() : array($text, $this->tp->attributeValue($text)) as $printed)
 		{
 			$read[] = $this->asBrowserReads($printed, false);
 			$read[] = $this->asBrowserReads($printed, true);
@@ -8964,11 +9180,11 @@ var_dump($select_options);*/
 
 		foreach ($read as $posted)
 		{
-			$ways[] = preg_replace('~\r\n?|\n~', "\r\n", $posted);
-			$ways[] = preg_replace('~\r\n?|\n~', '', $posted);
+			$ways[] = ($inOneLine === true) ? null : preg_replace('~\r\n?|\n~', "\r\n", $posted);
+			$ways[] = ($inOneLine === false) ? null : preg_replace('~\r\n?|\n~', '', $posted);
 		}
 
-		return array_unique($ways);
+		return array_filter(array_unique($ways), 'is_string');
 	}
 
 	/**

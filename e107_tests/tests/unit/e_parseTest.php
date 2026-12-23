@@ -1891,6 +1891,44 @@ EXPECTED;
 	}
 
 	/**
+	 * @return array[] HTML, and what a browser reads in it: a tag with its attributes, an end tag, a comment
+	 */
+	public function htmlWithMarkup()
+	{
+		return array(
+			array('5 < 6 & 7 > 6', array()),
+			array("<P Class=\"a > b\"\nhidden width=50 title='x'>Text</P >", array('p Class="a > b" hidden width=50 title=\'x\'', '/p')),
+			array('<!-- a > b --!><b>x</b><!--><i>', array('<!-- a > b --!>', 'b', '/b', '<!-->', 'i')),
+			array('<?x a><b></ c><br/>', array('<?x a>', 'b', '</ c>', 'br')),
+			array('<noscript><p>x</p></noscript><img src="a.png', array('noscript', 'img src="a.png')),
+		);
+	}
+
+	/**
+	 * @dataProvider htmlWithMarkup
+	 */
+	public function testMarkupInReadsWhatABrowserReads($html, $expected)
+	{
+		$read = array();
+
+		foreach($this->tp->markupIn($html) as $markup)
+		{
+			$text = $markup['tag'].$markup['comment'];
+
+			foreach($markup['attributes'] as $attribute)
+			{
+				$text .= ' '.$attribute[0].($attribute[1] === '' ? '' : '='.$attribute[1]);
+			}
+
+			$read[] = $text;
+			self::assertSame('<', $html[$markup['at']]);
+			self::assertContains((string) substr($html, $markup['at'] + $markup['length'] - 1, 1), array('>', 'g'));
+		}
+
+		self::assertSame($expected, $read);
+	}
+
+	/**
 	 * What toDB() stored as HTML reads back as its author wrote it, quotes, backslashes and a quote entity inside an attribute included.
 	 */
 	public function testHtmlAsWrittenReadsBackWhatToDbStoredAsHtml()

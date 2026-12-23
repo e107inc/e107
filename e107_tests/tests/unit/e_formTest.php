@@ -937,7 +937,7 @@ class e_formTest extends \Codeception\Test\Unit
 	{
 		$editor = e107::wysiwyg(null, true);
 
-		foreach(array('a b <b>' => array('wysiwyg' => true, 'post_html' => e_UC_NOBODY), 'a b &lt;b>' => array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC)) as $shown => $prefs)
+		foreach(array('a%20b <b>' => array('wysiwyg' => true, 'post_html' => e_UC_NOBODY), 'a%20b &lt;b>' => array('wysiwyg' => false, 'post_html' => e_UC_PUBLIC)) as $shown => $prefs)
 		{
 			$restorePrefs = $this->withCorePrefs(array('wysiwyg' => $prefs['wysiwyg'], 'wysiwyg_list' => array('tinymce4' => 'TinyMce4')));
 			e107::wysiwyg('bbcode');
@@ -1186,7 +1186,7 @@ class e_formTest extends \Codeception\Test\Unit
 					foreach(array('', ';') as $end)
 					{
 						self::assertSame('Use &amp;'.$name.$end.'b', $this->_frm->plainTextValue('Use &'.$name.$end.'b'), $name.$end);
-						self::assertSame('Use &amp;'.$name.$end.'b', $this->_frm->plainTextValue('Use %26'.$name.$end.'b', true), $name.$end.', as a percent code');
+						self::assertSame('Use %26'.$name.$end.'b', $this->_frm->plainTextValue('Use %26'.$name.$end.'b', true), $name.$end.', as a percent code');
 					}
 				}
 
@@ -1405,7 +1405,7 @@ class e_formTest extends \Codeception\Test\Unit
 	/**
 	 * @param string $stored
 	 * @param array  $field the field's declaration
-	 * @return string[] what is stored after each of three saves that change nothing
+	 * @return string[] what is stored after each of three saves that change nothing; a browser posts a one-line box without line breaks
 	 */
 	private function rowsOfUnchangedSaves($stored, array $field)
 	{
@@ -1420,7 +1420,8 @@ class e_formTest extends \Codeception\Test\Unit
 
 			$model = $this->modelThatSaves($field);
 			$model->setPostedData('other', 'Aragon');
-			$model->setPostedData('body', $language ? array(e_LANGUAGE => $boxes[0]) : $boxes[0]);
+			$posted = str_replace(array("\r", "\n"), '', $boxes[0]);
+			$model->setPostedData('body', $language ? array(e_LANGUAGE => $posted) : $posted);
 			$model->mergePostedData(false, true, true);
 
 			$row = $model->getData('body');
@@ -1553,7 +1554,7 @@ class e_formTest extends \Codeception\Test\Unit
 			$this->withPostClasses(e_UC_PUBLIC, e_UC_NOBODY, function ()
 			{
 				self::assertSame('[html]<p title="x">&lt;b&gt;</p>[/html]', $this->shownInPlainBox('[html]<p title=&quot;x&quot;>&lt;b&gt;</p>[/html]', 'textarea'));
-				self::assertSame('&lt;b>', $this->shownInPlainBox('%3Cb%3E', 'text'));
+				self::assertSame('%3Cb%3E', $this->shownInPlainBox('%3Cb%3E', 'text'));
 				self::assertSame('Use <b>', $this->shownInPlainBox('Use &lt;b&gt;', 'text', 'safestr'), 'a field that is not saved as HTML');
 			});
 		}
@@ -1577,6 +1578,233 @@ class e_formTest extends \Codeception\Test\Unit
 				self::assertSame(1, substr_count($this->_frm->renderCreateFieldset('choice', array('fields' => $fields), $model), $chosen), $type);
 			}
 		});
+	}
+
+	/**
+	 * @return string[][] texts that hold a sign written as a code
+	 */
+	public function storedTextsWithCodes()
+	{
+		return array(
+			array('10%ab 50 Euro'),
+			array('100%25 wool'),
+			array('My%20file.pdf'),
+			array('page.php?a=b%26c%3Dd'),
+			array('/%C3%BCber'),
+			array('%27 %22 %3C'),
+		);
+	}
+
+	/**
+	 * A percent sign with two digits or letters after it shows and is saved as it is stored.
+	 *
+	 * @dataProvider storedTextsWithCodes
+	 */
+	public function testAPlainBoxKeepsAPercentCodeAsStored($stored)
+	{
+		$editor = e107::wysiwyg(null, true);
+
+		try
+		{
+			foreach(array(e_UC_PUBLIC, e_UC_NOBODY) as $class)
+			{
+				$this->withPostClasses($class, e_UC_NOBODY, function () use ($stored, $class)
+				{
+					foreach(array('str', 'safestr') as $data)
+					{
+						foreach(array('text', 'textarea', 'tags') as $type)
+						{
+							e107::wysiwyg(false);
+							self::assertSame($stored, $this->shownInPlainBox($stored, $type, $data), "$type, $data, $class");
+						}
+
+						self::assertSame(array($stored, $stored, $stored), $this->rowsOfUnchangedSaves($stored, array('type' => 'text', 'data' => $data)), "$data, $class");
+					}
+				});
+			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+		}
+	}
+
+	/**
+	 * @return string[][] a stored text with a part that is commented out or kept in a title
+	 */
+	public function storedTextsWithAPartThatIsNotShown()
+	{
+		return array(
+			array('Print <!-- --&gt;<button onclick=&quot;print()&quot;>Print</button>-->'),
+			array('Print <!-- --&#62;<button onclick=&quot;print()&quot;>Print</button>-->'),
+			array('Print <a href=&quot;page.php?b=%22%20onclick=%22print()&quot;>this page</a>'),
+			array('<p onclick=&quot;print()&quot;>All</p> <!-- --&gt;<button onclick=&quot;print()&quot;>Print</button>-->'),
+			array('Shop <!-- --&gt;<p>Old price</p>-->'),
+			array('Shop <!-- --!&gt;<form action=&quot;shop.php&quot;><p>Order</p></form>-->'),
+			array('<b>Shop</b> <!-- a -> b &gt; c, [b]new[/b] --> 5 &gt; 3'),
+		);
+	}
+
+	/**
+	 * What is commented out, or belongs to an address, does so after a save too.
+	 *
+	 * @dataProvider storedTextsWithAPartThatIsNotShown
+	 */
+	public function testAPlainBoxKeepsAPartThatIsNotShownWhereItIs($stored)
+	{
+		$editor = e107::wysiwyg(null, true);
+
+		try
+		{
+			$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function () use ($stored)
+			{
+				e107::wysiwyg(false);
+				self::assertSame(array($stored, $stored, $stored), $this->rowsOfUnchangedSaves($stored, array('type' => 'text')));
+			});
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+		}
+	}
+
+	/**
+	 * @param string $stored
+	 * @return string[] what three saves of an unchanged one-line box store, one after the other, then what one of a text area stores
+	 */
+	private function rowsOfSavesInEachBox($stored)
+	{
+		$rows = $this->rowsOfUnchangedSaves($stored, array('type' => 'text'));
+		$rows[] = e107::getParser()->toDB($this->shownInPlainBox($stored, 'textarea'));
+
+		return $rows;
+	}
+
+	/**
+	 * @return string[][] a stored text with something in a comment that a box decodes, or that a one-line box or a save drops
+	 */
+	public function storedTextsWithAComment()
+	{
+		return array(
+			array("Shop <!-- --\n><form action=&quot;shop.php&quot;><p>Order</p></form>-->"),
+			array("Shop <!-- -\r\n-><p>Old price</p>-->"),
+			array('Shop <!-- --&#13;><p>Old price</p>-->'),
+			array('Shop <!-- --&gt;<p>Old price</p>-->'),
+			array('Shop <!-- -&#45;><p>Old price</p>-->'),
+			array('Shop <!-- --&#x21;><p>Old price</p>-->'),
+			array('Shop <!-- --[p][/p]><p>Old price</p>-->'),
+			array('Shop <!-- --[p]0[/p]><p>Old price</p>-->'),
+			array('Shop <noscript><!-- --&gt;<p>Old price</p>--></noscript>'),
+		);
+	}
+
+	/**
+	 * @dataProvider storedTextsWithAComment
+	 */
+	public function testAPlainBoxKeepsWhatIsCommentedOutHidden($stored)
+	{
+		$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function () use ($stored)
+		{
+			foreach($this->rowsOfSavesInEachBox($stored) as $row)
+			{
+				self::assertSame(0, preg_match('~<(?:p|form)\b~', preg_replace('~<!--.*?--!?>~s', '', $row)), $row);
+			}
+		});
+	}
+
+	/**
+	 * @return string[][] a stored text whose box shows a code as it is stored
+	 */
+	public function storedTextsWithACodeInATag()
+	{
+		return array(
+			array('<a href=&quot;&amp;#106;ournal.php&quot;>Journal</a>'),
+			array('<!-- a &gt; b &amp; c --><b>Prices</b>'),
+		);
+	}
+
+	/**
+	 * @dataProvider storedTextsWithACodeInATag
+	 */
+	public function testAPlainBoxKeepsACodeInATagOrAComment($stored)
+	{
+		$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function () use ($stored)
+		{
+			self::assertSame(array($stored), array_values(array_unique($this->rowsOfSavesInEachBox($stored))));
+		});
+	}
+
+	public function testATextAreaShowsAWholePageAsItIsStored()
+	{
+		$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function ()
+		{
+			$stored = "<html><body class=&quot;home&quot;><h1>Prices</h1></body>\n</html>\nBread and rolls";
+
+			self::assertSame(e107::getParser()->htmlAsWritten($stored), $this->shownInPlainBox($stored, 'textarea'));
+		});
+	}
+
+	/**
+	 * @return string[][] a stored page with a comment that a save writes in another way
+	 */
+	public function storedPagesWithAComment()
+	{
+		return array(
+			array("<h2>Offers</h2>\n<!--\n<p>last week</p>\n-->\n<table border=0\nwidth=100%><tr><td>Lamp</td></tr></table>"),
+			array('<h2>Offers</h2><!-- [img:width=100]old.png[/img] --><p>New <b>lamps</b></p>'),
+			array('<h2>Offers</h2><!-- [p] last week [/p] --><p>New <b>lamps</b></p>'),
+		);
+	}
+
+	/**
+	 * @dataProvider storedPagesWithAComment
+	 */
+	public function testABoxShowsTheTagsOfAPageWithAComment($stored)
+	{
+		$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function () use ($stored)
+		{
+			$drawnByItself = html_entity_decode($this->_frm->plainTextValue($stored, true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+			foreach(array($this->shownInPlainBox($stored, 'text'), $this->shownInPlainBox($stored, 'textarea'), $drawnByItself) as $shown)
+			{
+				self::assertStringStartsWith('<h2>Offers</h2>', $shown);
+			}
+		});
+	}
+
+	public function testAOneLineBoxShowsASpaceForALineBreakInATag()
+	{
+		$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function ()
+		{
+			$stored = "<table border=0\nwidth=100%><tr><td>Prices</td></tr></table>";
+
+			self::assertSame('<table border=0 width=100%><tr><td>Prices</td></tr></table>', $this->shownInPlainBox($stored, 'text'));
+			self::assertSame($stored, $this->shownInPlainBox($stored, 'textarea'));
+		});
+	}
+
+	public function testATextAreaShowsTheTagsOfAPageWithAnAttributeOnALineOfItsOwn()
+	{
+		$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function ()
+		{
+			$stored = "<h2>Prices</h2>\n<p>See <b>all</b> <a href=&quot;#&quot;\nonclick=&quot;print()&quot;>here</a></p>";
+
+			self::assertSame("<h2>Prices</h2>\n<p>See <b>all</b> <a href=\"#\"\nonclick=\"print()\">here</a></p>", $this->shownInPlainBox($stored, 'textarea'));
+		});
+	}
+
+	public function testAReadOnlyFieldKeepsAPercentCodeAsStored()
+	{
+		foreach(array('str', 'safestr') as $data)
+		{
+			$field = array('type' => 'text', 'data' => $data, 'readonly' => true);
+
+			foreach(array('10%ab 50 Euro', 'a%20b') as $stored)
+			{
+				self::assertSame($stored, $this->postedWhereOnlyShown($stored, $field), $data);
+				self::assertStringContainsString($stored, strip_tags($this->fieldsetOf($stored, $field)), $data);
+			}
+		}
 	}
 
 	/**
