@@ -85,6 +85,55 @@ class MembersOnlyExceptionsCest
 	}
 
 	/**
+	 * @example { "address": "/index.php/system/xup/login?tag=fixture" }
+	 * @example { "address": "/index.php?route=system/xup/login&tag=fixture" }
+	 */
+	public function theFrontPagesLineLeavesAPluginsPageAtTheAddressOfTheReturnClosed(AcceptanceTester $I, Example $example)
+	{
+		$I->havePluginInstalled('faqs');
+		$I->haveSitePrefUntilAfter('url_config/system', 'core/rewrite');
+		$I->haveSitePrefUntilAfter('url_disable_pathinfo', 0);
+		$I->haveSitePrefUntilAfter('url_main_module', 'faqs');
+		$I->haveSitePrefUntilAfter('membersonly_exceptions', array('index.php'));
+
+		$I->amOnPage($example['address']);
+		$this->seeSentToSignIn($I);
+
+		$I->haveSitePrefUntilAfter('membersonly_enabled', 0);
+		$I->amOnPage($example['address']);
+		$I->seeResponseCodeIs(200);
+		$I->seeInSource('faqs');
+	}
+
+	/**
+	 * @example { "line": "index.php", "address": "/index.php/system/xup/login?provider=NoSuchProvider", "opens": true }
+	 * @example { "line": "index.php", "address": "/index.php?route=system/xup/login&provider=NoSuchProvider", "opens": true }
+	 * @example { "line": "system/xup/login", "address": "/index.php/system/xup/login?provider=NoSuchProvider", "opens": true }
+	 * @example { "line": "xup/login", "address": "/index.php/system/xup/login?provider=NoSuchProvider", "opens": false }
+	 * @example { "line": "index.php", "address": "/index.php/system/xup/login/1", "opens": false }
+	 * @example { "line": "index.php", "address": "/index.php/system/xup/test", "opens": false }
+	 * @example { "line": "index.php", "address": "/index.php/news/xup/login", "opens": false }
+	 * @example { "line": "index.php", "address": "/index.php/system/xup/login?route=news/list/items", "opens": false }
+	 */
+	public function aLineOpensTheReturnFromASocialSignIn(AcceptanceTester $I, Example $example)
+	{
+		$I->haveSitePrefUntilAfter('url_config/system', 'core/rewrite');
+		$I->haveSitePrefUntilAfter('url_disable_pathinfo', 0);
+		$I->haveSitePrefUntilAfter('membersonly_exceptions', array($example['line']));
+
+		$I->amOnPage($example['address']);
+
+		if ($example['opens'])
+		{
+			$I->seeRedirectToTheHomePage();
+		}
+		else
+		{
+			$this->seeSentToSignIn($I);
+		}
+	}
+
+	/**
 	 * @example { "format": "core", "address": "/page/%s?id=%d", "opens": false }
 	 * @example { "format": "core/sef", "address": "/page/%2$d/%1$s", "opens": true }
 	 * @example { "format": "core/sef_noid", "address": "/page/%s", "opens": true }

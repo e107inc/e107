@@ -27,7 +27,7 @@ final class ServedPage
 	/**
 	 * @param string $origin the scheme, host name and port of the request
 	 * @param 'script'|'address'|'item'|'front'|'other' $kind a script that runs, a friendly address as it was asked for, a news item, news category, custom page, chapter, book, forum board or topic at the address e107 writes for it, the front page, or a page no address names
-	 * @param string $path decoded, from the site's folder, '' for the front page and for a page no address names
+	 * @param string $path decoded, from the site's folder, '' for a page no address names, and for the front page unless it stands for the return from a social sign-in
 	 */
 	public function __construct($origin, $kind, $path = '')
 	{
@@ -76,18 +76,26 @@ final class ServedPage
 
 		$isFrontPage = in_array(self::pathBelow(e_REQUEST_HTTP, e_HTTP), array('', 'index.php', 'index.php/'), true);
 
-		if(isset($_GET['route']))
-		{
-			return new self($origin, $isFrontPage && $_GET['route'] === 'system/xup/login' ? 'front' : 'other');
-		}
+		$isNamedRoute = isset($_GET['route']);
 
-		if($isFrontPage)
+		if($isFrontPage && !$isNamedRoute)
 		{
 			return new self($origin, \eHelper::removeTrackers(self::askedVariables()) ? 'other' : 'front');
 		}
 
 		$plugins = new \e_url();
 		$route = $plugins->matchRoute();
+		$socialReturn = 'system/xup/login';
+
+		if($isNamedRoute)
+		{
+			return new self($origin, $isFrontPage && $route === null && $_GET['route'] === $socialReturn ? 'front' : 'other');
+		}
+
+		if($route === null && e_REQUEST_HTTP === e_HTTP.'index.php/'.$socialReturn)
+		{
+			return new self($origin, 'front', $socialReturn);
+		}
 
 		return $route === null ? self::ofModuleAddress($origin) : self::ofPluginAddress($origin, $route);
 	}
