@@ -2118,7 +2118,7 @@ class e107_user_extended
 
 				if(isset($fieldname))
 				{
-					$choices = explode(',', (string) varset($this->fieldAttributes[$fieldname]['values']));
+					$choices = str_replace('[E_COMMA]', ',', explode(',', (string) varset($this->fieldAttributes[$fieldname]['values'])));
 
 					if(empty($choices))
 					{
@@ -2130,7 +2130,7 @@ class e107_user_extended
 					{
 						list($val, $label) = $pair;
 
-						if($val == $value)
+						if($val == $value || html_entity_decode($val, ENT_QUOTES, 'UTF-8') === html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8'))
 						{
 							$ret = defset($label, $label);
 							break;
