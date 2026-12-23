@@ -1121,7 +1121,7 @@ class download_shortcodes extends e_shortcode
 			$url = e107::url('download', 'item', $dlrowrow);
 
 
-			return "<a class='" . $class . "' href='" . $url . "' title=\"" . $dlrowrow['download_name'] . "\">" . $icon . " " . LAN_PREVIOUS . "</a>\n";
+			return "<a class='" . $class . "' href='" . $url . "' title=\"" . $tp->attributeValue($dlrowrow['download_name']) . "\">" . $icon . " " . LAN_PREVIOUS . "</a>\n";
 
 			//	return "<a href='".e_PLUGIN_ABS."download/download.php?action=view&id=".$dlrowrow['download_id']."'>&lt;&lt; ".LAN_dl_33." [".$dlrowrow['download_name']."]</a>\n";
 		}
@@ -1152,7 +1152,7 @@ class download_shortcodes extends e_shortcode
 			$url = e107::url('download', 'item', $dlrowrow);
 
 
-			return "<a class='" . $class . "' href='" . $url . "' title=\"" . $dlrowrow['download_name'] . "\">" . LAN_NEXT . " " . $icon . "</a>\n";
+			return "<a class='" . $class . "' href='" . $url . "' title=\"" . $tp->attributeValue($dlrowrow['download_name']) . "\">" . LAN_NEXT . " " . $icon . "</a>\n";
 
 			//		return "<a href='".e_PLUGIN_ABS."download/download.php?action=view&id=".$dlrowrow['download_id']."'>[".$dlrowrow['download_name']."] ".LAN_dl_34." &gt;&gt;</a>\n";
 		}

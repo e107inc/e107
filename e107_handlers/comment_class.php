@@ -1517,7 +1517,7 @@ class comment
 
 		foreach ($page['rows'] as $row)
 		{
-			$text .= $this->render_comment($row, $table, $action, $id, $width, $tp->toHTML($subject), $rate);
+			$text .= $this->render_comment($row, $table, $action, $id, $width, $tp->toHTML($tp->storedHtmlWithoutScript($subject, false)), $rate);
 		}
 
 		return array('comments'=> $text,'lock'=> $page['lock']);
@@ -1899,7 +1899,7 @@ class comment
 					$comment = strip_tags(preg_replace("/\[.*?\]/", "", $row['comment_comment'])); // remove bbcode - but leave text in between
 					$ret['comment_comment'] = $tp->toHTML($comment, false, "", "", $pref['main_wordwrap']);
 					//subject
-					$ret['comment_subject'] = $tp->toHTML($row['comment_subject'], true);
+					$ret['comment_subject'] = $tp->toHTML($tp->storedHtmlWithoutScript($row['comment_subject'], false), true);
 					switch ($row['comment_type'])
 					{
 						case '0': // news
@@ -1913,7 +1913,7 @@ class comment
 							{
 								require_once(e_HANDLER.'news_class.php');
 								$ret['comment_type'] = COMLAN_TYPE_1;
-								$ret['comment_title'] = $tp->toHTML($row2['news_title'], true, 'emotes_off, no_make_clickable');
+								$ret['comment_title'] = $tp->toHTML($tp->storedHtmlWithoutScript($row2['news_title'], false), true, 'emotes_off, no_make_clickable');
 								$ret['comment_url'] = e107::getUrl()->create('news/view/item', $row2);//e_HTTP."comment.php?comment.news.".$row['comment_item_id'];
 								$ret['comment_category_heading'] = COMLAN_TYPE_1;
 								$ret['comment_category_url'] = e107::getUrl()->create('news');//e_HTTP."news.php";
@@ -1939,7 +1939,7 @@ class comment
 							if ($row2)
 							{
 								$ret['comment_type'] = COMLAN_TYPE_2;
-								$ret['comment_title'] = $tp->toHTML($row2['download_name'], true, 'emotes_off, no_make_clickable');
+								$ret['comment_title'] = $tp->toHTML($tp->storedHtmlWithoutScript($row2['download_name'], false), true, 'emotes_off, no_make_clickable');
 								$ret['comment_url'] = e_HTTP."download.php?view.".$row['comment_item_id'];
 								$ret['comment_category_heading'] = $row2['download_category_name'];
 								$ret['comment_category_url'] = e_HTTP."download.php?list.".$row2['download_category_id'];
@@ -2012,7 +2012,7 @@ class comment
 										{
 											$row2 = $sql2->fetch();
 											$ret['comment_type'] = $var['plugin_name'];
-											$ret['comment_title'] = $tp->toHTML($row2[$var['db_title']], true, 'emotes_off, no_make_clickable');
+											$ret['comment_title'] = $tp->toHTML($tp->storedHtmlWithoutScript($row2[$var['db_title']], false), true, 'emotes_off, no_make_clickable');
 											$ret['comment_url'] = str_replace("{NID}", $row['comment_item_id'], $var['reply_location']);
 											$ret['comment_category_heading'] = $var['plugin_name'];
 											$ret['comment_category_url'] = e_PLUGIN_ABS.$var['plugin_name'].'/'.$var['plugin_name'].'.php';
@@ -2032,7 +2032,7 @@ class comment
 									if ($row2)
 									{
 										$ret['comment_type'] = $var['plugin_name'];
-										$ret['comment_title'] = $tp->toHTML($row2[$var['db_title']], true, 'emotes_off, no_make_clickable');
+										$ret['comment_title'] = $tp->toHTML($tp->storedHtmlWithoutScript($row2[$var['db_title']], false), true, 'emotes_off, no_make_clickable');
 										$ret['comment_url'] = str_replace("{NID}", $row['comment_item_id'], $var['reply_location']);
 										$ret['comment_category_heading'] = $var['plugin_name'];
 										$ret['comment_category_url'] = e_PLUGIN_ABS.$var['plugin_name'].'/'.$var['plugin_name'].'.php';

@@ -1061,7 +1061,7 @@ class user_shortcodes extends e_shortcode
 	
 	function sc_user_customtitle($parm=null)
 	{
-		return $this->var['user_customtitle'];
+		return e107::getParser()->storedHtmlWithoutScript($this->var['user_customtitle'], false);
 	}
 
 }

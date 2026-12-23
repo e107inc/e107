@@ -435,7 +435,7 @@ class faqs_shortcodes extends e_shortcode
 
 				foreach($list as $row)
 				{
-					$text .= "<li>".$tp->toHTML($row['faq_question'],true)."</li>";
+					$text .= "<li>".$tp->toHTML($tp->storedHtmlWithoutScript($row['faq_question'], false),true)."</li>";
 				}
 
 				$text .= "</ul>";

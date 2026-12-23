@@ -376,6 +376,8 @@
 			$online_location_page = ADMINAREA;
 		}
 
+		$online_location_page = $tp->storedHtmlWithoutScript($online_location_page, false);
+
 		$uparams = array('id' => $oid, 'name' => $oname);
 		$link = e107::getUrl()->create('user/profile/view', $uparams);
 

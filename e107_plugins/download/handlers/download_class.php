@@ -1024,7 +1024,7 @@ class download
 
 			$text .= "<form action='".$formUrl."' method='post'>
 			   <div class='form-group'>
-			   	     <p> ".LAN_DOWNLOAD.": <a href='".$fileUrl."'>".$download_name."</a></p>
+			   	     <p> ".LAN_DOWNLOAD.": <a href='".$fileUrl."'>".$tp->storedHtmlWithoutScript($download_name, false)."</a></p>
 			        <p>".LAN_dl_54."<br />".LAN_dl_55."</p>
 			  </div>
 			   <div class='form-group clearfix'> ".$frm->textarea('report_add', '')."</div>

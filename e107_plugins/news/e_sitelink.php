@@ -125,9 +125,9 @@ class news_sitelink // include plugin-folder in the name.
 			foreach($rows as $row)
 			{
 				$sublinks[] = array(
-					'link_name'			=> $row['news_title'],
+					'link_name'			=> e107::getParser()->storedHtmlWithoutScript($row['news_title'], false),
 					'link_url'			=> e107::getUrl()->create('news/view/item', $row, array('allow' => 'news_sef,news_title,news_id')), // 'news.php?extend.'.$row['news_id'],
-					'link_description'	=> $row['news_summary'],
+					'link_description'	=> e107::getParser()->storedHtmlWithoutScript($row['news_summary'], false),
 					'link_button'		=> '',
 					'link_category'		=> '',
 					'link_order'		=> '',

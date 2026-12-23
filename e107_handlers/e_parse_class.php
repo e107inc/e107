@@ -177,6 +177,12 @@ class e_parse
 	private $preformatted = array('html', 'markdown');
 
 
+	/** @var string[] the toHTML() contexts that keep script only when 'scripts_on' follows them */
+	private static $titleContexts = array('TITLE', 'LINKTEXT', 'USER_TITLE', 'SUMMARY', 'E_TITLE');
+
+	/** @var string|null see {@see e_parse::holdsOnlyPlainFormatting()} */
+	private static $plainFormatting = null;
+
 	// Set up the defaults
 	private $e_optDefault = array(
 		// default context: reflects legacy settings (many items enabled)
@@ -226,7 +232,7 @@ class e_parse
 		//text is part of a title (e.g. news title)
 		'TITLE'        =>
 			array(
-				'nobreak' => true, 'retain_nl' => true, 'link_click' => false, 'emotes' => false, 'defs' => true, 'parse_sc' => true
+				'nobreak' => true, 'retain_nl' => true, 'link_click' => false, 'scripts' => false, 'emotes' => false, 'defs' => true, 'parse_sc' => true
 			),
 		'TITLE_PLAIN'  =>
 			array(
@@ -245,7 +251,7 @@ class e_parse
 		// text is part of the summary of a longer item (e.g. content summary)
 		'SUMMARY'      =>
 			array(
-				'defs' => true, 'constants' => 'full', 'parse_sc' => true
+				'scripts' => false, 'defs' => true, 'constants' => 'full', 'parse_sc' => true
 			),
 		// text is the description of an item (e.g. download, link)
 		'DESCRIPTION'  =>
@@ -280,7 +286,7 @@ class e_parse
 		// text is the 'content' of a link (A tag, etc)
 		'LINKTEXT'     =>
 			array(
-				'nobreak' => true, 'retain_nl' => true, 'link_click' => false, 'emotes' => false, 'hook' => false, 'defs' => true, 'parse_sc' => true
+				'nobreak' => true, 'retain_nl' => true, 'link_click' => false, 'scripts' => false, 'emotes' => false, 'hook' => false, 'defs' => true, 'parse_sc' => true
 			),
 		// text is used (for admin edit) without fancy conversions or html.
 		'RAWTEXT'      =>
@@ -2142,9 +2148,9 @@ class e_parse
 	 * 1. Script blocks are passed through by default. 'scripts' is TRUE in
 	 *    {@see e_parse::$e_optDefault}, and a permitted <script> block is emitted
 	 *    after html_entity_decode(), so any encoding the caller applied earlier is
-	 *    undone. Only the USER_* and E_* contexts, and the 'scripts_off' modifier,
-	 *    turn that off. Every other context, and the empty modifier string, leave
-	 *    scripts enabled.
+	 *    undone. Only the TITLE, SUMMARY, LINKTEXT, USER_* and E_* contexts, and
+	 *    the 'scripts_off' modifier, turn that off. Every other context, and the
+	 *    empty modifier string, leave scripts enabled.
 	 * 2. Nothing here is context aware. The result is a fragment of HTML, not an
 	 *    attribute value, not a URL and not JavaScript. Placing it inside
 	 *    title='...' or href='...' is unsafe however the modifiers are set.
@@ -2168,6 +2174,8 @@ class e_parse
 	 *
 	 *   TITLE, TITLE_PLAIN  a title the site authored. TITLE_PLAIN strips tags.
 	 *   SUMMARY, DESCRIPTION, BODY   site-authored content of increasing length.
+	 *                       TITLE, SUMMARY, LINKTEXT, USER_TITLE and E_TITLE leave
+	 *                       script and frames out unless 'scripts_on' follows.
 	 *   WYSIWYG             content round-tripping through the editor.
 	 *   USER_TITLE, USER_BODY        content a visitor supplied. Scripts stripped.
 	 *   E_TITLE, E_BODY, E_BODY_PLAIN   content leaving the site in mail, so no
@@ -2194,7 +2202,34 @@ class e_parse
 	 */
 	public function toHTML($text, $parseBB = false, $modifiers = '', $postID = '', $wrap = false)
 	{
-		return $this->renderText($text, $parseBB, $modifiers, $postID, 0, null);
+		return $this->renderText($this->titleWithoutScript($text, $modifiers), $parseBB, $modifiers, $postID, 0, null);
+	}
+
+	/**
+	 * @param mixed  $text      as toHTML() was given it
+	 * @param string $modifiers
+	 * @return mixed $text, without script when $modifiers name a title and do not ask for script
+	 */
+	private function titleWithoutScript($text, $modifiers)
+	{
+		if (!is_string($text) || strpos($text, '<') === false)
+		{
+			return $text;
+		}
+
+		$opts = $this->getModifiers($modifiers);
+
+		if ($opts['scripts'] || !in_array($opts['context'], self::$titleContexts, true))
+		{
+			return $text;
+		}
+
+		if ($opts['value'])
+		{
+			return preg_replace('#<(?=[a-z/!?])#i', '&lt;', $text);
+		}
+
+		return $this->holdsOnlyPlainFormatting($this->restoreEntities($text)) ? $text : $this->storedHtmlWithoutScript($text, false);
 	}
 
 
@@ -8837,7 +8872,7 @@ class e_parse
 	 *
 	 * @param mixed $value
 	 * @param bool $frames false to take frames out as well
-	 * @return mixed $value unchanged when it holds no markup
+	 * @return mixed $value unchanged when it holds no markup, and but for its quotes when its markup only formats
 	 */
 	public function storedHtmlWithoutScript($value, $frames = true)
 	{
@@ -8846,7 +8881,20 @@ class e_parse
 			return $value;
 		}
 
-		$inert = array('&#036;' => '&amp;#036;', '&#092;' => '&amp;#092;', '&#123;' => '&amp;#123;', '&#125;' => '&amp;#125;');
+		if ($this->holdsOnlyPlainFormatting($this->restoreEntities($value)))
+		{
+			$printable = $this->holdsOnlyPlainFormatting($value) ? $value : preg_replace_callback('#<[^<>]++>#', function ($tag)
+			{
+				return strtr($tag[0], array('&quot;' => '"', '&#039;' => "'", '&#39;' => "'"));
+			}, $value);
+
+			if ($printable !== null && $this->holdsOnlyPlainFormatting($printable))
+			{
+				return $printable;
+			}
+		}
+
+		$inert = array('&#036;' => '&amp;#036;', '&#092;' => '&amp;#092;', '&#123;' => '&amp;#123;', '&#125;' => '&amp;#125;', '&#91;' => '&amp;#91;', '&#091;' => '&amp;#091;');
 		$quotes = array('&amp;quot;' => '&quot;', '&amp;#039;' => '&#039;', '&quot;' => '"', '&#039;' => "'");
 		$quotesInTags = array('&quot;' => '&#x22;', '&amp;quot;' => '&#x26;quot;', '&amp;#039;' => '&#x26;#039;', '&amp;#39;' => '&#x26;#39;');
 
@@ -8874,6 +8922,53 @@ class e_parse
 		$part = '"(?:[\w.%+~-]|\\\\(?:u[0-9a-f]{4}|\/))*"';
 
 		return (bool) preg_match('/^window\.status=(?:""|"mai"\+"lto:"\+'.$part.'\+"@"\+'.$part.'); ?return true;$/D', $value);
+	}
+
+	/**
+	 * Whether every < in $html begins a tag that only formats text, a link or a picture, each written out in full with attributes known to do no more, or a comment of plain words, or is followed by a space or a digit and so is text.
+	 *
+	 * @param string $html as a browser is to read it
+	 * @return bool false when in doubt
+	 */
+	private function holdsOnlyPlainFormatting($html)
+	{
+		if (self::$plainFormatting === null)
+		{
+			$and = '&(?:amp;(?!\#|[a-z0-9]+;)|(?=[a-z_][a-z0-9_]*=))';
+			$letter = '[^\x00-\x1F\x7F"\'<>\\\\\[\]{}&]';
+			$text = '(?:' . $letter . '|' . $and . ')*+';
+			$address = '(?:https?://' . $text . '|(?:\{(?:' . implode('|', self::$webPathConstants) . ')\})?+(?:(?!:)' . $letter . '|' . $and . ')*+)';
+
+			$quoted = function ($value)
+			{
+				return '=(?:"' . $value . '"|\'' . $value . '\')';
+			};
+
+			$worded = '(?:' . $quoted($text) . '|=[a-z0-9\#%+.,-]++)';
+			$shared = '(?:class|title|lang|dir|align)' . $worded . '|style' . $quoted('[a-z0-9 \#%.,:;-]*+');
+
+			$attributes = array(
+				'b|i|u|s|strike|del|ins|em|strong|mark|small|big|sub|sup' => '',
+				'q|cite|code|kbd|samp|var|dfn|abbr|acronym|tt|nobr|wbr|blink' => '',
+				'span|center|p|div|h[1-6]' => '',
+				'hr|marquee' => '|(?:size|color|width|height|direction|behavior|scrollamount|scrolldelay)' . $worded,
+				'br' => '|clear' . $worded,
+				'font' => '|(?:color|size|face)' . $worded,
+				'a' => '|href' . $quoted($address) . '|(?:target|rel)' . $worded,
+				'img' => '|src' . $quoted($address) . '|(?:alt|width|height|border)' . $worded,
+			);
+
+			$tags = array('/(?:' . implode('|', array_keys($attributes)) . ')\ *+>', '!--(?:(?!-->)[a-z0-9 _.-])*+-->');
+
+			foreach ($attributes as $names => $own)
+			{
+				$tags[] = '(?:' . $names . ')(?>\ ++(?:' . $shared . $own . ')(?=[ />]))*+\ *+/?>';
+			}
+
+			self::$plainFormatting = '#^(?>[^<]++|<(?:[0-9]|\ ++[^\s<\[{]|' . implode('|', $tags) . '))*+$#iD';
+		}
+
+		return preg_match('//u', $html) === 1 && preg_match(self::$plainFormatting, $html) === 1;
 	}
 
 	/**

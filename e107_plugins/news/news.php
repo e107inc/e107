@@ -1385,8 +1385,8 @@ class news_front
 
 				$ns = e107::getRender();
 				$ns->setUniqueId($unique);
-				$ns->setContent('title', $news['news_title']);
-				$ns->setContent('text', $news['news_summary']);
+				$ns->setContent('title', e107::getParser()->storedHtmlWithoutScript($news['news_title'], false));
+				$ns->setContent('text', e107::getParser()->storedHtmlWithoutScript($news['news_summary'], false));
 				$ns->setUniqueId(null); // prevent other tablerenders from using this content.
 
 				// TODO add 'image' and 'icon'?

@@ -365,7 +365,7 @@ class news_sub_form_ui extends e_admin_form_ui
 		
 		
 		$text   = "<a data-toggle='modal' data-bs-toggle='modal' href='#submitted_".$submitnews_id."' data-cache='false' data-target='#submitted_".$submitnews_id."' class='e-tip' title='".LAN_PREVIEW."'>";
-		$text .= $tp->toHTML($submitnews_title,FALSE,'emotes_off, no_make_clickable');	
+		$text .= $tp->toHTML($tp->storedHtmlWithoutScript($submitnews_title, false),FALSE,'emotes_off, no_make_clickable');	
 		$text .= '</a>';
 		
 		$text .= '

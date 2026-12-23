@@ -869,7 +869,7 @@ class news_shortcodes extends e_shortcode
 		}
 
 
-		return $text;
+		return e107::getParser()->storedHtmlWithoutScript($text, false);
 	}
 
 	/**

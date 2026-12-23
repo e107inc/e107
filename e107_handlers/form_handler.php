@@ -5274,7 +5274,7 @@ var_dump($select_options);*/
 
 					$row = array(
 						'RELATED_URL'       => $tp->replaceConstants($val['url'],'full'),
-						'RELATED_TITLE'     => $val['title'],
+						'RELATED_TITLE'     => $tp->storedHtmlWithoutScript($val['title'], false),
 						'RELATED_IMAGE'     => $tp->toImage($val['image']),
 						'RELATED_SUMMARY'   => $tp->toHTML($val['summary'], true, $tp->shortcodeModifiersForAuthor('SUMMARY', varset($val['author_id'], 0))),
 						'RELATED_DATE'		=> varset($val['date']),	
@@ -5548,7 +5548,7 @@ var_dump($select_options);*/
 
 	/**
 	 * @param mixed $value a text field's value as toDB() stored it, or a label built from one
-	 * @return mixed the value with each tag toDB() stored, its quotes written as entities, turned back into HTML; a tag that holds a quote is already HTML and is left as it is; all of it as text if the pattern fails
+	 * @return mixed the value with each tag toDB() stored, its quotes written as entities, turned back into HTML; script and frames left out; all of it as text if the pattern fails
 	 */
 	protected function storedTextAsHtml($value)
 	{
@@ -5567,7 +5567,12 @@ var_dump($select_options);*/
 			return ($end === '') ? $shown : (string) substr($shown, 0, -strlen($end));
 		}, $value);
 
-		return ($html === null) ? htmlspecialchars($value, ENT_QUOTES, 'UTF-8') : $html;
+		$asStored = ($html === null) ? null : preg_replace_callback('#<[^<>]++>#', function ($tag)
+		{
+			return strtr($tag[0], array('&quot;' => '&amp;quot;', '&#039;' => '&amp;#039;'));
+		}, $html);
+
+		return ($asStored === null) ? htmlspecialchars($value, ENT_QUOTES, 'UTF-8') : $tp->storedHtmlWithoutScript($asStored, false);
 	}
 
 	/**

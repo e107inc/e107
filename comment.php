@@ -312,7 +312,7 @@ if ($action == "reply")
 		->fetchRow();
 	if ($comments)
 	{
-		$subject = $comments['comment_subject'];
+		$subject = $tp->storedHtmlWithoutScript($comments['comment_subject'], false);
 		$subject_header = $tp->toHTML($comments['comment_subject']);
 	}
 
@@ -330,7 +330,7 @@ if ($action == "reply")
 				}
 				else
 				{
-					$subject = $news['news_title'];
+					$subject = $tp->storedHtmlWithoutScript($news['news_title'], false);
 					$title = COMLAN_100;
 				}
 				break;
@@ -353,7 +353,7 @@ if ($action == "reply")
 					->where('download_id', $nid)->fetchRow();
 				if ($row)
 				{
-					$subject = $row['download_name'];
+					$subject = $tp->storedHtmlWithoutScript($row['download_name'], false);
 					$title = COMLAN_106;
 				}
 				else

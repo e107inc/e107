@@ -83,8 +83,8 @@ class social_admin
 		if($action === 'create' || $action === 'edit')
 		{
 			$data['news_id'] = $id;
-			$title = $tp->toHTML($ui->getModel()->getData('news_title'), true);
-			$description = $tp->toHTML($ui->getModel()->getData('news_meta_description'), true);
+			$title = $tp->toHTML($tp->storedHtmlWithoutScript($ui->getModel()->getData('news_title'), false), true);
+			$description = $tp->toHTML($tp->storedHtmlWithoutScript($ui->getModel()->getData('news_meta_description'), false), true);
 
 			$shareData = array(
 				'title'     => $title,
