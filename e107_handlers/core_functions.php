@@ -562,6 +562,9 @@ if (!function_exists('multiarray_sort'))
  */
 class e_array {
 
+    /** @var int how many lists may lie within one another in a packed text */
+    private static $deepest = 100;
+
     /**
     * Returns an array from stored array data in php serialized, e107 var_export (with or without the slashes serialize($ArrayData, true) adds) and json-encoded data.
     *
@@ -587,6 +590,15 @@ class e_array {
         $first2Chars = substr($ArrayData,0,2);
         if($first2Chars === 'a:' || $first2Chars === 's:') // php serialize.
         {
+            $whole = $this->holdsWhatItClaims($ArrayData);
+
+            if(!$whole)
+            {
+                $this->logUnreadable($sourceArrayData);
+
+                return $whole === null ? array() : false;
+            }
+
             if(PHP_MAJOR_VERSION > 5)
             {
                  $dat = unserialize($ArrayData, ['allowed_classes' => false]);
@@ -594,6 +606,15 @@ class e_array {
             else
             {
                 $dat = unserialize($ArrayData);
+            }
+
+            $room = max(strlen($ArrayData), 25000);
+
+            if(is_array($dat) && !$this->fitsInto($room, $dat, self::$deepest))
+            {
+                $this->logUnreadable($sourceArrayData);
+
+                return array();
             }
 
             $ArrayData = $this->serialize($dat,FALSE);
@@ -659,12 +680,104 @@ class e_array {
             return $data;
         }
 
-        if(deftrue('e_DEBUG'))
-        {
-            file_put_contents(e_LOG.'unserializeError_'.time().'.log', $sourceArrayData);
-        }
+        $this->logUnreadable($sourceArrayData);
 
         return array();
+    }
+
+    /** Keeps a text that can't be read as a list in the log folder, in debug mode only. */
+    private function logUnreadable($text)
+    {
+        if(deftrue('e_DEBUG'))
+        {
+            file_put_contents(e_LOG.'unserializeError_'.time().'.log', $text);
+        }
+    }
+
+    /**
+     * Whether a text packed by serialize() is long enough for the entries its lists claim, at six bytes for each.
+     *
+     * @param string $packed
+     * @return bool|null null when it holds an object or nests too many lists
+     */
+    private function holdsWhatItClaims($packed)
+    {
+        $room = strlen($packed);
+        $levels = 0;
+        $at = 0;
+
+        while(preg_match('/s:\+?(\d{1,9}):"|a:\+?(\d+):\{|([OCE]):\+?\d+:"|[So]:|s:\+?\d{10}|(\})/', $packed, $found, PREG_OFFSET_CAPTURE, $at))
+        {
+            $at = $found[0][1] + strlen($found[0][0]);
+
+            if(isset($found[4]))
+            {
+                $levels--;
+
+                continue;
+            }
+
+            if(isset($found[3]) || (isset($found[2]) && ++$levels > self::$deepest))
+            {
+                return null;
+            }
+
+            if(isset($found[2]))
+            {
+                $room -= 6 * $found[2][0];
+            }
+            elseif(isset($found[1]))
+            {
+                $at += (int) $found[1][0];
+
+                if(!isset($packed[$at]) || $packed[$at] !== '"')
+                {
+                    return true;
+                }
+
+                $at++;
+            }
+
+            if($room < 0 || !isset($found[1]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether a list needs no more than a number of bytes, at six for each entry and an eighth of the length of its key and text, in which a NUL byte counts whole.
+     *
+     * A list packed by serialize() needs no more than the length of its packed text, unless it holds references.
+     *
+     * @param float $room what is left of that number afterwards
+     * @param array $list
+     * @param int $levels how many lists may lie within one another, this one included
+     * @return bool
+     */
+    private function fitsInto(&$room, array $list, $levels)
+    {
+        $room -= 6 * count($list);
+
+        if($room < 0 || $levels === 0)
+        {
+            return false;
+        }
+
+        foreach($list as $key => $entry)
+        {
+            $text = is_string($entry) ? $key . $entry : (string) $key;
+            $room -= (strlen($text) + 7 * substr_count($text, "\0")) / 8;
+
+            if($room < 0 || (is_array($entry) && !$this->fitsInto($room, $entry, $levels - 1)))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Parses stored var_export() text, repairing the "=&gt;" that PDO encoding of strings left in older rows. */
