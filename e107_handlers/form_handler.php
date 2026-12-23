@@ -3901,9 +3901,40 @@ var_dump($select_options);*/
 			unset($tmp);
 		}
 
+		if(is_array($current_value))
+		{
+			$current_value = implode(',', $current_value);
+		}
+
 		$text = $this->select_open($name, $select_options)."\n";
-		$text .= $this->_uc->vetted_tree($name, array($this, '_uc_select_cb'), $current_value, $uc_options, $opt_options)."\n";
+		$offered = array();
+		$text .= $this->_uc->vetted_tree($name, function($treename, $classnum, $current_value, $nest_level, $opt_options) use (&$offered)
+		{
+			$offered[] = (string) (int) $classnum;
+
+			return $this->_uc_select_cb($treename, $classnum, $current_value, $nest_level, $opt_options);
+		}, $current_value, $uc_options, $opt_options)."\n";
+		$text .= $this->classesNotOffered($current_value, $offered);
 		$text .= $this->select_close();
+
+		return $text;
+	}
+
+	/**
+	 * Selected options for the stored classes that a class list doesn't offer, so that saving the form keeps them.
+	 *
+	 * @param int|string $stored class ids, separated by commas
+	 * @param string[] $offered the ids already in the list
+	 * @return string
+	 */
+	private function classesNotOffered($stored, array $offered)
+	{
+		$text = '';
+
+		foreach(array_diff(array_unique(array_map('trim', explode(',', (string) $stored))), $offered, array('')) as $id)
+		{
+			$text .= $this->option($this->_uc->getName($id), $id, true)."\n";
+		}
 
 		return $text;
 	}
