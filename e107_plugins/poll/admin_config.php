@@ -158,6 +158,7 @@ function poll_list()
 	$tp = e107::getParser();
 	$frm = e107::getForm();
 	$mes = e107::getMessage();
+	$sc = e107::getScBatch('poll');
 	
 //	global $user_pref;
 	if(isset($_POST['etrigger_ecolumns'])) //TODO User 
@@ -199,6 +200,12 @@ function poll_list()
 			$pollopts = explode(chr(1),$poll_options);
 			
 			$pollopts = array_filter($pollopts);
+
+			foreach ($pollopts as $key => $option)
+			{
+				$sc->answerOption = $option;
+				$pollopts[$key] = $sc->sc_option();
+			}
 			
 			$text .= "
 			<tr>
