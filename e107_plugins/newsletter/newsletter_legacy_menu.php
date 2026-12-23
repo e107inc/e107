@@ -100,7 +100,7 @@ foreach($newsletterArray as $nl)
 	<b>".
 	$tp->toHTML($tp->storedHtmlWithoutScript($nl['newsletter_title'], false), TRUE)."</b><br />
 	<span class='smalltext'>".
-	$tp->toHTML($nl['newsletter_text'], TRUE)."</span><br /><br />
+	$tp->toHTML($tp->storedLayoutWithoutScript($nl['newsletter_text']), TRUE)."</span><br /><br />
 	";
 
 	$subscribers = new newsletter_subscribers($nl['newsletter_subscribers']);

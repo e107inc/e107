@@ -64,9 +64,9 @@ else
 		if ($row)
 		{
 			$parent_newsletter_title  = $tp->toHTML($tp->storedHtmlWithoutScript($row['newsletter_title'], false),true);
-			$parent_newsletter_text   = $tp->toHTML($row['newsletter_text'],true);
-			$parent_newsletter_header = $tp->toHTML($row['newsletter_header'],true);
-			$parent_newsletter_footer = $tp->toHTML($row['newsletter_footer'],true);
+			$parent_newsletter_text   = $tp->toHTML($tp->storedLayoutWithoutScript($row['newsletter_text']),true);
+			$parent_newsletter_header = $tp->toHTML($tp->storedLayoutWithoutScript($row['newsletter_header']),true);
+			$parent_newsletter_footer = $tp->toHTML($tp->storedLayoutWithoutScript($row['newsletter_footer']),true);
 		}
 		if ($action_nl_id == '' || $action_nl_id == 0) //Show list of sent newsletters
 		{
@@ -127,7 +127,7 @@ else
 				$newsletter_datestamp = $ga->convert_date($row['newsletter_datestamp'], "long");		
 				$text .= $newsletter_datestamp."<br />". 
 						 $tp->toHTML($tp->storedHtmlWithoutScript($row['newsletter_title'], false),true)."<br />
-						 <div style='text-align: left;'>".$tp->toHTML($row['newsletter_text'],true)."</div><br /><br />"; 
+						 <div style='text-align: left;'>".$tp->toHTML($tp->storedLayoutWithoutScript($row['newsletter_text']),true)."</div><br /><br />"; 
 				// Display parent footer
 				$text .= "$parent_newsletter_footer<br />";
 				// Display back to newsletter overview button

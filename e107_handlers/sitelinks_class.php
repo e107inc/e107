@@ -551,15 +551,15 @@ class sitelinks
 		$_link .= $accessdigit;
 		if (!empty($href) && ((isset($style['hilite_nolink']) && $highlighted)!=TRUE))
 		{
-			$_link .= "<a".$linkadd.$screentip.$href.$link_append.$accesskey.">".$tp->toHTML($linkInfo['link_name'],"","emotes_off, defs, no_hook")."</a>";
+			$_link .= "<a".$linkadd.$screentip.$href.$link_append.$accesskey.">".$tp->toHTML($tp->storedLayoutWithoutScript($linkInfo['link_name'], false),"","emotes_off, defs, no_hook")."</a>";
 		}
 		elseif (!empty($linkadd) || !empty($screentip))
 		{	// If its not a link, but has a class or screentip do span:
-			$_link .= "<span".$linkadd.$screentip.">".$tp->toHTML($linkInfo['link_name'],"","emotes_off, defs, no_hook")."</span>";
+			$_link .= "<span".$linkadd.$screentip.">".$tp->toHTML($tp->storedLayoutWithoutScript($linkInfo['link_name'], false),"","emotes_off, defs, no_hook")."</span>";
 		}
 		else 
 		{	// Else just the name:
-			$_link .= $tp->toHTML($linkInfo['link_name'],"","emotes_off, defs, no_hook");
+			$_link .= $tp->toHTML($tp->storedLayoutWithoutScript($linkInfo['link_name'], false),"","emotes_off, defs, no_hook");
 		}
 
 		$_link = $linkstart.$indent.$_link;

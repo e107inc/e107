@@ -401,7 +401,7 @@ class cpage_shortcodes extends e_shortcode
 	{
 		$tp 	= e107::getParser(); 
 	//
-		return $tp->toHTML($this->var['menu_title'], true, 'TITLE');
+		return $tp->toHTML($tp->storedLayoutWithoutScript($this->var['menu_title'], false), true, 'TITLE,scripts_on');
 	}
 
 	function sc_cmenuname($parm='')
@@ -575,7 +575,7 @@ class cpage_shortcodes extends e_shortcode
 
 		if($row = $this->getBook())
 		{
-			return $tp->toHTML($row['chapter_meta_description'], true, 'BODY');
+			return $tp->toHTML($tp->storedLayoutWithoutScript($row['chapter_meta_description']), true, 'BODY');
 		}
 
 	}
@@ -662,7 +662,7 @@ class cpage_shortcodes extends e_shortcode
 	{
 		if($row = $this->getChapter())
 		{
-			return e107::getParser()->toHTML($row['chapter_meta_description'], true, 'BODY');
+			return e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($row['chapter_meta_description']), true, 'BODY');
 		}
 	}
 

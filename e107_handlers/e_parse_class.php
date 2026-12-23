@@ -183,6 +183,21 @@ class e_parse
 	/** @var string|null see {@see e_parse::holdsOnlyPlainFormatting()} */
 	private static $plainFormatting = null;
 
+	/** @var bool raised by {@see e_parse::storedLayoutWithoutScript()}: {@see e_parse::cleanHtml()} then keeps icons, drawings and older layout as well */
+	private $cleaningLayout = false;
+
+	/** @var string[] */
+	private static $layoutTags = array('acronym', 'bdi', 'bdo', 'big', 'blink', 'center', 'col', 'del', 'details', 'dfn', 'font', 'iconify-icon', 'ins', 'ion-icon', 'kbd', 'mark', 'marquee', 'meter', 'nobr', 'picture', 'progress', 'q', 's', 'samp', 'strike', 'summary', 'tfoot', 'time', 'tt', 'var', 'wbr');
+
+	/** @var string[] the tags kept inside <svg> and nowhere else */
+	private static $drawingTags = array('circle', 'clippath', 'defs', 'ellipse', 'g', 'line', 'lineargradient', 'mask', 'path', 'pattern', 'polygon', 'polyline', 'radialgradient', 'rect', 'stop', 'svg', 'symbol', 'text', 'tspan', 'use');
+
+	/** @var string[] */
+	private static $layoutAttributes = array('align', 'aria-hidden', 'aria-label', 'bgcolor', 'border', 'clear', 'color', 'datetime', 'dir', 'face', 'height', 'hidden', 'high', 'hspace', 'low', 'max', 'min', 'noshade', 'nowrap', 'open', 'optimum', 'size', 'valign', 'value', 'vspace', 'width');
+
+	/** @var string[] the attributes kept on {@see e_parse::$drawingTags} besides those of any other tag */
+	private static $drawingAttributes = array('clip-path', 'clip-rule', 'clippathunits', 'color', 'cx', 'cy', 'd', 'display', 'dominant-baseline', 'dx', 'dy', 'fill', 'fill-opacity', 'fill-rule', 'focusable', 'font-family', 'font-size', 'font-style', 'font-weight', 'fr', 'fx', 'fy', 'gradienttransform', 'gradientunits', 'height', 'letter-spacing', 'mask', 'maskcontentunits', 'maskunits', 'offset', 'opacity', 'overflow', 'paint-order', 'pathlength', 'patterncontentunits', 'patterntransform', 'patternunits', 'points', 'preserveaspectratio', 'r', 'refx', 'refy', 'rotate', 'rx', 'ry', 'shape-rendering', 'spreadmethod', 'stop-color', 'stop-opacity', 'stroke', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-opacity', 'stroke-width', 'text-anchor', 'textlength', 'transform', 'transform-origin', 'vector-effect', 'version', 'viewbox', 'visibility', 'width', 'x', 'x1', 'x2', 'y', 'y1', 'y2');
+
 	// Set up the defaults
 	private $e_optDefault = array(
 		// default context: reflects legacy settings (many items enabled)
@@ -8984,6 +8999,11 @@ class e_parse
 		$this->scriptAccess = e_UC_NOBODY;
 		$this->allowedTags = array_values(array_diff(($keep === null) ? $tags : $keep, $scriptTags));
 
+		if ($this->cleaningLayout)
+		{
+			$this->allowedTags = array_merge($this->allowedTags, self::$layoutTags, self::$drawingTags);
+		}
+
 		foreach ($attributes as $tag => $list)
 		{
 			$this->allowedAttributes[$tag] = array_values(array_diff($list, $scriptAttributes));
@@ -9064,6 +9084,112 @@ class e_parse
 		$html = (string) preg_replace('#<(?![a-zA-Z/!?])#', '&lt;', $this->storedHtmlWithoutScript($value, false));
 
 		return $this->attributeValue(strip_tags($html));
+	}
+
+	/**
+	 * Text as it is stored, for a name or description that may hold icons, drawings and older layout, to be passed to {@see e_parse::toHTML()}. A button becomes a span, and an XML declaration goes, as no browser shows it.
+	 *
+	 * @param mixed $value
+	 * @param bool $frames false to take frames out as well
+	 * @return mixed $value as {@see e_parse::storedHtmlWithoutScript()} returns it, with those left in
+	 */
+	public function storedLayoutWithoutScript($value, $frames = true)
+	{
+		if (!is_string($value) || strpos($value, '<') === false)
+		{
+			return $value;
+		}
+
+		$this->cleaningLayout = true;
+
+		try
+		{
+			return $this->storedHtmlWithoutScript(preg_replace(array('~<\?xml\s[^<>]*+>~i', '~<(/?+)button~i'), array('', '<$1span'), $value), $frames);
+		}
+		finally
+		{
+			$this->cleaningLayout = false;
+		}
+	}
+
+	/**
+	 * @param DOMNode $node
+	 * @return bool whether $node is an <svg> or stands in one
+	 */
+	private static function isInDrawing($node)
+	{
+		while ($node !== null && $node->nodeName !== 'svg')
+		{
+			$node = $node->parentNode;
+		}
+
+		return $node !== null;
+	}
+
+	/**
+	 * @param DOMElement $node
+	 * @return bool whether an icon library may replace $node by its name for an icon
+	 */
+	private static function isNamedIcon($node)
+	{
+		return $node->nodeName === 'iconify-icon' || $node->nodeName === 'ion-icon' || $node->hasAttribute('data-feather') || $node->hasAttribute('data-icon') || $node->hasAttribute('data-lucide');
+	}
+
+	/**
+	 * @param string $value as {@see e_parse::cleanHtml()} holds it
+	 * @return string $value as {@see e_parse::finishCleanHtml()} writes it
+	 */
+	private static function valueAsWritten($value)
+	{
+		return str_replace(array("\n", self::$lineBreakMarker, '__E_PARSER_CLEAN_HTML_CURLY_OPEN__', '__E_PARSER_CLEAN_HTML_CURLY_CLOSED__'), array('', "\n", '{', '}'), $value);
+	}
+
+	/**
+	 * @param string $tag
+	 * @param string $name
+	 * @param string $value as {@see e_parse::cleanHtml()} holds it
+	 * @return bool whether the attribute only draws, names an icon or describes, so that {@see e_parse::storedLayoutWithoutScript()} keeps it
+	 */
+	private function isLayoutAttribute($tag, $name, $value)
+	{
+		$value = self::valueAsWritten($value);
+
+		if ($name === 'role')
+		{
+			return in_array($value, array('img', 'none', 'presentation'), true);
+		}
+
+		if ($name === 'src')
+		{
+			return $tag === 'img' && preg_match('~^data:image/(?:gif|jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]++$~iD', $value) === 1;
+		}
+
+		if ($name === 'srcset')
+		{
+			return $tag === 'source' && preg_match('~^(?:[\s,]*+(?:https?://|(?![a-z0-9+.-]*+:))[^\s,]+\.(?:avif|gif|jpe?g|png|svg|webp)(?:\s++[0-9.]++[wx])?+(?=[\s,]|$))++[\s,]*+$~iD', $value) === 1;
+		}
+
+		if (in_array($name, array('data-feather', 'data-icon', 'data-lucide'), true) ? in_array($tag, array('i', 'span', 'svg'), true) : in_array($tag . ' ' . $name, array('iconify-icon icon', 'ion-icon name'), true))
+		{
+			return preg_match('/^[a-z0-9:_-]++$/iD', $value) === 1;
+		}
+
+		if (!in_array($tag, self::$drawingTags, true) || strpos($name, 'aria-') === 0)
+		{
+			return in_array($name, self::$layoutAttributes, true);
+		}
+
+		if ($tag === 'use' && ($name === 'href' || $name === 'xlink:href'))
+		{
+			return preg_match('~^(?:#[\w.:-]++|\{e_THEME\}(?:[\w-]++/)*+[\w-]++(?:\.[\w-]++)?\.svg#[\w-]++)$~D', $value) === 1;
+		}
+
+		if (in_array($tag, array('lineargradient', 'pattern', 'radialgradient'), true) && ($name === 'href' || $name === 'xlink:href'))
+		{
+			return preg_match('~^#[\w.:-]++$~D', $value) === 1;
+		}
+
+		return in_array($name, self::$drawingAttributes, true) && preg_match('/^(?:(?!url\()[\w.,%()+#-]|url\(#)*+$/iD', preg_replace('/\s++/', '', $value)) === 1;
 	}
 
 	/**
@@ -9227,6 +9353,11 @@ class e_parse
 				$this->leftOutScript[$tag] = true;
 			}
 
+			if ($this->cleaningLayout && in_array($tag, self::$drawingTags, true) !== self::isInDrawing($node))
+			{
+				$allowed = false;
+			}
+
 			$goInside = $allowed || (!isset($removedWhole[$tag]) && $node->parentNode instanceof DOMElement);
 
 			if (!$allowed)
@@ -9237,6 +9368,7 @@ class e_parse
 				continue;
 			}
 
+			$isIcon = $this->cleaningLayout && self::isNamedIcon($node);
 			$removeAttributes = array();
 			foreach ($node->attributes as $attr)
 			{
@@ -9244,6 +9376,17 @@ class e_parse
 				$value = $attr->nodeValue;
 
 				$allow = isset($this->allowedAttributes[$tag]) ? $this->allowedAttributes[$tag] : $this->allowedAttributes['default'];
+
+				$isLayout = $this->cleaningLayout && $this->isLayoutAttribute($tag, $name, $value);
+
+				if ($isIcon && preg_match('/["&<>\[\]{}]/', self::valueAsWritten($value)))
+				{
+					$allow = array();
+				}
+				elseif ($isLayout || ($this->cleaningLayout && $name === 'srcset'))
+				{
+					$allow = $isLayout ? array($name) : array();
+				}
 
 				$isLeftOut = $leaveOutScript && $this->isScriptAttribute($name);
 
@@ -9267,6 +9410,11 @@ class e_parse
 
 					$removeAttributes[] = $attr;
 					$this->removedList['attributes'][] = $name . ' from <' . $tag . '>';
+					continue;
+				}
+
+				if ($isLayout && $name === 'src')
+				{
 					continue;
 				}
 

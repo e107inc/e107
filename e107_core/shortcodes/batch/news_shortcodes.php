@@ -350,7 +350,7 @@ class news_shortcodes extends e_shortcode
 	{
 		if(!empty($this->news_item['category_meta_description']))
 		{
-			return e107::getParser()->toHTML($this->news_item['category_meta_description'], false ,'BODY');
+			return e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($this->news_item['category_meta_description']), false ,'BODY');
 		}
 	}
 
@@ -1252,7 +1252,7 @@ class news_shortcodes extends e_shortcode
 
 	function sc_news_description($parm=null)
 	{
-  		$text = e107::getParser()->toHTML($this->news_item['news_meta_description'],true);
+  		$text = e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($this->news_item['news_meta_description']),true);
 
 		if(!empty($parm['limit']))
 		{

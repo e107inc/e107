@@ -130,7 +130,7 @@ class sitelinks_alt
 			{
 				$text .= " rel='external' ";
 			}
-			$text .= ">".$tp->toHTML($cat_title, "", "defs, no_hook")."</a>";
+			$text .= ">".$tp->toHTML($tp->storedLayoutWithoutScript($cat_title, false), "", "defs, no_hook")."</a>";
 			return $text;
 		}
 		
@@ -173,7 +173,7 @@ class sitelinks_alt
 			{
 				$text .= "<span class='menuItemBuffer'>".$cat_img."</span>";
 			}
-			$text .= "<span class='menuItemText'>".$tp->toHTML($cat_title, "", "defs, no_hook")."</span>";
+			$text .= "<span class='menuItemText'>".$tp->toHTML($tp->storedLayoutWithoutScript($cat_title, false), "", "defs, no_hook")."</span>";
 			if ($cat_id)
 			{
 				$text .= "<span class=\"menuItemArrow\">&#9654;</span>";

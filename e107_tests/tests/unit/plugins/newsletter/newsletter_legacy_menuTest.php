@@ -88,12 +88,13 @@ class newsletter_legacy_menuTest extends \Test\Unit
 	{
 		$this->seed(array(4), array(3));
 		e107::getDb()->update('newsletter', array('data' => array('newsletter_title' => 'k7n Tom&#039;s <b>tea</b>'), 'WHERE' => 'newsletter_id='.$this->first));
-		e107::getDb()->update('newsletter', array('data' => array('newsletter_title' => 'k7n <svg onload=go()></svg><i ontoggle=go()>milk</i>'), 'WHERE' => 'newsletter_id='.$this->later));
+		e107::getDb()->update('newsletter', array('data' => array('newsletter_title' => 'k7n <svg onload=go()></svg><i ontoggle=go()>milk</i>', 'newsletter_text' => 'k7n text <svg onload=go()></svg><i ontoggle=go()>honey</i>'), 'WHERE' => 'newsletter_id='.$this->later));
 
 		$page = $this->press('');
 
 		self::assertStringContainsString("k7n Tom's <b>tea</b>", $page);
 		self::assertStringContainsString('k7n <i>milk</i>', $page);
+		self::assertStringContainsString('k7n text <svg></svg><i>honey</i>', $page);
 	}
 
 	public function testAButtonNameTheMenuNeverRendersChangesNoList()

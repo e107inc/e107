@@ -6408,6 +6408,12 @@ var_dump($select_options);*/
 					$parms['bb'] = true;
 				} //force bb parsing for bbareas
 				$elid = trim(str_replace('_', '-', $field)).'-'.$id;
+
+				if(empty($parms['truncate']))
+				{
+					$value = $tp->storedLayoutWithoutScript($value);
+				}
+
 				if(!vartrue($parms['noparse']))
 				{
 					$value = $tp->toHTML($value, (vartrue($parms['bb']) ? true : false), vartrue($parms['parse']));

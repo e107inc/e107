@@ -749,7 +749,7 @@ class e_menu
 			}
 			
 			$caption = (vartrue($page['menu_icon'])) ? $tp->toIcon($page['menu_icon']) : '';
-			$caption .= $tp->toHTML($page['menu_title'], true, 'parse_sc, constants');
+			$caption .= $tp->toHTML($tp->storedLayoutWithoutScript($page['menu_title'], false), true, 'parse_sc, constants');
 			
 			if(!empty($page['menu_template'])) // New v2.x templates. see core/menu_template.php
 			{

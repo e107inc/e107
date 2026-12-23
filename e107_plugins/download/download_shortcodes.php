@@ -155,7 +155,7 @@ class download_shortcodes extends e_shortcode
 	{
 		$tp = e107::getParser();
 
-		return $tp->toHTML($this->var['download_category_description'], true, 'DESCRIPTION');
+		return $tp->toHTML($tp->storedLayoutWithoutScript($this->var['download_category_description']), true, 'DESCRIPTION');
 	}
 
 	public function sc_download_cat_main_icon()
@@ -222,7 +222,7 @@ class download_shortcodes extends e_shortcode
 			return null;
 		}
 
-		return e107::getParser()->toHTML($this->dlsubrow['download_category_description'], true, 'DESCRIPTION');
+		return e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($this->dlsubrow['download_category_description']), true, 'DESCRIPTION');
 	}
 
 	function sc_download_cat_sub_icon()
@@ -302,7 +302,7 @@ class download_shortcodes extends e_shortcode
 			return null;
 		}
 
-		return e107::getParser()->toHTML($this->dlsubsubrow['download_category_description'], true, 'DESCRIPTION');
+		return e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($this->dlsubsubrow['download_category_description']), true, 'DESCRIPTION');
 	}
 
 	function sc_download_cat_subsub_icon()
@@ -656,7 +656,7 @@ class download_shortcodes extends e_shortcode
 	function sc_download_category_description($parm = null)
 	{
 
-		$text = e107::getParser()->toHTML($this->var['download_category_description'], true, 'DESCRIPTION');
+		$text = e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($this->var['download_category_description']), true, 'DESCRIPTION');
 
 		if ($parm)
 		{
@@ -966,7 +966,7 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_mirror_description()
 	{
-		return !empty($this->mirror['dlmirror']['mirror_description']) ? e107::getParser()->toHTML($this->mirror['dlmirror']['mirror_description'], true) : '';
+		return !empty($this->mirror['dlmirror']['mirror_description']) ? e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($this->mirror['dlmirror']['mirror_description']), true) : '';
 	}
 
 	function sc_download_mirror_filesize()

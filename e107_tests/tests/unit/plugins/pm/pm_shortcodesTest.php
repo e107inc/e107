@@ -51,6 +51,16 @@ class pm_shortcodesTest extends \Test\Unit
 		$this->assertPrintedAsText($this->sc->sc_pm_blocked_user(), $this->sc->sc_pm_blocked_user('link'));
 	}
 
+	public function testAnAttachmentPrintsItsNameAsText()
+	{
+		$this->sc->setVars(array('pm_id' => 3, 'pm_attachments' => '1700000000_5_12_tea.pdf'.chr(0).'1700000000_5_13_a <name-x>.pdf'));
+
+		$html = $this->sc->sc_pm_attachments();
+
+		self::assertStringContainsString("'>tea.pdf</a>", $html);
+		self::assertStringContainsString("'>a &lt;name-x&gt;.pdf</a>", $html);
+	}
+
 	public function testTheSendFormsRecipientPrintsAStoredNameAsText()
 	{
 		$this->sc->setVars(array('pm_from' => 5, 'from_name' => self::storedName()));
