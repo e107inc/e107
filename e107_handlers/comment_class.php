@@ -1819,7 +1819,7 @@ class comment
 					$comment_author_name = $row['comment_author_name'];
 					$ret['comment_author'] = (USERID ? "<a href='".e107::getUrl()->create('user/profile/view', array('id' => $comment_author_id, 'name' => $comment_author_name))."'>".$tp->attributeValue($comment_author_name)."</a>" : $tp->attributeValue($comment_author_name));
 					//comment text
-					$comment = strip_tags(preg_replace("/\[.*?\]/", "", $row['comment_comment'])); // remove bbcode - but leave text in between
+					$comment = strip_tags(preg_replace('/\[[^\]\n]*+(?:\]|(*SKIP)(*F))/', '', $row['comment_comment'])); // remove bbcode - but leave text in between
 					$ret['comment_comment'] = $tp->toHTML($comment, FALSE, "", "", $pref['main_wordwrap']);
 					//subject
 					$ret['comment_subject'] = $tp->toHTML($tp->storedHtmlWithoutScript($row['comment_subject'], false), TRUE);
