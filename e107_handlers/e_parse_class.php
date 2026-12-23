@@ -6307,7 +6307,7 @@ class e_parse
 		$textLength = strcspn($html, '<');
 		$text = str_replace(array('[html]', '[/html]'), '', (string) substr($html, 0, $textLength));
 		$marker = '(?:\[/?html\])++';
-		$inText = '(?:>|\G)(?:[^<>"\'=&\[]++|\[(?!/?html\])|(?<=\w)\'(?=\w))*+(?<!-)(?<!-!)\K' . $marker;
+		$inText = '(?:>|\G)(?:[^<>"\'=&\[]++|\[(?!/?html\]))*+(?<!-)(?<!-!)\K' . $marker;
 		$beforeTag = '(?<!\[html\])(?<!\[/html\])' . $marker . '(?=<|\s*+\z)';
 		$afterWord = '[\s>][^\s<>"\'=\[]*+\K' . $marker . '(?=\s++<)';
 		$markup = preg_replace('~' . $inText . '|' . $beforeTag . '|' . $afterWord . '~', '', (string) substr($html, $textLength));

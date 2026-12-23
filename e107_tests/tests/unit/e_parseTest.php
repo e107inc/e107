@@ -2094,6 +2094,8 @@ EXPECTED;
 			'an end tag, before <'   => array('<iframe></iframe%s <b>x</b></iframe>'),
 			'a start tag'            => array('<p>x</p> <%sb>x'),
 			'an attribute name'      => array('<b data%s-x=&quot;y&quot;>x</b>'),
+			'a name after a value'   => array("<b title='a>b'da%sta-x='1'>x</b>"),
+			'the same, an address'   => array("<a title='a>b'hr%sef='x'>x</a>"),
 		);
 	}
 
@@ -2127,7 +2129,9 @@ EXPECTED;
 			'after a greeting'      => array('Hi John, [html]Hello[/html]<br />', 'Hi John, Hello<br />'),
 			'before more text'      => array('Hi John,<br />[html]<p>Hello</p>[/html]To find out more', 'Hi John,<br /><p>Hello</p>To find out more'),
 			'one after another'     => array('[html][html]<p>Hello</p>[/html][/html] ', '<p>Hello</p> '),
-			'text before more text' => array("<div>Hi John, [html]It's here[/html]To find out more</div>", "<div>Hi John, It's hereTo find out more</div>"),
+			'text before more text' => array('<div>Hi John, [html]It is here[/html]To find out more</div>', '<div>Hi John, It is hereTo find out more</div>'),
+			'after an apostrophe'   => array("<div>Hi John, [html]It's here[/html]To find out more</div>", "<div>Hi John, It's here[/html]To find out more</div>"),
+			'an apostrophe, a tag'  => array("<div>Hi John, [html]It's here[/html]<br />To find out more</div>", "<div>Hi John, It's here<br />To find out more</div>"),
 			'two blocks'            => array("<p>a</p>[/html]\n[html]Hello[/html]\n\n[html]World[/html]", "<p>a</p>\nHello\n\nWorld"),
 			'one word on its line'  => array("<td>[html]Hello![/html]\n</td>", "<td>Hello!\n</td>"),
 			'after a quoted word'   => array("<td>[html]He said \"no\" to me[/html]\n</td>", "<td>He said \"no\" to me\n</td>"),
