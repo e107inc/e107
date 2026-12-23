@@ -26,6 +26,12 @@ class base_import_class
 	var $copyUserInfo   = true;
 	protected $arrayData = array();
 
+	/** @var string[] tasks whose rows are the source site's own posts and headings, as opposed to what its members wrote */
+	private static $postTasks = array('news', 'newscategory', 'page', 'pagechapter', 'links');
+
+	/** @var string[] fields of those rows that are taken as they are */
+	private static $takenAsGiven = array('page_password', 'link_name', 'link_url');
+
 	/** @var int forums of the current task that {@see base_import_class::readerClass()} left to the main administrators */
 	private $closedForums = 0;
 
@@ -93,13 +99,115 @@ class base_import_class
 	{
 		foreach ($row as $field => $value)
 		{
-			if (is_string($value) && !is_numeric($value) && !in_array($field, $asGiven))
+			if (self::isText($field, $value, $asGiven))
 			{
 				$row[$field] = self::sourceText($value);
 			}
 		}
 
 		return $row;
+	}
+
+	/**
+	 * @param string   $field
+	 * @param mixed    $value
+	 * @param string[] $asGiven names of the fields that are not text
+	 * @return bool
+	 */
+	private static function isText($field, $value, $asGiven)
+	{
+		return is_string($value) && !is_numeric($value) && !in_array($field, $asGiven);
+	}
+
+	/**
+	 * @param array $row for e107's table, of {@see base_import_class::$postTasks} or of a feed
+	 * @return array $row with {@see base_import_class::storedText()} applied to its text, except {@see base_import_class::$takenAsGiven}
+	 */
+	private function storedRow($row)
+	{
+		foreach ($row as $field => $value)
+		{
+			if (!self::isText($field, $value, self::$takenAsGiven))
+			{
+				continue;
+			}
+
+			$inHtml = preg_match('#^\[html\](.*)\[/html\]$#sD', $value, $match) === 1;
+			$text = $this->storedText($inHtml ? $match[1] : $value);
+			$row[$field] = ($inHtml && check_class(e107::getPref('post_html'))) ? '[html]'.$text.'[/html]' : $text;
+		}
+
+		return $row;
+	}
+
+	/**
+	 * Text of a post or heading as an importer who may not post script stores it. A provider whose source keeps its text as e107 does overrides this.
+	 *
+	 * @param string $text as it was typed on the source site
+	 * @return string as the importing administrator's own post would be stored
+	 */
+	protected function storedText($text)
+	{
+		$tp = e107::getParser();
+
+		if (!check_class(e107::getPref('post_html')))
+		{
+			return $tp->toDB($text);
+		}
+
+		$text = preg_replace(array('#(<pre\b[^<>]*+>)\s*+<code\b[^<>]*+>#i', '#</code\s*+>\s*+(?=</pre\b)#i'), array('$1', ''), $text);
+
+		$stored = $tp->toDB('[html]'.self::withoutBodyTag(self::withInsertedTextUnderlined($text)));
+
+		return self::withoutScript(self::withCodeEncodedOnce(preg_replace('#^\[html\]#', '', $stored)));
+	}
+
+	/**
+	 * @param string $stored
+	 * @return string $stored without the second encoding that {@see e_parse::toDB()} gives the entities in a [code] block
+	 */
+	private static function withCodeEncodedOnce($stored)
+	{
+		$parts = preg_split('#(\[/?code\b[^\[\]]*+\])#i', $stored, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+		for ($i = 1; $i < count($parts); $i += 2)
+		{
+			if ($parts[$i][1] !== '/')
+			{
+				$parts[$i + 1] = preg_replace('#&amp;(?=(?:lt|gt|amp);)#', '&', $parts[$i + 1]);
+			}
+		}
+
+		return implode('', $parts);
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text without "\r" and with <div> for <body>, so that {@see e_parse::cleanHtml()} leaves its start in place
+	 */
+	private static function withoutBodyTag($text)
+	{
+		return preg_replace('#<(/?)body#i', '<$1div', str_replace("\r", '', $text));
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text with <u> for <ins>
+	 */
+	protected static function withInsertedTextUnderlined($text)
+	{
+		return preg_replace('#<(/?)ins(?:[\s/][^<>]*+)?>#i', '<$1u>', $text);
+	}
+
+	/**
+	 * @param string $stored as {@see e_parse::toDB()} returns it
+	 * @return string $stored without script, its quotes entities again
+	 */
+	protected static function withoutScript($stored)
+	{
+		$clean = e107::getParser()->storedHtmlWithoutScript('[html]'.self::withoutBodyTag($stored));
+
+		return str_replace(array('"', "'"), array('&quot;', '&#039;'), preg_replace('#^\[html\]#', '', $clean));
 	}
 
 	/**
@@ -246,7 +354,19 @@ class base_import_class
 	  		
 		}
 
-    	return ($mode == 'db' || $target === FALSE) ? $target : e107::getParser()->toDB($target);
+		$byDatabase = $mode == 'db';
+
+		if (!is_array($target) || ($byDatabase && !in_array($this->currentTask, self::$postTasks)))
+		{
+			return $target;
+		}
+
+		if (!check_class(e107::getPref('post_script', e_UC_NOBODY)))
+		{
+			return $this->storedRow($target);
+		}
+
+		return $byDatabase ? $target : e107::getParser()->toDB($target);
 	}
 
 

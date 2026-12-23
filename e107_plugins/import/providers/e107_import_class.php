@@ -243,6 +243,15 @@ class e107_import extends base_import_class
 		return (int) end($parts);
 	}
 
+	/**
+	 * @param string $text as e107 stored it on the source site
+	 * @return string
+	 */
+	protected function storedText($text)
+	{
+		return self::withoutScript(self::withInsertedTextUnderlined($text));
+	}
+
 	private function checkHtml($text)
 	{
 		$tp = e107::getParser();
