@@ -26,6 +26,33 @@ class Unit extends E107Base
 		$this->getModule('\Helper\Outbound')->expectOutboundRequest('e107.org');
 	}
 
+	/**
+	 * Takes back the failed sign-ins the test left and the ban they end in.
+	 */
+	public function _after(\Codeception\TestInterface $test)
+	{
+		$handler = \e107::getIPHandler();
+		$db = \e107::getDb();
+		$db->createQueryBuilder()->delete('generic')->whereIn('gen_type', array('failed_login', 'auto_banned'))->where('gen_ip', $handler->getIP())->execute();
+
+		if($db->createQueryBuilder()->delete('banlist')->where('banlist_ip', $handler->getIP())->execute())
+		{
+			$handler->regenerateFiles();
+			$this->forgetBanAnswers();
+		}
+
+		parent::_after($test);
+	}
+
+	/**
+	 * Clears the answers {@see \eIPHandler::checkBan()} remembers from earlier calls.
+	 */
+	public function forgetBanAnswers()
+	{
+		\e107::setRegistry('core/eIPHandler/checkBan', null);
+		\e107::getSession('eIPHandler')->clearData();
+	}
+
 	public function _beforeSuite($settings = array())
 	{
 		parent::_beforeSuite($settings);

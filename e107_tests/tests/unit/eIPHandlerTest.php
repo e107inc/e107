@@ -66,8 +66,7 @@ class eIPHandlerTest extends \Test\Unit
 
 	protected function _after()
 	{
-		e107::setRegistry('core/eIPHandler/checkBan', null);
-		e107::getSession('eIPHandler')->clearData();
+		$this->getModule('\Helper\Unit')->forgetBanAnswers();
 		unset($_SERVER['REMOTE_ADDR']);
 		putenv('REMOTE_ADDR');
 		e107::getConfig()->set('enable_rdns', $this->savedRdns);
