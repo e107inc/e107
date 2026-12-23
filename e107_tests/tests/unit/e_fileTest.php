@@ -517,13 +517,8 @@ class e_fileTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * The guard files land, and only once.
-	 *
-	 * Called ahead of every attachment the PM plugin stores, so rewriting a
-	 * file that is already there would be an upload's worth of pointless
-	 * writes. The rule that has to survive is that anything already in place
-	 * is left exactly as it was found: an administrator who has widened or
-	 * narrowed the rule by hand keeps their version.
+	 * The guard files land, and an administrator who has widened or narrowed
+	 * the rule by hand keeps their version.
 	 */
 	public function testProtectDirectory()
 	{
@@ -549,8 +544,8 @@ class e_fileTest extends \Codeception\Test\Unit
 			$rule = file_get_contents($dir . '.htaccess');
 			self::assertStringContainsString('RedirectMatch 403', $rule);
 			self::assertStringContainsString('Deny from all', $rule);
-			self::assertStringNotContainsString('Require ', $rule,
-				'A guard file may ask for no AllowOverride class beyond the ones e107.htaccess already needs');
+			self::assertSame(array('mod_authz_core.c', '!mod_alias.c', '!mod_rewrite.c', '!mod_access_compat.c'), $this->conditionsOf('Require all denied', $rule),
+				'Only an Apache 2.4 with none of these three modules may be asked for an AllowOverride class that e107.htaccess does not need');
 
 			file_put_contents($dir . '.htaccess', 'an administrator wrote this');
 
@@ -1270,7 +1265,6 @@ class e_fileTest extends \Codeception\Test\Unit
 		self::assertFileExists($dir.'index.html');
 		$rule = file_get_contents($dir.'.htaccess');
 		self::assertStringContainsString('RedirectMatch 403', $rule);
-		self::assertStringNotContainsString('Require ', $rule);
 
 		unlink($dir.'.htaccess');
 		unlink($dir.'index.html');
@@ -1278,8 +1272,7 @@ class e_fileTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * A rule an administrator has edited is never rewritten, which is what
-	 * makes the call cheap enough to make ahead of every write.
+	 * A rule an administrator has edited is never rewritten.
 	 */
 	public function testProtectDirectoryKeepsWhatIsAlreadyThere()
 	{
@@ -1293,6 +1286,100 @@ class e_fileTest extends \Codeception\Test\Unit
 		unlink($dir.'.htaccess');
 		unlink($dir.'index.html');
 		rmdir($dir);
+	}
+
+	/**
+	 * A directory covered by an earlier release gets today's rule with the next call.
+	 */
+	public function testProtectDirectoryReplacesTheRuleEarlierReleasesWrote()
+	{
+		$dir = e_TEMP.'e107_tests_protect_'.uniqid().'/';
+		mkdir($dir);
+		self::assertTrue($this->fl->protectDirectory($dir));
+		$today = file_get_contents($dir.'.htaccess');
+
+		$former = $this->ruleOfEarlierReleases();
+		self::assertNotSame($former, $today);
+		file_put_contents($dir.'.htaccess', $former);
+		chmod($dir.'.htaccess', 0640);
+
+		self::assertTrue($this->fl->protectDirectory($dir));
+		self::assertSame($today, file_get_contents($dir.'.htaccess'));
+		clearstatcache();
+		self::assertSame(0640, fileperms($dir.'.htaccess') & 0777);
+		self::assertSame(array('.', '..', '.htaccess', 'index.html'), scandir($dir));
+
+		unlink($dir.'.htaccess');
+		unlink($dir.'index.html');
+		rmdir($dir);
+	}
+
+	public function testProtectDirectoryKeepsNoRuleThatIsWrittenInPart()
+	{
+		require_once(__DIR__.'/full_disk_double.php');
+		stream_wrapper_register('full-disk', 'full_disk_double');
+		$dir = 'full-disk://folder/';
+		$rule = $dir.'.htaccess';
+
+		try
+		{
+			self::assertTrue($this->fl->protectDirectory($dir));
+			$today = full_disk_double::$files[$rule];
+
+			full_disk_double::$files = array($rule => $this->ruleOfEarlierReleases());
+			full_disk_double::$isFull = true;
+			self::assertFalse(@$this->fl->protectDirectory($dir));
+			self::assertFalse(is_file($rule));
+
+			full_disk_double::$isFull = false;
+			self::assertTrue($this->fl->protectDirectory($dir));
+			self::assertSame($today, full_disk_double::$files[$rule]);
+		}
+		finally
+		{
+			full_disk_double::$isFull = false;
+			full_disk_double::$files = array();
+			stream_wrapper_unregister('full-disk');
+		}
+	}
+
+	/**
+	 * @return string what 2.3.11 to 2.3.14 write into .htaccess
+	 */
+	private function ruleOfEarlierReleases()
+	{
+		return "# Written by e107. The files in this directory are not for direct download.\n"
+			."<IfModule mod_alias.c>\n\tRedirectMatch 403 ^\n</IfModule>\n"
+			."<IfModule mod_rewrite.c>\n\tRewriteEngine On\n\tRewriteRule .* - [F]\n</IfModule>\n"
+			."<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n";
+	}
+
+	/**
+	 * @param string $directive
+	 * @param string $rule an .htaccess that holds the directive once
+	 * @return string[] the IfModule conditions around it, outermost first
+	 */
+	private function conditionsOf($directive, $rule)
+	{
+		$open = array();
+
+		foreach(array_map('trim', explode("\n", $rule)) as $line)
+		{
+			if(preg_match('/^<IfModule (.+)>$/', $line, $match))
+			{
+				$open[] = $match[1];
+			}
+			elseif($line === '</IfModule>')
+			{
+				array_pop($open);
+			}
+			elseif($line === $directive)
+			{
+				return $open;
+			}
+		}
+
+		return array();
 	}
 
 	/**
