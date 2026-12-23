@@ -2377,6 +2377,26 @@ class e_formTest extends \Test\Unit
 		}
 	}
 
+	public function testAListCellShowsATagInCapitalsTheSameWhateverTheLocale()
+	{
+		$text = array('type' => 'text', 'title' => 'Title');
+		$stored = 'a<BR title=&quot;b&quot; /><I title=&quot;c&quot;>d</I>';
+		$expected = $this->_frm->renderValue('page_title', $stored, $text, 5);
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$cell = $this->_frm->renderValue('page_title', $stored, $text, 5);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertStringContainsString('title="c"', $expected);
+		self::assertSame($expected, $cell);
+	}
+
 	/**
 	 * A list cell prints an HTML author's stored text with each attribute value quoted.
 	 */

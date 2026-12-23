@@ -805,4 +805,27 @@
 				e107::getDb()->createQueryBuilder()->delete('core_media')->where('media_id', $id)->execute();
 			}
 		}
+
+		public function testAProgramOfTheServerIsNotSentWhateverTheLocale()
+		{
+			$dir = $this->makeScratchDir('media-request', e_MEDIA);
+			$file = e107::getFile();
+			$sent = array('a.txt' => true, 'a.cgi' => false, 'a.CGI' => false);
+			$found = array();
+			$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+			try
+			{
+				foreach(array_keys($sent) as $name)
+				{
+					$found[$name] = (e_media::resolveRequestPath($file, $this->writeScratchFile($dir.$name, 'a')) !== false);
+				}
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertSame($sent, $found);
+		}
 	}

@@ -871,6 +871,22 @@ class redirectionTest extends \Test\Unit
 		}
 	}
 
+	public function testStripSecretsKnowsAPageInCapitalsWhateverTheLocale()
+	{
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$stripped = array($this->rd->stripSecrets('/SIGNUP.PHP?Ab12'), $this->rd->stripSecrets('/UNSUBSCRIBE.PHP?Ab12'), $this->rd->stripSecrets('/USERSETTINGS.PHP?Ab12'));
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame(array('/SIGNUP.PHP', '/UNSUBSCRIBE.PHP', '/USERSETTINGS.PHP'), $stripped);
+	}
+
 	public function testStripTokenKeepsTheRestOfTheAddress()
 	{
 		$stripped = array(

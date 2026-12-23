@@ -2312,7 +2312,7 @@ class e107_user_extended
 	 */
 	private function optionText($value)
 	{
-		return e107::getParser()->attributeValue(strip_tags(preg_replace('#<(?![a-z/!?])#i', '&lt;', $this->withoutScript($value))));
+		return e107::getParser()->attributeValue(strip_tags(preg_replace('#<(?![a-zA-Z/!?])#', '&lt;', $this->withoutScript($value))));
 	}
 
 

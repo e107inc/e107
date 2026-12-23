@@ -24,7 +24,7 @@
 class redirection
 {
 	/** Pages that mailed links open: their query is a code that acts for somebody, or a member's details. */
-	const MAILED_LINK_PAGES = '#(^|/)(fpw|signup|unsubscribe|usersettings)\.php(/|$)#i';
+	const MAILED_LINK_PAGES = '#(^|/)(fpw|s[iI]gnup|unsubscr[iI]be|usersett[iI]ngs)\.php(/|$)#i';
 
 	/**
 	 * List of pages to not check against e_SELF

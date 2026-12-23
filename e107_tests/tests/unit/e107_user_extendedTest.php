@@ -1039,6 +1039,24 @@
 			$this->assertStringContainsString('>Size &lt;10 cm</option>', $form);
 		}
 
+		public function testADropDownOffersATextWithATagInCapitalsTheSameWhateverTheLocale()
+		{
+			$struct = $this->haveFieldValues('dropdown', 'a <I>b</I>');
+			e107::getForm();
+			$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+			try
+			{
+				$form = $this->ue->renderElement($struct, '');
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertStringContainsString('>a b</option>', $form);
+		}
+
 		/** Store this signature, as it is, for the main administrator and return the one it replaces. */
 		private function storeSignature($signature)
 		{
