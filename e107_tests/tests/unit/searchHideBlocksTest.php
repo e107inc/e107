@@ -19,6 +19,7 @@ class searchHideBlocksTest extends \Codeception\Test\Unit
 	{
 		require_once(e_HANDLER.'search_class.php');
 		require_once(__DIR__.'/fixtures/SearchOpeningOneRowFixture.php');
+		require_once(e_PLUGIN.'page/e_search.php');
 		e107::coreLan('search');
 
 		foreach(array('query', 'search_prefs', 'pre_title', 'pre_title_alt', 'search_chars', 'search_res', 'result_flag') as $name)
@@ -105,6 +106,22 @@ class searchHideBlocksTest extends \Codeception\Test\Unit
 
 		self::assertSame($equals, $this->found('pelicanword narwhalword', $mysqlSort));
 		self::assertSame(1, count(array_unique($this->weights)));
+	}
+
+	/**
+	 * @dataProvider sortingMethods
+	 */
+	public function testAPageIsFoundByTheTextInFrontOfItsBlock($mysqlSort, $equals)
+	{
+		$this->haveRows(array(
+			1 => array('First entry', 'A pelicanword [hide]otterword narwhalword[/hide] then a walrusword'),
+			2 => array('Second entry', 'A pelicanword and an otterword for everybody'),
+		));
+
+		self::assertSame($equals, $this->found('pelicanword', $mysqlSort, 'page_search'));
+		self::assertSame(array(2), $this->found('otterword', $mysqlSort, 'page_search'));
+		self::assertSame(array(2), $this->found('+pelicanword +otterword', $mysqlSort, 'page_search'));
+		self::assertSame(array(), $this->found('walrusword', $mysqlSort, 'page_search'));
 	}
 
 	public function testAHandlerMayGiveItsFieldsKeysOfItsOwn()

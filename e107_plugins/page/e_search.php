@@ -19,8 +19,13 @@ class page_search extends e_search // include plugin-folder in the name.
 {
 	private $catList = array(); 
 	
-	function __construct()
+	/**
+	 * @param string $query the search as the visitor typed it
+	 */
+	function __construct($query = '')
 	{
+		parent::__construct($query);
+
 		$sql = e107::getDb();
 		
 		$books = $sql->retrieve("SELECT chapter_id,chapter_sef,chapter_parent, chapter_name, chapter_visibility FROM #page_chapters ORDER BY chapter_parent, chapter_order ASC" , true);
