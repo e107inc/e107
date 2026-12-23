@@ -5536,13 +5536,27 @@ var_dump($select_options);*/
 	 * @param string $dbField : field being edited
 	 * @param int $pid : primary ID of the row being edited.
 	 * @param string $fieldName - Description of the field name (caption)
-	 * @param mixed $curVal : existing value of in the field
-	 * @param mixed $linkText : existing value displayed
+	 * @param mixed $curVal : the field's value as it is stored, neither encoded nor decoded; the box of a text or textarea gets it as {@see e_form::boxText()} gives it
+	 * @param mixed $linkText : existing value displayed, as HTML
 	 * @param string $type text|textarea|select|date|checklist
 	 * @param array $array : array data used in dropdowns etc.
+	 * @param array $options : 'title' and 'class' of the link; 'declaration', a text field's entry in the $fields of its admin page; any other becomes a data attribute
 	 */
 	public function renderInline($dbField, $pid, $fieldName, $curVal, $linkText, $type='text', $array=null, $options=array())
 	{
+		$declaration = array('type' => $type);
+
+		if(is_array($options) && isset($options['declaration']) && is_array($options['declaration']))
+		{
+			$declaration = $options['declaration'];
+			unset($options['declaration']);
+		}
+
+		if(in_array($type, array('text', 'textarea'), true))
+		{
+			$curVal = $this->boxText($dbField, $curVal, $declaration);
+		}
+
 		$jsonArray = array();
 
 		if(!empty($array))
@@ -5594,6 +5608,52 @@ var_dump($select_options);*/
 		}
 
 		return "<a" . $this->attributes($attributes) . ">$linkText</a>";
+	}
+
+	/**
+	 * @param string $field       the field's name
+	 * @param mixed  $stored      its text as stored
+	 * @param array  $declaration its entry in the $fields of its admin page
+	 * @return mixed the characters that the field's box holds in its create or edit form: {@see e_form::createFieldValue()}, decoded as {@see e_form::decodedForBox()} does it; $stored where the form shows no single text for it
+	 */
+	private function boxText($field, $stored, $declaration)
+	{
+		unset($declaration['readonly']);
+
+		$model = new e_front_model(array('text' => $stored));
+		$controller = method_exists($this, 'getController') ? $this->getController() : null;
+
+		$edited = ($controller instanceof e_admin_controller_ui) ? $controller->getModel() : null;
+
+		if($edited instanceof e_front_model)
+		{
+			$types = $edited->getDataFields();
+			$rules = $edited->getValidationRules();
+			$optional = $edited->getOptionalRules();
+
+			$model->setDataFields(isset($types[$field]) ? array('text' => $types[$field]) : array());
+			$model->setValidationRules(isset($rules[$field]) ? array('text' => $rules[$field]) : array());
+			$model->setOptionalRules(isset($optional[$field]) ? array('text' => $optional[$field]) : array());
+		}
+
+		$text = $this->createFieldValue($model, 'text', $declaration);
+
+		if(!is_string($text))
+		{
+			return $stored;
+		}
+
+		return $this->decodedForBox($text, $declaration);
+	}
+
+	/**
+	 * @param mixed $value a field's value as {@see e_form::createFieldValue()} gives it
+	 * @param array $att   the field's declaration
+	 * @return mixed a text as the characters its box holds; a link address, and what isn't a text, as it is
+	 */
+	private function decodedForBox($value, $att)
+	{
+		return (is_string($value) && empty($att['linkAddress'])) ? html_entity_decode($value, ENT_QUOTES) : $value;
 	}
 
 	/**
@@ -6205,6 +6265,8 @@ var_dump($select_options);*/
 			break;
 
 			case 'tags':
+				$editValue = $value;
+
 				if(!empty($parms['constant']))
 				{
 					$value = defset($value, $value);
@@ -6223,7 +6285,6 @@ var_dump($select_options);*/
 					$value = $tp->htmlwrap($value, (int) $parms['wrap'], varset($parms['wrapChar'], ' '));
 				}
 
-				$editValue = $value;
 				$value = $this->renderLink($this->storedTextAsHtml($value),$parms,$id);
 
 				if(empty($value))
@@ -6237,7 +6298,7 @@ var_dump($select_options);*/
 
 					if($attributes['type'] === 'tags' && !empty($value))
 					{
-						$setValue = $editValue;
+						$setValue = $this->boxText($field, $editValue, $attributes);
 						$value = str_replace(',', ', ', $value); // add spaces so it wraps, but don't change the actual values.
 					}
 				}
@@ -6255,7 +6316,7 @@ var_dump($select_options);*/
 					$maxlength = vartrue($parms['maxlength'], 80);
 					unset($parms['maxlength']);
 
-					$tpl = $this->text($field, $editValue, $maxlength, $options);
+					$tpl = $this->text($field, $setValue, $maxlength, $options);
 
 					$mode = preg_replace('/[\W]/', '', vartrue($_GET['mode']));
 					$value = "<a" . $this->attributes([
@@ -6279,14 +6340,16 @@ var_dump($select_options);*/
 
 			case 'text':
 
-				if(!empty($parms['constant']))
-				{
-					$value = defset($value,$value);
-				}
-
 				if(is_array($value) && ($attributes['data'] === 'json'))
 				{
 					$value = e107::serialize($value, 'json');
+				}
+
+				$editValue = $value;
+
+				if(!empty($parms['constant']))
+				{
+					$value = defset($value,$value);
 				}
 
 				if(!empty($parms['truncate']))
@@ -6302,7 +6365,6 @@ var_dump($select_options);*/
 					$value = $tp->htmlwrap($value, (int)$parms['wrap'], varset($parms['wrapChar'], ' '));
 				}
 
-				$editValue = $value;
 				$value = $this->renderLink($this->storedTextAsHtml($value),$parms,$id);
 
 
@@ -6321,7 +6383,7 @@ var_dump($select_options);*/
 
 				if(empty($attributes['noedit']) && !empty($parms['editable']) && empty($parms['link'])) // avoid bad markup, better solution coming up
 				{
-					$value = $this->renderInline($field,$id,$attributes['title'],$editValue, $value);
+					$value = $this->renderInline($field,$id,$attributes['title'],$editValue, $value, 'text', null, array('declaration' => $attributes));
 				}
 
 				$value = vartrue($parms['pre']).$value.vartrue($parms['post']);
@@ -6335,7 +6397,7 @@ var_dump($select_options);*/
 
 				if($attributes['type'] === 'textarea' && !vartrue($attributes['noedit']) && vartrue($parms['editable']) && !vartrue($parms['link'])) // avoid bad markup, better solution coming up
 				{
-					return $this->renderInline($field,$id,$attributes['title'],$value,substr(strip_tags($this->storedTextAsHtml($value)),0,50). '...','textarea'); //FIXME.
+					return $this->renderInline($field,$id,$attributes['title'],$value,substr(strip_tags($this->storedTextAsHtml($value)),0,50). '...','textarea', null, array('declaration' => $attributes)); //FIXME.
 				}
 
 
@@ -6941,7 +7003,7 @@ var_dump($select_options);*/
 
 					if(!empty($xtype))
 					{
-						$value = varset($inlineParms['pre']).$this->renderInline($field, $id, $attributes['title'], $_value, $value, $xtype, $methodParms,$inlineParms).varset($inlineParms['post']);
+						$value = varset($inlineParms['pre']).$this->renderInline($field, $id, $attributes['title'], $_value, $value, $xtype, $methodParms, array('declaration' => $attributes) + (array) $inlineParms).varset($inlineParms['post']);
 					}
 
 				}
@@ -7201,12 +7263,7 @@ var_dump($select_options);*/
 
 		$stored = $value;
 
-		if (is_string($value) && empty($attributes['linkAddress']))
-		{
-			// Workaround for accepting poorly normalized values from the database where the data would have been stored
-			// with HTML entities escaped.
-			$value = html_entity_decode($value, ENT_QUOTES);
-		}
+		$value = $this->decodedForBox($value, $attributes);
 
 		// Three modes of read-only. 1 = read-only, but only when there is a value, 2 = read-only regardless, 3 = as 2, and the form does not post the field.
 		if(!empty($attributes['readonly']) && (!empty($value) || in_array($attributes['readonly'], array(2, 3), true))) // quick fix (maybe 'noedit'=>'readonly'?)

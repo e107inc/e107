@@ -109,7 +109,7 @@ class XupProviderEmailCest
 
 		$I->see("Siobh'an & Co");
 		$I->see("Siobh'an & Sons");
-		$I->assertSame(array($raw, $encoded), $I->grabMultiple('a[data-name=user_login]', 'data-value'), 'The inline editor opens with what is stored');
+		$I->assertSame(array($raw, "Siobh'an & Co"), $I->grabMultiple('a[data-name=user_login]', 'data-value'), 'The inline editor opens with the characters of the edit form');
 	}
 
 	/**

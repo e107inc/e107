@@ -3297,6 +3297,80 @@ class e_formTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] a text as it is stored, then the data-value of its inline-edit link
+	 */
+	public function storedTextsAndTheirBoxes()
+	{
+		return array(
+			array('plain', 'plain'),
+			array('5&quot; x 7&quot; &amp; more', '5" x 7" & more'),
+			array('It&#039;s open', "It's open"),
+			array('&amp;amp;', '&amp;'),
+			array('10%ab 50 Euro', '10%ab 50 Euro'),
+			array('My%20file.pdf', 'My%20file.pdf'),
+			array('Sale <span class=&quot;lead&quot;>now</span>', 'Sale <span class="lead">now</span>'),
+			array('&#91;1, 2&#93;', "[1, 2]\n"),
+		);
+	}
+
+	/**
+	 * The box that a list opens for a text holds it as the box in the field's form does.
+	 *
+	 * @dataProvider storedTextsAndTheirBoxes
+	 */
+	public function testTheBoxInAListHoldsATextAsTheBoxInItsFormDoes($stored, $expected)
+	{
+		foreach(array('text', 'textarea', 'tags') as $type)
+		{
+			$html = $this->_frm->renderValue('town', $stored, array('type' => $type, 'title' => 'Town', 'inline' => true), 1);
+			self::assertSame($expected, $this->parsedCell($html)->getElementsByTagName('a')->item(0)->getAttribute('data-value'), $type);
+		}
+	}
+
+	/**
+	 * A column that a method draws opens its text like any other, also where the page's controller keeps no model.
+	 */
+	public function testAColumnThatAMethodDrawsOpensItsTextAsItsFormDoes()
+	{
+		require_once(e_HANDLER.'admin_ui.php');
+		require_once(__DIR__.'/fixtures/InlineMethodFormProbeFixture.php');
+		$form = new InlineMethodFormProbeFixture();
+
+		foreach(array(null, $this->make('e_admin_controller_ui', array('getModel' => null))) as $controller)
+		{
+			$form->controller = $controller;
+			$html = $form->renderValue('town', '5&quot; x 7&quot;', array('type' => 'method', 'field' => 'town', 'title' => 'Town', 'inline' => true), 1);
+			self::assertSame('5" x 7"', $this->parsedCell($html)->getElementsByTagName('a')->item(0)->getAttribute('data-value'));
+		}
+	}
+
+	public function testAPluginsOwnOptionNamedDeclarationStaysADataAttribute()
+	{
+		$html = $this->_frm->renderInline('town', 1, 'Town', '5&quot;', '5&quot;', 'text', null, array('declaration' => 'by law'));
+		$link = $this->parsedCell($html)->getElementsByTagName('a')->item(0);
+
+		self::assertSame('by law', $link->getAttribute('data-declaration'));
+		self::assertSame('5"', $link->getAttribute('data-value'));
+	}
+
+	/**
+	 * A list may show a text shortened, or a link's address with its ampersands as stored; the box holds all of it.
+	 */
+	public function testTheBoxInAListHoldsAllOfAShortenedTextAndAnAddressAsStored()
+	{
+		$linkFor = function ($stored, $field)
+		{
+			return $this->parsedCell($this->_frm->renderValue('town', $stored, $field + array('type' => 'text', 'title' => 'Town', 'inline' => true), 1))->getElementsByTagName('a')->item(0);
+		};
+
+		$shortened = $linkFor('A long name of a town', array('readParms' => 'truncate=6'));
+		self::assertNotSame('A long name of a town', $shortened->textContent);
+		self::assertSame('A long name of a town', $shortened->getAttribute('data-value'));
+
+		self::assertSame('page.php?a=1&amp;b=2', $linkFor('page.php?a=1&amp;b=2', array('linkAddress' => true))->getAttribute('data-value'));
+	}
+
+	/**
 	 * A group's label and an IP address's tooltip are read as written, quotes and entities included.
 	 */
 	public function testALabelOrTooltipIsReadAsWritten()

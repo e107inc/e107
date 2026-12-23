@@ -35,6 +35,17 @@ class AdminInlineEditorTextCest
 		$I->assertSame($example[0].' two', $I->executeJS('return document.querySelector("'.self::LINK.'").textContent;'));
 	}
 
+	public function aTextReadsInTheBoxAsItReadsInTheList(\WebDriverTester $I)
+	{
+		$I->updateInDatabase('e107_news_category', array('category_name' => '5&quot; x 7&quot; &amp; more'), array('category_id' => 1));
+		$this->openTheCategories($I);
+
+		$I->click(self::LINK);
+		$I->waitForElementVisible(self::BOX, 10);
+		$I->assertSame('5" x 7" & more', $I->executeJS('return document.querySelector("'.self::LINK.'").textContent;'));
+		$I->seeInField(self::BOX, '5" x 7" & more');
+	}
+
 	/**
 	 * @example ["{'0':'Never','7':'It\\'s a week'}", "Never|It's a week"]
 	 * @example ["[{value: 0, text: 'Never'}, {value: 7, text: 'A week'}]", "Never|A week"]
