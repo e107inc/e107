@@ -46,6 +46,18 @@ class notifyTest extends \Codeception\Test\Unit
 		$this->assertStringStartsWith('user_id: 7<br />user_email: o&#039;neill@example.com<br />', $sent[1]);
 	}
 
+	public function testANoticeIsReadBeforeItsConstantsAreFilledIn()
+	{
+		$this->nt->notify_prefs['event'] = array('custom_event' => array('class' => '_blank::other_type', 'recipient' => 'exampleAccount', 'include' => '', 'legacy' => '0'));
+
+		$result = $this->nt->send('custom_event', 'Test subject', '<p>{e_IMAGE}</p><!--{e_CORE}><i>a</i>-->');
+		$this->assertSame('<p>'.SITEURLBASE.e_IMAGE_ABS.'</p><!--&#123;e_CORE}&#62;&lt;i&#62;a&lt;/i&#62;-->', $result['message']);
+
+		$outlook = '<!--[if mso]><p>a</p><![endif]-->';
+		$result = $this->nt->send('custom_event', 'Test subject', $outlook);
+		$this->assertSame($outlook, $result['message']);
+	}
+
 	public function testASignupNoticePrintsWhatWasPostedAsText()
 	{
 		$sent = null;

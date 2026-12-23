@@ -3714,17 +3714,21 @@ class e_parse
 	}
 
 	/**
-	 * @param string $text stored HTML
+	 * @param string  $text stored HTML
+	 * @param bool    $codesFollow whether constants, codes or bbcode markers in $text are still to be replaced
+	 * @param array[] $hidden receives the text of each comment and each iframe, the names of the elements around it that end at the first end tag as keys, and whether it is a comment's
 	 * @return string|false $text with the text of each comment and each iframe a browser reads in it encoded, as hiddenText() does; tags, script and style blocks unchanged; false if {@see e_parse::readsTwoWays()} finds a tag
 	 */
-	private function inertHiddenText($text)
+	private function inertHiddenText($text, $codesFollow = false, &$hidden = array())
 	{
 		$out = '';
+		$open = array();
 		$copied = 0;
 		$pos = 0;
 		$iframeClose = null;
 		$unclosed = false;
 		$hasNoscript = (stripos($text, '<noscript') !== false);
+		$noscriptEnd = $codesFollow ? '#<[/{[|<\x00-\x1f]#' : '#<[/{[\x00-\x1f]#';
 
 		while (true)
 		{
@@ -3750,9 +3754,11 @@ class e_parse
 				$closed = ($close !== false) && ($close + 3 <= $end);
 				$innerEnd = $closed ? $close : $end;
 				$before = (string) substr($text, $copied, $lt - $copied);
+				$comment = (string) substr($text, $lt + 4, $innerEnd - $lt - 4);
+				$hidden[] = array($comment, $open, true);
 
 				$out .= (($iframeClose === null) ? $before : $this->hiddenText($before))
-					. '<!--' . $this->hiddenText((string) substr($text, $lt + 4, $innerEnd - $lt - 4)) . '-->';
+					. '<!--' . $this->hiddenText($comment) . '-->';
 				$copied = $pos = $closed ? $close + 3 : $end;
 				continue;
 			}
@@ -3761,7 +3767,7 @@ class e_parse
 
 			$past = ($iframeClose === null && !$unclosed && $tag !== 'script' && $tag !== 'style') ? $this->pastTag($text, $lt) : $lt + 1;
 
-			if ($past !== $lt + 1 && $this->readsTwoWays($text, $lt, ($past === false) ? strlen($text) : $past, $hasNoscript))
+			if ($past !== $lt + 1 && $this->readsTwoWays($text, $lt, ($past === false) ? strlen($text) : $past, $hasNoscript ? $noscriptEnd : null))
 			{
 				return false;
 			}
@@ -3770,6 +3776,20 @@ class e_parse
 			{
 				$unclosed = true;
 				$past = $lt + 1;
+			}
+
+			if ($iframeClose === null && preg_match('~\G<(/?)(noembed|noframes|noscript|textarea|title|xmp)(?=[\s/>])~i', $text, $match, 0, $lt))
+			{
+				$name = strtolower($match[2]);
+
+				if ($match[1] === '')
+				{
+					$open[$name] = true;
+				}
+				else
+				{
+					unset($open[$name]);
+				}
 			}
 
 			if ($tag === 'iframe')
@@ -3786,6 +3806,7 @@ class e_parse
 				$out .= substr($text, $copied, $past - $copied);
 				$copied = $pos = $past;
 				$iframeClose = $this->iframeClose($text, $past);
+				$hidden[] = array((string) substr($text, $past, $iframeClose - $past), $open + array('iframe' => true), false);
 				continue;
 			}
 
@@ -3799,14 +3820,14 @@ class e_parse
 	 * @param string $text
 	 * @param int    $lt   where a tag begins
 	 * @param int    $past the offset just past the tag
-	 * @param bool   $hasNoscript whether $text has a noscript
-	 * @return bool whether the tag holds what may be the end tag of a noscript once toHTML() has replaced codes and line breaks, or a comment whose text, up to its --> or the end of $text, {@see e_parse::hiddenText()} would change, or a &{ or &&#123; with a reference to a quote after it
+	 * @param string|null $noscriptEnd the pattern of what may be the end tag of a noscript once it is replaced, null if $text has no noscript
+	 * @return bool whether the tag holds $noscriptEnd, or a comment whose text, up to its --> or the end of $text, {@see e_parse::hiddenText()} would change, or a &{ or &&#123; with a reference to a quote after it
 	 */
-	private function readsTwoWays($text, $lt, $past, $hasNoscript)
+	private function readsTwoWays($text, $lt, $past, $noscriptEnd)
 	{
 		$tag = (string) substr($text, $lt + 1, $past - $lt - 1);
 
-		if ($hasNoscript && preg_match('#<[/{[\x00-\x1f]#', $tag))
+		if ($noscriptEnd !== null && preg_match($noscriptEnd, $tag))
 		{
 			return true;
 		}
@@ -3873,9 +3894,10 @@ class e_parse
 	 *
 	 * @param string $text stored HTML
 	 * @param bool   $forMail whether $text, if a tag, a comment or an iframe can't end in two places in it, is returned with its comments and iframes as they are
+	 * @param bool   $codesFollow for a mail, whether constants, codes or bbcode markers in $text are still to be replaced
 	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when {@see e_parse::readsTwoWays()} finds a tag, the same of $text saved again, or all of it as text if one is still found; with "#" before an address whose script scheme holds a control character
 	 */
-	public function inOneReading($text, $forMail = false)
+	public function inOneReading($text, $forMail = false, $codesFollow = false)
 	{
 		if (!is_string($text))
 		{
@@ -3897,13 +3919,14 @@ class e_parse
 			return $text;
 		}
 
-		$inert = $this->inertHiddenText($text);
+		$hidden = array();
+		$inert = $this->inertHiddenText($text, $codesFollow, $hidden);
 
 		if ($inert === false)
 		{
 			$inert = $this->inertHiddenText($this->savedAgain($text));
 		}
-		elseif ($forMail && !$this->hidesAnEnd($inert))
+		elseif ($forMail && !$this->hidesAnEnd($hidden, $codesFollow))
 		{
 			return $text;
 		}
@@ -6328,7 +6351,7 @@ class e_parse
 			$text = preg_replace('#\[(php)#i', '&#91;\\1', $text);
 		}
 
-		$text = (strtolower($mods) !== 'rawtext') ? $this->replaceConstants($this->inOneReading($text, true), 'full') : $text;
+		$text = (strtolower($mods) !== 'rawtext') ? $this->replaceConstants($this->inOneReading($text, true, true), 'full') : $text;
 
 		if ($this->isHtml($text))
 		{
@@ -6344,28 +6367,24 @@ class e_parse
 	}
 
 	/**
-	 * @param string $inert what {@see e_parse::inertHiddenText()} returned
-	 * @return bool whether a text that it encoded holds what a browser may take for the end of that text, or of an element around it
+	 * @param array[] $hidden the texts that {@see e_parse::inertHiddenText()} found
+	 * @param bool    $codesFollow whether constants, codes or bbcode markers in them are still to be replaced
+	 * @return bool whether one of them holds what a browser may take for its end, or for the end of an element around it
 	 */
-	private function hidesAnEnd($inert)
+	private function hidesAnEnd(array $hidden, $codesFollow)
 	{
-		$ends = '~<!--(?:-?&#62;|(?:[^-]++|-(?!->|-!&#62;))*+--!&#62;)|(<|&lt;)(/?)(iframe|noembed|noframes|noscript|textarea|title|xmp)(?=[\s/>]|&#62;)~i';
-		$isOpen = array();
-
-		if (preg_match_all($ends, $inert, $matches, PREG_SET_ORDER) === false)
+		foreach ($hidden as $part)
 		{
-			return true;
-		}
+			list($text, $names, $isComment) = $part;
 
-		foreach ($matches as $match)
-		{
-			$name = isset($match[3]) ? strtolower($match[3]) : '';
+			$ends = ($isComment ? '^-?>|--!?>|' : '') . '</(?:' . (empty($names) ? '(?!)' : implode('|', array_keys($names))) . ')(?=[\s/>])';
 
-			if ($name !== '' && $match[1] === '<')
+			if ($codesFollow)
 			{
-				$isOpen[$name] = ($match[2] === '');
+				$ends .= ($isComment ? '|[|}][-!]*+>|<(?=[^<>]*+\z)[^<>]*?(?:bbcode|[|{])' : '') . (empty($names) ? '' : '|<(?:/[a-z]*+)?+[|{<[]');
 			}
-			elseif ($name === '' || ($match[2] === '/' && !empty($isOpen[$name])))
+
+			if (preg_match('~' . $ends . '~i', $text) !== 0)
 			{
 				return true;
 			}
