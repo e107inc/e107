@@ -13,6 +13,7 @@
 class printedNameTest extends \Codeception\Test\Unit
 {
 	use \Test\HtmlAttributes;
+	use \Test\Locales;
 
 	const PICTURE = 'k7n <img src=&quot;/tea.png&quot; title=&quot;x onload=go() y&quot;>';
 
@@ -83,6 +84,24 @@ class printedNameTest extends \Codeception\Test\Unit
 		self::assertStringContainsString('>'.$name.'  ('.$description.')<', $uc->checkbox_desc('k7n', self::CLASS_ID, '', 0));
 		self::assertStringContainsString('>'.$name.'<', $uc->checkbox('k7n', self::CLASS_ID, '', 0));
 		self::assertStringContainsString('>'.$name.'</a>', $uc->show_graphical_tree());
+	}
+
+	public function testAClassNameWithATagInCapitalsIsNamedTheSameWhateverTheLocale()
+	{
+		$uc = $this->classNamed('k7n <I title=&quot;a b&quot;>c</I>', 'd <I title=&quot;e f&quot;>g</I>');
+		$expected = $this->printedBy($uc);
+		$restore = $this->withTurkishLocale(LC_CTYPE);
+
+		try
+		{
+			$shown = $this->printedBy($uc);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame($expected, $shown);
 	}
 
 	public function testAClassKeepsItsColourWhereverItIsNamed()

@@ -2215,13 +2215,13 @@ class e107_user_extended
 		foreach($parameters as $parameter)
 		{
 			$length += strlen($parameter[0]);
-			$name = strtolower($parameter[1]);
+			$name = eShims::strtolower($parameter[1]);
 			$value = isset($parameter[2]) ? $parameter[2] : '';
 			$allowed = in_array($name, self::INCLUDE_PARAMETERS, true) || strpos($name, 'aria-') === 0
 				|| (!$new && preg_match('/^(?:on|data-(?!(?:bs-)?(?:toggle|target|dismiss|slide|slide-to|ride|spy)$|(?:loading-text|preset-fill|forum-action|comment-action|provides?|type)$))/', $name))
 				|| (!$new && $name === 'data-provide' && trim($value, '"\'') === 'datepicker');
 
-			if($name === 'title' && preg_match('/(?:<|&(?:lt|#0*60|#x0*3c);?)[a-z\/!?&]/i', $value))
+			if($name === 'title' && preg_match('/(?:<|&(?:lt|#0*60|#x0*3c);?)[a-zI\/!?&]/i', $value))
 			{
 				$allowed = false;
 			}
@@ -2259,7 +2259,7 @@ class e107_user_extended
 	{
 		$quote = ($value[0] === '"' || $value[0] === "'") ? $value[0] : '';
 		$classes = preg_split('/[\t\n\f\r ]+/', $quote === '' ? $value : (string) substr($value, 1, -1));
-		$acting = preg_grep('/&|^(?:e-(?!(?:tip|date|datetime|autoheight)$)|(?:filter|toggle-all|user-action|sort-trigger|delete|column|addemote|tinyinsert)$)/i', $classes);
+		$acting = preg_grep('/&|^(?:e-(?!(?:t[iI]p|date|datet[iI]me|autohe[iI]ght)$)|(?:f[iI]lter|toggle-all|user-act[iI]on|sort-tr[iI]gger|delete|column|addemote|t[iI]ny[iI]nsert)$)/i', $classes);
 
 		if(empty($acting))
 		{
