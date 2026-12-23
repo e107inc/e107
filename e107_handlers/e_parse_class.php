@@ -8358,9 +8358,10 @@ class e_parse
 	 *
 	 * @param string $html
 	 * @param bool $showing true when the HTML is about to be shown, so nobody is warned that they may not post script
+	 * @param string[]|null $keep the tags that stay besides code and pre, html and body among them, or null for all that cleanHtml() keeps
 	 * @return string
 	 */
-	public function cleanHtmlWithoutScript($html, $showing = false)
+	public function cleanHtmlWithoutScript($html, $showing = false, $keep = null)
 	{
 		$warn = $this->warnAboutScript;
 		$access = $this->scriptAccess;
@@ -8370,7 +8371,7 @@ class e_parse
 		$scriptAttributes = $this->scriptAttributes;
 
 		$this->scriptAccess = e_UC_NOBODY;
-		$this->allowedTags = array_values(array_diff($tags, $scriptTags));
+		$this->allowedTags = array_values(array_diff(($keep === null) ? $tags : $keep, $scriptTags));
 
 		foreach ($attributes as $tag => $list)
 		{
@@ -8394,6 +8395,30 @@ class e_parse
 			$this->scriptTags = $scriptTags;
 			$this->scriptAttributes = $scriptAttributes;
 		}
+	}
+
+	/**
+	 * Take script out of any markup in text as {@see e_parse::toDB()} stores it; the result may be printed, or passed to {@see e_parse::toHTML()}, which turns an entity quote back into a quote even inside an attribute.
+	 *
+	 * @param mixed $value
+	 * @param bool $frames false to take frames out as well
+	 * @return mixed $value unchanged when it holds no markup
+	 */
+	public function storedHtmlWithoutScript($value, $frames = true)
+	{
+		if (!is_string($value) || strpos($value, '<') === false)
+		{
+			return $value;
+		}
+
+		$inert = array('&#036;' => '&amp;#036;', '&#092;' => '&amp;#092;', '&#123;' => '&amp;#123;', '&#125;' => '&amp;#125;');
+		$quotes = array('&amp;quot;' => '&quot;', '&amp;#039;' => '&#039;', '&quot;' => '"', '&#039;' => "'");
+		$quotesInTags = array('&quot;' => '&#x22;', '&amp;quot;' => '&#x26;quot;', '&amp;#039;' => '&#x26;#039;', '&amp;#39;' => '&#x26;#39;');
+
+		$keep = $frames ? null : array_diff($this->allowedTags, array('iframe', 'noscript'));
+		$html = $this->cleanHtmlWithoutScript(strtr($value, $quotes + $inert), true, $keep);
+
+		return strtr($html, $quotesInTags + array_flip($inert));
 	}
 
 	/**

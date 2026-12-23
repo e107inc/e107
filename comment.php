@@ -338,7 +338,7 @@ if ($action == "reply")
 				else
 				{
 					$poll = $sql->fetch();
-					$subject = $poll['poll_title'];
+					$subject = $tp->storedHtmlWithoutScript($poll['poll_title'], false);
 					$title = COMLAN_101;
 				}
 				break;
@@ -428,7 +428,7 @@ elseif ($action == 'comment')
 				{
 					$row = $sql->fetch();
 					$comments_poll = $row['poll_comment'];
-					$subject = $row['poll_title'];
+					$subject = $tp->storedHtmlWithoutScript($row['poll_title'], false);
 					define("e_PAGETITLE", $subject.' - '.COMLAN_101." / ".LAN_COMMENTS);
 					$poll_to_show = $id;				// Need to pass poll number through to display routine
 					require_once(HEADERF);

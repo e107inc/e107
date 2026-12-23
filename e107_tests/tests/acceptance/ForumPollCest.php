@@ -14,6 +14,8 @@
  */
 class ForumPollCest
 {
+	use \Test\PollRows;
+
 	/** e_UC_MEMBER and e_UC_NOBODY, which this process does not define. */
 	const CLASS_MEMBER = 253;
 	const CLASS_NOBODY = 255;
@@ -138,6 +140,27 @@ class ForumPollCest
 		$I->amOnPage('/e107_plugins/poll/admin_config.php');
 
 		$I->seeInSource('<li><b class="kept">Tea</b> &amp; milk</li><li>Water</li>');
+	}
+
+	public function aPollsTitlePrintsTheSameOnEveryPage(AcceptanceTester $I)
+	{
+		$I->updateInDatabase('e107_polls', array('poll_title' => 'Which <em class=&quot;kept&quot; onclick=&quot;go()&quot;>tea</em>?'), array('poll_id' => $this->mainPoll));
+		$I->haveInDatabase('e107_polls', array_diff_key($this->pollRow(), array('poll_id' => 0)));
+		$comment = $I->haveInDatabase('e107_comments', \Test\Rows::comment(array('comment_item_id' => $this->mainPoll, 'comment_type' => '4', 'comment_author_id' => 1, 'comment_author_name' => 'admin', 'comment_datestamp' => time())));
+
+		$I->logoutFromForum();
+		$I->loginAsAdmin();
+
+		foreach(array('/e107_plugins/poll/oldpolls.php', '/e107_plugins/poll/oldpolls.php?'.$this->mainPoll, '/comment.php?comment.poll.'.$this->mainPoll, '/userposts.php?0.comments.1', '/e107_plugins/poll/admin_config.php') as $page)
+		{
+			$I->amOnPage($page);
+			$I->seeInSource('Which <em class="kept">tea</em>?');
+			$I->dontSeeElement('em[onclick]');
+			$I->dontSeeInTitle('onclick');
+		}
+
+		$I->amOnPage('/comment.php?reply.poll.'.$comment.'.'.$this->mainPoll);
+		$I->seeInTitle('Which <em class="kept">tea</em>?');
 	}
 
 	/**
