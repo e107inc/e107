@@ -133,6 +133,53 @@ class userExtendedFieldLabelTest extends \Test\Unit
 
 		$model = new e_user_extended_structure_model(array('user_extended_struct_type' => EUF_TEXT, 'user_extended_struct_text' => $stored));
 		self::assertSame($printed, $model->getLabel());
+
+		e107::getUserStructure()->loadBatch(true);
+		$member = new e_user_extended_model(new e_system_user(array('user_id' => 1)));
+		$member->setId(1)->saveDebug(true);
+		$rules = $member->getValidationRules() + $member->getOptionalRules();
+		self::assertSame($printed, $rules['user_' . self::FIELD][2]);
+	}
+
+	public function testASettingsTemplateIsFilledOnce()
+	{
+		$this->addField('Home <em title="{FIELDVAL} {HIDEFIELD}">town</em>');
+		$fields = $this->reloadedFields()->getFields();
+		$box = e107::getUserExt()->user_extended_edit($fields[self::FIELD], '{REQUIRED}');
+
+		self::assertSame('Home <em title="{FIELDVAL} {HIDEFIELD}">town</em>|' . $box, $this->settingsField('{FIELDNAME}|{FIELDVAL}', '<b>{FIELDNAME}</b>', '{REQUIRED}'));
+	}
+
+	public function testATemplateForARequiredFieldMayNameEveryPlace()
+	{
+		e107::getUserExt()->user_extended_add(self::FIELD, 'Home town', EUF_TEXT, '^,^^,^^,^1^,^^,^', '', '', 1, e_UC_PUBLIC, e_UC_MEMBER, e_UC_MEMBER);
+		$fields = $this->reloadedFields()->getFields();
+		$box = e107::getUserExt()->user_extended_edit($fields[self::FIELD], 'Oslo');
+		$hide = e107::getUserExt()->user_extended_hide($fields[self::FIELD], false);
+		$mark = "<span class='required'><!-- empty --></span>";
+
+		self::assertSame(
+			"<p><b>Home town</b>$mark$hide$box</p>$box$hide$mark",
+			$this->settingsField('<p>{FIELDNAME}</p>{FIELDVAL}{HIDEFIELD}{REQUIRED}', '<b>{FIELDNAME}</b>{REQUIRED}{HIDEFIELD}{FIELDVAL}', 'Oslo')
+		);
+	}
+
+	/**
+	 * @param string $template
+	 * @param string $required the template for the label of a required field
+	 * @param string $answer the member's
+	 * @return string the field as the settings page shows it
+	 */
+	private function settingsField($template, $required, $answer)
+	{
+		$sc = e107::getScBatch('usersettings');
+		$sc->setVars(array('user_id' => 1, 'user_hidden_fields' => '', 'user_' . self::FIELD => $answer));
+		$sc->reset();
+		$sc->legacyTemplate = array('USEREXTENDED_FIELD' => $template, 'REQUIRED_FIELD' => $required);
+		$text = $sc->sc_userextended_field(self::FIELD);
+		$sc->legacyTemplate = array();
+
+		return $text;
 	}
 
 	/**

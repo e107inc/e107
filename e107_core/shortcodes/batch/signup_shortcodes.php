@@ -489,12 +489,6 @@ class signup_shortcodes extends e_shortcode
 
 		$text = "";
 
-		$search = array(
-			'{EXTENDED_USER_FIELD_TEXT}',
-			'{EXTENDED_USER_FIELD_REQUIRED}',
-			'{EXTENDED_USER_FIELD_EDIT}'
-		);
-
 		/** @var e107_user_extended $ue */
 		$ue = e107::getUserExt();
 		$ue->init();
@@ -543,13 +537,11 @@ class signup_shortcodes extends e_shortcode
 					$opts['placeholder'] = str_replace('[label]', $label, $opts['placeholder']);
 				}
 
-				$replace = array(
-					$label,
-					($required === 1 ? $this->sc_signup_is_mandatory('true') : ''),
-					$ue->renderElement($ext, $edit, $opts)
-				);
-
-				$text .= str_replace($search, $replace, $this->template['extended-user-fields']);
+				$text .= strtr($this->template['extended-user-fields'], array(
+					'{EXTENDED_USER_FIELD_TEXT}'     => $label,
+					'{EXTENDED_USER_FIELD_REQUIRED}' => ($required === 1 ? $this->sc_signup_is_mandatory('true') : ''),
+					'{EXTENDED_USER_FIELD_EDIT}'     => $ue->renderElement($ext, $edit, $opts),
+				));
 
 			}
 		}

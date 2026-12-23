@@ -622,7 +622,7 @@ class usersettings_shortcodes extends e_shortcode
 
 		if($fInfo['user_extended_struct_required'] == 1 && !empty($REQUIRED_FIELD))
 		{
-			$fname = str_replace("{FIELDNAME}", $fname, $REQUIRED_FIELD);
+			$USEREXTENDED_FIELD = str_replace("{FIELDNAME}", $REQUIRED_FIELD, $USEREXTENDED_FIELD);
 		}
 
 		$fhide = "";
@@ -645,11 +645,12 @@ class usersettings_shortcodes extends e_shortcode
 
 		$rVal = !empty($fInfo['user_extended_struct_required']);
 
-		$ret = $USEREXTENDED_FIELD;
-		$ret = str_replace("{FIELDNAME}", $fname, $ret);
-		$ret = str_replace("{FIELDVAL}", $fval, $ret);
-		$ret = str_replace("{HIDEFIELD}", $fhide, $ret);
-		$ret = str_replace("{REQUIRED}", $this->required($rVal), $ret);
+		$ret = strtr($USEREXTENDED_FIELD, array(
+			"{FIELDNAME}" => $fname,
+			"{FIELDVAL}"  => $fval,
+			"{HIDEFIELD}" => $fhide,
+			"{REQUIRED}"  => $this->required($rVal),
+		));
 
 
 		$this->extendedShown['field'][$parm] = true;
