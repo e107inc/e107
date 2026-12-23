@@ -540,7 +540,6 @@ class e_formTest extends \Test\Unit
 
 	/**
 	 * Whatever a box holds, the editor shows the page's text and a save keeps it, however often its signs are encoded.
-	 * The editor's parser drops backslashes from a text with [html] and from every text it hands back.
 	 */
 	public function testTheEditorShowsAndSavesTheTextOfThePage()
 	{
@@ -579,11 +578,10 @@ class e_formTest extends \Test\Unit
 
 						$shown = $form->asTheBrowserHasIt($editor->toHTML($text));
 						$saved = $page($tp->toDB($form->asABrowserPosts($editor->toDB($shown))));
-						$drop = function ($html) { return preg_replace('~ +~', ' ', str_replace('\\', '', $html)); };
 
 						$form->assertSame($expected, $page($tp->toDB($form->asABrowserPosts($text))), $whose.', saved before the editor started: '.$stored);
-						$form->assertSame($hasHtml ? $drop($expected) : $expected, $hasHtml ? $drop($shown) : $shown, $whose.', in the editor: '.$stored);
-						$form->assertSame($drop($expected), $drop($saved), $whose.', saved by the editor: '.$stored);
+						$form->assertSame($expected, $shown, $whose.', in the editor: '.$stored);
+						$form->assertSame($expected, $saved, $whose.', saved by the editor: '.$stored);
 					}
 				}
 			}, $class);

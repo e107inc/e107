@@ -150,8 +150,6 @@ TEMPL;
 			define('BOOTSTRAP', (int) $bs);
 		}
 
-		$content = stripslashes($content);
-
 		//	$content = e107::getBB()->htmltoBBcode($content);	//XXX This breaks inserted images from media-manager. :/
 		e107::getBB()->setClass($this->getMediaCategory());
 
@@ -203,8 +201,6 @@ TEMPL;
 	function toDB($content)
 	{
 		e107::getBB()->setClass($this->getMediaCategory());
-
-		$content = stripslashes($content);
 
 		if(check_class($this->postHtmlClass)) // Plain HTML mode.
 		{

@@ -35,6 +35,65 @@
 			parent::_after();
 		}
 
+		/**
+		 * @return array[] a stored text with backslashes
+		 */
+		public function textsWithBackslashes()
+		{
+			return array(
+				'a path'            => array('<p>C:&#092;dir&#092;new</p>'),
+				'a pattern'         => array('<pre>&#092;d+&#092;&#092;</pre>'),
+				'an old quote'      => array('<p>It&#092;&#039;s &#092;&quot;a&#092;&quot;</p>'),
+				'in a value'        => array('<p title=&quot;C:&#092;dir&#092;&quot;>a</p>'),
+				'before a sign'     => array('<p>a&#092;<b>b</b>&#092;&lt;c</p>'),
+			);
+		}
+
+		/**
+		 * @dataProvider textsWithBackslashes
+		 */
+		public function testBackslashesStayHoweverOftenATextIsOpenedAndSaved($text)
+		{
+			$this->tm->setHtmlClass(e_UC_PUBLIC);
+			$tp = e107::getParser();
+			$stored = '[html]'.$text.'[/html]';
+
+			for ($i = 0; $i < 3; $i++)
+			{
+				$shown = $this->tm->toHTML($tp->htmlAsWritten($stored));
+				$this->assertSame(substr_count($stored, '&#092;'), substr_count($shown, '\\'), $shown);
+				$this->assertSame($stored, $stored = $tp->toDB($this->tm->toDB($shown)));
+			}
+		}
+
+		public function testBackslashesStayInATextWithoutHtml()
+		{
+			$this->tm->setHtmlClass(e_UC_PUBLIC);
+			$tp = e107::getParser();
+
+			foreach (array('C:&#092;dir&#092;new', '[code]&#092;d+&#092;&#092; a[/code]', 'It&#092;&#039;s') as $stored)
+			{
+				$saved = $tp->toDB($this->tm->toDB($this->tm->toHTML($stored)));
+
+				$this->assertSame(substr_count($stored, '&#092;'), substr_count($saved, '&#092;'), $saved);
+				$this->assertSame($saved, $tp->toDB($this->tm->toDB($this->tm->toHTML($tp->htmlAsWritten($saved)))));
+			}
+		}
+
+		public function testAPictureWithABackslashInItsAddressKeepsTheText()
+		{
+			$this->tm->setHtmlClass(e_UC_PUBLIC);
+			$tp = e107::getParser();
+
+			foreach (array('images&#092;logo.png', 'images&#092;1.png', 'pics&#092;promo&#092;.png') as $address)
+			{
+				$stored = '[html]<p>before</p><p><img src=&quot;http://example.test/'.$address.'&quot; alt=&quot;a&quot;></p><p>after</p>[/html]';
+				$saved = $tp->toDB($this->tm->toDB($this->tm->toHTML($tp->htmlAsWritten($stored))));
+
+				$this->assertSame('[html]<p>before</p><p>[img]http://example.test/'.$address.'[/img]</p><p>after</p>[/html]', $saved);
+			}
+		}
+
 		public function testToHtmlOnPlain()
 		{
 			// parser's check_class is strict; set the post-HTML class to a
