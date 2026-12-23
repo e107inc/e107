@@ -12,6 +12,8 @@
  * $Id$
 */
 
+use e107\Cache\Release;
+
 if (!defined('e107_INIT')) { exit; }
 
 define('CACHE_PREFIX','<?php exit; ?>');
@@ -43,7 +45,7 @@ class ecache {
 	}
 
 	/**
-	 * Set the MD5 hash later page entries are filed under: of the site's web path and $text, or $text itself when $hash is false.
+	 * Set the MD5 hash later page entries are filed under: of the site's web path, its release and $text, or $text itself when $hash is false.
 	 */
 	public function setMD5($text, $hash=true)
 	{
@@ -53,7 +55,7 @@ class ecache {
 			return $this;
 		}
 
-		$this->CachePageMD5 = ($hash === true) ? md5(e_HTTP.$text) : $text;
+		$this->CachePageMD5 = ($hash === true) ? md5(e_HTTP.Release::getFingerprint().$text) : $text;
 		return $this;
 	}
 
@@ -67,14 +69,14 @@ class ecache {
 	}
 
 	/**
-	 * Hash of what a cached page or menu was built from, the site's web path among it.
+	 * Hash of what a cached page or menu was built from, the site's web path and release among it.
 	 *
 	 * @param string $variant what sets apart entries of one tag: the query for a page, the admin flag for an nq_ entry
 	 * @return string
 	 */
 	private function contentHash($variant)
 	{
-		return md5(e_HTTP.e_BASE.e_LANGUAGE.THEME.USERCLASS_LIST.$variant.filemtime(THEME.'theme.php'));
+		return md5(e_HTTP.Release::getFingerprint().e_BASE.e_LANGUAGE.THEME.USERCLASS_LIST.$variant.filemtime(THEME.'theme.php'));
 	}
 
 	/**
