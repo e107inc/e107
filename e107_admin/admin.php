@@ -187,6 +187,9 @@ class admin_start
 		e107::getDebug()->logTime('Check Site Folders');
 		$this->checkSiteFolders();
 
+		e107::getDebug()->logTime('Check Members-only Exceptions');
+		$this->checkMembersOnlyExceptions();
+
 		e107::getDebug()->logTime('Check HTMLArea');
 		$this->checkHtmlarea();
 
@@ -774,6 +777,31 @@ TMPO;
 		$notice = defset('ADLAN_SITE_FOLDER_NOTICE', "Files were saved under the wrong site folder, [x], while this site ran an affected e107 version. Merge them into this site's folder on the [y] page.");
 
 		e107::getMessage()->addWarning(e107::getParser()->lanVars($notice, array('x' => "<code>".$folder->hash()."</code>", 'y' => $link)));
+	}
+
+	private function checkMembersOnlyExceptions()
+	{
+		$notice = new \e107\Admin\MembersOnlyExceptionNotice(e107::getConfig());
+
+		if(!empty($_POST['confirm-membersonly-exceptions']))
+		{
+			$notice->confirm();
+			e107::getConfig()->save(false, true, false);
+		}
+
+		$exceptions = $notice->toReport();
+
+		if(!$exceptions)
+		{
+			return;
+		}
+
+		e107::coreLan('prefs', true);
+		$link = "<a href='".e_ADMIN_ABS."prefs.php#nav-core-prefs-registration'>".PRFLAN_206."</a>";
+		$message = e107::getParser()->lanVars(LAN_PREFS_MEMBERSONLY_EXCEPTIONS_OPEN_LESS, array('x' => $link)).\e107\Admin\MembersOnlyExceptionList::render($exceptions);
+		$frm = e107::getForm();
+
+		e107::getMessage()->addWarning($frm->open('membersonlyExceptions', 'post').$message.$frm->button('confirm-membersonly-exceptions', 1, 'primary', LAN_DONT_SHOW_AGAIN).$frm->close());
 	}
 
 	private function deleteDeprecated()
