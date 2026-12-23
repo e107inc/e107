@@ -1645,7 +1645,7 @@ class users_admin_ui extends e_admin_ui
 				}
 				if ($messaccess == '') $messaccess = UCSLAN_12."\n";
 
-				$message = USRLAN_256." ".$sysuser->getName().",\n\n".UCSLAN_4." ".SITENAME."\n( ".SITEURL." )\n\n".UCSLAN_5.": \n\n".$messaccess."\n".UCSLAN_10."\n".SITEADMIN;
+				$message = USRLAN_256." ".e107::getParser()->attributeValue($sysuser->getName()).",\n\n".UCSLAN_4." ".SITENAME."\n( ".SITEURL." )\n\n".UCSLAN_5.": \n\n".$messaccess."\n".UCSLAN_10."\n".SITEADMIN;
 				//    $admin_log->addEvent(4,__FILE__."|".__FUNCTION__."@".__LINE__,"DBG","User class change",str_replace("\n","<br />",$message),FALSE,LOG_TO_ROLLING);
 
 				$options['mail_subject'] = UCSLAN_2;
