@@ -30,6 +30,7 @@ $e_sub_cat = 'prefs';
 //e107::lan('core','mailout','admin');
 e107::coreLan('mailout', true);
 
+e107::css('inline', '.bootstrap-switch-on + .e-expandit-container.membersonly-fields { max-height:none }');
 
 require_once (e_ADMIN."auth.php");
 
@@ -1015,7 +1016,7 @@ $text .= "
 						<td>";
 
 					$text .= $frm->radio_switch('membersonly_enabled', $pref['membersonly_enabled'])."
-							<div class='e-expandit-container' >
+							<div class='e-expandit-container membersonly-fields'>
 							<div class='form-group clearfix' style='padding-top:10px'>
 							".$frm->help(PRFLAN_266).
 							$frm->select('membersonly_redirect',$membersOnlyRedirectOptions,$pref['membersonly_redirect'], array('size'=>'xxlarge'))."
