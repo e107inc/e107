@@ -47,7 +47,7 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 	}
 
 	/**
-	 * @dataProvider cachedContent
+	 * @dataProvider cachedEntries
 	 * @param string $entry a key of what {@see e107WebPathCacheKeyTest::keysFor()} returns
 	 */
 	public function testNewFilesGetNewEntriesBeforeTheirVersionIsStored($entry)
@@ -72,14 +72,6 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 	}
 
 	/**
-	 * @return array[] the cached pages and menus among {@see e107WebPathCacheKeyTest::cachedEntries()}
-	 */
-	public function cachedContent()
-	{
-		return array_diff_key($this->cachedEntries(), array('the combined CSS and JS file' => true));
-	}
-
-	/**
 	 * @return array[] what {@see e107WebPathCacheKeyTest::testTwoWebPathsGetTwoEntries()} takes
 	 */
 	public function cachedEntries()
@@ -90,6 +82,7 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 			'a page entry after setMD5() with text' => array('text'),
 			'an nq_ entry'                          => array('nq'),
 			'the combined CSS and JS file'          => array('combined'),
+			'the script that combines the libraries' => array('jslib'),
 		);
 	}
 
@@ -118,11 +111,16 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 			."define('THEME', ".var_export($root.'/e107_themes/bootstrap5/', true)."); "
 			."define('USERCLASS_LIST', '253,251,0'); "
 			."define('e_QUERY', 'item.1'); "
+			."define('e_JS', ".var_export($webPath.'e107_web/js/', true)."); "
+			."define('E107_DEBUG_LEVEL', 0); "
+			."define('ADMIN', false); "
 			."define('e_CACHE_CONTENT', ''); "
 			."require ".var_export($root.'/e107_handlers/core_functions.php', true)."; "
 			."require ".var_export($root.'/e107_handlers/Cache/Release.php', true)."; "
 			."require ".var_export($root.'/e107_handlers/cache_handler.php', true)."; "
 			."require ".var_export($root.'/e107_handlers/js_manager.php', true)."; "
+			."require ".var_export($root.'/e107_handlers/jslib_handler.php', true)."; "
+			."class e107 { public static \$js; public static function getJs() { return self::\$js; } public static function getPref(\$name, \$default = null) { return \$default; } } "
 			."\$set = new ecache(); "
 			."\$page = new ecache(); "
 			."\$text = new ecache(); "
@@ -130,12 +128,15 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 			."\$fileId = new ReflectionMethod('e_jsmanager', 'getCacheFileId'); "
 			."\$fileId->setAccessible(true); "
 			."\$js = new ReflectionClass('e_jsmanager'); "
+			."e107::\$js = \$js->newInstanceWithoutConstructor(); "
+			."\$jslib = new e_jslib(); "
 			."echo json_encode(array("
 			."'setMD5' => \$set->setMD5(null)->getMD5(), "
 			."'page' => \$page->cache_fname('news.php'), "
 			."'text' => \$text->setMD5('English253,251,0')->cache_fname('nfpCache_default'), "
 			."'nq' => \$nq->cache_fname('nq_news'), "
-			."'combined' => \$fileId->invoke(\$js->newInstanceWithoutConstructor(), array('{e_WEB}css/e107.css'))"
+			."'combined' => \$fileId->invoke(e107::\$js, array('{e_WEB}css/e107.css')), "
+			."'jslib' => \$jslib->renderHeader('front', true)"
 			.")), \"\\n\";";
 
 		list($lines, $status) = $this->runInCli($php, '-d display_errors=1 -d log_errors=0 -d error_reporting='.(E_ALL & ~E_DEPRECATED));
