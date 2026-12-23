@@ -126,6 +126,37 @@ class e_bbcode
 
 
 	/**
+	 * "This text may hold a [hide] block that is closed to the reader", as an SQL condition that is never NULL: [hide is somewhere in it, in any capitals and whatever the collation of the column, which the comparison of its bytes leaves out.
+	 *
+	 * @param string $columns developer SQL: a column, or several with commas between them as MATCH takes them
+	 * @param string $open    SQL condition under which the reader may open the blocks; '' where nobody may
+	 * @return string
+	 */
+	public function closedHideBlockSql($columns, $open = '')
+	{
+		$held = array();
+
+		foreach (strpos($columns, '(') === false ? explode(',', $columns) : array($columns) as $column)
+		{
+			$held[] = "LOCATE('[hide', CONVERT(CAST(".trim($column)." AS BINARY) USING latin1) COLLATE latin1_swedish_ci) > 0";
+		}
+
+		return '(('.implode(' OR ', $held).') IS TRUE'.($open === '' ? '' : ' AND ('.$open.') IS NOT TRUE').')';
+	}
+
+
+	/**
+	 * @param string $column developer SQL
+	 * @param string $open   as {@see e_bbcode::closedHideBlockSql()} takes it
+	 * @return string SQL for the text in $column, empty where that condition holds
+	 */
+	public function readableTextSql($column, $open = '')
+	{
+		return '(CASE WHEN '.$this->closedHideBlockSql($column, $open)." THEN '' ELSE ".$column.' END)';
+	}
+
+
+	/**
 	 * Every [hide] block in $text, those inside another included: the outermost as {@see e_bbcode::hideBlocks()} reports them, and inside the content of each, the blocks the same pairs make there, found the same way.
 	 *
 	 * @param string $text
