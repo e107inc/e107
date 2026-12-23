@@ -1062,11 +1062,31 @@ class poll_shortcodes extends e_shortcode
 		$this->bar = (file_exists(THEME.'images/bar.png') ? THEME_ABS.'images/bar.png' : e_PLUGIN_ABS.'poll/images/bar.png');
 	}
 
+	/**
+	 * The choice in {@see poll_shortcodes::$answerOption} as every page prints it; of its tags, those that format text stay.
+	 */
 	function sc_option($parm='')
 	{
 		if(!empty($this->answerOption))
 		{
-			return $this->answerOption;
+			if(strpos($this->answerOption, '<') === false)
+			{
+				return $this->answerOption;
+			}
+
+			$tp = e107::getParser();
+			$tags = array('a', 'b', 'br', 'code', 'em', 'i', 'img', 'small', 'span', 'strong', 'sub', 'sup', 'u');
+			$allowed = $tp->getAllowedTags();
+			$tp->setAllowedTags(array_merge(array('html', 'body'), $tags));
+
+			try
+			{
+				return strip_tags($tp->cleanHtmlWithoutScript($this->answerOption, true), '<'.implode('><', $tags).'>');
+			}
+			finally
+			{
+				$tp->setAllowedTags($allowed);
+			}
 		}
 
 	}
@@ -1192,7 +1212,7 @@ class poll_shortcodes extends e_shortcode
 	function sc_answer($parm='')
 	{
 		$frm = e107::getForm();
-		$opt = array('label'=> $this->answerOption);
+		$opt = array('label'=> $this->sc_option());
 
 		if(empty($this->var['poll_allow_multiple']))
 		{

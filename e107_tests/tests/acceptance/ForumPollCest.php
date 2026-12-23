@@ -127,6 +127,19 @@ class ForumPollCest
 		$I->dontSeeElement('i.typed');
 	}
 
+	public function thePollsListPrintsAChoiceAsThePollDoes(AcceptanceTester $I)
+	{
+		$I->updateInDatabase('e107_polls', array(
+			'poll_options' => '<b class="kept">Tea</b> &amp; milk<iframe class="left-out"></iframe>'.chr(1).'Water'.chr(1),
+		), array('poll_id' => $this->mainPoll));
+
+		$I->logoutFromForum();
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_plugins/poll/admin_config.php');
+
+		$I->seeInSource('<li><b class="kept">Tea</b> &amp; milk</li><li>Water</li>');
+	}
+
 	/**
 	 * The other half of the rule. The poll administration page edits a poll by
 	 * naming it, so a fix that ignored the id everywhere would turn every edit
