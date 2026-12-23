@@ -135,15 +135,9 @@ class poll
 		$storageMethod	= intval($_POST['storageMethod']);
 		$active_start	= (!$_POST['startmonth'] || !$_POST['startday'] || !$_POST['startyear'] ? 0 : mktime (0, 0, 0, $_POST['startmonth'], $_POST['startday'], $_POST['startyear']));
 		$active_end		= (!$_POST['endmonth'] || !$_POST['endday'] || !$_POST['endyear'] ? 0 : mktime (0, 0, 0, $_POST['endmonth'], $_POST['endday'], $_POST['endyear']));
-		$poll_options	= '';
 
-		$pollOption = $tp->filter($_POST['poll_option']);
-		$pollOption = array_filter($pollOption, 'poll::clean_poll_array');
-
-		foreach ($pollOption as $key => $value)
-		{
-			$poll_options .= $tp->toDB($value).chr(1);
-		}
+		$pollOption = $this->keptOptions($_POST['poll_option']);
+		$poll_options = $this->storedOptions($pollOption);
 
 		if (defset('POLLACTION') === 'edit' || !empty($pollID))
 		{
@@ -430,6 +424,57 @@ class poll
 
 
 
+	/**
+	 * @param array $typed the choices of a posted form
+	 * @return string[] those that a poll keeps, without tags
+	 */
+	private function keptOptions($typed)
+	{
+		$options = e107::getParser()->filter(array_filter((array) $typed, 'is_string'));
+
+		return array_filter($options, array($this, 'clean_poll_array'));
+	}
+
+	/**
+	 * @param string[] $options from {@see poll::keptOptions()}
+	 * @return string them as the polls table holds them
+	 */
+	private function storedOptions(array $options)
+	{
+		$stored = '';
+
+		foreach ($options as $option)
+		{
+			$stored .= e107::getParser()->toDB($option).chr(1);
+		}
+
+		return $stored;
+	}
+
+	/**
+	 * The row a posted poll would be stored as, its title with the rights of its author if the form's token is valid and with a guest's otherwise.
+	 *
+	 * @param array $posted the form's fields, and the author in poll_admin_id
+	 * @param string $type 'forum', whose polls have no comments, or 'preview'
+	 * @return array
+	 */
+	private function previewRow(array $posted, $type)
+	{
+		$tp = e107::getParser();
+		$author = e107::getSession()->checkFormToken(varset($posted['e-token'], '')) ? (int) varset($posted['poll_admin_id']) : 0;
+
+		return array(
+			'poll_id'             => ($type == 'forum') ? 0 : (int) varset($posted['poll_id']),
+			'poll_admin_id'       => $author,
+			'poll_title'          => $tp->toDBWithoutWarning(varset($posted['poll_title'], ''), $author),
+			'poll_options'        => $this->storedOptions($this->keptOptions(varset($posted['poll_option']))),
+			'poll_votes'          => '',
+			'poll_comment'        => ($type == 'forum') ? 0 : (int) varset($posted['poll_comment']),
+			'poll_allow_multiple' => (int) varset($posted['multipleChoice']),
+			'user_name'           => '',
+		);
+	}
+
 	function render_poll($pollArray = "", $type = "menu", $POLLMODE = "", $returnMethod=FALSE)
 	{
 		$ns = e107::getRender();
@@ -475,6 +520,10 @@ class poll
 			break;
 
 			case 'notvoted':
+				if ($type == 'preview' || ($type == 'forum' && isset($_POST['fpreview'])))
+				{
+					$pollArray = $this->previewRow($pollArray, $type);
+				}
 				break;
 
 			default:
@@ -487,33 +536,9 @@ class poll
 
 
 
-		if ($type == 'preview')
-		{
-			$optionArray = array_filter($pollArray['poll_option']);
-			$voteArray = array();
-			$voteArray = array_pad($voteArray, count($optionArray), 0);
-			$pollArray['poll_allow_multiple'] = $pollArray['multipleChoice'];
-		}
-		else if ($type == 'forum')
-		{
-			if (isset($_POST['fpreview']))
-			{
-				$pollArray['poll_allow_multiple'] = $pollArray['multipleChoice'];
-				$optionArray = $pollArray['poll_option'];
-			}
-			else
-			{
-				$optionArray = explode(chr(1), $pollArray['poll_options']);
-				$optionArray = array_slice($optionArray, 0, -1);
-			}
-			$voteArray = explode(chr(1), $pollArray['poll_votes']);
-		}
-		else
-		{  // Get existing results
-			$optionArray = explode(chr(1), $pollArray['poll_options']);
-			$optionArray = array_slice($optionArray, 0, -1);
-			$voteArray = explode(chr(1), $pollArray['poll_votes']);
-		}
+		$optionArray = explode(chr(1), $pollArray['poll_options']);
+		$optionArray = array_slice($optionArray, 0, -1);
+		$voteArray = explode(chr(1), $pollArray['poll_votes']);
 
 		$voteArray = array_map('intval', array_slice($voteArray, 0, count((array) $optionArray)));
 		$voteTotal = array_sum($voteArray);
@@ -868,7 +893,7 @@ class poll
 					}
 
 					$opt = ($count==1) ? "id='pollopt'" : "";
-					$text .="<span {$opt}><input  class='tbox' type='text' name='poll_option[]' size='40' value=\"".$_POST['poll_option'][($count-1)]."\" maxlength='200' />";
+					$text .="<span {$opt}><input  class='tbox' type='text' name='poll_option[]' size='40' value=\"".$tp->post_toForm($_POST['poll_option'][($count-1)])."\" maxlength='200' />";
 					$text .= "</span><br />";
 				}
 

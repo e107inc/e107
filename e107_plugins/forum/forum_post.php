@@ -1175,7 +1175,7 @@ class forum_post_handler
 
 		if ($poll_text)
 		{
-			$ns->tablerender($_POST['poll_title'], $poll_text, 'forum-post-preview-poll');
+			$ns->tablerender(e107::getScBatch('poll')->sc_question(), $poll_text, 'forum-post-preview-poll');
 		}
 
 		$ns->tablerender(LAN_FORUM_3005, $text, 'forum-post-preview');

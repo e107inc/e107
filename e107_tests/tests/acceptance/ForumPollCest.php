@@ -82,6 +82,52 @@ class ForumPollCest
 	}
 
 	/**
+	 * Bootstrap 5 prints a heading without its tags, so the page is asked for with Bootstrap 3, which prints it as given.
+	 */
+	public function aPreviewedPollReadsAsItWillOnceItIsSaved(AcceptanceTester $I)
+	{
+		$page = '/e107_plugins/forum/forum_post.php?f=nt&id='.$this->ids['forumA'];
+		$I->haveSitePrefUntilAfter('sitetheme', 'bootstrap3');
+
+		$I->sendPostRequest($page, array(
+			'e-token'     => $I->grabForumToken($page),
+			'subject'     => 'A thread with a poll',
+			'post'        => 'Its first post',
+			'fpreview'    => 'Preview',
+			'poll_title'  => 'Fish & <i class="typed">chips</i>?',
+			'poll_option' => array('Yes & <i class="typed">peas</i>', 'No'),
+		));
+
+		$I->seeInSource('<h2 class="caption">Fish &amp; chips?</h2>');
+		$I->seeInSource('Yes &amp; peas');
+		$I->dontSeeElement('i.typed');
+	}
+
+	/**
+	 * A poll opened for editing previews as saving it stores it.
+	 */
+	public function aPollOpenedForEditingPreviewsAsItWillBeSaved(AcceptanceTester $I)
+	{
+		$poll = $I->haveInDatabase('e107_polls', array(
+			'poll_datestamp' => 1, 'poll_start_datestamp' => 0, 'poll_end_datestamp' => 0,
+			'poll_admin_id' => 1, 'poll_title' => 'What to drink?',
+			'poll_options' => 'Tea &lt;i class=typed&gt;&amp; milk&lt;/i&gt;'.chr(1).'Water'.chr(1), 'poll_votes' => '',
+			'poll_ip' => '', 'poll_type' => 2, 'poll_comment' => 0, 'poll_allow_multiple' => 0,
+			'poll_result_type' => 0, 'poll_vote_userclass' => 0, 'poll_storage_method' => 0,
+		));
+
+		$I->logoutFromForum();
+		$I->loginAsAdmin();
+		$I->amOnPage('/e107_plugins/poll/admin_config.php');
+		$I->click('button[name="edit['.$poll.']"]');
+		$I->seeInField('poll_option[]', 'Tea <i class=typed>& milk</i>');
+		$I->click('preview');
+
+		$I->seeInSource('<span>Tea &amp; milk</span>');
+		$I->dontSeeElement('i.typed');
+	}
+
+	/**
 	 * The other half of the rule. The poll administration page edits a poll by
 	 * naming it, so a fix that ignored the id everywhere would turn every edit
 	 * into a second poll and close the one being edited.
