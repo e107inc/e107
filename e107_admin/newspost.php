@@ -1664,8 +1664,12 @@ class news_form_ui extends e_admin_form_ui
 		if($model->getPostedData('news_body') === null)
 		{
 			$stored = $this->withNearImages($model->get('news_body'));
-			$richTextBody = $this->richTextValue($stored);
+			$richTextBody = $this->richTextValue($stored, empty($_GET['sub']) || e107::getSystemUser((int) $model->get('news_author'), false)->checkClass(e107::getPref('post_script', e_UC_NOBODY), false));
 			$val = html_entity_decode(($richTextBody === null) ? $this->plainTextValue($stored, true, null, true) : $richTextBody, ENT_QUOTES);
+		}
+		else
+		{
+			$this->boxShows($val);
 		}
 
 		$valExt = $this->withNearImages($model->get('news_extended'));

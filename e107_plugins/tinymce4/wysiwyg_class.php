@@ -194,6 +194,15 @@ class wysiwyg
 
 
 
+	/**
+	 * @param string $lan name of a language constant
+	 * @return string a JavaScript array that holds its text, for {@see wysiwyg::renderConfig()} to strip the slashes of
+	 */
+	private function message($lan)
+	{
+		return str_replace('\\', '\\\\', json_encode(array(defset($lan, $lan))));
+	}
+
 	function convertBoolean($string)
 	{
 
@@ -356,6 +365,17 @@ class wysiwyg
 		$ret['autosave_prefix']            = "tinymce-autosave-{path}{query}-{id}-";
 		$ret['verify_html']                 = false;
 		$ret['content_security_policy']     = "script-src 'none'";
+
+		e107::lan('tinymce4');
+		$ret['e107_not_converted'] = $this->message('LAN_TMCE_NOT_CONVERTED');
+
+		if(check_class(e107::getPref('post_script', e_UC_NOBODY)))
+		{
+			$ret['e107_not_saved'] = $this->message('LAN_TMCE_NOT_SAVED');
+			$ret['e107_not_kept'] = $this->message('LAN_TMCE_NOT_KEPT');
+			$ret['e107_left_out'] = $this->message('LAN_TMCE_LEFT_OUT');
+			$ret['e107_as_source'] = $this->message('LAN_TMCE_AS_SOURCE');
+		}
 
 		if(isset($ret['doctype']))
 		{

@@ -11,6 +11,8 @@
 
 	class e107TinyMceParserTest extends \Codeception\Test\Unit
 	{
+		use \Test\PostClasses;
+
 
 		/** @var e107TinyMceParser $tm */
 		private $tm;
@@ -29,8 +31,11 @@
 			}
 		}
 
-
-
+		protected function _after()
+		{
+			e107::getBB()->clearClass();
+			parent::_after();
+		}
 
 		public function testToHtmlOnPlain()
 		{
@@ -364,6 +369,138 @@ Plain text paragraph 3<br />';
 			$this->assertSame('a " data-x="1', $link->getAttribute('title'));
 			$this->assertFalse($link->hasAttribute('data-x'));
 			$this->assertSame('bold', $editor->getElementsByTagName('strong')->item(0)->textContent);
+		}
+
+		/**
+		 * @return array[] what the editor hands over; the names of what is left out; the text it is answered with
+		 */
+		public function textsTheEditorHandsOver()
+		{
+			$plain = '<h2>Title</h2><p class="lead" style="color: red;">one <a href="/page?a=1&amp;b=2" title="t">two</a> &amp; <br>three</p><!-- note -->';
+			$embeds = '<iframe src="https://example.com/map" width="600" height="450"></iframe><form action="https://example.com/pay" method="post"><input type="hidden" name="a" value="b"><button>Pay</button></form><video width="300" height="150" controls="controls"><source src="/a.mp4" type="video/mp4"></video>';
+			$code = "<p>[code]if (\$a[1] &lt; \"b\")<br />{\xC2\xA0c('n', &amp;d); }[/code] \$5 &amp;quot;</p>";
+			$email = "<a rel='external' href='/contact' onmouseover='window.status=\"mai\"+\"lto:\"+\"a\"+\"@\"+\"example.com\"; return true;' onmouseout='window.status=\"\";return true;'>a</a>";
+
+			return array(
+				'text'                  => array($plain, '', $plain),
+				'forms and frames'      => array($embeds, '', $embeds),
+				'an event attribute'    => array('<p onclick="a()" class="c">text</p>', 'onclick', '<p class="c">text</p>'),
+				'a data attribute'      => array('<a href="#x" data-toggle="tab">text</a>', 'data-toggle', '<a href="#x">text</a>'),
+				'a script element'      => array('<p>text</p><script>a();</script>', 'script', '<p>text</p>'),
+				'all of them'           => array('<div onclick="a()"><b onclick="a()" data-a="1">text</b><script>b(1 < 2);</script></div>', 'onclick data-a script', '<div><b>text</b></div>'),
+				'an email address'      => array($email, '', '<a rel="external" href="/contact">a</a>'),
+				'more than a status'    => array('<a href="/a" onmouseover="window.status=a(); return true;">a</a>', 'onmouseover', '<a href="/a">a</a>'),
+				'a code in a status'    => array("<a href=\"/a\" onmouseover='window.status=\"mai\"+\"lto:\"+\"[b]\"+\"@\"+\"a\"; return true;'>a</a>", 'onmouseover', '<a href="/a">a</a>'),
+				'a shortcode in one'    => array("<a href=\"/a\" onmouseover='window.status=\"mai\"+\"lto:\"+\"{ICONPICKER__E_PARSER_CLEAN_HTML_EQUALS__id__E_PARSER_CLEAN_HTML_EQUALS__%2Ba%28%29%2F%2F}\"+\"@\"+\"a\"; return true;'>a</a>", '', '<a href="/a">a</a>'),
+				'code samples'          => array('<pre>{A} $b &lt; c</pre>', '', '<pre>{A} $b &lt; c</pre>'),
+				'a code block'          => array($code, '', $code),
+				'the editor\'s objects' => array('<img src="/a.gif" data-mce-object="video" data-mce-fragment="1">', 'data-mce-object', '<img src="/a.gif" data-mce-fragment="1">'),
+			);
+		}
+
+		/**
+		 * @dataProvider textsTheEditorHandsOver
+		 * @param string $content
+		 * @param string $leftOut
+		 * @param string $text
+		 */
+		public function testTheEditorIsAnsweredWithATextWithoutScript($content, $leftOut, $text)
+		{
+			$this->assertSame('e107-word='.$leftOut."\n".'[html]'.$text.'[/html]', $this->answerTo($content, e_UC_PUBLIC));
+		}
+
+		/**
+		 * @dataProvider textsTheEditorHandsOver
+		 * @param string $content
+		 */
+		public function testAnAuthorWhoMayNotPostScriptIsAnsweredWithTheTextAsItIs($content)
+		{
+			$this->assertSame("e107-word=\n".'[html]'.$content.'[/html]', $this->answerTo($content, e_UC_NOBODY));
+		}
+
+		/**
+		 * The server gives back what it read, so a comment that only it reads as one isn't handed back.
+		 */
+		public function testTheEditorIsAnsweredWithTheTextAsTheServerReadsIt()
+		{
+			foreach(array('<!--&#45;&#62;%s -->', '<!--&#62;%s -->', '<!-- &#45;-!>%s -->') as $comment)
+			{
+				$answer = $this->answerTo('<p>one</p>'.sprintf($comment, '<script>a();</script><b onclick="a()">b</b>').'<p>two</p>', e_UC_PUBLIC);
+
+				$this->assertStringContainsString('<p>one</p>', $answer);
+				$this->assertStringContainsString('<p>two</p>', $answer);
+				$this->assertStringNotContainsString('<script', $answer);
+				$this->assertSame(0, preg_match('/<b[^>]*onclick/', $answer), $answer);
+			}
+		}
+
+		/**
+		 * A text that was handed over is handed over the same again.
+		 */
+		public function testATextHandedOverTwiceStaysTheSame()
+		{
+			foreach($this->textsTheEditorHandsOver() as $name => $given)
+			{
+				$text = '[html]'.$given[2].'[/html]';
+
+				$this->assertSame("e107-word=\n".$text, $this->answerTo($given[2], e_UC_PUBLIC), $name);
+			}
+		}
+
+		public function testAnEditorThatGivesNoWordIsAnsweredWithTheTextAlone()
+		{
+			$this->assertSame('[html]<p>text</p>[/html]', $this->answerTo('<p>text</p>', e_UC_PUBLIC, null));
+			$this->assertSame('[html]<p>text</p>[/html]', $this->answerTo('<p>text</p>', e_UC_PUBLIC, "x\n<b>"));
+		}
+
+		public function testATextWithNothingInItIsAnAnswerToo()
+		{
+			$this->assertSame("e107-word=\n", $this->answerTo('<p>&nbsp;</p>', e_UC_PUBLIC));
+		}
+
+		/**
+		 * The editor is told what it can't keep of a text it opens or that is put into it.
+		 */
+		public function testTheEditorIsToldWhatItCannotKeep()
+		{
+			$text = '<p onclick="a()">one</p><script>a();</script>';
+
+			foreach(array('[html]'.$text.'[/html]' => array(), $text => array('html' => 1)) as $content => $more)
+			{
+				$this->assertSame("e107-word=onclick script\n".$text, $this->answerTo($content, e_UC_PUBLIC, 'e107-word', array('mode' => 'tohtml') + $more));
+				$this->assertSame("e107-word=\n".$text, $this->answerTo($content, e_UC_NOBODY, 'e107-word', array('mode' => 'tohtml') + $more));
+			}
+
+			$this->assertSame("e107-word=\n<p>one</p>", $this->answerTo('[html]<p>one</p>[/html]', e_UC_PUBLIC, 'e107-word', array('mode' => 'tohtml')));
+		}
+
+		/**
+		 * @param string      $content
+		 * @param int         $mayPostScript user class
+		 * @param string|null $word
+		 * @param array       $more
+		 * @return string what the editor is sent back
+		 */
+		private function answerTo($content, $mayPostScript, $word = 'e107-word', $more = array())
+		{
+			return $this->withPostClasses(e_UC_PUBLIC, $mayPostScript, function () use ($content, $word, $more)
+			{
+				$post = $_POST;
+				$_POST = $more + array('content' => $content, 'mode' => 'tobbcode') + ($word === null ? array() : array('word' => $word));
+				ob_start();
+
+				try
+				{
+					new e107TinyMceParser();
+
+					return ob_get_contents();
+				}
+				finally
+				{
+					ob_end_clean();
+					$_POST = $post;
+				}
+			});
 		}
 
 		public function testParsingofTable()

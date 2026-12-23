@@ -439,6 +439,110 @@ class e_formTest extends \Codeception\Test\Unit
 		}
 	}
 
+	/**
+	 * @return array[] a text as it is written, and whether it holds something the rich-text editor leaves out
+	 */
+	public function textsForAnEditorBox()
+	{
+		return array(
+			'text'                => array('<h2>Title</h2><p class="lead" title="a &quot;b&quot;">one <a href="/a?b=1&amp;c=2">two</a> &lt;script&gt;a();&lt;/script&gt; C:\\d</p>', false),
+			'embeds'              => array('<iframe src="https://example.com/map" width="600" height="450"></iframe><form action="/a" method="post"><input type="text" name="a"><button type="submit">Go</button></form>', false),
+			'a comment'           => array('<p>one</p><!-- <script>a();</script> --><p>two</p>', false),
+			'an email address'    => array("<p><a href=\"/contact\" onmouseover='window.status=\"mai\"+\"lto:\"+\"a\"+\"@\"+\"example.com\"; return true;' onmouseout='window.status=\"\";return true;'>a</a></p>", false),
+			'a script'            => array('<p>one</p><script>a(1 < 2, "b");</script><p>two</p>', true),
+			'an event attribute'  => array('<p><button type="button" class="c" onclick="a(this, \'b\')">one</button></p>', true),
+			'a data attribute'    => array('<ul class="nav"><li><a href="#one" data-toggle="tab">one</a></li></ul>', true),
+			'code samples'        => array('<pre class="a">if (b) { c(); }'."\n".'{SITENAME}</pre><code>{X}</code><script>a({b: 1});</script><p>{SITENAME}</p>', true),
+			'a code block'        => array('<p onclick="a()">[code]<b class="c">{X} &lt; &amp;amp; $c&nbsp;</b>[/code] [b]b[/b] &lt;i&gt; &amp;lt;</p>', true),
+			'signs in a script'   => array('<script>a("%20 %3C 100% \\\\n &amp;", `$1 ${b}`);'."\r\n\t".'</script>', true),
+			'a code in a status'  => array("<p><a href=\"/a\" onmouseover='window.status=\"mai\"+\"lto:\"+\"[b]\"+\"@\"+\"a\"; return true;'>a</a></p>", true),
+			'more than a status'  => array("<p><a href=\"/a\" onmouseover='window.status=\"a\"+b(); return true;'>a</a></p>", true),
+		);
+	}
+
+	/**
+	 * A text with script opens in a box without the rich-text editor, which says so, and saving the box as it stands keeps the text byte for byte.
+	 *
+	 * @dataProvider textsForAnEditorBox
+	 * @param string $written
+	 * @param bool   $holdsScript
+	 */
+	public function testAnEditorBoxShowsATextWithScriptAsSource($written, $holdsScript)
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form, $written, $holdsScript)
+		{
+			$tp = e107::getParser();
+
+			foreach (array('[html]'.$written.'[/html]', $written) as $text)
+			{
+				$stored = $tp->toDB($text);
+				$box = $form->editorBox($form->modelOf(array('body' => $stored)));
+
+				$form->assertSame($holdsScript, strpos($box, 'e-wysiwyg') === false, $box);
+				$form->assertSame($holdsScript, strpos($box, "<div class='alert alert-warning'>") !== false, $box);
+
+				if ($holdsScript || $text !== $written)
+				{
+					$form->assertSame($stored, $tp->toDB($form->editorBoxText(array('body' => $stored))));
+				}
+			}
+		});
+	}
+
+	public function testAnEditorBoxSaysWhyItShowsSource()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$box = $form->editorBox($form->modelOf(array('body' => '[html]<p onclick=&quot;a()&quot;>one</p>[/html]')));
+
+			$form->assertStringContainsString('shown as source code', $box);
+			$form->assertStringContainsString('before you save', $box);
+		});
+	}
+
+	public function testATextWithScriptStaysInTheRichTextEditorForSomebodyWhoMayNotPostIt()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$form->assertStringContainsString('e-wysiwyg', $form->editorBox($form->modelOf(array('body' => '[html]<p onclick=&quot;a()&quot;>one</p>[/html]'))));
+		}, e_UC_NOBODY);
+	}
+
+	/**
+	 * What a member sent in or keeps in their profile, and a text the page may have changed, go to the rich-text editor, whoever opens them.
+	 */
+	public function testATextFromSomebodyElseStaysInTheRichTextEditor()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$frm = e107::getForm();
+			$text = '[html]<p onclick=&quot;'.uniqid('a').'()&quot;>one</p>[/html]';
+
+			$form->assertStringContainsString('e-wysiwyg', $frm->bbarea('body', htmlspecialchars(e107::getParser()->htmlAsWritten($text), ENT_QUOTES)));
+			$form->assertStringContainsString('e-wysiwyg', $frm->bbarea('body', $frm->richTextValue($text, false)));
+			$form->assertStringNotContainsString('e-wysiwyg', $frm->bbarea('body', $frm->richTextValue($text)));
+			$form->assertStringContainsString('e-wysiwyg', e107::getUserExt()->renderElement(array('user_extended_struct_type' => EUF_RICHTEXTAREA, 'user_extended_struct_name' => 'about', 'user_extended_struct_values' => '', 'user_extended_struct_parms' => '', 'user_extended_struct_required' => 0), $text));
+		});
+	}
+
+	public function testATextWithScriptIsShownAsSourceAgainWhenItsFormIsNotSaved()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$model = $form->modelOf(array('body' => '[html]<p>stored</p>[/html]'));
+			$model->setPostedData(array('body' => '[html]<p onclick="'.uniqid('a').'()">posted &lt;b&gt;</p>[/html]'));
+			$box = $form->editorBox($model);
+
+			$form->assertStringNotContainsString('e-wysiwyg', $box);
+			$form->assertStringContainsString('posted &amp;lt;b&amp;gt;', $box);
+		});
+	}
+
 	public function testAnEditorBoxOutsideTheRichTextEditorKeepsItsValue()
 	{
 		$editor = e107::wysiwyg(null, true);
@@ -494,6 +598,45 @@ class e_formTest extends \Codeception\Test\Unit
 		{
 			e107::wysiwyg($editor);
 			$restorePrefs();
+		}
+	}
+
+	/**
+	 * What a member wrote is saved by the member's rights, and somebody who may post script saves it from a plain box as text again.
+	 */
+	public function testAMembersTextStaysATextInAPlainBox()
+	{
+		$editor = e107::wysiwyg(null, true);
+		e107::wysiwyg(false);
+
+		try
+		{
+			foreach(array('<script>a();</script> <b onclick="a()">one</b>', '[html]<p onclick="a()">one</p>&lt;script&gt;a();&lt;/script&gt;[/html]', '&amp;lt;b onclick=&quot;a()&quot;&amp;gt;one') as $written)
+			{
+				$this->withPostClasses(e_UC_NOBODY, e_UC_NOBODY, function () use ($written, &$member)
+				{
+					$member = e107::getParser()->toDB($written);
+				});
+				$this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function () use ($member)
+				{
+					foreach(array('text', 'textarea', 'bbarea', 'hidden', 'as a page outside the admin UI gives it') as $type)
+					{
+						$stored = $member;
+
+						for($saves = 0; $saves < 3; $saves++)
+						{
+							$shown = strpos($type, ' ') === false ? $this->shownInPlainBox($stored, $type, 'str', true) : html_entity_decode($this->_frm->plainTextValue($stored, false, null, true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+							$stored = e107::getParser()->toDB($shown);
+							self::assertStringContainsString('one', $stored, $type);
+							self::assertStringNotContainsString('<', $stored, $type);
+						}
+					}
+				});
+			}
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
 		}
 	}
 
@@ -1067,12 +1210,54 @@ class e_formTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @param callable $test
+	 * @param int      $class who may post script
+	 * @return void
+	 */
+	private function whereEverybodyMayPostScript($test, $class = e_UC_PUBLIC)
+	{
+		$restorePrefs = $this->withCorePrefs(array('wysiwyg' => true, 'wysiwyg_list' => array('tinymce4' => 'TinyMce4')));
+		$editor = e107::wysiwyg(null, true);
+
+		try
+		{
+			$this->withPostClasses(e_UC_PUBLIC, $class, $test);
+		}
+		finally
+		{
+			e107::wysiwyg($editor);
+			$restorePrefs();
+		}
+	}
+
+	/**
+	 * @param array $data
+	 * @return e_admin_model
+	 */
+	public function modelOf(array $data)
+	{
+		$model = new e_admin_model();
+		$model->setData($data);
+
+		return $model;
+	}
+
+	/**
+	 * @param e_admin_model $model
+	 * @return string the form's editor box for the model's body
+	 */
+	public function editorBox($model)
+	{
+		return $this->_frm->renderCreateFieldset('editor-box', array('fields' => array('body' => array('title' => 'Body', 'type' => 'bbarea', 'data' => 'str'))), $model);
+	}
+
+	/**
 	 * @param array  $data  the model's data
 	 * @param array  $field the editor box's declaration, beyond its type
 	 * @param string $name  the box's name in the form
 	 * @return string the box's content as the browser reads it
 	 */
-	private function editorBoxText(array $data, array $field = array(), $name = 'body')
+	public function editorBoxText(array $data, array $field = array(), $name = 'body')
 	{
 		$model = new e_admin_model();
 		$model->setData($data);

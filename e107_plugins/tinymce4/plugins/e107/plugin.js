@@ -11,7 +11,8 @@
 /*global tinymce:true */
 
 (function() {
-	var heldPrefix = 'e107-' + Math.random().toString(36).slice(2) + '-';
+	var answerWord = 'e107-' + Math.random().toString(36).slice(2);
+	var heldPrefix = answerWord + '-';
 
 	tinymce.create('tinymce.plugins.e107Plugin', {
 		
@@ -29,7 +30,7 @@
 					return;
 				}
 
-		        e.content = t['_e107_bbcode2html'](e.content, url, e.selection === true);
+		        e.content = t['_e107_bbcode2html'](e.content, url, ed, e.selection === true);
 
 				if (typeof e.content === 'string')
 				{
@@ -125,11 +126,16 @@
           //      alert(e.content); // remove comment to test.
 
 				if (e.set) {
-					e.content = t['_e107_bbcode2html'](e.content, url);
+					e.content = t['_e107_bbcode2html'](e.content, url, ed);
 				}
 
 				if (e.get) {
-					e.content = t['_e107_html2bbcode'](e.content, url);
+					e.content = t['_e107_html2bbcode'](e.content, url, ed, e);
+				}
+
+				if (e.source_view)
+				{
+					t['_e107_watchSourceCode'](ed, url);
 				}
 
 
@@ -404,38 +410,147 @@
 			return typeof html === 'string' ? html.split(heldPrefix).join('') : html;
 		},
 
+		/**
+		 * Script typed in the Source code window can't stay in the editor, so the text then goes on in the plain box.
+		 */
+		_e107_watchSourceCode : function(ed, url) {
+			var t = this;
+			var win = ed.windowManager.windows[ed.windowManager.windows.length - 1];
+
+			if (!win || !win.find('#code')[0])
+			{
+				return;
+			}
+
+			win.find('form')[0].on('submit', function(e) {
+				var text = e.data.code;
+				var answer = t['_e107_ask'](url, { content: text, mode: 'tobbcode' });
+
+				if (!answer.failed && !answer.leftOut)
+				{
+					return;
+				}
+
+				e.preventDefault();
+				e.stopImmediatePropagation();
+
+				if (answer.failed)
+				{
+					ed.windowManager.alert(ed.settings.e107_not_converted[0]);
+
+					return;
+				}
+
+				win.close();
+				t['_e107_goOnAsSource'](ed, text);
+			}, true);
+		},
+
+		_e107_goOnAsSource : function(ed, text) {
+			var box = ed.getElement();
+			var note = document.createElement('div');
+
+			ed.save = function() {};
+			ed.remove();
+
+			note.className = 'alert alert-warning';
+			note.textContent = ed.settings.e107_as_source[0];
+			box.parentNode.insertBefore(note, box);
+			box.value = text.indexOf('[html]') === -1 ? '[html]' + text + '[/html]' : text;
+			box.focus();
+		},
+
+		_e107_tellLeftOut : function(ed, message, leftOut) {
+			var text = tinymce.DOM.encode(this['_e107_naming'](message, leftOut));
+			var tell = function() {
+				ed.notificationManager.open({ text: text, type: 'warning' });
+			};
+
+			if (ed.initialized)
+			{
+				tell();
+			}
+			else
+			{
+				ed.once('init', tell);
+			}
+		},
+
+		_e107_naming : function(message, leftOut) {
+			return message[0].replace('[x]', function() { return leftOut.split(' ').join(', '); });
+		},
+
+		/**
+		 * Keeps the editor's text, and what the page would save of it, as they are.
+		 */
+		_e107_stop : function(ed, e, text) {
+			var event = window.event;
+
+			if (event && event.type === 'submit')
+			{
+				event.preventDefault();
+			}
+
+			if (e.source_view)
+			{
+				ed.windowManager.close();
+			}
+
+			ed.windowManager.alert(text);
+
+			throw new Error('The text was not handed over');
+		},
+
+		/**
+		 * The answer begins with the word it was asked with, so that a login page or an error isn't taken for one.
+		 */
+		_e107_ask : function(url, data) {
+			var given = $.ajax({
+				type: 'POST',
+				url: url + '/parser.php',
+				data: tinymce.extend({ word: answerWord }, data),
+				async: false,
+				dataType: 'html'
+			}).responseText || '';
+			var answer = new RegExp('^\\s*' + answerWord + '=([^\\n]*)\\n([\\s\\S]*)$').exec(given);
+
+			return answer ? { leftOut: answer[1], text: answer[2] } : { failed: true, leftOut: '', text: given };
+		},
+
 		// HTML -> BBCode in PunBB dialect
-		_e107_html2bbcode : function(s, url) {
+		_e107_html2bbcode : function(s, url, ed, e) {
 			s = tinymce.trim(s);
 
             if(s === '')
             {
                 return '';
             }
-        //    console.log('html2bbcode '+ s);
 
-			var p = $.ajax({
-					type: "POST",
-					url: url + "/parser.php",
-					data: { content: s, mode: 'tobbcode' },
-					async: false,
+			var answer = this['_e107_ask'](url, { content: s, mode: 'tobbcode' });
+			var told = this['_e107_told'] || '';
+			var isNew = tinymce.grep(answer.leftOut.split(' '), function(name) { return (' ' + told + ' ').indexOf(' ' + name + ' ') === -1; }).length;
 
-					dataType: "html",
-					success: function(html) {
-				      return html;
-				    },
-				     error: function (request, status, error) {
-                        console.log(request.responseText);
-                    }
-				}).responseText;
+			if (answer.failed)
+			{
+				if (e.selection)
+				{
+					return s;
+				}
 
-			return p;
+				this['_e107_stop'](ed, e, ed.settings.e107_not_converted[0]);
+			}
 
-			
+			if (answer.leftOut && isNew && e.save)
+			{
+				this['_e107_told'] = told + ' ' + answer.leftOut;
+				this['_e107_stop'](ed, e, this['_e107_naming'](ed.settings.e107_not_saved, answer.leftOut));
+			}
+
+			return answer.text;
 		},
 
 		// BBCode -> HTML from PunBB dialect
-		_e107_bbcode2html : function(s, url, isHtml) {
+		_e107_bbcode2html : function(s, url, ed, isHtml) {
 			s = tinymce.trim(s);
 
 			if(s === '')
@@ -446,24 +561,19 @@
 		// FIXME mod-security might block the ajax call below with Rules: 942230, 949110, 980130 - reason yet unknown.
         //    console.log('bbcode2html '+ s);
 
-			var p = $.ajax({
-					type: "POST",
-					url: url + "/parser.php",
-					data: { content: s, mode: 'tohtml', html: isHtml ? 1 : 0 },
-					async: false,
+			var answer = this['_e107_ask'](url, { content: s, mode: 'tohtml', html: isHtml ? 1 : 0 });
 
-					dataType: "html",
-					success: function(html) {
-				      return html;
-				    },
-				    error: function (request, status, error) {
-                        console.log(request.responseText);
-                    }
-				}).responseText;
+			if (answer.leftOut)
+			{
+				this['_e107_tellLeftOut'](ed, isHtml ? ed.settings.e107_left_out : ed.settings.e107_not_kept, answer.leftOut);
+			}
 
-				return p;
+			if (answer.leftOut && isHtml)
+			{
+				this['_e107_told'] = (this['_e107_told'] || '') + ' ' + answer.leftOut;
+			}
 
-			
+			return answer.failed && isHtml ? s : answer.text;
 		}
 	});
 

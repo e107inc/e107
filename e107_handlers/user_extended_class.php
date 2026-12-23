@@ -1555,7 +1555,7 @@ class e107_user_extended
 
 			case EUF_RICHTEXTAREA : // rich textarea (using WYSIWYG editor)
 					$frm = e107::getForm();
-					$richText = $frm->richTextValue($curval);
+					$richText = $frm->richTextValue($curval, false);
 
 					return $frm->bbarea($fname, ($richText === null) ? $tp->attributeValue($curval) : $richText);
 

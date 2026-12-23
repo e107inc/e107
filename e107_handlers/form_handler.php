@@ -147,6 +147,9 @@ class e_form
 {
 	use e_admin_optarray;
 
+	/** @var array<string, string|null> what {@see e_form::boxShows()} was given for each text, by its hash */
+	private static $textsInBoxes = array();
+
 	protected   $_tabindex_counter = 0;
 	protected   $_tabindex_enabled = true;
 	protected   $_cached_attributes = array();
@@ -2629,7 +2632,18 @@ class e_form
 
 		$options['class'] 	= 'tbox bbarea '.($size ? ' '.$size : '').$wysiwygClass.' e-autoheight form-control';
 */
-		$options['class'] 	= 'tbox bbarea '.($size ? ' '.$size : '').' e-wysiwyg e-autoheight form-control';
+		if (!isset($options['wysiwyg']))
+		{
+			$options['wysiwyg'] = true;
+		}
+
+		$source = e107::wysiwyg($options['wysiwyg'], true) === 'tinymce4' ? $this->sourceOf($value) : null;
+		$options['class'] 	= 'tbox bbarea '.($size ? ' '.$size : '').($source === null ? ' e-wysiwyg' : '').' e-autoheight form-control';
+
+		if ($source !== null)
+		{
+			$value = htmlspecialchars($source, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		}
 
 		if (isset($options['id']) && !empty($options['id']))
 		{
@@ -2638,11 +2652,6 @@ class e_form
 		else
 		{
 			$help_tagid 		= $this->name2id($name). '--preview';
-		}
-
-		if (!isset($options['wysiwyg']))
-		{
-			$options['wysiwyg'] = true;
 		}
 
 		//if(e107::wysiwyg(true) === false || $wysiwyg === false) // bbarea loaded, so activate wysiwyg (if enabled in preferences)
@@ -2662,7 +2671,12 @@ class e_form
 		<div class='field-spacer'><!-- --></div>\n";
 
 
-		if(e107::wysiwyg() === true) // && $wysiwyg !== false)
+		if($source !== null)
+		{
+			e107::lan('tinymce4');
+			$ret .= "<div class='alert alert-warning'>".$this->asElementContent(defset('LAN_TMCE_AS_SOURCE'))."</div>\n";
+		}
+		elseif(e107::wysiwyg() === true) // && $wysiwyg !== false)
 		{
 			$eParseList = e107::getConfig()->get('e_parse_list');
 
@@ -2717,6 +2731,39 @@ class e_form
 		*/
 
 
+	}
+
+	/**
+	 * Have {@see e_form::bbarea()} open a text as source where it holds script.
+	 *
+	 * @param mixed       $text   what the browser will read as the box's text
+	 * @param string|null $stored the text as it was saved, '' where it was posted, null where it can't be opened as source
+	 * @return void
+	 */
+	protected function boxShows($text, $stored = '')
+	{
+		self::$textsInBoxes[md5(is_string($text) ? $text : '')] = $stored;
+	}
+
+	/**
+	 * @param string $value an editor box's content
+	 * @return string|null the text to show as source, which is saved as it was where the box is left as it is; null where the text has no script that the current user may save, or {@see e_form::boxShows()} wasn't given it
+	 */
+	private function sourceOf($value)
+	{
+		$text = html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+		$hash = md5($text);
+
+		if (!isset(self::$textsInBoxes[$hash]) || !check_class(e107::getPref('post_html')) || !check_class(e107::getPref('post_script', e_UC_NOBODY)))
+		{
+			return null;
+		}
+
+		$stored = self::$textsInBoxes[$hash];
+		$source = ($stored === '') ? $text : $this->tp->textStoredAs($stored);
+		$this->tp->toDBLeavingOutScript($source, $leftOut);
+
+		return empty($leftOut) ? null : $source;
 	}
 
 	/**
@@ -8670,6 +8717,8 @@ var_dump($select_options);*/
 
 		if ($model->getPostedData($path) !== null)
 		{
+			$this->boxShows($model->getPostedData($path));
+
 			return $value;
 		}
 
@@ -8697,10 +8746,11 @@ var_dump($select_options);*/
 	 *
 	 * The answer is for a box drawn by {@see e_form::bbarea()} with its default wysiwyg option.
 	 *
-	 * @param mixed $stored the text as saved
+	 * @param mixed $stored        the text as saved
+	 * @param bool  $mayHoldScript false where its author may not post script, or where the site doesn't print any with it, so that it isn't opened as source
 	 * @return string|null the text with its markup characters encoded, ready for a textarea's content, or null where the box's value is not read as HTML or is not text
 	 */
-	public function richTextValue($stored)
+	public function richTextValue($stored, $mayHoldScript = true)
 	{
 		if (!is_string($stored) || !check_class(e107::getPref('post_html')))
 		{
@@ -8717,6 +8767,7 @@ var_dump($select_options);*/
 		}
 
 		$text = (strpos($stored, '[html]') !== false) ? $this->tp->htmlAsWritten($stored) : $stored;
+		$this->boxShows($text, $mayHoldScript ? $stored : null);
 
 		return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	}
