@@ -2226,7 +2226,7 @@ class e_parse
 
 		if ($opts['value'])
 		{
-			return preg_replace('#<(?=[a-z/!?])#i', '&lt;', $text);
+			return str_replace('<', '&lt;', $text);
 		}
 
 		return $this->holdsOnlyPlainFormatting($this->restoreEntities($text)) ? $text : $this->storedHtmlWithoutScript($text, false);
