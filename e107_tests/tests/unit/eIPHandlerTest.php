@@ -353,7 +353,7 @@
 
 		public function testAMainAdministratorCanSaveSettingsWithAnAddressThatIsOnTheBanList()
 		{
-			$save = "foreach (array(USEREMAIL, 'bob@example.org') as \$email) { \$data = array('data' => array('user_email' => \$email), 'errors' => array()); e107::getUserSession()->userValidation(\$data); echo '@@'.\$email.(isset(\$data['errors']['user_email']) ? ' REFUSED@@' : ' KEPT@@'); } ";
+			$save = "require_once(e_HANDLER.'validator_class.php'); foreach (array(USEREMAIL, 'bob@example.org') as \$email) { \$data = array('data' => array('user_email' => \$email), 'errors' => array()); e107::getUserSession()->userValidation(\$data); echo '@@'.\$email.(isset(\$data['errors']['user_email']) ? ' REFUSED@@' : ' KEPT@@'); } ";
 
 			$this->assertFalse($this->isRefused($this->bansOn(array('*.example.org')), 'ann@example.org', '0', 0, $save));
 			$this->assertStringContainsString('@@ann@example.org KEPT@@', $this->banPage);
