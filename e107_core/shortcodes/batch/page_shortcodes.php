@@ -126,7 +126,9 @@ class cpage_shortcodes extends e_shortcode
 
 		if(varset($parm['strip']) === 'blocks')
 		{
-			$text = e107::getParser()->stripBlockTags($text);
+			$tp = e107::getParser();
+			$readAsOne = $tp->isInDoubt($text) || preg_match('/<!---?>/', (string) $text);
+			$text = $tp->stripBlockTags($readAsOne ? $tp->inOneReading($text) : $text);
 		}
 
 		if(!empty($parm['raw']))
