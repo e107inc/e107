@@ -1866,11 +1866,12 @@ class e107_user_extended
 
 
 	/**
-	 * @param string[] $identifiers a DB Table Field's table, then the columns it reads
+	 * @param string|string[] $values a DB Table Field's user_extended_struct_values: its table, then the columns it reads
 	 * @return bool false when the table is one core keeps credentials or logs in, or a column's name says it holds a password, salt, session, token or secret, or it is the address or name members sign in with or their settings, which hold a second password hash
 	 */
-	private function isReadableDbField(array $identifiers)
+	public function isReadableDbField($values)
 	{
+		$identifiers = array_map('trim', is_array($values) ? $values : explode(',', (string) $values));
 		$table = strtolower((string) array_shift($identifiers));
 		$readable = !in_array($table, array('core', 'tmp', 'session', 'user_session', 'online', 'generic', 'admin_log', 'audit_log', 'dblog', 'admin_history', 'mail_recipients', 'alt_auth'), true);
 
