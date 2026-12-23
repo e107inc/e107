@@ -1198,7 +1198,7 @@ class eIPHandler
 			$ban_ip = $this->getIP();
 		}
 		$ban_ip = preg_replace('/[^\w@\.:]*/', '', urldecode($ban_ip)); // Make sure no special characters
-		if (!$ban_ip)
+		if (!$ban_ip || $this->isPartOfAnAddress($ban_ip))
 		{
 			return FALSE;
 		}
@@ -1235,6 +1235,18 @@ class eIPHandler
 
 		$this->regenerateFiles();
 		return TRUE;
+	}
+
+
+	/**
+	 * Whether a text looks like an IPv6 address but isn't a whole one, so it names no single visitor; an x stands for any digit.
+	 *
+	 * @param string $text
+	 * @return bool
+	 */
+	private function isPartOfAnAddress($text)
+	{
+		return strpos($text, ':') !== false && strpos($text, '@') === false && filter_var(str_replace('x', '0', $text), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false;
 	}
 
 
