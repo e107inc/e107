@@ -2411,6 +2411,116 @@ EXPECTED;
 		self::assertSame($sent, $this->tp->inOneReading($sent, true));
 	}
 
+	/**
+	 * @return array the text as stored, and as sent
+	 */
+	public function textsWithACodeInAnEnd()
+	{
+		$tail = '<i title=&quot;b&quot;>c</i>';
+		$sent = '&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62;';
+
+		return array(
+			'behind the start of a comment' => array('<!--{e_CORE}>' . $tail . '-->', '<!--&#123;e_CORE}&#62;' . $sent . '-->'),
+			'behind one more hyphen'        => array('<!---{e_SYSTEM}>' . $tail . '-->', '<!---&#123;e_SYSTEM}&#62;' . $sent . '-->'),
+			'in the end of a comment'       => array('<!-- a -{e_HANDLER}->' . $tail . '-->', '<!-- a -&#123;e_HANDLER}-&#62;' . $sent . '-->'),
+			'in a marked end'               => array('<!-- a --{e_CORE}!>' . $tail . '-->', '<!-- a --&#123;e_CORE}!&#62;' . $sent . '-->'),
+			'two in a row'                  => array('<!-- a -{e_CORE}{e_SYSTEM}->' . $tail . '-->', '<!-- a -&#123;e_CORE}&#123;e_SYSTEM}-&#62;' . $sent . '-->'),
+			'one in another'                => array('<!-- a -{e_{e_CORE}CORE}->' . $tail . '-->', '<!-- a -&#123;e_&#123;e_CORE}CORE}-&#62;' . $sent . '-->'),
+			'in the end of an iframe'       => array('<iframe><{e_CORE}/iframe>' . $tail . '</iframe>', '<iframe>&lt;{e_CORE}/iframe&#62;' . $sent . '</iframe>'),
+			'in the end of a noscript'      => array('<noscript><!-- </no{e_CORE}script>' . $tail . ' --></noscript>', '<noscript><!-- &lt;/no&#123;e_CORE}script&#62;' . $sent . ' --></noscript>'),
+			'a bbcode marker in an iframe'  => array('<iframe><<!-- bbcode-html-end -->/iframe>' . $tail . '</iframe>', '<iframe>&lt;<!-- bbcode-html-end -->/iframe&#62;' . $sent . '</iframe>'),
+			'html before a bbcode marker'   => array('<iframe><[html]<!-- bbcode-html-end -->/iframe>' . $tail . '</iframe>', '<iframe>&lt;[html]<!-- bbcode-html-end -->/iframe&#62;' . $sent . '</iframe>'),
+			'a bbcode marker in a comment'  => array('<!-- a <!-- bbcode-html-end --><p title=&quot;b&quot;>c</p>', '<!-- a &lt;!-- bbcode-html-end --><p title="b">c</p>'),
+			'a marker with a constant in it' => array('<!-- a <!-- bbcode{e_CORE}-html-start --><p title=&quot;b&quot;>c</p>', '<!-- a &lt;!-- bbcode&#123;e_CORE}-html-start --><p title="b">c</p>'),
+			'a constant in its start'       => array('<!-- a <!{e_CORE}-- bbcode-html-end --><p title=&quot;b&quot;>c</p>', '<!-- a &lt;!&#123;e_CORE}-- bbcode-html-end --><p title="b">c</p>'),
+			'a constant in its name'        => array('<!-- a <!-- bb{e_CORE}code-html-end --><p title=&quot;b&quot;>c</p>', '<!-- a &lt;!-- bb&#123;e_CORE}code-html-end --><p title="b">c</p>'),
+			'a code in its name'            => array('<!-- a <!-- bb|X|code-html-end --><p title=&quot;b&quot;>c</p>', '<!-- a &lt;!-- bb|X|code-html-end --><p title="b">c</p>'),
+			'the other marker'              => array('<!-- a <!-- bbcode-html-start --><p title=&quot;b&quot;>c</p>', '<!-- a &lt;!-- bbcode-html-start --><p title="b">c</p>'),
+		);
+	}
+
+	/**
+	 * @dataProvider textsWithACodeInAnEnd
+	 * @param string $stored
+	 * @param string $sent
+	 */
+	public function testAMailAndAFeedShowACodeInAnEndAsThePageDoes($stored, $sent)
+	{
+		$feed = $this->tp->ampEncode(str_replace('<!-- bbcode-html-end -->', '', $sent));
+
+		self::assertSame('<p>a</p>' . $sent, $this->tp->toEmail('<p>a</p>' . $stored));
+		self::assertSame('<![CDATA[<p>a</p>' . $feed . ']]>', $this->tp->toRss('<p>a</p>' . $stored, true));
+		self::assertSame($stored, $this->tp->inOneReading($stored, true));
+	}
+
+	public function testAMailKeepsTheCodesOfAComment()
+	{
+		foreach (array('<style>@media a { td { b: c } }</style><a href="|LINK|">{X: y=z} - |NAME|</a> -', '|NAME|', '<!-- ', '<td width="{X}">a < b', 'a << b <{X} c', '<img src="data:image/png;base64,' . str_repeat('a', 1200000) . '">') as $text)
+		{
+			$outlook = '<!--[if mso]>' . $text . '<![endif]-->';
+
+			self::assertSame($outlook, $this->tp->inOneReading($outlook, true, true));
+		}
+
+		self::assertSame('<!--{X}-->', $this->tp->inOneReading('<!--{X}-->', true, true));
+		self::assertSame('<!--[if mso]><img src="' . SITEURLBASE . e_IMAGE_ABS . 'a.png"><![endif]-->', $this->tp->toEmail('<!--[if mso]><img src="{e_IMAGE}a.png"><![endif]-->'));
+	}
+
+	public function testACommentInAMailEndsNoElementAroundIt()
+	{
+		foreach (array('noembed', 'noframes', 'noscript', 'textarea', 'title', 'xmp') as $name)
+		{
+			foreach (array('>', ' >', '/>', "\n>") as $end)
+			{
+				$comment = '<!-- a </' . $name . $end . '<b>c</b> -->';
+				$inert = '<!-- a &lt;/' . $name . str_replace('>', '&#62;', $end) . '&lt;b&#62;c&lt;/b&#62; -->';
+
+				self::assertSame("<$name>$inert</$name>", $this->tp->inOneReading("<$name>$comment</$name>", true));
+				self::assertSame("<p>$comment</p>", $this->tp->inOneReading("<p>$comment</p>", true));
+				self::assertSame("<$name></$name>$comment", $this->tp->inOneReading("<$name></$name>$comment", true));
+			}
+
+			self::assertSame("<$name><!-- </{$name}s> --></$name>", $this->tp->inOneReading("<$name><!-- </{$name}s> --></$name>", true));
+			self::assertSame("<$name><iframe>&lt;/$name&#62;&lt;b&#62;c&lt;/b&#62;</iframe></$name>", $this->tp->inOneReading("<$name><iframe></$name><b>c</b></iframe></$name>", true));
+		}
+	}
+
+	public function testATypedEndOfAnElementLeavesTheCommentsOfAMail()
+	{
+		foreach (array('<p><!-- a </> </ b> </x> --></p>', '<iframe><noscript></iframe><!-- </noscript><b>a</b> -->', '<XMP></xmp><!-- </xmp> -->') as $html)
+		{
+			self::assertSame($html, $this->tp->inOneReading($html, true));
+		}
+
+		self::assertSame('<XMP><!-- &lt;/xmp&#62; --></XMP>', $this->tp->inOneReading('<XMP><!-- </xmp> --></XMP>', true));
+		self::assertSame('<xmp><!-- &lt;/XMP&#62; --></xmp>', $this->tp->inOneReading('<xmp><!-- </XMP> --></xmp>', true));
+
+		$stored = '<noscript>a &lt;/noscript </noscript><!--[if mso]><p>a</p><![endif]-->--!&#62;';
+
+		self::assertSame($stored, $this->tp->toEmail($stored));
+	}
+
+	public function testAnAngleBracketBeforeACodeInAValueMattersOnlyWhereCodesFollow()
+	{
+		foreach (array('|X|', '<!-- bbcode-html-end -->') as $code)
+		{
+			$html = '<noscript>a</noscript><p title="b <' . $code . ' c">d</p>';
+
+			self::assertSame($html, $this->tp->inOneReading($html));
+			self::assertSame($html, $this->tp->inOneReading($html, true));
+			self::assertStringContainsString('&lt;', $this->tp->inOneReading($html, true, true));
+		}
+	}
+
+	public function testAMailWithManyCommentStartsInAStyleIsReadOnce()
+	{
+		$html = '<style>' . str_repeat('<!-- ', 40000) . '</style><!-- a -->';
+		$start = microtime(true);
+
+		self::assertSame($html, $this->tp->inOneReading($html, true, true));
+		self::assertLessThan(2, microtime(true) - $start);
+	}
+
 	public function testAMailAndAFeedReadATextBeforeItsConstantsAreFilledIn()
 	{
 		$stored = '<a href=&quot;<!----{e_HANDLER}><i title=&quot;b&quot;>-->&quot;>c</a>';

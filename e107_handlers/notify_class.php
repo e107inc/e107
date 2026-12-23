@@ -287,7 +287,7 @@ class notify
 		$tp = e107::getParser();
 		$sql = e107::getDb();
 
-		$message = $tp->replaceConstants($message, "full");
+		$message = $tp->replaceConstants($tp->inOneReading($message, true, true), "full");
 	//	$message = $tp->toEmail($message);
 		$emailFilter = '';
 		$notifyTarget = $this->notify_prefs['event'][$id]['class'];

@@ -1102,7 +1102,7 @@ class e107MailManager
 
 		if ($this->lastReading[0] !== $this->currentMailBody)
 		{
-			$this->lastReading = array($this->currentMailBody, $tp->inOneReading($this->currentMailBody, true));
+			$this->lastReading = array($this->currentMailBody, $tp->inOneReading($this->currentMailBody, true, true));
 		}
 
 		$body = $this->lastReading[1];

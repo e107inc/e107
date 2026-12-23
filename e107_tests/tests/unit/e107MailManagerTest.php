@@ -109,6 +109,24 @@ class e107MailManagerTest extends \Test\Unit
 		self::assertSame('<!--[if mso]><p>Ann</p><![endif]--><p title=&quot;&quot;>Ann</p>', $mail['email_body']);
 	}
 
+	public function testACodeEndsNoCommentOfAMail()
+	{
+		$tail = '<i title=&quot;b&quot;>c</i>';
+		$values = array('USERNAME' => 'Ann', 'SIGNUP_LINK' => '', 'UNSUBSCRIBE' => '', 'UNSUBSCRIBE_MESSAGE' => '', 'SUBJECT' => 'a --');
+
+		foreach (array('<!-- |SUBJECT|>' . $tail . '-->', '<!-- a -|UNSUB|UNSUBSCRIBE|SCRIBE_MESSAGE|->' . $tail . '-->', '<!-- a -{NO_SUCH_CODE={b}->' . $tail . '-->', '<!-- a -{NO_SUCH_CODE=<}->' . $tail . '-->', '<iframe></ifr|UNSUB|UNSUBSCRIBE|SCRIBE_MESSAGE|ame>' . $tail . '</iframe>', '<!----|SIGNUP_LINK|>' . $tail . '-->', '<!-- a -|SIGNUP_LINK|->' . $tail . '-->', '<iframe><|SIGNUP_LINK|/iframe>' . $tail . '</iframe>', '<noscript><p title=&quot;<|SIGNUP_LINK|/noscript><i title=b&quot;>d</p></noscript>') as $body)
+		{
+			foreach (array(array(), array('mail_body_parse' => 1, 'mail_send_style' => 'blank')) as $options)
+			{
+				$mail = $this->mailedBlock('<p>|USERNAME|</p>' . $body, $values, $options);
+
+				self::assertStringStartsWith('<p>Ann</p><', $mail['email_body']);
+				self::assertStringContainsString('&lt;i', $mail['email_body']);
+				self::assertStringNotContainsString('<i ', $mail['email_body']);
+			}
+		}
+	}
+
 	public function testEachMailOfAManagerHasItsOwnText()
 	{
 		$manager = new e107MailManager();
