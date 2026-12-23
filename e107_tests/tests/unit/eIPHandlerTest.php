@@ -364,6 +364,39 @@ class eIPHandlerTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] what add_ban() is given, whether it stores it
+	 */
+	public function addressesToBan()
+	{
+		return array(
+			'two groups' => array('0000:0000', false),
+			'two groups with letters' => array('2001:0db8', false),
+			'six groups' => array('0000:0000:0000:0000:0000:ffff', false),
+			'an address and a port, encoded' => array('1234:162e00:0000', false),
+			'an encoded address' => array('0000:0000:0000:0000:0000:ffff:0a4d:6305', true),
+			'a short form' => array('2001:db8::6305', true),
+			'a dotted address' => array('10.77.99.6', true),
+			'a range' => array('2001:db8:6305::/48', true),
+			'an email address' => array('ann@banned.example', true),
+		);
+	}
+
+	/**
+	 * @dataProvider addressesToBan
+	 * @param string $address
+	 * @param bool $stored
+	 */
+	public function testABanIsStoredOnlyForAWholeAddress($address, $stored)
+	{
+		$this->ip->__construct();
+
+		$answer = $this->ip->add_ban(2, self::REASON, $address, 0);
+
+		self::assertSame($stored, $answer);
+		self::assertCount($stored ? 1 : 0, $this->rowsThisTestWrote());
+	}
+
+	/**
 	 * A ban another request wrote between add_ban()'s look-up and its insert is answered as already banned.
 	 */
 	public function testABanAnotherRequestWroteFirstIsAnsweredAsAlreadyBanned()
