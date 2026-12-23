@@ -475,6 +475,80 @@ class redirectionTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider queriesBehindAnException
+	 * @param string $asked
+	 * @param bool $open
+	 */
+	public function testAMembersOnlyExceptionReadsTheQueryBehindAnAddressOfIndexPhp($asked, $open)
+	{
+		$php = "e107::getConfig()->set('membersonly_enabled', 1)->set('membersonly_exceptions', array('faqs/first', 'index.php'))"
+			."->set('e_url_list', array('faqs' => 'faqs'))->set('url_disable_pathinfo', 1); fwrite(STDERR, '@@asked@@'); e107::getRedirect()->checkMembersOnly(); fwrite(STDERR, '@@open@@');";
+
+		putenv('REQUEST_URI='.$asked);
+
+		try
+		{
+			list($output) = $this->runInBootedCliDefining(array('USER' => false, 'USERID' => 0, 'e_SINGLE_ENTRY' => true), $php, self::buffered());
+		}
+		finally
+		{
+			putenv('REQUEST_URI');
+		}
+
+		preg_match_all('/@@(asked|open)@@/', implode("\n", $output), $marks);
+
+		self::assertSame($open ? array('asked', 'open') : array('asked'), $marks[1], implode("\n", $output));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function queriesBehindAnException()
+	{
+		return array(
+			'a category'                           => array('/faqs/first', true),
+			'a category whose name takes the query' => array('/faqs/first/?p=2', false),
+			'a category and another in its query'  => array('/faqs/first?&cat=second', false),
+			'a category and another in its path'   => array('/faqs/first/&cat=second', false),
+			'a category and an item in its query'  => array('/faqs/first?id=2', false),
+			'the front page'                       => array('/', true),
+			'the front page and a tracking name'   => array('/?utm_source=letter', true),
+			'the front page and a page number'     => array('/?11', false),
+			'index.php and a page number'          => array('/index.php?id=11', false),
+		);
+	}
+
+	/**
+	 * @dataProvider namesASiteIsAskedUnder
+	 * @param string $exception
+	 * @param bool $open
+	 */
+	public function testAMembersOnlyExceptionOpensAScriptByItsPathAndNotByTheNameOfTheSite($exception, $open)
+	{
+		$php = "\$_SERVER['HTTP_HOST'] = 'guide.example.org'; \$_SERVER['PHP_SELF'] = e_HTTP.'news.php'; "
+			."e107::getConfig()->set('membersonly_enabled', 1)->set('membersonly_exceptions', array('".$exception."')); fwrite(STDERR, '@@asked@@'); e107::getRedirect()->checkMembersOnly(); fwrite(STDERR, '@@open@@');";
+
+		list($output) = $this->runInBootedCliDefining(array('USER' => false, 'USERID' => 0, 'e_SELF' => 'http://guide.example.org/news.php', 'e_PAGE' => 'news.php'), $php, self::buffered());
+		preg_match_all('/@@(asked|open)@@/', implode("\n", $output), $marks);
+
+		self::assertSame($open ? array('asked', 'open') : array('asked'), $marks[1], implode("\n", $output));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function namesASiteIsAskedUnder()
+	{
+		return array(
+			'the script'                         => array('news.php', true),
+			'the script by its full address'     => array('https://guide.example.org/news.php', true),
+			'a word in the name'                 => array('guide', false),
+			'a name the settings do not have'    => array('guide.example.org', false),
+			'the script by another full address' => array('https://example.org/news.php', false),
+		);
+	}
+
+	/**
 	 * Clears the session's copy of a remembered address for one test; call what it returns in a finally block.
 	 *
 	 * @param string $name a name stored with {@see redirection::setCookie()}
