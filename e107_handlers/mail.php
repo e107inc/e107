@@ -226,6 +226,11 @@ class e107Email extends PHPMailer
 		$this->CharSet = 'utf-8';
 		$this->setLanguage(CORE_LC);
 
+		if(self::$validator === 'php')
+		{
+			self::$validator = 'auto';
+		}
+
 
 		if (($overrides === false) || !is_array($overrides))
 		{
@@ -1447,6 +1452,45 @@ class e107Email extends PHPMailer
 		}
 
 		return $this->Body;
+	}
+
+	/**
+	 * {@see PHPMailer::html2text()}, without what stands in a <head>, <title>, <style> or <script> anywhere in $html, but with what stands behind </body>.
+	 *
+	 * @param string $html
+	 * @param bool|callable $advanced
+	 * @return string
+	 */
+	public function html2text($html, $advanced = false)
+	{
+		if(!is_callable($advanced))
+		{
+			foreach(array('head', 't[iI]tle', 'style', 'scr[iI]pt') as $name)
+			{
+				$parts = preg_split('~</' . $name . '>~i', $html);
+				$last = array_pop($parts);
+				$html = implode('', preg_replace('~<' . $name . '.*~is', '', $parts)) . $last;
+			}
+
+			$html = str_ireplace('</body>', '', $html);
+		}
+
+		return parent::html2text($html, $advanced);
+	}
+
+	/**
+	 * {@see PHPMailer::createHeader()}, with a priority that is no integer turned into one.
+	 *
+	 * @return string
+	 */
+	public function createHeader()
+	{
+		if($this->Priority !== null)
+		{
+			$this->Priority = (int) $this->Priority;
+		}
+
+		return parent::createHeader();
 	}
 
 	/**
