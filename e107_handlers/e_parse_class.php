@@ -409,7 +409,7 @@ class e_parse
 	const REST_OF_A_TAG = '(?:[ \t\n\f\r/]++|[^ \t\n\f\r/>][^ \t\n\f\r/=>]*+(?:[ \t\n\f\r]*+=[ \t\n\f\r]*+(?:"[^"]*+"|\'[^\']*+\'|(?!["\'])[^ \t\n\f\r>]*+)|(?![ \t\n\f\r]*+=)))*+>';
 
 	/** @var string a pair of braces as {@see e_parse_shortcode::parseCodes()} reads it, with what stands between them */
-	private static $shortcodePattern = '#\{([A-Z][^\x02]*?\S)\}#';
+	private static $shortcodePattern = '#\{(?:([A-Z][^\x02]*?\S)\}|[A-Z][^\x02]*+(*SKIP)(*F))#';
 
 	/** @var string text, and the markup {@see e_parse::markupEnd()} reads, each whole */
 	private static $finishedMarkup = '~\A(?:[^<]++|<+(?=<)|<(?:(?![a-zA-Z/!?]|\z)[^<]*+|(?!!--)(?:[!?]|/(?![a-zA-Z]))[^>]*+>'
