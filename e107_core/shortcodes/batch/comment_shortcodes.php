@@ -504,7 +504,15 @@ class comment_shortcodes extends e_shortcode
 			return '';
 		}
 
-		return COMLAN_313.": ".$tp->toHTML($this->var['user_location'], TRUE);
+		$fields = e107::getUserExt();
+		$location = $fields->renderValue($this->var['user_location'], 'user_location');
+
+		if(empty($location))
+		{
+			return '';
+		}
+
+		return COMLAN_313.": ".(($fields->getFieldType('user_location') === EUF_RICHTEXTAREA) ? $location : $tp->toHTML($location, TRUE));
 	}
 
 

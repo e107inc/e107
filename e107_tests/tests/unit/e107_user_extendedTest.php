@@ -796,6 +796,17 @@
 			$this->assertSame('B &amp; Co', $this->ue->renderValue('b', 'user_radio'));
 		}
 
+		public function testARadioAnswerFindsItsChoiceHoweverItIsStored()
+		{
+			$this->haveRadioChoices('Paris[E_COMMA] France,Tea &amp; milk,Bed &amp; &quot;breakfast&quot;');
+
+			$this->assertSame('Paris, France', $this->ue->renderValue('Paris, France', 'user_radio'));
+			$this->assertSame('Tea &amp; milk', $this->ue->renderValue('Tea &amp; milk', 'user_radio'));
+			$this->assertSame('Tea &amp; milk', $this->ue->renderValue('Tea & milk', 'user_radio'));
+			$this->assertSame('Bed &amp; &quot;breakfast&quot;', $this->ue->renderValue('Bed &amp; &quot;breakfast&quot;', 'user_radio'));
+			$this->assertNull($this->ue->renderValue('Tea', 'user_radio'));
+		}
+
 		public function testARadioChoiceValueStaysInItsAttributeUnderAFormSnippet()
 		{
 			$struct = $this->haveRadioChoices('x&#039; autofocus onfocus=&#039;alert(1)|Pick');

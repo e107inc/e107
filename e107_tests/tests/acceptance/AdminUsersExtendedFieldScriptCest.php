@@ -62,6 +62,14 @@ class AdminUsersExtendedFieldScriptCest
 	 * @example { "type": 12, "choices": "array ('type' => 'text')", "saved": "Use &lt;b>bold&lt;/b>, 5 &lt; 6", "perms": "4." }
 	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'safestr')", "saved": "Use &lt;b>bold&lt;/b>, 5 &lt; 6", "perms": "4." }
 	 * @example { "type": 12, "choices": "array ('type' => 'textarea', 'readonly' => 2)", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'text')", "stored": "Tom <tom@example.org>", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'text')", "stored": "Tom <tom@example.org> &gt; x", "saved": "Tom <tom@example.org> > x", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'text', 'readonly' => 1)", "stored": "Tom <tom@example.org> &amp; x", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "stored": " Tom <tom@example.org>", "saved": "Tom <tom@example.org>", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea')", "stored": "<details><summary>a</summary>5 &gt; 4</details>", "saved": "<details><summary>a</summary>5 > 4</details>", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'textarea', 'readonly' => 2)", "stored": "<details>5 &gt; 4 &amp; x</details>", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'hidden', 'data' => 'json')", "stored": "{\"t\":\"Tom <tom@example.org>\"}", "saved": "{\n    \"t\": \"Tom <tom@example.org>\"\n}", "perms": "4." }
+	 * @example { "type": 12, "choices": "array ('type' => 'text', 'data' => 'array', 'multilan' => true)", "stored": "array (\n  'English' => 'Tom <tom@example.org>',\n)", "perms": "4." }
 	 */
 	public function aTextStaysATextWhenTheUserEditorSavesItAsItStands(AcceptanceTester $I, \Codeception\Example $example)
 	{
