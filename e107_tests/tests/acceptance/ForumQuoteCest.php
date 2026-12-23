@@ -65,7 +65,7 @@ class ForumQuoteCest
 		$I->logoutFromForum();
 		$I->loginAsAdmin();
 
-		$this->pressQuote($I, 'Use %26ltb; id=q8r3k%26gt; here');
+		$this->pressQuote($I, 'Use &amp;ltb; id=q8r3k&gt; here');
 		$I->click('reply');
 		$reply = $I->grabFromDatabase('e107_forum_post', 'post_id', array('post_thread' => $this->ids['threadA'], 'post_entry like' => '[quote=admin]%q8r3k%'));
 

@@ -1099,12 +1099,13 @@ class e_parse
 	}
 
 	/**
-	 * The text that {@see e_parse::toDB()} stores as $stored for the current user, or {@see e_parse::htmlAsWritten()} where none is found.
+	 * The text that {@see e_parse::toDB()} stores as $stored, or {@see e_parse::htmlAsWritten()} where none is found.
 	 *
-	 * @param string $stored
+	 * @param string   $stored
+	 * @param int|null $author the id of the user whose rights the text is saved with, 0 for a guest; null for the current user
 	 * @return string
 	 */
-	public function textStoredAs($stored)
+	public function textStoredAs($stored, $author = null)
 	{
 		$written = $this->htmlAsWritten($stored);
 		$quoted = str_replace(array('&quot;', '&#039;', '&#092;'), array('"', "'", '\\'), $stored);
@@ -1116,7 +1117,7 @@ class e_parse
 
 			foreach (array_unique(array($text, $withBraces, $this->withCodeAsTyped($text), $this->withCodeAsTyped($withBraces))) as $typed)
 			{
-				if ($this->toDBWithoutWarning($typed) === $stored)
+				if ($this->toDBWithoutWarning($typed, $author) === $stored)
 				{
 					return $typed;
 				}
@@ -3491,9 +3492,10 @@ class e_parse
 	 * @param int    $lt       where a browser reading $html in its data state meets a <
 	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
 	 * @param int[]  $places   receives what {@see e_parse::tagPlaces()} returns of each tag read
+	 * @param string[][] $attributes receives those of the tag at $lt, as {@see e_parse::tagEnd()} gives them
 	 * @return int the offset just past the tag, comment or raw text element a browser reads from $lt, or $lt + 1 where it reads the < as text
 	 */
-	private function markupEnd($html, $lt, $restored, array &$places = array())
+	private function markupEnd($html, $lt, $restored, array &$places = array(), array &$attributes = array())
 	{
 		$length = strlen($html);
 
@@ -3527,7 +3529,7 @@ class e_parse
 
 		$nameEnd = $this->readUntil($html, $at, " \t\n\f\r/", $restored);
 		$read = array($lt => -1);
-		$end = $this->tagEnd($html, $nameEnd, $restored, $read);
+		$end = $this->tagEnd($html, $nameEnd, $restored, $read, $attributes);
 
 		foreach ((end($read) === 0) ? $read : array() as $from => $place)
 		{
@@ -3551,9 +3553,10 @@ class e_parse
 	 * @param int    $offset   just past a tag name
 	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
 	 * @param int[]  $places   receives what {@see e_parse::tagPlaces()} returns of the tag's quoted attribute values and of its end, when it has one
+	 * @param string[][] $attributes receives [the name, the value with its quotes, '' for none] of each attribute, both as written
 	 * @return int the offset just past the > that ends the tag's attributes, or the end of $html
 	 */
-	private function tagEnd($html, $offset, $restored, array &$places = array())
+	private function tagEnd($html, $offset, $restored, array &$places = array(), array &$attributes = array())
 	{
 		$length = strlen($html);
 		$i = $offset;
@@ -3567,15 +3570,18 @@ class e_parse
 				return $i + $closer;
 			}
 
-			$i = $this->readUntil($html, $i + 1, " \t\n\f\r/=", $restored);
-			$i += strspn($html, " \t\n\f\r", $i);
+			$nameEnd = $this->readUntil($html, $i + 1, " \t\n\f\r/=", $restored);
+			$name = (string) substr($html, $i, $nameEnd - $i);
+			$i = $nameEnd + strspn($html, " \t\n\f\r", $nameEnd);
 
 			if ((string) substr($html, $i, 1) !== '=')
 			{
+				$attributes[] = array($name, '');
 				continue;
 			}
 
 			$i += 1 + strspn($html, " \t\n\f\r", $i + 1);
+			$valueAt = $i;
 			$read = $this->readAt($html, $i, $restored);
 
 			if ($read[0] === '"' || $read[0] === "'")
@@ -3589,9 +3595,41 @@ class e_parse
 			{
 				$i = $this->readUntil($html, $i, " \t\n\f\r", $restored);
 			}
+
+			$attributes[] = array($name, (string) substr($html, $valueAt, $i - $valueAt));
 		}
 
 		return $length;
+	}
+
+	/**
+	 * The tags and the comments a browser reads in $html, in order; not what is in an element whose content it reads as plain text, nor that element's end tag.
+	 *
+	 * @param string $html as the browser gets it
+	 * @return array[] each with the keys at and length, where it stands in $html, tag, its name in lower case, a "/" before an end tag's, '' for a comment, attributes as {@see e_parse::tagEnd()} gives them, and comment, the whole comment as written, '' for a tag
+	 */
+	public function markupIn($html)
+	{
+		$markup = array();
+		$end = 0;
+
+		while (($lt = strpos($html, '<', $end)) !== false)
+		{
+			$places = $attributes = array();
+			$end = $this->markupEnd($html, $lt, false, $places, $attributes);
+
+			if (preg_match('~\G</?+[a-zA-Z][^\t\n\f\r />]*+~', $html, $tag, 0, $lt))
+			{
+				$tagEnd = array_search(0, $places, true);
+				$markup[] = array('at' => $lt, 'length' => ($tagEnd === false ? $end : $tagEnd) - $lt, 'tag' => eShims::strtolower((string) substr($tag[0], 1)), 'attributes' => $attributes, 'comment' => '');
+			}
+			elseif ($end > $lt + 1)
+			{
+				$markup[] = array('at' => $lt, 'length' => $end - $lt, 'tag' => '', 'attributes' => array(), 'comment' => (string) substr($html, $lt, $end - $lt));
+			}
+		}
+
+		return $markup;
 	}
 
 	/**

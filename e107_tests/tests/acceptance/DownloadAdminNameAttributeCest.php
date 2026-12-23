@@ -28,7 +28,7 @@ class DownloadAdminNameAttributeCest
 		$this->openTheEditPage($I, array('download_name' => $typed));
 
 		$I->dontSeeElement('#download-name[data-dl]');
-		$I->seeInField('#download-name', urldecode($typed));
+		$I->seeInField('#download-name', $typed);
 	}
 
 	public function aStoredFileSizeStaysInItsField(AcceptanceTester $I)
