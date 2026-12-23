@@ -16,11 +16,46 @@ class commentListTextTest extends \Codeception\Test\Unit
 
 	public function testTheCodesAreLeftOutAndTheTextStays()
 	{
+		self::assertSame(array('cmtlist ' . str_repeat('[', 64000) . ']', 'cmtlist bold a [ b] c ] ['), $this->listed(array(self::CODES, 'cmtlist ' . str_repeat('[', 64000) . "\n]")));
+	}
+
+	public function testTheTextOfAHideBlockIsLeftOut()
+	{
+		self::assertSame(array('cmtlist open closing', 'cmtlist plain'), $this->listed(array('cmtlist open [hide]pelicanword [b]walrusword[/b][/hide] closing', 'cmtlist [HIDE=x]pelicanword[/HIDE]plain')));
+	}
+
+	/**
+	 * @dataProvider longBlocks
+	 */
+	public function testALongCommentIsListedInStepWithItsLength($text)
+	{
+		$shown = $this->listed(array('cmtlist ' . $text));
+
+		self::assertCount(1, $shown);
+		self::assertStringNotContainsString('pelicanword', $shown[0]);
+	}
+
+	public function longBlocks()
+	{
+		return array(
+			array(str_repeat('[hide]pelicanword[/hide]', 2600)),
+			array(str_repeat('[hide]', 5000) . 'pelicanword' . str_repeat('[/hide]', 4800)),
+			array(str_repeat('[hide', 12000)),
+			array(str_repeat('[/hide', 10000)),
+		);
+	}
+
+	/**
+	 * @param string[] $texts comments on one news item, each beginning with cmtlist
+	 * @return string[] what the list shows of each, sorted
+	 */
+	private function listed(array $texts)
+	{
 		$db = e107::getDb();
 		$news = (int) $db->insert('news', \Test\Rows::news(array('news_title' => 'cmtlist', 'news_datestamp' => time() - 60, 'news_start' => 0)));
 		$comments = array();
 
-		foreach (array(self::CODES, 'cmtlist ' . str_repeat('[', 64000) . "\n]") as $text)
+		foreach ($texts as $text)
 		{
 			$comments[] = (int) $db->insert('comments', \Test\Rows::comment(array('comment_item_id' => $news, 'comment_comment' => $text, 'comment_datestamp' => time())));
 		}
@@ -36,7 +71,7 @@ class commentListTextTest extends \Codeception\Test\Unit
 			{
 				if (strpos((string) $entry['comment_comment'], 'cmtlist') !== false)
 				{
-					$shown[] = trim(html_entity_decode(strip_tags($entry['comment_comment']), ENT_QUOTES, 'UTF-8'));
+					$shown[] = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($entry['comment_comment']), ENT_QUOTES, 'UTF-8')));
 				}
 			}
 		}
@@ -52,8 +87,9 @@ class commentListTextTest extends \Codeception\Test\Unit
 		}
 
 		$after = getrusage();
-		sort($shown);
-		self::assertSame(array('cmtlist ' . str_repeat('[', 64000) . ']', 'cmtlist bold a [ b] c ] ['), $shown);
 		self::assertLessThan(5, $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec']);
+		sort($shown);
+
+		return $shown;
 	}
 }
