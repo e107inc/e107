@@ -978,14 +978,16 @@ class private_message
 	{
 		$sql = e107::getDb();
 
-		if(is_numeric($var))
+		$var = trim((string) $var);
+
+		if(ctype_digit($var))
 		{
 			$where = "user_id = ".intval($var);
 		}
 		else
 		{
 		//	$var = strip_if_magic($var);
-			$var = str_replace("'", '&#039;', trim($var));		// Display name uses entities for apostrophe
+			$var = str_replace("'", '&#039;', $var);		// Display name uses entities for apostrophe
 			$where = "user_name = '".$sql->escape($var, FALSE)."'";
 		}
 
