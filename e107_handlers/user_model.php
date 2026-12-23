@@ -2789,13 +2789,18 @@ class e_user_extended_model extends e_admin_model
 	 * Retrieve value of a field of type 'db'. It does sql request only once.
 	 *
 	 * @param string $field field name
-	 * @return mixed db value
+	 * @return mixed db value, null when {@see e107_user_extended::isReadableDbField()} says no
 	 */
 	protected function getDbValue($field)
 	{
 		if(null !== $this->_struct_index[$field]['db_value'])
 		{
 			return $this->_struct_index[$field]['db_value'];
+		}
+
+		if(!e107::getUserExt()->isReadableDbField($this->_struct_index[$field]['db']))
+		{
+			return null;
 		}
 
 		// retrieve db data

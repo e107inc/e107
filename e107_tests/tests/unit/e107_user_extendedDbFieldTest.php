@@ -37,6 +37,7 @@ class e107_user_extendedDbFieldTest extends \Test\Unit
 		}
 
 		$this->ue->init();
+		$this->forgetStructure();
 	}
 
 	public function testAFieldOverMembersNamesListsThem()
@@ -85,6 +86,40 @@ class e107_user_extendedDbFieldTest extends \Test\Unit
 		$this->ue->init();
 
 		$this->assertNull($this->ue->renderValue('1', 'user_'.self::PROBE));
+	}
+
+	public function testTheUserModelGivesTheTextOfAStoredValue()
+	{
+		$this->assertSame(e107::getSystemUser(1, false)->getName(), $this->modelValue('user,user_id,user_name,user_name'));
+	}
+
+	public function testTheUserModelGivesNothingFromAPassword()
+	{
+		$this->assertNull($this->modelValue('user,user_id,user_password,user_name'));
+	}
+
+	/**
+	 * @param string $values
+	 * @return mixed what the user model gives for member 1, whose stored value is 1
+	 */
+	private function modelValue($values)
+	{
+		$db = e107::getDb();
+		$column = 'user_'.self::PROBE;
+
+		$this->ue->user_extended_add(self::PROBE, 'Probe', EUF_DB_FIELD, '', $values, '', 0, e_UC_MEMBER, e_UC_MEMBER, e_UC_MEMBER);
+		$this->ue->init();
+		$db->execute("INSERT INTO `#user_extended` (user_extended_id, ".$column.") VALUES (1, '1') ON DUPLICATE KEY UPDATE ".$column." = '1'");
+		$this->forgetStructure();
+
+		return e107::getSystemUser(1, false)->getSystem(self::PROBE, null, true, false);
+	}
+
+	private function forgetStructure()
+	{
+		e107::getCache()->clear_sys('nomd5_user_extended_struct', false);
+		e107::setRegistry('core/e107/singleton/e_user_extended_structure_tree', null);
+		e107::setRegistry('core/e107/user/1', null);
 	}
 
 	/**
