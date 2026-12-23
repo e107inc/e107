@@ -23,25 +23,19 @@ $tp = e107::getParser();
 $sql = e107::getDb();
 $ns = e107::getRender();
 
-if($sql->select('menus', "*", "menu_name='chatbox_menu'"))
+$readers = require(__DIR__.'/chatbox_readers.php');
+
+if(!$readers->canOpenPage())
 {
-	$row = $sql->fetch();
-
-	if(!check_class((int) $row['menu_class']))
-	{
-		$mes->addError(CHATBOX_L24);
-		$ns->tablerender(LAN_ERROR, $mes->render());
-		require_once(FOOTERF);
-		exit;
-	}
+	$mes->addError(CHATBOX_L24);
+	$ns->tablerender(LAN_ERROR, $mes->render());
+	require_once(FOOTERF);
+	exit;
 }
 
-if ( ! isset($pref['cb_mod'])) {
-	$pref['cb_mod'] = e_UC_ADMIN;
-}
 if(!defined('CB_MOD'))
 {
-	define('CB_MOD', check_class($pref['cb_mod']));
+	define('CB_MOD', $readers->moderates());
 }
 
 if ( ! empty($_POST['moderate']) && CB_MOD) {
