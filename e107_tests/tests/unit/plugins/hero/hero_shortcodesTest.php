@@ -152,6 +152,41 @@ class hero_shortcodesTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * A navigation named in a button remembers its class for the next one on the page, as text.
+	 */
+	public function testAShortcodeInAButtonGetsItsParametersAsText()
+	{
+		$navigation = e107::getScBatch('navigation');
+
+		foreach(array('url', 'label') as $part)
+		{
+			foreach(array(null, 0, 1, 2) as $level)
+			{
+				$button = array($part => 'Go {NAVIGATION: type=main&class=wide%27%3E%3Ci title=%22x%22%3E}');
+				$this->sc->setVars(array('hero_button1' => $button + $this->recorded($button, $level)));
+				$part === 'url' ? $this->sc->sc_hero_button1_url() : $this->sc->sc_hero_button1_label();
+				$remembered = $navigation->navClass;
+				$navigation->navClass = '';
+
+				$this->assertStringStartsWith('wide', $remembered, $part);
+				$this->assertFalse(strpbrk($remembered, "<>'\""), $part.': '.$remembered);
+			}
+		}
+	}
+
+	public function testAShortcodeInAButtonIsEncodedOnce()
+	{
+		foreach(array(null, 0, 1, 2) as $level)
+		{
+			$button = array('url' => "{SITEURL}o'brien.php?a=1&amp;b=2&c={LAN=LAN_READ_MORE}", 'label' => "Tom's & {LAN=LAN_READ_MORE}");
+			$this->sc->setVars(array('hero_button1' => $button + $this->recorded($button, $level)));
+
+			$this->assertSame(SITEURL.($level ? 'o%27brien' : 'o&#039;brien').'.php?a=1&amp;b=2&amp;c='.LAN_READ_MORE, $this->sc->sc_hero_button1_url());
+			$this->assertSame("Tom's & ".LAN_READ_MORE, html_entity_decode($this->sc->sc_hero_button1_label(), ENT_QUOTES));
+		}
+	}
+
+	/**
 	 * Each value of a part prints as its own author may post it, whoever wrote the part's other values.
 	 */
 	public function testEachValueOfAPartPrintsAsItsOwnAuthorMayPostIt()
@@ -205,12 +240,12 @@ class hero_shortcodesTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param array $part a bullet or a button
-	 * @param int $level
+	 * @param int|null $level null for a part saved before levels were recorded
 	 * @return array the record of $level for each of its values
 	 */
 	private function recorded(array $part, $level)
 	{
-		return array('__trust__' => array_fill_keys(array_keys($part), $level));
+		return ($level === null) ? array() : array('__trust__' => array_fill_keys(array_keys($part), $level));
 	}
 
 	/**
