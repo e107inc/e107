@@ -33,7 +33,7 @@ $td = 1;
 $text .= "</tr></table></div>";
 if(!empty($buts))
 {
-	e107::getRender()->tablerender(ADLAN_47." ".ADMINNAME, $mes->render().$text);
+	e107::getRender()->tablerender(ADLAN_47." ".e107::getParser()->attributeValue(ADMINNAME), $mes->render().$text);
 }
 
 $text = "<div style='text-align:center'>

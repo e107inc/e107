@@ -1,7 +1,7 @@
 <?php
 
 /**
- * List New Items prints a download's author and category once, as their author saved them, and its name as text, however the name is cut.
+ * List New Items prints a download's category once, as its author saved it, and its name and author as text, however the name is cut.
  */
 class ListNewDownloadsCest
 {
@@ -38,7 +38,8 @@ class ListNewDownloadsCest
 
 		$I->see('Lnd plain & simple');
 		$I->see('Lnd name name');
-		$I->seeElement('b[title^=\'"tabindex=1 autofocus onfocus=lnd_a()\']');
+		$I->see('La <b title=');
+		$I->dontSeeElement('b[title*="lnd_a()"]');
 		$I->seeElement('i[title^=\'"tabindex=1 autofocus onfocus=lnd_c()\']');
 		$I->dontSeeElement('[onfocus^="lnd_"]');
 	}

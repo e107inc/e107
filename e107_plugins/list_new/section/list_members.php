@@ -51,9 +51,10 @@ class list_members
 			while($row = $this->parent->e107->sql->fetch())
 			{
 				$record = array();    
-				$rowheading = $this->parent->parse_heading($row['user_name']);
+				$heading = $this->parent->parse_heading($row['user_name']);
+				$rowheading = str_replace(array('<', '>', '"', "'"), array('&lt;', '&gt;', '&quot;', '&#039;'), $heading);
 				//<a href='".e_BASE."user.php?id.".$row['user_id']."'>".$rowheading."</a>
-				$uparams = array('id' => $row['user_id'], 'name' => $rowheading);
+				$uparams = array('id' => $row['user_id'], 'name' => $heading);
 				$link = e107::getUrl()->create('user/profile/view', $uparams);
 				$userlink = "<a href='".$link."'>".$rowheading."</a>";
 				$record['icon'] = $bullet;

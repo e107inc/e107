@@ -28,6 +28,7 @@
 class forumStatsTest extends \Test\Unit
 {
 	use \Test\ForumRows;
+	use \Test\MemberRows;
 
 	/** @var forumStats */
 	private $stats;
@@ -35,6 +36,8 @@ class forumStatsTest extends \Test\Unit
 	public function _after()
 	{
 		$this->dropForumRows();
+		e107::getDb()->delete('user_extended', 'user_plugin_forum_posts = 99999');
+		$this->dropMemberRows();
 	}
 
 	public function _before()
@@ -224,6 +227,29 @@ class forumStatsTest extends \Test\Unit
 		$rendered = ob_get_clean();
 
 		$this->assertGuestNamePrintedAsText($rendered, 2);
+	}
+
+	/**
+	 * A name stored with markup shows as text for the members with the most posts, and as the starter and the last poster of a thread.
+	 */
+	public function testTheUnusedTablesNameAMemberAsText()
+	{
+		$this->haveForumTables();
+		$member = $this->haveMemberNamed($this->guestNameAsTyped(), 'e107tests_stats_member');
+		$this->haveForumThread('e107help stats probe member thread', $this->haveForum('e107help stats probe member forum', $this->haveForum('e107help stats probe member category')), $member);
+		e107::getDb()->update('forum_thread', 'thread_views = 99999 WHERE thread_user = '.$member);
+		e107::getDb()->replace('user_extended', array('user_extended_id' => $member, 'user_plugin_forum_posts' => 99999));
+
+		ob_start();
+		$this->stats->subaction = 'all';
+		$this->stats->topPosters();
+		$posters = ob_get_clean();
+		ob_start();
+		$this->stats->mostActiveTopics();
+		$threads = ob_get_clean();
+
+		$this->assertGuestNamePrintedAsText($posters);
+		$this->assertGuestNamePrintedAsText($threads, 2);
 	}
 
 	public function testTheMostActiveThreadsPageLinksCountOnlyTheThreadsTheVisitorMayRead()

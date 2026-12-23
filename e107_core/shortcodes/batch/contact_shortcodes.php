@@ -128,7 +128,7 @@ class contact_shortcodes extends e_shortcode
 		foreach($qb->fetchEach() as $row)
 		{
 			$rowCount++;
-			$optionRows .= "<option value='".$row['user_id']."'>".$row['user_name']."</option>\n";
+			$optionRows .= "<option value='".$row['user_id']."'>".e107::getParser()->attributeValue($row['user_name'])."</option>\n";
 		}
 
 		if($rowCount > 1)

@@ -291,6 +291,7 @@ class user_select
 
 			";
 			foreach($userlist as $u) {
+				$u = e107::getParser()->attributeValue($u);
 				$text .= "<option value='{$u}'>{$u}";
 			}
 			$text .= "

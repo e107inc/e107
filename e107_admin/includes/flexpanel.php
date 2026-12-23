@@ -208,7 +208,7 @@ class adminstyle_flexpanel extends adminstyle_infopanel
 
 		// Rendering the saved configuration.
 		$ns->setStyle('flexpanel');
-		$caption = $tp->lanVars(LAN_CONTROL_PANEL, ucwords(USERNAME));
+		$caption = $tp->lanVars(LAN_CONTROL_PANEL, $tp->attributeValue(ucwords(USERNAME)));
 		$ns->setUniqueId('core-infopanel_mye107');
 		$coreInfoPanelMyE107 = $ns->tablerender($caption, $mainPanel, "core-infopanel_mye107", true);
 		$info = $this->getMenuPosition('core-infopanel_mye107');

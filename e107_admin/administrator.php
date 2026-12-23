@@ -82,7 +82,7 @@ if (isset($_POST['del_admin']) && count($_POST['del_admin']))
 
 	if ($row['user_id'] == 1)
 	{	// Can't delete main admin
-		$text = $row['user_name']." ".ADMSLAN_6."
+		$text = e107::getParser()->attributeValue($row['user_name'])." ".ADMSLAN_6."
 		<br /><br />
 		<a href='".e_ADMIN_ABS."administrator.php'>".LAN_CONTINUE."</a>";
 
@@ -154,7 +154,7 @@ function show_admins()
 		$text .= "
 					<tr>
 						<td>".$row['user_id']."</td>
-						<td><a href='".e107::getUrl()->create('user/profile/view', array('id' => $row['user_id'], 'name' => $row['user_name']))."'>".$row['user_name']."</a></td>
+						<td><a href='".e107::getUrl()->create('user/profile/view', array('id' => $row['user_id'], 'name' => $row['user_name']))."'>".$tp->attributeValue($row['user_name'])."</a></td>
 						<td>
 							".$prm->renderperms($row['user_perms'],$row['user_id'],"words")."
 						</td>

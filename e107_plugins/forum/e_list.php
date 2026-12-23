@@ -93,7 +93,7 @@ class list_forum
 						//$LASTPOST = "<a href='".e_HTTP."user.php ?id.{$thread_lastuser}'>$lp_name</a>";
 						$uparams = array('id' => $row['thread_lastuser'], 'name' => $row['lp_name']);
 						$link = e107::getUrl()->create('user/profile/view', $uparams);
-						$LASTPOST = "<a href='" . $link . "'>" . $row['lp_name'] . "</a>";
+						$LASTPOST = "<a href='" . $link . "'>" . e107::getParser()->attributeValue($row['lp_name']) . "</a>";
 					}
 					else
 					{

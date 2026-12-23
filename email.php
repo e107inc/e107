@@ -224,7 +224,7 @@ $text .= "
 
 if (USER == TRUE)
 {
-	$text .= "\n\n".LAN_EMAIL_1." ".USERNAME;
+	$text .= "\n\n".LAN_EMAIL_1." ".$tp->attributeValue(USERNAME);
 }
 
 $text .= "</textarea>

@@ -235,7 +235,7 @@ class theme_shortcodes extends e_shortcode
 		// Logged in. 
 		//TODO Generic LANS. (not theme LANs) 	
 
-		$userNameLabel = !empty($parm['username']) ? USERNAME : '';
+		$userNameLabel = !empty($parm['username']) ? e107::getParser()->attributeValue(USERNAME) : '';
 
 		$text = '
 		

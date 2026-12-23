@@ -10272,7 +10272,7 @@ class e_admin_form_ui extends e_form
 							}
 							else 
 							{
-								$option[$key.'__'.$k] = vartrue($data['user_name'],LAN_UNKNOWN);
+								$option[$key.'__'.$k] = empty($data['user_name']) ? LAN_UNKNOWN : e107::getParser()->attributeValue($data['user_name']);
 							}
 
 

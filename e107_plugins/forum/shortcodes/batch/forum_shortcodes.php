@@ -183,7 +183,7 @@ class forum_shortcodes extends e_shortcode
 			{
 				list($oid, $oname) = explode(".", $uinfo, 2);
 				$c ++;
-				$text .= "<a href='".e_HTTP."user.php?id.$oid'>$oname</a>".($c == MEMBERS_ONLINE ? "." :", ");
+				$text .= "<a href='".e_HTTP."user.php?id.$oid'>".e107::getParser()->attributeValue($oname)."</a>".($c == MEMBERS_ONLINE ? "." :", ");
 			}
 		}
 
@@ -271,7 +271,7 @@ class forum_shortcodes extends e_shortcode
 			*/
 
 			//		$gen = new convert;
-			$text = LAN_FORUM_0018 . " " . USERNAME . "<br />";
+			$text = LAN_FORUM_0018 . " " . e107::getParser()->attributeValue(USERNAME) . "<br />";
 			$lastvisit_datestamp = defined('USERLV') ? $this->gen->convert_date(USERLV, 'long') : '';
 			$datestamp = $this->gen->convert_date(time(), "long");
 

@@ -61,7 +61,7 @@ if (isset($_POST['update_settings']))
 			{
 				e107::getLog()->add('ADMINPW_01', '');
 				$userMethods->makeUserCookie(array('user_id' => USERID,'user_password' => $userData['data']['user_password']), FALSE);		// Can't handle autologin ATM
-				$mes->addSuccess(UDALAN_3." ".ADMINNAME);
+				$mes->addSuccess(UDALAN_3." ".e107::getParser()->attributeValue(ADMINNAME));
 				
 				e107::getEvent()->trigger('adpword'); //@deprecated
 				
@@ -88,7 +88,7 @@ else
 	$text = "
 	<form method='post' action='".e_SELF."'>
 		<fieldset id='core-updateadmin'>
-			<legend class='e-hideme'>".UDALAN_8." ".ADMINNAME."</legend>
+			<legend class='e-hideme'>".UDALAN_8." ".e107::getParser()->attributeValue(ADMINNAME)."</legend>
 			<table class='table adminform'>
 				<colgroup>
 					<col class='col-label' />
@@ -98,7 +98,7 @@ else
 					<tr>
 						<td>".UDALAN_4.":</td>
 						<td>
-							".ADMINNAME."
+							".e107::getParser()->attributeValue(ADMINNAME)."
 						</td>
 					</tr>
 					<tr>
@@ -126,7 +126,7 @@ else
 	
 	";
 
-	$ns->tablerender(UDALAN_8." ".ADMINNAME, $text);
+	$ns->tablerender(UDALAN_8." ".e107::getParser()->attributeValue(ADMINNAME), $text);
 }
 
 require_once(e_ADMIN.'footer.php');

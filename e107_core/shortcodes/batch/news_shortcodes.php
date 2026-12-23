@@ -824,13 +824,13 @@ class news_shortcodes extends e_shortcode
 	function sc_admincaption()
 	{
 		$news_title = e107::getParser()->toHTML($this->news_item['news_title'], TRUE, $this->shortcodeModifiersForAuthor('TITLE'));
-		return "<div class='".(defined('ADMINNAME') ? ADMINNAME : "null")."'>".($this->news_item['news_render_type'] == 1 ? "<a href='".e107::getUrl()->create('news/view/item', $this->news_item)."'>".$news_title."</a>" : $news_title)."</div>";
+		return "<div class='".(defined('ADMINNAME') ? e107::getParser()->attributeValue(ADMINNAME) : "null")."'>".($this->news_item['news_render_type'] == 1 ? "<a href='".e107::getUrl()->create('news/view/item', $this->news_item)."'>".$news_title."</a>" : $news_title)."</div>";
 	}
 
 	function sc_adminbody($parm=null)
 	{
 		$news_body = $this->sc_news_body($parm);
-		return "<div class='".(defined('ADMINNAME') ? ADMINNAME : 'null')."'>".$news_body.'</div>';
+		return "<div class='".(defined('ADMINNAME') ? e107::getParser()->attributeValue(ADMINNAME) : 'null')."'>".$news_body.'</div>';
 	}
 
 	function sc_news_summary($parm=null)

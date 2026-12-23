@@ -17,6 +17,7 @@
 class e_listTest extends \Test\Unit
 {
 	use \Test\ForumRows;
+	use \Test\MemberRows;
 
 	const GUEST = 'e107help probe guest';
 
@@ -40,6 +41,7 @@ class e_listTest extends \Test\Unit
 	protected function _after()
 	{
 		$this->dropForumRows();
+		$this->dropMemberRows();
 	}
 
 	/**
@@ -78,6 +80,15 @@ class e_listTest extends \Test\Unit
 		$this->haveForumThread('e107help probe guest thread', $this->forumId, 0, $this->guestNameAsTyped());
 
 		$this->assertGuestNamePrintedAsText(implode("\n", array_column($this->listRecords(), 'author')));
+	}
+
+	public function testTheLastPosterIsNamedAsText()
+	{
+		$member = $this->haveMemberNamed($this->guestNameAsTyped(), 'e107tests_last_poster');
+		$thread = $this->haveForumThread('e107help probe member thread', $this->forumId);
+		e107::getDb()->update('forum_thread', 'thread_total_replies = 1, thread_lastuser = '.$member.' WHERE thread_id = '.$thread);
+
+		$this->assertGuestNamePrintedAsText(implode("\n", array_column($this->listRecords(), 'info')));
 	}
 
 	/**

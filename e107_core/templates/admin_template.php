@@ -74,11 +74,11 @@ $ADMIN_TEMPLATE['nav']['button_enav_language'] = '
 			
 			if ($str == '0')
 			{
-				$label = ADLAN_48.': '.ADMINNAME.' ('.ADLAN_49.') ';
+				$label = ADLAN_48.': '.e107::getParser()->attributeValue(ADMINNAME).' ('.ADLAN_49.') ';
 			}
 			else
 			{
-				$label = ADLAN_48.': '.ADMINNAME.' ';
+				$label = ADLAN_48.': '.e107::getParser()->attributeValue(ADMINNAME).' ';
 			}	
 
 

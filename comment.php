@@ -367,7 +367,7 @@ if ($action == "reply")
 					->where('user_id', $nid)->fetchRow();
 				if ($row)
 				{
-					$subject = $row['user_name'];
+					$subject = $tp->attributeValue($row['user_name']);
 					$title = COMLAN_12;
 				}
 				else
@@ -472,7 +472,7 @@ elseif ($action == 'comment')
 					->where('user_id', $id)->fetchRow();
 				if ($row)
 				{
-					$subject = $row['user_name'];
+					$subject = $tp->attributeValue($row['user_name']);
 					//$title = 'Edit comment about user';
 					$field = $id;
 					require_once(HEADERF);

@@ -683,10 +683,10 @@ class admin_shortcodes extends e_shortcode
 			$str = str_replace('.', '', ADMINPERMS);
 			if (ADMINPERMS == '0')
 			{
-				return '<b>'.ADLAN_48.':</b> '.defset('ADMINNAME').' ('.ADLAN_49.') '.( defined('e_DBLANGUAGE') ? '<b>'.LAN_HEADER_05.'</b>: '.e_DBLANGUAGE : '' );
+				return '<b>'.ADLAN_48.':</b> '.e107::getParser()->attributeValue(defset('ADMINNAME')).' ('.ADLAN_49.') '.( defined('e_DBLANGUAGE') ? '<b>'.LAN_HEADER_05.'</b>: '.e_DBLANGUAGE : '' );
 			}
 
-			return '<b>'.ADLAN_48.':</b> '.defset('ADMINNAME').' '.( defined('e_DBLANGUAGE') ? '<b>'.LAN_HEADER_05.'</b>: '.e_DBLANGUAGE : '' );
+			return '<b>'.ADLAN_48.':</b> '.e107::getParser()->attributeValue(defset('ADMINNAME')).' '.( defined('e_DBLANGUAGE') ? '<b>'.LAN_HEADER_05.'</b>: '.e_DBLANGUAGE : '' );
 		}
 		else
 		{
@@ -826,7 +826,7 @@ class admin_shortcodes extends e_shortcode
 		$name = $emulated->getRealName();
 		// Add warning glyph and emulated username (with fa-beat modification)
 		$text .= $tp->toGlyph('fa-user-secret', ['class' => 'fa-fade text-warning']) .
-			"<span class='text-warning hidden-xs hidden-sm hidden-md' style='margin-left: 5px'>" . $tp->toHTML($name) . "</span>" .
+			"<span class='text-warning hidden-xs hidden-sm hidden-md' style='margin-left: 5px'>" . $tp->toHTML($tp->attributeValue($name)) . "</span>" .
 			"<b class='caret text-warning'></b></a>";
 
 		// Start dropdown menu with padding and width
@@ -835,7 +835,7 @@ class admin_shortcodes extends e_shortcode
 		// Emulated user details with fixed height and scrollbar
 		$text .= '<li role="menuitem" class="text-left"><div style="padding: 10px; max-height: 300px; overflow-y: auto;">';
 		$text .= "<p><strong>" . LAN_EMULATION_EMULATING . "</strong><br />";
-		$text .= '<ul class="list-unstyled" style="margin-left: 20px"><li>' . $tp->toHTML($emulated->getName()) . '</li></ul></p>';
+		$text .= '<ul class="list-unstyled" style="margin-left: 20px"><li>' . $tp->toHTML($tp->attributeValue($emulated->getName())) . '</li></ul></p>';
 
 		// Effective user classes (including inherited and implicit ones) as
 		// bullets, sorted alphabetically, minus the fixed system classes.

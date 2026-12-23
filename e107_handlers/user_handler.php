@@ -2747,7 +2747,7 @@ class e_userperms
 
 
 		$a_id = $row['user_id'];
-		$ad_name = $row['user_name'];
+		$ad_name = e107::getParser()->attributeValue($row['user_name']);
 		$a_perms = $row['user_perms'];
 	/*
 		$text = "
@@ -2982,7 +2982,7 @@ class e_userperms
 			e107::getLog()->add('USET_08', $lan, E_LOG_INFORMATIVE);
 		}
 
-		e107::getMessage()->addAuto($sysuser->set('user_perms', $perm)->save(), 'update', sprintf(LAN_UPDATED, $tp->toDB($_POST['ad_name'])), false, false);
+		e107::getMessage()->addAuto($sysuser->set('user_perms', $perm)->save(), 'update', sprintf(LAN_UPDATED, $tp->attributeValue($a_name)), false, false);
 		$logMsg = str_replace(array('[x]', '[y]'),array($modID, $a_name),ADMSLAN_72).' '.$perm;
 		e107::getLog()->add('ADMIN_01',$logMsg,E_LOG_INFORMATIVE,'');
 	}

@@ -158,9 +158,9 @@ if (USER == TRUE || ADMIN == TRUE)
 
     //menu caption
 	if (file_exists(THEME.'images/login_menu.png')) {
-		$caption = '<img src="'.THEME_ABS.'images/login_menu.png" alt="" />'.LAN_LOGINMENU_5.' '.USERNAME;
+		$caption = '<img src="'.THEME_ABS.'images/login_menu.png" alt="" />'.LAN_LOGINMENU_5.' '.$tp->attributeValue(USERNAME);
 	} else {
-		$caption = LAN_LOGINMENU_5.' '.USERNAME;
+		$caption = LAN_LOGINMENU_5.' '.$tp->attributeValue(USERNAME);
 	}
 
 

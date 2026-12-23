@@ -443,7 +443,7 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_list_author()
 	{
-		return !empty($this->var['download_author']) ? $this->storedTitle($this->var['download_author']) : "";
+		return !empty($this->var['download_author']) ? $this->storedTitle(e107::getParser()->attributeValue($this->var['download_author'])) : "";
 	}
 
 	function sc_download_list_requested()
@@ -706,7 +706,7 @@ class download_shortcodes extends e_shortcode
 
 	function sc_download_view_author()
 	{
-		return !empty($this->var['download_author']) ? $this->storedTitle($this->var['download_author']) : "";
+		return !empty($this->var['download_author']) ? $this->storedTitle(e107::getParser()->attributeValue($this->var['download_author'])) : "";
 	}
 
 	function sc_download_view_authoremail()

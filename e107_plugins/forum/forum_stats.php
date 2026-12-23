@@ -383,7 +383,7 @@ class forumStats
 
 				$text .= "<tr>
 				<td style='width:10%; text-align:center' class='forumheader3'>{$counter}</td>
-				<td style='width:50%' class='forumheader3'><a href='".e107::url('user/profile/view', 'id='.$row['user_id'].'&name='.$row['user_name'])."'>{$row['user_name']}</a></td>
+				<td style='width:50%' class='forumheader3'><a href='".e107::url('user/profile/view', array('id' => $row['user_id'], 'name' => $row['user_name']))."'>".$tp->attributeValue($row['user_name'])."</a></td>
 				<td style='width:10%; text-align:center' class='forumheader3'>{$row['user_plugin_forum_posts']}</td>
 				<td style='width:30%; text-align:center' class='forumheader3'>{$r}</td>
 				</tr>";
@@ -452,7 +452,7 @@ class forumStats
 			{
 				if ($row['user_name'])
 				{
-					$POSTER = "<a href='".e107::url('user/profile/view', "name={$row['user_name']}&id={$row['thread_user']}")."'>{$row['user_name']}</a>";
+					$POSTER = "<a href='".e107::url('user/profile/view', array('name' => $row['user_name'], 'id' => $row['thread_user']))."'>".$tp->attributeValue($row['user_name'])."</a>";
 				}
 				else
 				{
@@ -468,7 +468,7 @@ class forumStats
 
 				if ($row['user_last'])
 				{
-					$LASTPOST = "<a href='".e107::url('user/profile/view', "name={$row['user_last']}&id={$row['thread_lastuser']}")."'>{$row['user_last']}</a><br />".$lastpost_datestamp;
+					$LASTPOST = "<a href='".e107::url('user/profile/view', array('name' => $row['user_last'], 'id' => $row['thread_lastuser']))."'>".$tp->attributeValue($row['user_last'])."</a><br />".$lastpost_datestamp;
 				}
 				else
 				{

@@ -206,7 +206,7 @@ class theme_shortcodes extends e_shortcode
 		{
 			$text = '
 			<ul class="nav navbar-nav navbar-right'.$direction.'">
-			<li class="dropdown"><a href="#" class="voux-nav-avatar dropdown-toggle" data-toggle="dropdown"> {USER_AVATAR: w=30&h=30&crop=1&shape=circle} '.USERNAME.' <b class="caret"></b></a>';
+			<li class="dropdown"><a href="#" class="voux-nav-avatar dropdown-toggle" data-toggle="dropdown"> {USER_AVATAR: w=30&h=30&crop=1&shape=circle} '.e107::getParser()->attributeValue(USERNAME).' <b class="caret"></b></a>';
 		}
 		else
 		{

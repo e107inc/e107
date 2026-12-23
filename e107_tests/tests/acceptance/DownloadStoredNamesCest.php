@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The download pages print a name an HTML author saved as that HTML, with each attribute value quoted.
+ * The download pages print a name an HTML author saved as that HTML, with each attribute value quoted, and a download's author as text.
  */
 class DownloadStoredNamesCest
 {
@@ -43,7 +43,8 @@ class DownloadStoredNamesCest
 
 		$I->see('Dlq7n download');
 		$I->seeElement('i[title="x autofocus onfocus=dlq7n_name() y"]');
-		$I->seeElement('em[title="x autofocus onfocus=dlq7n_author() y"]');
+		$I->see('Dlq7n author <em title="x autofocus onfocus=dlq7n_author() y">author</em>');
+		$I->dontSeeElement('em[title^="x autofocus"]');
 		$I->dontSeeElement('[onfocus^="dlq7n"]');
 	}
 
@@ -51,8 +52,9 @@ class DownloadStoredNamesCest
 	{
 		$I->amOnPage('/e107_plugins/download/download.php?action=list&id='.$this->category);
 
-		$I->see('Dlq7n author');
-		$I->seeElement('em[title="x autofocus onfocus=dlq7n_author() y"]');
+		$I->seeElement('i[title="x autofocus onfocus=dlq7n_name() y"]');
+		$I->see('Dlq7n author <em title="x autofocus onfocus=dlq7n_author() y">author</em>');
+		$I->dontSeeElement('em[title^="x autofocus"]');
 		$I->dontSeeElement('[onfocus^="dlq7n"]');
 	}
 

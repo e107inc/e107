@@ -412,7 +412,7 @@ class user_shortcodes extends e_shortcode
 	{
 		if(ADMIN && getperms("4"))
 		 {
-			return $this->var['user_loginname'];
+			return e107::getParser()->attributeValue($this->var['user_loginname']);
 		}
 	}
 

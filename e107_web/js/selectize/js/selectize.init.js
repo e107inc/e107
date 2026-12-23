@@ -36,7 +36,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
                                         });
 
                                         setTimeout(function () {
-                                            $eEditable.html(userName).show();
+                                            $eEditable.html(String(userName).replace(/</g, '&lt;')).show();
                                             $.fn.editable.defaults.success = function (response, newValue) {
                                             }
                                         }, 300);
