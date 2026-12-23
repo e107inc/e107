@@ -76,6 +76,23 @@ class CommentAjaxFlowCest
 		$I->seeInDatabase('e107_comments', array('comment_id' => $comment, 'comment_comment' => 'csgr after edit'));
 	}
 
+	public function anEditTakesTheCommentOfItsButton(WebDriverTester $I)
+	{
+		$comment = $this->haveComment($I, 'csgr my own', 0);
+		$this->haveComment($I, '[p=id=comment-'.$comment.'-edit]csgr of another[/p]', 0, time());
+		$I->amOnPage('/news.php?extend.'.$this->news);
+		$I->seeElementInDOM('p#comment-'.$comment.'-edit');
+		$I->click('#e-comment-edit-'.$comment);
+
+		$I->waitForElementVisible('#e-comment-edit-save-'.$comment, 10);
+		$I->see('csgr my own', '.e-comment-edit-active');
+		$I->executeJS('document.querySelector(".e-comment-edit-active").textContent = "csgr my own again";');
+		$I->click('#e-comment-edit-save-'.$comment);
+
+		$I->waitForElement('div.e-comment-edit-success', 10);
+		$I->seeInDatabase('e107_comments', array('comment_id' => $comment, 'comment_comment' => 'csgr my own again'));
+	}
+
 	/**
 	 * Each theme on its style.css, as bootstrap5's default stylesheet comes from a CDN the run cannot reach.
 	 *
@@ -122,16 +139,17 @@ class CommentAjaxFlowCest
 	 * @param WebDriverTester $I
 	 * @param string $text
 	 * @param int $blocked comment_blocked, where 2 is awaiting approval
+	 * @param int|null $datestamp half an hour ago by default
 	 * @return int comment id
 	 */
-	private function haveComment(WebDriverTester $I, $text, $blocked)
+	private function haveComment(WebDriverTester $I, $text, $blocked, $datestamp = null)
 	{
 		return $I->haveInDatabase('e107_comments', \Test\Rows::comment(array(
 			'comment_item_id'     => $this->news,
 			'comment_subject'     => 'csgr subject',
 			'comment_author_id'   => 1,
 			'comment_author_name' => 'admin',
-			'comment_datestamp'   => time() - 1800,
+			'comment_datestamp'   => $datestamp === null ? time() - 1800 : $datestamp,
 			'comment_comment'     => $text,
 			'comment_blocked'     => $blocked,
 			'comment_ip'          => '127.0.0.1',

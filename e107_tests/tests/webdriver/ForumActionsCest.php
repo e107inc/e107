@@ -227,6 +227,33 @@ JS;
 		$I->seeInField("textarea[name='post']", $typed);
 	}
 
+	public function theQuickReplyIsReadBesideABoxInAPollsForm(WebDriverTester $I)
+	{
+		$typed = 'typed into the box';
+
+		$I->haveForumPost('[textarea id=forum-quickreply-text]elsewhere[/textarea]', $this->ids['threadA'], $this->ids['forumA'], $this->ids['alice']);
+		$I->amSignedInAs('wdalice');
+		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$I->executeJS('var box = document.querySelector("textarea#forum-quickreply-text"); var form = document.createElement("form");'
+			.' box.parentNode.insertBefore(form, box); form.appendChild(box);');
+
+		$I->fillField("textarea[name='post']", $typed);
+		$this->clickPostReply($I);
+
+		$I->seeInField("textarea[name='post']", $typed);
+	}
+
+	public function aBoxInAPostStaysOutOfItsReport(WebDriverTester $I)
+	{
+		$post = $I->haveForumPost('[textarea=name=split_thread]1[/textarea]', $this->ids['threadA'], $this->ids['forumA'], $this->ids['alice']);
+		$I->amSignedInAs('wdalice');
+		$I->amOnPage('/e107_plugins/forum/forum_post.php?f=report&id='.$this->ids['threadA'].'&post='.$post);
+		$I->seeElementInDOM('form textarea[name=split_thread]');
+
+		$I->assertSame(array(false, true), $I->executeJS('var fields = new FormData(document.querySelector("[name=report_thread]").form);'
+			.' return [fields.has("split_thread"), fields.has("report_add")];'));
+	}
+
 	/**
 	 * @example {"paragraph": "id=tinymce"}
 	 * @example {"paragraph": "class=e-wysiwyg&id=forum-quickreply-text"}

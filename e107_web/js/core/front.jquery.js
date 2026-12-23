@@ -276,7 +276,7 @@ $(document).ready(function()
             return false;
         }
 
-        var comment = $(document).find(id);
+        var comment = $(this).parents().has(id).first().find(id).first();
         var save = $("<input class='button btn btn-success e-comment-edit-save' type='button' value='Save' />")
             .attr({'data-target': url, 'data-token': token, id: 'e-comment-edit-save-' + sp[3]});
 
@@ -294,8 +294,7 @@ $(document).ready(function()
 			var url 	= $(this).attr("data-target");
 			var token 	= $(this).attr("data-token");
 			var sp 		= $(this).attr('id').split("-");
-			var id 		= "#comment-" + sp[4] + "-edit";
-			var edited 	= $(document).find(id);
+			var edited 	= $(this).closest('div.e-comment-edit-save').prev();
 			var comment = edited.text();
 
 
