@@ -172,6 +172,7 @@ $(document).ready(function()
 			$.ajax({
 			  type: 'POST',
 			  url: url + '?ajax_used=1&mode=submit',
+			  sameOriginOnly: true,
 			  data: data,
 			  dataType: 'json',
 			  success: function(a) {
@@ -239,6 +240,7 @@ $(document).ready(function()
 			$.ajax({
 			  type: 'POST',
 			  url: url + '?ajax_used=1&mode=reply',
+			  sameOriginOnly: true,
 			  data: { itemid: sp[3], table: table },
 			  dataType: 'json',
 			  success: function(a) {
@@ -301,6 +303,7 @@ $(document).ready(function()
 
 		        $.ajax({
 		            url: url + '?ajax_used=1&mode=edit',
+		            sameOriginOnly: true,
 		            type: 'POST',
 		            data: {
 		            	comment: comment,
@@ -358,6 +361,7 @@ $(document).ready(function()
 			$.ajax({
 			  type: 'POST',
 			  url: url + '?ajax_used=1&mode=delete',
+			  sameOriginOnly: true,
 			  data: { id: sp[3], itemid: itemid, table: table, 'e-token': token },
 			  dataType: 'json',
 			  success: function(a) {
@@ -386,6 +390,7 @@ $(document).ready(function()
 			$.ajax({
 			  type: 'POST',
 			  url: url + '?ajax_used=1&mode=approve',
+			  sameOriginOnly: true,
 			  data: { itemid: sp[3], 'e-token': token },
 			  dataType: 'json',
 			  success: function(a) {
@@ -426,6 +431,7 @@ $(document).ready(function()
 			$.ajax({
 				type: "POST",
 				url: src,
+				sameOriginOnly: true,
 				data: { ajax_used: 1, mode: 'thumb' },
 				dataType: "html",
 				success: function(html) {
