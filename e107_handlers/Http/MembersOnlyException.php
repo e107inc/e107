@@ -220,12 +220,12 @@ final class MembersOnlyException
 			return $fromStart ? $at === 0 : $at !== false;
 		}
 
-		if($kind !== 'address' && $kind !== 'item')
+		if($page->getPath() === '')
 		{
 			return false;
 		}
 
-		$start = $fromStart || $kind === 'address' ? '^' : '(?:^|/)';
+		$start = $fromStart || $kind !== 'item' ? '^' : '(?:^|/)';
 		$end = strpbrk(substr($path, -1), '/.-_') === false ? '(?=[/.])' : '';
 
 		return (bool) preg_match('#'.$start.preg_quote(ltrim($path, '/'), '#').$end.'#'.($kind === 'item' ? 'i' : ''), rtrim($page->getPath(), '/').'/');
