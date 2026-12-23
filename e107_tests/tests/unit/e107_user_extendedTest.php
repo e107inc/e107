@@ -1286,4 +1286,124 @@
 			$this->assertStringContainsString("value='O&#039;Brien &amp; co'", $html);
 		}
 
+		/**
+		 * @return array[] the include text as stored, what a field prints of it, and what it takes from a new one
+		 */
+		public function includeTexts()
+		{
+			return array(
+				'ordinary'             => array("class=&#039;tbox&#039; size=&#039;40&#039; maxlength=&#039;80&#039;", "class='tbox' size='40' maxlength='80'", true),
+				'without quotes'       => array('size=40 required', 'size=40 required', true),
+				'without a space'      => array("class='tbox'title='a = b'", "class='tbox'title='a = b'", true),
+				'on two lines'         => array("class='tbox'\nsize='40'", "class='tbox' size='40'", true),
+				'capitals and aria'    => array("CLASS='Tbox' aria-label='Town'", "CLASS='Tbox' aria-label='Town'", true),
+				'mask and handler'     => array("class='tbox' onkeyup='this.value=this.value.trim()' data-mask='99-99'", "class='tbox' onkeyup='this.value=this.value.trim()' data-mask='99-99'", false),
+				'another name'         => array('class=tbox dirname=other', 'class=tbox', false),
+				'of other tags'        => array('id=a name=b type=c href=/d form=e formaction=/f is=g size=4', 'size=4', false),
+				'dropped in between'   => array("lang=en other='x'size=4", 'lang=en size=4', false),
+				'classes of scripts'   => array("class='tbox e-ajax Filter e-tip delete column tinyInsert sort-trigger' size=4", "class='tbox e-tip' size=4", false),
+				'one class, a script\'s' => array('class=e-ajax size=4', 'size=4', false),
+				'a class as reference' => array("class='tbox &#101;-ajax'", "class='tbox'", false),
+				'parameters scripts look for' => array('data-toggle=modal data-bs-target=a data-loading-text=b data-type=switch data-provide=datepicker', 'data-provide=datepicker', false),
+				'another data-provide' => array("data-provide='typeahead' data-mask='99-99'", "data-mask='99-99'", false),
+				'a tag in the title'   => array("title=&#039;&lt;a href=/news.php&gt;News&lt;/a&gt;&#039; size=4", 'size=4', false),
+				'a sign in the title'  => array("title=&#039;1 < 2&#039; size=4", "title='1 < 2' size=4", true),
+				'open quote'           => array('class=tbox title=&quot;abc onfocus=1', 'class=tbox', false),
+				'no value'             => array('size=4 title=', 'size=4', false),
+				'end of the tag'       => array("size=4 > title='a'", 'size=4', false),
+			);
+		}
+
+		/**
+		 * @dataProvider includeTexts
+		 * @param string $stored
+		 * @param string $printed
+		 * @param bool $taken
+		 */
+		public function testAnIncludeTextPrintsTheParametersOfAField($stored, $printed, $taken)
+		{
+			self::assertSame($printed, $this->ue->includeText($stored));
+			self::assertSame($taken ? $printed : false, $this->ue->includeText($stored, true));
+		}
+
+		/**
+		 * @param string $type the constant of the field's type
+		 * @param string $include
+		 * @param string $values
+		 * @param string $name
+		 * @return string
+		 */
+		private function fieldWithIncludeText($type, $include, $values = '', $name = 'town')
+		{
+			return $this->ue->renderElement(array(
+				'user_extended_struct_name'     => $name,
+				'user_extended_struct_text'     => 'Town',
+				'user_extended_struct_type'     => constant($type),
+				'user_extended_struct_values'   => $values,
+				'user_extended_struct_parms'    => $include.'^,^^,^^,^^,^^,^',
+				'user_extended_struct_required' => 0,
+			), '');
+		}
+
+		/**
+		 * @param string $html
+		 * @return DOMDocument
+		 */
+		private function page($html)
+		{
+			$page = new DOMDocument();
+			$errors = libxml_use_internal_errors(true);
+			$page->loadHTML('<!DOCTYPE html><meta charset="utf-8">'.$html);
+			libxml_clear_errors();
+			libxml_use_internal_errors($errors);
+
+			return $page;
+		}
+
+		/**
+		 * @return array
+		 */
+		public function fieldsWithIncludeText()
+		{
+			return array(
+				'text'     => array('EUF_TEXT', '', 'input'),
+				'number'   => array('EUF_INTEGER', '', 'input'),
+				'dropdown' => array('EUF_DROPDOWN', 'one,two', 'select'),
+				'list'     => array('EUF_PREDEFINED', 'timezones', 'select'),
+				'db field' => array('EUF_DB_FIELD', 'core_media_cat,media_cat_id,media_cat_title,media_cat_order', 'select'),
+				'textarea' => array('EUF_TEXTAREA', '', 'textarea'),
+				'language' => array('EUF_LANGUAGE', '', 'select'),
+			);
+		}
+
+		/**
+		 * @dataProvider fieldsWithIncludeText
+		 * @param string $type the constant of the field's type
+		 * @param string $values
+		 * @param string $tag
+		 */
+		public function testAFieldKeepsItsOwnNameAndIdBesideItsIncludeText($type, $values, $tag)
+		{
+			$html = $this->fieldWithIncludeText($type, "class='wide' lang=en id=other name=other dirname=other href=/news.php", $values);
+			$field = $this->page($html)->getElementsByTagName($tag)->item(0);
+
+			self::assertSame('ue[user_town]', $field->getAttribute('name'));
+			self::assertSame('ue-user-town', $field->getAttribute('id'));
+			self::assertSame('wide', $field->getAttribute('class'));
+			self::assertSame('en', $field->getAttribute('lang'));
+			self::assertFalse($field->hasAttribute('dirname'));
+			self::assertFalse($field->hasAttribute('href'));
+		}
+
+		public function testAFieldWhoseIncludeTextWasCutLeavesTheNextOneWhole()
+		{
+			$html = $this->fieldWithIncludeText('EUF_TEXT', 'class=tbox title=&quot;abc').$this->fieldWithIncludeText('EUF_TEXT', "class=tbox lang='\" size=9 x=\"'", '', 'street');
+			$fields = $this->page($html)->getElementsByTagName('input');
+
+			self::assertSame(2, $fields->length);
+			self::assertSame('ue[user_street]', $fields->item(1)->getAttribute('name'));
+			self::assertFalse($fields->item(0)->hasAttribute('title'));
+			self::assertFalse($fields->item(0)->hasAttribute('size'));
+			self::assertFalse($fields->item(1)->hasAttribute('size'));
+		}
 	}
