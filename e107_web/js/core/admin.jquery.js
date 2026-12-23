@@ -432,6 +432,79 @@ $(document).ready(function()
 
 
 
+	/**
+	 * How the in-place editor of every list reads its options: as JSON, as a list or object written with single quotes or bare names, or else as text.
+	 *
+	 * A text or textarea link's data-value is always the text itself, and the line break that {@see e_form::valueAttribute()} adds is taken off.
+	 */
+	(function (utils)
+	{
+		if(!utils)
+		{
+			return;
+		}
+
+		var configOf = utils.getConfigData;
+		var text = null;
+
+		var withoutLineBreak = function (value)
+		{
+			return (/^[\[{]/.test(value) && /[\]}][ \t\n\r\0\v]*\n$/.test(value)) ? value.slice(0, -1) : value;
+		};
+
+		utils.getConfigData = function ($element)
+		{
+			var config = configOf($element);
+			var value = $element.attr('data-value');
+
+			config.pk = withoutLineBreak(config.pk);
+			config.value = withoutLineBreak(config.value);
+			text = null;
+
+			if(value !== undefined && /^text(area)?$/.test(config.type))
+			{
+				text = config.value = withoutLineBreak(value);
+			}
+
+			return config;
+		};
+
+		utils.tryParseJson = function (value)
+		{
+			if(typeof value !== 'string' || value === text || !/^[\[{][\s\S]*[\]}]$/.test(value))
+			{
+				return value;
+			}
+
+			var json = value.replace(/"(?:[^"\\]|\\[\s\S])*"|'((?:[^'\\]|\\[\s\S])*)'|([{,]\s*)([A-Za-z_$][\w$]*|\d+)(?=\s*:)|,(?=\s*[\]}])/g, function (part, quoted, before, name)
+			{
+				if(part === ',')
+				{
+					return '';
+				}
+
+				if(name !== undefined)
+				{
+					return before + '"' + name + '"';
+				}
+
+				return (quoted === undefined) ? part : '"' + quoted.replace(/\\[\s\S]|"/g, function (character)
+				{
+					return character === '"' ? '\\"' : (character === "\\'" ? "'" : character);
+				}) + '"';
+			});
+
+			try
+			{
+				return JSON.parse(json);
+			}
+			catch(e)
+			{
+				return value;
+			}
+		};
+	})($.fn.editableutils);
+
 	$('div.e-container').editable({
 		selector: '.e-editable',
 		params: function(params) {
