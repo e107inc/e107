@@ -175,6 +175,51 @@ class e107_user_extendedDbFieldTest extends \Test\Unit
 		);
 	}
 
+	public function testATableAskedAboutBeforeChangesNoLaterAnswer()
+	{
+		$odd = array('foo(', 'a|b', '.+', 'a/b', '', 'lan_<b>_user', "lan_a\nb_user", 'lan_'.str_repeat('_', 8000).'_user');
+
+		foreach($odd as $table)
+		{
+			$this->assertFalse($this->ue->isReadableDbField($table.',user_id,user_name'), substr($table, 0, 20));
+			$this->assertFalse($this->ue->isReadableDbField($table.',user_id,user_name', true), substr($table, 0, 20));
+		}
+
+		foreach(array('msg', 'user_msg', 'SHOP_ORDERS', 'lan_', 'shop_x_session') as $table)
+		{
+			$this->assertTrue($this->ue->isReadableDbField($table.',a,b,c'), $table);
+		}
+
+		$this->assertFalse($this->ue->isReadableDbField('private_msg,pm_id,pm_text'));
+		$this->assertFalse($this->ue->isReadableDbField('user,user_id,user_email'));
+		$this->assertFalse($this->ue->isReadableDbField('lan_french_private_msg,pm_id,pm_text'));
+		$this->assertFalse($this->ue->isReadableDbField('lan_chinese_trad_user,user_id,user_email'));
+		$this->assertFalse($this->ue->isReadableDbField('user,e107_user.user_email,user_name'));
+		$this->assertTrue($this->ue->isReadableDbField('lan_french_user,user_id,user_name', true));
+		$this->assertFalse($this->ue->isReadableDbField('shop_x_user,user_id,user_name', true));
+	}
+
+	public function testANameThatCannotBeCheckedShowsNothing()
+	{
+		$refused = array(
+			'user,user_id,user_password',
+			'lan_french_private_msg,pm_id,pm_text',
+			'lan_'.str_repeat('a_', 24).'private_msg,pm_id,pm_text',
+		);
+		$readable = array();
+		$limit = ini_get('pcre.backtrack_limit');
+
+		for($i = 0; $i <= 100; $i++)
+		{
+			ini_set('pcre.backtrack_limit', $i);
+			$readable = array_merge($readable, array_filter($refused, array($this->ue, 'isReadableDbField')));
+		}
+
+		ini_set('pcre.backtrack_limit', $limit);
+
+		$this->assertSame(array(), $readable);
+	}
+
 	public function testARequiredFieldThatShowsNothingIsNotAskedFor()
 	{
 		$required = array('user_extended_struct_required' => 1, 'user_extended_struct_parms' => '^,^^,^');
