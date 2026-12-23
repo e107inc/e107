@@ -478,7 +478,11 @@ if(!empty($_GET['iframe']))
 
 
 
-		private function getTables()
+		/**
+		 * @param string $language
+		 * @return string[] the tables the language can have its own copy of, and user_session where it has a copy to remove
+		 */
+		private function getTables($language)
 		{
 				// grab default language lists.
 
@@ -507,13 +511,17 @@ if(!empty($_GET['iframe']))
 				$exclude[] = "pm_messages";
 				$exclude[] = "pm_blocks";
 
+				if(!e107::getDb()->isTable(\e107\User\AccountSessions::TABLE, $language))
+				{
+					$exclude[] = \e107\User\AccountSessions::TABLE;
+				}
+
 				$tables = e107::getDb()->tables('nolan'); // db table list without language tables.
 				return array_diff($tables,$exclude);
 		}
 
 		private function dbPageEditProcess()
 		{
-			$tabs = $this->getTables();
 			$sql = e107::getDb();
 			$tp = e107::getParser();
 			$mes = e107::getMessage();
@@ -534,7 +542,7 @@ if(!empty($_GET['iframe']))
 
 				$lang = strtolower($_POST['lang_choices']);
 
-				foreach ($tabs as $del_table)
+				foreach ($this->getTables($lang) as $del_table)
 				{
 					if ($sql->isTable($del_table, $lang))
 					{
@@ -565,7 +573,7 @@ if(!empty($_GET['iframe']))
 				$table_to_copy = array();
 				$lang_to_create = array();
 
-				foreach ($tabs as $value)
+				foreach ($this->getTables($_POST['language']) as $value)
 				{
 					$lang = strtolower($_POST['language']);
 					if (isset($_POST[$value]))
@@ -634,10 +642,10 @@ if(!empty($_GET['iframe']))
 
 			$frm = e107::getForm();
 			$tp = e107::getParser();
-			$tabs = $this->getTables();
 			$sql = e107::getDb();
 
 			$languageSelected = $tp->filter($_GET['lan'],'w');
+			$tabs = $this->getTables($languageSelected);
 
 			$text = "
 			<form method='post' action='".e_SELF."?mode=main&action=db'>
@@ -752,8 +760,6 @@ if(!empty($_GET['iframe']))
 		//	$lanlist = e107::getLanguage()->installed();
 			$lanlist = $this->installedLanguages;
 
-			$tabs = $this->getTables();
-
 			$sql = e107::getDb();
 			$frm = e107::getForm();
 			$tp = e107::getParser();
@@ -809,7 +815,7 @@ if(!empty($_GET['iframe']))
 
 					$text .= "<tr><td>{$e_language}</td><td>";
 
-					foreach ($tabs as $tab_name)
+					foreach ($this->getTables($e_language) as $tab_name)
 					{
 						if ($e_language != $pref['sitelanguage'] && $sql->isTable($tab_name,$e_language))
 						{
