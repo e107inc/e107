@@ -33,6 +33,8 @@ class e_parseBBCodeBlocksTest extends \Test\Unit
 			'an unfinished closing tag'           => array('[code]a[/code', '[code]a[/code'),
 			'an opening tag alone'                => array('a [table]', 'a [table]'),
 			'an empty block'                      => array('[code][/code]b', 'b'),
+			'an unfinished opening tag'           => array('[b]a[/b] [b c [i', 'a [b c [i'),
+			'a bracket before a tag'              => array('[ [b]a[/b] [-] [/', '[ a [-] [/'),
 		);
 	}
 
@@ -109,6 +111,7 @@ class e_parseBBCodeBlocksTest extends \Test\Unit
 			'[code]'           => array('[code]', 409600),
 			'[table]'          => array('[table]', 409600),
 			'[code] and a tag' => array('[code]<b>', 409600),
+			'[b'               => array('[b', 102400),
 		);
 	}
 }
