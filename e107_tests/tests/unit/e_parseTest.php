@@ -2608,6 +2608,27 @@ EXPECTED;
 		}
 	}
 
+	public function testAMailReadsATagWithAnEncodedBracketAsAMailProgramDoes()
+	{
+		$text = '<p title=&quot;a&quot;/b&quot;&gt;c=&quot;><!-- <b d=&quot;e&quot;>f</b> --></p><p>g</p>';
+
+		self::assertSame('<p title="a"/b">c="><!-- &lt;b d=&quot;e&quot;&#62;f&lt;/b&#62; --></p><p>g</p>', $this->tp->toHTML($text, true, 'BODY'));
+
+		foreach (array($text, str_replace('/b&quot;&gt;', '/onerror&quot;', $text)) as $stored)
+		{
+			foreach (array($this->tp->toEmail($stored), $this->tp->toRss($stored, true)) as $sent)
+			{
+				self::assertStringContainsString('<p>g</p>', $sent);
+				self::assertStringNotContainsString('<b d=', $sent);
+				self::assertStringNotContainsString('c=', $sent);
+			}
+		}
+
+		$link = '<!-- a --><a href=?b=1&gt;2 title=c>d</a>';
+
+		self::assertSame($link, $this->tp->toEmail($link));
+	}
+
 	public function testATagWithAnIframeInAValueIsShownAsItIsSavedNow()
 	{
 		$stored = '<p>a</p><a href=&quot;/b?<iframe>&quot; onclick=&quot;c()&quot;>d</a><p>e <a href=&quot;/f&quot;>g</a></p>';
