@@ -3016,7 +3016,7 @@ class e_front_model extends e_model
 				break;
 
 			case 'safestr':
-				$ret = $tp->filter($value);
+				$ret = $tp->toUtf8mb3($tp->filter($value));
 				break;
 
 			case 'str':

@@ -147,6 +147,15 @@
 			$this->assertNotSame($result, $posted);
 		}
 
+		public function testSanitizeKeepsTheTextBehindACharacterOfFourBytes()
+		{
+			$this->model->setDataFields(array('title' => 'safestr', 'text' => 'str', 'tags' => 'safestr'));
+
+			$posted = array('title' => "A \xF0\x9F\x98\x80 b \xE2\x82\xAC", 'text' => "B \xF0\x9F\x98\x80 c", 'tags' => array("C \xF0\x9F\x98\x80 d"));
+
+			$this->assertSame(array('title' => "A ???? b \xE2\x82\xAC", 'text' => 'B ???? c', 'tags' => array('C ???? d')), $this->model->sanitize($posted));
+		}
+
 		public function testSanitizeNoUnexpectedFields()
 		{
 			$dataFields = [

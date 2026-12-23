@@ -547,6 +547,8 @@ class e_pref extends e_front_model
 		//Save to DB
 		if(!$this->hasError())
 		{
+			$tp = e107::getParser();
+
 			if($this->serial_bc)
 			{
 				$dbdata = serialize($this->getPref());
@@ -556,7 +558,7 @@ class e_pref extends e_front_model
 				$dbdata = $this->toString(false);
 			}
 
-			if(e107::getDb()->gen("REPLACE INTO `#core` (e107_name,e107_value) values ('{$this->prefid}', '".addslashes($dbdata)."') "))
+			if(e107::getDb()->gen("REPLACE INTO `#core` (e107_name,e107_value) values ('{$this->prefid}', '".addslashes($tp->toUtf8mb3($dbdata))."') "))
 			{
 				$this->data_has_changed = false; //reset status
 
@@ -588,7 +590,7 @@ class e_pref extends e_front_model
 					}
 
 					// Backup 
-					if($this->set_backup === true && e107::getDb()->gen("REPLACE INTO `#core` (e107_name,e107_value) values ('".$this->prefid."_Backup', '".addslashes($dbdata)."') "))
+					if($this->set_backup === true && e107::getDb()->gen("REPLACE INTO `#core` (e107_name,e107_value) values ('".$this->prefid."_Backup', '".addslashes($tp->toUtf8mb3($dbdata))."') "))
 					{
 					//	trigger_error("Performing a pref backup", E_USER_NOTICE);
 						if(!$disallow_logs) $log->logMessage('Backup of <strong>'.$this->alias.' ('.$this->prefid.')</strong> successfully created.', E_MESSAGE_DEBUG, E_MESSAGE_SUCCESS, $session_messages);

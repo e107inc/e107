@@ -2372,6 +2372,32 @@ EXPECTED;
 		}
 	}
 
+	public function testToDBKeepsTheTextBehindACharacterOfFourBytes()
+	{
+		$smile = "\xF0\x9F\x98\x80";
+		$euro = "\xE2\x82\xAC";
+
+		self::assertSame('a ???? b '.$euro.' ???? c', $this->tp->toDB("a $smile b $euro \xF4\x8F\xBF\xBF c"));
+		self::assertSame('<p title=&quot;&#039;????&quot;>????</p>', $this->tp->toDB("<p title=\"'$smile\">$smile</p>"));
+		self::assertSame(array('a ????' => array('b ????', 5)), $this->tp->toDB(array("a $smile" => array("b $smile", 5)), false, false, 'pReFs'));
+		self::assertSame('???? b', $this->tp->toDB("$smile b", false, false, 'no_html'));
+		self::assertSame('???? b', $this->tp->toDB("$smile b", false, false, 'model', array('type' => 'text', 'field' => 'title')));
+	}
+
+	public function testToDBReplacesTheCharactersOfFourBytesThatAPluginLeaves()
+	{
+		$restore = $this->withCorePrefs(array('e_parse_list' => array('fourbytes' => 'fourbytes')));
+
+		try
+		{
+			self::assertSame('a :) ????', $this->tp->toDB("a \xF0\x9F\x98\x80", false, false, 'model', array('type' => 'text', 'field' => 'title')));
+		}
+		finally
+		{
+			$restore();
+		}
+	}
+
 	public function testATextThatEndsInsideATagIsFinished()
 	{
 		$tests = array(
@@ -5662,4 +5688,15 @@ Your browser does not support the audio tag.
 		self::assertEquals('avatartest.png', $img->getAttribute('alt'));
 	}
 
+}
+
+/**
+ * A plugin's e_parse that writes one emoji as a smiley and adds another.
+ */
+class fourbytes_parse
+{
+	public function toDB($text)
+	{
+		return str_replace("\xF0\x9F\x98\x80", ':)', $text)." \xF0\x9F\x98\x81";
+	}
 }

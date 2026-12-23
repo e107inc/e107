@@ -329,6 +329,26 @@
 
 		}
 
+		public function testASaveKeepsTheSettingsBehindACharacterOfFourBytes()
+		{
+			$sql = e107::getDb();
+			$pref = new e_pref(__FUNCTION__);
+			$sql->gen('SET NAMES utf8mb4');
+
+			try
+			{
+				$pref->set('a', "b \xF0\x9F\x98\x80 c")->set('d', 'e')->saveWithoutLog(false, true, false);
+				$stored = $sql->retrieve('core', 'e107_value', "e107_name='".__FUNCTION__."'");
+			}
+			finally
+			{
+				$sql->gen('SET NAMES utf8');
+				$sql->delete('core', "e107_name='".__FUNCTION__."'");
+			}
+
+			$this->assertSame(array('a' => 'b ???? c', 'd' => 'e'), e107::unserialize($stored));
+		}
+
 		/**
 		 * The branch ends in trigger_error(E_USER_NOTICE), so that one notice is passed over and every other diagnostic is handed back to the runner's own handler.
 		 *

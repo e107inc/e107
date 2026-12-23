@@ -705,6 +705,8 @@ class e_parse
 	 *                                             entirely, so a caller passing it
 	 *                                             is asserting the data is already
 	 *                                             trusted.
+	 *                                  The result of each, and each key of an
+	 *                                  array, has passed {@see e_parse::toUtf8mb3()}.
 	 * @param mixed          $parm      [optional] two unrelated shapes. Numeric: the
 	 *                                  id of the author whose 'post_html' decides,
 	 *                                  in place of the current user's, and
@@ -736,7 +738,7 @@ class e_parse
 			foreach ($data as $key => $var)
 			{
 				//Fix - sanitize keys as well
-				$key = str_replace(['"', "'"], ['&quot;', '&#039;'], $key);
+				$key = $this->toUtf8mb3(str_replace(['"', "'"], ['&quot;', '&#039;'], $key));
 				$ret[$key] = $this->toDB($var, $nostrip, $no_encode, $mod, $parm);
 			}
 
@@ -840,7 +842,7 @@ class e_parse
 		// Don't allow hooks to mess with prefs.
 		if ($mod !== 'model')
 		{
-			return $ret;
+			return $this->toUtf8mb3($ret);
 		}
 
 
@@ -871,7 +873,24 @@ class e_parse
 		}
 
 
-		return $ret;
+		return $this->toUtf8mb3($ret);
+	}
+
+	/**
+	 * The connection to the database can't carry a character of four bytes, and MySQL ends a text at the first one.
+	 *
+	 * @internal shared by the handlers that write to the database, not part of the parser API
+	 * @param mixed $value
+	 * @return mixed $value with ???? for each character of four bytes, in every string of an array too; unchanged when it is neither
+	 */
+	public function toUtf8mb3($value)
+	{
+		if (is_array($value))
+		{
+			return array_map(array($this, __FUNCTION__), $value);
+		}
+
+		return is_string($value) ? preg_replace('/[\xF0-\xF4][\x80-\xBF]{3}/', '????', $value) : $value;
 	}
 
 	/**
