@@ -56,6 +56,7 @@ class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 		$sql = e107::getDb();
 		$sql->dropTable(self::PREFIX.'attachments');
 		$sql->dropTable(self::PREFIX.'posts');
+		$sql->dropTable(self::PREFIX.'topics');
 
 		e107::setRegistry(self::SOURCE_DB, $this->sourceDb);
 
@@ -158,7 +159,8 @@ class phpbb3AttachmentPathTest extends \Codeception\Test\Unit
 	{
 		$sql = e107::getDb();
 		$sql->gen('CREATE TABLE `'.MPREFIX.self::PREFIX.'attachments` (`post_msg_id` INT NOT NULL, `in_message` TINYINT NOT NULL, `physical_filename` VARCHAR(255) NOT NULL, `real_filename` VARCHAR(255) NOT NULL)');
-		$sql->gen('CREATE TABLE `'.MPREFIX.self::PREFIX.'posts` (`post_id` INT NOT NULL)');
+		$sql->gen('CREATE TABLE `'.MPREFIX.self::PREFIX.'posts` (`post_id` INT NOT NULL, `topic_id` INT NOT NULL, `post_visibility` TINYINT NOT NULL)');
+		$sql->gen('CREATE TABLE `'.MPREFIX.self::PREFIX.'topics` (`topic_id` INT NOT NULL, `topic_visibility` TINYINT NOT NULL, `topic_moved_id` INT NOT NULL)');
 		$sql->gen('INSERT INTO `'.MPREFIX.self::PREFIX.'attachments` VALUES ('.self::POST.", 0, '2_postfile', 'diagram.png'), (".self::POST.", 1, '3_messagefile', 'scan.png')");
 		file_put_contents($this->root.'files/2_postfile', 'post');
 		file_put_contents($this->root.'files/3_messagefile', 'message');
