@@ -2160,15 +2160,17 @@ EXPECTED;
 			'with a space at its end' => array('<!--[if mso]><p>a</p><![endif] -->'),
 			'a tag at its end'       => array('<!-- a <b-->'),
 			'only a tag'             => array('<!--<b-->'),
-			'only a style'           => array('<!--<style--!>'),
-			'an end tag at its end'  => array('<!-- a </b--!>'),
 			'a second start'         => array('<!-- a <!--->'),
-			'a marked second start'  => array('<!-- a <!--!>'),
-			'a longer second start'  => array('<!-- a <!---!>'),
 			'a marked start'         => array('<!--!> &#97; -->'),
 			'a longer start'         => array('<!---!> &#97; -->'),
-			'only a start'           => array('<!-->'),
 			'a value without its end' => array('<!-- <b title="a -->'),
+			'a noscript in it'       => array('<!--[if mso]><noscript><xml></xml></noscript><![endif]-->'),
+			'an iframe in it'        => array('<!-- <iframe src="/a"></iframe> -->'),
+			'an end tag after its element' => array('<noscript><p>a</p></noscript><!-- </noscript> -->'),
+			'a start tag in its element' => array('<noscript><!-- <noscript> --></noscript>'),
+			'one in a noscript'      => array('<noscript><!-- <b>a</b> --></noscript>'),
+			'one in a style'         => array('<style><!-- a { color: red } --></style>'),
+			'text in an iframe'      => array('<iframe src="/a"><p>a</p></iframe>'),
 			'a plain one'            => array('<!-- &#97; -->'),
 			'an empty one'           => array('<!---->'),
 		);
@@ -2180,10 +2182,11 @@ EXPECTED;
 	 */
 	public function testToEmailRestoresTheEntitiesBehindAComment($comment)
 	{
-		$stored = '<p class=&quot;a&quot;>&quot;a&quot;</p>' . $comment . '<a href=&quot;/b&quot; title=&#039;c&#039;>&quot;d&quot; &#101;</a><x--f&quot;g>';
-		$mailed = '<p class="a">"a"</p>' . $comment . '<a href="/b" title=\'c\'>"d" e</a><x--f&quot;g>';
+		$stored = '<p class=&quot;a&quot;>&quot;a&quot;</p>' . $comment . '<a href=&quot;/b&quot; title=&#039;c&#039;>&quot;d&quot; &#101;</a><x--f&#32;g>';
+		$mailed = '<p class="a">"a"</p>' . $comment . '<a href="/b" title=\'c\'>"d" e</a><x--f&#32;g>';
 
 		self::assertSame($mailed, $this->tp->toEmail($stored, false, 'rawtext'));
+		self::assertSame($mailed, $this->tp->toEmail($stored));
 	}
 
 	/**
@@ -2215,10 +2218,130 @@ EXPECTED;
 		self::assertSame($mailed, $this->tp->toEmail($stored, false, 'rawtext'));
 	}
 
+	/**
+	 * @return array the first tag as stored, and as sent
+	 */
+	public function valuesWithAnAngleBracket()
+	{
+		return array(
+			'a word at its end'          => array('<a href=&quot;/<b&quot;>c</a>', '<a href="/<b">c</a>'),
+			'nothing behind it'          => array('<a title=&quot;<&quot;>c</a>', '<a title="<">c</a>'),
+			'between apostrophes'        => array('<a href=&#039;/<b&#039;>c</a>', '<a href=\'/<b\'>c</a>'),
+			'nothing, apostrophes'       => array('<a title=&#039;<&#039;>c</a>', '<a title=\'<\'>c</a>'),
+			'an end tag'                 => array('<a href=&quot;/</b&quot;>c</a>', '<a href="/</b">c</a>'),
+			'an exclamation mark'        => array('<a href=&quot;/<!&quot;>c</a>', '<a href="/<!">c</a>'),
+			'another value behind it'    => array('<a href=&quot;/<b&quot; class=&quot;d e&quot;>c</a>', '<a href="/<b" class="d e">c</a>'),
+			'as version 0.6 stored it'   => array('<a href=&#39;/a&#39; title=&#39;d e&#39;>c</a>', '<a href=\'/a\' title=\'d e\'>c</a>'),
+			'other entities in the word' => array('<a href=&quot;/<b&#32;&amp;c&quot;>c</a>', '<a href="/<b&#32;&amp;c">c</a>'),
+			'in a block for Outlook'     => array('<!--[if mso]><a href=&quot;/<b&quot;>c</a><![endif]-->', '<!--[if mso]><a href="/<b">c</a><![endif]-->'),
+		);
+	}
+
+	/**
+	 * @dataProvider valuesWithAnAngleBracket
+	 * @param string $stored
+	 * @param string $sent
+	 */
+	public function testAMailAndAFeedEndAValueAtItsQuote($stored, $sent)
+	{
+		$next = '<b title="f g" class=\'h\'>i</b>';
+		$storedNext = '<b title=&quot;f g&quot; class=&#039;h&#039;>i</b>';
+
+		self::assertSame('<p>a</p>' . $sent . $next, $this->tp->toEmail('<p>a</p>' . $stored . $storedNext, false, 'rawtext'));
+		self::assertStringEndsWith($next . ']]>', $this->tp->toRss('<p>a</p>' . $stored . $storedNext, true));
+	}
+
+	public function testToEmailKeepsAQuoteThatBelongsToAValue()
+	{
+		$mailed = '<a title="<b&quot;c&#039;" class=\'<b&#039;\'>d</a>';
+
+		self::assertSame($mailed, $this->tp->toEmail($mailed, false, 'rawtext'));
+		self::assertSame('<b title="5&#34; &#x22; &#x27;">&#34;b&#x22;</b>', $this->tp->toEmail('<b title=&quot;5&#34; &#x22; &#x27;&quot;>&#34;b&#x22;</b>', false, 'rawtext'));
+	}
+
+	public function testToEmailMakesNoTagAndNoCommentOfAnEntity()
+	{
+		$mailed = '<p>a</p><&#98; title="b">c<!&#45;&#45;d>e';
+
+		self::assertSame($mailed, $this->tp->toEmail($mailed, false, 'rawtext'));
+	}
+
+	/**
+	 * @return array the text as stored, and as sent
+	 */
+	public function textsReadInTwoWays()
+	{
+		return array(
+			'a comment in a value'            => array('<a href=&quot;<!--<&quot;><i title=b>-->&quot;>c</a>', '<a href="&lt;!--&lt;"><i title="b">--&#62;"&#62;c</i></a>'),
+			'a comment with a word'           => array('<a href=&quot;<!--<b&quot;><i title=b>-->&quot;>c</a>', '<a href="&lt;!--&lt;b"><i title="b">--&#62;"&#62;c</i></a>'),
+			'a noscript that ends in a value' => array('<noscript><a title=&quot;</noscript><i title=b>&quot;>c</a></noscript>', '<noscript><a title="&lt;/noscript&#62;&lt;i title=b&#62;">c</a></noscript>'),
+			'a comment that ends at once'     => array('<!--><i title=&quot;b&quot;>c</i>', '<!--&#62;&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62;-->'),
+			'the same with another hyphen'    => array('<!---><i title=&quot;b&quot;>c</i>--><b>d</b>', '<!---&#62;&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62;--><b>d</b>'),
+			'a comment in a noscript'         => array('<noscript><!-- a </noscript><i title=&quot;b&quot;>c</i> --></noscript>', '<noscript><!-- a &lt;/noscript&#62;&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62; --></noscript>'),
+			'the same with a space'           => array('<NoScript class=&quot;d&quot;><!-- a </noscript ><i title=&quot;b&quot;>c</i> --></NoScript>', '<NoScript class="d"><!-- a &lt;/noscript &#62;&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62; --></NoScript>'),
+			'a value in an iframe'            => array('<iframe><a title=&quot;</iframe><i title=b>&quot;>c</a></iframe>', '<iframe>&lt;a title=&quot;&lt;/iframe&#62;&lt;i title=b&#62;&quot;&#62;c&lt;/a&#62;&lt;/iframe&#62;</iframe></noscript>'),
+			'behind a style'                  => array('<style>/* <!-- */</style><!--><i title=&quot;b&quot;>c</i>--><b>d</b>', '<style>/* <!-- */</style><!--&#62;&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62;--><b>d</b>'),
+			'a comment with a marked end'     => array('<!-- a --!><i title=&quot;b&quot;>c</i>--><b>d</b>', '<!-- a --!&#62;&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62;--><b>d</b>'),
+		);
+	}
+
+	/**
+	 * @dataProvider textsReadInTwoWays
+	 * @param string $stored
+	 * @param string $sent
+	 */
+	public function testAMailAndAFeedReadATextAsThePageDoes($stored, $sent)
+	{
+		self::assertSame('<p>a</p>' . $sent, $this->tp->toEmail('<p>a</p>' . $stored));
+		self::assertSame('<![CDATA[<p>a</p>' . $this->tp->ampEncode($sent) . ']]>', $this->tp->toRss('<p>a</p>' . $stored, true));
+	}
+
+	/**
+	 * @dataProvider textsReadInTwoWays
+	 * @param string $stored
+	 */
+	public function testAMailsTextReadTwiceIsTheSameAsReadOnce($stored)
+	{
+		$once = $this->tp->inOneReading($stored, true);
+
+		self::assertNotSame($stored, $once);
+		self::assertSame($once, $this->tp->inOneReading($once, true));
+
+		$sent = $this->tp->toEmail($stored);
+
+		self::assertSame($sent, $this->tp->inOneReading($sent, true));
+	}
+
+	public function testAMailAndAFeedReadATextBeforeItsConstantsAreFilledIn()
+	{
+		$stored = '<a href=&quot;<!----{e_HANDLER}><i title=&quot;b&quot;>-->&quot;>c</a>';
+		$mail = $this->tp->toEmail($stored);
+
+		self::assertStringStartsWith('<a href="&lt;!----', $mail);
+		self::assertStringNotContainsString('<!--', $mail);
+		self::assertStringNotContainsString('<!--', $this->tp->toRss($stored, true));
+	}
+
+	public function testToEmailTakesATypedTextAsItIs()
+	{
+		foreach (array('5 <!--> 6 <i>7</i>', '<noscript><!-- </noscript> --></noscript>', 'a --!> <b>c</b>') as $typed)
+		{
+			self::assertSame($typed, $this->tp->toEmail($typed, true, 'RAWTEXT'));
+		}
+	}
+
+	public function testToEmailLeavesWhatIsNoText()
+	{
+		self::assertNull($this->tp->toEmail(null));
+		self::assertSame(array('a'), $this->tp->toEmail(array('a')));
+	}
+
 	public function testToEmailEndsACommentWhereTheParserEndsIt()
 	{
 		$commentEnd = new ReflectionMethod('e_parse', 'commentEnd');
 		$commentEnd->setAccessible(true);
+		$decode = new ReflectionMethod('e_parse', 'decodeEntitiesKeepingMarkup');
+		$decode->setAccessible(true);
 		$rests = array('');
 
 		for ($first = 0; count($rests) < 1365;)
@@ -2234,7 +2357,7 @@ EXPECTED;
 				$html = $start . $rest . ' &#98;';
 				$isOpen = $commentEnd->invoke($this->tp, $html, strlen('<b></b><!--'), false) === strlen($html);
 
-				self::assertSame($start . $rest . ($isOpen ? ' &#98;' : ' b'), $this->tp->toEmail($html, false, 'rawtext'));
+				self::assertSame($start . $rest . ($isOpen ? ' &#98;' : ' b'), $decode->invoke($this->tp, $html));
 			}
 		}
 	}

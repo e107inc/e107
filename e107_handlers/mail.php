@@ -1397,7 +1397,7 @@ class e107Email extends PHPMailer
 	{
 		$tp = e107::getParser();
 
-		$message = $tp->toEmail($message, false, 'rawtext');
+		$message = $tp->toEmail($tp->inOneReading($message, true), false, 'rawtext');
 
 		if($this->previewMode === true)
 		{

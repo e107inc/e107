@@ -236,6 +236,16 @@
 			$this::assertStringContainsString('url(&quot;'.e_IMAGE_ABS.'logo.png&quot;)', $this->previewOf('<p style="background:url(&quot;{e_IMAGE}logo.png&quot;)">x</p>'));
 		}
 
+		public function testAMailReadsItsTextAsThePageDoes()
+		{
+			$this->eml->MsgHTML('<p>a</p><!--><i title=&quot;b&quot;>c</i>--><b>d</b>');
+			self::assertSame('<p>a</p><!--&#62;&lt;i title=&quot;b&quot;&#62;c&lt;/i&#62;--><b>d</b>', $this->eml->Body);
+
+			$outlook = '<!--[if mso]><p>a</p><![endif]--><p title="b">c</p>';
+			$this->eml->MsgHTML($outlook);
+			self::assertSame($outlook, $this->eml->Body);
+		}
+
 		public function testMsgHTMLKeepsAPlaceholderWithoutAnAddress()
 		{
 			$this->eml->MsgHTML('<iframe><img src="</i{e_CORE}frame "></iframe><img src="{e_IMAGE}none/{e_SYSTEM}x.png">');

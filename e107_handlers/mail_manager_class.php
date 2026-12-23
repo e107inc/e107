@@ -146,6 +146,11 @@ class e107MailManager
 	protected $currentMailBody = '';            // Buffers current mail body
 	protected $currentTextBody = '';            // Alternative text body (if required)
 
+	/**
+	 * @var string[] the body that was read last, and what {@see e_parse::inOneReading()} made of it
+	 */
+	private $lastReading = array('', '');
+
 	/** @var e107Email */
 	protected $mailer = null;                // Mailer class when required
 	protected $mailOverrides = false;        // Any overrides to be passed to the mailer
@@ -1093,11 +1098,17 @@ class e107MailManager
 			$replace[] = $v;
 		}
 
-		$body = $this->currentMailBody;
+		$tp = e107::getParser();
+
+		if ($this->lastReading[0] !== $this->currentMailBody)
+		{
+			$this->lastReading = array($this->currentMailBody, $tp->inOneReading($this->currentMailBody, true));
+		}
+
+		$body = $this->lastReading[1];
 		$template = e107::getCoreTemplate('email', varset($email['mail_send_style']), 'front', true);
 		$this->checkMailer();
 		$bodyValues = $this->mailer->placeholdersForBody($values, empty($template['html']) ? varset($email['mail_overrides'], array()) : $template);
-		$tp = e107::getParser();
 
 		if ($template && (!empty($email['mail_body_parse']) || $tp->shortcodeModifiersForAuthor('BODY', varset($email['mail_body_author'], 0)) === 'BODY'))
 		{

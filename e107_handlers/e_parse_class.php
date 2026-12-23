@@ -3941,14 +3941,15 @@ class e_parse
 	}
 
 	/**
-	 * toHTML() does this first; a caller that shows a stored text in parts has to do it on the whole of it.
+	 * toHTML() does this first; a caller that shows a stored text in parts has to do it on the whole of it, and one that fills codes in has to do it before that.
 	 *
 	 * @param string $text stored HTML
+	 * @param bool   $forMail whether $text, if a tag, a comment or an iframe can't end in two places in it, is returned with its comments and iframes as they are
 	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when {@see e_parse::readsTwoWays()} finds a tag, the same of $text saved again, or all of it as text if one is still found
 	 */
-	public function inOneReading($text)
+	public function inOneReading($text, $forMail = false)
 	{
-		if (!preg_match('#<(?:!--|iframe|noscript)#i', $text))
+		if (!is_string($text) || !preg_match('#<(?:!--|iframe|noscript)#i', $text))
 		{
 			return $text;
 		}
@@ -3958,6 +3959,10 @@ class e_parse
 		if ($inert === false)
 		{
 			$inert = $this->inertHiddenText($this->savedAgain($text));
+		}
+		elseif ($forMail && !$this->hidesAnEnd($inert))
+		{
+			return $text;
 		}
 
 		return ($inert === false) ? $this->hiddenText($text) : $inert;
@@ -6438,7 +6443,7 @@ class e_parse
 	 *
 	 * @param string  $text
 	 * @param boolean $posted - if the text has been posted. (uses stripslashes etc)
-	 * @param string  $mods   - flags for text transformation.
+	 * @param string  $mods   - flags for text transformation. 'rawtext' leaves constants as they are and takes $text as typed: stored HTML has to go through {@see e_parse::inOneReading()} first.
 	 */
 	public function toEmail($text, $posted = '', $mods = 'parse_sc, no_make_clickable')
 	{
@@ -6452,7 +6457,7 @@ class e_parse
 			$text = preg_replace('#\[(php)#i', '&#91;\\1', $text);
 		}
 
-		$text = (strtolower($mods) !== 'rawtext') ? $this->replaceConstants($text, 'full') : $text;
+		$text = (strtolower($mods) !== 'rawtext') ? $this->replaceConstants($this->inOneReading($text, true), 'full') : $text;
 
 		if ($this->isHtml($text))
 		{
@@ -6465,6 +6470,37 @@ class e_parse
 		}
 
 		return $text;
+	}
+
+	/**
+	 * @param string $inert what {@see e_parse::inertHiddenText()} returned
+	 * @return bool whether a text that it encoded holds what a browser may take for the end of that text, or of an element around it
+	 */
+	private function hidesAnEnd($inert)
+	{
+		$ends = '~<!--(?:-?&#62;|(?:[^-]++|-(?!->|-!&#62;))*+--!&#62;)|(<|&lt;)(/?)(iframe|noembed|noframes|noscript|textarea|title|xmp)(?=[\s/>]|&#62;)~i';
+		$isOpen = array();
+
+		if (preg_match_all($ends, $inert, $matches, PREG_SET_ORDER) === false)
+		{
+			return true;
+		}
+
+		foreach ($matches as $match)
+		{
+			$name = isset($match[3]) ? strtolower($match[3]) : '';
+
+			if ($name !== '' && $match[1] === '<')
+			{
+				$isOpen[$name] = ($match[2] === '');
+			}
+			elseif ($name === '' || ($match[2] === '/' && !empty($isOpen[$name])))
+			{
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -6487,7 +6523,7 @@ class e_parse
 	}
 
 	/**
-	 * html_entity_decode() for HTML that adds no element and no attribute; '' if the text cannot be searched. These entities stay as they are: '<' and '>', any in a tag name, quotes in an attribute's value, '&' in a tag where it could start another entity than a quote's, and in a comment any but quotes.
+	 * html_entity_decode() for HTML that adds no element and no attribute; '' if the text cannot be searched. These entities stay as they are: '<' and '>', every quote but &quot; and &#039; or &#39;, which e107 stores, those too between two quotes that are not encoded, '&' in a tag where it could start another entity than a quote's, and in the name of a tag and in a comment every entity but those.
 	 *
 	 * @param string $text
 	 * @return string
@@ -6500,6 +6536,7 @@ class e_parse
 		$html = preg_replace_callback('/<!--(?:-?!?>)?|--!?>|<\/?[a-z!&][^\s\/<>"\'-]*+(?:-(?!-!?>)[^\s\/<>"\'-]*+)*+|>|"|\'|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);(?=(quot;|#0*39;)?)(?=((?!(?:quot|#0*39);)(?:#|[a-z0-9]*[;{&|\[]))?)/i', function ($match) use (&$isInComment, &$inside)
 		{
 			$token = $match[0];
+			$isQuoted = $inside === '"' || $inside === "'";
 
 			if ($token[0] === '&')
 			{
@@ -6510,7 +6547,7 @@ class e_parse
 
 				if ($character === '"' || $character === "'")
 				{
-					$keep = $inside === '"' || $inside === "'";
+					$keep = $isQuoted || !in_array($token, array('&quot;', '&#039;', '&#39;'), true);
 				}
 
 				return $keep ? $token : $character;
@@ -6548,7 +6585,7 @@ class e_parse
 				$inside = '<';
 			}
 
-			return $token;
+			return $isQuoted ? $token : str_replace(array('&quot;', '&#039;', '&#39;'), array('"', "'", "'"), $token);
 		}, $text);
 
 		return ($html === null) ? '' : $html;
