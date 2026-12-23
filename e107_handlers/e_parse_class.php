@@ -387,6 +387,18 @@ class e_parse
 
 	private static $tagNameEnds = " \t\n\f\r/>";
 
+	/** @var string the elements a browser reads as text up to their end tag, as a pattern alternation */
+	const ELEMENTS_READ_AS_TEXT = '(?!math|plaintext|svg)(?:' . self::ELEMENTS_NOT_READ_AS_HTML . ')(?=[ \t\n\f\r/>])';
+
+	/** @var string what follows the name in a tag, as a pattern that ends with its > */
+	const REST_OF_A_TAG = '(?:[ \t\n\f\r/]++|[^ \t\n\f\r/>][^ \t\n\f\r/=>]*+(?:[ \t\n\f\r]*+=[ \t\n\f\r]*+(?:"[^"]*+"|\'[^\']*+\'|(?!["\'])[^ \t\n\f\r>]*+)|(?![ \t\n\f\r]*+=)))*+>';
+
+	/** @var string text, and the markup {@see e_parse::markupEnd()} reads, each whole */
+	private static $finishedMarkup = '~\A(?:[^<]++|<+(?=<)|<(?:(?![a-zA-Z/!?]|\z)[^<]*+|(?!!--)(?:[!?]|/(?![a-zA-Z]))[^>]*+>'
+		. '|(?:/|(?!(?i:plaintext|' . self::ELEMENTS_READ_AS_TEXT . ')[ \t\n\f\r/>]))[a-zA-Z][^ \t\n\f\r/>]*+' . self::REST_OF_A_TAG
+		. '|(?i:(' . self::ELEMENTS_READ_AS_TEXT . '))' . self::REST_OF_A_TAG . '(?:[^<]++|<(?!/(?i:\1)[ \t\n\f\r/>]))*+</(?i:\1)' . self::REST_OF_A_TAG
+		. '|!--(?:-?>|(?:[^-]++|-(?!-!?>))*+--!?>)))++~';
+
 	/** @var string[] what {@see e_parse::cleanHtml()} writes for each ampersand and angle bracket in an attribute value it keeps, and turns into an entity once the document is serialised, whatever libxml2 does with the character */
 	private static $keptAttributeMarkers = array('&' => '__E_PARSER_CLEAN_HTML_AMPERSAND__', '<' => '__E_PARSER_CLEAN_HTML_LESS_THAN__', '>' => '__E_PARSER_CLEAN_HTML_GREATER_THAN__');
 
@@ -2070,7 +2082,7 @@ class e_parse
 	 */
 	public function toHTML($text, $parseBB = false, $modifiers = '', $postID = '', $wrap = false)
 	{
-		return $this->renderText($this->titleWithoutScript($text, $modifiers), $parseBB, $modifiers, $postID, 0, null);
+		return $this->closedAtEnd($this->renderText($this->titleWithoutScript($text, $modifiers), $parseBB, $modifiers, $postID, 0, null));
 	}
 
 	/**
@@ -3279,6 +3291,53 @@ class e_parse
 		}
 
 		return $last[1];
+	}
+
+	/**
+	 * Finishes the markup that is open at the end of rendered HTML, so that a browser reads what follows it on the page by itself.
+	 *
+	 * @param mixed $html
+	 * @return mixed $html without a tag, a comment or a plaintext element that isn't finished, with the end tag of an element that is still being read as text there, and with a < or </ at the end written as text; unchanged when it isn't a string
+	 */
+	private function closedAtEnd($html)
+	{
+		if (!is_string($html) || strpos($html, '<') === false)
+		{
+			return $html;
+		}
+
+		$end = strlen($html);
+		$followed = $html . ' ';
+		$from = 0;
+		$found = 0;
+
+		do
+		{
+			$part = (string) substr($html, $from, 65536);
+			$found = ($found === false) ? false : preg_match(self::$finishedMarkup, $part, $read);
+			$readToTheEnd = ($found !== false && $from + strlen($part) === $end);
+			$from += ($found === 1) ? strlen($read[0]) : 0;
+			$markupAt = strpos($html, '<', $from);
+			$from = $readToTheEnd ? $end + 1 : (($markupAt === false) ? $end : $this->markupEnd($followed, $markupAt, false));
+		}
+		while ($markupAt !== false && $from <= $end);
+
+		if ($markupAt !== false)
+		{
+			$tag = $this->rawTextStartTag($followed, $markupAt, array_diff(explode('|', self::ELEMENTS_NOT_READ_AS_HTML), array('plaintext')));
+			$from = ($tag === false) ? $end + 1 : $this->tagEnd($followed, $markupAt + 1 + strlen($tag), false);
+
+			if ($from <= $end)
+			{
+				return substr($html, 0, $this->rawTextClose($followed, $from - 1, $tag)) . '</' . $tag . '>';
+			}
+
+			$html = (string) substr($html, 0, in_array((string) substr($html, $markupAt), array('<', '</'), true) ? $end : $markupAt);
+		}
+
+		$mark = (substr($html, -1) === '/') ? '</' : '<';
+
+		return ((string) substr($html, -strlen($mark)) === $mark) ? substr($html, 0, -strlen($mark)) . '&lt;' . substr($mark, 1) : $html;
 	}
 
 	/**
@@ -6390,7 +6449,7 @@ class e_parse
 	 * Convert Text to a suitable format for use in emails. eg. relative links will be replaced with full links etc.
 	 *
 	 * @param string  $text
-	 * @param boolean $posted - if the text has been posted. (uses stripslashes etc)
+	 * @param boolean $posted - if the text has been posted. (uses stripslashes etc) The result isn't finished at its end as other texts are.
 	 * @param string  $mods   - flags for text transformation. 'rawtext' leaves constants as they are and takes $text as typed: stored HTML has to go through {@see e_parse::inOneReading()} first.
 	 */
 	public function toEmail($text, $posted = '', $mods = 'parse_sc, no_make_clickable')
@@ -6414,10 +6473,10 @@ class e_parse
 		else
 		{
 
-			$text = $this->toHTML($text, true, $mods);
+			$text = $this->renderText($this->titleWithoutScript($text, $mods), true, $mods, '', 0, null);
 		}
 
-		return $text;
+		return ($posted === true) ? $text : $this->closedAtEnd($text);
 	}
 
 	/**

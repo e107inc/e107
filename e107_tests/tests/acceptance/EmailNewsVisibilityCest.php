@@ -37,6 +37,13 @@ class EmailNewsVisibilityCest
 		$I->assertStringContainsString($marker, $this->mailLog($I));
 	}
 
+	public function anItemWhoseTextIsCutShortIsSentWithItsExtendedText(AcceptanceTester $I)
+	{
+		$this->sendItem($I, array('news_body' => '<p>Words</p><p title=&#039;&quot;', 'news_extended' => '<p title=&quot;It&#039;s&quot;>More words</p>'));
+
+		$I->assertMatchesRegularExpression('~<p>Words</p>\s*<p title="It\'s">More words</p>~', $this->mailLog($I));
+	}
+
 	public function anItemForAClassTheMemberIsNotInIsNotSent(AcceptanceTester $I)
 	{
 		$marker = $this->sendItem($I, array('news_class' => (string) self::CLASS_NOT_HELD));

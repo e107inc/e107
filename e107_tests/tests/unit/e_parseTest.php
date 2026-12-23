@@ -1002,8 +1002,8 @@ EXPECTED;
 			'script whose start tag ends once restored' => array('a<script&gt;bad()</script>b', 'USER_BODY', 'ab'),
 			'uppercase script ending once restored'     => array('a<SCRIPT&gt;bad()</SCRIPT>b', 'USER_BODY', 'ab'),
 			'script whose end tag ends once restored'   => array('<script x><img src=x ontoggle=bad()></script&gt;</script>', 'USER_BODY', '</script>'),
-			'script ending once restored, then text'    => array('<script x>a</script&gt;<textarea></script><i title="<script x>"><b></script>', 'USER_BODY', '<textarea></script><i title="&lt;script x>"><b></script>'),
-			'style whose start tag ends once restored'  => array('x<style&gt;<details open ontoggle=bad()>', 'USER_BODY', 'x<style><details open ontoggle=bad()>'),
+			'script ending once restored, then text'    => array('<script x>a</script&gt;<textarea></script><i title="<script x>"><b></script>', 'USER_BODY', '<textarea></script><i title="&lt;script x>"><b></script></textarea>'),
+			'style whose start tag ends once restored'  => array('x<style&gt;<details open ontoggle=bad()>', 'USER_BODY', 'x<style><details open ontoggle=bad()></style>'),
 			'script whose end tag has a space'          => array('<p>a</p><script x>ok()</script><script y>bad()</script >', 'USER_BODY', '<p>a</p>'),
 			'script with no end tag'                    => array('<script>bad()', 'USER_BODY', ''),
 			'script allowed, end tag with a space'      => array('<script src="x.js"></script ><p>x</p>', 'BODY', '<script src="x.js"></script ><p>x</p>'),
@@ -2095,7 +2095,7 @@ EXPECTED;
 		$mailed = '<b></b><!--[if mso]><a href="/?a&amp;b" title=\'c\'>&#45;&#45;&gt; &lt;i&gt; &amp;amp; "</a><![endif]-->';
 
 		self::assertSame($mailed, $this->tp->toEmail($stored, false, 'rawtext'));
-		self::assertSame(substr($mailed, 0, -3), $this->tp->toEmail(substr($stored, 0, -3), false, 'rawtext'), 'a comment without an end');
+		self::assertSame('<b></b>', $this->tp->toEmail(substr($stored, 0, -3), false, 'rawtext'), 'a comment without an end');
 	}
 
 	public function testToEmailKeepsTheQuotesInAValueOfAComment()
@@ -2369,6 +2369,75 @@ EXPECTED;
 		foreach (array('5 <!--> 6 <i>7</i>', '<noscript><!-- </noscript> --></noscript>', 'a --!> <b>c</b>') as $typed)
 		{
 			self::assertSame($typed, $this->tp->toEmail($typed, true, 'RAWTEXT'));
+		}
+	}
+
+	public function testATextThatEndsInsideATagIsFinished()
+	{
+		$tests = array(
+			'in a value'                => array('<p>a</p><p title=&quot;b', '<p>a</p>'),
+			'in a value, another quote' => array('<p>a</p><p title=&#039;&quot;', '<p>a</p>'),
+			'in a tag name'             => array('<p>a</p><p', '<p>a</p>'),
+			'in an end tag'             => array('<p>a</p', '<p>a'),
+			'in a comment'              => array('<p>a</p><!b', '<p>a</p>'),
+			'before a tag name'         => array('<p>a</p>b <', '<p>a</p>b &lt;'),
+			'before an end tag name'    => array('<p>a</p>b </', '<p>a</p>b &lt;/'),
+			'two of them'               => array('<p>a</p>b <<p title=&quot;c', '<p>a</p>b &lt;'),
+			'in a noscript'             => array('<noscript>b', '<noscript>b</noscript>'),
+			'in the end of a noscript'  => array('<noscript>b</noscript title=&quot;c', '<noscript>b</noscript>'),
+			'in a textarea'             => array('<textarea>b <p title=&quot;c', '<textarea>b <p title="c</textarea>'),
+			'in a script'               => array('a<script src=&quot;/b.js&quot; />', 'a<script src="/b.js" /></script>'),
+			'in a plaintext'            => array('a<plaintext>b', 'a'),
+		);
+
+		foreach($tests as $name => $test)
+		{
+			self::assertSame($test[1], $this->tp->toHTML($test[0], true, 'BODY, scripts_on'), $name);
+			self::assertSame($test[1], $this->tp->toEmail($test[0]), $name.', in a mail');
+		}
+
+		self::assertSame('<p>a</p>', $this->tp->toEmail('<p>a</p><!-- b'), 'in a long comment');
+		self::assertSame('<iframe src="/x">b</iframe>', $this->tp->toEmail('<iframe src=&quot;/x&quot;>b'), 'in a frame');
+	}
+
+	public function testALongTextThatEndsInsideATagIsFinished()
+	{
+		foreach(array("<br />\n", "<P CLASS=b>c <d</P>\n", '<!-- b --><title>c</title>', '<p title="b">c</p> < ') as $piece)
+		{
+			$text = str_repeat($piece, 12000);
+
+			self::assertSame($text, $this->tp->toEmail($text.'<p title=&quot;b'), $piece);
+		}
+
+		$long = '<p title="'.str_repeat('b ', 70000).'">c</p>';
+		self::assertSame($long, $this->tp->toEmail($long.'<p'), 'a long value');
+	}
+
+	public function testAFinishedTextStaysAsItIs()
+	{
+		$tests = array(
+			'<p title="a > b">a < b</p>',
+			"<P TITLE='a \" b' class=c hidden>a</P><br /><hr/>",
+			'<!-- a --><!----><iframe src="/x">b</iframe>',
+			'<svg><path d="M0"/></svg>',
+			'a <3 b, 5 < 6',
+			'a',
+			'',
+		);
+
+		foreach($tests as $test)
+		{
+			self::assertSame($test, $this->tp->toHTML($test, false, 'BODY, scripts_on'));
+		}
+
+		self::assertNull($this->tp->toHTML(null));
+	}
+
+	public function testToEmailLeavesAPostedLineAsItIs()
+	{
+		foreach(array('Where does <script> go in a theme?', 'How does <title> work?') as $line)
+		{
+			self::assertSame($line, $this->tp->toEmail($line, true, 'RAWTEXT'));
 		}
 	}
 

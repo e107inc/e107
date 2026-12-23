@@ -163,8 +163,12 @@ if (isset($_POST['emailsubmit']))
 		$row = $item->load($parms)->toArray();
 		if($row)
 		{
-			$message = "<h3 class='email_heading'>".$row['news_title']."</h3><br />".$row['news_body']."<br />".$row['news_extended']."<br /><br /><a href='{e_BASE}news.php?extend.".$parms."'>{e_BASE}news.php?extend.".$parms."</a><br />";
-			$message = $tp->toEmail($message, '', $tp->shortcodeModifiersForAuthor('parse_sc, no_make_clickable', $row['news_author']));
+			$modifiers = $tp->shortcodeModifiersForAuthor('parse_sc, no_make_clickable', $row['news_author']);
+
+			foreach(array("<h3 class='email_heading'>".$row['news_title']."</h3><br />", $row['news_body']."<br />", $row['news_extended']."<br /><br />", "<a href='{e_BASE}news.php?extend.".$parms."'>{e_BASE}news.php?extend.".$parms."</a><br />") as $part)
+			{
+				$message .= $tp->toEmail($part, '', $modifiers);
+			}
 		}
 
 		if($message == '')

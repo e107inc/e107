@@ -5564,7 +5564,7 @@ var_dump($select_options);*/
 		$value = $tp->inOneReading($value);
 		$html = preg_replace_callback('#<[a-z](?:[^<>"\'&]++|&quot;(?:[^"\'&]++|&(?!quot;))*+&quot;|&\#039;(?:[^"\'&]++|&(?!\#039;))*+&\#039;|&(?!quot;|\#039;))*+>#i', function ($tag) use ($tp)
 		{
-			$end = (stripos($tag[0], '<iframe') === 0) ? '</iframe>' : '';
+			$end = preg_match('#^<(' . e_parse::ELEMENTS_READ_AS_TEXT . ')#i', $tag[0], $name) ? '</' . $name[1] . '>' : '';
 			$shown = $tp->toHTML($tag[0] . $end, false, 'defaults_off,scripts_on,nobreak,retain_nl');
 
 			return ($end === '') ? $shown : (string) substr($shown, 0, -strlen($end));
