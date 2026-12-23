@@ -1434,6 +1434,9 @@ class banlistManager
 	const DELETE_GUARD_IMPORTED = 'imported';
 	const DELETE_GUARD_LAPSED = 'lapsed';
 
+	/** Seconds to wait for another request that is writing the ban files. */
+	const FILE_LOCK_WAIT = 3;
+
 	private $ourConfigDir = '';
 	private $importLockHeld = false;
 	public $banTypes = array();
@@ -1493,6 +1496,31 @@ class banlistManager
 	 *	@return bool whether every requested file was written
 	 */
 	public function writeBanListFiles($options = 'ip', $typeList = '')
+	{
+		$locked = $this->takeLock($this->fileLockName(), self::FILE_LOCK_WAIT);
+
+		try
+		{
+			return $this->writeFilesFromTable($options, $typeList);
+		}
+		finally
+		{
+			if ($locked)
+			{
+				$this->releaseLock($this->fileLockName());
+			}
+		}
+	}
+
+
+	/**
+	 *	The work of {@see banlistManager::writeBanListFiles()}, which holds the file lock while it runs.
+	 *
+	 *	@param string $options
+	 *	@param string $typeList
+	 *	@return bool
+	 */
+	private function writeFilesFromTable($options, $typeList)
 	{
 		e107::getMessage()->addDebug("Writing new Banlist files.");
 		$sql = e107::getDb();
@@ -1850,11 +1878,10 @@ class banlistManager
 	 */
 	private function takeImportLock()
 	{
-		$row = $this->lockQuery('SELECT GET_LOCK(:name, 0) AS locked');
-		$locked = (is_array($row) && isset($row['locked'])) ? (string) $row['locked'] : null;
-		$this->importLockHeld = ($locked === '1');
+		$locked = $this->takeLock($this->importLockName(), 0);
+		$this->importLockHeld = ($locked === true);
 
-		return ($locked === null) ? null : $this->importLockHeld;
+		return $locked;
 	}
 
 	/**
@@ -1868,24 +1895,57 @@ class banlistManager
 		}
 
 		$this->importLockHeld = false;
-		$this->lockQuery('SELECT RELEASE_LOCK(:name)');
+		$this->releaseLock($this->importLockName());
 	}
 
 	/**
-	 *	Run one statement about the import lock, which names it as :name.
+	 *	Take a named lock of the database server.
+	 *
+	 *	@param string $name
+	 *	@param int $wait seconds to wait for another run that has it
+	 *	@return bool|null true where this run has the lock, false where another run kept it, null where the server did not say.
+	 */
+	private function takeLock($name, $wait)
+	{
+		$row = $this->lockQuery('SELECT GET_LOCK(:name, '.(int) $wait.') AS locked', $name);
+
+		return (is_array($row) && isset($row['locked'])) ? (string) $row['locked'] === '1' : null;
+	}
+
+	/**
+	 *	Release a lock that {@see banlistManager::takeLock()} gave.
+	 *
+	 *	@param string $name
+	 */
+	private function releaseLock($name)
+	{
+		$this->lockQuery('SELECT RELEASE_LOCK(:name)', $name);
+	}
+
+	/**
+	 *	Run one statement about a lock, which names it as :name.
 	 *
 	 *	@param string $statement
+	 *	@param string $name
 	 *	@return array|false the row the server answered with.
 	 */
-	private function lockQuery($statement)
+	private function lockQuery($statement, $name)
 	{
 		$sql = e107::getDb();
 		$sql->db_Query(array(
 			'PREPARE' => $statement,
-			'BIND'    => array('name' => array('value' => $this->importLockName(), 'type' => PDO::PARAM_STR)),
+			'BIND'    => array('name' => array('value' => $name, 'type' => PDO::PARAM_STR)),
 		), null, 'db_Select');
 
 		return $sql->fetch();
+	}
+
+	/**
+	 *	@return string the name of the file lock, made as {@see banlistManager::importLockName()} makes its own
+	 */
+	private function fileLockName()
+	{
+		return str_replace('_import_', '_files_', $this->importLockName());
 	}
 
 	/**
