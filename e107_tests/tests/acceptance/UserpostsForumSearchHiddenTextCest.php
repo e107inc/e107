@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Searching a member's forum posts on userposts.php finds the text of a [hide] block only for a member who has posted in the thread and for those who moderate its forum.
+ * Searching a member's forum posts on userposts.php finds the text of a [hide] block only for a member who has posted in the thread and for those who moderate its forum, and the text in front of the block for everybody.
  */
 class UserpostsForumSearchHiddenTextCest
 {
@@ -42,6 +42,11 @@ class UserpostsForumSearchHiddenTextCest
 
 		$I->seeInSource('Anybody may read quokkavoucher');
 		$I->dontSeeInSource('Pelicanfeather');
+
+		$this->search($I, 'pelican');
+
+		$I->dontSeeInSource('Anybody may read quokkavoucher');
+		$I->seeInSource('Pelicanfeather');
 	}
 
 	/**

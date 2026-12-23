@@ -262,6 +262,79 @@ class searchHideBlocksTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @dataProvider sortingMethods
+	 */
+	public function testTheWordsInFrontOfTheFirstBlockAreFound($mysqlSort, $equals)
+	{
+		$this->haveRows(array(
+			1 => array('First entry', 'A pelicanword and a narwhalword [HIDE]otterword[/HIDE] a walrusword'),
+			2 => array('Second entry', 'A pelicanword and a narwhalword [hide]something else[/hide] a walrusword'),
+		));
+
+		self::assertSame($equals, $this->found('pelicanword', $mysqlSort));
+		self::assertSame($equals, $this->found('pelic*', $mysqlSort));
+		self::assertSame($equals, $this->found('+pelicanword +narwhalword', $mysqlSort));
+		self::assertSame($equals, $this->found('"a narwhalword"', $mysqlSort));
+		self::assertSame(array(), $this->found('pelican', $mysqlSort));
+		self::assertSame(array(), $this->found('+pelicanword +walrusword', $mysqlSort));
+	}
+
+	/**
+	 * @dataProvider sortingMethods
+	 */
+	public function testMoreThanEightWordsOrASingleFieldKeepTheRowWithABlockOut($mysqlSort)
+	{
+		$this->haveRows(array(
+			1 => array('First entry', 'A pelicanword [hide]otterword[/hide]'),
+			2 => array('Second entry', 'A pelicanword'),
+		));
+		$eight = 'pelicanword wordone wordtwo wordthree wordfour wordfive wordsix wordseven';
+
+		self::assertCount(2, $this->found($eight, $mysqlSort));
+		self::assertSame(array(2), $this->found($eight.' wordeight', $mysqlSort));
+		self::assertSame(array(2), $this->found('pelicanword', $mysqlSort, 'e_search', array('probe_text')));
+	}
+
+	public function testARequiredWordOfThreeLettersKeepsOnlyTheRowWithABlockOut()
+	{
+		$this->haveRows(array(
+			1 => array('First entry', 'A narwhalword and a pelicanword in a zoo [hide]otterword[/hide]'),
+			2 => array('Second entry', 'A narwhalword and a pelicanword in a zoo'),
+		));
+
+		self::assertSame(array(2), $this->found('+narwhalword +pelicanword +zoo', 1));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function testWhatABlockHoldsChangesNoAnswer($engine)
+	{
+		if(!e107::getDb()->gen('ALTER TABLE `#search_hide_probe` ENGINE='.$engine) && e107::getDb()->getLastErrorNumber())
+		{
+			$this->markTestSkipped('This server cannot build a FULLTEXT index on '.$engine.'.');
+		}
+
+		$this->haveRows(array(
+			1 => array('Greyseal entry', 'Open'),
+			2 => array('Third entry', 'A cat, a caf&eacute;, a café and a pelicanword [hide]otterword narwhalword cat caf[/hide] then a walrusword'),
+			3 => array('Third entry', 'A cat, a caf&eacute;, a café and a pelicanword [hide]nothing of the kind is in here[/hide] then a walrusword'),
+		));
+
+		foreach(array(1, 0) as $mysqlSort)
+		{
+			foreach(array('otterword', 'pelicanword', 'pelicanword otterword', 'cat otterword', 'caf', 'cat', '+cat otterword', '+pelicanword +otterword', '+pelicanword otterword', '+pelicanword -otterword', 'greyseal otterword', 'otter*', 'pelic* narw*', 'walrusword', 'pelicanword walrusword', '"pelicanword otterword"', '"a pelicanword" cat', 'third -narwhalword') as $words)
+			{
+				$found = $this->found($words, $mysqlSort);
+				$weights = array_combine($found, $this->weights);
+
+				self::assertSame(in_array(3, $found), in_array(2, $found), $words);
+				self::assertSame(isset($weights[3]) ? $weights[3] : null, isset($weights[2]) ? $weights[2] : null, $words);
+			}
+		}
+	}
+
+	/**
 	 * @return array[]
 	 */
 	public function engines()

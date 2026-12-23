@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The site search finds the text of a [hide] block only for a member who has posted in the thread and for those who moderate its forum.
+ * The site search finds the text of a [hide] block only for a member who has posted in the thread and for those who moderate its forum, and the text in front of the block for everybody.
  */
 class ForumHiddenTextSearchCest
 {
@@ -71,11 +71,8 @@ class ForumHiddenTextSearchCest
 		$I->assertSame($found, $this->threadsFound($I, 'quokkav*'));
 		$I->dontSeeInSource('The code is');
 
-		if($reader['finds'])
-		{
-			$I->assertSame(array($this->ids['threadA']), $this->threadsFound($I, 'pelicanfeather'));
-			$I->assertSame(array($this->ids['threadA']), $this->threadsFound($I, '+pelicanfeather +'.self::WORD));
-		}
+		$I->assertSame(array($this->ids['threadA']), $this->threadsFound($I, 'pelicanfeather'));
+		$I->assertSame($reader['finds'] ? array($this->ids['threadA']) : array(), $this->threadsFound($I, '+pelicanfeather +'.self::WORD));
 	}
 
 	/**
@@ -133,6 +130,39 @@ class ForumHiddenTextSearchCest
 		$hidden = $this->textOfThePage($I);
 		$I->assertSame(array(), $this->threadsFound($I, 'otternowhere'));
 		$I->assertSame(str_replace('otternowhere', 'ottervoucher', $this->textOfThePage($I)), $hidden);
+	}
+
+	/**
+	 * @example ["MySQL"]
+	 * @example ["PHP"]
+	 */
+	public function theResultsStayTheSameWhateverTheBlockHolds(AcceptanceTester $I, \Codeception\Example $sort)
+	{
+		if($sort[0] === 'PHP')
+		{
+			$this->sortIn($I, 'PHP');
+		}
+
+		$thread = $I->haveForumThread('Narwhalmeeting', $this->ids['forumA'], 1);
+		$post = $I->haveForumPost('Walrusfeather [hide]ottervoucher walrusfeather[/hide] and more', $thread, $this->ids['forumA'], 1);
+		$I->logoutFromForum();
+		$I->loginToForum('searchlurker');
+		$pages = array();
+
+		foreach(array('walrusfeather', 'walrusfeather ottervoucher', '+walrusfeather +ottervoucher', '+walrusfeather -ottervoucher', 'narwhalmeeting ottervoucher', 'walrus*') as $words)
+		{
+			$this->threadsFound($I, $words);
+			$pages[$words] = $this->textOfThePage($I);
+		}
+
+		$I->assertSame(array($thread), $this->threadsFound($I, 'walrusfeather'));
+		$I->updateInDatabase('e107_forum_post', array('post_entry' => 'Walrusfeather [hide]nothing of the kind[/hide] and more'), array('post_id' => $post));
+
+		foreach($pages as $words => $page)
+		{
+			$this->threadsFound($I, $words);
+			$I->assertSame($page, $this->textOfThePage($I), $words);
+		}
 	}
 
 	/**

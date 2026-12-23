@@ -158,7 +158,7 @@ class e_bbcode
 
 		foreach (strpos($columns, '(') === false ? explode(',', $columns) : array($columns) as $column)
 		{
-			$held[] = "LOCATE('[hide', CONVERT(CAST(".trim($column)." AS BINARY) USING latin1) COLLATE latin1_swedish_ci) > 0";
+			$held[] = $this->hideTagPositionSql(trim($column)).' > 0';
 		}
 
 		return '(('.implode(' OR ', $held).') IS TRUE'.($open === '' ? '' : ' AND ('.$open.') IS NOT TRUE').')';
@@ -166,13 +166,37 @@ class e_bbcode
 
 
 	/**
-	 * @param string $column developer SQL
-	 * @param string $open   as {@see e_bbcode::closedHideBlockSql()} takes it
-	 * @return string SQL for the text in $column, empty where that condition holds
+	 * A comparison of the text in $column as an SQL condition that lets a block closed to the reader decide nothing: where {@see e_bbcode::closedHideBlockSql()} holds, it is made with {@see e_bbcode::textBeforeHideTagSql()}, or with an empty text.
+	 *
+	 * @param string $column  developer SQL
+	 * @param string $open    as {@see e_bbcode::closedHideBlockSql()} takes it
+	 * @param string $compare developer SQL, the operator and what comes after it
+	 * @param bool   $front   false for the empty text
+	 * @return string
 	 */
-	public function readableTextSql($column, $open = '')
+	public function comparisonOfReadableTextSql($column, $open, $compare, $front = true)
 	{
-		return '(CASE WHEN '.$this->closedHideBlockSql($column, $open)." THEN '' ELSE ".$column.' END)';
+		return 'IF('.$this->closedHideBlockSql($column, $open).', '.($front ? $this->textBeforeHideTagSql($column) : "''").' '.$compare.', '.$column.' '.$compare.')';
+	}
+
+
+	/**
+	 * @param string $column developer SQL for a text that holds a [hide
+	 * @return string SQL for the part of it in front of the first one
+	 */
+	public function textBeforeHideTagSql($column)
+	{
+		return 'CONVERT(SUBSTRING(CAST('.$column.' AS BINARY), 1, '.$this->hideTagPositionSql($column).' - 1) USING utf8)';
+	}
+
+
+	/**
+	 * @param string $column developer SQL
+	 * @return string SQL for the byte at which the first [hide begins, 0 for none
+	 */
+	private function hideTagPositionSql($column)
+	{
+		return "LOCATE('[hide', CONVERT(CAST(".$column." AS BINARY) USING latin1) COLLATE latin1_swedish_ci)";
 	}
 
 

@@ -177,8 +177,7 @@ elseif ($action == 'forums')
 	if ($_POST['f_query'] !== '')
 	{
 		$f_query = $tp->toDB($_POST['f_query']);
-		$searched = e107::getBB()->readableTextSql('p.post_entry', $forum->hideBlocksOpenSql());
-		$s_info = "AND (t.thread_name REGEXP('".$f_query."') OR ".$searched." REGEXP('".$f_query."'))";
+		$s_info = "AND (t.thread_name REGEXP('".$f_query."') OR ".e107::getBB()->comparisonOfReadableTextSql('p.post_entry', $forum->hideBlocksOpenSql(), "REGEXP('".$f_query."')").")";
 		$fcaption = UP_LAN_12.' '.$tp->attributeValue($user_name);
 	}
 
