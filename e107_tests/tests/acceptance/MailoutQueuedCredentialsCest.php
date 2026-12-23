@@ -82,4 +82,23 @@ class MailoutQueuedCredentialsCest
 		$I->dontSeeInSource(self::KEY);
 		$I->dontSeeInSource(self::PASSWORD);
 	}
+
+	public function aPreviewIsAPageWithoutScripts(AcceptanceTester $I)
+	{
+		$I->loginAsAdmin();
+
+		$I->amOnPage('/e107_admin/mailout.php?mode=main&action=preview&id='.self::MAIL_ID.'&user=1');
+		$I->see(self::RECIPIENT);
+		$I->seeHttpHeader('Content-Security-Policy', "script-src 'none'");
+	}
+
+	public function aPreviewShowsAStoredNameAsText(AcceptanceTester $I)
+	{
+		$I->updateInDatabase('e107_mail_recipients', array('mail_target_info' => var_export(array('USERNAME' => '<em>Ann</em>'), true)), array('mail_detail_id' => self::MAIL_ID));
+		$I->loginAsAdmin();
+
+		$I->amOnPage('/e107_admin/mailout.php?mode=main&action=preview&id='.self::MAIL_ID.'&user=1');
+		$I->see('<em>Ann</em>');
+		$I->dontSeeElement('em');
+	}
 }
