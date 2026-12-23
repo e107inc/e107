@@ -51,7 +51,30 @@ class e107FilterRequestTest extends \Codeception\Test\Unit
 		}
 
 		$rows['posted php-bug 53632 number inside [code]'] = array('[code]2.2250738585072011e-308[/code]', 'body', '_POST');
+		$rows['posted php-bug 53632 number inside the second [code]'] = array("[CODE]a\n[/code] b [code]2.2250738585072011e-308\n[/Code] c [code]", 'body', '_POST');
 
 		return $rows;
+	}
+
+	public function testAPostedNumberPhpCannotReadIsRefusedOutsideACodeBlock()
+	{
+		foreach(array('2.2250738585072011e-308', '[code]a[/code]2.2250738585072011e-308[/code]', '[code]2.2250738585072011e-308', '[code=c]2.2250738585072011e-308[/code]') as $text)
+		{
+			list($output) = $this->runInBootedCli("e107::filter_request(".var_export($text, true).", 'body', '_POST'); echo '".self::LET_THROUGH."';");
+
+			self::assertStringNotContainsString(self::LET_THROUGH, implode("\n", $output), $text);
+		}
+	}
+
+	public function testAPostedTextIsReadInStepWithItsLength()
+	{
+		$restore = ini_set('pcre.jit', '0');
+		$before = getrusage();
+
+		e107::filter_request(str_repeat('[code]', 25600), 'body', '_POST');
+
+		$after = getrusage();
+		ini_set('pcre.jit', (string) $restore);
+		self::assertLessThan(3, $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec']);
 	}
 }

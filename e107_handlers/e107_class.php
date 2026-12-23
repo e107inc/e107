@@ -5428,7 +5428,7 @@ class e107
 
 		if($type === "_POST" && ($base64 === false))
 		{
-			$input = preg_replace("/(\[code\])(.*?)(\[\/code\])/is","",$input);
+			$input = preg_replace('#\[code\](?:.*?\[/code\]|(*COMMIT)(*F))#is', '', $input);
 		}
 
 		if($type === '_GET') // Basic XSS check.
