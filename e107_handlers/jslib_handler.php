@@ -64,7 +64,7 @@ class e_jslib
 			// render CDN frameworks
 			$ret .= $e_jsmanager->renderJs('framework', null, true, true);
 			
-			$hash = md5(serialize(varset($pref['e_jslib'])).e107::getPref('e_jslib_browser_cache', 0).THEME.e_LANGUAGE.ADMIN).'_'.$where;
+			$hash = md5(serialize(varset($pref['e_jslib'])).$e_jsmanager->cacheToken().THEME.e_LANGUAGE.ADMIN).'_'.$where;
 			// TODO disable cache in debug mod 
 			$hash .= (e107::getPref('e_jslib_nocache')/* || deftrue('e_NOCACHE')*/ ? '_nocache' : '').(!e107::getPref('e_jslib_nobcache') || deftrue('e_NOCACHE') ? '_nobcache' : '').(e107::getPref('e_jslib_gzip') ? '' : '_nogzip');
 			$ret .= "<script src='".e_JS."e_jslib.php?{$hash}'></script>\n";

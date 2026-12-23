@@ -1651,7 +1651,7 @@ class e_jsmanager
 	 */
 	public function cacheToken()
 	{
-		return $this->getCacheId().'.'.substr(md5(defset('e_VERSION', '')), 0, 8);
+		return $this->getCacheId().'.'.substr(md5(\e107\Cache\Release::getFingerprint()), 0, 8);
 	}
 
 	private function url($path, $cacheId = true)
