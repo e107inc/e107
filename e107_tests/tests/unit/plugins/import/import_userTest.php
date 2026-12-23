@@ -163,4 +163,29 @@ class import_userTest extends \Test\Unit
 			'text encoded already'  => array('Jo &amp; &quot;Co&quot; &lt;i&gt; it&#039;s', 'Jo &amp; &quot;Co&quot; &lt;i&gt; it&#039;s'),
 		);
 	}
+
+	/** @return array[] what the source says about the address, and what is stored */
+	public function addressSettings()
+	{
+		return array('nothing' => array(null, 1), 'an empty text' => array('', 1), 'shown' => array(0, 0), 'hidden' => array('1', 1));
+	}
+
+	/**
+	 * @dataProvider addressSettings
+	 * @param mixed $source
+	 * @param int $stored
+	 */
+	public function testAnAddressIsHiddenUnlessTheSourceShowsIt($source, $stored)
+	{
+		$import = new user_import();
+		$user = array_merge($import->getDefaults(), array(
+			'user_name'      => $this->names[0],
+			'user_loginname' => $this->names[0],
+			'user_password'  => 'not-a-hash',
+			'user_hideemail' => $source,
+		));
+
+		self::assertTrue($import->saveData($user));
+		self::assertSame($stored, (int) e107::getDb()->createQueryBuilder()->select('user_hideemail')->from('user')->where('user_name', $this->names[0])->fetchOne());
+	}
 }

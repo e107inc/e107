@@ -220,6 +220,11 @@ class user_import
 		$userRecord['user_realm'] 		= '';		// Never carry across these fields
 	    $userRecord['user_pwchange'] 	= 0;
 
+		if (!isset($userRecord['user_hideemail']) || $userRecord['user_hideemail'] === '')
+		{
+			$userRecord['user_hideemail'] = $this->userDefaults['user_hideemail'];
+		}
+
 		$userRecord 	= base_import_class::sourceRow($userRecord, $this->storedAsGiven);
 		$extendedFields = base_import_class::sourceRow($extendedFields);
 	
