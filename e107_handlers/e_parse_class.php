@@ -6417,43 +6417,47 @@ class e_parse
 	}
 
 	/**
-	 * html_entity_decode() for HTML that adds no element and no attribute: entities stay as they are in a comment and a tag name, '<' and '>' everywhere, quotes anywhere but in text or between a tag's attributes, and '&' in a tag where it could start another entity than a quote's; '' if the text cannot be searched.
+	 * html_entity_decode() for HTML that adds no element and no attribute; '' if the text cannot be searched. These entities stay as they are: '<' and '>', any in a tag name, quotes in an attribute's value, '&' in a tag where it could start another entity than a quote's, and in a comment any but quotes.
 	 *
 	 * @param string $text
 	 * @return string
 	 */
 	private function decodeEntitiesKeepingMarkup($text)
 	{
+		$isInComment = false;
 		$inside = '';
 
-		$html = preg_replace_callback('/<!---?>|<!--|--!?>|<\/?[a-z!&][^\s\/<>"\']*|>|"|\'|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);(?=((?!(?:quot|#0*39);)(?:#|[a-z0-9]*[;{&|\[]))?)/i', function ($match) use (&$inside)
+		$html = preg_replace_callback('/<!--(?:-?!?>)?|--!?>|<\/?[a-z!&][^\s\/<>"\'-]*+(?:-(?!-!?>)[^\s\/<>"\'-]*+)*+|>|"|\'|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);(?=(quot;|#0*39;)?)(?=((?!(?:quot|#0*39);)(?:#|[a-z0-9]*[;{&|\[]))?)/i', function ($match) use (&$isInComment, &$inside)
 		{
 			$token = $match[0];
 
 			if ($token[0] === '&')
 			{
 				$character = html_entity_decode($token, ENT_QUOTES, 'UTF-8');
-				$isQuote = $character === '"' || $character === "'";
-				$mayStartAnotherEntity = $character === '&' && $inside !== '' && !empty($match[1]);
-				$keep = $inside === '<!--' || $character === '<' || $character === '>' || $mayStartAnotherEntity || ($isQuote && $inside !== '' && $inside !== '<');
+				$startsQuote = $character === '&' && !empty($match[1]);
+				$mayStartAnotherEntity = $character === '&' && $inside !== '' && !empty($match[2]);
+				$keep = $character === '<' || $character === '>' || $mayStartAnotherEntity || ($isInComment && !$startsQuote);
+
+				if ($character === '"' || $character === "'")
+				{
+					$keep = $inside === '"' || $inside === "'";
+				}
 
 				return $keep ? $token : $character;
 			}
 
-			if ($inside === '<!--')
+			if ($isInComment && $token !== '>' && substr($token, -1) === '>')
 			{
-				if ($token === '-->' || $token === '--!>')
-				{
-					$inside = '';
-				}
+				$isInComment = false;
+				$inside = '';
 			}
 			elseif ($inside === '')
 			{
-				if ($token === '<!--')
+				if (in_array($token, array('<!--', '<!--!>', '<!---!>'), true))
 				{
-					$inside = '<!--';
+					$isInComment = true;
 				}
-				elseif ($token[0] === '<' && $token !== '<!-->' && $token !== '<!--->')
+				elseif ($token[0] === '<' && substr($token, -1) !== '>')
 				{
 					$inside = '<';
 				}

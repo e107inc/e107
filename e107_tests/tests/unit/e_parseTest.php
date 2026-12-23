@@ -2148,6 +2148,97 @@ EXPECTED;
 		self::assertSame($mailed, $this->tp->toEmail($html, false, 'rawtext'));
 	}
 
+	/**
+	 * @return array
+	 */
+	public function commentsOfAMail()
+	{
+		return array(
+			'for Outlook'            => array('<!--[if mso]><p>a</p><![endif]-->'),
+			'for others, its start'  => array('<!--[if !mso]><!-->'),
+			'for others, its end'    => array('<!--<![endif]-->'),
+			'with a space at its end' => array('<!--[if mso]><p>a</p><![endif] -->'),
+			'a tag at its end'       => array('<!-- a <b-->'),
+			'only a tag'             => array('<!--<b-->'),
+			'only a style'           => array('<!--<style--!>'),
+			'an end tag at its end'  => array('<!-- a </b--!>'),
+			'a second start'         => array('<!-- a <!--->'),
+			'a marked second start'  => array('<!-- a <!--!>'),
+			'a longer second start'  => array('<!-- a <!---!>'),
+			'a marked start'         => array('<!--!> &#97; -->'),
+			'a longer start'         => array('<!---!> &#97; -->'),
+			'only a start'           => array('<!-->'),
+			'a value without its end' => array('<!-- <b title="a -->'),
+			'a plain one'            => array('<!-- &#97; -->'),
+			'an empty one'           => array('<!---->'),
+		);
+	}
+
+	/**
+	 * @dataProvider commentsOfAMail
+	 * @param string $comment
+	 */
+	public function testToEmailRestoresTheEntitiesBehindAComment($comment)
+	{
+		$stored = '<p class=&quot;a&quot;>&quot;a&quot;</p>' . $comment . '<a href=&quot;/b&quot; title=&#039;c&#039;>&quot;d&quot; &#101;</a><x--f&quot;g>';
+		$mailed = '<p class="a">"a"</p>' . $comment . '<a href="/b" title=\'c\'>"d" e</a><x--f&quot;g>';
+
+		self::assertSame($mailed, $this->tp->toEmail($stored, false, 'rawtext'));
+	}
+
+	/**
+	 * @dataProvider commentsOfAMail
+	 * @param string $comment
+	 */
+	public function testToRssRestoresTheQuotesOfAnAttributeBehindAComment($comment)
+	{
+		$stored = '<p>a</p>' . $comment . '<b title=&quot;c d&quot;>e</b><i title=&quot;f&#039;s&quot; class=&quot;g&quot;>h</i>';
+
+		self::assertStringEndsWith('<b title="c d">e</b><i title="f\'s" class="g">h</i>]]>', $this->tp->toRss($stored, true));
+	}
+
+	public function testToEmailRestoresOnlyTheQuotesOfAComment()
+	{
+		$stored = '<b></b><!--[if mso]><a href=&quot;/?a&amp;b&quot; title=&#039;c&#039;>&#45;&#45;&gt; &lt;i&gt; &amp;amp; &quot;</a><![endif]-->';
+		$mailed = '<b></b><!--[if mso]><a href="/?a&amp;b" title=\'c\'>&#45;&#45;&gt; &lt;i&gt; &amp;amp; "</a><![endif]-->';
+
+		self::assertSame($mailed, $this->tp->toEmail($stored, false, 'rawtext'));
+		self::assertSame(substr($mailed, 0, -3), $this->tp->toEmail(substr($stored, 0, -3), false, 'rawtext'), 'a comment without an end');
+	}
+
+	public function testToEmailKeepsTheQuotesInAValueOfAComment()
+	{
+		$mailed = '<b></b><!--[if mso]><p style="font-family: &quot;a b&quot;, c" title=\'&#039;\'>d</p><![endif]--><i title="&quot;">e</i>';
+		$stored = '<b></b><!--[if mso]><p style=&quot;font-family: &amp;quot;a b&amp;quot;, c&quot; title=&#039;&amp;#039;&#039;>d</p><![endif]--><i title=&quot;&amp;quot;&quot;>e</i>';
+
+		self::assertSame($mailed, $this->tp->toEmail($mailed, false, 'rawtext'));
+		self::assertSame($mailed, $this->tp->toEmail($stored, false, 'rawtext'));
+	}
+
+	public function testToEmailEndsACommentWhereTheParserEndsIt()
+	{
+		$commentEnd = new ReflectionMethod('e_parse', 'commentEnd');
+		$commentEnd->setAccessible(true);
+		$rests = array('');
+
+		for ($first = 0; count($rests) < 1365;)
+		{
+			$rest = $rests[$first++];
+			array_push($rests, $rest . '!', $rest . '-', $rest . '>', $rest . 'a');
+		}
+
+		foreach ($rests as $rest)
+		{
+			foreach (array('<b></b><!--', '<b></b><!--a<!') as $start)
+			{
+				$html = $start . $rest . ' &#98;';
+				$isOpen = $commentEnd->invoke($this->tp, $html, strlen('<b></b><!--'), false) === strlen($html);
+
+				self::assertSame($start . $rest . ($isOpen ? ' &#98;' : ' b'), $this->tp->toEmail($html, false, 'rawtext'));
+			}
+		}
+	}
+
 	public function testToEmailReadsALongRunOfHtmlMarkersOnce()
 	{
 		$html = '<p>x</p><' . str_repeat('[html]', 100000) . 'x';
