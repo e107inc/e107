@@ -7,6 +7,9 @@ class EditorIsForWritingCest
 {
 	const EDITOR = \Helper\NewsForm::BODY;
 
+	/** User class nobody is in. */
+	const NOBODY = 255;
+
 	/** Notes on the admin's page that it ran. */
 	const NOTE = 'top.ranWhileWriting = true';
 
@@ -53,9 +56,18 @@ editor.selection.setCursorLocation(editor.dom.select('li.last')[0].firstChild, 0
 try { editor.execCommand('Indent'); } catch (error) {}
 JS;
 
+	/**
+	 * The editor keeps the text of an administrator who may not post script as it is.
+	 */
+	public function _before(\WebDriverTester $I)
+	{
+		$I->haveSitePrefUntilAfter('post_script', self::NOBODY);
+	}
+
 	public function _after(\WebDriverTester $I)
 	{
 		$I->executeJS('window.tinymce.editors.forEach(function (editor) { if (editor.plugins.autosave) { editor.plugins.autosave.removeDraft(false); } editor.setDirty(false); });');
+		$I->restoreSitePrefs();
 	}
 
 	public function whatATextDoesOnAClickWaitsForTheSite(\WebDriverTester $I)

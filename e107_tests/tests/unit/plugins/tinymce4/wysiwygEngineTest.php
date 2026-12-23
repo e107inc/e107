@@ -75,7 +75,7 @@ class wysiwygEngineTest extends \Test\Unit
 
 		require_once(e_PLUGIN.'tinymce4/wysiwyg_class.php');
 
-		$this->restoreCorePrefs = $this->withCorePrefs(array('sitetheme' => basename(THEME), 'smiley_activate' => '1', 'emotepack' => 'default'));
+		$this->restoreCorePrefs = $this->withCorePrefs(array('sitetheme' => basename(THEME), 'smiley_activate' => '1', 'emotepack' => 'default', 'post_script' => e_UC_NOBODY));
 
 		$this->pin('paste_as_text', 1);
 		$this->pin('browser_spellcheck', 1);

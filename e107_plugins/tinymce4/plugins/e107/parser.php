@@ -7,7 +7,7 @@
  * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
  */
 
-if(empty($_POST['content']) && empty($_GET['debug']) && !defined('TINYMCE_DEBUG') && !defined('TINYMCE_UNIT_TEST'))
+if((!isset($_POST['content']) || $_POST['content'] === '') && empty($_GET['debug']) && !defined('TINYMCE_DEBUG') && !defined('TINYMCE_UNIT_TEST'))
 {
 	header('Content-Length: 0');
 	exit;
@@ -85,13 +85,31 @@ TEMPL;
 			$debug = false;
 		}
 
+		$word = isset($_POST['word']) && preg_match('/^e107-[a-z0-9]+$/D', $_POST['word']) ? $_POST['word'] : '';
+		$leftOut = array();
+
 		if($mode === 'tohtml')
 		{
 			$html =  $this->toHTML($_POST['content'], !empty($_POST['html']));
+
+			if($word !== '')
+			{
+				$this->withoutScript(empty($_POST['html']) ? $_POST['content'] : $html, $leftOut);
+			}
 		}
 		elseif($mode === 'tobbcode')
 		{
 			$html = $this->toDB($_POST['content']);
+
+			if($word !== '')
+			{
+				$html = $this->withoutScript($html, $leftOut);
+			}
+		}
+
+		if($word !== '')
+		{
+			$html = $word.'='.implode(' ', $leftOut)."\n".$html;
 		}
 
 		if($this->gzipCompression == true)
@@ -195,7 +213,7 @@ TEMPL;
 
 			if(strip_tags($content, '<i>') == '&nbsp;') // Avoid this: [html]<p>&nbsp;</p>[/html]
 			{
-				exit;
+				return '';
 			}
 
 			$content = html_entity_decode(strtr($content, array('&lt;' => '&amp;lt;', '&gt;' => '&amp;gt;', '&amp;' => '&amp;amp;', '&quot;' => '&amp;quot;')));
@@ -212,6 +230,23 @@ TEMPL;
 		e107::getBB()->clearClass();
 		return $text;
 
+	}
+
+	/**
+	 * @param string   $text
+	 * @param string[] $leftOut set to the names of what is left out
+	 * @return string $text as it can be saved from the editor: without script where the current user may post HTML and script, else unchanged
+	 */
+	private function withoutScript($text, &$leftOut)
+	{
+		if(!check_class($this->postHtmlClass) || !check_class(e107::getPref('post_script', e_UC_NOBODY)))
+		{
+			return $text;
+		}
+
+		$tp = e107::getParser();
+
+		return $tp->textStoredAs($tp->toDBLeavingOutScript($text, $leftOut));
 	}
 
 	/**

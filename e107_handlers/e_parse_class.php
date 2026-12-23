@@ -402,6 +402,12 @@ class e_parse
 
 	private $scriptAttributes = array();
 
+	/** @var bool whether {@see e_parse::cleanHtml()} leaves out script that the user may post */
+	private $leavingOutScript = false;
+
+	/** @var array<string, bool> the tags and attributes left out for that */
+	private $leftOutScript = array();
+
 	private $blockTags = array();
 
 	private $scriptAccess = false; // nobody.
@@ -899,6 +905,30 @@ class e_parse
 
 
 	/**
+	 * What {@see e_parse::toDB()} would store for the current user without anything that can run script, whatever they may post; the rest of their HTML stays.
+	 *
+	 * @param string   $data
+	 * @param string[] $leftOut set to the names of the tags and attributes that are left out for it, but not for the status bar text of the mail bbcodes
+	 * @return string
+	 */
+	public function toDBLeavingOutScript($data, &$leftOut = array())
+	{
+		$this->leavingOutScript = true;
+		$this->leftOutScript = array();
+
+		try
+		{
+			return $this->toDBWithoutWarning($data);
+		}
+		finally
+		{
+			$leftOut = array_keys($this->leftOutScript);
+			$this->leavingOutScript = false;
+		}
+	}
+
+
+	/**
 	 *    Check for umatched 'dangerous' HTML tags
 	 *        (these can destroy page layout where users are able to post HTML)
 	 *
@@ -1048,6 +1078,46 @@ class e_parse
 	public function htmlAsWritten($text)
 	{
 		return str_replace(array('&quot;', '&#039;', '&#092;', '&amp;quot;', '&amp;#039;'), array('"', "'", '\\', '&quot;', '&#039;'), $text);
+	}
+
+	/**
+	 * The text that {@see e_parse::toDB()} stores as $stored for the current user, or {@see e_parse::htmlAsWritten()} where none is found.
+	 *
+	 * @param string $stored
+	 * @return string
+	 */
+	public function textStoredAs($stored)
+	{
+		$written = $this->htmlAsWritten($stored);
+		$quoted = str_replace(array('&quot;', '&#039;', '&#092;'), array('"', "'", '\\'), $stored);
+
+		foreach (array_unique(array($written, $quoted)) as $text)
+		{
+			$text = str_replace(array('&#61;', '&#036;'), array('=', '$'), $text);
+			$withBraces = str_replace(array('&#123;', '&#125;'), array('{', '}'), $text);
+
+			foreach (array_unique(array($text, $withBraces, $this->withCodeAsTyped($text), $this->withCodeAsTyped($withBraces))) as $typed)
+			{
+				if ($this->toDBWithoutWarning($typed) === $stored)
+				{
+					return $typed;
+				}
+			}
+		}
+
+		return $written;
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text, each [code] block in it without the encoding {@see e_parse::toDB()} gives one
+	 */
+	private function withCodeAsTyped($text)
+	{
+		return preg_replace_callback('~\[code[^\]]*\].*?\[/code\]~is', function ($block)
+		{
+			return strtr($block[0], array('&nbsp;' => "\xC2\xA0", '&lt;' => '<', '&gt;' => '>', '&amp;' => '&'));
+		}, $text);
 	}
 
 	/**
@@ -8659,6 +8729,26 @@ class e_parse
 	}
 
 	/**
+	 * @param string $name
+	 * @return bool whether the attribute is an event attribute or a data attribute, other than the editor's own
+	 */
+	private function isScriptAttribute($name)
+	{
+		return in_array($name, $this->scriptAttributes) || preg_match('/^data-(?!mce-(?!html|object|p-))/', $name);
+	}
+
+	/**
+	 * @param string $value an event attribute's
+	 * @return bool whether it is only the status bar text that the mail bbcodes give a link
+	 */
+	private function isMailStatus($value)
+	{
+		$part = '"(?:[\w.%+~-]|\\\\(?:u[0-9a-f]{4}|\/))*"';
+
+		return (bool) preg_match('/^window\.status=(?:""|"mai"\+"lto:"\+'.$part.'\+"@"\+'.$part.'); ?return true;$/D', $value);
+	}
+
+	/**
 	 * Process and clean HTML from user input.
 	 * A tag off the allow list is dropped and its content kept. It goes whole when it is a script tag or an element a browser does not read as HTML, unless it is void, or when it is the root of a document that brings its own <body>.
 	 * TODO Html5 tag support.
@@ -8743,7 +8833,15 @@ class e_parse
 				continue;
 			}
 
+			$leaveOutScript = $scriptAccess && $this->leavingOutScript;
 			$allowed = in_array($tag, $this->allowedTags);
+
+			if ($leaveOutScript && $tag === 'script')
+			{
+				$allowed = false;
+				$this->leftOutScript[$tag] = true;
+			}
+
 			$goInside = $allowed || (!isset($removedWhole[$tag]) && $node->parentNode instanceof DOMElement);
 
 			if (!$allowed)
@@ -8762,10 +8860,22 @@ class e_parse
 
 				$allow = isset($this->allowedAttributes[$tag]) ? $this->allowedAttributes[$tag] : $this->allowedAttributes['default'];
 
+				$isLeftOut = $leaveOutScript && $this->isScriptAttribute($name);
+
+				if ($isLeftOut)
+				{
+					$allow = array();
+				}
+
+				if ($isLeftOut && !$this->isMailStatus($value))
+				{
+					$this->leftOutScript[$name] = true;
+				}
+
 				if (!in_array($name, $allow))
 				{
 
-					if ($scriptAccess && strpos($name, 'data-') === 0)
+					if ($scriptAccess && !$isLeftOut && strpos($name, 'data-') === 0)
 					{
 						continue;
 					}

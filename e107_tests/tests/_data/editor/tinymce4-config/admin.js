@@ -24,6 +24,7 @@ autosave_interval: "3s",
 autosave_prefix: "tinymce-autosave-{path}{query}-{id}-",
 verify_html: false,
 content_security_policy: "script-src 'none'",
+e107_not_converted: ["Your text has not been saved, because the site didn't answer as it should. It is still here in the editor. Copy it to be safe, then try again in a moment. If you have been logged out, log in, open this page again and paste it."],
 style_formats: [
                 {title: 'Headers', items: [
                     {title: 'Heading 1', block: 'h1'},

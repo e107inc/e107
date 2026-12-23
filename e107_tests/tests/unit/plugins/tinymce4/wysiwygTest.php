@@ -104,6 +104,30 @@ class wysiwygTest extends \Test\Unit
 	}
 
 	/**
+	 * Only somebody who may post script is told what becomes of it.
+	 */
+	public function testRenderConfigHoldsWhatTheEditorTellsItsAuthor()
+	{
+		foreach(array(e_UC_PUBLIC => true, e_UC_NOBODY => false) as $class => $mayPostScript)
+		{
+			$rendered = $this->withPostClasses(e_UC_PUBLIC, $class, function ()
+			{
+				return $this->optionsRenderedForThemeTemplate('');
+			});
+			$notConverted = json_decode($rendered['e107_not_converted']);
+
+			$this->assertStringContainsString('has not been saved', $notConverted[0]);
+
+			foreach(array('e107_left_out' => '[x]', 'e107_not_kept' => '[x]', 'e107_not_saved' => '[x]', 'e107_as_source' => 'source code') as $option => $holds)
+			{
+				$this->assertSame($mayPostScript, isset($rendered[$option]), $option);
+				$text = $mayPostScript ? json_decode($rendered[$option]) : array($holds);
+				$this->assertStringContainsString($holds, $text[0]);
+			}
+		}
+	}
+
+	/**
 	 * @return array[] what a theme's own template gives as the doctype of the editor's frame, and what TinyMCE gets
 	 */
 	public function doctypes()
