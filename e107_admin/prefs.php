@@ -404,6 +404,7 @@ while($file = readdir($handle))
 }
 closedir($handle);
 
+$membersOnlyExceptions = \e107\Admin\MembersOnlyExceptionList::render(\e107\Http\MembersOnlyException::configured());
 $pref['membersonly_exceptions'] = implode("\n",$pref['membersonly_exceptions']);
 
 $text = "
@@ -1015,8 +1016,9 @@ $text .= "
 							".$frm->help(PRFLAN_266).
 							$frm->select('membersonly_redirect',$membersOnlyRedirectOptions,$pref['membersonly_redirect'], array('size'=>'xxlarge'))."
 							</div>
-							<div class='form-group clearfix'>".$frm->help(PRFLAN_207).
-							$frm->textarea('membersonly_exceptions', $pref['membersonly_exceptions'], 3, 1, 'size=xxlarge&placeholder='.PRFLAN_206)."
+							<div class='form-group clearfix'>".$frm->help(LAN_PREFS_MEMBERSONLY_EXCEPTIONS_HELP).
+							$frm->textarea('membersonly_exceptions', $pref['membersonly_exceptions'], 3, 1, 'size=xxlarge&placeholder='.PRFLAN_206).
+							($membersOnlyExceptions === '' ? '' : "<div class='membersonly-exceptions'>".LAN_PREFS_MEMBERSONLY_EXCEPTIONS_OPEN.$membersOnlyExceptions.'</div>')."
 							</div>
 
 							</div>

@@ -83,7 +83,6 @@ class MembersOnlyClaimedAddressCest
 	/**
 	 * @example { "exception": "news", "address": "/news.php", "page": "/news.php" }
 	 * @example { "exception": "news", "address": "/news", "page": "/index.php" }
-	 * @example { "exception": "index.php", "address": "/index.php", "page": "/index.php?route=news/list/items" }
 	 */
 	public function anExceptionStillAnswersAGuest(AcceptanceTester $I, Example $example)
 	{

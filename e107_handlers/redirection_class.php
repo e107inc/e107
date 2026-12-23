@@ -374,51 +374,26 @@ class redirection
 	}
 
 	/**
-	 * Tells whether a members-only exception covers this request. One that matches index.php covers every route asked for there.
-	 *
-	 * @param string $exception
-	 * @return bool
+	 * @return bool whether a members-only exception opens the page this request gets
 	 */
-	private function isCoveredBy($exception)
+	private function isExcepted()
 	{
-		if(strpos(e_SELF, $exception) === false || $this->hasAddressOfAnotherScript())
+		if($this->hasAddressOfAnotherScript())
 		{
 			return false;
 		}
 
-		if(!deftrue('e_SINGLE_ENTRY'))
+		$page = \e107\Http\ServedPage::ofThisRequest();
+
+		foreach(\e107\Http\MembersOnlyException::configured() as $exception)
 		{
-			return true;
+			if($exception->covers($page))
+			{
+				return true;
+			}
 		}
 
-		return $this->hasAddressReadWhole()
-			&& (!isset($_GET['route']) || in_array(e_SELF, array(SITEURL, SITEURL.'index.php', SITEURL.'index.php/')));
-	}
-
-	/**
-	 * @return bool whether index.php reads all of this request's address: {@see eRequest::getPathInfo()} takes the front off by its length alone, while a plugin's e_url.php address only has to start with the site's folder
-	 */
-	private function hasAddressReadWhole()
-	{
-		$request = new eRequest();
-
-		if($this->hasAddressStartingWith($request->getBasePath()))
-		{
-			return true;
-		}
-
-		$plugins = new e_url();
-
-		return $this->hasAddressStartingWith(e_HTTP) && $plugins->matchRoute() !== null;
-	}
-
-	/**
-	 * @param string $base a web path; an address shorter than it only has to start like it
-	 * @return bool
-	 */
-	private function hasAddressStartingWith($base)
-	{
-		return strncasecmp(e_REQUEST_HTTP, $base, min(strlen(e_REQUEST_HTTP), strlen($base))) === 0;
+		return false;
 	}
 
 	/**
@@ -454,13 +429,9 @@ class redirection
 		{
 			return;
 		}
-		foreach (e107::getPref('membersonly_exceptions') as $val)
+		if($this->isExcepted())
 		{
-			$srch = trim($val);
-			if(!empty($srch) && $this->isCoveredBy($srch))
-			{
-				return;
-			}
+			return;
 		}
 		
 		/*
