@@ -313,7 +313,7 @@ class news_shortcodes extends e_shortcode
 	{
 		if(empty($parm['link']) && isset($this->news_item['category_name']))
 		{
-			return e107::getParser()->toHTML($this->news_item['category_name'], 'TITLE');
+			return e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->news_item['category_name'], false), 'TITLE');
 		}
 
 		return $this->sc_newscategory($parm);
@@ -593,7 +593,7 @@ class news_shortcodes extends e_shortcode
 
 	function sc_newscategory($parm=null)
 	{
-		$category_name = !empty($this->news_item['category_name']) ? e107::getParser()->toHTML($this->news_item['category_name'], FALSE ,'defs') : '';
+		$category_name = !empty($this->news_item['category_name']) ? e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->news_item['category_name'], false), FALSE ,'defs') : '';
 		$category = !empty($this->news_item['category_id']) ? array('id' => $this->news_item['category_id'], 'name' => $this->news_item['category_sef'] ) : array();
 	//	$categoryClass = varset($GLOBALS['NEWS_CSSMODE'],'');
 	    $style = isset($this->param['catlink']) ? "style='".$this->param['catlink']."'" : '';

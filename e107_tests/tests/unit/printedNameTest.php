@@ -134,6 +134,21 @@ class printedNameTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testANewsItemNamesItsCategory()
+	{
+		$tp = e107::getParser();
+		$news = e107::getScBatch('news');
+
+		foreach(array('k7n Tom&#039;s &quot;tea&quot; &amp; <b>more</b>', 'k7n [b]tea[/b] :-)', 'LAN_NEWS_82') as $name)
+		{
+			$news->setScVar('news_item', array('category_name' => $name));
+			self::assertSame($tp->toHTML($name, 'TITLE'), $news->sc_news_category_name());
+		}
+
+		$news->setScVar('news_item', array('category_name' => 'k7n <svg onload=go()></svg><b ontoggle=go()>tea</b>'));
+		self::assertSame('k7n <b>tea</b>', $news->sc_news_category_name());
+	}
+
 	public function testTheSignupFormNamesAClassAndDescribesItWhole()
 	{
 		$uc = e107::getUserClass();

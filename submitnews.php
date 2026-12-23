@@ -276,7 +276,7 @@ class submitNews
 				{
 					list($cat_id, $cat_name, $cat_icon) = $row;
 					$sel = (varset($_POST['cat_id'],'') == $cat_id) ? "selected='selected'" : "";
-					$text .= "<option value='{$cat_id}' {$sel}>".$tp->toHTML($cat_name, FALSE, "defs")."</option>";
+					$text .= "<option value='{$cat_id}' {$sel}>".$tp->toHTML($tp->storedTextWithoutTags($cat_name), FALSE, "defs")."</option>";
 				}
 				$text .= "</select>";
 			}

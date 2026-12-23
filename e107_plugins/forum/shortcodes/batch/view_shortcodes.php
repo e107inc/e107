@@ -274,7 +274,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 			$this->var['forum_name'] = (string) substr($this->var['forum_name'], 1);
 		}
 
-		$this->var['forum_name'] = e107::getParser()->toHTML($this->var['forum_name'], true, 'no_hook');
+		$this->var['forum_name'] = e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->var['forum_name'], false), true, 'no_hook');
 
 		return $this->var['forum_name'];
 	}

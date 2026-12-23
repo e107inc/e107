@@ -88,6 +88,18 @@ class newsletter_legacy_menuTest extends \Codeception\Test\Unit
 		self::assertStringContainsString('<b>jo@example.com</b>', $this->press('', array('USEREMAIL' => 'jo@example.com')));
 	}
 
+	public function testTheMenuNamesEachNewsletter()
+	{
+		$this->seed(array(4), array(3));
+		e107::getDb()->update('newsletter', array('data' => array('newsletter_title' => 'k7n Tom&#039;s <b>tea</b>'), 'WHERE' => 'newsletter_id='.$this->first));
+		e107::getDb()->update('newsletter', array('data' => array('newsletter_title' => 'k7n <svg onload=go()></svg><i ontoggle=go()>milk</i>'), 'WHERE' => 'newsletter_id='.$this->later));
+
+		$page = $this->press('');
+
+		self::assertStringContainsString("k7n Tom's <b>tea</b>", $page);
+		self::assertStringContainsString('k7n <i>milk</i>', $page);
+	}
+
 	public function testAButtonNameTheMenuNeverRendersChangesNoList()
 	{
 		$this->seed(array(4), array(1, 12));

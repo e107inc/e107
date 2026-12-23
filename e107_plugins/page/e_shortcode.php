@@ -119,7 +119,7 @@ class page_shortcodes extends e_shortcode
 		
 		function sc_page_chapter_name($parm='')
 		{			
-			return e107::getParser()->toHTML($this->var['chapter_name']);	
+			return e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->var['chapter_name'], false));
 		}		
 		
 		

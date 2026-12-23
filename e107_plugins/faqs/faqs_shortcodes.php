@@ -218,7 +218,7 @@ class faqs_shortcodes extends e_shortcode
 
 		$tp = e107::getParser();
 		$url = e107::url('faqs','category', $this->var); //@See faqs/e_url.php 
-		return "<a href='".$url."'>".$tp->toHTML($this->var['faq_info_title'])."</a>";	
+		return "<a href='".$url."'>".$tp->toHTML($tp->storedHtmlWithoutScript($this->var['faq_info_title'], false))."</a>";	
 		/*
 
 		return "<a href='".e107::getUrl()->create('faqs/list/all', array('category' => $this->var['faq_info_id']))."'>".$tp->toHTML($this->var['faq_info_title'])."</a>";	

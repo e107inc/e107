@@ -407,7 +407,7 @@ class forum_post_handler
 	{
 		$tp = e107::getParser();
 
-		$data['forum_name'] = $tp->toHTML($data['forum_name'], true);
+		$data['forum_name'] = $tp->toHTML($tp->storedHtmlWithoutScript($data['forum_name'], false), true);
 
 		define('e_PAGETITLE', ($this->action == 'rp' ? LAN_FORUM_3003.": ".$tp->attributeValue($data['thread_name']) : LAN_FORUM_1018).' / '.$data['forum_name'].' / '.LAN_FORUM_1001);
 

@@ -215,7 +215,7 @@ function init()
 
 	}
 
-	$forumInfo['forum_name'] = $tp->toHTML($forumInfo['forum_name'], true, 'no_hook, emotes_off');
+	$forumInfo['forum_name'] = $tp->toHTML($tp->storedHtmlWithoutScript($forumInfo['forum_name'], false), true, 'no_hook, emotes_off');
 	$forumInfo['forum_description'] = $tp->toHTML($forumInfo['forum_description'], true, 'no_hook');
 
 	$_forum_name = (substr($forumInfo['forum_name'], 0, 1) == '*' ? (string) substr($forumInfo['forum_name'], 1) : $forumInfo['forum_name']);

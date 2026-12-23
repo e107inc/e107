@@ -175,7 +175,7 @@ class page_sitelink // include plugin-folder in the name.
 
 		return array(
 				'link_id'			=> $row['page_id'],
-				'link_name'			=> $link_name,
+				'link_name'			=> e107::getParser()->storedHtmlWithoutScript($link_name, false),
 				'link_url'			=> e107::getUrl()->create($route, $row, array('allow' => 'page_sef,page_title,page_id,chapter_sef,book_sef')),
 				'link_description'	=> '',
 				'link_button'		=> (!empty($options['icon']) && $options['icon'] === 'menu_image') ? $row['menu_image'] : '',
@@ -379,7 +379,7 @@ class page_sitelink // include plugin-folder in the name.
 
 			$arr[] = array(
 				'link_id'			=> $row['chapter_id'],
-				'link_name'			=> $row['chapter_name'],
+				'link_name'			=> e107::getParser()->storedHtmlWithoutScript($row['chapter_name'], false),
 				'link_url'			=> ($row['chapter_parent'] == 0) ? e107::getUrl()->create('page/book/index', $row) : e107::getUrl()->create('page/chapter/index', $row), // ,'page.php?bk='.$row['chapter_id'] : 'page.php?ch='.$row['chapter_id'], 
 				'link_description'	=> '',
 				'link_button'		=> $row['chapter_icon'],
