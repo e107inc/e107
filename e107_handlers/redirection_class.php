@@ -528,6 +528,11 @@ class redirection
 
 		$redirectURL = ($redirectType == 'splash') ? e_HTTP.'membersonly.php' : e_LOGIN;
 
+		if($redirectURL === e_LOGIN && deftrue('LOGINMESSAGE') && !defined('CORRUPT_COOKIE'))
+		{
+			e107::getMessage()->addSessionStack(LOGINMESSAGE, 'login', E_MESSAGE_ERROR);
+		}
+
 		$this->redirect($redirectURL);
 	}
 

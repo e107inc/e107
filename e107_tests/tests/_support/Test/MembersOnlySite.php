@@ -34,6 +34,17 @@ trait MembersOnlySite
 		$I->restoreSitePrefs();
 	}
 
+	/**
+	 * @param \AcceptanceTester $I
+	 * @param string $title also the page's text
+	 * @param string $name
+	 * @return int the page's number
+	 */
+	private function havePage(\AcceptanceTester $I, $title, $name)
+	{
+		return (int) $I->haveInDatabase('e107_page', Rows::page(array('page_title' => $title, 'page_sef' => $name, 'page_text' => $title, 'page_author' => 1, 'page_datestamp' => time(), 'page_template' => 'default')));
+	}
+
 	private function seeSentToSignIn(\AcceptanceTester $I)
 	{
 		$I->seeResponseCodeIs(302);

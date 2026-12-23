@@ -44,7 +44,7 @@ define("LOGIN_CAPTCHA", $use_imagecode);
 
 if (!USER || getperms('0'))
 {
-	if (!defined('LOGINMESSAGE')) define('LOGINMESSAGE', '');		// LOGINMESSAGE only appears with errors
+	if (!defined('LOGINMESSAGE')) define('LOGINMESSAGE', implode('<br />', (array) e107::getMessage()->get(E_MESSAGE_ERROR, 'login', true)));		// LOGINMESSAGE only appears with errors
 	require_once(e_HANDLER.'form_handler.php'); // required for BC
 	$rs = new form; // required for BC
 
