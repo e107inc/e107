@@ -342,7 +342,8 @@ use PDOStatement;
 		/**
 		 * Resolve a logical e107 table name to its physical name: the database
 		 * prefix is attached and, on multi-language sites, the table is routed
-		 * to a language's lan_* table when one exists.
+		 * to a language's lan_* table when one exists. user_session, which every
+		 * language shares, is not routed for the current language.
 		 *
 		 * @param string $table table name with or without a leading '#'
 		 * @param string|null $language null: route for the connection's current
@@ -1120,7 +1121,8 @@ use PDOStatement;
 
 		/**
 		 * Check for matching language table(s) when multi-language tables are
-		 * active.
+		 * active; user_session, which every language shares, is its own unless
+		 * $multiple.
 		 *
 		 * @param string|array $table table name(s) without the prefix
 		 * @param bool $multiple false: return the single routed table name;

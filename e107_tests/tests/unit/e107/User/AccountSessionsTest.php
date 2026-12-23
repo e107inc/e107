@@ -121,6 +121,37 @@ class AccountSessionsTest extends \Test\Unit
 		self::assertSame(255, strlen($this->sessions()->sessionsOf(self::ACCOUNT)[0]->userAgent()));
 	}
 
+	public function testASessionBegunInALanguageWithItsOwnCopyOfTheTableIsConfirmedBeforeTheLanguageIsKnown()
+	{
+		$db = \e107::getDb();
+		$config = \e107::getConfig();
+		$multilanguage = $config->get('multilanguage');
+		$language = $db->getLanguage();
+		$copy = 'lan_spanish_'.AccountSessions::TABLE;
+
+		try
+		{
+			$db->copyTable(AccountSessions::TABLE, $copy, true);
+			$db->resetTableList();
+			$config->set('multilanguage', 1);
+
+			self::assertTrue($db->isTable(AccountSessions::TABLE, 'Spanish'), 'the control: Spanish has its own copy');
+
+			$db->setLanguage('Spanish');
+			$handle = $this->sessions()->begin(self::ACCOUNT);
+
+			$db->setLanguage('');
+			self::assertTrue($this->sessions()->confirm(self::ACCOUNT, $handle));
+		}
+		finally
+		{
+			$db->setLanguage($language);
+			$config->set('multilanguage', $multilanguage);
+			$db->dropTable($copy);
+			$db->resetTableList();
+		}
+	}
+
 	public function testALiveSessionIsConfirmedAndAnEndedOneIsNot()
 	{
 		$handle = $this->sessions()->begin(self::ACCOUNT);
