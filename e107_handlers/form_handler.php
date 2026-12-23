@@ -5497,7 +5497,7 @@ var_dump($select_options);*/
 			'title'           => $title,
 			'data-type'       => $type,
 			'data-inputclass' => 'x-editable-' . $this->name2id($dbField) . ' ' . $class,
-			'data-value'      => $curVal,
+			'data-value'      => $this->valueAttribute($curVal),
 			'href'            => '#',
 		];
 
@@ -5507,11 +5507,20 @@ var_dump($select_options);*/
 		{
 			foreach ($options as $k => $opt)
 			{
-				$attributes += ['data-' . $k => $opt];
+				$attributes += ['data-' . $k => ($k === 'pk') ? $this->valueAttribute($opt) : $opt];
 			}
 		}
 
 		return "<a" . $this->attributes($attributes) . ">$linkText</a>";
+	}
+
+	/**
+	 * @param mixed $value the value or the key of an inline-edit link
+	 * @return mixed for its data-value or data-pk: a text in square or curly brackets gets a line break after it
+	 */
+	private function valueAttribute($value)
+	{
+		return (is_string($value) && preg_match('/^[\[{]/', $value) && preg_match('/[\]}]\z/', rtrim($value))) ? $value."\n" : $value;
 	}
 
 	/**
@@ -6171,8 +6180,8 @@ var_dump($select_options);*/
 							'data-token'     => $this->inlineToken(),
 							'title'          => LAN_EDIT . ' ' . $attributes['title'],
 							'data-type'      => 'text',
-							'data-pk'        => $id,
-							'data-value'     => $setValue,
+							'data-pk'        => $this->valueAttribute($id),
+							'data-value'     => $this->valueAttribute($setValue),
 							'data-url'       => e_SELF . "?mode=$mode&action=inline&id=$id&ajax_used=1",
 							'href'           => '#',
 						]) . ">" . $value . '</a>';
@@ -6645,8 +6654,8 @@ var_dump($select_options);*/
 							'data-name'  => $field,
 							'title'      => LAN_EDIT . ' ' . $attributes['title'],
 							'data-type'  => 'text',
-							'data-pk'    => $row_id,
-							'data-value' => $id,
+							'data-pk'    => $this->valueAttribute($row_id),
+							'data-value' => $this->valueAttribute($id),
 							'data-url'   => e_SELF . "?mode=$mode&action=inline&id=$row_id&ajax_used=1",
 							'href'       => '#'
 						]) . ">" . $this->tp->attributeValue($ttl) . '</a>';

@@ -2608,6 +2608,45 @@ class e_formTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] a stored text, then how its inline-edit link carries it
+	 */
+	public function textsInBrackets()
+	{
+		return array(
+			array('[Solved]', "[Solved]\n"),
+			array('{a: 1}', "{a: 1}\n"),
+			array("[1, 2] \n", "[1, 2] \n\n"),
+			array('[Solved] How do I', '[Solved] How do I'),
+			array('Choose [one]', 'Choose [one]'),
+			array('007', '007'),
+			array('', ''),
+		);
+	}
+
+	/**
+	 * A value or a key that stands in brackets has a line break after it in its inline-edit link; any other is as it was.
+	 *
+	 * @dataProvider textsInBrackets
+	 */
+	public function testATextInBracketsHasALineBreakAfterItInItsInlineLink($stored, $expected)
+	{
+		$valueOf = function ($html, $name = 'data-value')
+		{
+			return $this->parsedCell($html)->getElementsByTagName('a')->item(0)->getAttribute($name);
+		};
+
+		foreach(array('text', 'textarea', 'select') as $type)
+		{
+			self::assertSame($expected, $valueOf($this->_frm->renderInline('town', 1, 'Town', $stored, 'x', $type)), $type);
+		}
+
+		self::assertSame($expected, $valueOf($this->_frm->renderValue('town', $stored, array('type' => 'text', 'title' => 'Town', 'inline' => true), 1)));
+		self::assertSame($expected, $valueOf($this->_frm->renderValue('town', $stored, array('type' => 'tags', 'title' => 'Town', 'inline' => true), 1)));
+		self::assertSame($expected, $valueOf($this->_frm->renderInline('town', $stored, 'Town', 'x', 'x'), 'data-pk'));
+		self::assertSame($expected, $valueOf($this->_frm->renderValue('town', 'x', array('type' => 'tags', 'title' => 'Town', 'inline' => true), $stored), 'data-pk'));
+	}
+
+	/**
 	 * A group's label and an IP address's tooltip are read as written, quotes and entities included.
 	 */
 	public function testALabelOrTooltipIsReadAsWritten()
