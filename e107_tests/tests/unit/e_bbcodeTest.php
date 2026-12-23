@@ -169,6 +169,16 @@
 			$this->assertAddressesInImgBBcode($addresses);
 		}
 
+		public function testImgToBBcodeKeepsAPicturesAddressEncoded()
+		{
+			$this->assertAddressesInImgBBcode(array(
+				'https://example.com/i.php?a=<b>'                  => 'https://example.com/i.php?a=&lt;b&gt;',
+				'https://example.com/i.php?a=&amp;lt;b&amp;gt;'    => 'https://example.com/i.php?a=&lt;b&gt;',
+				'https://example.com/i.php?a=&amp;#60;b&amp;#x3e;' => 'https://example.com/i.php?a=&amp;#60;b&amp;#x3e;',
+				e_MEDIA_IMAGE_ABS.'2026-12/sea<b>.png'             => '{e_MEDIA_IMAGE}2026-12/sea&lt;b&gt;.png',
+			));
+		}
+
 		public function testImgToBBcodeKeepsWhatEachOfTwoEqualPicturesHas()
 		{
 			$html = '<!-- <img src="https://example.com/sea.png"> --><p><img src="https://example.com/sea.png" title="one"> <img src="https://example.com/sea.png" title="two"></p>';

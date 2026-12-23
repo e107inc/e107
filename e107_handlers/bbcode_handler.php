@@ -1268,6 +1268,7 @@ class e_bbcode
 
 
 			$code_text = (strpos($img['src'],'http') === 0) ? $img['src'] : str_replace($tp->getUrlConstants('raw'), $tp->getUrlConstants('sc'), $qr['src']);
+			$code_text = str_replace(array('<', '>', '&#'), array('&lt;', '&gt;', '&amp;#'), $code_text);
 
 			unset($img['src'],$img['srcset'],$img['@value'], $img['caption'], $img['alt']);
 			$parms = !empty($img) ? ' '.str_replace('+', ' ', http_build_query($img)) : "";
