@@ -312,7 +312,7 @@ class faq
 		if(!empty($srch))
 		{
 			$srch = $tp->toDB($srch);
-			$insert = " AND (f.faq_question LIKE '%".$srch."%' OR f.faq_answer LIKE '%".$srch."%' OR FIND_IN_SET ('".$srch."', f.faq_tags) ) ";
+			$insert = " AND ((f.faq_question LIKE '%".$srch."%' AND NOT ".e107::getBB()->closedHideBlockSql('f.faq_question').") OR (f.faq_answer LIKE '%".$srch."%' AND NOT ".e107::getBB()->closedHideBlockSql('f.faq_answer').") OR FIND_IN_SET ('".$srch."', f.faq_tags) ) ";
 
 
 		//	$message = "<span class='label label-lg label-info'>".$srch." <a class='e-tip' title='".LAN_FAQS_006."' href='".$removeUrl."'>×</a></span>";
