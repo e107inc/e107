@@ -453,7 +453,7 @@ class wysiwyg
 		unset($config['@attributes']);
 
 		$ret = array(
-			'selector' 			=> '.e-wysiwyg',
+			'selector' 			=> 'textarea.e-wysiwyg',
 		//	'editor_selector'   => 'advancedEditor',
 			'language'			=> $tinyMceLanguage,
 			'language_url'      => SITEURLBASE.e_PLUGIN_ABS."tinymce4/langs/" . $tinyMceLanguage . ".js"

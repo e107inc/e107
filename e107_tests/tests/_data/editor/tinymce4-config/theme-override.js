@@ -2,7 +2,7 @@
  /* TinyMce Config: Theme Override */
 
 tinymce.init({
-selector: ".e-wysiwyg",
+selector: "textarea.e-wysiwyg",
 language: "en_GB",
 language_url: "https://localhost/e107/e107_plugins/tinymce4/langs/en_GB.js",
 theme: "modern",

@@ -9,6 +9,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 {
 
 	var QUICKREPLY = 'forum-quickreply-text';
+	var QUICKREPLY_BOX = 'form textarea#' + QUICKREPLY;
 
 	/**
 	 * The editor behind the quick-reply box, or null when there is none.
@@ -44,7 +45,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 			return editor.getContent();
 		}
 
-		var $field = $('#' + QUICKREPLY);
+		var $field = $(QUICKREPLY_BOX);
 
 		return $field.length ? $field.val() : '';
 	}
@@ -86,7 +87,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 			return;
 		}
 
-		$('#' + QUICKREPLY).val('');
+		$(QUICKREPLY_BOX).val('');
 	}
 
 	/**

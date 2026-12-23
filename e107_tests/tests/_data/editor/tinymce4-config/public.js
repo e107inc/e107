@@ -2,7 +2,7 @@
  /* TinyMce Config: Public */
 
 tinymce.init({
-selector: ".e-wysiwyg",
+selector: "textarea.e-wysiwyg",
 language: "en_GB",
 language_url: "https://localhost/e107/e107_plugins/tinymce4/langs/en_GB.js",
 plugins: "advlist autosave lists link charmap print preview hr anchor pagebreak searchreplace wordcount visualchars fullscreen insertdatetime nonbreaking table contextmenu directionality emoticons template paste textcolor visualblocks",

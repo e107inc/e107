@@ -63,7 +63,7 @@ JS;
 
 		$this->ids = $I->haveForumStructure();
 
-		$I->haveForumMember('wdalice');
+		$this->ids['alice'] = $I->haveForumMember('wdalice');
 		$I->haveForumMember('wdmoda', '253,'.\Helper\ForumFixture::CLASS_MOD_A);
 
 		$I->purgeForumPermCache();
@@ -71,6 +71,7 @@ JS;
 
 	public function _after(WebDriverTester $I)
 	{
+		$I->restoreSitePrefs();
 		$I->haveForumCsrfMode('default');
 		$I->dropForumProbe();
 	}
@@ -205,6 +206,44 @@ JS;
 
 		$I->seeInCurrentUrl('f=rp');
 		$I->seeInField("textarea[name='post']", $typed);
+	}
+
+	/**
+	 * @example {"bbcode": "p"}
+	 * @example {"bbcode": "textarea"}
+	 */
+	public function theQuickReplyIsReadBesideABbcodeWithItsId(WebDriverTester $I, \Codeception\Example $example)
+	{
+		$typed = 'typed into the box';
+
+		$I->haveForumPost('['.$example['bbcode'].'=id=forum-quickreply-text]elsewhere[/'.$example['bbcode'].']', $this->ids['threadA'], $this->ids['forumA'], $this->ids['alice']);
+		$I->amSignedInAs('wdalice');
+		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$I->seeElementInDOM($example['bbcode'].'#forum-quickreply-text');
+
+		$I->fillField("form textarea[name='post']", $typed);
+		$this->clickPostReply($I);
+
+		$I->seeInField("textarea[name='post']", $typed);
+	}
+
+	/**
+	 * @example {"paragraph": "id=tinymce"}
+	 * @example {"paragraph": "class=e-wysiwyg&id=forum-quickreply-text"}
+	 */
+	public function theQuickReplysEditorStartsOnItsBoxWhateverATopicHolds(WebDriverTester $I, \Codeception\Example $example)
+	{
+		$I->haveSitePrefUntilAfter('wysiwyg', 1);
+		$I->havePluginPrefUntilAfter('forum', 'quickreply', 'wysiwyg');
+		$I->havePluginPrefUntilAfter('forum', 'editor', 'tinymce4');
+		$I->haveForumPost('[p='.$example['paragraph'].']elsewhere[/p]', $this->ids['threadA'], $this->ids['forumA'], $this->ids['alice']);
+
+		$I->amSignedInAs();
+		$I->amOnPage('/e107_plugins/forum/forum_viewtopic.php?id='.$this->ids['threadA']);
+		$I->seeInSource('elsewhere');
+		$I->waitForEditor('forum-quickreply-text');
+
+		$I->assertSame('TEXTAREA', $I->executeJS("return tinymce.get('forum-quickreply-text').getElement().nodeName;"));
 	}
 
 	/**
