@@ -4651,6 +4651,26 @@ Your browser does not support the audio tag.
 		self::assertSame($expected, $this->tp->replaceConstants($html, 'full'));
 	}
 
+	public function testNothingAroundAnAddressChanges()
+	{
+		$quotes = array('"', "'", '&quot;', '&#039;', '&#39;');
+
+		foreach ($quotes as $outer)
+		{
+			foreach ($quotes as $inner)
+			{
+				foreach (array($inner, '') as $closing)
+				{
+					$html = '<b title=' . $outer . 'href=' . $inner . '{e_CORE}data:1' . $closing . $outer . '>a</b> ' . $inner . ' <a href=' . $outer . '/b' . $outer . '>c</a> ' . $outer;
+					$shown = $this->tp->replaceConstants($html, 'full');
+
+					self::assertStringContainsString('href=' . $inner . '#data:1', $shown);
+					self::assertSame(str_replace('{e_CORE}', '', $html), str_replace('#data:1', 'data:1', $shown));
+				}
+			}
+		}
+	}
+
 	public function testConstantsAreReplacedBesideAVeryLongValue()
 	{
 		foreach (array('"', '&quot;') as $quote)
