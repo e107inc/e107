@@ -2172,6 +2172,39 @@ class e_formTest extends \Codeception\Test\Unit
 
 	}
 
+	/**
+	 * @return array[] stored value, picker options, several classes or one, the ids selected
+	 */
+	public static function provideClassesNotOffered()
+	{
+		return array(
+			'read only'                       => array(251, 'public,guest,nobody,member,admin,main,classes', false, array('251')),
+			'read only, as text'              => array('251', 'public,member', false, array('251')),
+			'a class that is gone'            => array(199, 'public,guest,nobody,member,admin,main,classes', false, array('199')),
+			'everybody, where not offered'    => array('0', 'nobody,admin', false, array('0')),
+			'an exclusion, where not offered' => array('-254', 'nobody,admin,no-excludes', false, array('-254')),
+			'several classes'                 => array('254, 251,199,251', 'member,admin', true, array('254', '251', '199')),
+			'offered'                         => array(253, 'public,member', false, array('253')),
+			'an offered exclusion'            => array('-254', 'nobody,admin', false, array('-254')),
+			'nothing stored'                  => array('', 'member,admin', false, array('253')),
+			'an empty list'                   => array(',', 'member,admin', true, array()),
+			'nothing, as an array'            => array(array(), 'member,admin', true, array()),
+		);
+	}
+
+	/**
+	 * @dataProvider provideClassesNotOffered
+	 */
+	public function testUcSelectKeepsAStoredClassTheListDoesNotOffer($stored, $options, $multiple, $selected)
+	{
+		$html = $this->_frm->uc_select('uc', $stored, $options, array('multiple' => $multiple));
+
+		preg_match_all("/<option value='([^']*)' selected='selected'/", $html, $found);
+
+		self::assertSame($selected, $found[1]);
+		self::assertStringEndsWith('</select>', trim($html));
+	}
+
 	public function testUc_select_single_numeric()
 	{
 		$uc_options = 'admin';
