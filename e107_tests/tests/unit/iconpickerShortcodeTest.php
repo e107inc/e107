@@ -86,13 +86,13 @@ class iconpickerShortcodeTest extends \Codeception\Test\Unit
 		$this->assertSame($address, json_decode('"'.$strings[1].'"'), $handlers[0]);
 	}
 
-	public function testAnOrdinaryStoredIconPrintsAsBefore()
+	public function testAnOrdinaryStoredIconIsPickedByItsAddress()
 	{
 		$this->storeIcon('{e_MEDIA_ICON}16/iconq5.png', 'iconq5');
 
 		$html = $this->picker('link_button');
 
-		$this->assertStringContainsString("<a href='#{e_MEDIA_ICON}16/iconq5.png'  onclick=\"e107Helper.insertText('{e_MEDIA_ICON}16/iconq5.png','link_button','link_button-iconpicker'); return false; \">", $html);
+		$this->assertStringContainsString("<a href='#{e_MEDIA_ICON}16/iconq5.png'  onclick=\"e107Helper.insertText('\\u007Be_MEDIA_ICON}16/iconq5.png','link_button','link_button-iconpicker'); return false; \">", $html);
 		$this->assertStringContainsString("/16/iconq5.png' alt='iconq5' /></a>", $html);
 	}
 
