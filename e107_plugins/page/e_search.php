@@ -19,8 +19,13 @@ class page_search extends e_search // include plugin-folder in the name.
 {
 	private $catList = array(); 
 	
-	function __construct()
+	/**
+	 * @param string $query the search as the visitor typed it
+	 */
+	function __construct($query = '')
 	{
+		parent::__construct($query);
+
 		$sql = e107::getDb();
 
 		$books = $sql->createQueryBuilder()
