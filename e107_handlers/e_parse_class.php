@@ -4359,13 +4359,13 @@ class e_parse
 	 * the browser decodes before compiling it, which {@see e_parse::toAttribute()} is not.
 	 *
 	 * @param string $text
-	 * @return string a complete JavaScript string literal, its delimiting quotes included
+	 * @return string a complete JavaScript string literal, its delimiting quotes included, in which no constant or shortcode is expanded later
 	 */
 	public function toJsString($text)
 	{
 		$encoded = json_encode((string) $text, JSON_HEX_QUOT | JSON_HEX_APOS | JSON_HEX_TAG | JSON_HEX_AMP);
 
-		return $encoded === false ? '""' : $encoded;
+		return $encoded === false ? '""' : str_replace('{', '\u007B', $encoded);
 	}
 
 	/**

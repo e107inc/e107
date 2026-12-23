@@ -237,6 +237,39 @@ class bbcodeAttributeInjectionTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array
+	 */
+	public function mailLinksWithBraces()
+	{
+		return array(
+			'link'          => array('[link=mailto:{BBCODE_ATTRIBUTE_ECHO=sales}@example.com]Mail[/link]', 'mailto:{BBCODE_ATTRIBUTE_ECHO=sales}@example.com'),
+			'link constant' => array('[link=mailto:{e_PLUGIN}@example.com]Mail[/link]', 'mailto:{e_PLUGIN}@example.com'),
+			'email'         => array('[email={BBCODE_ATTRIBUTE_ECHO=sales}@example.com]Mail[/email]', 'mailto:{BBCODE_ATTRIBUTE_ECHO=sales}@example.com'),
+			'email body'    => array('[email]a{BBCODE_ATTRIBUTE_ECHO=sales}@example.com[/email]', 'mailto:a{BBCODE_ATTRIBUTE_ECHO=sales}@example.com'),
+		);
+	}
+
+	/**
+	 * A mail link goes to the address typed, braces included, where shortcodes are expanded in the text around it.
+	 *
+	 * @dataProvider mailLinksWithBraces
+	 * @param string $bbcode
+	 * @param string $address
+	 */
+	public function testAMailLinkKeepsTheBracesInItsAddress($bbcode, $address)
+	{
+		e107::getConfig()->set('make_clickable', 1);
+
+		foreach(array('BODY', 'TITLE', 'SUMMARY') as $context)
+		{
+			$html = $this->renderStored($bbcode, new e_parse(), $context);
+
+			self::assertSame($address, $this->addressTheScriptOpens($html), $context);
+			$this->assertHandlerIsOnlyStringLiterals($html, $context);
+		}
+	}
+
+	/**
 	 * A member's & was stored as &amp;amp; from 2.2.0 to 2.3.12, and the post is shown as it was saved.
 	 *
 	 * @return array

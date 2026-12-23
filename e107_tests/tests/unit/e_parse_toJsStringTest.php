@@ -46,6 +46,7 @@ class e_parse_toJsStringTest extends \Test\Unit
 			'empty'        => array('', '""'),
 			'digits'       => array('12345', '"12345"'),
 			'percent'      => array('%22', '"%22"'),
+			'braces'       => array('{SITENAME}', '"\u007BSITENAME}"'),
 		);
 	}
 
