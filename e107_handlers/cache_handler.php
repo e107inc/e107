@@ -45,7 +45,7 @@ class ecache {
 	}
 
 	/**
-	 * Set the MD5 hash later page entries are filed under: of the site's web path, its release and $text, or $text itself when $hash is false.
+	 * Set the MD5 hash later page entries are filed under: of the address the site was opened by, its release and $text, or $text itself when $hash is false.
 	 */
 	public function setMD5($text, $hash=true)
 	{
@@ -55,7 +55,7 @@ class ecache {
 			return $this;
 		}
 
-		$this->CachePageMD5 = ($hash === true) ? md5(e_HTTP.Release::getFingerprint().$text) : $text;
+		$this->CachePageMD5 = ($hash === true) ? md5($this->hashBase().$text) : $text;
 		return $this;
 	}
 
@@ -69,14 +69,24 @@ class ecache {
 	}
 
 	/**
-	 * Hash of what a cached page or menu was built from, the site's web path and release among it.
+	 * What tells apart the entries of two addresses or two releases of one site: scheme, host and port are missing while {@see e107::set_urls_deferred()} hasn't run.
+	 *
+	 * @return string
+	 */
+	private function hashBase()
+	{
+		return defset('SITEURLBASE').e_HTTP.Release::getFingerprint();
+	}
+
+	/**
+	 * Hash of what a cached page or menu was built from, the address the site was opened by and its release among it.
 	 *
 	 * @param string $variant what sets apart entries of one tag: the query for a page, the admin flag for an nq_ entry
 	 * @return string
 	 */
 	private function contentHash($variant)
 	{
-		return md5(e_HTTP.Release::getFingerprint().e_BASE.e_LANGUAGE.THEME.USERCLASS_LIST.$variant.filemtime(THEME.'theme.php'));
+		return md5($this->hashBase().e_BASE.e_LANGUAGE.THEME.USERCLASS_LIST.$variant.filemtime(THEME.'theme.php'));
 	}
 
 	/**
