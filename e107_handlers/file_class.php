@@ -2704,15 +2704,15 @@ class e_file
 	 * private has to go on doing so unaided. The blank index.html works on any
 	 * server, but only against a directory listing.
 	 *
-	 * It refuses with FileInfo and Limit class directives because those are the
-	 * only classes e107 has ever needed: e107.htaccess asks for nothing outside
-	 * FileInfo, Options, Indexes and Limit. A directive whose class the host has
-	 * not granted through AllowOverride is a fatal configuration error rather
-	 * than an ignored line, so an AuthConfig "Require all denied" would answer
-	 * 500 for the whole subtree on a host that grants e107 what e107 asks for.
+	 * It refuses with FileInfo and Limit class directives, the classes that
+	 * e107.htaccess asks for. Only an Apache 2.4 with neither mod_alias nor
+	 * mod_rewrite is given Order and Deny, or without mod_access_compat an
+	 * AuthConfig "Require all denied". Where the host has not granted the class
+	 * of a directive, Apache answers 500 for the whole subtree, so this belongs
+	 * on directories that hold nothing public.
 	 *
-	 * Cheap enough to call ahead of every write: two file_exists() once the
-	 * directory is covered, and nothing already there is rewritten.
+	 * Cheap enough to call ahead of every write. The rule that e107 wrote up to
+	 * 2.3.14 is replaced; any other .htaccess already there is left alone.
 	 *
 	 * @param string $path directory to protect; not created if it is missing
 	 * @return boolean true when both guard files are in place
@@ -2725,12 +2725,25 @@ class e_file
 			return false;
 		}
 
-		$deny = "# Written by e107. The files in this directory are not for direct download.\n"
+		$former = "# Written by e107. The files in this directory are not for direct download.\n"
 			. "<IfModule mod_alias.c>\n\tRedirectMatch 403 ^\n</IfModule>\n"
 			. "<IfModule mod_rewrite.c>\n\tRewriteEngine On\n\tRewriteRule .* - [F]\n</IfModule>\n"
 			. "<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n";
 
+		$deny = $former
+			. "<IfModule mod_authz_core.c>\n<IfModule !mod_alias.c>\n<IfModule !mod_rewrite.c>\n"
+			. "\t<IfModule mod_access_compat.c>\n\t\tOrder allow,deny\n\t\tDeny from all\n\t</IfModule>\n"
+			. "\t<IfModule !mod_access_compat.c>\n\t\tRequire all denied\n\t</IfModule>\n"
+			. "</IfModule>\n</IfModule>\n</IfModule>\n";
+
 		$path = rtrim($path, '/\\') . '/';
+		$rule = $path . '.htaccess';
+
+		if(is_file($rule) && is_writable($rule) && file_get_contents($rule) === $former
+			&& !e107::writeFileAtomic($rule, $deny, fileperms($rule) & 0777) && file_get_contents($rule) !== $former)
+		{
+			unlink($rule);
+		}
 
 		$guards = array('.htaccess' => $deny, 'index.html' => '');
 
@@ -2743,8 +2756,9 @@ class e_file
 				continue;
 			}
 
-			if(file_put_contents($path . $file, $contents) === false)
+			if(file_put_contents($path . $file, $contents) !== strlen($contents))
 			{
+				@unlink($path . $file);
 				$done = false;
 			}
 		}

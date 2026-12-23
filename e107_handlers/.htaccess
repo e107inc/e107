@@ -1,8 +1,8 @@
 # Prevent anyone from fetching or browsing this folder on Apache HTTP Server.
-# Every directive below is AllowOverride FileInfo or Limit class, the classes
-# e107.htaccess already needs. Require is AuthConfig, which a host need not
-# have granted, and a directive the host has not granted answers 500 for the
-# whole directory rather than being ignored.
+# Every directive an Apache with mod_alias or mod_rewrite reads below is
+# AllowOverride FileInfo or Limit class, the classes e107.htaccess already
+# needs. The last block is for an Apache 2.4 with neither module, where a
+# directive the host has not granted answers 500, which refuses as well.
 <IfModule mod_alias.c>
 	RedirectMatch 403 ^
 </IfModule>
@@ -13,4 +13,17 @@
 <IfModule !mod_authz_core.c>
 	Order allow,deny
 	Deny from all
+</IfModule>
+<IfModule mod_authz_core.c>
+<IfModule !mod_alias.c>
+<IfModule !mod_rewrite.c>
+	<IfModule mod_access_compat.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+	<IfModule !mod_access_compat.c>
+		Require all denied
+	</IfModule>
+</IfModule>
+</IfModule>
 </IfModule>
