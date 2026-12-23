@@ -785,7 +785,7 @@ class eIPHandler
 		if(!isset($this->_host_name_cache[$ip_address]))
 		{
 			$host = (string) $this->askForHostName($ip_address);
-			$this->_host_name_cache[$ip_address] = preg_match('/^[a-z0-9._:-]*$/iD', $host) ? $host : $ip_address;
+			$this->_host_name_cache[$ip_address] = preg_match('/^[a-zI0-9._:-]*$/iD', $host) ? $host : $ip_address;
 		}
 		return $this->_host_name_cache[$ip_address];
 	}
@@ -823,7 +823,7 @@ class eIPHandler
 		{
 			$email = (string) substr($email, $tv+1);
 		}
-		$tmp = strtolower($tp -> toDB(trim($email)));
+		$tmp = eShims::strtolower($tp -> toDB(trim($email)));
 		if ($tmp == '') return FALSE;
 		if (strpos($tmp,'.') === FALSE) return FALSE;
 		$em = array_reverse(explode('.',$tmp));
@@ -857,7 +857,7 @@ class eIPHandler
 	public function makeEmailQuery($email, $fieldname = 'banlist_ip')
 	{
 		$tp = e107::getParser();
-		$tmp = strtolower($tp -> toDB(trim((string) substr($email, strrpos($email, "@")+1))));	// Pull out the domain name
+		$tmp = eShims::strtolower($tp -> toDB(trim((string) substr($email, strrpos($email, "@")+1))));	// Pull out the domain name
 		if ($tmp == '') return FALSE;
 		if (strpos($tmp,'.') === FALSE) return FALSE;
 		$em = array_reverse(explode('.',$tmp));

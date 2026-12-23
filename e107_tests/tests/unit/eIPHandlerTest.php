@@ -13,6 +13,7 @@
 		use \Test\BanlistRows;
 		use \Test\BootedCli;
 		use \Test\CorePrefs;
+		use \Test\Locales;
 
 		const RETRIGGER_HOURS = 6;
 		const RETRIGGERED_IP = '203.0.113.77';
@@ -236,6 +237,27 @@
 
 			$this->assertStringNotContainsString('array_merge', $page);
 			$this->assertStringContainsString('@@CHECKED@@', $page, "ban() stopped part way:\n".$page);
+		}
+
+		public function testAHostNameInCapitalsIsLookedUpTheSameWhateverTheLocale()
+		{
+			$handler = $this->make('eIPHandler', array(
+				'askForHostName' => function() { return 'HOST.MAIL.IN'; },
+			));
+			$restore = $this->withLocale(LC_CTYPE, array('tr_TR.UTF-8', 'tr_TR.utf8'));
+
+			try
+			{
+				$host = $handler->makeDomainQuery($handler->get_host_name(self::STRANGER), '');
+				$email = $handler->makeEmailQuery('Ann@MAIL.IN', '');
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertSame(array('*@host.mail.in', '*.in', '*.mail.in', '*.host.mail.in'), $host);
+			self::assertStringContainsString("'*@mail.in'", $email);
 		}
 
 		public static function resolverAnswers()
