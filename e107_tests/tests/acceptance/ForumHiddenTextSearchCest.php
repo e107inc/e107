@@ -144,7 +144,7 @@ class ForumHiddenTextSearchCest
 		$page = preg_replace('#<script\b.*?</script>#s', '', $I->grabPageSource());
 		preg_match_all("#href='([^']*search\.php[^']*)'#", $page, $links);
 
-		return trim(preg_replace('#\s+#', ' ', strip_tags(substr($page, (int) strpos($page, '<body'))))).implode(' ', $links[1]);
+		return trim(preg_replace('#\s+#', ' ', strip_tags((string) substr($page, (int) strpos($page, '<body'))))).implode(' ', $links[1]);
 	}
 
 	/**

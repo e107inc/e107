@@ -156,6 +156,108 @@ class searchHideBlocksTest extends \Test\Unit
 		return array(array('utf8_general_ci'), array('utf8_turkish_ci'), array('utf8_bin'));
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
+	public function testAWordInABlockDoesNotChangeTheOrderOfOtherRows($engine)
+	{
+		if(!e107::getDb()->gen('ALTER TABLE `#search_hide_probe` ENGINE='.$engine) && e107::getDb()->getLastErrorNumber())
+		{
+			$this->markTestSkipped('This server cannot build a FULLTEXT index on '.$engine.'.');
+		}
+
+		$this->haveRows(array(
+			1 => array('First entry', 'Opening pelicanword closing'),
+			2 => array('Second entry', 'Opening narwhalword closing'),
+			3 => array('Third entry', 'Opening [hide]pelicanword[/hide] closing'),
+		));
+
+		self::assertSame(array(1, 2), $this->found('pelicanword narwhalword', 1));
+		self::assertSame(array(1, 2), $this->found('pelicanw* narwhalw*', 1));
+		self::assertSame(1, count(array_unique($this->weights)));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function testARowWithMoreOfTheWordsComesFirst($engine)
+	{
+		if(!e107::getDb()->gen('ALTER TABLE `#search_hide_probe` ENGINE='.$engine) && e107::getDb()->getLastErrorNumber())
+		{
+			$this->markTestSkipped('This server cannot build a FULLTEXT index on '.$engine.'.');
+		}
+
+		$this->haveRows(array(
+			1 => array('First entry', 'Opening narwhalword closing'),
+			2 => array('Second entry', 'Opening narwhalword and a grey pelicanword closing'),
+			3 => array('Pelicanword entry', 'Opening narwhalword closing'),
+		));
+
+		self::assertSame(array(3, 2, 1), $this->found('pelicanword narwhalword', 1));
+		self::assertSame(array(2, 1, 3), $this->found('+narwhalword "grey pelicanword"', 1));
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function testAWordInABlockDoesNotChangeTheWeightOfARowWithAWordRatedDown($engine)
+	{
+		if(!e107::getDb()->gen('ALTER TABLE `#search_hide_probe` ENGINE='.$engine) && e107::getDb()->getLastErrorNumber())
+		{
+			$this->markTestSkipped('This server cannot build a FULLTEXT index on '.$engine.'.');
+		}
+
+		$rows = array(1 => array('First entry', 'Opening pelicanword narwhalword closing'));
+
+		for($id = 2; $id < 20; $id++)
+		{
+			$rows[$id] = array('Another entry', $id < 12 ? 'Opening [hide]narwhalword[/hide]' : 'Opening');
+		}
+
+		$this->haveRows($rows);
+		self::assertSame(array(1), $this->found('pelicanword ~narwhalword', 1));
+		$weights = $this->weights;
+
+		e107::getDb()->gen("UPDATE `#search_hide_probe` SET probe_text = 'Opening [hide]narwhalword pelicanword[/hide]' WHERE probe_id BETWEEN 2 AND 11");
+		self::assertSame(array(1), $this->found('pelicanword ~narwhalword', 1));
+		self::assertSame($weights, $this->weights);
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function testPunctuationInTheSearchKeepsItsResults($engine)
+	{
+		if(!e107::getDb()->gen('ALTER TABLE `#search_hide_probe` ENGINE='.$engine) && e107::getDb()->getLastErrorNumber())
+		{
+			$this->markTestSkipped('This server cannot build a FULLTEXT index on '.$engine.'.');
+		}
+
+		$this->haveRows(array(
+			1 => array('First entry', 'Opening narwhalword closing'),
+			2 => array('Second entry', 'Opening pelicanword closing'),
+		));
+
+		foreach(array('narwhalword (pelicanword zebraword)', '(narwhalword zebraword) pelicanword', '"opening narwhalword" (pelicanword zebraword)', 'narwhalword, pelicanword:', '+(narwhalword pelicanword) zebraword') as $words)
+		{
+			$ids = $this->found($words, 1);
+			sort($ids);
+
+			self::assertSame(array(1, 2), $ids, $words);
+			self::assertGreaterThan(0, min($this->weights), $words);
+		}
+
+		self::assertContains(2, $this->found('narwhalword+ pelicanword', 1));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function engines()
+	{
+		return array(array('MyISAM'), array('InnoDB'));
+	}
+
 	/** @var string[] the weight printed for each row found */
 	private $weights = array();
 
