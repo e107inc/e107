@@ -442,7 +442,7 @@ class signup_shortcodes extends e_shortcode
 			$text   = "<div class='checkboxes'>";
 			$label  = $tp->toHTML($uc->getName($classnum),false, 'defs');
 			$diz    = $tp->toHTML($uc->getDescription($classnum),false,'defs');
-			$text   .= $frm->checkbox('class[]', $classnum, $current_value, array('label'=>$label,'title'=> $diz, 'class'=>'e-tip'));
+			$text   .= $frm->checkbox('class[]', $classnum, $current_value, array('label'=>$label,'title'=> $tp->attributeValue($diz), 'class'=>'e-tip'));
 
 			$text .= "</div>";
 

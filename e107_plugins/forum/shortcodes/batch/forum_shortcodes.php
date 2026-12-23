@@ -394,7 +394,7 @@ class forum_shortcodes extends e_shortcode
 
 	function sc_parentname()
 	{
-		return $this->var['forum_name'];
+		return e107::getParser()->storedHtmlWithoutScript($this->var['forum_name'], false);
 	}
 
 

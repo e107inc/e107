@@ -59,7 +59,7 @@ class news_archive_shortcodes extends e_shortcode
 
 	function sc_archive_category()
 	{
-		return $this->var['category_name'];
+		return e107::getParser()->storedHtmlWithoutScript($this->var['category_name'], false);
 	}
 
 

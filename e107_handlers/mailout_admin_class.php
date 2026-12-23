@@ -750,7 +750,7 @@ class mailoutAdminClass extends e107MailManager
 		{
 			$public = ($row['userclass_editclass'] == e_UC_PUBLIC) ? "(" . LAN_MAILOUT_10 . ")" : "";
 			$selected = ($row['userclass_id'] == $curSel) ? " selected='selected'" : '';
-			$ret .= "<option value='{$row['userclass_id']}'{$selected} >" . LAN_MAILOUT_55 . " - {$row['userclass_name']}  {$public} [{$row['members']}]</option>\n";
+			$ret .= "<option value='{$row['userclass_id']}'{$selected} >" . LAN_MAILOUT_55 . " - " . e107::getParser()->storedTextWithoutTags($row['userclass_name']) . "  {$public} [{$row['members']}]</option>\n";
 		}
 		$ret .= " </select>\n";
 

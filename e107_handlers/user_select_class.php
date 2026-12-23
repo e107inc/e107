@@ -103,7 +103,7 @@ class user_select
 			{
 				if (check_class($row['userclass_id']) || ADMINPERMS == '0') 
 				{
-					$text .= "<option value='".$row['userclass_id'].":".$row['userclass_name']."'>".$row['userclass_name']."</option>";
+					$text .= "<option value='".$row['userclass_id'].":".e107::getParser()->attributeValue($row['userclass_name'])."'>".e107::getParser()->storedTextWithoutTags($row['userclass_name'])."</option>";
 				}
 			}
 		} 
@@ -112,7 +112,7 @@ class user_select
 			$sql -> select("userclass_classes", "userclass_id, userclass_name", "userclass_id='".intval($class)."' ORDER BY userclass_name");
 			while ($row = $sql -> fetch())
 			{
-				$text .= "<option value='".$row['userclass_id'].":".$row['userclass_name']."'>".$row['userclass_name']."</option>";
+				$text .= "<option value='".$row['userclass_id'].":".e107::getParser()->attributeValue($row['userclass_name'])."'>".e107::getParser()->storedTextWithoutTags($row['userclass_name'])."</option>";
 			}
 		}
 		return $text;

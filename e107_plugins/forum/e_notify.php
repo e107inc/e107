@@ -149,6 +149,7 @@ class forum_notify extends notify
 		if($sql->gen($qry))
 		{
 			$row = $sql->fetch();
+			$row['forum_name'] = e107::getParser()->storedHtmlWithoutScript($row['forum_name'], false);
 			$this->forumIds = array((int) $row['thread_forum_id']);
 
 			return $row;
@@ -228,8 +229,8 @@ class forum_notify extends notify
 			$url = e107::url('forum', 'forum', array('forum_sef' => $data['new_thread']['forum_sef'], 'forum_id' => $data['new_thread']['forum_id']), array('mode' => 'full'));
 			$message = e107::getParser()->lanVars(nl2br(LAN_FORUM_NT_TOPIC_MOVED_MSG), array(
 				'user' => USERNAME,
-				'forum' => $data['old_thread']['forum_name'],
-				'forum2' => sprintf('<a href="%s">%s</a>', $url, $data['new_thread']['forum_name']),
+				'forum' => e107::getParser()->storedHtmlWithoutScript($data['old_thread']['forum_name'], false),
+				'forum2' => sprintf('<a href="%s">%s</a>', $url, e107::getParser()->storedHtmlWithoutScript($data['new_thread']['forum_name'], false)),
 				'thread' => e107::getParser()->attributeValue($data['new_thread']['thread_name'])
 			));
 		}
@@ -257,7 +258,7 @@ class forum_notify extends notify
 			$url = e107::url('forum', 'forum', array('forum_id' => $data['forum_id'], 'forum_sef' => $data['forum_sef']), array('mode' => 'full'));
 			$message = e107::getParser()->lanVars(nl2br(LAN_FORUM_NT_TOPIC_DELETED_MSG), array(
 				'user' => USERNAME,
-				'forum' => sprintf('<a href="%s">%s</a>', $url, $data['forum_name']),
+				'forum' => sprintf('<a href="%s">%s</a>', $url, e107::getParser()->storedHtmlWithoutScript($data['forum_name'], false)),
 				'thread' => e107::getParser()->attributeValue($data['thread_name'])
 			));
 		}

@@ -1176,7 +1176,7 @@ class news_shortcodes extends e_shortcode
 				//$url = e107::getUrl()->create('news/list/tag',array('tag'=>rawurlencode($val))); // e_BASE."news.php?tag=".$val
 				// will be encoded during create()
 				$url = e107::getUrl()->create('news/list/tag',array('tag'=> str_replace(' ','-',$val))); // e_BASE."news.php?tag=".$val
-				$words[] = "<a class='".$class."' href='".$url."'>".$start.$val.$end."</a>";
+				$words[] = "<a class='".$class."' href='".$url."'>".$start.e107::getParser()->storedHtmlWithoutScript($val, false).$end."</a>";
 			}
 		}
 

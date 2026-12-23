@@ -1023,7 +1023,7 @@ class pageClass
 	//	var_dump($this->batch->page_metadescr);
 
 
-		return array('caption'=>$this->page['page_title'], 'text'=>$ret, 'mode'=>$mode, 'title'=>$this->page['page_metadscr']);
+		return array('caption'=>e107::getParser()->storedHtmlWithoutScript($this->page['page_title'], false), 'text'=>$ret, 'mode'=>$mode, 'title'=>$this->page['page_metadscr']);
 
 	//	return e107::getRender()->tablerender($this->page['page_title'], $ret, $mode, true); //table style not parsed in hearder yet.
 		

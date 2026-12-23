@@ -456,7 +456,7 @@ class search_front extends e_shortcode
 						
 						foreach ($adv_value['list'] as $list_item) 
 						{
-							$vars['SEARCH_ADV_B'] .= "<option value='".$list_item['id']."' ".($_GET[$adv_key] == $list_item['id'] ? "selected='selected'" : "").">".$list_item['title']."</option>";
+							$vars['SEARCH_ADV_B'] .= "<option value='".$list_item['id']."' ".($_GET[$adv_key] == $list_item['id'] ? "selected='selected'" : "").">".e107::getParser()->storedTextWithoutTags($list_item['title'])."</option>";
 						}
 						$vars['SEARCH_ADV_B'] .= "</select>";
 					} 

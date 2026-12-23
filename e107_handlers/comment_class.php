@@ -1870,7 +1870,7 @@ class comment
 								$ret['comment_type'] = COMLAN_TYPE_2;
 								$ret['comment_title'] = $tp->toHTML($tp->storedHtmlWithoutScript($row2['download_name'], false), TRUE, 'emotes_off, no_make_clickable');
 								$ret['comment_url'] = e_HTTP."download.php?view.".$row['comment_item_id'];
-								$ret['comment_category_heading'] = $row2['download_category_name'];
+								$ret['comment_category_heading'] = $tp->storedHtmlWithoutScript($row2['download_category_name'], false);
 								$ret['comment_category_url'] = e_HTTP."download.php?list.".$row2['download_category_id'];
 							}
 							break;

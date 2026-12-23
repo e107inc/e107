@@ -490,10 +490,10 @@ e107::css('inline',"
 
 				foreach($forums as $forum)
 				{
-					$for_name = $forum['forum_parent']." &gg; ";
-					$for_name .= ($forum['sub_parent'] ? $forum['sub_parent']." &gg; " : "");
-					$for_name .= $forum['forum_name'];
-					$text .= $frm->checkbox('pruneForum[]',$forum['forum_id'], false, $for_name); //  "<input type='checkbox' name='pruneForum[]' value='".$forum['forum_id']."' /> ".$for_name."<br />";
+					$for_name = e107::getParser()->storedHtmlWithoutScript($forum['forum_parent'], false)." &gg; ";
+					$for_name .= ($forum['sub_parent'] ? e107::getParser()->storedHtmlWithoutScript($forum['sub_parent'], false)." &gg; " : "");
+					$for_name .= e107::getParser()->storedHtmlWithoutScript($forum['forum_name'], false);
+					$text .= $frm->checkbox('pruneForum[]',$forum['forum_id'], false, array('label'=>$for_name)); //  "<input type='checkbox' name='pruneForum[]' value='".$forum['forum_id']."' /> ".$for_name."<br />";
 				}
 
 
@@ -711,7 +711,7 @@ e107::css('inline',"
 				{
 					$txt .= "
 				<tr>
-					<td>{$f['forum_name']}</td>
+					<td>{$tp->storedHtmlWithoutScript($f['forum_name'], false)}</td>
 					<td>".e107::getUserClass()->uc_dropdown("mods[{$f['forum_id']}]", $f['forum_moderators'], 'admin,classes')."</td>
 				</tr>
 				";
@@ -719,7 +719,7 @@ e107::css('inline',"
 					{
 						$txt .= "
 					<tr>
-						<td>&nbsp;&nbsp;&nbsp;&nbsp;{$s['forum_name']}</td>
+						<td>&nbsp;&nbsp;&nbsp;&nbsp;{$tp->storedHtmlWithoutScript($s['forum_name'], false)}</td>
 						<td>".e107::getUserClass()->uc_dropdown("mods[{$s['forum_id']}]", $s['forum_moderators'], 'admin,classes')."</td>
 					</tr>
 					";
@@ -816,7 +816,7 @@ e107::css('inline',"
 					foreach($fList as $f)
 					{
 						$key = 'forumlist['.$f['forum_id'].']';
-						$txt .= $frm->checkbox($key, 1, false, $tp->toHTML($f['forum_name']));
+						$txt .= $frm->checkbox($key, 1, false, array('label'=>$tp->toHTML($f['forum_name'])));
 					//	$txt .= "<input type='checkbox' name='forumlist[{$f['forum_id']}]' value='1' /> ".$tp->toHTML($f['forum_name'])."<br />";
 					}
 					$txt .= "<hr />";
@@ -873,7 +873,7 @@ e107::css('inline',"
 
 			if($mode == 'read')
 			{
-				return $curVal;
+				return e107::getParser()->storedHtmlWithoutScript($curVal, false);
 
 				$parent 	= $this->getController()->getListModel()->get('forum_parent');
 				$id			= $this->getController()->getListModel()->get('forum_id');

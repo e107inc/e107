@@ -1259,7 +1259,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 		foreach($jumpList as $key => $val)
 		{
-			$text .= '<li><a class="dropdown-item" href ="' . e107::url('forum', 'forum', $val) . '">' . LAN_FORUM_1017 . " " . $val['forum_name'] . '</a></li>';
+			$text .= '<li><a class="dropdown-item" href ="' . e107::url('forum', 'forum', $val) . '">' . LAN_FORUM_1017 . " " . e107::getParser()->storedHtmlWithoutScript($val['forum_name'], false) . '</a></li>';
 		}
 
 		$text .= '
@@ -1284,7 +1284,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 //--	foreach ($jumpList as $key => $val)
 		foreach($jumpList as $val)
 		{
-			$text .= "\n<option value='" . e107::url('forum', 'forum', $val) . "'>" . $val['forum_name'] . "</option>";
+			$text .= "\n<option value='" . e107::url('forum', 'forum', $val) . "'>" . e107::getParser()->storedTextWithoutTags($val['forum_name']) . "</option>";
 		}
 		$text .= "</select> <input class='btn btn-default btn-secondary button' type='submit' name='fjsubmit' value='" . LAN_GO . "' /></p></form>";
 

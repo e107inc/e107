@@ -22,4 +22,27 @@ class rss_shortcodesTest extends \Codeception\Test\Unit
 
 		self::assertSame(array_merge(array_fill(0, count($fields), $typed), array('9')), $this->attributesOf($sc->sc_rss_admin_import_check(), '//input[@type="hidden"]/@value'));
 	}
+
+	public function testAFeedIsNamedAsItIsStoredAndNothingMore()
+	{
+		require_once(e_PLUGIN.'rss_menu/rss_shortcodes.php');
+
+		$sc = new rss_menu_shortcodes();
+		$ordinary = 'Tom&#039;s &quot;tea&quot; &amp; <b>more</b>';
+		$sc->setVars(array('name' => $ordinary, 'text' => $ordinary, 'rss_name' => $ordinary, 'rss_text' => $ordinary, 'rss_url' => 'tea', 'rss_topicid' => ''));
+
+		self::assertStringContainsString('>'.$ordinary.'</label>', $sc->sc_rss_admin_import_name());
+		self::assertSame($ordinary, $sc->sc_rss_admin_import_text());
+		self::assertStringContainsString('>Tom\'s "tea" &amp; <b>more</b></a>', $sc->sc_rss_feed());
+		self::assertSame('Tom\'s "tea" &amp; <b>more</b>', $sc->sc_rss_text());
+
+		$picture = 'Tea <img src=&quot;/tea.png&quot; title=&quot;x onload=go() y&quot;>';
+		$sc->setVars(array('name' => $picture, 'text' => $picture, 'rss_name' => $picture, 'rss_text' => $picture, 'rss_url' => 'tea', 'rss_topicid' => ''));
+
+		foreach(array($sc->sc_rss_admin_import_name(), $sc->sc_rss_admin_import_text(), $sc->sc_rss_feed(), $sc->sc_rss_text()) as $html)
+		{
+			self::assertSame(array(), $this->handlerAttributes($html));
+			self::assertSame(array('x onload=go() y'), $this->attributesOf($html, '//img/@title'));
+		}
+	}
 }

@@ -675,8 +675,9 @@ class download_shortcodes extends e_shortcode
 		$viewUrl = e107::url('download', 'item', $this->var);
 		$requestUrl = $url = $tp->parseTemplate("{DOWNLOAD_REQUEST_URL}", true, $this); // $this->sc_download_request_url();
 
-		$link['view'] = "<a href='" . $viewUrl . "'>" . $this->var['download_name'] . "</a>";
-		$link['request'] = "<a href='" . $requestUrl . "' title='" . LAN_dl_46 . "'>" . $this->var['download_name'] . "</a>";
+		$name = $tp->storedHtmlWithoutScript($this->var['download_name'], false);
+		$link['view'] = "<a href='" . $viewUrl . "'>" . $name . "</a>";
+		$link['request'] = "<a href='" . $requestUrl . "' title='" . LAN_dl_46 . "'>" . $name . "</a>";
 
 		// $link['view'] = "<a href='".e_PLUGIN_ABS."download/download.php?action=view&id=".$this->var['download_id']."'>".$this->var['download_name']."</a>";
 		// $link['request'] = "<a href='".e_PLUGIN_ABS."download/request.php?".$this->var['download_id']."' title='".LAN_dl_46."'>".$this->var['download_name']."</a>";
@@ -1153,7 +1154,7 @@ class download_shortcodes extends e_shortcode
 		$title = "Back to [x]";
 		$class = empty($parm['class']) ? 'e-tip page-link' : $parm['class'];
 
-		return "<a class='" . $class . "' title=\"" . e107::getParser()->lanVars($title, array('x' => $this->var['download_category_name'])) . "\" href='" . $url . "'>" . LAN_BACK . "</a>";
+		return "<a class='" . $class . "' title=\"" . e107::getParser()->lanVars($title, array('x' => e107::getParser()->attributeValue($this->var['download_category_name']))) . "\" href='" . $url . "'>" . LAN_BACK . "</a>";
 	}
 
 	function sc_download_back_to_category_list()

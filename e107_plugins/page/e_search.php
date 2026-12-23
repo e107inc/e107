@@ -59,7 +59,7 @@ class page_search extends e_search // include plugin-folder in the name.
 			if(!empty($row['chapter_parent']) && $this->isVisible($key))
 			{
 				$book = $this->getName($row['chapter_parent']);
-				$catList[] = array('id' => $key, 'title' => ($book === false ? '' : $book." - ").$row['chapter_name']);
+				$catList[] = array('id' => $key, 'title' => ($book === false ? '' : e107::getParser()->storedTextWithoutTags($book)." - ").e107::getParser()->storedTextWithoutTags($row['chapter_name']));
 			}
 		}
 			

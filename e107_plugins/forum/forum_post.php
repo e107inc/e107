@@ -855,9 +855,9 @@ class forum_post_handler
 			if(substr($f['forum_name'], 0, 1) != '*')
 			{
 				$f['sub_parent'] = ltrim($f['sub_parent'], '*');
-				$for_name = $f['forum_parent'].' &gg; ';
-				$for_name .= ($f['sub_parent'] ? $f['sub_parent'].' &gg; ' : '');
-				$for_name .= $f['forum_name'];
+				$for_name = e107::getParser()->storedTextWithoutTags($f['forum_parent']).' &gg; ';
+				$for_name .= ($f['sub_parent'] ? e107::getParser()->storedTextWithoutTags($f['sub_parent']).' &gg; ' : '');
+				$for_name .= e107::getParser()->storedTextWithoutTags($f['forum_name']);
 
 				if($this->data['forum_id'] == $f['forum_id'])
 				{

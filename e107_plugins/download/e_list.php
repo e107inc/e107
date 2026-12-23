@@ -64,7 +64,7 @@ class list_download
 				$record['icon'] = $bullet;
 				$record['heading'] = "<a href='".e_BASE."download.php?view.".$row['download_id']."'>".$rowheading."</a>";
 				$record['author'] = (vartrue($this->parent->settings['author']) ? $tp->attributeValue($row['download_author']) : "");
-				$record['category'] = (vartrue($this->parent->settings['category']) ? "<a href='".e_BASE."download.php?list.".$row['download_category_id']."'>".$row['download_category_name']."</a>" : "");
+				$record['category'] = (vartrue($this->parent->settings['category']) ? "<a href='".e_BASE."download.php?list.".$row['download_category_id']."'>".e107::getParser()->storedHtmlWithoutScript($row['download_category_name'], false)."</a>" : "");
 				$record['date'] = (vartrue($this->parent->settings['date']) ? $this->parent->getListDate($row['download_datestamp']) : "");
 				$record['info'] = "";
 
