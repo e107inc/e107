@@ -1444,6 +1444,14 @@ class e_formTest extends \Test\Unit
 		}
 	}
 
+	public function testAReadOnlyFieldShowsWhatItIsGivenToShow()
+	{
+		$field = array('type' => 'textarea', 'readonly' => 3);
+
+		self::assertSame('Aragon', $this->_frm->renderElement('body', 'Tea', $field + array('shown' => 'Aragon')));
+		self::assertEmpty($this->_frm->renderElement('body', 'Tea', $field + array('shown' => null)));
+	}
+
 	/**
 	 * @param mixed $stored
 	 * @param array $field the field's declaration

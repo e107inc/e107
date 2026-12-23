@@ -8030,7 +8030,7 @@ class e_parse
 		}
 
 
-		$alt = (!empty($parm['alt'])) ? $this->toAttribute($parm['alt']) : basename($path);
+		$alt = (!empty($parm['alt'])) ? $this->toAttribute($parm['alt']) : $this->attributeValue(basename($path));
 		$class = (!empty($parm['class'])) ? $parm['class'] : 'icon';
 
 		if ($ext === 'svg')
@@ -8044,7 +8044,7 @@ class e_parse
 
 		$policy = !empty($parm['referrerpolicy']) ? "referrerpolicy='" . $this->attributeValue($parm['referrerpolicy']) . "' " : '';
 
-		return "<img class='" . $class . "' src='" . $path . "' alt='" . $alt . "' " . $policy . $dimensions . ' />';
+		return "<img class='" . $class . "' src='" . $this->attributeValue($path) . "' alt='" . $alt . "' " . $policy . $dimensions . ' />';
 	}
 
 

@@ -4937,6 +4937,14 @@ EXPECTED;
 		}
 	}
 
+	public function testToIconKeepsQuotesInAnAddress()
+	{
+		foreach(array("cups/tea' & \"milk\" <b>.png", 'cups/tea&#039; &amp; &quot;milk&quot; &lt;b&gt;.png') as $address)
+		{
+			self::assertSame("<img class='icon' src='cups/tea&#039; &amp; &quot;milk&quot; &lt;b&gt;.png' alt='tea&#039; &amp; &quot;milk&quot; &lt;b&gt;.png'  />", $this->tp->toIcon($address));
+		}
+	}
+
 	public function testToImage()
 	{
 		$src = "{e_PLUGIN}gallery/images/butterfly.jpg";

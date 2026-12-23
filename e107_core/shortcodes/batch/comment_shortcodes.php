@@ -497,22 +497,16 @@ class comment_shortcodes extends e_shortcode
 	function sc_location($parm = null)
 	{
 		global $LOCATION;
-		$tp = e107::getParser();
-
-		if(empty($this->var['user_location']) || !e107::getUserExt()->isVisibleToViewer('user_location', $this->var))
-		{
-			return '';
-		}
-
 		$fields = e107::getUserExt();
-		$location = $fields->renderValue($this->var['user_location'], 'user_location');
 
-		if(empty($location))
+		if(empty($this->var['user_location']) || !$fields->isVisibleToViewer('user_location', $this->var))
 		{
 			return '';
 		}
 
-		return COMLAN_313.": ".(($fields->getFieldType('user_location') === EUF_RICHTEXTAREA) ? $location : $tp->toHTML($location, TRUE));
+		$location = $fields->renderValueAsHtml($this->var['user_location'], 'user_location');
+
+		return empty($location) ? '' : COMLAN_313.": ".$location;
 	}
 
 

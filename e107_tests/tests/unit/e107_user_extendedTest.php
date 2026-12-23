@@ -810,6 +810,40 @@
 			$this->assertNull($this->ue->renderValue('Tea', 'user_radio'));
 		}
 
+		public function testAPluginsFieldShowsTheAnswerItIsGivenToShow()
+		{
+			$struct = $this->haveFieldValues('addon', "array('type' => 'date', 'readonly' => 1)");
+
+			$this->assertStringStartsWith('Tea &amp; milk<input', $this->ue->renderElement($struct, 'Tea &amp;amp; milk', array('shown' => 'Tea &amp; milk')));
+			$this->assertStringStartsWith('Tea &amp; milk<input', $this->ue->renderElement($struct, 'Tea &amp; milk'));
+		}
+
+		public function testAnAnswerPrintedAsHtmlTakesModifiers()
+		{
+			$this->assertSame('Tea<br />milk', $this->ue->renderValueAsHtml("Tea\nmilk", 'user_textarea'));
+			$this->assertSame("Tea\nmilk", $this->ue->renderValueAsHtml("Tea\nmilk", 'user_textarea', 'nobreak,retain_nl'));
+		}
+
+		public function testAPluginsDateFieldShowsTheTimeItPosts()
+		{
+			$struct = $this->haveFieldValues('addon', "array('type' => 'date', 'writeParms' => array('auto' => 1, 'readonly' => 1, 'hidden' => 1))");
+
+			$this->assertSame(1, preg_match('/^(\d{10})<input[^>]* value=\'\1\'/', $this->ue->renderElement($struct, '2026-12-23')));
+		}
+
+		public function testAReadOnlyPictureLinksToAnAddressOnly()
+		{
+			$struct = $this->haveFieldValues('addon', "array('type' => 'image', 'readonly' => 1)");
+
+			$this->assertStringContainsString("href='/tea.png'", $this->ue->renderElement($struct, '/tea.png'));
+			$this->assertStringContainsString("href=''", $this->ue->renderElement($struct, 'javascript:go(3)'));
+
+			$struct = $this->haveFieldValues('addon', "array('type' => 'image', 'readonly' => 1, 'writeParms' => array('thumb' => 1))");
+
+			$this->assertStringContainsString("href='/tea.png'", $this->ue->renderElement($struct, '/tea.png'));
+			$this->assertStringContainsString("href=''", $this->ue->renderElement($struct, 'javascript:go(3)'));
+		}
+
 		public function testARadioChoiceValueStaysInItsAttributeUnderAFormSnippet()
 		{
 			$struct = $this->haveRadioChoices('x&#039; autofocus onfocus=&#039;alert(1)|Pick');

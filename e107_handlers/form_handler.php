@@ -6579,8 +6579,7 @@ var_dump($select_options);*/
 						}
 
 
-						$value = '<a' . $this->attributes([
-								'href'               => $src,
+						$value = "<a href='" . $tp->toUrlAttribute($src) . "'" . $this->attributes([
 								'data-modal-caption' => $alt,
 								'data-target'        => '#uiModal',
 								'class'              => "e-modal e-image-preview",
@@ -6593,8 +6592,7 @@ var_dump($select_options);*/
 						$src = $tp->replaceConstants(vartrue($parms['pre']) . $value, 'abs');
 						$alt = $src; //basename($value);
 						$ttl = vartrue($parms['title'], 'LAN_PREVIEW');
-						$value = '<a' . $this->attributes([
-								'href'  => $src,
+						$value = "<a href='" . $tp->toUrlAttribute($src) . "'" . $this->attributes([
 								'class' => "e-image-preview",
 								'title' => $alt,
 								'rel'   => 'external',
@@ -7134,14 +7132,11 @@ var_dump($select_options);*/
 	 * @param string $key
 	 * @param mixed $stored the value as stored
 	 * @param mixed $value the value as the form posts it
-	 * @param array $attributes field attributes; 'shown' replaces $stored, see {@see e_form::withShownValue()}
+	 * @param array $attributes field attributes
 	 * @return string
 	 */
 	private function renderReadonlyElement($key, $stored, $value, $attributes)
 	{
-		$stored = isset($attributes['shown']) ? $attributes['shown'] : $stored;
-		unset($attributes['shown']);
-
 		if(!empty($attributes['writeParms']))
 		{
 			$attributes['readParms'] = $attributes['writeParms'];
@@ -7216,6 +7211,7 @@ var_dump($select_options);*/
 	 *  'default'		=> (mixed)		 default value when empty (or default option when type='dropdown')
 	 *  'defaultValue'  => (mixed)		 default option value when type='dropdown'
 	 *  'empty'         => (mixed)		 default value when value is empty (dropdown and hidden only right now)
+	 *  'shown'         => (mixed)		 the value as stored, where it is shown without an input, see {@see e_form::withShownValue()}
 	 * ]
 	 * @return string
 	 */
@@ -7261,7 +7257,8 @@ var_dump($select_options);*/
 			$value = $parms['default'];
 		}
 
-		$stored = $value;
+		$stored = array_key_exists('shown', $attributes) ? $attributes['shown'] : $value;
+		unset($attributes['shown']);
 
 		$value = $this->decodedForBox($value, $attributes);
 
@@ -7568,11 +7565,12 @@ var_dump($select_options);*/
 				if(!empty($parms['auto']) && (($value == null) || !empty($parms['hidden'])))
 				{
 					$value = time();
+					$stored = $value;
 				}
 
 				if(!empty($parms['readonly'])) // different to 'attribute-readonly' since the value may be auto-generated.
 				{
-					$ret =  $this->renderValue($key, $value, $attributes).$this->hidden($key, $value);
+					$ret =  $this->renderValue($key, $stored, $attributes).$this->hidden($key, $value);
 				}
 				elseif(!empty($parms['hidden']))
 				{
@@ -7925,7 +7923,7 @@ var_dump($select_options);*/
 			break;
 
 			default:// No LAN necessary, debug only. 
-				$ret =  (ADMIN) ? "<span class='alert alert-error alert-danger'>".LAN_ERROR." Unknown 'type' : ".$attributes['type'] . '</span>' : $value;
+				$ret =  (ADMIN) ? "<span class='alert alert-error alert-danger'>".LAN_ERROR." Unknown 'type' : ".$attributes['type'] . '</span>' : $this->renderValue($key, $stored, $attributes);
 			break;
 		}
 
@@ -8854,9 +8852,9 @@ var_dump($select_options);*/
 			$value = is_array($array) ? array_map(array($this, 'toFormWithCodes'), $array) : $value;
 		}
 
-		$value = (!empty($att['multilan']) && is_array($value)) ? varset($value[e_LANGUAGE]) : $value;
+		$text = (!empty($att['multilan']) && is_array($value)) ? varset($value[e_LANGUAGE]) : $value;
 
-		return empty($value) ? $att : array('shown' => $value) + $att;
+		return empty($text) ? $att : array('shown' => $value) + $att;
 	}
 
 	/**
