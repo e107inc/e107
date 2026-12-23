@@ -515,6 +515,8 @@ class eIPHandler
 	 *
 	 *	@return int - >0 = whitelisted, 0 = not listed (= 'OK'), <0 is 'reason code' for ban
 	 *
+	 *	An entry with a type between BAN_TYPE_LEGACY and BAN_TYPE_WHITELIST, as v2.3.14 stored a banned member's address, neither allows nor bans.
+	 *
 	 *	note: Could maybe combine this with getWhiteBlackList() for efficiency, but makes it less general
 	 */
 	private function checkIP($addr)
@@ -532,6 +534,7 @@ class eIPHandler
 
 		foreach ($checkLists as $val)
 		{
+			if ($val['action'] > eIPHandler::BAN_TYPE_LEGACY && $val['action'] < eIPHandler::BAN_TYPE_WHITELIST) continue;
 			if (strpos($addr, $val['ip']) === 0)	// See if our address begins with an entry - handles wildcards
 			{	// Match found
 
@@ -1075,9 +1078,9 @@ class eIPHandler
 		$admin_log = e107::getLog();
 
 		//$admin_log->addEvent(4,__FILE__."|".__FUNCTION__."@".__LINE__,"DBG","Check for Ban",$query,FALSE,LOG_TO_ROLLING);
-		if ($sql->select('banlist', '*', $query.' ORDER BY `banlist_bantype` DESC'))
+		if ($sql->select('banlist', '*', $query.' ORDER BY (`banlist_bantype` BETWEEN 1 AND '.(eIPHandler::BAN_TYPE_WHITELIST - 1).'), `banlist_bantype` DESC'))
 		{
-			// Any whitelist entries will be first, because they are positive numbers - so we can answer based on the first DB record read
+			// Any whitelist entries will be first - so we can answer based on the first DB record read
 			$row = $sql->fetch();
 			if($row['banlist_bantype'] >= eIPHandler::BAN_TYPE_WHITELIST)
 			{
@@ -1159,7 +1162,7 @@ class eIPHandler
 
 
 	/**
-	 * Add an entry to the banlist. $bantype = 1 for manual, 2 for flooding, 4 for multiple logins
+	 * Add an entry to the banlist. $bantype = 1 for manual, 2 for flooding, 4 for multiple logins, 6 for a banned member
 	 * Returns TRUE if ban accepted.
 	 * Returns FALSE if ban not accepted (e.g. because on whitelist, or invalid IP specified)
 	 *
@@ -1188,6 +1191,7 @@ class eIPHandler
 			case 1 : $bantype = eIPHandler::BAN_TYPE_MANUAL; break;
 			case 2 : $bantype = eIPHandler::BAN_TYPE_FLOOD; break;
 			case 4 : $bantype = eIPHandler::BAN_TYPE_LOGINS; break;
+			case 6 : $bantype = eIPHandler::BAN_TYPE_USER; break;
 		}
 		if (!$ban_message)
 		{
@@ -1260,7 +1264,7 @@ class eIPHandler
 	{
 		$sql = e107::getDb();
 
-		if (!$sql->select('banlist', 'banlist_bantype', 'banlist_ip = :ip ORDER BY banlist_bantype DESC', array('ip' => $ban_ip)))
+		if (!$sql->select('banlist', 'banlist_bantype', 'banlist_ip = :ip AND banlist_bantype NOT BETWEEN 1 AND '.(eIPHandler::BAN_TYPE_WHITELIST - 1).' ORDER BY banlist_bantype DESC', array('ip' => $ban_ip)))
 		{
 			return null;
 		}
@@ -1572,6 +1576,7 @@ class banlistManager
 							$line = $encodedAddress.' '.$row['banlist_bantype'].' '.$row['banlist_banexpires']."\n";
 							break;
 						case 'htaccess' :
+							if ($row['banlist_bantype'] > eIPHandler::BAN_TYPE_LEGACY && $row['banlist_bantype'] < eIPHandler::BAN_TYPE_WHITELIST) break;
 							$line = (($row['banlist_bantype'] > 0) ? 'allow from ' : 'deny from ').$row['banlist_ip']."\n";
 							break;
 						case 'csv' :		/// @todo - when PHP5.1 is minimum, can use fputcsv() function
@@ -1714,7 +1719,7 @@ class banlistManager
 			$known = array();
 			$lapsedIds = array();
 			$now = time();
-			if($sql->select('banlist', 'banlist_id, banlist_ip, banlist_banexpires', '`banlist_bantype` != '.eIPHandler::BAN_TYPE_TEMPORARY.' AND `banlist_bantype` < '.eIPHandler::BAN_TYPE_WHITELIST))
+			if($sql->select('banlist', 'banlist_id, banlist_ip, banlist_banexpires', '`banlist_bantype` != '.eIPHandler::BAN_TYPE_TEMPORARY.' AND `banlist_bantype` <= '.eIPHandler::BAN_TYPE_LEGACY))
 			{
 				while($row = $sql->fetch())
 				{
@@ -2527,7 +2532,7 @@ class banlistManager
 
 		foreach (array_keys($ipAction) as $ipKey)
 		{
-			if ($ourDb->select('banlist', '*', "`banlist_ip`='".$ourDb->escape($ipKey)."' ORDER BY ".$inForceFirst.", `banlist_bantype` DESC"))
+			if ($ourDb->select('banlist', '*', "`banlist_ip`='".$ourDb->escape($ipKey)."' AND `banlist_bantype` NOT BETWEEN 1 AND ".(eIPHandler::BAN_TYPE_WHITELIST - 1)." ORDER BY ".$inForceFirst.", `banlist_bantype` DESC"))
 			{
 				if ($row = $ourDb->fetch())
 				{

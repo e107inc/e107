@@ -45,6 +45,7 @@ class banlistManagerTest extends \Codeception\Test\Unit
 	const IP_WILDCARD_LEGACY_TOKEN = '0000:0000:0000:0000:0000:ffff:0a4d:37';
 	const WHITELIST_TYPE = 100;
 	const LEGACY_TYPE = 0;
+	const OLD_MEMBER_TYPE = 6;
 	const IP_NOBODY_BANNED = '203.0.113.9';
 
 	protected function _before()
@@ -74,7 +75,7 @@ class banlistManagerTest extends \Codeception\Test\Unit
 
 			// The ban files are generated from the table, and the run under test
 			// regenerated them with these rows in. Put them back as they were.
-			$this->mgr->writeBanListFiles('ip');
+			$this->mgr->writeBanListFiles('ip,htaccess');
 		}
 	}
 
@@ -160,6 +161,22 @@ class banlistManagerTest extends \Codeception\Test\Unit
 			'the ban the site enforces for that address has to run for its full duration again');
 		self::assertSame($untouchedExpiry, $this->expiryOf($other),
 			'the other row is a ban of its own, under a type with no duration configured');
+	}
+
+	public function testRetriggerPassesOverAMemberBanFromBeforeOnTheSameAddress()
+	{
+		e107::getConfig()->set('ban_durations', array(self::BAN_TYPE => self::HOURS));
+
+		$old = $this->haveBan(self::IP_TRIGGERED, self::OLD_MEMBER_TYPE);
+		$enforced = $this->haveBan(self::IP_TRIGGERED, self::BAN_TYPE, time() + 60);
+		$this->haveRetriggerEntry(self::IP_TRIGGERED);
+
+		$before = time();
+
+		self::assertSame(1, $this->mgr->banRetriggerAction());
+
+		self::assertGreaterThanOrEqual($before + (self::HOURS * 3600), $this->expiryOf($enforced));
+		self::assertSame(0, $this->expiryOf($old));
 	}
 
 	/**
@@ -323,6 +340,24 @@ class banlistManagerTest extends \Codeception\Test\Unit
 			'it has to reach the file in the form it was stored in');
 		self::assertNotSame(0, strpos(e107::getIPHandler()->ipEncode(self::IP_IN_WHITELISTED_WILDCARD), self::IP_WILDCARD_WHITELISTED_STORED),
 			'and that form has to stay inert against the addresses in its range');
+	}
+
+	public function testTheHtaccessLinesLeaveOutAMemberBanFromBefore()
+	{
+		$handler = e107::getIPHandler();
+		$old = $handler->ipEncode(self::IP_TRIGGERED);
+		$banned = $handler->ipEncode(self::IP_UNTOUCHED);
+		$allowed = $handler->ipEncode(self::IP_NOBODY_BANNED);
+		$this->haveBan($old, self::OLD_MEMBER_TYPE);
+		$this->haveBan($banned, eIPHandler::BAN_TYPE_USER);
+		$this->haveBan($allowed, self::WHITELIST_TYPE);
+
+		$this->mgr->writeBanListFiles('ip,htaccess');
+
+		$lines = file($handler->getConfigDir().eIPHandler::BAN_FILE_HTACCESS.eIPHandler::BAN_FILE_EXTENSION, FILE_IGNORE_NEW_LINES);
+		self::assertSame(array(), preg_grep('/'.$old.'/', $lines));
+		self::assertContains('deny from '.$banned, $lines);
+		self::assertContains('allow from '.$allowed, $lines);
 	}
 
 	/**

@@ -220,6 +220,125 @@
 			$this->assertCount(2, $this->rowsThisTestWrote());
 		}
 
+		public function testTheAddressOfABannedMemberIsStoredAsTheBanOfAUser()
+		{
+			$address = $this->ip->ipEncode(self::RACED_IP);
+
+			$this->assertTrue($this->ip->add_ban(6, self::REASON, $address, 1));
+
+			$this->assertSame(array(eIPHandler::BAN_TYPE_USER), $this->typesStoredFor($address));
+			$this->assertSame(1, $this->ip->add_ban(6, self::REASON, $address, 1));
+		}
+
+		/**
+		 * @return array[] the entries of the ban file in their order, address => type, and what a visitor from 203.0.113.80 is told
+		 */
+		public function banFiles()
+		{
+			$visitor = '0000:0000:0000:0000:0000:ffff:cb00:7150';
+
+			return array(
+				'the entry of a member banned up to v2.3.14' => array(array(array($visitor, 6)), 0),
+				'part of an address in such an entry' => array(array(array('0000:0000', 6)), 0),
+				'a ban by hand after it' => array(array(array($visitor, 6), array($visitor, -1)), -1),
+				'a ban by hand after a part of the address' => array(array(array('0000:0000', 6), array($visitor, -2)), -2),
+				'the lowest and the highest such type, then a ban' => array(array(array($visitor, 99), array($visitor, 1), array($visitor, -6)), -6),
+				'the whitelist before both' => array(array(array($visitor, 100), array($visitor, 6), array($visitor, -1)), 100),
+				'a ban alone' => array(array(array($visitor, -6)), -6),
+			);
+		}
+
+		/**
+		 * @dataProvider banFiles
+		 * @param array[] $entries
+		 * @param int $answer
+		 */
+		public function testAMemberBanFromBeforeLeavesTheVisitorToTheOtherEntries($entries, $answer)
+		{
+			$file = '<?php'."\n; die();\n";
+			foreach($entries as $entry)
+			{
+				$file .= $entry[0].' '.$entry[1]." 0\n";
+			}
+
+			$dir = sys_get_temp_dir().'/'.uniqid('ban-file-', true).'/';
+			mkdir($dir);
+			file_put_contents($dir.eIPHandler::BAN_FILE_IP_NAME.eIPHandler::BAN_FILE_EXTENSION, $file);
+
+			try
+			{
+				$check = new ReflectionMethod('eIPHandler', 'checkIP');
+				if(PHP_VERSION_ID < 80100) $check->setAccessible(true);
+				$handler = $this->make('eIPHandler', array('ourConfigDir' => $dir));
+
+				$this->assertSame($answer, (int) $check->invoke($handler, $this->ip->ipEncode(self::RACED_IP)));
+			}
+			finally
+			{
+				unlink($dir.eIPHandler::BAN_FILE_IP_NAME.eIPHandler::BAN_FILE_EXTENSION);
+				rmdir($dir);
+			}
+		}
+
+		/**
+		 * @return array[] what add_ban() is given, the type it stores
+		 */
+		public function kindsOfBans()
+		{
+			return array(
+				'by hand' => array(1, -1),
+				'by flood protection' => array(2, -2),
+				'for failed sign-ins' => array(4, -4),
+				'of a member' => array(6, -6),
+			);
+		}
+
+		/**
+		 * @dataProvider kindsOfBans
+		 * @param int $kind
+		 * @param int $type
+		 */
+		public function testAnAddressWithAMemberBanFromBeforeTakesANewBan($kind, $type)
+		{
+			$address = $this->ip->ipEncode(self::RACED_IP);
+			$this->haveRow($address, 6);
+
+			$this->assertTrue($this->ip->add_ban($kind, self::REASON, $address, 1));
+
+			$this->assertSame(array($type, 6), $this->typesStoredFor($address));
+			$this->assertSame(1, $this->ip->add_ban($kind, self::REASON, $address, 1));
+		}
+
+		public function testTheBanInForceComesBeforeAMemberBanFromBefore()
+		{
+			$config = e107::getConfig();
+			$config->set('ban_retrigger', 1);
+			$config->set('ban_durations', array(eIPHandler::BAN_TYPE_MANUAL => self::RETRIGGER_HOURS));
+
+			$old = $this->haveRow(self::RETRIGGERED_IP, 6);
+			$enforced = $this->haveRow(self::RETRIGGERED_IP, eIPHandler::BAN_TYPE_MANUAL, time() + 60);
+
+			$before = time();
+			$this->assertFalse($this->ip->checkBan("`banlist_ip`='".self::RETRIGGERED_IP."'", false, true));
+
+			$this->assertGreaterThanOrEqual($before + (self::RETRIGGER_HOURS * 3600), $this->expiryOf($enforced));
+			$this->assertSame(0, $this->expiryOf($old));
+
+			$this->haveRow(self::RETRIGGERED_IP, eIPHandler::BAN_TYPE_WHITELIST);
+			$this->assertTrue($this->ip->checkBan("`banlist_ip`='".self::RETRIGGERED_IP."'", false, true));
+		}
+
+		/**
+		 * @param string $address as stored
+		 * @return int[] ascending
+		 */
+		private function typesStoredFor($address)
+		{
+			$rows = e107::getDb()->retrieve('banlist', 'banlist_bantype', "banlist_ip = '".$address."' ORDER BY banlist_bantype", true) ?: array();
+
+			return array_map('intval', array_column($rows, 'banlist_bantype'));
+		}
+
 		/**
 		 * @return array<string, array{callable}>
 		 */

@@ -774,7 +774,10 @@ class users_admin_ui extends e_admin_ui
 		->set('user_sess', e_user_model::randomKey())
 		->save();
 		
-		$sql->delete("banlist"," banlist_ip='{$row['user_ip']}' ");
+		if($sql->delete("banlist"," banlist_ip='{$row['user_ip']}' "))
+		{
+			e107::getIPHandler()->regenerateFiles();
+		}
 
 		$vars = array('x'=>$sysuser->getId(), 'y'=> $sysuser->getName(), 'z'=> $sysuser->getValue('email'));
 
@@ -824,7 +827,7 @@ class users_admin_ui extends e_admin_ui
 				e107::getLog()->add('USET_05',$tp->lanVars(USRLAN_161, $vars), E_LOG_INFORMATIVE);
 				$mes->addSuccess("(".$userid.".".$tp->attributeValue($row['user_name'])." - ".$tp->attributeValue($row['user_email']).") ".USRLAN_8);
 			}
-			if (trim($row['user_ip']) == "")
+			if (!trim($row['user_ip']))
 			{
 				$mes->addInfo(USRLAN_135);
 			}

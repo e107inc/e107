@@ -376,6 +376,19 @@ class banlistCsvImportTest extends \Codeception\Test\Unit
 			'a duplicate row must not overwrite the ban that is already there');
 	}
 
+	public function testAnAddressWithAMemberBanFromBeforeIsImported()
+	{
+		$encoded = e107::getIPHandler()->ipEncode(self::IP_A);
+		$this->haveRow($encoded, 6, 0, 'member banned before');
+
+		$result = $this->mgr->importBanlistCsv($this->haveCsv(self::IP_A . "\n"));
+
+		self::assertSame(0, $result['duplicates']);
+		self::assertSame(1, $result['imported']);
+		self::assertSame(1, (int) e107::getDb()->count('banlist', '(*)',
+			"WHERE banlist_ip = '" . $encoded . "' AND banlist_bantype = " . eIPHandler::BAN_TYPE_IMPORTED));
+	}
+
 	public function testReplaceModeSwapsOldImportedRowsForTheFile()
 	{
 		$this->haveRow('imported-test-old', eIPHandler::BAN_TYPE_IMPORTED, 0, 'old import');
