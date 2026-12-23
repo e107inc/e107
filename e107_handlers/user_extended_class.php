@@ -2197,25 +2197,12 @@ class e107_user_extended
 	}
 
 	/**
-	 * Take script out of any markup in a stored or typed value; the result may be printed, or passed to {@see e_parse::toHTML()}, which turns an entity quote back into a quote even inside an attribute.
-	 *
 	 * @param mixed $value
-	 * @return mixed $value unchanged when it holds no markup
+	 * @return mixed as {@see e_parse::storedHtmlWithoutScript()} returns it
 	 */
 	private function withoutScript($value)
 	{
-		if(!is_string($value) || strpos($value, '<') === false)
-		{
-			return $value;
-		}
-
-		$inert = array('&#036;' => '&amp;#036;', '&#092;' => '&amp;#092;', '&#123;' => '&amp;#123;', '&#125;' => '&amp;#125;');
-		$quotes = array('&amp;quot;' => '&quot;', '&amp;#039;' => '&#039;', '&quot;' => '"', '&#039;' => "'");
-		$quotesInTags = array('&quot;' => '&#x22;', '&amp;quot;' => '&#x26;quot;', '&amp;#039;' => '&#x26;#039;', '&amp;#39;' => '&#x26;#39;');
-
-		$html = e107::getParser()->cleanHtmlWithoutScript(strtr($value, $quotes + $inert), true);
-
-		return strtr($html, $quotesInTags + array_flip($inert));
+		return e107::getParser()->storedHtmlWithoutScript($value);
 	}
 
 	/**

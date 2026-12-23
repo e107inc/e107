@@ -1074,19 +1074,9 @@ class poll_shortcodes extends e_shortcode
 				return $this->answerOption;
 			}
 
-			$tp = e107::getParser();
 			$tags = array('a', 'b', 'br', 'code', 'em', 'i', 'img', 'small', 'span', 'strong', 'sub', 'sup', 'u');
-			$allowed = $tp->getAllowedTags();
-			$tp->setAllowedTags(array_merge(array('html', 'body'), $tags));
 
-			try
-			{
-				return strip_tags($tp->cleanHtmlWithoutScript($this->answerOption, true), '<'.implode('><', $tags).'>');
-			}
-			finally
-			{
-				$tp->setAllowedTags($allowed);
-			}
+			return strip_tags(e107::getParser()->cleanHtmlWithoutScript($this->answerOption, true, array_merge(array('html', 'body'), $tags)), '<'.implode('><', $tags).'>');
 		}
 
 	}
@@ -1205,7 +1195,7 @@ class poll_shortcodes extends e_shortcode
 	function sc_question($parm = "")
 	{
 		$tp = e107::getParser();
-		return $tp->toHTML($this->var['poll_title'], true, $tp->shortcodeModifiersForAuthor('TITLE', varset($this->var['poll_admin_id'], 0)));
+		return $tp->toHTML($tp->storedHtmlWithoutScript($this->var['poll_title'], false), true, $tp->shortcodeModifiersForAuthor('TITLE', varset($this->var['poll_admin_id'], 0)));
 	}
 
 

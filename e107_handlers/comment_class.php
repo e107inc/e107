@@ -1959,7 +1959,7 @@ class comment
 							if ($row2)
 							{
 								$ret['comment_type'] = COMLAN_TYPE_4;
-								$ret['comment_title'] = $tp->toHTML($row2['poll_title'], true, 'emotes_off, no_make_clickable');
+								$ret['comment_title'] = $tp->toHTML($tp->storedHtmlWithoutScript($row2['poll_title'], false), true, 'emotes_off, no_make_clickable');
 								$ret['comment_url'] = e_HTTP."comment.php?comment.poll.".$row['comment_item_id'];
 								$ret['comment_category_url'] = e_PLUGIN_ABS.'poll/poll.php';
 							}

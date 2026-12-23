@@ -211,7 +211,7 @@ function poll_list()
 			$text .= "
 			<tr>
 				<td>$poll_id</td>";
-				$text .= (in_array("poll_title",$fieldpref)) ? "<td class='left'>".$tp->toHTML($poll_title, TRUE,"no_hook, emotes_off, defs")."</td>" : "";              
+				$text .= (in_array("poll_title",$fieldpref)) ? "<td class='left'>".$tp->toHTML($tp->storedHtmlWithoutScript($poll_title, false), TRUE,"no_hook, emotes_off, defs")."</td>" : "";              
                 $text .= (in_array("poll_options",$fieldpref)) ? "<td class='left'><ul><li>".implode("</li><li>",$pollopts)."</li></ul></td>" : "";
 		 		$text .= (in_array("poll_comment",$fieldpref)) ? "<td>".($poll_comment ? LAN_YES : LAN_NO)."</td>" : "";
 				$text .= (in_array("poll_vote_userclass",$fieldpref)) ? "<td>".(r_userclass_name($poll_vote_userclass))."</td>" : "";
