@@ -591,41 +591,20 @@
 				}
 				else
 				{
-					$to_array = array_unique(array_map('trim', explode(',', $_POST['pm_to'])));
+					$recipients = $this->typedRecipients($_POST['pm_to']);
 
-					if(count($to_array) == 1)
+					if(!is_array($recipients))
 					{
-						$_POST['pm_to'] = $to_array[0];
+						return $recipients;
 					}
 
-					if(check_class($this->pmPrefs['multi_class']) && count($to_array) > 1)
+					if(count($recipients) > 1)
 					{
-						$recipients = array();
-						foreach($to_array as $to)
-						{
-							if($to_info = $this->pm_getuid($to))
-							{
-								$recipients[] = $to_info;
-							}
-						}
-
-						if(empty($recipients))
-						{
-							return LAN_PM_17;
-						}
-
 						$sendVars['to_array'] = $this->permittedRecipients($recipients);
 					}
 					else
 					{
-						if($to_info = $this->pm_getuid($_POST['pm_to']))
-						{
-							$sendVars['to_info'] = $to_info;
-						}
-						else
-						{
-							return LAN_PM_17;
-						}
+						$to_info = $sendVars['to_info'] = $recipients[0];
 
 						if(!$this->classLimitsAllow($to_info['user_id']))
 						{
@@ -777,6 +756,45 @@
 			}
 
 			return $kept;
+		}
+
+
+		/**
+		 * The members a sender typed. A name may hold a comma itself, so a text that also reads as several names is left to the sender.
+		 *
+		 * @param string $typed names or numbers of members, separated by commas
+		 * @return array|string user rows, or what to tell the sender when nothing is to be sent
+		 */
+		private function typedRecipients($typed)
+		{
+			$names = array_unique(array_filter(array_map('trim', explode(',', $typed)), 'strlen'));
+			$several = check_class($this->pmPrefs['multi_class']);
+			$found = ($several || count($names) === 1) ? array_filter(array_map(array($this, 'pm_getuid'), $names)) : array();
+			$member = false;
+
+			if(strpos($typed, ',') !== false && !($several && ctype_digit(implode('', $names))))
+			{
+				$member = $this->pm_getuid($typed);
+
+				if(!$member && count($names) > 1)
+				{
+					$member = $this->pm_getuid(implode(', ', $names));
+				}
+			}
+
+			if($member)
+			{
+				return $found ? LAN_PM_117 : array($member);
+			}
+
+			$unknown = array_diff_key($names, $found);
+
+			if($unknown || !$found)
+			{
+				return LAN_PM_17 . ($unknown ? ': ' . e107::getParser()->attributeValue(implode(', ', $unknown)) : '');
+			}
+
+			return array_values(array_column($found, null, 'user_id'));
 		}
 
 

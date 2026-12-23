@@ -18,6 +18,9 @@ class PmRecipientsCest
 	/** LAN_PM_17, which a send naming nobody who exists is refused with. */
 	const NOT_FOUND = 'User not found';
 
+	/** The start of LAN_PM_117, which a send is refused with when its text is one member's name and a list of names. */
+	const TWO_READINGS = 'That can be read as the name of one member and as several names';
+
 	/** LAN_PM_18, which a send to one member who has blocked the sender is refused with. */
 	const BLOCKED = 'You are not allowed to send PMs to:';
 
@@ -163,6 +166,93 @@ class PmRecipientsCest
 		$delivered = $this->delivered($I);
 		sort($delivered);
 		$I->assertSame(array($this->bob, $dave), $delivered);
+	}
+
+	/**
+	 * @example {"to": "pmrcptbob, <John>", "unknown": "&lt;John&gt;"}
+	 * @example {"to": "John, pmrcptbob", "unknown": "John"}
+	 * @example {"to": "999999,pmrcptbob", "unknown": "999999"}
+	 */
+	public function aSendToSeveralOfWhomOneDoesNotExistReachesNobody(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$this->reset($I, array('multi_class' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => $example['to']));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(0, $this->stored($I));
+		$I->assertStringContainsString(self::NOT_FOUND.': '.$example['unknown'].'<', $page);
+	}
+
+	/**
+	 * @example {"multi": 253, "name": "pmrcptbob, John", "to": "pmrcptbob, John"}
+	 * @example {"multi": 253, "name": "pmrcptbob, pmrcptcarol", "to": "pmrcptbob, pmrcptcarol"}
+	 * @example {"multi": 253, "name": "pmrcptbob, pmrcptcarol", "to": "pmrcptbob,pmrcptcarol"}
+	 * @example {"multi": 253, "name": "pmrcptbob,", "to": "pmrcptbob,"}
+	 * @example {"multi": 255, "name": "pmrcptbob,", "to": "pmrcptbob,"}
+	 * @example {"multi": 255, "name": "pmrcptbob, pmrcptbob", "to": "pmrcptbob, pmrcptbob"}
+	 */
+	public function aNameThatIsAlsoAListOfNamesReachesNobody(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$I->haveForumMember($example['name']);
+		$this->reset($I, array('multi_class' => $example['multi']));
+
+		$this->send($I, array('pm_to' => $example['to']));
+		$page = $I->grabPageSource();
+
+		$I->assertSame(0, $this->stored($I));
+		$I->assertStringContainsString(self::TWO_READINGS, $page);
+	}
+
+	/**
+	 * A sender who may not write to several members can only mean the one with that name.
+	 *
+	 * @example {"multi": 253, "to": "Pmrcptsmith, John"}
+	 * @example {"multi": 255, "to": "Pmrcptsmith, John"}
+	 * @example {"multi": 255, "to": "pmrcptbob, pmrcptcarol"}
+	 */
+	public function aNameWithACommaReachesItsMember(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$member = $I->haveForumMember($example['to']);
+		$this->reset($I, array('multi_class' => $example['multi']));
+
+		$this->send($I, array('pm_to' => $example['to']));
+
+		$I->assertSame(array($member), $this->delivered($I));
+	}
+
+	public function aMemberNamedTwiceGetsOneMessage(AcceptanceTester $I)
+	{
+		$this->reset($I, array('multi_class' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => 'pmrcptbob, '.$this->bob));
+
+		$I->assertSame(array($this->bob), $this->delivered($I));
+	}
+
+	public function aNameThatOnlyLooksLikeANumberReachesItsMember(AcceptanceTester $I)
+	{
+		$member = $I->haveForumMember($this->bob.'.5');
+		$this->reset($I, array());
+
+		$this->send($I, array('pm_to' => $this->bob.'.5'));
+
+		$I->assertSame(array($member), $this->delivered($I));
+	}
+
+	/**
+	 * The suggestions of the form post the numbers of the members that were picked.
+	 */
+	public function pickedMembersAreReachedWhateverAnybodyIsCalled(AcceptanceTester $I)
+	{
+		$I->haveForumMember($this->bob.','.$this->carol);
+		$this->reset($I, array('multi_class' => self::CLASS_MEMBER));
+
+		$this->send($I, array('pm_to' => $this->bob.','.$this->carol));
+
+		$delivered = $this->delivered($I);
+		sort($delivered);
+		$I->assertSame(array($this->bob, $this->carol), $delivered);
 	}
 
 	/**

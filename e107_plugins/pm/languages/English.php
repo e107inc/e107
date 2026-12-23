@@ -86,5 +86,6 @@ return [
     'LAN_PM_114' => "You do not have access to send to this user.",
     'LAN_PM_115' => "User Not Found",
     'LAN_PM_116' => "Attachments cannot be stored privately on this site - nothing was attached. Please tell the site administrator.",
+    'LAN_PM_117' => "That can be read as the name of one member and as several names, so nothing was sent. Please pick the member from the suggestions that appear while you type, or write to them from their profile.",
     'LAN_PM_REFUSED_TOKEN_MISSING' => "Nothing was changed, because the link carried no security token. Use the buttons on your private messages pages rather than a bookmark or a link on another site.",
 ];

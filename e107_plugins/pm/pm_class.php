@@ -1007,14 +1007,16 @@ class private_message
 		$qb = $sql->createQueryBuilder()
 			->select('user_id', 'user_name', 'user_class', 'user_email')->from('user');
 
-		if(is_numeric($var))
+		$var = trim((string) $var);
+
+		if(ctype_digit($var))
 		{
 			$qb->where('user_id', (int) $var);
 		}
 		else
 		{
 		//	$var = strip_if_magic($var);
-			$var = str_replace("'", '&#039;', trim($var));		// Display name uses entities for apostrophe
+			$var = str_replace("'", '&#039;', $var);		// Display name uses entities for apostrophe
 			$qb->where('user_name', $var);
 		}
 
