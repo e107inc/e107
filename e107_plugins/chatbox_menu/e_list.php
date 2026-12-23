@@ -40,7 +40,9 @@ class list_chatbox_menu
 
 		$bullet = $this->parent->getBullet($this->parent->settings['icon']);
 
-		if(!$chatbox_posts = $this->parent->e107->sql->gen("SELECT * FROM #chatbox WHERE ".$qry))
+		$readers = require(__DIR__.'/chatbox_readers.php');
+
+		if(!$readers->canRead() || !$chatbox_posts = $this->parent->e107->sql->gen("SELECT * FROM #chatbox WHERE ".$qry))
 		{ 
 			$list_data = LIST_CHATBOX_2;
 		}

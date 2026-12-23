@@ -33,6 +33,15 @@ if(!e107::isInstalled('chatbox_menu'))
 
 e107::lan('chatbox_menu', e_LANGUAGE);
 
+$readers = require(__DIR__.'/chatbox_readers.php');
+
+if(isset($_POST['chatbox_ajax']) && !$readers->canRead())
+{
+	echo CHATBOX_L24;
+
+	return '';
+}
+
 
 $emessage = '';
 
@@ -243,14 +252,9 @@ if(!$text = e107::getCache()->retrieve('nq_chatbox'))
 
 	$chatbox_posts = $pref['chatbox_posts'];
 
-	if(!isset($pref['cb_mod']))
-	{
-		$pref['cb_mod'] = e_UC_ADMIN;
-	}
-
 	if(!defined('CB_MOD'))
 	{
-		define('CB_MOD', check_class($pref['cb_mod']));
+		define('CB_MOD', $readers->moderates());
 	}
 
 	global $CHATBOXSTYLE;

@@ -71,6 +71,13 @@ class chatbox_menu_search extends e_search // include plugin-folder in the name.
 	{
 		$tp = e107::getParser();
 
+		$readers = require(__DIR__.'/chatbox_readers.php');
+
+		if(!$readers->canRead())
+		{
+			return " 1 = 0 AND";
+		}
+
 		$qry = " cb_blocked = 0 AND";
 
 		if (vartrue($parm['time']) && is_numeric($parm['time'])) 

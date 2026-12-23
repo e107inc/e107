@@ -45,7 +45,9 @@ class chatbox_menu_rss // plugin-folder + '_rss'
 		$rss = array();
 		$i=0;
 
-		if($items = $sql->createQueryBuilder()->select('*')->from('chatbox')->where('cb_blocked', 0)->orderByDesc('cb_datestamp')->limit((int)$parms['limit'])->execute())
+		$readers = require(__DIR__.'/chatbox_readers.php');
+
+		if($readers->canRead() && $items = $sql->createQueryBuilder()->select('*')->from('chatbox')->where('cb_blocked', 0)->orderByDesc('cb_datestamp')->limit((int)$parms['limit'])->execute())
 		{
 
 			while($row = $sql->fetch())
