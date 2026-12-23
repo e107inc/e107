@@ -2418,6 +2418,7 @@ class e_parse
 		{
 			$pieces = $this->tagPieces($text, true);
 			$places = $this->tagPlaces($text);
+			$unscripted = $this->tagPlacesWithoutScripting($text, $places);
 			$tree = ($pieces === false) ? array() : e107::getBB()->hideBlockTree($text);
 			$taken = array();
 			$refused = false;
@@ -2432,7 +2433,7 @@ class e_parse
 
 				$number++;
 
-				if ($this->straddlesTag($pieces, $places, $block))
+				if ($this->straddlesTag($pieces, $places, $unscripted, $block))
 				{
 					$refused = true;
 					continue;
@@ -2455,7 +2456,7 @@ class e_parse
 					$next++;
 				}
 
-				if ((!isset($spans[$next]) || ($at < $tree[$spans[$next]]['start'])) && ($pieces === false || $pieces[$this->tagPieceAt($pieces, $at)]['inTag'] || ($this->placeAt($places, $at) !== 0)))
+				if ((!isset($spans[$next]) || ($at < $tree[$spans[$next]]['start'])) && ($pieces === false || $pieces[$this->tagPieceAt($pieces, $at)]['inTag'] || ($this->placeAt($places, $at) !== 0) || ($this->placeAt($unscripted, $at) !== 0)))
 				{
 					$edits[$at] = array(1, '&#91;');
 				}
@@ -2780,11 +2781,12 @@ class e_parse
 			}
 		}
 
+		$unscripted = $this->tagPlacesWithoutScripting($content, $places);
 		$refused = array();
 
 		foreach ($nested as $index => $block)
 		{
-			if (($block['parent'] >= 0 && isset($refused[$block['parent']])) || $this->straddlesTag($pieces, $places, $block))
+			if (($block['parent'] >= 0 && isset($refused[$block['parent']])) || $this->straddlesTag($pieces, $places, $unscripted, $block))
 			{
 				$refused[$index] = true;
 				continue;
@@ -2962,21 +2964,31 @@ class e_parse
 
 
 	/**
-	 * Whether $block begins and ends in different pieces of $pieces, either of them a tag, or begins or ends in a tag but not both in one quoted attribute value.
+	 * Whether $block begins and ends in different pieces of $pieces, either of them a tag, or begins or ends in a tag but not both in one quoted attribute value, for a browser that runs scripts or for one that doesn't.
 	 *
 	 * @param array[] $pieces as {@see e_parse::tagPieces()} cuts the text
 	 * @param int[][] $places as {@see e_parse::tagPlaces()} reads it
+	 * @param int[][] $unscripted as {@see e_parse::tagPlacesWithoutScripting()} reads it
 	 * @param array   $block with the keys start and length
 	 * @return bool
 	 */
-	private function straddlesTag($pieces, $places, $block)
+	private function straddlesTag($pieces, $places, $unscripted, $block)
 	{
 		$end = $block['start'] + $block['length'] - 1;
 		$first = $this->tagPieceAt($pieces, $block['start']);
 		$last = $this->tagPieceAt($pieces, $end);
-		$place = $this->placeAt($places, $block['start']);
 
-		return ($place < 0) || ($place !== $this->placeAt($places, $end)) || (($first !== $last) && ($pieces[$first]['tag'] || $pieces[$last]['tag']));
+		foreach (array($places, $unscripted) as $read)
+		{
+			$place = $this->placeAt($read, $block['start']);
+
+			if ($place < 0 || $place !== $this->placeAt($read, $end))
+			{
+				return true;
+			}
+		}
+
+		return ($first !== $last) && ($pieces[$first]['tag'] || $pieces[$last]['tag']);
 	}
 
 
@@ -4611,7 +4623,7 @@ class e_parse
 		}
 
 		$places = $this->tagPlaces($text);
-		$unscripted = $unreadToo ? $places : $this->tagPlacesWithoutScripting($text, $places);
+		$unscripted = $this->tagPlacesWithoutScripting($text, $places);
 		$edits = array();
 		preg_match_all($pattern, $text, $found, PREG_OFFSET_CAPTURE);
 

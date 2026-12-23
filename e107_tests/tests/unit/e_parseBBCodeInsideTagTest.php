@@ -74,6 +74,11 @@ class e_parseBBCodeInsideTagTest extends \Codeception\Test\Unit
 			'the same, quotes typed, an apostrophe after the tag' => array(false, '<p><b title="[hide]" class=\'[/hide]" onclick=alert(1) x=\' ">B</b> it\'s <b>z</b></p>'),
 			'the same, inside a block it may show' => array(true, '[hide]<p><b lang=&quot;<!---->&quot; title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b></p>[/hide]'),
 			'the same, for a reader who may see it' => array(true, '<p><b title=&quot;[hide]&quot; class=&#039;[/hide]&quot; onclick=alert(1) x=&#039;>B</b><i title=&quot;&#039;&quot;>z</i></p>'),
+			'opened before a noscript, closed in an address in it' => array(false, '<p>x</p>[hide]<noscript><a href=&quot;/x?[/hide]<svg onload=alert(1)>&quot;>v</a></noscript>'),
+			'the same, in capitals' => array(false, '<p>x</p>[HIDE]<NOSCRIPT><a href=&quot;/x?[/HIDE]<svg onload=alert(1)>&quot;>v</a></NOSCRIPT>'),
+			'in capitals, behind a greater than sign in the value' => array(false, 'A[HIDE]<noscript><a title=&quot;a>b[/HIDE]<svg onload=alert(1)>&quot;>v</a></noscript>'),
+			'the same, for a reader who may see the block' => array(true, 'A[HIDE]<noscript><a title=&quot;a>b[/HIDE]<svg onload=alert(1)>&quot;>v</a></noscript>'),
+			'a tag in a title inside a noscript, in a block the reader may see' => array(true, '[hide]<noscript title=&quot;<i>&quot;><a title=&quot;<svg onload=alert(1)>&quot;>v</a></noscript>[/hide]'),
 		);
 	}
 
@@ -108,6 +113,14 @@ class e_parseBBCodeInsideTagTest extends \Codeception\Test\Unit
 			'inside a block refused for opening in a title' => array('<p><b title=&quot;x [hide]&quot;>B</b> [hide]secret[/hide] [/hide]</p>'),
 			'holding a comment with a stray bracket'        => array('<p>[hide]<!-- a<b <i --> secret[/hide]</p>'),
 			'holding a less than sign, as stored long ago'  => array('[hide]if (a<b) then: http://example.com/secret[/hide]'),
+			'round a noscript'                              => array('<p>a</p>[hide]<noscript><a href=&quot;/secret&quot;>secret</a></noscript>[/hide]'),
+			'inside a noscript'                             => array('<noscript><p title=&quot;a&quot;>b [hide]secret[/hide]</p></noscript>'),
+			'inside a title in a noscript'                  => array('<noscript><p title=&quot;a [hide]secret[/hide]&quot;>b</p></noscript>'),
+			'round a script that compares'                  => array('<p>a</p>[hide]<script>if (a<b && c == "x>y") { d = "</b>"; }</script> secret[/hide]'),
+			'round a textarea'                              => array('<p>a</p>[hide]<textarea title=&quot;x&quot;>1 < 2 secret</textarea> secret[/hide]'),
+			'inside a textarea, behind a less than sign'    => array('<textarea>if a<b then [hide]secret[/hide]</textarea>'),
+			'behind a textarea with half a tag'             => array('<p>a</p><textarea><a href=&quot;</textarea><p>b &quot;q&quot; it\'s [hide]secret[/hide] <i title=&quot;t&quot;>c</i></p>'),
+			'inside a noscript, behind one opened in a title' => array('<noscript><p><b title=&quot;a>b [hide]&quot;>B</b> [hide]secret[/hide] [/hide]</p></noscript>'),
 		);
 	}
 
