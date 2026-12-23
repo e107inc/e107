@@ -219,6 +219,7 @@
 			$loader->setOptionSerialize($serialized);
 			$loader->load();
 
+			$this->assertSame(serialize(e107::unserialize(e107::serialize($row, false))), serialize($loader->getPref()));
 			$this->assertCachedAs($id, e107::serialize($row, false), $json);
 		}
 

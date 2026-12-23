@@ -617,7 +617,7 @@ class e_array {
                 return array();
             }
 
-            $ArrayData = $this->serialize($dat,FALSE);
+            $ArrayData = (string) $this->serialize($dat,FALSE);
         }
 		elseif(strpos($ArrayData,'{') === 0 || strpos($ArrayData,'[') === 0) // json
 	    {

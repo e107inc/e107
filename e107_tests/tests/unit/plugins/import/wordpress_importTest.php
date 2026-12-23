@@ -67,6 +67,35 @@ class wordpress_importTest extends \Codeception\Test\Unit
 		self::assertSame('3', $this->importNews(array('news_author' => '0'))['news_author']);
 	}
 
+	public function testAnAdministratorOfTheOtherSiteBecomesOneAndAnEditorDoesNot()
+	{
+		self::assertSame(1, $this->importedAdministrator(array('administrator' => '1')));
+		self::assertSame(0, $this->importedAdministrator(array('editor' => '1', 'administrator' => '')));
+	}
+
+	public function testARoleWithAnObjectMakesNobodyAnAdministratorAndTheObjectIsNotBuilt()
+	{
+		\Test\CountedObject::$built = 0;
+
+		self::assertSame(0, @$this->importedAdministrator(array('administrator' => '1', 'held' => new \Test\CountedObject())));
+		self::assertSame(0, \Test\CountedObject::$built);
+	}
+
+	/**
+	 * @param array $role as WordPress stores it for the account
+	 * @return int user_admin of the imported account
+	 */
+	private function importedAdministrator(array $role)
+	{
+		$names = array('ID', 'user_nicename', 'user_login', 'user_pass', 'user_email', 'user_hideemail', 'user_registered', 'user_lastvisit', 'firstname', 'lastname', 'user_ban', 'display_name', 'user_sess', 'user_signature', 'user_image', 'user_currentvisit', 'user_lastpost', 'user_chats', 'user_comments', 'user_ip', 'user_prefs', 'user_visits', 'user_class', 'user_perms', 'user_language', 'user_country', 'user_location', 'user_aim', 'user_icq', 'user_yahoo', 'user_msn', 'user_url', 'user_birthday', 'user_timezone');
+		$source = array('admin' => serialize($role)) + array_fill_keys($names, '');
+		$target = array();
+
+		(new wordpress_import())->copyUserData($target, $source);
+
+		return $target['user_admin'];
+	}
+
 	/**
 	 * news_allow_comments 1 means comments are closed.
 	 *

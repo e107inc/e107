@@ -479,18 +479,15 @@ class e_pref extends e_front_model
 		{
 			$row = e107::getDb()->fetch();
 
+			$data = e107::unserialize($row['e107_value']);
+
 			if($this->serial_bc)
 			{
-				$data = unserialize($row['e107_value']);
 				$row['e107_value'] = e107::getArrayStorage()->serialize($data, false);
-			}
-			else
-			{
-				$data = e107::unserialize($row['e107_value']);
 			}
 
 			$this->pref_cache = $row['e107_value']; //runtime cache
-			$this->writePrefCache($this->alias, $row['e107_value'], $this->serial_bc ? e107::unserialize($row['e107_value']) : $data);
+			$this->writePrefCache($this->alias, $row['e107_value'], $data);
 		}
 
 		if(empty($data))

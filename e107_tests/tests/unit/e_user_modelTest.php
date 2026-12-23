@@ -194,4 +194,55 @@
 				'checkAdminPwchangeToken() raised '.implode('; ', $raised).' for a value posted as an '
 				.'array, so the cast ran before the type was checked.');
 		}
+
+		public function testPreferencesPackedByAnOlderVersionReadAsTheyWereStored()
+		{
+			$prefs = array('timezone' => '+0', 'sitetheme' => "J\xC3\xB6rg's \"theme\"", 'forum' => array(12 => array('1', 2), -5 => true));
+
+			$this->assertSame($prefs, $this->storedPreferences(serialize($prefs)));
+			$this->assertSame($prefs, $this->storedPreferences(e107::serialize($prefs, false)));
+		}
+
+		public function testPreferencesWithAnObjectReadAsNoneAndTheObjectIsNotBuilt()
+		{
+			\Test\CountedObject::$built = 0;
+
+			$this->assertSame(array(), $this->storedPreferences(serialize(array('sitetheme' => 'a', 'held' => new \Test\CountedObject()))));
+			$this->assertSame(0, \Test\CountedObject::$built);
+		}
+
+		public function testAnEmptyListOfPreferencesReadsAsNoneAndRaisesNothing()
+		{
+			$raised = array();
+
+			set_error_handler(function ($severity, $message) use (&$raised)
+			{
+				$raised[] = $message;
+
+				return true;
+			});
+
+			try
+			{
+				$prefs = $this->storedPreferences('a:0:{}');
+			}
+			finally
+			{
+				restore_error_handler();
+			}
+
+			$this->assertSame(array(), $prefs);
+			$this->assertSame(array(), $raised);
+		}
+
+		/**
+		 * @param string $stored user_prefs as stored
+		 * @return array
+		 */
+		private function storedPreferences($stored)
+		{
+			$this->usr->set('user_prefs', $stored);
+
+			return (new e_user_pref($this->usr))->getData();
+		}
 	}

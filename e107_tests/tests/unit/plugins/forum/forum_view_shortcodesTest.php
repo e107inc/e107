@@ -162,6 +162,23 @@ class forum_view_shortcodesTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * viewtopic hands the options over as a list, other pages as they are stored.
+	 */
+	public function testADeletedPostSaysWhenAndWhyInBothForms()
+	{
+		$options = array('deldate' => '23 Dec 2026', 'delreason' => "It's off topic");
+
+		foreach(array($options, serialize($options)) as $given)
+		{
+			$this->sc->setVars(array())->setScVar('postInfo', array('post_status' => 1, 'post_options' => $given));
+			$printed = $this->sc->sc_postdeleted();
+
+			self::assertStringContainsString(LAN_FORUM_2037.': 23 Dec 2026<br />', $printed);
+			self::assertStringContainsString(LAN_FORUM_2038.": It's off topic", $printed);
+		}
+	}
+
+	/**
 	 * Post Reply can only keep what was typed into the quick reply box if the
 	 * click can be caught, which is what the action attribute is for.
 	 */
