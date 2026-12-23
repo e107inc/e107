@@ -45,6 +45,8 @@ class pageBreakTest extends \Codeception\Test\Unit
 			'arrows around the break'        => array('a <- b[newpage]c -> d[newpage]last', 2, 'last', 'a <- b'),
 			'a code sample with a "<"'       => array("Intro[newpage]Write this:\n[code]<p>Hello</p>\nfor (i=0;i<n;i++) x();[/code][newpage]Done", 2, 'Done', 'Write this'),
 			'a value around the break'       => array('<p title=&quot;&{a[newpage]<b>note</b>}&quot;>last</p>', 1, 'last</p>', '<b>note</b>'),
+			'a break in a tag in a noscript' => array('<noscript><a href=&quot;/x[newpage]?<i lang=x&quot;>a</a></noscript><p>last</p>', 1, '<noscript><a href="/x', '[newpage'),
+			'a break between its tags'       => array('<noscript><p>first</p>[newpage]<p>second</p></noscript>', 1, '<p>second</p>', '<p>first</p>'),
 		);
 	}
 
