@@ -68,6 +68,104 @@ class e107MailManagerTest extends \Test\Unit
 		);
 	}
 
+	public function testAMailsTextNamesItsRecipientAsText()
+	{
+		$mail = $this->mailedBlock('<p>|USERNAME| |DISPLAYNAME|</p>', array(
+			'USERNAME'    => '<em>Ann</em>',
+			'DISPLAYNAME' => 'O&#039;Neill',
+			'NAME'        => '<b>x</b>',
+		));
+
+		self::assertSame('<p>&lt;em&gt;Ann&lt;/em&gt; O&#039;Neill</p>', $mail['email_body']);
+		self::assertSame('<em>Ann</em> O&#039;Neill', $mail['mail_body_alt']);
+		self::assertSame('<em>Ann</em>', $mail['shortcodes']['USERNAME']);
+
+		$mail = $this->mailedBlock('<p>|NAME|</p>', array('NAME' => '<b>x</b>'));
+
+		self::assertSame('<p><b>x</b></p>', $mail['email_body']);
+	}
+
+	public function testAPlaceholderAnAdministratorWroteNamesTheRecipientAsText()
+	{
+		$mail = $this->mailedBlock('<p>{USERNAME} {NAME}</p>', array('USERNAME' => '<em>Ann</em>', 'NAME' => '<b>x</b>'), array(
+			'mail_send_style' => 'default',
+			'mail_body_parse' => 1,
+		));
+
+		self::assertSame('<p>&lt;em&gt;Ann&lt;/em&gt; <b>x</b></p>', $mail['email_body']);
+	}
+
+	/**
+	 * @return array[] mailer options, email fields, and whether the mail is HTML
+	 */
+	public function waysToChooseTheFormOfAMail()
+	{
+		return array(
+			'the mailer writes HTML'                          => array(array(), array(), true),
+			'the mailer writes plain text'                    => array(array('send_html' => false), array(), false),
+			'the mail asks for plain text'                    => array(array(), array('mail_overrides' => array('html' => false)), false),
+			'the mail asks for HTML of a mailer that does not' => array(array('send_html' => false), array('mail_overrides' => array('html' => true)), true),
+		);
+	}
+
+	/**
+	 * @dataProvider waysToChooseTheFormOfAMail
+	 * @param array $options
+	 * @param array $email
+	 * @param bool $html
+	 */
+	public function testOnlyAnHtmlMailWritesItsRecipientsDataAsText(array $options, array $email, $html)
+	{
+		$values = array('USERNAME' => "Bob O'Neill", 'PASSWORD' => 'R&D"9');
+		$text = $html ? 'Bob O&#039;Neill R&amp;D&quot;9' : 'Bob O\'Neill R&D"9';
+
+		$mail = $this->mailedBlock('|USERNAME| |PASSWORD|', $values, $email, $options);
+		self::assertSame($text, $mail['email_body']);
+
+		$mail = $this->mailedBlock('{USERNAME} {PASSWORD}', $values, $email + array('mail_send_style' => 'default', 'mail_body_parse' => 1), $options);
+		self::assertSame($text, $mail['email_body']);
+	}
+
+	public function testAMailToAnAddressAloneIsHandedOverAsItIs()
+	{
+		$mail = $this->mailedBlock('<p>Hello |USERNAME|</p>', null);
+
+		self::assertSame('<p>Hello |USERNAME|</p>', $mail['email_body']);
+	}
+
+	/**
+	 * @param string $body
+	 * @param array|null $values what the queue holds about the recipient, null for a recipient given as an address
+	 * @param array $email
+	 * @param array $options for the mailer
+	 * @return array the mail as the mailer is handed it
+	 */
+	private function mailedBlock($body, $values, array $email = array(), array $options = array())
+	{
+		$sent = array();
+		$manager = new e107MailManager();
+
+		$mailer = new \e107\Reflection\ReflectionProperty('e107MailManager', 'mailer');
+		$mailer->setValue($manager, $this->construct('e107Email', array($options), array('sendEmail' => function ($address, $name, $mail) use (&$sent)
+		{
+			$sent = $mail;
+
+			return true;
+		})));
+
+		$manager->sendEmails('', $email + array(
+			'mail_subject'    => 'Mail manager test',
+			'mail_body'       => $body,
+			'mail_send_style' => 'textonly',
+		), ($values === null) ? 'mail-manager-test@example.invalid' : array(array(
+			'mail_recipient_email' => 'mail-manager-test@example.invalid',
+			'mail_recipient_name'  => 'Mail manager test',
+			'mail_target_info'     => $values,
+		)));
+
+		return $sent;
+	}
+
 	/**
 	 * @param array $other the email's sender, copies and other details
 	 * @return array[] the saved email, as each reader of the queue returns it

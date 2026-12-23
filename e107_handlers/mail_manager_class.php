@@ -1086,21 +1086,25 @@ class e107MailManager
 		// Do any substitutions
 		$search = array();
 		$replace = array();
-		foreach ($email['mail_target_info'] as $k => $v)
+		$values = varset($email['mail_target_info'], array());
+		foreach ($values as $k => $v)
 		{
 			$search[] = '|' . $k . '|';
 			$replace[] = $v;
 		}
 
 		$body = $this->currentMailBody;
+		$template = e107::getCoreTemplate('email', varset($email['mail_send_style']), 'front', true);
+		$this->checkMailer();
+		$bodyValues = $this->mailer->placeholdersForBody($values, empty($template['html']) ? varset($email['mail_overrides'], array()) : $template);
 		$tp = e107::getParser();
 
-		if (e107::getCoreTemplate('email', varset($email['mail_send_style']), 'front', true) && (!empty($email['mail_body_parse']) || $tp->shortcodeModifiersForAuthor('BODY', varset($email['mail_body_author'], 0)) === 'BODY'))
+		if ($template && (!empty($email['mail_body_parse']) || $tp->shortcodeModifiersForAuthor('BODY', varset($email['mail_body_author'], 0)) === 'BODY'))
 		{
-			$body = $tp->parseTemplate($body, true, $email['mail_target_info']);
+			$body = $tp->parseTemplate($body, true, $bodyValues);
 		}
 
-		$result['email_body'] = str_replace($search, $replace, $body);
+		$result['email_body'] = str_replace($search, $bodyValues, $body);
 
 		if ($this->currentTextBody)
 		{

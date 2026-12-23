@@ -171,6 +171,10 @@ class e107Email extends PHPMailer
 
 	private $previewMode		= false;
 	private $previewAttachments = array();
+
+	/** @var string[] the placeholders whose value is plain text; any other may hold HTML */
+	private static $textPlaceholders = array('USERNAME', 'DISPLAYNAME', 'LOGINNAME', 'EMAIL', 'USERURL', 'PASSWORD', 'SUBJECT');
+
 	private $overrides			 = array(
 									// Legacy					// New 
 									'SMTPDebug' 			=> 'SMTPDebug', 
@@ -876,6 +880,43 @@ class e107Email extends PHPMailer
 
 
 	/**
+	 * The values of a mail's placeholders as its body takes them; the subject line takes the values themselves.
+	 * In an HTML mail a name, an address, a password and the subject come back as text, and so does the address in the sentence of UNSUBSCRIBE_MESSAGE. Any other value may hold HTML and comes back as it is.
+	 *
+	 * @param array $values placeholder => value, as in the 'shortcodes' of {@see e107Email::sendEmail()}
+	 * @param array $options 'html' as in {@see e107Email::arraySet()}: with false the mail is plain text and every value comes back as it is; without it the setting of this mailer counts
+	 * @return array
+	 */
+	public function placeholdersForBody($values, $options = array())
+	{
+		if((isset($options['html']) ? $options['html'] : $this->allow_html) === false)
+		{
+			return $values;
+		}
+
+		$tp = e107::getParser();
+
+		foreach(self::$textPlaceholders as $placeholder)
+		{
+			if(isset($values[$placeholder]) && is_string($values[$placeholder]))
+			{
+				$values[$placeholder] = $tp->attributeValue($values[$placeholder]);
+			}
+		}
+
+		if(isset($values['UNSUBSCRIBE_MESSAGE']) && is_string($values['UNSUBSCRIBE_MESSAGE']))
+		{
+			$values['UNSUBSCRIBE_MESSAGE'] = (string) preg_replace_callback('~^(This message was sent to )(.*)(?=\. If you don\'t want to receive these emails )~s', function ($message) use ($tp)
+			{
+				return $message[1].$tp->attributeValue($message[2]);
+			}, $values['UNSUBSCRIBE_MESSAGE']);
+		}
+
+		return $values;
+	}
+
+
+	/**
 	 *	Sets one or more parameters from an array. See @see{sendEmail()} for list of parameters
 	 *	Where parameter not present, doesn't change it - so can repeatedly call this function for bulk mailing, or to build up the list
 	 *	(Note that there is no requirement to use this method for everything; parameters can be set by mixing this method with individual setting)
@@ -932,7 +973,7 @@ class e107Email extends PHPMailer
 				}
 				$emailBody = varset($tmpl['header']) . $tmpl['body'] . varset($tmpl['footer']);
 
-				$eml['body'] = $tp->parseTemplate($emailBody, true, $eml['shortcodes']);
+				$eml['body'] = $tp->parseTemplate($emailBody, true, $this->placeholdersForBody($eml['shortcodes'], empty($tmpl['html']) ? $eml : $tmpl));
 
 			//	$eml['body'] = ($tp->toEmail($tmpl['header']). str_replace('{BODY}', $eml['body'], $tmpl['body']). $tp->toEmail($tmpl['footer']));
 
