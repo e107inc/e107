@@ -179,7 +179,7 @@ class storedNameTest extends \Codeception\Test\Unit
 			"\$rc->list_pref = array('new_menu_char_heading' => 20, 'new_menu_char_postfix' => '...', 'new_menu_datestyle' => '%d', 'new_menu_datestyletoday' => '%H', 'new_menu_icon_use' => 0, 'new_menu_icon_default' => 0); ";
 		$headings = $this->outputOfBootedCli($list."require_once(e_PLUGIN.'list_new/section/list_members.php'); \$section = new list_members(\$rc); \$data = \$section->getListData(); echo implode(' ', array_column(\$data['records'], 'heading')); ", self::buffered());
 
-		self::assertContains('>'.$printed.'</a>', $headings, 'member '.$id);
+		self::assertStringContainsString('>'.$printed.'</a>', $headings, 'member '.$id);
 	}
 
 	/**
@@ -248,7 +248,7 @@ class storedNameTest extends \Codeception\Test\Unit
 	{
 		$this->assertNamedAsText(array($this, 'submittedBody'));
 
-		self::assertContains('Jo "Bo" O\'Brien & Zoë', $this->submittedBody('Jo "Bo" O\'Brien & Zoë'));
+		self::assertStringContainsString('Jo "Bo" O\'Brien & Zoë', $this->submittedBody('Jo "Bo" O\'Brien & Zoë'));
 	}
 
 	/**
@@ -358,8 +358,8 @@ class storedNameTest extends \Codeception\Test\Unit
 		$plain = $print(self::PLAIN);
 
 		self::assertGreaterThanOrEqual($times, substr_count($plain, 'Jo O&#039;Brien &amp; Zoë') + substr_count($plain, 'Jo O\'Brien &amp; Zoë'), $plain);
-		self::assertNotContains('&amp;amp;', $plain);
-		self::assertNotContains('&amp;#039;', $plain);
+		self::assertStringNotContainsString('&amp;amp;', $plain);
+		self::assertStringNotContainsString('&amp;#039;', $plain);
 	}
 
 	/**

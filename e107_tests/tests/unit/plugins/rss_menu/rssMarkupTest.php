@@ -84,7 +84,7 @@ class rssMarkupTest extends \Codeception\Test\Unit
 		$feed = $this->feedOf($type, array('link' => $address, 'category_link' => $address, 'comment' => $address));
 
 		self::assertGreaterThanOrEqual(1, substr_count($feed, $address), $feed);
-		self::assertNotContains('&amp;amp;', $feed);
+		self::assertStringNotContainsString('&amp;amp;', $feed);
 	}
 
 	public function testTheAttributesOfAnItemsMediaKeepTheirQuotes()
