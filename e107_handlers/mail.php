@@ -677,6 +677,11 @@ class e107Email extends PHPMailer
 
 			// TODO: strip bbcodes here
 
+			if($this->ContentType === self::CONTENT_TYPE_TEXT_HTML)
+			{
+				$this->isHTML(false);
+			}
+
 			$this->Body = $text;
 			$this->AltBody = '';		// Single part email
 		}

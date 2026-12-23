@@ -667,6 +667,20 @@ Admin<br />
 			self::assertTrue($this->eml->addAddress('member@test.com'));
 		}
 
+		public function testAMailAsTextIsAnnouncedAsTextAfterOneWithHtml()
+		{
+			self::assertStringContainsString("\r\nContent-Type: multipart/alternative;", $this->messageOf(array('body' => '<p>b</p>')));
+
+			$message = $this->messageOf(array('body' => 'b<br />c', 'html' => false));
+
+			self::assertStringContainsString("\r\nContent-Type: text/plain; charset=utf-8\r\n", $message);
+			self::assertStringEndsWith("b\r\nc", trim($message));
+
+			$this->eml->ContentType = 'text/calendar';
+
+			self::assertStringContainsString("\r\nContent-Type: text/calendar; charset=utf-8\r\n", $this->messageOf(array('body' => 'b', 'html' => false)));
+		}
+
 		/**
 		 * @param array $eml what the mail says beside its sender and subject
 		 * @return string the whole message
