@@ -393,6 +393,9 @@ class e_parse
 	/** @var string what follows the name in a tag, as a pattern that ends with its > */
 	const REST_OF_A_TAG = '(?:[ \t\n\f\r/]++|[^ \t\n\f\r/>][^ \t\n\f\r/=>]*+(?:[ \t\n\f\r]*+=[ \t\n\f\r]*+(?:"[^"]*+"|\'[^\']*+\'|(?!["\'])[^ \t\n\f\r>]*+)|(?![ \t\n\f\r]*+=)))*+>';
 
+	/** @var string a pair of braces as {@see e_parse_shortcode::parseCodes()} reads it, with what stands between them */
+	private static $shortcodePattern = '#\{([A-Z][^\x02]*?\S)\}#';
+
 	/** @var string text, and the markup {@see e_parse::markupEnd()} reads, each whole */
 	private static $finishedMarkup = '~\A(?:[^<]++|<+(?=<)|<(?:(?![a-zA-Z/!?]|\z)[^<]*+|(?!!--)(?:[!?]|/(?![a-zA-Z]))[^>]*+>'
 		. '|(?:/|(?!(?i:plaintext|' . self::ELEMENTS_READ_AS_TEXT . ')[ \t\n\f\r/>]))[a-zA-Z][^ \t\n\f\r/>]*+' . self::REST_OF_A_TAG
@@ -9967,37 +9970,39 @@ class e_parse
 	{
 		$encoded = array('%27' => '%26%23x27%3B', '%22' => '%26%23x22%3B', '%3C' => '%26lt%3B', '%3E' => '%26%23x3E%3B', '%7B' => '%26%23x7B%3B', '%7D' => '%26%23x7D%3B');
 
-		return preg_replace_callback('#\{([A-Z][^\x02]*?\S)\}#', function ($match) use ($encoded)
+		return preg_replace_callback(self::$shortcodePattern, function ($match) use ($encoded)
 		{
 			$match = str_replace('&#61;', '=', $match);
+			$parts = $this->shortcodeParts($match[1]);
 
-			if (preg_match('/^([A-Z_]*\d?):(.*)$/s', $match[1], $form))
-			{
-				$typed = array("'" => $encoded['%27'], '"' => $encoded['%22'], '<' => $encoded['%3C'], '>' => $encoded['%3E'], '{' => $encoded['%7B']);
-				$separator = ':';
-			}
-			elseif (strpos($match[1], '=') !== false)
-			{
-				$nameEnds = strcspn($match[1], '|=');
-				$separator = $match[1][$nameEnds];
-				$form = array(0, (string) substr($match[1], 0, $nameEnds), (string) substr($match[1], $nameEnds + 1));
-
-				if (strpos($form[1], '<') !== false)
-				{
-					return $match[0];
-				}
-
-				$typed = array("'" => '&#x27;', '"' => '&#x22;', '<' => '&lt;', '>' => '&#x3E;', '{' => '&#x7B;');
-			}
-			else
+			if ($parts === null || ($parts[1] === '|' && strpos($parts[2], '=') === false))
 			{
 				return $match[0];
 			}
 
-			$parameters = str_ireplace(array_keys($encoded), array_values($encoded), strtr($form[2], $typed));
+			list($name, $separator, $parameters) = $parts;
+			$typed = ($separator === ':')
+				? array("'" => $encoded['%27'], '"' => $encoded['%22'], '<' => $encoded['%3C'], '>' => $encoded['%3E'], '{' => $encoded['%7B'])
+				: array("'" => '&#x27;', '"' => '&#x22;', '<' => '&lt;', '>' => '&#x3E;', '{' => '&#x7B;');
 
-			return '{'.$form[1].$separator.$parameters.'}';
+			return '{'.$name.$separator.str_ireplace(array_keys($encoded), array_values($encoded), strtr($parameters, $typed)).'}';
 		}, $text);
+	}
+
+	/**
+	 * @param string $code what stands between two braces
+	 * @return string[]|null the shortcode's name, the character that ends it, and what follows; null when no character ends it or it would hold a tag
+	 */
+	private function shortcodeParts($code)
+	{
+		$nameEnds = preg_match('/^[A-Z_]*\d?:/', $code, $name) ? strlen($name[0]) - 1 : strcspn($code, '|=<');
+
+		if ($nameEnds === strlen($code) || $code[$nameEnds] === '<')
+		{
+			return null;
+		}
+
+		return array((string) substr($code, 0, $nameEnds), $code[$nameEnds], (string) substr($code, $nameEnds + 1));
 	}
 
 	/**
@@ -10027,6 +10032,99 @@ class e_parse
 	/**
 	 * @param string $html
 	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return int[] the offset just past each tag, comment and raw text element a browser reads in $html, by the offset where it begins
+	 */
+	private function markupRead($html, $restored)
+	{
+		$read = array();
+		$at = 0;
+
+		while (($lt = strpos($html, '<', $at)) !== false)
+		{
+			$at = $this->markupEnd($html, $lt, $restored);
+
+			if ($at > $lt + 1)
+			{
+				$read[$lt] = $at;
+			}
+		}
+
+		return $read;
+	}
+
+	/**
+	 * $html with the opening brace written as an entity, so that it is shown, of each shortcode that would end in the middle of a tag, a comment or a raw text element it doesn't begin in, or begin in the middle of one it doesn't end in.
+	 * Braces in which {@see e_parse::shortcodeParts()} finds no name are left as they are.
+	 *
+	 * @param string $html
+	 * @return string
+	 */
+	private function withBracesEndingInMarkupAsText($html)
+	{
+		$found = preg_match('#^.*\S\}#s', $html, $match);
+
+		if ($found === 0)
+		{
+			return $html;
+		}
+
+		$searched = $found ? $match[0] : $html;
+		$places = null;
+		$edits = array();
+		$from = 0;
+
+		while (preg_match(self::$shortcodePattern, $searched, $match, PREG_OFFSET_CAPTURE, $from))
+		{
+			list($code, $start) = $match[0];
+			$close = $start + strlen($code) - 1;
+			$from = $close + 1;
+
+			if (strpbrk($code, '<>') === false || $this->shortcodeParts(str_replace('&#61;', '=', $match[1][0])) === null)
+			{
+				continue;
+			}
+
+			if ($places === null)
+			{
+				$places = array();
+
+				foreach ($this->markupRead(str_replace(E_NL, "\n", $html), false) as $lt => $end)
+				{
+					$places[$lt] = $lt + 1;
+					$places[$end] = 0;
+				}
+
+				$places = array(array_keys($places), array_values($places));
+			}
+
+			$place = $this->placeAt($places, $close);
+			preg_match_all('#\{[A-Z]#', $code, $braces, PREG_OFFSET_CAPTURE);
+
+			foreach ($braces[0] as $brace)
+			{
+				$at = $start + $brace[1];
+
+				if ($close - $at < 3)
+				{
+					$from = $at;
+				}
+				elseif ($this->placeAt($places, $at) === $place)
+				{
+					break;
+				}
+				else
+				{
+					$edits[$at] = array(1, '&#123;');
+				}
+			}
+		}
+
+		return $this->spliceText($html, $edits);
+	}
+
+	/**
+	 * @param string $html
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
 	 * @return string $html with an image for each emoticon code in the text a browser shows, and its tags, comments and raw text elements as they are
 	 */
 	private function emotesInText($html, $restored)
@@ -10040,18 +10138,13 @@ class e_parse
 		}
 
 		$texts = $markup = array();
-		$from = $at = 0;
+		$from = 0;
 
-		while (($lt = strpos($html, '<', $at)) !== false)
+		foreach ($this->markupRead($html, $restored) as $lt => $end)
 		{
-			$at = $this->markupEnd($html, $lt, $restored);
-
-			if ($at > $lt + 1)
-			{
-				$texts[] = (string) substr($html, $from, $lt - $from);
-				$from = $at - 1;
-				$markup[] = (string) substr($html, $lt, $from - $lt);
-			}
+			$texts[] = (string) substr($html, $from, $lt - $from);
+			$from = $end - 1;
+			$markup[] = (string) substr($html, $lt, $from - $lt);
 		}
 
 		if (!$markup)
@@ -10182,10 +10275,10 @@ class e_parse
 		// Optional short-code conversion
 		if ($opts['parse_sc'])
 		{
-			$text = $this->expandStoredShortcodes($this->expandInsideTags($text, '{', function ($value)
+			$text = $this->expandStoredShortcodes($this->withBracesEndingInMarkupAsText($this->expandInsideTags($text, '{', function ($value)
 			{
 				return $this->expandStoredShortcodes($value);
-			}));
+			})));
 		}
 
 		/**

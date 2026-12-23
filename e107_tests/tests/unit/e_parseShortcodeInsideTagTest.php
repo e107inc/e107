@@ -61,6 +61,67 @@ class e_parseShortcodeInsideTagTest extends \Codeception\Test\Unit
 		self::assertStringContainsString('Welcome to '.SITENAME.'.', $html);
 	}
 
+	/**
+	 * @return array
+	 */
+	public function bracesOpenBeforeATag()
+	{
+		return array(
+			'equals form'                   => array('{XYZ=', '&#123;XYZ='),
+			'equals sign as an entity'      => array('{XYZ&#61;', '&#123;XYZ&#61;'),
+			'colon form'                    => array('{SITENAME: a=', '&#123;SITENAME: a='),
+			'with a mode'                   => array('{A|b:', '&#123;A|b:'),
+			'two braces'                    => array('{XYZ={ABC ', '&#123;XYZ=&#123;ABC '),
+			'a whole tag between'           => array('{XYZ=<b>B</b> ', '&#123;XYZ=<b>B</b> '),
+			'a pair in a comment between'   => array('{XYZ=<!-- {B}<i> --> ', '&#123;XYZ=<!-- &#123;B}&lt;i&#62; --> '),
+			'after a pair around whole tags' => array('{XYZ=<b>B</b>}{XYZ=', '&#123;XYZ='),
+			'one letter in braces between'  => array('<noscript>{XYZ=a</noscript>{A}=', '<noscript>&#123;XYZ=a</noscript>&#123;A}='),
+		);
+	}
+
+	/**
+	 * @dataProvider bracesOpenBeforeATag
+	 * @param string $before
+	 * @param string $shown
+	 */
+	public function testATagBehindAnOpenBraceStaysWhole($before, $shown)
+	{
+		$html = e107::getParser()->toHTML('<p>'.$before.'<img src=&quot;/x?}<i title=z>&quot; alt=&quot;P&quot;> Bread at {SITENAME}.</p>', true, 'BODY');
+
+		self::assertSame('<p>'.$shown.'<img src="/x?}<i title=z>" alt="P"> Bread at '.SITENAME.'.</p>', $html);
+	}
+
+	public function testABracePairAroundWholeTagsNamesAShortcode()
+	{
+		$html = e107::getParser()->toHTML('<p>{SHORTCODE_INSIDE_TAG_ECHO=<img src="/x" alt="P"> <b>B</b>} Bread</p>', true, 'BODY');
+
+		self::assertCount(1, e_parseShortcodeInsideTagShortcodes::$handed);
+		self::assertStringNotContainsString('{', $html);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function bracesThatNameNoShortcode()
+	{
+		return array(
+			'a word and a colon'  => array('{Note: '),
+			'a word and a space'  => array('{Note '),
+			'words with an entity' => array('{Tom &amp; Jerry: '),
+		);
+	}
+
+	/**
+	 * @dataProvider bracesThatNameNoShortcode
+	 * @param string $before
+	 */
+	public function testABracePairThatNamesNoShortcodeStaysAsWritten($before)
+	{
+		$html = e107::getParser()->toHTML('<p>'.$before.'<img src="/x?}" alt="P"> Bread at {SITENAME}.</p>', true, 'BODY');
+
+		self::assertSame('<p>'.$before.'<img src="/x?}" alt="P"> Bread at '.SITENAME.'.</p>', $html);
+	}
+
 	public function testAShortcodeBesideACodeBlockNoBbcodePassRendersCannotAddAttributes()
 	{
 		$html = e107::getParser()->toHTML("<p>[code]<b title='x[/code] {GLYPH: type=fa-star&class=a tabindex=1 autofocus onfocus=alert(1) b} y</p>", false, 'BODY');
