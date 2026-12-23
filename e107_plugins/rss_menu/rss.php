@@ -620,7 +620,21 @@ class rssCreate
 		global $pref;
 
 		$tp = e107::getParser();
-		$siteAddress = e107::primarySiteUrl();
+		$siteAddress = $tp->attributeValue(e107::primarySiteUrl());
+		$siteAdmin = $tp->attributeValue(varset($pref['siteadmin']));
+		$feedName = preg_replace('/-(?=-)/', '- ', $this->contentType);
+
+		foreach($this->rssItems as $k => $item)
+		{
+			foreach(array('link', 'category_link', 'comment', 'enc_url', 'enc_leng', 'enc_type') as $key)
+			{
+				$address = preg_replace_callback('/^\s*+([^<]*+)<!\[CDATA\[((?:[^\]]++|\](?!\]>))*+)\]\]>\s*$/D', function($part)
+				{
+					return $part[1].str_replace('&', '&amp;', $part[2]);
+				}, (string) $item[$key]);
+				$this->rssItems[$k][$key] = $tp->attributeValue(str_replace('&apos;', '&#039;', $address));
+			}
+		}
 
 		header('Content-type: application/xml');
 
@@ -633,7 +647,7 @@ class rssCreate
 			case 1:		// RSS 1.0
 				echo "<?xml version=\"1.0\" encoding=\"utf-8\" ?".">
 						<!-- generator=\"e107\" -->
-						<!-- content type=\"".$this -> contentType."\" -->
+						<!-- content type=\"".$feedName."\" -->
 						<rss version=\"0.92\">
 						<channel>
 						<title>".$tp->toRss($rss_title)."</title>
@@ -664,7 +678,7 @@ class rssCreate
 				$sitebutton = (strpos(SITEBUTTON, "http:") !== false ? SITEBUTTON : SITEURL.str_replace("../", "", SITEBUTTON));
 				echo "<?xml version=\"1.0\" encoding=\"utf-8\"?".">
 				<!-- generator=\"e107\" -->
-				<!-- content type=\"".$this->contentType."\" -->
+				<!-- content type=\"".$feedName."\" -->
 				<rss $rss_namespace version=\"2.0\"
 					xmlns:content=\"http://purl.org/rss/1.0/modules/content/\"
 					xmlns:atom=\"http://www.w3.org/2005/Atom\"
@@ -682,8 +696,8 @@ class rssCreate
 				echo "
 				<language>".defset('CORE_LC').(defined("CORE_LC2") ? "-".CORE_LC2 : "")."</language>
 				<copyright>".$tp->toRss(SITEDISCLAIMER)."</copyright>
-				<managingEditor>".$this->nospam($pref['siteadminemail'])." (".$pref['siteadmin'].")</managingEditor>
-				<webMaster>".$this->nospam($pref['siteadminemail'])." (".$pref['siteadmin'].")</webMaster>
+				<managingEditor>".$this->nospam($pref['siteadminemail'])." (".$siteAdmin.")</managingEditor>
+				<webMaster>".$this->nospam($pref['siteadminemail'])." (".$siteAdmin.")</webMaster>
 				<pubDate>".date("r",($time))."</pubDate>
 				<lastBuildDate>".date("r",($time))."</lastBuildDate>
 				<docs>http://backend.userland.com/rss</docs>
@@ -702,7 +716,7 @@ class rssCreate
 					echo "
 					<image>
 					<title>".$tp->toRss($rss_title)."</title>
-					<url>" . $imgPath . "</url>
+					<url>" . $tp->attributeValue($imgPath) . "</url>
 					<link>".$siteAddress."</link>
 					<width>88</width>
 					<height>31</height>
@@ -802,7 +816,7 @@ class rssCreate
 			case 3: 	// RDF
 				echo "<?xml version=\"1.0\" encoding=\"utf-8\" ?".">
 				<!-- generator=\"e107\" -->
-				<!-- content type=\"".$this -> contentType."\" -->
+				<!-- content type=\"".$feedName."\" -->
 				<rdf:RDF xmlns=\"http://purl.org/rss/1.0/\" xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:sy=\"http://purl.org/rss/1.0/modules/syndication/\" xmlns:admin=\"http://webns.net/mvcb/\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">
 				<channel rdf:about=\"".$siteAddress."\">
 				<title>".$tp->toRss($rss_title)."</title>
@@ -888,11 +902,11 @@ class rssCreate
 					<generator uri='https://e107.org/' version='".defset('e_VERSION')."'>e107</generator>\n";
 					//<icon>/icon.jpg</icon>\n
 					echo "
-					<logo>".(strpos(SITEBUTTON, "http:") !== false ? SITEBUTTON : SITEURL.str_replace("../", "", SITEBUTTON))."</logo>\n
-					<rights type='html'>".$pref['siteadmin']." - ".$this->nospam($pref['siteadminemail'])."</rights>\n";
+					<logo>".$tp->attributeValue(strpos(SITEBUTTON, "http:") !== false ? SITEBUTTON : SITEURL.str_replace("../", "", SITEBUTTON))."</logo>\n
+					<rights type='html'>".$siteAdmin." - ".$this->nospam($pref['siteadminemail'])."</rights>\n";
 					if($pref['sitedescription']){
 					echo "
-					<subtitle type='text'>".$pref['sitedescription']."</subtitle>\n";
+					<subtitle type='text'>".$tp->attributeValue(strip_tags($pref['sitedescription']))."</subtitle>\n";
                     }
 					foreach($this -> rssItems as $value) {
 					echo "
@@ -972,7 +986,7 @@ class rssCreate
 		foreach($attributes as $att=>$attVal)
 		{
 
-			$text .= " ".$att."=\"".$tp->toRssForAuthor($attVal, 0)."\"";
+			$text .= " ".$att."=\"".$tp->attributeValue($tp->toRssForAuthor($attVal, 0))."\"";
 		}
 
 		$text .= ">";
