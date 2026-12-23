@@ -144,6 +144,64 @@
 		}
 
 
+		public function testAMailKeepsOneTabBetweenAnyTwoOtherCharacters()
+		{
+			$characters = array_map('chr', array_merge(array(0, 11), range(33, 126)));
+
+			foreach($characters as $left)
+			{
+				$typed = $kept = '';
+
+				foreach($characters as $right)
+				{
+					$typed .= "\n".$left."\t".$right."\n".$left."\t\t\t".$right;
+					$kept .= str_repeat("\n".$left.($left === '>' ? '' : "\t").$right, 2);
+				}
+
+				$this->eml->makeBody('<p>x</p><style>'.$typed.'</style>', true);
+
+				$this::assertSame('<p>x</p><style>'.$kept.'</style>', str_replace("\r\n", "\n", $this->eml->Body), 'after chr('.ord($left).')');
+			}
+		}
+
+		public function testAMailLosesATabBesideASpaceOrALineBreak()
+		{
+			foreach(array(' ', "\n", "\r", "\f") as $space)
+			{
+				$this->eml->makeBody("<p>one".$space."\t\ttwo\t\t".$space."three\t".$space."\tfour</p>", true);
+
+				$this::assertStringNotContainsString("\t", $this->eml->Body);
+				$this::assertSame('<p>one two three four</p>', preg_replace('~\s+~', ' ', $this->eml->Body));
+			}
+		}
+
+		public function testAMailLosesTheTabsItIsIndentedWith()
+		{
+			$html = "<table>\n\t\t<tr>\t<td class=\"x\"\n\t\tid=\"y\">one \ttwo\t three</td>\t\n\t</tr>\n\n\t</table>";
+
+			$this::assertStringContainsString('<div>'.str_replace("\t", '', $html).'</div>', str_replace("\r\n", "\n", $this->previewOf($html)));
+		}
+
+		public function testAMailLosesEveryTabOfTheTemplatesOfE107()
+		{
+			$mails = array();
+
+			foreach(array_keys(e107::getCoreTemplate('email')) as $template)
+			{
+				$mails[$template] = $this->eml->preview(array('subject' => 'x', 'body' => '<p>one</p>', 'template' => $template));
+			}
+
+			$this::assertStringContainsString("class='sitename'", $mails['default']);
+			$this::assertStringNotContainsString("\t", implode('', $mails));
+		}
+
+		public function testAPlainTextMailKeepsATabBetweenTwoWords()
+		{
+			$this->eml->makeBody("\tone\ttwo\n\tthree\t\tfour \tfive", false);
+
+			$this::assertSame("one\ttwo\nthree\tfour five", $this->eml->Body);
+		}
+
 		/**
 		 * @return array
 		 */

@@ -619,7 +619,7 @@ class e107Email extends PHPMailer
 			break;
 		}
 		
-		$message = str_replace("\t", "", $message); // filter out tabs from templates; 
+		$message = preg_replace('/(?<![^\t \n\r\f>])\t++|\t++(?=[ \n\r\f])/', '', $message); // filter out tabs from templates; 
 
 		if ($want_HTML !== false)
 		{
