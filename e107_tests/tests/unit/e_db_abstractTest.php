@@ -369,6 +369,7 @@ abstract class e_db_abstractTest extends \Codeception\Test\Unit
 		$this->db->db_Query("SELECT user_email FROM ".MPREFIX."user WHERE user_id = 3");
 		$result = $this->db->fetch();
 		$this->assertEquals('email@address.com', $result['user_email']);
+		$this->db->db_Query("DELETE FROM ".MPREFIX."user WHERE user_id = 3");
 
 		// duplicate unique field 'media_cat_category', should return false/error.
 		$result = $this->db->db_Query("INSERT INTO ".MPREFIX."core_media_cat(media_cat_owner,media_cat_title,media_cat_category,media_cat_sef,media_cat_diz,media_cat_class,media_cat_image,media_cat_order) SELECT media_cat_owner,media_cat_title,media_cat_category,media_cat_sef,media_cat_diz,media_cat_class,media_cat_image,media_cat_order FROM ".MPREFIX."core_media_cat WHERE media_cat_id = 1");
