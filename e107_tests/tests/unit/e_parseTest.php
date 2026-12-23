@@ -2117,7 +2117,7 @@ EXPECTED;
 
 	public function testToEmailLeavesWhatIsNoText()
 	{
-		self::assertNull($this->tp->toEmail(null));
+		self::assertSame('', $this->tp->toEmail(null));
 		self::assertSame(array('a'), $this->tp->toEmail(array('a')));
 	}
 
