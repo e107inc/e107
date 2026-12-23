@@ -205,6 +205,12 @@
             "count": 1
         },
         {
+            "file": "e107_plugins/import/import_classes.php",
+            "method": "execute",
+            "sql_excerpt": "SELECT COUNT(*) AS left_out FROM {$from}",
+            "count": 1
+        },
+        {
             "file": "e107_plugins/import/providers/PHPFusion_import_class.php",
             "method": "gen",
             "sql_excerpt": "SELECT * FROM {expr}user_groups",
@@ -266,6 +272,36 @@
         },
         {
             "file": "e107_plugins/import/providers/phpbb3_import_class.php",
+            "method": "execute",
+            "sql_excerpt": "SELECT a.forum_id, o.auth_option FROM ({$entries}) AS a LEFT JOIN {expr}acl_roles_data AS r ON r.role_id = a.auth_role_id INNER JOIN {expr}acl_options AS o O...",
+            "count": 1
+        },
+        {
+            "file": "e107_plugins/import/providers/phpbb3_import_class.php",
+            "method": "execute",
+            "sql_excerpt": "SELECT config_name, config_value FROM {expr}config WHERE config_name IN ('board_email_form', 'board_hide_emails', 'email_enable')",
+            "count": 1
+        },
+        {
+            "file": "e107_plugins/import/providers/phpbb3_import_class.php",
+            "method": "execute",
+            "sql_excerpt": "SELECT p.* FROM {$from} WHERE {$shown}",
+            "count": 1
+        },
+        {
+            "file": "e107_plugins/import/providers/phpbb3_import_class.php",
+            "method": "execute",
+            "sql_excerpt": "SELECT t.* FROM {$from} WHERE {$shown} AND t.topic_moved_id = 0",
+            "count": 1
+        },
+        {
+            "file": "e107_plugins/import/providers/phpbb3_import_class.php",
+            "method": "execute",
+            "sql_excerpt": "SHOW COLUMNS FROM {expr}{$kind}s LIKE '{$kind}_visibility'",
+            "count": 1
+        },
+        {
+            "file": "e107_plugins/import/providers/phpbb3_import_class.php",
             "method": "gen",
             "sql_excerpt": "SELECT * FROM {expr}attachments WHERE in_message = 0",
             "count": 1
@@ -280,18 +316,6 @@
             "file": "e107_plugins/import/providers/phpbb3_import_class.php",
             "method": "gen",
             "sql_excerpt": "SELECT * FROM {expr}forums_track",
-            "count": 1
-        },
-        {
-            "file": "e107_plugins/import/providers/phpbb3_import_class.php",
-            "method": "gen",
-            "sql_excerpt": "SELECT * FROM {expr}posts",
-            "count": 1
-        },
-        {
-            "file": "e107_plugins/import/providers/phpbb3_import_class.php",
-            "method": "gen",
-            "sql_excerpt": "SELECT * FROM {expr}topics",
             "count": 1
         },
         {
