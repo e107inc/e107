@@ -9,11 +9,17 @@
  */
 
 /**
- * What a cache entry is filed under, read for two web paths of one site.
+ * What a cache entry is filed under, read for two web paths and two releases of one site.
  */
 class e107WebPathCacheKeyTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\ScratchFiles;
+
+	protected function _after()
+	{
+		$this->removeScratch();
+	}
 
 	/**
 	 * @dataProvider cachedEntries
@@ -27,6 +33,51 @@ class e107WebPathCacheKeyTest extends \Codeception\Test\Unit
 
 		self::assertSame($root[$entry], $again[$entry], "$entry is filed under another name for the same web path");
 		self::assertNotSame($root[$entry], $other[$entry], "$entry is filed under one name for the web paths / and /zq9mk/");
+	}
+
+	/**
+	 * @dataProvider cachedEntries
+	 * @param string $entry a key of what {@see e107WebPathCacheKeyTest::keysFor()} returns
+	 */
+	public function testTwoStoredVersionsGetTwoEntries($entry)
+	{
+		$before = $this->keysFor('/', '2.3.14', '2.3.15');
+		$after = $this->keysFor('/', '2.3.15', '2.3.15');
+
+		self::assertNotSame($before[$entry], $after[$entry], "$entry is filed under one name for two stored versions");
+	}
+
+	/**
+	 * @dataProvider cachedContent
+	 * @param string $entry a key of what {@see e107WebPathCacheKeyTest::keysFor()} returns
+	 */
+	public function testNewFilesGetNewEntriesBeforeTheirVersionIsStored($entry)
+	{
+		$before = $this->keysFor('/', '2.3.14', '2.3.14');
+		$after = $this->keysFor('/', '2.3.14', '2.3.15');
+
+		self::assertNotSame($before[$entry], $after[$entry], "$entry is filed under one name for the files of two releases");
+	}
+
+	/**
+	 * @dataProvider cachedEntries
+	 * @param string $entry a key of what {@see e107WebPathCacheKeyTest::keysFor()} returns
+	 */
+	public function testAMissingOrCutOffVersionFileRaisesNothing($entry)
+	{
+		$missing = $this->keysFor('/', '2.3.14', null);
+		$cutOff = $this->keysFor('/', '2.3.14', '2.3.15";'."\n".'$e107info["e107_');
+
+		self::assertNotEmpty($missing[$entry]);
+		self::assertNotEmpty($cutOff[$entry]);
+	}
+
+	/**
+	 * @return array[] the cached pages and menus among {@see e107WebPathCacheKeyTest::cachedEntries()}
+	 */
+	public function cachedContent()
+	{
+		return array_diff_key($this->cachedEntries(), array('the combined CSS and JS file' => true));
 	}
 
 	/**
@@ -45,21 +96,32 @@ class e107WebPathCacheKeyTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $webPath what e_HTTP holds
-	 * @return string[] the name each kind of entry is filed under, with everything but the web path the same
+	 * @param string $stored the version the site has stored
+	 * @param string|null $files the version in the admin folder's ver.php; null for a folder without one
+	 * @return string[] the name each kind of entry is filed under, with everything else the same
 	 */
-	private function keysFor($webPath)
+	private function keysFor($webPath, $stored = '2.3.14', $files = '2.3.14')
 	{
 		$root = rtrim(APP_PATH, '/\\');
+		$admin = $this->makeScratchDir('cachekey');
+
+		if($files !== null)
+		{
+			$this->writeScratchFile($admin.'ver.php', '<?php $e107info["e107_version"] = "'.$files.'";');
+		}
 
 		$php = "define('e107_INIT', true); "
 			."define('e_HTTP', ".var_export($webPath, true)."); "
 			."define('e_BASE', './'); "
+			."define('e_ADMIN', ".var_export($admin, true)."); "
+			."define('e_VERSION', ".var_export($stored, true)."); "
 			."define('e_LANGUAGE', 'English'); "
 			."define('THEME', ".var_export($root.'/e107_themes/bootstrap5/', true)."); "
 			."define('USERCLASS_LIST', '253,251,0'); "
 			."define('e_QUERY', 'item.1'); "
 			."define('e_CACHE_CONTENT', ''); "
 			."require ".var_export($root.'/e107_handlers/core_functions.php', true)."; "
+			."require ".var_export($root.'/e107_handlers/Cache/Release.php', true)."; "
 			."require ".var_export($root.'/e107_handlers/cache_handler.php', true)."; "
 			."require ".var_export($root.'/e107_handlers/js_manager.php', true)."; "
 			."\$set = new ecache(); "
