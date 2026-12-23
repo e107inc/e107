@@ -2814,7 +2814,7 @@ class e_form
 			if ($kept !== $this->tp->toDBWithoutWarning($posted))
 			{
 				$posted = $this->tp->textStoredAs($kept);
-				$posted = $isDecodedAgain ? strtr($posted, array('&quot;' => '&amp;quot;', '&#039;' => '&amp;#039;', '\\' => '&#092;')) : $posted;
+				$posted = $isDecodedAgain ? strtr($posted, array('&quot;' => '&amp;quot;', '&#039;' => '&amp;#039;')) : $posted;
 			}
 		}
 
