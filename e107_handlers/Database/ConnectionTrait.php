@@ -71,6 +71,9 @@ trait ConnectionTrait
 
 	public      $mySQLcharset;
 
+	/** @var string[] tables every language shares, never routed to a lan_* copy for the current language */
+	private static $tablesSharedByLanguages = array('user_session');
+
 	public      $total_results = false;			// Total number of results
 
 	/** @var e107_db_debug */
@@ -164,7 +167,8 @@ trait ConnectionTrait
 	/**
 	 * Resolve a logical e107 table name to its physical name: the database
 	 * prefix is attached and, on multi-language sites, the table is routed to
-	 * a language's lan_* table when one exists.
+	 * a language's lan_* table when one exists. user_session, which every
+	 * language shares, is not routed for the current language.
 	 *
 	 * @param string $table table name with or without a leading '#'
 	 * @param string|null $language null: route for the connection's current
@@ -1467,7 +1471,7 @@ trait ConnectionTrait
 	}
 
 	/**
-	* Check for the existence of a matching language table when multi-language tables are active.
+	* Check for the existence of a matching language table when multi-language tables are active; user_session, which every language shares, is its own unless $multiple.
 	* @param string|array $table Name of table, without the prefix. or an array of table names.
 	* @access private
 	* @return array|false|string the name of the language table (eg. lan_french_news) or an array of all matching language tables. (with mprefix)
@@ -1488,6 +1492,11 @@ trait ConnectionTrait
 
 		if($multiple == false)
 		{
+			if(in_array($table, self::$tablesSharedByLanguages, true))
+			{
+				return $table;
+			}
+
 			$mltable = "lan_".strtolower($this->mySQLlanguage.'_'.$table);
 			return ($this->isTable($table,$this->mySQLlanguage) ? $mltable : $table);
 		}
