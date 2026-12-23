@@ -95,6 +95,36 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 		self::assertSame('<p>&lt;em&gt;Ann&lt;/em&gt; <b>x</b></p>', $mail['email_body']);
 	}
 
+	public function testAMailsTextIsReadBeforeItsCodesAreFilledIn()
+	{
+		$link = '<a href=&quot;<!----|SIGNUP_LINK|><i title=&quot;b&quot;>-->&quot;>c</a>';
+		$mail = $this->mailedBlock('<p>|USERNAME|</p>' . $link, array('USERNAME' => 'Ann', 'SIGNUP_LINK' => ''));
+
+		self::assertStringStartsWith('<p>Ann</p><a href=&quot;&lt;!----', $mail['email_body']);
+		self::assertStringNotContainsString('<!--', $mail['email_body']);
+
+		$outlook = '<!--[if mso]><p>|USERNAME|</p><![endif]--><p title=&quot;|SIGNUP_LINK|&quot;>|USERNAME|</p>';
+		$mail = $this->mailedBlock($outlook, array('USERNAME' => 'Ann', 'SIGNUP_LINK' => ''));
+
+		self::assertSame('<!--[if mso]><p>Ann</p><![endif]--><p title=&quot;&quot;>Ann</p>', $mail['email_body']);
+	}
+
+	public function testEachMailOfAManagerHasItsOwnText()
+	{
+		$manager = new e107MailManager();
+		$body = new \e107\Reflection\ReflectionProperty('e107MailManager', 'currentMailBody');
+		$make = new ReflectionMethod('e107MailManager', 'makeEmailBlock');
+		$make->setAccessible(true);
+
+		foreach (array('<p>a</p>', '<p>b</p>', '') as $text)
+		{
+			$body->setValue($manager, $text);
+			$mail = $make->invoke($manager, array('mail_send_style' => 'textonly', 'mail_recipient_id' => 0, 'mail_source_id' => 0, 'mail_target_id' => 0));
+
+			self::assertSame($text, $mail['email_body']);
+		}
+	}
+
 	/**
 	 * @return array[] mailer options, email fields, and whether the mail is HTML
 	 */
