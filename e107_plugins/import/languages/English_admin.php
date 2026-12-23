@@ -97,4 +97,6 @@ return [
     'LAN_CONVERT_72' => "Forum Track",
     'LAN_CONVERT_73' => "Userclasses",
     'LAN_CONVERT_74' => "News Categories",
+    'LAN_CONVERT_75' => "Forums that the old site didn't open to all its members, or that the import can't tell about: [x]. They are imported for main administrators only, which also closes the forums below them. Check the visibility of each one in the Forum plugin.",
+    'LAN_CONVERT_76' => "Left out of [y]: [x]. The old site doesn't show them, because they wait for approval or were deleted. To bring one over, approve it there before the import.",
 ];
