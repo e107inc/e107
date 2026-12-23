@@ -446,7 +446,14 @@ class redirection
 		// site returns the visitor via the same mechanism as every other login seam.
 		$this->setLoginDestination();
 
-		$this->redirect($this->getMembersOnlyRedirectUrl());
+		$redirectURL = $this->getMembersOnlyRedirectUrl();
+
+		if($redirectURL === e_LOGIN && deftrue('LOGINMESSAGE') && !defined('CORRUPT_COOKIE'))
+		{
+			e107::getMessage()->addSessionStack(LOGINMESSAGE, 'login', E_MESSAGE_ERROR);
+		}
+
+		$this->redirect($redirectURL);
 	}
 
 

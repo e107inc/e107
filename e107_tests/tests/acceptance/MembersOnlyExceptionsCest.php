@@ -239,15 +239,4 @@ class MembersOnlyExceptionsCest
 		$I->see('addresses and scripts that begin with guide, under the name', '.membersonly-exceptions li');
 		$I->see('the front page, under the name', '.membersonly-exceptions li');
 	}
-
-	/**
-	 * @param AcceptanceTester $I
-	 * @param string $title
-	 * @param string $name the page's name in a friendly address
-	 * @return int
-	 */
-	private function havePage(AcceptanceTester $I, $title, $name)
-	{
-		return (int) $I->haveInDatabase('e107_page', Rows::page(array('page_title' => $title, 'page_sef' => $name, 'page_text' => $title, 'page_author' => 1, 'page_datestamp' => time(), 'page_template' => 'default')));
-	}
 }

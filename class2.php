@@ -837,7 +837,6 @@ if(($pref['membersonly_enabled'] && !isset($_E107['allow_guest'])) || ($pref['ma
 {
 	//XXX move force_userupdate() also?
 	e107::getRedirect()->checkMaintenance();
-	e107::getRedirect()->checkMembersOnly();
 }
 
 // ------------------------------------------------------------------------
@@ -862,6 +861,10 @@ if (isset($_POST['userlogin']) || isset($_POST['userlogin_x']))
 //	$usr = new userlogin($_POST['username'], $_POST['userpass'], $_POST['autologin'], varset($_POST['hashchallenge'],''));
 }
 
+if($pref['membersonly_enabled'] && !isset($_E107['allow_guest']))
+{
+	e107::getRedirect()->checkMembersOnly();
+}
 
 
 // e_QUERY not defined in single entry mod
