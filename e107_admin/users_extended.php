@@ -360,7 +360,7 @@ e107::js('footer-inline', js());
 		    'user_extended_struct_id' =>   array ( 'title' => LAN_ID, 'data' => 'int', 'width' => 'auto', 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
 		    'user_extended_struct_name' =>   array ( 'title' => LAN_NAME, 'type' => 'method', 'data' => 'str', 'readonly'=>true, 'width' => '350px', 'help' => '', 'readParms' => '', 'writeParms' => array('tdClassRight' => 'form-inline', 'pre' => 'user_ ', 'required'=>true), 'class' => 'left', 'thclass' => 'left',  ),
 		    'user_extended_struct_text' =>   array ( 'title' => EXTLAN_79, 'type' => 'text', 'data' => 'str', 'width' => 'auto', 'inline' => true, 'help' => '', 'readParms' => 'constant=1', 'writeParms' => array('required'=>true), 'class' => 'left', 'thclass' => 'left',  ),
-			'user_extended_struct_type' =>   array ( 'title' => LAN_PREVIEW, 'type' => 'method', 'data' => 'int', 'width' => 'auto', 'batch' => true, 'filter' => true, 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
+			'user_extended_struct_type' =>   array ( 'title' => LAN_PREVIEW, 'type' => 'method', 'data' => 'int', 'width' => 'auto', 'batch' => false, 'filter' => true, 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
 			'user_extended_struct_values' =>   array ( 'title' => EXTLAN_82, 'type' => 'method', 'nolist'=>true, 'data' => 'str', 'width' => 'auto', 'inline' => true, 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
             'user_extended_struct_default' =>   array ( 'title' => EXTLAN_16, 'type' => 'text', 'data' => 'str', 'width' => 'auto', 'help' => '', 'readParms' => '', 'writeParms' => '', 'class' => 'left', 'thclass' => 'left',  ),
              'user_extended_struct_parent' =>   array ( 'title' => LAN_CATEGORY, 'type' => 'dropdown', 'tab'=>1, 'data' => 'int', 'width' => 'auto', 'batch' => true, 'filter' => true, 'help' => '', 'readParms' => '', 'writeParms' => array('size'=>'xxlarge'), 'class' => 'left', 'thclass' => 'left',  ),
@@ -467,6 +467,11 @@ e107::js('footer-inline', js());
 
 		private function compileData($new_data)
 		{
+			if(isset($new_data['user_extended_struct_type']))
+			{
+				$new_data['user_extended_struct_type'] = (int) e107::getParser()->toNumber($new_data['user_extended_struct_type']);
+			}
+
 			$parms = array(
 				$new_data['field_include'],
 				$new_data['field_regex'],
@@ -542,6 +547,42 @@ e107::js('footer-inline', js());
 		}
 
 		/**
+		 * Says why when a field may not read the table and columns chosen for it; a stored choice may stay as it is.
+		 *
+		 * @param array $new_data the field as it will be saved
+		 * @param array $old_data the field as stored, empty for a new one
+		 * @return bool
+		 */
+		private function mayReadTable($new_data, $old_data)
+		{
+			$old_type = (int) varset($old_data['user_extended_struct_type']);
+			$old_values = rtrim(varset($old_data['user_extended_struct_values']), ',');
+			$type = varset($new_data['user_extended_struct_type'], $old_type);
+			$values = rtrim(varset($new_data['user_extended_struct_values'], $old_values), ',');
+
+			if($type !== EUF_DB_FIELD || $values === '' || ($old_type === EUF_DB_FIELD && $values === $old_values))
+			{
+				return true;
+			}
+
+			$ue = e107::getUserExt();
+
+			if(!$ue->isReadableDbField($values))
+			{
+				e107::getMessage()->addError($ue->getDbFieldRefusal());
+				return false;
+			}
+
+			if(!getperms('0') && !$ue->isReadableDbField($values, true))
+			{
+				e107::getMessage()->addError(defset('EXTLAN_DB_FIELD_MAIN_ADMIN_ONLY', "Only a main administrator may choose this table and these columns for a field. You can choose the names of the members, the news categories or the countries."));
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
 		 * @param string $parms a field's user_extended_struct_parms
 		 * @return string its include text, the part before the first ^,^
 		 */
@@ -605,6 +646,11 @@ e107::js('footer-inline', js());
 			if(!$this->maySaveIncludeText($new_data, array()))
 			{
 				$mes->addError(EXTLAN_INCLUDE_TEXT_SCRIPT_REFUSED);
+				return false;
+			}
+
+			if(!$this->mayReadTable($new_data, array()))
+			{
 				return false;
 			}
 
@@ -708,6 +754,11 @@ e107::js('footer-inline', js());
 			if(!$this->maySaveIncludeText($new_data, $old_data))
 			{
 				$mes->addError(EXTLAN_INCLUDE_TEXT_SCRIPT_REFUSED);
+				return false;
+			}
+
+			if(!$this->mayReadTable($new_data, $old_data))
+			{
 				return false;
 			}
 

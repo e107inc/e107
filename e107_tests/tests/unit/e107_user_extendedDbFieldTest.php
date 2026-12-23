@@ -8,7 +8,7 @@
  */
 
 /**
- * A DB Table Field reads neither the core preferences nor a column holding a credential, and reads any other table as before.
+ * A DB Table Field reads no credential and nothing e107 keeps for one person, for administrators or for a user class, and reads any other table as before.
  */
 class e107_user_extendedDbFieldTest extends \Test\Unit
 {
@@ -93,9 +93,94 @@ class e107_user_extendedDbFieldTest extends \Test\Unit
 		$this->assertSame(e107::getSystemUser(1, false)->getName(), $this->modelValue('user,user_id,user_name,user_name'));
 	}
 
-	public function testTheUserModelGivesNothingFromAPassword()
+	/**
+	 * @dataProvider columnsTheUserModelRefuses
+	 * @param string $values
+	 */
+	public function testTheUserModelGivesNothingFromAColumnNoFieldShows($values)
 	{
-		$this->assertNull($this->modelValue('user,user_id,user_password,user_name'));
+		$this->assertNull($this->modelValue($values));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function columnsTheUserModelRefuses()
+	{
+		return array(
+			'password'          => array('user,user_id,user_password,user_name'),
+			'address'           => array('user,user_id,user_email,user_name'),
+			'name with a hash'  => array('#user,user_id,user_email,user_name'),
+		);
+	}
+
+	/**
+	 * @dataProvider columnsNotForEverybody
+	 * @param string $values
+	 */
+	public function testAFieldOverWhatIsNotForEverybodyListsNothing($values)
+	{
+		$this->assertSame(self::FAILED, $this->ue->renderElement($this->struct($values), ''));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function columnsNotForEverybody()
+	{
+		return array(
+			'social login'          => array('user,user_id,user_xup'),
+			'chat message'          => array('chatbox,cb_id,cb_message'),
+			'private message'       => array('private_msg,pm_id,pm_text'),
+			'message, no text'      => array('private_msg,pm_id,pm_from'),
+			'forum post'            => array('forum_post,post_id,post_entry'),
+			'page text'             => array('page,page_id,page_text'),
+			'page text as sort'     => array('page,page_id,page_title,page_text'),
+			'news body'             => array('news,news_id,news_body'),
+			'members answers'       => array('user_extended,user_extended_id,user_hidden_fields'),
+			'capitals'              => array('Page,page_id,PAGE_TEXT'),
+			'table of a language'   => array('lan_french_page,page_id,page_text'),
+			'message in a language' => array('lan_french_private_msg,pm_id,pm_text'),
+			'spaces'                => array('page, page_id, page_text'),
+		);
+	}
+
+	/**
+	 * @dataProvider namedColumns
+	 * @param string $values
+	 * @param bool $everybody whether e107 shows these names to everybody
+	 */
+	public function testANameOrAnotherTableIsReadAsBefore($values, $everybody)
+	{
+		$this->assertTrue($this->ue->isReadableDbField($values));
+		$this->assertSame($everybody, $this->ue->isReadableDbField($values, true));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function namedColumns()
+	{
+		return array(
+			'member names'       => array('user,user_id,user_name,user_name', true),
+			'news categories'    => array('news_category,category_id,category_name', true),
+			'countries'          => array('user_extended_country,country_iso,country_name,country_name', true),
+			'categories, French' => array('lan_french_news_category,category_id,category_name', true),
+			'real names'         => array('user,user_id,user_login', false),
+			'names by real name' => array('user,user_id,user_name,user_login', false),
+			'page titles'        => array('page,page_id,page_title', false),
+			'forum names'        => array('forum,forum_id,forum_name', false),
+			'class names'        => array('userclass_classes,userclass_id,userclass_name', false),
+			'another plugin'     => array('fanfiction_authors,uid,penname,penname', false),
+		);
+	}
+
+	public function testARequiredFieldThatShowsNothingIsNotAskedFor()
+	{
+		$required = array('user_extended_struct_required' => 1, 'user_extended_struct_parms' => '^,^^,^');
+
+		$this->assertTrue($this->ue->user_extended_validate_entry('', $required + $this->struct('user,user_id,user_name')));
+		$this->assertFalse($this->ue->user_extended_validate_entry('', $required + $this->struct('private_msg,pm_id,pm_text')));
 	}
 
 	/**

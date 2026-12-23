@@ -2046,7 +2046,7 @@ function force_userupdate($currentUser)
 	if (!e107::getPref('disable_emailcheck',true) && !trim($currentUser['user_email'])) return true;
 
 	$structRows = e107::getDb()->createQueryBuilder()
-		->select('user_extended_struct_applicable', 'user_extended_struct_write', 'user_extended_struct_name', 'user_extended_struct_type')
+		->select('user_extended_struct_applicable', 'user_extended_struct_write', 'user_extended_struct_name', 'user_extended_struct_type', 'user_extended_struct_values')
 		->from('user_extended_struct')
 		->where('user_extended_struct_required', 1)
 		->where('user_extended_struct_applicable', '!=', e_UC_NOBODY)
@@ -2057,6 +2057,7 @@ function force_userupdate($currentUser)
 		{
 			if (!check_class($row['user_extended_struct_applicable'])) { continue; }		// Must be applicable to this user class
 			if (!check_class($row['user_extended_struct_write'])) { continue; }				// And user must be able to change it
+			if (e107::getUserExt()->isRefusedDbField($row)) { continue; }
 			$user_extended_struct_name = "user_{$row['user_extended_struct_name']}";
 			if (!isset($currentUser[$user_extended_struct_name]))
 			{
