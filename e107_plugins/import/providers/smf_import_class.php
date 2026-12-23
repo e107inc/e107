@@ -64,9 +64,7 @@ class smf_import extends base_import_class
 		    	$result = $this->ourDB->gen("SELECT * FROM {$this->DBPrefix}members WHERE `is_activated`=1");
 				if ($result === false)
 				{
-					$message = $this->ourDB->getLastErrorText();
-	  		        e107::getMessage()->addError($message);
-					return false;
+					return $this->queryFailed();
 				}
 			break;
 
@@ -77,9 +75,7 @@ class smf_import extends base_import_class
 				$result = $this->ourDB->gen($qry);
 				if ($result === false)
 				{
-					$message = $this->ourDB->getLastErrorText();
-	  		        e107::getMessage()->addError($message);
-	  		        return false;
+					return $this->queryFailed();
 				}
 			break;
 
@@ -115,6 +111,14 @@ class smf_import extends base_import_class
 		$this->copyUserInfo = false;
 		$this->currentTask = $task;
 		return TRUE;
+	}
+
+	/** @return false after showing the source database's error on the import page */
+	private function queryFailed()
+	{
+		e107::getMessage()->addError(htmlspecialchars($this->ourDB->getLastErrorText(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+
+		return false;
 	}
 
 
