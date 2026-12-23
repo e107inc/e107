@@ -688,6 +688,11 @@ class users_admin_ui extends e_admin_ui
 		$fieldtype = array();
 		foreach($this->extended as $key) // Grab Extended field data.
 		{
+			if(!isset($new_data['ue'][$key]) && e107::getUserExt()->isRefusedDbField($this->extendedData[$key]))
+			{
+				continue;
+			}
+
 			$update['data'][$key] = vartrue($new_data['ue'][$key],'_NULL_');
 		}
 

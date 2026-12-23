@@ -51,6 +51,60 @@ class e107_user_extended
 	private $catAttributes      = array();
 	private $lastError;
 
+	/** @var array tables of core and the bundled plugins that hold what is not for everybody: true for the whole table, or the columns */
+	private static $privateDbFields = array(
+		'admin_history'     => true,
+		'admin_log'         => true,
+		'alt_auth'          => true,
+		'audit_log'         => true,
+		'banlist'           => true,
+		'banner'            => array('banner_clientlogin', 'banner_description', 'banner_ip'),
+		'chatbox'           => array('cb_ip', 'cb_message'),
+		'comments'          => array('comment_author_email', 'comment_comment', 'comment_ip'),
+		'core'              => true,
+		'core_media'        => array('media_alt', 'media_caption', 'media_description', 'media_url'),
+		'core_media_cat'    => array('media_cat_diz'),
+		'dblog'             => true,
+		'download'          => array('download_author_email', 'download_description', 'download_mirror', 'download_url'),
+		'download_category' => array('download_category_description'),
+		'download_requests' => true,
+		'faqs'              => array('faq_answer', 'faq_author_ip'),
+		'faqs_info'         => array('faq_info_about', 'faq_info_metad'),
+		'featurebox'        => array('fb_fields', 'fb_text'),
+		'forum'             => array('forum_description'),
+		'forum_post'        => true,
+		'forum_t'           => array('thread_thread', 'thread_user'),
+		'generic'           => true,
+		'hero'              => array('hero_bullets', 'hero_description'),
+		'mail_content'      => true,
+		'mail_recipients'   => true,
+		'menus'             => array('menu_parms'),
+		'news'              => array('news_body', 'news_extended', 'news_meta_description', 'news_summary'),
+		'newsletter'        => array('newsletter_footer', 'newsletter_header', 'newsletter_subscribers', 'newsletter_text'),
+		'online'            => true,
+		'page'              => array('menu_text', 'page_fields', 'page_metadscr', 'page_text'),
+		'page_chapters'     => array('chapter_fields', 'chapter_meta_description'),
+		'polls'             => array('poll_ip'),
+		'private_msg'       => true,
+		'private_msg_block' => true,
+		'rss'               => array('rss_text'),
+		'session'           => true,
+		'submitnews'        => true,
+		'tmp'               => true,
+		'upload'            => array('upload_description', 'upload_email', 'upload_file'),
+		'user'              => array('user_email', 'user_ip', 'user_loginname', 'user_perms', 'user_prefs', 'user_xup'),
+		'user_extended'     => true,
+		'user_session'      => true,
+		'userclass_classes' => array('userclass_description'),
+	);
+
+	/** @var string[][] tables whose every row is for everybody, with the columns that hold names */
+	private static $publicDbFields = array(
+		'news_category'         => array('category_id', 'category_name', 'category_order', 'category_sef'),
+		'user'                  => array('user_id', 'user_name'),
+		'user_extended_country' => array('country_code', 'country_continent', 'country_iso', 'country_name', 'country_region'),
+	);
+
 	public function __construct()
 	{
 		$constants = array(
@@ -457,7 +511,8 @@ class e107_user_extended
 		$tp = e107::getParser();
 
 		$parms = explode('^,^', $params['user_extended_struct_parms']);
-		$requiredField = $params['user_extended_struct_required'] == 1;
+		$requiredField = $params['user_extended_struct_required'] == 1
+			&& !$this->isRefusedDbField($params);
 		$regex = $tp->toText($parms[1]);
 		$regexfail = $tp->toText($parms[2]);
 		if(defined($regexfail))
@@ -1449,8 +1504,13 @@ class e107_user_extended
 					}
 				}
 
-				if(!$this->isReadableDbField(array_slice($choices, 0, 4)))
+				if(empty($error) && !$this->isReadableDbField($choices))
 				{
+					if(deftrue('e_ADMIN_AREA'))
+					{
+						return "<span class='text-danger'>".$this->getDbFieldRefusal()."</span>";
+					}
+
 					$error = true;
 				}
 
@@ -1866,31 +1926,67 @@ class e107_user_extended
 
 
 	/**
-	 * @param string|string[] $values a DB Table Field's user_extended_struct_values: its table, then the columns it reads
-	 * @return bool false when the table is one core keeps credentials or logs in, or a column's name says it holds a password, salt, session, token or secret, or it is the address or name members sign in with or their settings, which hold a second password hash
+	 * Whether a DB Table Field may show what it reads: not a credential, and not what e107 keeps for one person, for administrators or for a user class.
+	 *
+	 * @param string|string[] $values the field's user_extended_struct_values: its table, then the columns it reads
+	 * @param bool $namesOnly true to accept only names that e107 shows to everybody
+	 * @return bool
 	 */
-	public function isReadableDbField($values)
+	public function isReadableDbField($values, $namesOnly = false)
 	{
-		$identifiers = array_map('trim', is_array($values) ? $values : explode(',', (string) $values));
-		$table = strtolower((string) array_shift($identifiers));
-		$readable = !in_array($table, array('core', 'tmp', 'session', 'user_session', 'online', 'generic', 'admin_log', 'audit_log', 'dblog', 'admin_history', 'mail_recipients', 'alt_auth'), true);
+		$columns = array_slice(is_array($values) ? $values : explode(',', (string) $values), 0, 4);
+		$columns = array_map('strtolower', array_map('trim', $columns));
+		$table = $this->ownTableName((string) array_shift($columns));
+		$columns = array_filter($columns, 'strlen');
 
-		foreach($identifiers as $column)
+		if($namesOnly)
 		{
-			$column = strtolower((string) $column);
-
-			if(preg_match('/passw|pwd|salt|sess|token|secret/', $column) || ($table === 'user' && in_array($column, array('user_email', 'user_loginname', 'user_prefs'), true)))
-			{
-				$readable = false;
-			}
+			return isset(self::$publicDbFields[$table]) && !array_diff($columns, self::$publicDbFields[$table]);
 		}
+
+		$private = varset(self::$privateDbFields[$table], array());
+		$readable = $private !== true && !array_intersect($columns, $private) && !preg_grep('/passw|pwd|salt|sess|token|secret/', $columns)
+			&& !preg_grep('/[^a-z0-9_]/', array_merge(array($table), $columns));
 
 		if(!$readable)
 		{
-			e107::getDebug()->log("DB Field reads a table or column that holds credentials, so it is not loaded");
+			e107::getDebug()->log("DB Field reads a table or column that not everybody may see, so it is not loaded");
 		}
 
 		return $readable;
+	}
+
+
+	/**
+	 * @param array $struct a field's row of user_extended_struct
+	 * @return bool true for a DB Table Field that has no box to fill in, because {@see e107_user_extended::isReadableDbField()} says no
+	 */
+	public function isRefusedDbField($struct)
+	{
+		return (int) $struct['user_extended_struct_type'] === EUF_DB_FIELD && !$this->isReadableDbField($struct['user_extended_struct_values']);
+	}
+
+
+	/**
+	 * @return string what to tell an administrator when {@see e107_user_extended::isReadableDbField()} says no
+	 */
+	public function getDbFieldRefusal()
+	{
+		e107::coreLan('users_extended', true);
+
+		return defset('EXTLAN_DB_FIELD_NOT_PUBLIC', "This table or column can't be shown in a field, because not everybody may see what is in it. Please choose a column with a name or a title. The answers that members have already given are kept.");
+	}
+
+
+	/**
+	 * @param string $table
+	 * @return string for a language's copy of a table in the lists above, the name of that table
+	 */
+	private function ownTableName($table)
+	{
+		$owned = implode('|', array_keys(self::$privateDbFields + self::$publicDbFields));
+
+		return preg_replace('/^lan_.+_('.$owned.')$/', '$1', $table);
 	}
 
 
