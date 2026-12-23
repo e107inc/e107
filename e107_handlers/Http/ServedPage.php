@@ -26,7 +26,7 @@ final class ServedPage
 
 	/**
 	 * @param string $origin the scheme, host name and port of the request
-	 * @param 'script'|'address'|'item'|'front'|'other' $kind a script that runs, a friendly address as it was asked for, a news item, news category, custom page, chapter or book at the address e107 writes for it, the front page, or a page no address names
+	 * @param 'script'|'address'|'item'|'front'|'other' $kind a script that runs, a friendly address as it was asked for, a news item, news category, custom page, chapter, book, forum board or topic at the address e107 writes for it, the front page, or a page no address names
 	 * @param string $path decoded, from the site's folder, '' for the front page and for a page no address names
 	 */
 	public function __construct($origin, $kind, $path = '')
@@ -89,7 +89,7 @@ final class ServedPage
 		$plugins = new \e_url();
 		$route = $plugins->matchRoute();
 
-		return $route === null ? self::ofModuleAddress($origin) : self::ofPluginAddress($origin, $route['plug']);
+		return $route === null ? self::ofModuleAddress($origin) : self::ofPluginAddress($origin, $route);
 	}
 
 	/**
@@ -112,21 +112,39 @@ final class ServedPage
 
 	/**
 	 * @param string $origin
-	 * @param string $plugin
+	 * @param array $route as {@see \e_url::matchRoute()} returns it
 	 * @return ServedPage
 	 */
-	private static function ofPluginAddress($origin, $plugin)
+	private static function ofPluginAddress($origin, array $route)
 	{
 		$asked = self::askedBelow(e_HTTP);
+		$own = $route['plug'] === 'forum' ? ItemAddress::ofForum(basename($route['file']), $route['get'] + $_GET) : null;
 
-		if($asked === '' || !self::isPickedByQuery())
+		if($asked === '' || $own === '')
 		{
-			return new self($origin, $asked === '' ? 'other' : 'address', $asked);
+			return new self($origin, 'other');
+		}
+
+		if($own !== null)
+		{
+			return new self($origin, 'item', $own);
+		}
+
+		if(strpos($asked, '&') !== false)
+		{
+			return new self($origin, 'other');
+		}
+
+		$hasTakenQuery = strpos(http_build_query($route['get'], '', '&'), '%3F') !== false && \eHelper::removeTrackers(self::askedVariables());
+
+		if(self::isSortedDownloadCategory($route) || (!self::isPickedByQuery() && !$hasTakenQuery))
+		{
+			return new self($origin, 'address', $asked);
 		}
 
 		list($name) = explode('/', $asked);
 
-		return $plugin === \e107::getPref('url_main_module') ? new self($origin, 'other') : new self($origin, 'address', $name);
+		return $route['plug'] === \e107::getPref('url_main_module') ? new self($origin, 'other') : new self($origin, 'address', $name);
 	}
 
 	/**
@@ -140,7 +158,7 @@ final class ServedPage
 		$asked = self::askedBelow($folder);
 		list($name) = explode('/', $asked);
 
-		if($name === '' || $name === 'index.php')
+		if($name === '' || $name === 'index.php' || strpos($asked, '&') !== false)
 		{
 			return new self($origin, 'other');
 		}
@@ -176,6 +194,23 @@ final class ServedPage
 	}
 
 	/**
+	 * @param array $route as {@see \e_url::matchRoute()} returns it
+	 * @return bool whether this is the address of a download category with the query its own sort links have
+	 */
+	private static function isSortedDownloadCategory(array $route)
+	{
+		if($route['plug'] !== 'download' || $route['key'] !== 'category' || !isset($route['get']['id']) || !ctype_digit($route['get']['id']))
+		{
+			return false;
+		}
+
+		$query = self::askedQuery();
+		parse_str($query, $asked);
+
+		return $asked === $_GET && (bool) preg_match('#^action=list&order=\w+&sort=(?:asc|desc)&view=\d+&from=\d+&id='.$route['get']['id'].'$#D', $query);
+	}
+
+	/**
 	 * @return bool whether the query names what a page's script shows, ahead of the address
 	 */
 	private static function isPickedByQuery()
@@ -188,21 +223,30 @@ final class ServedPage
 	 */
 	private static function askedVariables()
 	{
-		$parts = explode('?', str_replace('&amp;', '&', e_REQUEST_URI), 2);
-		parse_str(isset($parts[1]) ? $parts[1] : '', $asked);
+		parse_str(self::askedQuery(), $asked);
 
 		return $asked + $_GET;
 	}
 
 	/**
+	 * @return string the query of the asked address
+	 */
+	private static function askedQuery()
+	{
+		$parts = explode('?', str_replace('&amp;', '&', e_REQUEST_URI), 2);
+
+		return isset($parts[1]) ? $parts[1] : '';
+	}
+
+	/**
 	 * @param string $folder
-	 * @return string the asked address, '' when it is outside the folder, spells a plain character or a slash in percent-encoding, or has an ampersand or a dot segment
+	 * @return string the asked address, '' when it is outside the folder, spells a plain character or a slash in percent-encoding, or has a dot segment
 	 */
 	private static function askedBelow($folder)
 	{
 		$path = (string) self::pathBelow(e_REQUEST_HTTP, $folder);
 		$isEncodedNeedlessly = preg_match('#%(?:2[DEF]|3[0-9]|[46][1-9A-F]|[57][0-9A]|5[CF]|7E)#i', e_REQUEST_HTTP);
 
-		return $isEncodedNeedlessly || preg_match('#&|(?:^|/)\.\.?(?:/|$)#', $path) ? '' : $path;
+		return $isEncodedNeedlessly || preg_match('#(?:^|/)\.\.?(?:/|$)#', $path) ? '' : $path;
 	}
 }

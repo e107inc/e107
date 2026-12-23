@@ -131,14 +131,14 @@ class e_url
 	/**
 	 * The e_url.php route this request takes, found without acting on it; {@see e_url::run()} acts on the same match.
 	 *
-	 * @return array|null the route's plugin ('plug'), key ('key'), config entry with its regex resolved for the alias ('config'), 'file' and the 'query' the page reads as e_QUERY, or null when no route sets the page
+	 * @return array|null the route's plugin ('plug'), key ('key'), config entry with its regex resolved for the alias ('config'), 'file', the 'query' the page reads as e_QUERY and the variables it sets in $_GET ('get'), or null when no route sets the page
 	 */
 	public function matchRoute()
 	{
 		$matches = $this->matches();
 		$last = empty($matches) ? null : end($matches);
 
-		return ($last !== null && $last['exists']) ? array_intersect_key($last, array_flip(array('plug', 'key', 'config', 'file', 'query'))) : null;
+		return ($last !== null && $last['exists']) ? array_intersect_key($last, array_flip(array('plug', 'key', 'config', 'file', 'query', 'get'))) : null;
 	}
 
 	/**
