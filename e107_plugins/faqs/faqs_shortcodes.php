@@ -243,7 +243,7 @@ class faqs_shortcodes extends e_shortcode
 	function sc_faq_category_description($parm='')
 	{
 		$tp = e107::getParser();
-		return $tp->toHTML($this->var['faq_info_about'],true, 'BODY');	
+		return $tp->toHTML($tp->storedLayoutWithoutScript($this->var['faq_info_about']),true, 'BODY');	
 		
 	}
 	
@@ -289,7 +289,7 @@ class faqs_shortcodes extends e_shortcode
 	function sc_faq_cat_diz()
 	{
 		$tp = e107::getParser();
-		return $tp->toHTML($this->var['faq_info_about'], true);	
+		return $tp->toHTML($tp->storedLayoutWithoutScript($this->var['faq_info_about']), true);	
 	}
 
 	function sc_faq_icon()

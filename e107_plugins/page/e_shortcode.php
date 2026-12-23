@@ -125,7 +125,7 @@ class page_shortcodes extends e_shortcode
 		
 		function sc_page_chapter_description($parm='')
 		{
-			return e107::getParser()->toHTML($this->var['chapter_meta_description'],true);		
+			return e107::getParser()->toHTML(e107::getParser()->storedLayoutWithoutScript($this->var['chapter_meta_description']),true);		
 		}
 		
 		/**

@@ -341,7 +341,7 @@ if(!class_exists('plugin_pm_pm_shortcodes'))
 				{
 					list($timestamp, $fromid, $rand, $filename) = explode("_", $a, 4);
 					$url = $this->url('action/get', array('id' => $this->var['pm_id'], 'index' => $i));
-					$ret .= $tp->toGlyph('fa-paperclip')."<a href='".$url."'>{$filename}</a><br />";
+					$ret .= $tp->toGlyph('fa-paperclip')."<a href='".$url."'>".$tp->attributeValue($filename)."</a><br />";
 					$i++;
 				}
 				$ret = (string) substr($ret, 0, -3);

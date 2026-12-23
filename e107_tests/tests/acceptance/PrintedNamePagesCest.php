@@ -171,11 +171,12 @@ class PrintedNamePagesCest
 	}
 
 	/**
-	 * @param AcceptanceTester $I
+	 * @example { "theme": "bootstrap3" }
+	 * @example { "theme": "bootstrap5" }
 	 */
-	public function theBookPagesNameTheirBooksAndChapters(AcceptanceTester $I)
+	public function theBookPagesNameTheirBooksAndChapters(AcceptanceTester $I, \Codeception\Example $example)
 	{
-		$I->haveSiteTheme('bootstrap5');
+		$I->haveSiteTheme($example['theme']);
 		$I->haveSitePrefUntilAfter('listBooks', 1);
 		$I->haveSitePrefUntilAfter('listBooksTemplate', 'default');
 

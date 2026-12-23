@@ -310,7 +310,7 @@ class pageClass
 					'BOOK_NAME' 		=> $tp->toHTML($tp->storedHtmlWithoutScript($row['chapter_name'], false)),
 					'BOOK_ANCHOR'		=> $frm->name2id($row['chapter_name']),
 					'BOOK_ICON'			=> $this->chapterIcon($row['chapter_icon']),
-					'BOOK_DESCRIPTION'	=> $tp->toHTML($row['chapter_meta_description'],true,'BODY'),
+					'BOOK_DESCRIPTION'	=> $tp->toHTML($tp->storedLayoutWithoutScript($row['chapter_meta_description']),true,'BODY'),
 					'CHAPTERS'			=> $listChapters['text'],
 					'BOOK_URL'			=> e107::getUrl()->create('page/book/index', $sef,'allow=chapter_id,chapter_sef,book_sef,page_sef') 
 				);
@@ -397,7 +397,7 @@ class pageClass
 				'BOOK_NAME' 		=> $tp->toHTML($tp->storedHtmlWithoutScript($brow['chapter_name'], false)),
 				'BOOK_ANCHOR'		=> $frm->name2id($brow['chapter_name']),
 				'BOOK_ICON'			=> $this->chapterIcon($brow['chapter_icon']),
-				'BOOK_DESCRIPTION'	=> $tp->toHTML($brow['chapter_meta_description'],true,'BODY'),
+				'BOOK_DESCRIPTION'	=> $tp->toHTML($tp->storedLayoutWithoutScript($brow['chapter_meta_description']),true,'BODY'),
 			);
 		
 		$caption = $tp->parseTemplate($template['caption'], true, $bvar);
@@ -422,13 +422,13 @@ class pageClass
 					'BOOK_NAME' 		=> $tp->toHTML($tp->storedHtmlWithoutScript($row['book_name'], false)),
 					'BOOK_ANCHOR'		=> $frm->name2id($row['book_name']),
 					'BOOK_ICON'			=> $this->chapterIcon($row['book_icon']),
-					'BOOK_DESCRIPTION'	=> $tp->toHTML($row['book_description'],true,'BODY'),
+					'BOOK_DESCRIPTION'	=> $tp->toHTML($tp->storedLayoutWithoutScript($row['book_description']),true,'BODY'),
 					
 					'CHAPTER_NAME' 			=> $tp->toHTML($tp->storedHtmlWithoutScript($row['chapter_name'], false)),
 					'CHAPTER_ANCHOR'		=> $frm->name2id($row['chapter_name']),
 					'CHAPTER_ICON'			=> $this->chapterIcon($row['chapter_icon']),
 					'CHAPTER_IMAGE'			=> new \e107\Pages\ChapterImage($tp, $row['chapter_image']),
-					'CHAPTER_DESCRIPTION'	=> $tp->toHTML($row['chapter_meta_description'],true,'BODY'),
+					'CHAPTER_DESCRIPTION'	=> $tp->toHTML($tp->storedLayoutWithoutScript($row['chapter_meta_description']),true,'BODY'),
 					'PAGES'					=> $tmp['text'],
 					'CHAPTER_URL'			=> e107::getUrl()->create('page/chapter/index', $row,'allow=chapter_id,chapter_sef,book_sef') 
 				);
@@ -607,7 +607,7 @@ class pageClass
 					'CHAPTER_ANCHOR'		=> $frm->name2id($row['chapter_name']),
 					'CHAPTER_ICON'			=> $this->chapterIcon($row['chapter_icon']),
 					'CHAPTER_IMAGE'			=> new \e107\Pages\ChapterImage($tp, $row['chapter_image']),
-					'CHAPTER_DESCRIPTION'	=> $tp->toHTML($row['chapter_meta_description'], true,'BODY'),
+					'CHAPTER_DESCRIPTION'	=> $tp->toHTML($tp->storedLayoutWithoutScript($row['chapter_meta_description']), true,'BODY'),
 					'CHAPTER_BREADCRUMB'	=> (!empty($_GET['ch']) && (empty($row['chapter_parent']) || $this->batch->getBook($row['chapter_parent']))) ? $frm->breadcrumb($bread) : ''
 		);		
 	

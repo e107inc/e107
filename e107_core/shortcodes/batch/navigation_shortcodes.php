@@ -98,7 +98,9 @@ require_once(__DIR__.'/navigation_shortcodes_legacy.php');
 				$link = $this->var['link_name'];
 			}
 
-			return e107::getParser()->toHTML($link, false, 'defs');
+			$tp = e107::getParser();
+
+			return $tp->toHTML($tp->storedLayoutWithoutScript($link, false), false, 'defs');
 		}
 
 
