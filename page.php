@@ -788,6 +788,7 @@ class pageClass
 
 		// ---- New --- -
 		$this->page['page_text'] 	    = $this->pageToRender;
+		$this->page['page_text_rendered'] = !empty($this->multipageFlag);
 	//	$this->page['np'] 			    = $pagenav;
 		$this->page['rating'] 		    = $rating;
 		$this->page['comments'] 	    = $comments;

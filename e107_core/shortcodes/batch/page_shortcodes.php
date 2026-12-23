@@ -130,7 +130,7 @@ class cpage_shortcodes extends e_shortcode
 			$text = $tp->stripBlockTags($readAsOne ? $tp->inOneReading($text) : $text);
 		}
 
-		if(!empty($parm['raw']))
+		if(!empty($parm['raw']) || !empty($this->var['page_text_rendered']))
 		{
 			return $text;
 		}

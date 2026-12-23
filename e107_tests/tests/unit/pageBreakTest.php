@@ -69,6 +69,41 @@ class pageBreakTest extends \Codeception\Test\Unit
 	 */
 	public function testAPartIsReadAsAPieceOfItsWholePage($text, $part, $shown, $notShown)
 	{
+		$page = $this->open($text, '.'.$part);
+
+		self::assertStringContainsString($shown, $page);
+		self::assertStringNotContainsString($notShown, $page);
+	}
+
+	public function testAPartIsRenderedAsAPageWithoutBreaksIs()
+	{
+		$texts = array(
+			'<p title=&quot;&amp;quot;a&amp;quot;&quot;>first</p>',
+			'<p>[link]/a&#039;b[/link]</p>',
+			'<p>[quote=a&#039;b]c[/quote]</p>',
+			'<p>[code]<b>a &amp;quot; b</b>[/code]</p>',
+			'<p>a &amp;quot; &amp;amp; b</p>',
+		);
+
+		foreach($texts as $text)
+		{
+			e107::getBB()->setClass('page');
+			$once = e107::getParser()->toHTML($text, true, 'BODY');
+			e107::getBB()->clearClass();
+
+			self::assertStringContainsString($once, $this->open($text, ''), $text);
+			self::assertStringContainsString($once, $this->open($text.'[newpage]<p>second</p>', '.0'), $text);
+			self::assertStringContainsString($once, $this->open('<p>first</p>[newpage]'.$text, '.1'), $text);
+		}
+	}
+
+	/**
+	 * @param string $text
+	 * @param string $part a dot and the number of the part, or ''
+	 * @return string the page a visitor gets
+	 */
+	private function open($text, $part)
+	{
 		$id = e107::getDb()->insert('page', array(
 			'page_title'     => self::TITLE,
 			'page_sef'       => '',
@@ -80,9 +115,6 @@ class pageBreakTest extends \Codeception\Test\Unit
 			'page_template'  => 'default',
 		));
 
-		$page = $this->openAsScriptClass(e_UC_NOBODY, 'page.php', $id.'.'.$part);
-
-		self::assertStringContainsString($shown, $page);
-		self::assertStringNotContainsString($notShown, $page);
+		return $this->openAsScriptClass(e_UC_NOBODY, 'page.php', $id.$part);
 	}
 }
