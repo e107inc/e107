@@ -896,11 +896,15 @@ class banlist_form_ui extends e_admin_form_ui
 		$pref = e107::getPref();
 		$date = e107::getDate();
 		$opts = $this->banexpires();
+
+		if(!empty($curVal))
+		{
+			$opts[$curVal] = e107::getParser()->toDate($curVal, 'short');
+		}
 			 		
 		switch($mode)
 		{
 			case 'read': // List Page
-				$id = $this->getController()->getListModel()->get('banlist_id');
 			//	$val =  ($curVal ? strftime($pref['ban_date_format'], $curVal).(($curVal < time()) ? ' ('.BANLAN_34.')' : '') : LAN_NEVER); // ."<br />".$this->banexpires();
 			//	$val .= " (".$curVal.")";
 				// $mod = preg_replace('/[^\w]/', '', vartrue($_GET['mode'], ''));
@@ -913,17 +917,11 @@ class banlist_form_ui extends e_admin_form_ui
 					$val = 	BANLAN_34;
 				}
 									
-				$source = str_replace('"',"'",json_encode($opts));
-				return "<a class='e-tip e-editable' data-name='banlist_banexpires' data-source=\"".$source."\"  data-type='select' data-pk='".$id."' data-url='".e_SELF."?mode=&amp;action=inline&amp;id={$id}&amp;ajax_used=1' href='#'>".$val."</a>";
+				return $this->renderInline('banlist_banexpires', $this->getController()->getListModel()->get('banlist_id'), BANLAN_124, $curVal, $val, 'select', $opts);
 				
 			break;
 			
 			case 'write': // Edit Page
-				if(!empty($curVal))
-				{
-					$opts[$curVal] = e107::getParser()->toDate($curVal, 'short');
-				}
-
 				return $this->select('banlist_banexpires',$opts, $curVal);
 				// return $frm->text('banlist_banexpires',$curVal);		
 			break;
