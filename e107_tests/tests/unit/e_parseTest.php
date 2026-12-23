@@ -5293,6 +5293,104 @@ Your browser does not support the audio tag.
 		}
 	}
 
+	/**
+	 * @return array[]
+	 */
+	public function addressesReadAsTheyAreShown()
+	{
+		return array(
+			'a block first'               => array('[hide]x[/hide]java{e_CORE}script:void(0)'),
+			'a block with a class'        => array('[hide=253]x[/hide]java{e_HANDLER}script:void(0)'),
+			'two blocks'                  => array('[hide]x[/hide] [hide]y[/hide]java{e_SYSTEM}script:void(0)'),
+			'a block in a block'          => array('[hide]x[hide]y[/hide][/hide]java{e_CORE}script:void(0)'),
+			'an open brace in the block'  => array('[hide]{[/hide]java{e_CORE}script:void(0)//}'),
+			'a constant in a constant'    => array('[hide]x[/hide]java{e_{e_HANDLER}CORE}script:void(0)'),
+			'letters as references'       => array('[hide]x[/hide]&#106;ava{e_CORE}script:void(0)'),
+			'a line break in the address' => array("[hide]x[/hide]java\n{e_CORE}script:void(0)"),
+			'another scheme'              => array('[hide]x[/hide]da{e_CORE}ta:text/html,x'),
+		);
+	}
+
+	/**
+	 * @dataProvider addressesReadAsTheyAreShown
+	 * @param string $address
+	 */
+	public function testAnAddressIsReadWithItsHideBlocksAndConstantsTakenOut($address)
+	{
+		self::assertSame('<a href="#---sanitized---#">notes</a>', $this->tp->cleanHtml('<a href="' . $address . '">notes</a>'));
+	}
+
+	/**
+	 * @dataProvider addressesReadAsTheyAreShown
+	 * @param string $address
+	 */
+	public function testAStoredAddressIsReadAsItIsShown($address)
+	{
+		foreach (array('BODY', 'USER_BODY', 'E_BODY') as $context)
+		{
+			self::assertStringStartsWith('<a href="#', $this->tp->toHTML('<a href=&quot;' . $address . '&quot;>notes</a>', true, $context), $context);
+		}
+
+		self::assertStringStartsWith('<iframe src="#', $this->tp->replaceConstants($this->tp->toHTML('<iframe src="' . $address . '"></iframe>', true), 'full'));
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function markupWithConstants()
+	{
+		return array(
+			'a constant with no address' => array('<a href="java{e_CORE}script:void(0)">notes</a>', '<a href="#javascript:void(0)">notes</a>'),
+			'single quotes'              => array("<iframe src='java{e_HANDLER}script:void(0)'></iframe>", "<iframe src='#javascript:void(0)'></iframe>"),
+			'quotes as entities'         => array('<a href=&quot;java{e_CORE}script:void(0)&quot;>notes</a>', '<a href=&quot;#javascript:void(0)&quot;>notes</a>'),
+			'one address of two'         => array('<a href="java{e_CORE}script:void(0)">a</a><a href="a{e_CORE}.php">b</a>', '<a href="#javascript:void(0)">a</a><a href="a.php">b</a>'),
+			'a script as typed'          => array('<a href="javascript:void(\'{e_CORE}\')">notes</a>', '<a href="javascript:void(\'\')">notes</a>'),
+			'another attribute'          => array('<a title="java{e_CORE}script: notes">notes</a>', '<a title="javascript: notes">notes</a>'),
+			'text'                       => array('<p>java{e_CORE}script: notes</p>', '<p>javascript: notes</p>'),
+			'no markup'                  => array('java{e_CORE}script:', 'javascript:'),
+			'a stray quote before it'    => array('<a title=&quot;&quot;&quot; href=&quot;java{e_CORE}script:void(0)&quot;>notes</a>', '<a title=&quot;&quot;&quot; href=&quot;#javascript:void(0)&quot;>notes</a>'),
+			'an angle bracket in it'     => array('<a href=&quot;java{e_CORE}script:void(0)//>&quot;>notes</a>', '<a href=&quot;#javascript:void(0)//>&quot;>notes</a>'),
+			'an address in a title'      => array('<b title="href=\'{e_CORE}data:1">a</b> it\'s <b title="b">c</b>', '<b title="href=\'#data:1">a</b> it\'s <b title="b">c</b>'),
+			'an address in an address'   => array('<a href="/a;href=&quot;{e_CORE}data:1">a</a> &quot; <a href="b">c</a>', '<a href="/a;href=&quot;#data:1">a</a> &quot; <a href="b">c</a>'),
+			'an address left open'       => array('<b title="href=\'{e_CORE}data:1">a</b><p>notes</p>', '<b title="href=\'#data:1">a</b><p>notes</p>'),
+		);
+	}
+
+	/**
+	 * @dataProvider markupWithConstants
+	 * @param string $html
+	 * @param string $expected
+	 */
+	public function testConstantsAreReplacedInMarkup($html, $expected)
+	{
+		self::assertSame($expected, $this->tp->replaceConstants($html, 'full'));
+	}
+
+	public function testConstantsAreReplacedBesideAVeryLongValue()
+	{
+		foreach (array('"', '&quot;') as $quote)
+		{
+			$image = '<img src=' . $quote . 'data:image/png;base64,' . str_repeat('A', 1500000) . $quote . ' alt=' . $quote . 'a%s' . $quote . '>';
+
+			self::assertTrue(sprintf($image, '') === $this->tp->replaceConstants(sprintf($image, '{e_CORE}'), 'full'), $quote);
+		}
+	}
+
+	public function testAQueryStringWithABlockInItIsKept()
+	{
+		foreach (array('[hide]x[/hide]data:1', '[hide]data:1[/hide]') as $query)
+		{
+			self::assertStringStartsWith('<a href="{e_PLUGIN}notes.php?q=', $this->tp->cleanHtml('<a href="{e_PLUGIN}notes.php?q=' . $query . '">notes</a>'));
+		}
+	}
+
+	public function testAUrlIsReadWithoutItsPlaceholders()
+	{
+		self::assertSame('#', $this->tp->toUrlAttribute('java{NO_SUCH}script:void(0)', '#'));
+		self::assertSame('{e_PLUGIN}notes.php?a={B}', $this->tp->toUrlAttribute('{e_PLUGIN}notes.php?a={B}', '#'));
+		self::assertSame('{e_PLUGIN}a:b', $this->tp->toUrlAttribute('{e_PLUGIN}a:b', '#'));
+	}
+
 	public function testAConstantOrAShortcodeInAnAttributeIsKept()
 	{
 		$kept = array(

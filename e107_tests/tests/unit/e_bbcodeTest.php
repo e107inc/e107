@@ -864,24 +864,93 @@
 				'external link'  => array('[link=external][hide]x[/hide]javascript:alert(1)[/link]'),
 				'nested blocks'  => array('[link][hide]x[hide]y[/hide][/hide]javascript:alert(1)[/link]'),
 				'two blocks'     => array('[link][hide]x[/hide][hide]y[/hide]data:text/html,x[/link]'),
+				'before an href' => array('<a href="[hide]x[/hide]javascript:void(0)">y</a>'),
+				'before a src'   => array('<iframe src=\'[hide]x[/hide] [hide]y[/hide]javascript:void(0)\'></iframe>'),
+				'in a block'     => array('[hide]z[hide]<a href="[hide]x[/hide]javascript:void(0)">y</a>[/hide][/hide]'),
 			);
 		}
 
 
 		public function testABlockBeforeAnOrdinaryAddressKeepsTheLink()
 		{
+			foreach($this->shownWithoutHiddenContent(array('[url][hide]x[/hide]http://example.com/a?b=1[/url]', '[link][hide]x[/hide]http://example.com/a?b=1[/link]')) as $html)
+			{
+				self::assertSame(1, preg_match('#href=["\'] http://example\.com/a\?b=1["\']#', $html), $html);
+			}
+		}
+
+
+		public function testABlockInAnAttributeLeavesASpace()
+		{
+			$expected = array(
+				'<a href="[hide]x[/hide]http://example.com/a?b=1">y</a>' => '<a href=" http://example.com/a?b=1">y</a>',
+				'<a href="javascript:go(\'[hide]x[/hide]\')">y</a>'      => '<a href="javascript:go(\' \')">y</a>',
+				'<b title="a[hide]x[/hide]b">y</b>'                      => '<b title="a b">y</b>',
+				'<b title="[hide]x[/hide]javascript: notes">y</b>'       => '<b title=" javascript: notes">y</b>',
+				'<b title="href=\'[hide]x[/hide]data:1">y</b> it\'s <b title="/a">z</b>' => '<b title="href=\'# data:1">y</b> it\'s <b title="/a">z</b>',
+			);
+
+			self::assertSame($expected, $this->shownWithoutHiddenContent(array_keys($expected)));
+		}
+
+
+		/**
+		 * @return array[]
+		 */
+		public function textsWithALinkAfterAnAddress()
+		{
+			return array(
+				'an address with a block'     => array('[url]http://example.com/;href="[hide]x[/hide]data:1[/url] &amp;quot; [url=http://example.com//title=b//]notes[/url]'),
+				'a quotation with a constant' => array('[quote=;href="{e_CORE}data:1]x[/quote] &amp;quot; [url=http://example.com//title=b//]notes[/url]'),
+			);
+		}
+
+
+		/**
+		 * @dataProvider textsWithALinkAfterAnAddress
+		 * @param string $text
+		 */
+		public function testALinkAfterAnAddressStaysALink($text)
+		{
+			$text = e107::getParser()->toDB($text, false, false, 'no_html');
+
+			foreach($this->shownWithoutHiddenContent(array($text), 'BODY') as $html)
+			{
+				$document = new DOMDocument();
+				self::assertTrue(@$document->loadHTML('<html><body>' . $html . '</body></html>'));
+
+				$addresses = array();
+
+				foreach($document->getElementsByTagName('a') as $link)
+				{
+					$addresses[] = $link->getAttribute('href');
+				}
+
+				self::assertContains('http://example.com//title=b//', $addresses, $html);
+			}
+		}
+
+
+		/**
+		 * @param string[] $texts
+		 * @param string   $context
+		 * @return string[] each text => its HTML for a reader who may not see what is in [hide]
+		 */
+		private function shownWithoutHiddenContent($texts, $context = '')
+		{
 			$this->holdHideGlobals();
 
 			try
 			{
 				$this->allowHiddenContent(false);
+				$shown = array();
 
-				foreach(array('[url][hide]x[/hide]http://example.com/a?b=1[/url]', '[link][hide]x[/hide]http://example.com/a?b=1[/link]') as $text)
+				foreach($texts as $text)
 				{
-					$html = e107::getParser()->toHTML($text, true);
-
-					self::assertSame(1, preg_match('#href=["\'] http://example\.com/a\?b=1["\']#', $html), $html);
+					$shown[$text] = e107::getParser()->toHTML($text, true, $context);
 				}
+
+				return $shown;
 			}
 			finally
 			{
