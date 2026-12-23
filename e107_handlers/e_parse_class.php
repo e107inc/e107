@@ -8661,14 +8661,16 @@ class e_parse
 			}
 		}
 
-		$inert = array('&#036;' => '&amp;#036;', '&#092;' => '&amp;#092;', '&#123;' => '&amp;#123;', '&#125;' => '&amp;#125;', '&#91;' => '&amp;#91;', '&#091;' => '&amp;#091;');
+		$bracket = '(?=(?:amp;)*+(?:#0*+(?:9[13]|12[35])(?![0-9])|#x0*+[57][bd](?![0-9a-f])|[lr](?:cub|brace|sqb|brack);))~i';
+		$inert = array('&#036;' => '&amp;#036;', '&#092;' => '&amp;#092;');
 		$quotes = array('&amp;quot;' => '&quot;', '&amp;#039;' => '&#039;', '&quot;' => '"', '&#039;' => "'");
 		$quotesInTags = array('&quot;' => '&#x22;', '&amp;quot;' => '&#x26;quot;', '&amp;#039;' => '&#x26;#039;', '&amp;#39;' => '&#x26;#39;');
 
 		$keep = $frames ? null : array_diff($this->allowedTags, array('iframe', 'noscript'));
+		$value = preg_replace('~&' . $bracket, '&amp;', $value);
 		$html = $this->cleanHtmlWithoutScript(strtr($value, $quotes + $inert), true, $keep);
 
-		return strtr($html, $quotesInTags + array_flip($inert));
+		return preg_replace('~&amp;' . $bracket, '&', strtr($html, $quotesInTags + array_flip($inert)));
 	}
 
 	/**

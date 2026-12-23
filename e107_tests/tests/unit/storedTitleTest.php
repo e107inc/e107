@@ -89,6 +89,13 @@ class storedTitleTest extends \Codeception\Test\Unit
 			'a handler without quotes'       => array('<img src=/tea.png onload=go()> Tea', '<img src="/tea.png"> Tea'),
 			'a handler after a slash'        => array('<b/onclick=go()>Tea</b>', '<b>Tea</b>'),
 			'a bracket as an entity'         => array('&#91;b]Which&#91;/b] <b onclick=go()>tea</b>?', '&#91;b]Which&#91;/b] <b>tea</b>?'),
+			'a closing bracket as an entity' => array('[b&#93;Which[/b&#93; <b onclick=go()>tea</b>?', '[b&#93;Which[/b&#93; <b>tea</b>?'),
+			'a bracket by its name'          => array('&lsqb;b&rsqb;Which&lbrack;/b&rbrack; <b onclick=go()>tea</b>?', '&lsqb;b&rsqb;Which&lbrack;/b&rbrack; <b>tea</b>?'),
+			'a brace by its name'            => array('&lcub;SITENAME&rbrace; <b onclick=go()>tea</b>?', '&lcub;SITENAME&rbrace; <b>tea</b>?'),
+			'a brace in hexadecimal'         => array('&#x7b;SITENAME&#X007D; <b onclick=go()>tea</b>?', '&#x7b;SITENAME&#X007D; <b>tea</b>?'),
+			'a brace with a zero in front'   => array('&#0123;SITENAME&#0125; <b onclick=go()>tea</b>?', '&#0123;SITENAME&#0125; <b>tea</b>?'),
+			'a brace in an attribute'        => array('<b class="&#x7b;e_BASE&#x7d;tea">Which</b> <b onclick=go()>tea</b>?', '<b class="&#x7b;e_BASE&#x7d;tea">Which</b> <b>tea</b>?'),
+			'a brace\'s code as text'        => array('&amp;#123;SITENAME&amp;#125; <b onclick=go()>tea</b>?', '&amp;#123;SITENAME&amp;#125; <b>tea</b>?'),
 			'a script as an address'         => array('<a href="javascript:go()">Tea</a>', '<a href="#---sanitized---#">Tea</a>'),
 		);
 	}
