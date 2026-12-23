@@ -965,11 +965,42 @@ $.ajaxSetup({
 	}
 
 	/**
+	 * Returns an http URL on the host of an https page with https, and every other URL as it is.
+	 */
+	function inPageScheme(url) {
+		if (window.location.protocol !== 'https:' || !e107.callbacks.isWebAddress(url)) {
+			return url;
+		}
+
+		var anchor = document.createElement('a');
+		anchor.href = url;
+
+		if (anchor.protocol !== 'http:' || anchor.host !== window.location.host) {
+			return url;
+		}
+
+		anchor.protocol = 'https:';
+
+		return anchor.href;
+	}
+
+	$.ajaxPrefilter(function (options, originalOptions) {
+		var address = inPageScheme(options.url);
+
+		if (address !== options.url) {
+			options.url = address;
+			options.crossDomain = originalOptions.crossDomain === true;
+		}
+	});
+
+	/**
 	 * An e-ajax element takes its address from markup an author may have written,
 	 * and puts whatever comes back into the page, scripts included, so it only
 	 * fetches from this site and only takes a page or JSON back: not an answer that
 	 * a redirect brought from elsewhere, not a file sent as it was uploaded, and
 	 * never a script, which jQuery would otherwise run while reading the answer.
+	 * Where the answer came from and its type are checked for a success callback
+	 * only, not for .done().
 	 */
 	$.ajaxPrefilter(function (options, originalOptions, jqXHR) {
 		if (!options.sameOriginOnly) {
@@ -982,6 +1013,11 @@ $.ajaxSetup({
 		}
 
 		options.contents.script = false;
+		options.converters['text script'] = true;
+
+		if (!options.success) {
+			return;
+		}
 
 		var request = null;
 		var createRequest = options.xhr;
@@ -1597,6 +1633,7 @@ $(document).ready(function()
 					$.ajax({
 					  type: "POST",
 					  url: script + "?ajax_used=1",
+					  sameOriginOnly: true,
 					  data: { table: table, id: id, score: score }
 					}).done(function( msg ) {
 						alert(msg);

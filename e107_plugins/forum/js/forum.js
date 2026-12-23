@@ -169,6 +169,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 					$.ajax({
 						type: "POST",
 						url: script,
+						sameOriginOnly: true,
 						data: {thread: thread, action: action, post: post, text: text, insert: insert, e_token: token},
 						error: function (xhr, status, error)
 						{

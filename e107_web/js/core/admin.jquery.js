@@ -685,6 +685,7 @@ $(document).ready(function()
 				$.ajax({
 				  type: 'POST',
 				  url: url + '?ajax_used=1&mode='+action,
+				  sameOriginOnly: true,
 				  data: { itemid: id },
 				  dataType: 'json',
 				  success: function(a) {
@@ -738,11 +739,11 @@ $(document).ready(function()
 			
 			progresspump = setInterval(function(){
 		
-			$.get(script, { mode: mode }).done( function(data){		  	  	
+			$.ajax({ url: script, data: { mode: mode }, sameOriginOnly: true }).done( function(data){		  	  	
 		  
 				//	alert(data);
 				$("#"+target).css('width', data+'%');   	// update the progress bar width */
-				$("#"+target).html(data+'%');     		// display the numeric value */
+				$("#"+target).text(data+'%');     		// display the numeric value */
 
 
 		        data = parseInt(data);
@@ -1016,6 +1017,7 @@ $(document).ready(function()
 				$.ajax({
 				  type: "POST",
 				  url: script,
+				  sameOriginOnly: true,
 				  data: { all: allItems, linkid: linkid, neworder: neworder }
 			//	  data: { linkid: linkid, neworder: neworder }
 				}).done(function( msg ) {

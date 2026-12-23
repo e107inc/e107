@@ -52,6 +52,21 @@ class RatingTargetTextCest
 		$I->waitForElement('#page-'.$this->page.'-rate img', 10);
 	}
 
+	public function aClickOnAStarStillRates(WebDriverTester $I)
+	{
+		$I->amSignedInAs();
+		$I->amOnPage('/page.php?id='.$this->page);
+		$I->waitForElement('#page-'.$this->page.'-rate img', 10);
+		$I->executeJS('window.alert = function (message) { window.__rated = String(message); };');
+
+		$I->moveMouseOver('#page-'.$this->page.'-rate img:nth-of-type(2)');
+		$I->moveMouseOver('#page-'.$this->page.'-rate img:nth-of-type(3)');
+		$I->click('#page-'.$this->page.'-rate img:nth-of-type(3)');
+
+		$I->waitForJS('return window.__rated !== undefined;', 10);
+		$I->seeInDatabase('e107_rate', array('rate_table' => 'page', 'rate_itemid' => $this->page, 'rate_votes' => 1));
+	}
+
 	/**
 	 * @return string JavaScript for every element under the status line's id, in document order
 	 */
