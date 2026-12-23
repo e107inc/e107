@@ -223,6 +223,7 @@ if(isset($_POST['updateprefs']))
 
 
 	$_POST['membersonly_exceptions'] = explode("\n",$_POST['membersonly_exceptions']);
+	$storedMembersOnlyExceptions = \e107\Http\MembersOnlyException::configured();
 
 	// FIXME - automate - pref model & validation handler
 	$prefChanges = array();
@@ -272,6 +273,9 @@ if(isset($_POST['updateprefs']))
 		$core_pref->update($key, $newValue);
 	}
 
+
+	$membersOnlyNotice = new \e107\Admin\MembersOnlyExceptionNotice($core_pref, new \e107\Admin\NoticeSuppression($core_pref, e107::getLog(), USERID));
+	$membersOnlyNotice->confirm($storedMembersOnlyExceptions);
 
 	$hasChanged = $core_pref->dataHasChanged();
 

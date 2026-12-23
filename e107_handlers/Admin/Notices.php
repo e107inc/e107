@@ -26,6 +26,9 @@ class Notices
 	/** Attempts to reset the main administrator's password. */
 	const FPW_ADMIN_RESET = 'fpw-admin-reset';
 
+	/** A members-only exception that opens less than it did; the id of one line adds a hyphen and the line's hash. */
+	const MEMBERS_ONLY_EXCEPTION = 'members-only-exception';
+
 	/** The banner offered to a site installed before e107 v2. */
 	const UPGRADE_ALERT = 'upgrade-alert';
 }

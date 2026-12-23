@@ -15,6 +15,8 @@ require_once(__DIR__.'/../class2.php');
 use e107\Admin\DismissRequest;
 use e107\Admin\Incident;
 use e107\Admin\IncidentNotice;
+use e107\Admin\MembersOnlyExceptionList;
+use e107\Admin\MembersOnlyExceptionNotice;
 use e107\Admin\Notices;
 use e107\Admin\NoticeSuppression;
 use e107\Cache\Stamp;
@@ -137,6 +139,9 @@ class admin_start
 
 	/** @var IncidentNotice */
 	private $adminReset;
+
+	/** @var MembersOnlyExceptionNotice */
+	private $membersOnlyExceptions;
 	
 	function __construct()
 	{
@@ -163,6 +168,7 @@ class admin_start
 
 		$this->refusalNotice = cronScheduler::refusalNotice();
 		$this->adminReset = $this->adminResetNotice();
+		$this->membersOnlyExceptions = new MembersOnlyExceptionNotice(e107::getConfig(), $this->suppression);
 
 		$request = new DismissRequest($_GET, defined('e_TOKEN'));
 
@@ -211,6 +217,9 @@ class admin_start
 
 		e107::getDebug()->logTime('Check Site Folders');
 		$this->checkSiteFolders();
+
+		e107::getDebug()->logTime('Check Members-only Exceptions');
+		$this->checkMembersOnlyExceptions();
 
 		e107::getDebug()->logTime('Check HTMLArea');
 		$this->checkHtmlarea();
@@ -550,7 +559,7 @@ TMPO;
 	 */
 	private function dismissible()
 	{
-		return array(Notices::UPGRADE_ALERT => array($this->suppression, 'suppress'))
+		return array(Notices::UPGRADE_ALERT => array($this->suppression, 'suppress'), Notices::MEMBERS_ONLY_EXCEPTION => array($this, 'confirmMembersOnlyExceptions'))
 			+ $this->adminReset->dismissible()
 			+ $this->refusalNotice->dismissible();
 	}
@@ -876,6 +885,34 @@ TMPO;
 		$notice = defset('ADLAN_SITE_FOLDER_NOTICE', "Files were saved under the wrong site folder, [x], while this site ran an affected e107 version. Merge them into this site's folder on the [y] page.");
 
 		e107::getMessage()->addWarning(e107::getParser()->lanVars($notice, array('x' => "<code>".$folder->hash()."</code>", 'y' => $link)));
+	}
+
+	/**
+	 * Called by {@see DismissRequest::act()}.
+	 *
+	 * @return void
+	 */
+	public function confirmMembersOnlyExceptions()
+	{
+		$this->membersOnlyExceptions->confirm();
+		e107::getConfig()->save(false, true, false);
+		e107::getLog()->add('NOTICE_DISMISSED', Notices::MEMBERS_ONLY_EXCEPTION, E_LOG_INFORMATIVE, 'NOTICE');
+	}
+
+	private function checkMembersOnlyExceptions()
+	{
+		$exceptions = $this->membersOnlyExceptions->toReport();
+
+		if(!$exceptions)
+		{
+			return;
+		}
+
+		e107::coreLan('prefs', true);
+		$link = "<a href='".e_ADMIN_ABS."prefs.php#nav-core-prefs-registration'>".PRFLAN_206."</a>";
+		$message = e107::getParser()->lanVars(LAN_PREFS_MEMBERSONLY_EXCEPTIONS_OPEN_LESS, array('x' => $link)).MembersOnlyExceptionList::render($exceptions);
+
+		e107::getMessage()->addWarning($message.$this->dismissLink(Notices::MEMBERS_ONLY_EXCEPTION));
 	}
 
 	private function deleteDeprecated()

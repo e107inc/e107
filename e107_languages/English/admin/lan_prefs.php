@@ -318,4 +318,5 @@ return [
     'LAN_PREFS_MEMBERSONLY_OPENS_ADDRESS' => "addresses that begin with [x], news, pages, forum boards and topics with [x] as a whole part of their own address, and scripts with [x] in their path",
     'LAN_PREFS_MEMBERSONLY_OPENS_ON_HOST' => "addresses and scripts that begin with [x], under the name [y]",
     'LAN_PREFS_MEMBERSONLY_OPENS_NOTHING' => "nothing. An address with ?, # or * is never matched, a name alone has to be the Site URL's, a trusted host or a language domain, and a full address has to be in the site's folder.",
+    'LAN_PREFS_MEMBERSONLY_EXCEPTIONS_OPEN_LESS' => "These lines of the [x] open less than they did before e107 2.3.15, or nothing. Check that each still opens what you meant, and change those that don't.",
 ];

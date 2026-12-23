@@ -57,14 +57,23 @@ class NoticeSuppression
 	 */
 	public function suppress($id, $while = '', $until = 0)
 	{
-		$this->store($id, array(
-			'while' => (string) $while,
-			'until' => (int) $until,
-			'by'    => $this->userId,
-			'at'    => time(),
-		));
-
+		$this->set($id, (string) $while, (int) $until);
+		$this->config->save(false, true, false);
 		$this->log->add('NOTICE_DISMISSED', (string) $id, \E_LOG_INFORMATIVE, 'NOTICE');
+	}
+
+	/**
+	 * Suppresses notices for good. The caller saves the preferences: {@see \e_pref::save()}.
+	 *
+	 * @param string[] $ids
+	 * @return void
+	 */
+	public function suppressUnsaved(array $ids)
+	{
+		foreach($ids as $id)
+		{
+			$this->set($id, '', 0);
+		}
 	}
 
 	/**
@@ -138,18 +147,25 @@ class NoticeSuppression
 	 * would carry away whichever entry the other one had just added.
 	 *
 	 * @param string $id
-	 * @param array $record
+	 * @param string $while
+	 * @param int $until
 	 * @return void
 	 */
-	private function store($id, array $record)
+	private function set($id, $while, $until)
 	{
 		$this->prune();
-		$this->config->setPref(self::PREF.'/'.$id, $record)->save(false, true, false);
+		$this->config->setPref(self::PREF.'/'.$id, array(
+			'while' => $while,
+			'until' => $until,
+			'by'    => $this->userId,
+			'at'    => time(),
+		));
 	}
 
 	/**
 	 * Drops the records {@see NoticeSuppression::records()} already ignores, one
-	 * at a time so that each removal merges like the write it travels with.
+	 * at a time so that each removal merges like the write it travels with, and
+	 * a preference that isn't a list of records.
 	 *
 	 * @return void
 	 */
@@ -159,6 +175,11 @@ class NoticeSuppression
 
 		if(!is_array($stored))
 		{
+			if($stored !== null)
+			{
+				$this->config->set(self::PREF, array());
+			}
+
 			return;
 		}
 
