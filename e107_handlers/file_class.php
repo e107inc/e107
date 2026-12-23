@@ -2701,7 +2701,8 @@ class e_file
 		 * on directories that hold nothing public.
 		 *
 		 * Cheap enough to call ahead of every write. The rule that e107 wrote up to
-		 * 2.3.14 is replaced; any other .htaccess already there is left alone.
+		 * 2.3.14 is replaced and an empty file is filled; any other .htaccess already
+		 * there is left alone.
 		 *
 		 * @param string $path directory to protect; not created if it is missing
 		 * @return boolean true when both guard files are in place
@@ -2728,15 +2729,16 @@ class e_file
 			$path = rtrim($path, '/\\') . '/';
 			$rule = $path . '.htaccess';
 
-			if(is_file($rule) && is_writable($rule) && file_get_contents($rule) === $former
-				&& !e107::writeFileAtomic($rule, $deny, fileperms($rule) & 0777) && file_get_contents($rule) !== $former)
+			$done = true;
+
+			if(is_file($rule) && is_writable($rule) && in_array(file_get_contents($rule), array('', $former), true)
+				&& !e107::writeFileAtomic($rule, $deny, fileperms($rule) & 0777))
 			{
-				unlink($rule);
+				$left = file_get_contents($rule);
+				$done = $left === $former || ($left !== false && unlink($rule));
 			}
 
 			$guards = array('.htaccess' => $deny, 'index.html' => '');
-
-			$done = true;
 
 			foreach($guards as $file => $contents)
 			{

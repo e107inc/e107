@@ -1314,6 +1314,33 @@ class e_fileTest extends \Codeception\Test\Unit
 		rmdir($dir);
 	}
 
+	public function testProtectDirectoryFillsAnEmptyRuleAndNoOther()
+	{
+		$dir = e_TEMP.'e107_tests_protect_'.uniqid().'/';
+		mkdir($dir);
+		$rule = $dir.'.htaccess';
+
+		self::assertTrue($this->fl->protectDirectory($dir));
+		$today = file_get_contents($rule);
+
+		file_put_contents($rule, '');
+		self::assertTrue($this->fl->protectDirectory($dir));
+		self::assertSame($today, file_get_contents($rule));
+
+		$firstLine = strstr($today, "\n", true);
+
+		foreach(array("\n", '#', $firstLine, $firstLine."\n", (string) substr($today, 0, -5), $today."Require all granted\n") as $byHand)
+		{
+			file_put_contents($rule, $byHand);
+			self::assertTrue($this->fl->protectDirectory($dir));
+			self::assertSame($byHand, file_get_contents($rule));
+		}
+
+		unlink($rule);
+		unlink($dir.'index.html');
+		rmdir($dir);
+	}
+
 	public function testProtectDirectoryKeepsNoRuleThatIsWrittenInPart()
 	{
 		require_once(__DIR__.'/full_disk_double.php');
@@ -1334,11 +1361,27 @@ class e_fileTest extends \Codeception\Test\Unit
 			full_disk_double::$isFull = false;
 			self::assertTrue($this->fl->protectDirectory($dir));
 			self::assertSame($today, full_disk_double::$files[$rule]);
+
+			full_disk_double::$files[$rule] = '';
+			full_disk_double::$isFull = true;
+			self::assertFalse(@$this->fl->protectDirectory($dir));
+			self::assertFalse(is_file($rule));
+			full_disk_double::$isFull = false;
+
+			foreach(array('Require ip 10.0.0.0/8', $this->ruleOfEarlierReleases(), $today) as $unread)
+			{
+				full_disk_double::$files[$rule] = $unread;
+				full_disk_double::$isUnreadable = true;
+				@$this->fl->protectDirectory($dir);
+				full_disk_double::$isUnreadable = false;
+				self::assertSame($unread, full_disk_double::$files[$rule]);
+			}
 		}
 		finally
 		{
 			full_disk_double::$isFull = false;
 			full_disk_double::$files = array();
+			full_disk_double::$isUnreadable = false;
 			stream_wrapper_unregister('full-disk');
 		}
 	}
