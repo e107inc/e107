@@ -24,10 +24,14 @@ class eIPHandlerTest extends \Test\Unit
 	const STRANGER = '203.0.113.9';
 	const OUTSIDER = '203.0.113.99';
 	const REASON = 'eIPHandlerTest';
+	const NO_BAN_FILE = "\$handler = new eIPHandler(sys_get_temp_dir().'/no-ban-file/'); ";
 	const RETRIGGER_HOURS = 6;
 
 	/** @var eIPHandler */
 	protected $ip;
+
+	/** @var string what the last page of {@see eIPHandlerTest::isRefused()} wrote */
+	private $banPage = '';
 
 	/** @var string[] scratch directories to remove */
 	private $scratchDirs = array();
@@ -610,13 +614,13 @@ class eIPHandlerTest extends \Test\Unit
 
 		// Test with empty $fieldname
 		$result = $this->ip->makeEmailQuery($email, '');
-		$expected = ['cameron@mydomain.co.uk', '*@mydomain.co.uk'];
+		$expected = ['cameron@mydomain.co.uk', '*@mydomain.co.uk', '*.uk', '*.co.uk', '*.mydomain.co.uk'];
 		$this::assertSame($expected, $result);
 
 
 		// Test with default $fieldname
 		$result = $this->ip->makeEmailQuery($email);
-		$expected = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk'";
+		$expected = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk' OR `banlist_ip`='*.uk' OR `banlist_ip`='*.co.uk' OR `banlist_ip`='*.mydomain.co.uk'";
 		$this::assertSame($expected, $result);
 
 
@@ -627,6 +631,208 @@ class eIPHandlerTest extends \Test\Unit
 
 	}
 
+
+	public static function membersAndBanListEntries()
+	{
+		return array(
+			'every address of the domain' => array(array('*@example.org'), 'ann@example.org', true),
+			'the address itself' => array(array('ann@example.org'), 'ann@example.org', true),
+			'the address in other capitals' => array(array('Ann@Example.org'), 'ann@example.ORG', true),
+			'a domain pattern, address at the domain' => array(array('*.example.org'), 'ann@example.org', true),
+			'a domain pattern, address below the domain' => array(array('*.example.org'), 'ann@mail.example.org', true),
+			'a network address in the list as well' => array(array('0000:0000:0000:0000:0000:ffff:cb00:71c8', '*@example.org'), 'ann@example.org', true),
+			'an apostrophe, both encoded' => array(array('o&#039;neil@example.org'), 'o&#039;neil@example.org', true),
+			'an apostrophe, one of them encoded' => array(array("o'neil@example.org"), 'o&#039;neil@example.org', true),
+			'an apostrophe and the domain' => array(array('*@example.org'), 'o&#039;neil@example.org', true),
+			'a domain that ends in the same letters' => array(array('*@example.org', '*.example.org'), 'ann@notexample.org', false),
+			'a longer domain that begins alike' => array(array('*@example.org', '*.example.org', 'ann@example.org'), 'ann@example.org.test', false),
+			'a host below the domain is another domain' => array(array('*@example.org'), 'ann@mail.example.org', false),
+			'a longer name before the same domain' => array(array('ann@example.org'), 'joann@example.org', false),
+			'a letter with an accent in the list' => array(array("ann@m\xC3\xBCller.example", "*@m\xC3\xBCller.example", "*.m\xC3\xBCller.example"), 'ann@muller.example', false),
+			'a letter with an accent in the address' => array(array('ann@muller.example', '*@muller.example', '*.muller.example'), "ann@m\xC3\xBCller.example", false),
+			'nobody of that domain' => array(array('*@example.org'), 'ann@example.net', false),
+		);
+	}
+
+	/**
+	 * @dataProvider membersAndBanListEntries
+	 * @param string[] $entries
+	 * @param string $email
+	 * @param bool $refused
+	 */
+	public function testABanOnAnEmailAddressTurnsAwayTheMembersItNames($entries, $email, $refused)
+	{
+		self::assertSame($refused, $this->isRefused($this->bansOn($entries), $email));
+	}
+
+	public function testAnAddressOnTheWhitelistOutweighsTheBanOnItsDomain()
+	{
+		$rows = $this->bansOn(array('*@example.org'));
+		$rows[] = $this->banRow('ann@example.org', eIPHandler::BAN_TYPE_WHITELIST);
+
+		self::assertFalse($this->isRefused($rows, 'ann@example.org'));
+	}
+
+	public function testABanNeverTurnsAwayAMainAdministrator()
+	{
+		$rows = $this->bansOn(array('ann@example.org', '*@example.org', '*.example.org'));
+
+		self::assertFalse($this->isRefused($rows, 'ann@example.org', '0'));
+		self::assertTrue($this->isRefused($rows, 'ann@example.org', 'H'), 'an administrator with single permissions is under the list like a member');
+	}
+
+	public function testABanDoesNotTurnAwayAMainAdministratorWhoLooksAtTheSiteAsAMember()
+	{
+		self::assertFalse($this->isRefused($this->bansOn(array('*@example.org')), 'ann@example.org', '', 1));
+	}
+
+	public function testABanOnAnEmailAddressDoesNotWaitForTheBanFileToBeWritten()
+	{
+		self::assertTrue($this->isRefused($this->bansOn(array('*@example.org')), 'ann@example.org', '', 0, self::NO_BAN_FILE));
+	}
+
+	public function testABanDoesNotTurnAwayAMainAdministratorWhoTriesOutSomebodyElsesPermissions()
+	{
+		$emulate = "\$effective = new e107\\Reflection\\ReflectionMethod('e_user', '_setEffectiveModel'); \$effective->invoke(e107::getUser(), new e_user_model(array('user_admin' => 1, 'user_perms' => 'H'))); echo e107::getUser()->isMainAdmin() ? '' : '@@EMULATING@@'; ";
+
+		self::assertFalse($this->isRefused($this->bansOn(array('*@example.org')), 'ann@example.org', '0', 0, $emulate));
+		self::assertStringContainsString('@@EMULATING@@', $this->banPage);
+	}
+
+	public function testABanLeftBehindByAnImportThatNeverFinishedIsNotEnforced()
+	{
+		self::assertFalse($this->isRefused(array($this->banRow('*@example.org', eIPHandler::BAN_TYPE_TEMPORARY)), 'ann@example.org'));
+	}
+
+	public function testAnExpiredBanOnAnEmailAddressIsLifted()
+	{
+		$rows = array($this->banRow('*@example.org', eIPHandler::BAN_TYPE_MANUAL, time() - 10));
+
+		self::assertFalse($this->isRefused($rows, 'ann@example.org'));
+		self::assertSame(0, (int) e107::getDb()->count('banlist', '(*)', "WHERE banlist_reason = '".self::REASON."'"));
+	}
+
+	/**
+	 * @return array[] what the visitor's address resolves to, the visitor's email address, whether *.bar.com turns them away
+	 */
+	public static function hostNamesAndEmailAddresses()
+	{
+		return array(
+			'both end in similar letters'  => array('dsl.foobar.com', 'ann@foobar.com', false),
+			'no email address at a domain' => array('dsl.foobar.com', '', false),
+			'the host lies below'          => array('dsl.bar.com', 'ann@foobar.com', true),
+			'the email address lies there' => array('dsl.foobar.com', 'ann@bar.com', true),
+		);
+	}
+
+	/**
+	 * @dataProvider hostNamesAndEmailAddresses
+	 * @param string $host
+	 * @param string $email
+	 * @param bool $refused
+	 */
+	public function testAHostNameEntryTurnsAwayOnlyWhatLiesBelowIt($host, $email, $refused)
+	{
+		$rows = $this->bansOn(array('0000:0000:0000:0000:0000:ffff:cb00:71c8', '*.bar.com'));
+		$seed = "e107::getConfig()->set('enable_rdns', 1); class ResolvedVisitor extends eIPHandler { public function get_host_name(\$ip) { return '".$host."'; } } \$handler = new ResolvedVisitor(); ";
+
+		self::assertSame($refused, $this->isRefused($rows, $email, '', 0, $seed));
+	}
+
+	public function testAWhitelistedNetworkAddressIsExemptFromABanOnTheEmailAddress()
+	{
+		$rows = $this->bansOn(array('*@example.org'));
+		$rows[] = $this->banRow($this->ip->ipEncode('198.51.100.77'), eIPHandler::BAN_TYPE_WHITELIST);
+		$rows[] = $this->banRow('0xanna@other.example', eIPHandler::BAN_TYPE_WHITELIST);
+
+		foreach(array('198.51.100.77' => false, '198.51.100.78' => true) as $address => $refused)
+		{
+			putenv('REMOTE_ADDR='.$address);
+			self::assertSame($refused, $this->isRefused($rows, 'ann@example.org'), $address);
+			self::assertSame($refused, $this->isRefused($rows, 'ann@example.org', '', 0, self::NO_BAN_FILE), $address.' without a ban file');
+		}
+	}
+
+	public function testAMainAdministratorCanSaveSettingsWithAnAddressThatIsOnTheBanList()
+	{
+		$save = "foreach (array(USEREMAIL, 'bob@example.org') as \$email) { \$data = array('data' => array('user_email' => \$email), 'errors' => array()); e107::getUserSession()->userValidation(\$data); echo '@@'.\$email.(isset(\$data['errors']['user_email']) ? ' REFUSED@@' : ' KEPT@@'); } ";
+
+		self::assertFalse($this->isRefused($this->bansOn(array('*.example.org')), 'ann@example.org', '0', 0, $save));
+		self::assertStringContainsString('@@ann@example.org KEPT@@', $this->banPage);
+		self::assertStringContainsString('@@bob@example.org REFUSED@@', $this->banPage);
+	}
+
+	public function testExtendingABanOnAnEmailAddressDoesNotWriteTheBanFiles()
+	{
+		$count = "e107::getConfig()->set('ban_retrigger', 1)->set('ban_durations', array(".eIPHandler::BAN_TYPE_MANUAL." => 1)); class CountingHandler extends eIPHandler { public function regenerateFiles() { echo '@@WRITTEN@@'; } } \$handler = new CountingHandler(); ";
+
+		self::assertTrue($this->isRefused(array($this->banRow('*@example.org', eIPHandler::BAN_TYPE_MANUAL, time() + 60)), 'ann@example.org', '', 0, $count));
+		self::assertStringNotContainsString('@@WRITTEN@@', $this->banPage);
+		self::assertGreaterThan(time() + 3000, (int) e107::getDb()->retrieve('banlist', 'banlist_banexpires', "banlist_reason = '".self::REASON."'"));
+	}
+
+	public function testABanStillInForceCountsNextToOneThatIsOver()
+	{
+		$rows = array($this->banRow('*@example.org', eIPHandler::BAN_TYPE_MANUAL, time() - 10), $this->banRow('ann@example.org', eIPHandler::BAN_TYPE_FLOOD));
+
+		self::assertTrue($this->isRefused($rows, 'ann@example.org'));
+		self::assertSame(1, (int) e107::getDb()->count('banlist', '(*)', "WHERE banlist_reason = '".self::REASON."'"));
+	}
+
+	public function testAnEntryForADomainThatIsNoValidHostNameCounts()
+	{
+		self::assertTrue($this->isRefused($this->bansOn(array('*.müller.example')), 'ann@müller.example'));
+	}
+
+	/**
+	 * @param string[] $entries
+	 * @return array[] ban list rows
+	 */
+	private function bansOn($entries)
+	{
+		$rows = array();
+		foreach($entries as $entry)
+		{
+			$rows[] = $this->banRow($entry, eIPHandler::BAN_TYPE_MANUAL);
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Runs in a UTF-8 locale, where escapeshellarg() keeps the accented letters of an address.
+	 *
+	 * @param array[] $rows the ban list
+	 * @param string $email of the person signed in
+	 * @param string $perms administrator permissions, '' for a member
+	 * @param int $parentId the main administrator behind the account shown
+	 * @param string $seed PHP that runs right before the check, where $handler is the handler that makes it
+	 * @return bool whether the ban list ended the page
+	 */
+	private function isRefused($rows, $email, $perms = '', $parentId = 0, $seed = '')
+	{
+		e107::getDb()->delete('banlist', "banlist_reason = '".self::REASON."'");
+
+		$data = array('user_admin' => (int) ($perms !== ''), 'user_perms' => $perms, 'user_email' => $email);
+		$restore = $this->withLocale(LC_CTYPE, array('C.UTF-8', 'C.utf8'));
+
+		try
+		{
+			$page = $this->outputOfBootedCli("e107::getUser()->setData(".var_export($data, true)."); ".
+				"\$parent = new e107\\Reflection\\ReflectionProperty('e_user', '_parent_id'); \$parent->setValue(e107::getUser(), ".$parentId."); ".
+				"foreach(".var_export($rows, true)." as \$row) { echo e107::getDb()->insert('banlist', \$row) ? '@@LISTED@@' : ''; } ".
+				"e107::getIPHandler()->regenerateFiles(); \$handler = new eIPHandler(); ".$seed."\$handler->ban(); echo '@@LET IN@@';", self::BUFFERED, array('USEREMAIL' => $email));
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame(count($rows), substr_count($page, '@@LISTED@@'), $page);
+		$this->banPage = $page;
+
+		return strpos($page, '@@LET IN@@') === false;
+	}
 
 	public function testAHostNameInCapitalsIsLookedUpTheSameWhateverTheLocale()
 	{
@@ -646,7 +852,7 @@ class eIPHandlerTest extends \Test\Unit
 		}
 
 		self::assertSame(array('*.in', '*.mail.in', '*.host.mail.in'), $host);
-		self::assertSame(array('Ann@MAIL.IN', '*@mail.in'), $email);
+		self::assertSame(array('Ann@MAIL.IN', '*@mail.in', '*.in', '*.mail.in'), $email);
 	}
 
 	public function testMakeDomainQuery()
@@ -696,7 +902,7 @@ class eIPHandlerTest extends \Test\Unit
 	public function testCheckBanNoBan()
 	{
 
-		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk'";
+		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk' OR `banlist_ip`='*.uk' OR `banlist_ip`='*.co.uk' OR `banlist_ip`='*.mydomain.co.uk'";
 
 		// Ensure no ban exists
 		e107::getDb()->delete('banlist', "`banlist_ip` IN ('cameron@mydomain.co.uk', '*@mydomain.co.uk')");
@@ -728,7 +934,7 @@ class eIPHandlerTest extends \Test\Unit
 		$this->ip->add_ban(1, '', 'cameron@mydomain.co.uk');
 
 		// Test: active ban
-		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk'";
+		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk' OR `banlist_ip`='*.uk' OR `banlist_ip`='*.co.uk' OR `banlist_ip`='*.mydomain.co.uk'";
 		$result = $this->ip->checkBan($query, true, true);
 		$this::assertFalse($result); // ie. banned.
 
@@ -752,7 +958,7 @@ class eIPHandlerTest extends \Test\Unit
 	public function testCheckBanThrottling()
 	{
 
-		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk'";
+		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk' OR `banlist_ip`='*.uk' OR `banlist_ip`='*.co.uk' OR `banlist_ip`='*.mydomain.co.uk'";
 
 		// Ensure no ban exists
 		e107::getDb()->delete('banlist', "`banlist_ip` IN ('cameron@mydomain.co.uk', '*@mydomain.co.uk')");
@@ -779,7 +985,7 @@ class eIPHandlerTest extends \Test\Unit
 	public function testCheckBanCacheExpiration()
 	{
 		e107::getSession('eIPHandler')->clearData();
-		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk'";
+		$query = "`banlist_ip`='cameron@mydomain.co.uk' OR `banlist_ip`='*@mydomain.co.uk' OR `banlist_ip`='*.uk' OR `banlist_ip`='*.co.uk' OR `banlist_ip`='*.mydomain.co.uk'";
 
 		// Ensure no ban exists
 		e107::getDb()->delete('banlist', "`banlist_ip` IN ('cameron@mydomain.co.uk', '*@mydomain.co.uk')");
@@ -860,8 +1066,8 @@ class eIPHandlerTest extends \Test\Unit
 		$live = $this->haveRow(self::STRANGER, eIPHandler::BAN_TYPE_FLOOD, $laterExpiry);
 
 		$query = "`banlist_ip`='".self::OUTSIDER."' OR `banlist_ip`='".self::STRANGER."'";
-		self::assertTrue($this->ip->checkBan($query, false, true),
-			'the ban that was read had expired, so this visitor is not banned by it');
+		self::assertFalse($this->ip->checkBan($query, false, true),
+			'the ban that ran out is cleared and the one still in force counts');
 
 		self::assertSame(array($live), $this->rowsThisTestWrote(),
 			'the ban that ran out is cleared, and the one that has not is left where it was');

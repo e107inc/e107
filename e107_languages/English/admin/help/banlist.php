@@ -75,10 +75,11 @@ A range can be written in CIDR notation, such as 123.123.123.0/24 or 2001:db8::/
 The list shows the first and last address each range covers.<br /><br />
 IPV6 format addresses are also supported, including '::' to represent a block of zero values.<br /><br />
 <b>Banning by host name</b><br />
-Entering *.example.com will stop anyone whose address resolves to a host under example.com, when the reverse DNS option is enabled.<br /><br />
+Entering *.example.com will stop anyone whose address resolves to a host under example.com, when the reverse DNS option is enabled. The same entry stands for email addresses too, see below.<br /><br />
 <b>Banning by email address</b><br />
-Entering the email address foo@bar.com will stop anyone using that email address from registering as a member on your site.<br />
-Entering the email address *@bar.com will stop anyone using that email domain from registering as a member on your site.<br /><br />
+Entering the email address foo@bar.com will stop anyone using that email address from registering as a member on your site, and turn away the member who has it.<br />
+Entering the email address *@bar.com will do so for every address at bar.com, and *.bar.com for every address at bar.com or below it, such as foo@mail.bar.com.<br />
+A main administrator who is signed in is never turned away by these entries.<br /><br />
 <b>Banning by user name</b><br />
 This is done from the user administration page.<br /><br />";
 		break;
