@@ -91,6 +91,26 @@ class EntryTest extends \Test\Unit
 		self::assertNull(Entry::fromText('*.de')->range());
 	}
 
+	public function testAHostNameInCapitalsIsStoredTheSameWhateverTheLocale()
+	{
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$host = Entry::fromText('*.MAIL.IN');
+			$emails = Entry::fromText('*@MAIL.IN');
+			$email = Entry::fromText('Ann@MAIL.IN');
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame(array(Entry::HOST, '*.mail.in'), array($host->kind(), $host->stored()));
+		self::assertSame(array(Entry::EMAIL, '*@mail.in'), array($emails->kind(), $emails->stored()));
+		self::assertSame(array(Entry::EMAIL, 'Ann@MAIL.IN'), array($email->kind(), $email->stored()));
+	}
+
 	/**
 	 * Everything else is refused, and the reasons are the rows #6245 found
 	 * listed as live: a bare host name matches no reverse-DNS pattern, a

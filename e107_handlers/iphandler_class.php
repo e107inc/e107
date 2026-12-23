@@ -830,7 +830,7 @@ class eIPHandler
 		if(!isset($this->_host_name_cache[$ip_address]))
 		{
 			$host = (string) $this->askForHostName($ip_address);
-			$this->_host_name_cache[$ip_address] = preg_match('/^[a-z0-9._:-]*$/iD', $host) ? $host : $ip_address;
+			$this->_host_name_cache[$ip_address] = preg_match('/^[a-zI0-9._:-]*$/iD', $host) ? $host : $ip_address;
 		}
 		return $this->_host_name_cache[$ip_address];
 	}
@@ -886,7 +886,7 @@ class eIPHandler
 		// $domain may originate from attacker-controlled reverse-DNS (PTR) data and is
 		// later interpolated into SQL by callers (e.g. ban()). Restrict it to valid
 		// hostname characters so no SQL metacharacter can survive into the query.
-		$sanitized_domain = preg_replace('/[^a-z0-9.\-]/', '', strtolower($domain));
+		$sanitized_domain = preg_replace('/[^a-z0-9.\-]/', '', eShims::strtolower($domain));
 
 		if($sanitized_domain === '' || strpos($sanitized_domain, '.') === false)
 		{
@@ -929,14 +929,14 @@ class eIPHandler
 	{
 
 		$email = trim($email);
-		if(!filter_var($email, FILTER_VALIDATE_EMAIL))
+		if(!filter_var(eShims::strtolower($email), FILTER_VALIDATE_EMAIL))
 		{
 			return $fieldname ? false : [];
 		}
 
 		$sanitized_email = addslashes($email);
 
-		$domain = strtolower((string) substr($email, strrpos($email, '@') + 1));
+		$domain = eShims::strtolower((string) substr($email, strrpos($email, '@') + 1));
 
 		if($domain === '' || strpos($domain, '.') === false)
 		{

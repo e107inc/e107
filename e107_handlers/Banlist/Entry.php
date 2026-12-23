@@ -86,9 +86,11 @@ class Entry
 			return self::fromEmail($text);
 		}
 
-		if(strpos($text, '*.') === 0 && preg_match('/^\*\.'.self::HOSTNAME.'$/i', $text))
+		$name = \eShims::strtolower($text);
+
+		if(strpos($name, '*.') === 0 && preg_match('/^\*\.'.self::HOSTNAME.'$/', $name))
 		{
-			return new self(self::HOST, strtolower($text));
+			return new self(self::HOST, $name);
 		}
 
 		return new self(self::INVALID, null);
@@ -100,12 +102,14 @@ class Entry
 	 */
 	private static function fromEmail($text)
 	{
-		if(strpos($text, '*@') === 0 && preg_match('/^\*@'.self::HOSTNAME.'$/i', $text))
+		$name = \eShims::strtolower($text);
+
+		if(strpos($name, '*@') === 0 && preg_match('/^\*@'.self::HOSTNAME.'$/', $name))
 		{
-			return new self(self::EMAIL, strtolower($text));
+			return new self(self::EMAIL, $name);
 		}
 
-		if(filter_var($text, FILTER_VALIDATE_EMAIL) !== false)
+		if(filter_var($name, FILTER_VALIDATE_EMAIL) !== false)
 		{
 			return new self(self::EMAIL, $text);
 		}

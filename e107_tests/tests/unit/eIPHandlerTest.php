@@ -628,6 +628,27 @@ class eIPHandlerTest extends \Test\Unit
 	}
 
 
+	public function testAHostNameInCapitalsIsLookedUpTheSameWhateverTheLocale()
+	{
+		$handler = $this->make('eIPHandler', array(
+			'askForHostName' => function() { return 'HOST.MAIL.IN'; },
+		));
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$host = $handler->makeDomainQuery($handler->get_host_name(self::STRANGER), '');
+			$email = $this->ip->makeEmailQuery('Ann@MAIL.IN', '');
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame(array('*.in', '*.mail.in', '*.host.mail.in'), $host);
+		self::assertSame(array('Ann@MAIL.IN', '*@mail.in'), $email);
+	}
+
 	public function testMakeDomainQuery()
 	{
 
