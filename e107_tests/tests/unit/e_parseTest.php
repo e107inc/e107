@@ -687,6 +687,7 @@ EXPECTED;
 			),
 			'a style named in noscript text'           => array(
 				'<noscript><b title=&quot;&{<style >}&quot;>a</b></noscript><!-- --&gt;<i lang=x>i</i> -->',
+				'<noscript><b title="&amp;{&lt;style &#62;}">a</b></noscript><!-- --&amp;#62;&lt;i lang=x&#62;i&lt;/i&#62; -->',
 				'<noscript><b title="&{&lt;style >}">a</b></noscript><!-- --&amp;gt;&lt;i lang=x&#62;i&lt;/i&#62; -->',
 			),
 			'noscript text with an end tag in a value' => array(
@@ -700,6 +701,7 @@ EXPECTED;
 			),
 			'after an iframe with no text'             => array(
 				'<iframe src=&quot;/x&quot;></iframe><p>a</p><b title=&quot;&{</iframe><img src=x onclick=bad()>}&quot;>b</b>',
+				'<iframe src="/x"></iframe><p>a</p><b title="&amp;{&lt;/iframe&#62;&lt;img src&#61;x onclick&#61;bad()&#62;}">b</b>',
 				'<iframe src="/x"></iframe><p>a</p><b title="&{</iframe><img src=x onclick=bad()>}">b</b>',
 			),
 			'an iframe with its end tag in a comment'  => array(
@@ -751,6 +753,15 @@ EXPECTED;
 			'a namespace in a noscript'     => array('<noscript><a xmlns=&quot;<!--</noscript><svg/onload=bad()>-->&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
 			'a frame address in a noscript' => array('<noscript><iframe src=&quot;</noscript><i/onload=bad()>&quot;>y</iframe></noscript><p>z</p>', array('noscript', 'p')),
 			'a line break in a noscript'    => array("<noscript><iframe title=&quot;&{<\x02/noscript><i/onload=bad()>}&quot;>y</iframe></noscript><p>z</p>", array('noscript', 'p')),
+			'a brace after an ampersand'    => array('<p><b title=&#039;&quot;&{&#039; onload=bad() x=}&#039;>y</b></p>', array('p', 'b title')),
+			'the same, a namespace'         => array('<p><b xmlns=&#039;&quot;&{&#039; onload=bad() x=}&#039;>y</b></p>', array('p', 'b')),
+			'the same, brace as a number'   => array('<p><b title=&#039;&quot;&&#123;&#039; onload=bad() x=}&#039;>y</b></p>', array('p', 'b title')),
+			'the same, end as a number'     => array('<p><b title=&#039;&quot;&{&#039; onload=bad() x=&#125;&#039;>y</b></p>', array('p', 'b title')),
+			'the same, both as numbers'     => array('<p><b title=&#039;&quot;&&#123;&#039;><i onload=bad()>&#125;&#039;>y</b></p>', array('p', 'b title', 'i')),
+			'the same, no brace after it'   => array('<p><b title=&#039;&quot;&{&#039; onload=bad()>y</b></p>', array('p', 'b title')),
+			'the same, cut off'             => array('<p><b title=&#039;&quot;&{&#039;><i onload=bad()>y', array('p', 'b title', 'i')),
+			'the same, a brace before'      => array('<p><b title=&#039;&quot;&{}&#039; onload=bad() x=}&#039;>y</b></p>', array('p', 'b title')),
+			'the same, two of them'         => array('<p><b title=&#039;&quot;&{x}&{x}&#039;><i onload=bad()>}&#039;>y</b></p>', array('p', 'b title', 'i')),
 			'a constant in a noscript'      => array('<noscript><a title=&quot;&{</no{e_BASE}script><i/onload=bad()>}&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
 		);
 
@@ -793,6 +804,41 @@ EXPECTED;
 			$expected = $this->tp->toHTML($text, true, 'BODY');
 			$this->assertNotEmpty($expected, $name);
 			$this->assertSame('<b title="&lt;!-- it\'s &#x22;x&#x22; --&#62;">t</b>' . $expected, $this->tp->toHTML($tag . $text, true, 'BODY'), $name);
+		}
+	}
+
+	public function testToHTMLKeepsATextWithABraceAfterAnAmpersand()
+	{
+		$tests = array(
+			'<p title="a &{x} b">t</p><input name=&quot;y&quot;>' => '<p title="a &amp;&#123;x} b">t</p><input name="y">',
+			'<p>if (a &{b}) &quot;c&quot; }</p><input name=&quot;y&quot;>' => '<p>if (a &{b}) "c" }</p><input name="y">',
+		);
+
+		foreach ($tests as $text => $expected)
+		{
+			self::assertSame($expected, $this->tp->toHTML($text, true, 'BODY'));
+			self::assertFalse($this->tp->isInDoubt($text));
+		}
+	}
+
+	public function testIsInDoubtTellsWhetherATextIsShownAsItWouldBeSavedNow()
+	{
+		$rows = array(
+			'<p title=&quot;a &{x} b&quot;>t</p>',
+			'<p title=&quot;a &&#123;x&#125; b&quot;>t</p>',
+			'<p title=&#039;a &quot;&{ b&#039;>t',
+			'<p title=&quot;<!-- <b>x</b> -->&quot;>t</p>',
+		);
+
+		foreach ($rows as $row)
+		{
+			self::assertTrue($this->tp->isInDoubt($row), $row);
+			self::assertFalse($this->tp->isInDoubt($this->tp->inOneReading($row)), $row);
+		}
+
+		foreach (array('', null, 'a &{x} &quot;b&quot;', '<p title=&quot;a &amp;{x} b&quot;>t</p>', '<!-- <b>x</b> --><p>t</p>', '<iframe src=&quot;/x&quot;><b>x</b></iframe>') as $text)
+		{
+			self::assertFalse($this->tp->isInDoubt($text));
 		}
 	}
 

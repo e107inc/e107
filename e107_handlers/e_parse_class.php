@@ -3800,13 +3800,19 @@ class e_parse
 	 * @param int    $lt   where a tag begins
 	 * @param int    $past the offset just past the tag
 	 * @param bool   $hasNoscript whether $text has a noscript
-	 * @return bool whether the tag holds what may be the end tag of a noscript once toHTML() has replaced codes and line breaks, or a comment whose text, up to its --> or the end of $text, {@see e_parse::hiddenText()} would change
+	 * @return bool whether the tag holds what may be the end tag of a noscript once toHTML() has replaced codes and line breaks, or a comment whose text, up to its --> or the end of $text, {@see e_parse::hiddenText()} would change, or a &{ or &&#123; with a reference to a quote after it
 	 */
 	private function readsTwoWays($text, $lt, $past, $hasNoscript)
 	{
 		$tag = (string) substr($text, $lt + 1, $past - $lt - 1);
 
 		if ($hasNoscript && preg_match('#<[/{[\x00-\x1f]#', $tag))
+		{
+			return true;
+		}
+
+		if (preg_match('/&(?:\{|&#123;)/', $tag, $macro, PREG_OFFSET_CAPTURE)
+			&& preg_match('/&(?:quot|apos|#0*3[49]|#x0*2[27])/i', $tag, $quote, 0, $macro[0][1]))
 		{
 			return true;
 		}
@@ -3827,6 +3833,15 @@ class e_parse
 	}
 
 	/**
+	 * @param string $text stored HTML
+	 * @return bool whether {@see e_parse::inOneReading()} shows it as it would be saved now by an author who may not post script
+	 */
+	public function isInDoubt($text)
+	{
+		return is_string($text) && $this->inertHiddenText($text) === false;
+	}
+
+	/**
 	 * toHTML() does this first; a caller that shows a stored text in parts has to do it on the whole of it, and one that fills codes in has to do it before that.
 	 *
 	 * @param string $text stored HTML
@@ -3835,7 +3850,7 @@ class e_parse
 	 */
 	public function inOneReading($text, $forMail = false)
 	{
-		if (!is_string($text) || !preg_match('#<(?:!--|iframe|noscript)#i', $text))
+		if (!is_string($text) || !preg_match('#<(?:!--|iframe|noscript)|&(?:\{|&\#123;)#i', $text))
 		{
 			return $text;
 		}
