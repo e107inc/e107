@@ -1891,9 +1891,9 @@ class e_formTest extends \Codeception\Test\Unit
 	{
 		$text = array('type' => 'text', 'title' => 'Title');
 		$tests = array(
-			'a comment in an address'  => array('A <a href=&quot;#<!--&quot;><i onload=bad()>-->&quot;>y</a>', 'A <a href="#&lt;!--"><i>--&#62;&quot;&#62;y</i></a>'),
-			'a comment in a title'     => array('A <b title=&quot;<!-- it&#039;s &amp;quot;x&amp;quot; -->&quot;>y</b>', 'A <b title="&lt;!-- it\'s &#x22;x&#x22; --&#62;">y</b>'),
-			'a frame'                  => array('A <iframe src=&quot;/x&quot;><b title=&quot;t&quot;>y</b></iframe> B', 'A <iframe src="/x">&lt;b title=&amp;quot;t&amp;quot;&#62;y&lt;/b&#62;</iframe> B'),
+			'a comment in an address'  => array('A <a href=&quot;#<!--&quot;><i onload=bad()>-->&quot;>y</a>', 'A <a href="#&lt;!--"><i>--&gt;"&gt;y</i></a>'),
+			'a comment in a title'     => array('A <b title=&quot;<!-- it&#039;s &amp;quot;x&amp;quot; -->&quot;>y</b>', 'A <b title="&lt;!-- it\'s &#x22;x&#x22; --&gt;">y</b>'),
+			'a frame'                  => array('A <iframe src=&quot;/x&quot;><b title=&quot;t&quot;>y</b></iframe> B', 'A  B'),
 			'a comment, a line, signs' => array("<!-- c -->A &quot;q&quot; &gt; &amp;\n<b title=&quot;t&quot;>{SITENAME} [b]y[/b]</b>", "<!-- c -->A &quot;q&quot; &gt; &amp;\n<b title=\"t\">{SITENAME} [b]y[/b]</b>"),
 		);
 
@@ -2003,7 +2003,7 @@ class e_formTest extends \Codeception\Test\Unit
 		self::assertStringContainsString('<b title="x autofocus onfocus=alert(1) y">T</b>', $label, 'dropdown label');
 
 		$shortened = $this->_frm->renderValue('page_title', '<b title=&quot;a&gt;b&quot;>autofocus tabindex=1 onfocus=x() </b>'.str_repeat('z', 80), array('type' => 'text', 'title' => 'Title', 'readParms' => array('htmltruncate' => 50)), 5);
-		self::assertStringContainsString('<b title="a>b">autofocus', $shortened, 'htmltruncate');
+		self::assertStringContainsString('<b title="a&gt;b">autofocus', $shortened, 'htmltruncate');
 
 		$inline = $this->_frm->renderValue('page_title', 'How onerror works', array('type' => 'text', 'title' => 'Title', 'readParms' => array('editable' => 1)), 5);
 		self::assertStringContainsString("data-value='How onerror works'", $inline, 'inline editor value');

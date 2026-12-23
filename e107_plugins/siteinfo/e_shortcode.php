@@ -54,7 +54,7 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 
 		$text = str_replace("YYYY", date('Y'), $text);
 
-		return str_replace('<a href=', '<a'.$class.' href=', $tp->toHTML($text, true, 'SUMMARY'));
+		return str_replace('<a href=', '<a'.$class.' href=', $tp->toHTML($text, true, 'SUMMARY,scripts_on'));
 	}
 
 	

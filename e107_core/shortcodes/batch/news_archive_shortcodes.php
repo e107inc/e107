@@ -40,7 +40,7 @@ class news_archive_shortcodes extends e_shortcode
 	
 	function sc_archive_link()
 	{
-		return "<a href='news.php?item.".$this->var['news_id']."'>".$this->var['news_title']."</a>";
+		return "<a href='news.php?item.".$this->var['news_id']."'>".e107::getParser()->storedHtmlWithoutScript($this->var['news_title'], false)."</a>";
 	
 	}
 

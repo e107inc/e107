@@ -47,7 +47,7 @@ else
 }
 
 $fbcc = $fb_title;
-$fb_title = $tp->toHTML($fb_title, TRUE,'title');
+$fb_title = $tp->toHTML($tp->storedHtmlWithoutScript($fb_title, false), TRUE,'title');
 $fb_text = $tp->toHTML($fb_text, TRUE,'body');
 if(!$fb_rendertype)
 {

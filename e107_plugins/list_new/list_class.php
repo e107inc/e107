@@ -253,7 +253,7 @@ class listclass
 				if(vartrue($mode) == "add")
 				{
 					$this->sections[] = "content_".$row['content_id'];
-					$this->titles[] = $content_name." : ".$row['content_heading'];
+					$this->titles[] = $content_name." : ".e107::getParser()->storedHtmlWithoutScript($row['content_heading'], false);
 				}
 			}
 		}

@@ -308,7 +308,7 @@ if ($action == "reply")
 		array('id' => $id, 'type' => (string) $cobj->getCommentType($table), 'item' => $nid)))
 	{
 		$comments = $sql->fetch();
-		$subject = $comments['comment_subject'];
+		$subject = $tp->storedHtmlWithoutScript($comments['comment_subject'], false);
 		$subject_header = $tp->toHTML($comments['comment_subject']);
 	}
 
@@ -325,7 +325,7 @@ if ($action == "reply")
 				else
 				{
 					$news = $sql->fetch();
-					$subject = $news['news_title'];
+					$subject = $tp->storedHtmlWithoutScript($news['news_title'], false);
 					$title = COMLAN_100;
 				}
 				break;
@@ -346,7 +346,7 @@ if ($action == "reply")
 				if ($sql->select('download','download_name',"download_id={$nid} "))
 				{
 					$row = $sql->fetch();
-					$subject = $row['download_name'];
+					$subject = $tp->storedHtmlWithoutScript($row['download_name'], false);
 					$title = COMLAN_106;
 				}
 				else

@@ -23,7 +23,7 @@ class e_tagwords_download
 			$this->row = $this->getRecord($id);
 		}
 		$url = e_BASE."download.php?view.".$this->row['download_id'];
-		return "<a href='".$url."'>".e107::getParser()->toHTML($this->row['download_name'], TRUE, '')."</a>";
+		return "<a href='".$url."'>".e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->row['download_name'], false), TRUE, '')."</a>";
 	}
 
 	function getRecord($id)

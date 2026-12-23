@@ -747,7 +747,7 @@ EXPECTED;
 			'an address, one tag'           => array('<p><a href=&quot;#<!--&quot;/onload=bad()/x=&quot;-->&quot;>y</a></p>', array('p', 'a href')),
 			'an address, never closed'      => array('<p><a href=&quot;#<!--&quot;><img src=&quot;a&quot; onload=bad()>&quot;>y</a></p>', array('p', 'a href', 'img src')),
 			'after the comment'             => array('<p><a href=&quot;#<!--&quot;>-->&{<i onload=bad()>}&quot;>y</a></p>', array('p', 'a href', 'i')),
-			'an end tag of a template'      => array('<a href=&quot;<!--</template>&quot; onload=bad() x=&quot;-->&quot;>y</a>', array('a href')),
+			'an end tag of a template'      => array('<a href=&quot;<!--</template>&quot; onload=bad() x=&quot;-->&quot;>y</a>', array('a href'), array()),
 			'a title in a noscript'         => array('<noscript><a title=&quot;<!--</noscript><svg/onload=bad()>-->&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
 			'a language in a noscript'      => array('<noscript><a xml:lang=&quot;<!--</noscript><svg/onload=bad()>-->&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
 			'a namespace in a noscript'     => array('<noscript><a xmlns=&quot;<!--</noscript><svg/onload=bad()>-->&quot;>y</a></noscript><p>z</p>', array('noscript', 'p')),
@@ -773,7 +773,8 @@ EXPECTED;
 				{
 					$html = $this->tp->toHTML($test[0], $parseBB, $modifiers);
 					$read = array_keys($this->elementsRead(preg_replace('#<noscript>.*?</noscript#is', '<noscript></noscript', $html)));
-					$this->assertSame($test[1], $read, $name . ', ' . $modifiers . ': ' . $html);
+					$expected = ($modifiers === 'TITLE') ? array_values(array_diff(isset($test[2]) ? $test[2] : $test[1], array('noscript'))) : $test[1];
+					$this->assertSame($expected, $read, $name . ', ' . $modifiers . ': ' . $html);
 				}
 			}
 		}
@@ -887,11 +888,12 @@ EXPECTED;
 
 	public function testToHTMLMarksAnAddressWithABreakInItsScheme()
 	{
-		foreach (array('', 'BODY', 'USER_BODY', 'TITLE', 'E_BODY') as $modifiers)
+		foreach (array('', 'BODY', 'USER_BODY', 'E_BODY') as $modifiers)
 		{
 			self::assertSame("<p><a href=\"#java\nscript:void(0)\">notes</a></p>", $this->tp->toHTML("<p><a href=&quot;java\nscript:void(0)&quot;>notes</a></p>", true, $modifiers), $modifiers);
 		}
 
+		self::assertSame('<p><a href="#---sanitized---#">notes</a></p>', $this->tp->toHTML("<p><a href=&quot;java\nscript:void(0)&quot;>notes</a></p>", true, 'TITLE'));
 		self::assertStringContainsString("<a href=\"#java\nscript:void(0)\">notes</a>", $this->tp->toEmail("<p><a href=&quot;java\nscript:void(0)&quot;>notes</a></p>"));
 	}
 
@@ -3137,7 +3139,7 @@ EXPECTED;
 					'defs'         => true,
 					'constants'    => false,
 					'hook'         => true,
-					'scripts'      => true,
+					'scripts'      => false,
 					'link_click'   => false,
 					'link_replace' => true,
 					'parse_sc'     => true,
@@ -3205,7 +3207,7 @@ EXPECTED;
 					'defs'         => true,
 					'constants'    => 'full',
 					'hook'         => true,
-					'scripts'      => true,
+					'scripts'      => false,
 					'link_click'   => true,
 					'link_replace' => true,
 					'parse_sc'     => true,
@@ -3325,7 +3327,7 @@ EXPECTED;
 					'defs'         => true,
 					'constants'    => false,
 					'hook'         => false,
-					'scripts'      => true,
+					'scripts'      => false,
 					'link_click'   => false,
 					'link_replace' => true,
 					'parse_sc'     => true,

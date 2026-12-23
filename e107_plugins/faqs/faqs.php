@@ -699,7 +699,7 @@ class faq
 
 			$text .= "<tr>
 
-                  <td style='width:70%' class='forumheader3'>".($rw['faq_question'] ? $tp->toHTML($rw['faq_question']) : "[".NWSLAN_42."]")."</td>
+                  <td style='width:70%' class='forumheader3'>".($rw['faq_question'] ? $tp->toHTML($tp->storedHtmlWithoutScript($rw['faq_question'], false)) : "[".NWSLAN_42."]")."</td>
                   <td style='width:30%; text-align:center' class='forumheader3'>
                   ".$rs->form_button("submit", "entry_edit_{$rw['faq_id']}", LAN_EDIT, "onclick=\"document.location='".e_SELF."?edit.".$id.".".$rw['faq_id'].".'\"");
 			//     $text .= $rs -> form_button("submit", "entry_delete", FAQ_ADLAN_50, "onclick=\"document.location='".e_SELF."?delentry.$id.$pfaq_id'\"")."

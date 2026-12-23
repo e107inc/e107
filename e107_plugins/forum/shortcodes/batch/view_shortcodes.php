@@ -637,7 +637,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 		if(!empty($this->postInfo['user_customtitle']))
 		{
-			return e107::getParser()->toHTML($this->postInfo['user_customtitle']) . '<br />';
+			return e107::getParser()->toHTML(e107::getParser()->storedHtmlWithoutScript($this->postInfo['user_customtitle'], false)) . '<br />';
 		}
 	}
 

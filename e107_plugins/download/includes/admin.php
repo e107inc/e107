@@ -820,7 +820,7 @@ $columnInfo = array(
 		                        $text .= '<td>*</td>';
 		                     }
 		                     $text .= '<td>'.$row['download_id'].'</td>';
-		                     $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($row['download_name']).'</a></td>';
+		                     $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($tp->storedHtmlWithoutScript($row['download_name'], false)).'</a></td>';
 		                     $text .= '<td>'.$tp->toHTML($row['download_category_name']).'</td>';
 		                     $text .= '<td>
 		                                 <a href="'.e_SELF.'?create.edit.'.$row["download_id"].'.maint.duplicates">'.ADMIN_EDIT_ICON.'</a>
@@ -911,7 +911,7 @@ $columnInfo = array(
 		                     }
 		                     $text .= '<tr>';
 		                     $text .= '<td>'.$row['download_id'].'</td>';
-		                     $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($row['download_name']).'</a></td>';
+		                     $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($tp->storedHtmlWithoutScript($row['download_name'], false)).'</a></td>';
 		                     $text .= '<td>'.$tp->toHTML($row['download_category_name']).'</td>';
 		                     $text .= '<td>'.$tp->toHTML($row['download_url']).'</td>';
 		                     $text .= '<td>
@@ -958,7 +958,7 @@ $columnInfo = array(
 
 		                  $text .= '<tr>';
 		                  $text .= '<td>'.$row['download_id'].'</td>';
-		                  $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($row['download_name']).'</a></td>';
+		                  $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($tp->storedHtmlWithoutScript($row['download_name'], false)).'</a></td>';
 		                  $text .= '<td>'.$tp->toHTML($row['download_category_name']).'</td>';
 		                  if (strlen($row['download_url']) > 0) {
 		                     $text .= '<td>'.$tp->toHTML($row['download_url'], false, 'TITLE,scparse_off,defs_off').'</td>';
@@ -1011,7 +1011,7 @@ $columnInfo = array(
 		                  }
 		                  $text .= '<tr>';
 		                  $text .= '<td>'.$row['download_id'].'</td>';
-		                  $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($row['download_name']).'</a></td>';
+		                  $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($tp->storedHtmlWithoutScript($row['download_name'], false)).'</a></td>';
 		                  if (strlen($row['download_url']) > 0) {
 		                     $text .= '<td>'.$tp->toHTML($row['download_url']).'</td>';
 		                  } else {
@@ -1067,7 +1067,7 @@ $columnInfo = array(
 		                        }
 		                        $text .= '<tr>';
 		                        $text .= '<td>'.$row['download_id'].'</td>';
-		                        $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($row['download_name']).'</a></td>';
+		                        $text .= "<td><a href='".e_PLUGIN."download/download.php?view.".$row['download_id']."'>".$tp->toHTML($tp->storedHtmlWithoutScript($row['download_name'], false)).'</a></td>';
 		                        $text .= '<td>'.$tp->toHTML($row['download_category_name']).'</td>';
 		                        $text .= '<td>'.$tp->toHTML($row['download_url']).'</td>';
 		                        $text .= '<td>'.$tp->toAttribute($row['download_filesize'], true).' / ';

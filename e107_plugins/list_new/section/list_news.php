@@ -64,7 +64,7 @@ class list_news
 			while($row=$this->parent->e107->sql->fetch())
 			{
 				$row['news_title'] = $this->parse_news_title($row['news_title']);
-				$rowheading = $this->parent->parse_heading($row['news_title']);
+				$rowheading = e107::getParser()->storedHtmlWithoutScript($this->parent->parse_heading($row['news_title']), false);
 
 				$record = array();
 				$record['icon'] = $bullet;

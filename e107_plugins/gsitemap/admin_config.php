@@ -341,9 +341,9 @@ class gsitemap_ui extends e_admin_ui
 				<tr>
 					<td class='center'><input id='".$id."' type='checkbox' name='importid[]' 
 					value='".$this->importKey($ia)."' /></td>
-					<td><label for='".$id."' style='cursor:pointer' >".$ia['type']."</label></td>
-					<td><label for='".$id."' style='cursor:pointer'>".defset($ia['name'],$ia['name'])."</label></td>
-					<td><span class='smalltext'>".str_replace(SITEURL,"",$ia['url'])."</span></td>
+					<td><label for='".$id."' style='cursor:pointer' >".e107::getParser()->attributeValue($ia['type'])."</label></td>
+					<td><label for='".$id."' style='cursor:pointer'>".e107::getParser()->storedHtmlWithoutScript(defset($ia['name'],$ia['name']), false)."</label></td>
+					<td><span class='smalltext'>".e107::getParser()->attributeValue(str_replace(SITEURL,"",$ia['url']))."</span></td>
 					<td class='center'>". $classLabel."</td>
 				</tr>
 				";
@@ -605,7 +605,7 @@ $text = "
 
 			$insert = array(
 				'gsitemap_id'       => 0,
-				'gsitemap_name'     => $tp->toDB($entry['name']),
+				'gsitemap_name'     => check_class(e107::getPref('post_html')) ? $tp->toDBWithoutScript($entry['name']) : $tp->toDB($entry['name']),
 				'gsitemap_url'      => $tp->toDB($entry['url']),
 				'gsitemap_plugin'   => $tp->toDB($entry['plugin']),
 				'gsitemap_table'    => $tp->toDB($entry['table']),

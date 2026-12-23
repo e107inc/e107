@@ -660,7 +660,7 @@ echo "</head>\n";
 
 	if(!empty($HEADER))
 	{
-		$HEADER = str_replace("{e_PAGETITLE}",deftrue('e_PAGETITLE'),$HEADER);
+		$HEADER = str_replace("{e_PAGETITLE}",e107::getParser()->storedHtmlWithoutScript(deftrue('e_PAGETITLE'), false),$HEADER);
 	}
 
 	//$body_onload .= " id='layout-".e107::getForm()->name2id(THEME_LAYOUT)."' ";

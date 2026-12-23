@@ -318,10 +318,11 @@ class plugin_hero_hero_shortcodes extends e_shortcode
 	{
 		$tp = e107::getParser();
 		$part = varset($this->var[$button], array());
+		$trust = $this->trustOf($part, 'label');
 
-		if($this->trustOf($part, 'label') >= 1)
+		if($trust >= 1)
 		{
-			return $tp->toHTML(varset($part['label']), false, 'TITLE,defs_off');
+			return $tp->toHTML(varset($part['label']), false, ($trust === 2) ? 'TITLE,defs_off,scripts_on' : 'TITLE,defs_off');
 		}
 
 		return $tp->toLinkAddressAttribute(varset($part['label']));

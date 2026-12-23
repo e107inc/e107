@@ -49,7 +49,7 @@ class comment_shortcodes extends e_shortcode
 
 		if (!empty($pref['nested_comments']))
 		{
-			$SUBJECT = $NEWIMAGE." ".(empty($this->var['comment_subject']) ? $SUBJECT : $tp->toHTML($this->var['comment_subject'], TRUE));
+			$SUBJECT = $NEWIMAGE." ".(empty($this->var['comment_subject']) ? $SUBJECT : $tp->toHTML($tp->storedHtmlWithoutScript($this->var['comment_subject'], false), TRUE));
 		}
 		else
 		{

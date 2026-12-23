@@ -53,7 +53,7 @@ class news_featurebox // include plugin-folder in the name.
 				$fbox[] = array(
 					'title'			=> $row['news_title'],
 					'url'			=> '{e_BASE}news.php?extend.'.$row['news_id'],
-					'body'			=> $row['news_summary'],
+					'body'			=> e107::getParser()->storedHtmlWithoutScript($row['news_summary'], false),
 					'image'			=> varset($image['file']),
 					'class'			=> $row['news_class']
 				);
