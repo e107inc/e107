@@ -7,6 +7,25 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 	e107.mediaManager = e107.mediaManager || {};
 
 	/**
+	 * @param {string} tag
+	 * @param {string} parameters
+	 * @param {string} value
+	 *  Title of a Media Manager item for [file], its path or address for any other tag.
+	 *
+	 * @returns {string} the bbcode, with the value as text in it.
+	 */
+	function mediaBBCode(tag, parameters, value)
+	{
+		var isFile = tag === 'file';
+
+		value = String(value)
+			.replace(/</g, isFile ? '&lt;' : '%3C')
+			.replace(new RegExp('\\[(?=/?' + tag + '(?![a-z_]))', 'gi'), isFile ? '[ ' : '%5B');
+
+		return '[' + tag + parameters + ']' + value + '[/' + tag + ']';
+	}
+
+	/**
 	 * Behavior to initialize Media Manager.
 	 *
 	 * @type {{attach: e107.behaviors.initMediaManager.attach}}
@@ -258,8 +277,6 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 
 		if(bbcode != 'video')
 		{
-			bb = '[img';
-
 			var bparm = {};
 
 			if(css != '')
@@ -280,13 +297,9 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 				bparm['alt'] = alt;
 			}
 
-			var bbquery = decodeURIComponent(jQuery.param(bparm, true));
+			var bbquery = decodeURIComponent(jQuery.param(bparm, true)).replace(/[\]<]/g, encodeURIComponent);
 			console.log(bbquery);
-			bb = bb + ' ' + bbquery;
-
-			bb = bb + ']';
-			bb = bb + path;
-			bb = bb + '[/img]';
+			bb = mediaBBCode('img', ' ' + bbquery, path);
 /*
 			if(target && target.charAt(0) != "#" && target.charAt(0) != ".")
 			{
@@ -433,7 +446,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 		switch(type) {
 
 			case 'file':
-				bbpath = '[file=' + id + ']' + name + '[/file]';
+				bbpath = mediaBBCode('file', '=' + id, name);
 				$bbcodeHolder.val(bbpath);
 				break;
 
@@ -442,7 +455,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 			case 'icon':
 			case 'audio':
 				$srcHolder.val('');
-				bbpath = '[' + bbcode + ']' + path + '[/' + bbcode + ']';
+				bbpath = mediaBBCode(bbcode, '', path);
 				$bbcodeHolder.val(bbpath);
 				break;
 
@@ -571,7 +584,7 @@ console.log('Bbcode: '+bbcode);
 
 		if(bbcode === "file" && $bbcodeHolder.length > 0) // not needed for Tinymce
 		{
-			bbpath = '[file=' + id + ']' + name + '[/file]';
+			bbpath = mediaBBCode('file', '=' + id, name);
 			$bbcodeHolder.val(bbpath);
 			return;
 		}
@@ -579,7 +592,7 @@ console.log('Bbcode: '+bbcode);
 		if((bbcode === "video" || bbcode === "img") && $bbcodeHolder.length > 0)
 		{
 			e107.mediaManager.eMediaAttribute($this, bbcode);
-			bbpath = '[' + bbcode + ']' + path + '[/' + bbcode + ']';
+			bbpath = mediaBBCode(bbcode, '', path);
 			$bbcodeHolder.val(bbpath);
 
 		}
@@ -591,7 +604,7 @@ console.log('Bbcode: '+bbcode);
 			// Only if  the triggering element is not an icon-picker.
 			if($target.length === 0 || !$target.hasClass('image-selector'))
 			{
-				bbpath = '[' + bbcode + ']' + path + '[/' + bbcode + ']';
+				bbpath = mediaBBCode(bbcode, '', path);
 				$bbcodeHolder.val(bbpath);
 			}
 		}
