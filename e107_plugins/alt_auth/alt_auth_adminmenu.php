@@ -238,7 +238,7 @@ class alt_auth_admin extends alt_auth_base
 		{
 			if (isset($xFields[$f]))
 			{
-				$this->alt_auth_user_fields['x_'.$f] = array('prompt' => varset($xFields[$f]['user_extended_struct_text']).' ('.$f.')',
+				$this->alt_auth_user_fields['x_'.$f] = array('prompt' => varset($xFields[$f]['user_extended_struct_text']).' ('.e107::getParser()->attributeValue($f).')',
 														'default' => varset($xFields[$f]['default']),
 														'optional' => TRUE,
 														'showAll' => TRUE,			// Show for all methods - in principle, its likely to be wanted for all

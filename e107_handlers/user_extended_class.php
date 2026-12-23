@@ -201,7 +201,7 @@ class e107_user_extended
 		{
 			while($row = $sql->fetch())
 			{
-
+				$row = $this->withPrintableLabel($row);
 
 				if ($row['user_extended_struct_type'] == 0)
 				{	// Its a category
@@ -251,6 +251,24 @@ class e107_user_extended
 
 
 
+
+
+	/**
+	 * @param array $row a row of user_extended_struct
+	 * @return array the row with its label, and a category's name, as HTML that is ready to print
+	 */
+	private function withPrintableLabel($row)
+	{
+		$tp = e107::getParser();
+		$row['user_extended_struct_text'] = $tp->storedHtmlWithoutScript($row['user_extended_struct_text'], false);
+
+		if((int) $row['user_extended_struct_type'] === 0)
+		{
+			$row['user_extended_struct_name'] = $tp->storedHtmlWithoutScript($row['user_extended_struct_name'], false);
+		}
+
+		return $row;
+	}
 
 
 	/**
@@ -704,12 +722,12 @@ class e107_user_extended
 			{
 				while($row = $sql->fetch())
 				{
-					$ret[$row['user_extended_struct_id']][] = $row;
+					$ret[$row['user_extended_struct_id']][] = $this->withPrintableLabel($row);
 				}
 			}
 			else
 			{
-				$ret = $sql->db_getList();
+				$ret = array_map(array($this, 'withPrintableLabel'), $sql->db_getList());
 			}
 		}
 		return $ret;

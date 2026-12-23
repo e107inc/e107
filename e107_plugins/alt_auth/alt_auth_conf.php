@@ -218,9 +218,10 @@ if ($euf->userCount)
 		foreach ($fl as $f)
 		{
 			$checked = (in_array($f['user_extended_struct_name'], $authExtended) ? " checked='checked'" : '');
+			$name = $tp->attributeValue($f['user_extended_struct_name']);
 			$text .= "<tr>
-			<td class='center'><input type='checkbox' name='auth_euf_include[]' value='{$f['user_extended_struct_name']}'{$checked} /></td>
-			<td>{$f['user_extended_struct_name']}</td>
+			<td class='center'><input type='checkbox' name='auth_euf_include[]' value='{$name}'{$checked} /></td>
+			<td>{$name}</td>
 			<td>".$tp->toHTML($f['user_extended_struct_text'],FALSE,'TITLE')."</td>
 			<td>". varset($euf->user_extended_types[$f['user_extended_struct_type']])."</td></tr>\n";
 		}
