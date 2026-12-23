@@ -514,7 +514,7 @@ class base_import_class
 		foreach($source as $k=>$v)
 		{
 				$text .= "<tr>
-					<td style='width:50%;'>".$k."</td>
+					<td style='width:50%;'>".htmlspecialchars((string) $k, ENT_QUOTES, 'UTF-8')."</td>
 					<td>".htmlentities($v)."</td>
 				</tr>";
 
