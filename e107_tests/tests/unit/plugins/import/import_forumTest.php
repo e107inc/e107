@@ -35,6 +35,7 @@ class import_forumTest extends \Codeception\Test\Unit
 	{
 		$GLOBALS['_E107']['phpunit'] = $this->phpunit;
 
+		e107::getDb()->delete('forum', 'forum_id = '.self::ID);
 		e107::getDb()->delete('forum_post', 'post_id = '.self::ID);
 		e107::getDb()->delete('forum_thread', 'thread_id = '.self::ID);
 
@@ -131,5 +132,16 @@ class import_forumTest extends \Codeception\Test\Unit
 		self::assertSame('Jo&#039;s &lt;plan&gt;', $stored['thread_name']);
 		self::assertSame('o&#039;neill', $stored['thread_user_anon']);
 		self::assertSame('o&#039;neill', $stored['thread_lastuser_anon']);
+	}
+
+	public function testAnImportedForumCountsAtOnceInTheListOfReadableForums()
+	{
+		$import = new forum_import();
+		$cache = e107::getCache();
+		$cache->set('forum_perms', 'the list before the import', true);
+
+		self::assertNotFalse($cache->retrieve('forum_perms', false, true));
+		self::assertTrue($import->saveData(array_merge($import->getDefaults(), array('forum_id' => self::ID, 'forum_name' => 'Imported', 'forum_description' => ''))));
+		self::assertFalse($cache->retrieve('forum_perms', false, true));
 	}
 }

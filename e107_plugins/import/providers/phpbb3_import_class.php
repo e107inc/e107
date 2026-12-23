@@ -31,6 +31,10 @@ class phpbb3_import extends base_import_class
 	private $forum_attachments = array();
 	private $forum_attachment_path = null;
 	private $forum_moderator_class = false;
+
+	/** @var array[] e_UC_PUBLIC and e_UC_MEMBER => phpBB forum_id => what that reader may do there, as {@see phpbb3_import::forumRights()} returns it */
+	private $rights = array(e_UC_PUBLIC => array(), e_UC_MEMBER => array());
+
 	var $helperClass; // forum class. 
 
 
@@ -66,6 +70,67 @@ class phpbb3_import extends base_import_class
 
 	}
 
+	/**
+	 * What a reader may do in each forum, added up as phpBB does it: a role stands for its settings, and one "never" outweighs every "yes".
+	 *
+	 * @param string $entries the query for the reader's rows of phpBB's permission tables
+	 * @return array[] forum_id => which of f_list and f_read the reader holds there
+	 */
+	private function forumRights($entries)
+	{
+		$rights = array();
+
+		if ($this->ourDB->gen("SELECT a.forum_id, o.auth_option FROM ({$entries}) AS a
+			LEFT JOIN {$this->DBPrefix}acl_roles_data AS r ON r.role_id = a.auth_role_id
+			INNER JOIN {$this->DBPrefix}acl_options AS o ON o.auth_option_id = IF(a.auth_role_id > 0, r.auth_option_id, a.auth_option_id)
+			WHERE o.auth_option IN ('f_list', 'f_read') GROUP BY a.forum_id, o.auth_option
+			HAVING MIN(IF(a.auth_role_id > 0, r.auth_setting, a.auth_setting)) = 1"))
+		{
+			while ($row = $this->ourDB->fetch())
+			{
+				$rights[$row['forum_id']][] = $row['auth_option'];
+			}
+		}
+
+		return $rights;
+	}
+
+
+	/**
+	 * The class that may read a forum: a category has to be listed for the reader, any other forum has to be readable too, and one with a password is open to nobody.
+	 *
+	 * @param array $forum a row of phpbb_forums
+	 * @return int
+	 */
+	private function forumClass($forum)
+	{
+		$needed = varset($forum['forum_type'], 1) == 0 ? array('f_list') : array('f_list', 'f_read');
+		$open = array();
+
+		foreach ($this->rights as $class => $rights)
+		{
+			$held = isset($rights[$forum['forum_id']]) ? $rights[$forum['forum_id']] : array();
+			$open[$class] = varset($forum['forum_password'], '') === '' && array_diff($needed, $held) === array();
+		}
+
+		return $this->readerClass($open[e_UC_PUBLIC], $open[e_UC_MEMBER]);
+	}
+
+
+	/**
+	 * The column that is 1 for a topic or a post that readers see; phpBB 3.1 renamed it.
+	 *
+	 * @param string $kind topic or post
+	 * @return string
+	 */
+	private function shownColumn($kind)
+	{
+		$renamed = $this->ourDB->gen("SHOW COLUMNS FROM {$this->DBPrefix}{$kind}s LIKE '{$kind}_visibility'") && $this->ourDB->fetch();
+
+		return $kind.($renamed ? '_visibility' : '_approved');
+	}
+
+
   // Set up a query for the specified task.
   // Returns TRUE on success. FALSE on error
   // If $blank_user is true, certain cross-referencing user info is to be zeroed
@@ -81,12 +146,22 @@ class phpbb3_import extends base_import_class
 			break;
 
 		  	case 'forum' :
+				$this->rights = array(
+					e_UC_PUBLIC => $this->forumRights("SELECT forum_id, auth_option_id, auth_role_id, auth_setting FROM {$this->DBPrefix}acl_users WHERE user_id = 1
+						UNION ALL SELECT a.forum_id, a.auth_option_id, a.auth_role_id, a.auth_setting FROM {$this->DBPrefix}acl_groups AS a
+						INNER JOIN {$this->DBPrefix}user_group AS ug ON ug.group_id = a.group_id WHERE ug.user_id = 1 AND ug.user_pending = 0"),
+					e_UC_MEMBER => $this->forumRights("SELECT a.forum_id, a.auth_option_id, a.auth_role_id, a.auth_setting FROM {$this->DBPrefix}acl_groups AS a
+						INNER JOIN {$this->DBPrefix}groups AS g ON g.group_id = a.group_id WHERE g.group_name = 'REGISTERED' AND g.group_type = 3"),
+				);
 				$result = $this->ourDB->gen("SELECT * FROM {$this->DBPrefix}forums");
 				if ($result === FALSE) return FALSE;	  
 			break;
 
 			case 'forumthread' :
-				$result = $this->ourDB->gen("SELECT * FROM {$this->DBPrefix}topics");
+				$from = "{$this->DBPrefix}topics AS t";
+				$shown = $this->shownColumn('topic').' = 1';
+				$this->leaveOut("{$from} WHERE NOT ({$shown})");
+				$result = $this->ourDB->gen("SELECT t.* FROM {$from} WHERE {$shown} AND t.topic_moved_id = 0");
 
 				if ($result === FALSE) return FALSE;	  
 			break;
@@ -102,7 +177,10 @@ class phpbb3_import extends base_import_class
 						$this->forum_attachments[$id][$key] = $row['real_filename'];	
 					}
 				}
-				$result = $this->ourDB->gen("SELECT * FROM {$this->DBPrefix}posts");
+				$from = "{$this->DBPrefix}posts AS p INNER JOIN {$this->DBPrefix}topics AS t ON t.topic_id = p.topic_id";
+				$shown = $this->shownColumn('topic').' = 1 AND '.$this->shownColumn('post').' = 1';
+				$this->leaveOut("{$from} WHERE NOT ({$shown})");
+				$result = $this->ourDB->gen("SELECT p.* FROM {$from} WHERE {$shown}");
 				if ($result === FALSE) return FALSE;	  
 			break;				
 
@@ -285,7 +363,7 @@ class phpbb3_import extends base_import_class
 		$target['forum_lastpost_user']		= $source['forum_last_poster_id'];
 		$target['forum_lastpost_user_anon']	= $source['forum_last_poster_name'];
 		$target['forum_lastpost_info']		= $source['forum_last_post_time'];
-		//	$target['forum_class']				= "";
+		$target['forum_class']				= $this->forumClass($source);
 		// $target['forum_order']	
 		// $target['forum_postclass']	
 		// $target['forum_threadclass']	

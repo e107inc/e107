@@ -53,6 +53,7 @@ class forum_import
 	{
 		 if(e107::getDb('forum')->truncate('forum'))
 		 {
+		 	e107::getCache()->clear('forum_perms');
 		 	e107::getMessage()->addDebug("Emptied Forum Table");
 		 }
 	}
@@ -86,6 +87,8 @@ class forum_import
 		{
 	     	return 4;
 		}
+
+		e107::getCache()->clear('forum_perms');
 	
 		//if ($result === FALSE) return 6;
 	

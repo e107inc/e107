@@ -26,6 +26,12 @@ class base_import_class
 	var $copyUserInfo   = true;
 	protected $arrayData = array();
 
+	/** @var int forums of the current task that {@see base_import_class::readerClass()} left to the main administrators */
+	private $closedForums = 0;
+
+	/** @var int rows of the current task that {@see base_import_class::leaveOut()} counted */
+	private $leftOut = 0;
+
 	/**
 	 * Connect to the external DB if not already connected
 	 */
@@ -247,7 +253,52 @@ class base_import_class
 	// Called to signal that current task is complete; tidy up as required
 	function endQuery()
 	{
+		if ($this->closedForums)
+		{
+			e107::getMessage()->addWarning(str_replace('[x]', $this->closedForums, LAN_CONVERT_75));
+		}
+
+		if ($this->leftOut)
+		{
+			e107::getMessage()->addWarning(str_replace(array('[x]', '[y]'), array($this->leftOut, $this->currentTask), LAN_CONVERT_76));
+		}
+
+		$this->closedForums = 0;
+		$this->leftOut = 0;
 		$this->currentTask = '';
+	}
+
+	/**
+	 * The class that may read an imported forum; one that is for neither is counted for the message at the end of the task.
+	 *
+	 * @param bool $everyone whether the source site shows the forum to its visitors
+	 * @param bool $members  whether it shows it to every member
+	 * @return int
+	 */
+	protected function readerClass($everyone, $members)
+	{
+		if ($everyone || $members)
+		{
+			return $everyone ? e_UC_PUBLIC : e_UC_MEMBER;
+		}
+
+		$this->closedForums++;
+
+		return e_UC_MAINADMIN;
+	}
+
+	/**
+	 * Count the rows that the query of the current task passes over, for the message at the end of the task.
+	 *
+	 * @param string $from the source tables and the condition, as they follow FROM
+	 * @return void
+	 */
+	protected function leaveOut($from)
+	{
+		if ($this->ourDB->gen("SELECT COUNT(*) AS left_out FROM {$from}") && ($row = $this->ourDB->fetch()))
+		{
+			$this->leftOut = (int) $row['left_out'];
+		}
 	}
 
 
