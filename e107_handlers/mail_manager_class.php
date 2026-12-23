@@ -89,6 +89,7 @@
  * mail_overrides        If non-empty, any overrides for the mailer, set by the template
  * mail_body_author    User ID of whoever wrote the body; it expands shortcodes only for an administrator
  * mail_body_parse     Expand the body's shortcodes whoever wrote it, as notify::send() always has
+ * mail_site           Scheme and host of this site as the main administrator who saved the mail used it, '' if anybody else did
  *
  *
  *
@@ -145,6 +146,14 @@ class e107MailManager
 	protected $currentBatchInfo = array();    // Used during batch send to hold info about current mailout
 	protected $currentMailBody = '';            // Buffers current mail body
 	protected $currentTextBody = '';            // Alternative text body (if required)
+
+	const HTML_TAG = '~(<[a-zA-Z/](?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>)~';
+
+	/** @var string scheme and host that the activation address of the mail in hand begins with, or the site's own */
+	private $siteAddress = '';
+
+	/** @var string what {@see e107MailManager::logNamesShown()} noted last */
+	private $lastNote = '';
 
 	/**
 	 * @var string[] the body that was read last, and what {@see e_parse::inOneReading()} made of it
@@ -1036,7 +1045,16 @@ class e107MailManager
 	 */
 	protected function makeEmailBlock($email)
 	{
+		return $this->filledInBlock($this->withSignInValuesOnThisSiteOnly($email));
+	}
 
+
+	/**
+	 * @param array $email as {@see e107MailManager::makeEmailBlock()} takes it
+	 * @return array what that returns, with every value wherever its name stands
+	 */
+	private function filledInBlock($email)
+	{
 		$mailSubsInfo = array(
 			'subject'      => 'mail_subject',
 			'sender_email' => 'mail_sender_email',
@@ -1100,15 +1118,19 @@ class e107MailManager
 
 		$tp = e107::getParser();
 
-		if ($this->lastReading[0] !== $this->currentMailBody)
-		{
-			$this->lastReading = array($this->currentMailBody, $tp->inOneReading($this->currentMailBody, true, true));
-		}
-
-		$body = $this->lastReading[1];
+		$body = $this->bodyInOneReading();
 		$template = e107::getCoreTemplate('email', varset($email['mail_send_style']), 'front', true);
 		$this->checkMailer();
 		$bodyValues = $this->mailer->placeholdersForBody($values, empty($template['html']) ? varset($email['mail_overrides'], array()) : $template);
+
+		$text = $this->currentTextBody;
+
+		if (!empty($email['mail_apart']))
+		{
+			$body = $this->withBlanksBesideNames($body, $email['mail_apart'], true);
+			$text = $this->withBlanksBesideNames($text, $email['mail_apart'], false);
+			$result['subject'] = $this->withBlanksBesideNames(varset($result['subject'], ''), $email['mail_apart'], false);
+		}
 
 		if ($template && (!empty($email['mail_body_parse']) || $tp->shortcodeModifiersForAuthor('BODY', varset($email['mail_body_author'], 0)) === 'BODY'))
 		{
@@ -1117,9 +1139,9 @@ class e107MailManager
 
 		$result['email_body'] = str_replace($search, $bodyValues, $body);
 
-		if ($this->currentTextBody)
+		if ($text)
 		{
-			$result['mail_body_alt'] = str_replace($search, $replace, $this->currentTextBody);
+			$result['mail_body_alt'] = str_replace($search, $replace, $text);
 		}
 
 		$result['send_html'] = ($email['mail_send_style'] != 'textonly');
@@ -1178,6 +1200,403 @@ class e107MailManager
 		}
 
 		return $result;
+	}
+
+
+	/**
+	 * $email with the name of a key, password or sign-in name in place of its value, if the finished mail would show that value inside an address of another site.
+	 *
+	 * @param array $email as {@see e107MailManager::makeEmailBlock()} takes it
+	 * @return array
+	 */
+	private function withSignInValuesOnThisSiteOnly($email)
+	{
+		$values = varset($email['mail_target_info']);
+
+		if (!is_array($values))
+		{
+			return $email;
+		}
+
+		$marks = array();
+		$own = isset($values['ACTIVATION_URL']) ? $values['ACTIVATION_URL'] : (isset($values['ACTIVATION_LINK']) ? $values['ACTIVATION_LINK'] : '');
+		$noted = empty($email['mail_site']) ? (getperms('0') ? SITEURLBASE : '') : $email['mail_site'];
+		$this->siteAddress = preg_match('~^(?:<a\s[^>]*?href=["\'])?\Khttps?://[^\s/?#@\\\\]++(?=/)~', $own, $found) ? $found[0] : (parse_url((string) e107::getPref('siteurl'), PHP_URL_HOST) ? '' : $noted);
+
+		foreach (array('PASSWORD', 'LOGINNAME', 'SIGNUP_LINK', 'ACTIVATION_URL', 'ACTIVATION_LINK') as $name)
+		{
+			if (!empty($values[$name]))
+			{
+				$marks[$name] = 'x' . md5(uniqid(mt_rand(), true));
+				$address = $this->siteAddress . '/' . $marks[$name];
+				$shown = array('ACTIVATION_URL' => $address, 'ACTIVATION_LINK' => '<a href="' . $address . '">' . $address . '</a>');
+				$values[$name] = isset($shown[$name]) ? $shown[$name] : $marks[$name];
+			}
+		}
+
+		$block = $this->filledInBlock(array('mail_target_info' => $values) + $email);
+		$typed = varset($block['subject']) . $block['email_body'] . varset($block['mail_body_alt']);
+
+		foreach ($marks as $name => $mark)
+		{
+			if (strpos($typed, $mark) === false && strpos($typed, $name) === false)
+			{
+				$values[$name] = $email['mail_target_info'][$name];
+				unset($marks[$name]);
+			}
+		}
+
+		if (empty($marks))
+		{
+			return $email;
+		}
+
+		$this->checkMailer();
+		$names = array_keys($marks);
+
+		$email['mail_apart'] = array();
+
+		do
+		{
+			$isFinal = true;
+			$finished = new e107Email($this->mailOverrides);
+			$finished->arraySet($this->filledInBlock(array('mail_target_info' => $values) + $email));
+
+			$isHtml = $finished->ContentType !== 'text/plain';
+			$withComments = $isHtml ? preg_replace('~<!--(?:\[[^\]>]*+\]>)?+|<!\[[^\]>]*+\](?:--)?+>|--!?>~', '', $finished->Body) : '';
+
+			foreach ($marks as $name => $mark)
+			{
+				$inATag = ($name !== 'PASSWORD' && $name !== 'LOGINNAME');
+
+				if (!$this->staysOnThisSite($finished->secureHeader($finished->Subject), $mark, false, $inATag)
+					|| !$this->staysOnThisSite($finished->AltBody, $mark, false, $inATag)
+					|| !$this->staysOnThisSite($finished->Body, $mark, $isHtml, $inATag)
+					|| !$this->staysOnThisSite($withComments, $mark, $isHtml, $inATag))
+				{
+					$isFinal = false;
+					$email['mail_apart'][$name] = isset($email['mail_apart'][$name]) ? $email['mail_apart'][$name] + 1 : 1;
+
+					if ($email['mail_apart'][$name] > 3)
+					{
+						$values[$name] = $email['mail_target_info'][$name] = '{' . $name . '}';
+						unset($marks[$name], $email['mail_apart'][$name]);
+					}
+				}
+			}
+		}
+		while ($marks && !$isFinal);
+
+		$noted = array_diff($names, array_keys($marks));
+
+		foreach ($marks as $name => $mark)
+		{
+			if (isset($email['mail_apart'][$name]) && $email['mail_apart'][$name] > 1 && preg_match('~https?://\S*+\s++' . $mark . '~i', $finished->Body . "\n" . $finished->AltBody))
+			{
+				$noted[] = $name;
+			}
+		}
+
+		$this->logNamesShown(varset($email['mail_source_id'], 0), $noted);
+
+		return $email;
+	}
+
+
+	/**
+	 * Writes one line to the admin log for a mail that shows names in place of sign-in data, or cuts the data off from an address, not one for each recipient.
+	 *
+	 * @param int      $id    of the mail, 0 for one that isn't saved
+	 * @param string[] $names
+	 * @return void
+	 */
+	private function logNamesShown($id, $names)
+	{
+		$note = 'ID: ' . (int) $id . ' ' . implode(', ', $names);
+
+		if (empty($names) || $note === $this->lastNote)
+		{
+			return;
+		}
+
+		$this->lastNote = $note;
+
+		if (!$id || !e107::getDb('mail_note')->createQueryBuilder()->from('admin_log')
+				->where('dblog_eventcode', 'MAIL_07')->where('dblog_remarks', $note)->count())
+		{
+			e107::getLog()->add('MAIL_07', $note, E_LOG_WARNING);
+		}
+	}
+
+
+	/**
+	 * @param string $text   a finished part of a mail
+	 * @param string $mark   letters and digits that stand in for a value
+	 * @param bool   $isHtml
+	 * @param bool   $inATag whether a link or picture of this site may hold the value
+	 * @return bool false if $mark stands beside other text, or in an address that isn't this site's own, or if that can't be told
+	 */
+	private function staysOnThisSite($text, $mark, $isHtml, $inATag)
+	{
+		$text = $isHtml ? preg_replace('~[\r\n]|&\#(?:0*+1[03]|x0*+[ad]);~i', ' ', $text) : $text;
+		$pieces = $isHtml ? preg_split(self::HTML_TAG, $text, -1, PREG_SPLIT_DELIM_CAPTURE) : array($text);
+		$unread = 'scr[iI]pt|style|textarea|select|opt[iI]on|datal[iI]st';
+
+		if (!$pieces || ($isHtml && preg_match('~<base[\s/>]|hyperlinkbase~i', $text) !== 0) || ($isHtml && preg_match('~<(' . $unread . ')(?=[\s/>])(?:(?!</\1(?=[\s/>])|' . $mark . ').)*+' . $mark . '~is', $text) !== 0))
+		{
+			return false;
+		}
+
+		if ($isHtml)
+		{
+			$shown = '';
+
+			foreach ($pieces as $index => $piece)
+			{
+				$shown .= ($index % 2 === 0) ? $piece : (preg_match('~^<(?:br\s*+/?+|/tr\s*+)>$~iD', $piece) ? "\n" : '');
+			}
+
+			$shown = preg_replace('~<!--(?:(?!-->).)*+-->~s', '', $shown);
+
+			if (!$this->standsApart($shown, $mark, true))
+			{
+				return false;
+			}
+		}
+
+		foreach ($pieces as $index => $piece)
+		{
+			if (!(($index % 2 === 1) ? $this->tagStaysOnThisSite($piece, $mark, $inATag) : $this->standsApart($piece, $mark, $isHtml)))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+
+	/**
+	 * @param string $tag
+	 * @param string $mark
+	 * @param bool   $mayHold false for a value that belongs in no tag
+	 * @return bool whether $mark stands in $tag only where its link or picture is an address of this site
+	 */
+	private function tagStaysOnThisSite($tag, $mark, $mayHold)
+	{
+		$count = substr_count(html_entity_decode($tag, ENT_QUOTES, 'UTF-8'), $mark);
+
+		if (!$count || !$mayHold || preg_match('~\sping(?=[\s=/>])~i', $tag))
+		{
+			return !$count;
+		}
+
+		$attribute = '([^\s"\'<>/=]++)(?:\s*+=\s*+(?|"([^"]*+)"|\'([^\']*+)\'))?+';
+		$held = 0;
+
+		if (!preg_match('~^<[a-zA-Z][^\s"\'<>/=]*+(?:\s++' . str_replace('([^\s', '(?:[^\s', $attribute) . ')*+\s*+/?>$~D', $tag))
+		{
+			return false;
+		}
+
+		preg_match_all('~\s' . $attribute . '~', $tag, $attributes, PREG_SET_ORDER);
+
+		foreach ($attributes as $found)
+		{
+			$address = html_entity_decode(varset($found[2], ''), ENT_QUOTES, 'UTF-8');
+			$held += (in_array(eShims::strtolower($found[1]), array('href', 'src'), true) && ($address === $mark || $this->isAddressOfThisSite($address))) ? substr_count($address, $mark) : 0;
+		}
+
+		return $held === $count;
+	}
+
+
+	/**
+	 * @param string $text what stands between two tags, or a text without any
+	 * @param string $mark
+	 * @param bool   $isHtml
+	 * @return bool whether $mark stands by itself wherever $text holds it, or in a whole address of this site
+	 */
+	private function standsApart($text, $mark, $isHtml)
+	{
+		if ($isHtml)
+		{
+			if (preg_match('~<[a-zA-Z/]~', (string) substr($text, 0, strrpos($text, $mark))))
+			{
+				return false;
+			}
+
+			$signs = array(
+				'~&(?:(?:lt(?!(?:cc|cir|dot|hree|imes|larr|quest|rPar|ri[ef]?);)|LT|\#0*+60(?!\d)|\#[xX]0*+3[cC](?![0-9a-fA-F]));?+|nvlt;)~',
+				'~&(?:(?:gt(?!(?:cc|cir|dot|lPar|quest|r(?:approx|arr|dot|eqq?less|less|sim));)|GT|\#0*+62(?!\d)|\#[xX]0*+3[eE](?![0-9a-fA-F]));?+|nvgt;)~',
+				'~&(?:quot|QUOT|\#0*+34(?!\d)|\#[xX]0*+22(?![0-9a-fA-F]));?+~',
+			);
+
+			return $this->standsApart(html_entity_decode($text, ENT_QUOTES, 'UTF-8'), $mark, false)
+				&& $this->standsApart(html_entity_decode(preg_replace($signs, array('<', '>', '"'), $text), ENT_QUOTES, 'UTF-8'), $mark, false);
+		}
+
+		$beside = array('~^[(\[{<"\'*_\x{AB}\x{BB}\x{201C}-\x{201F}\x{2018}\x{201A}\x{A1}\x{BF}\x{3008}-\x{3011}]++~u', '~[)\]}>"\'*_.,;:!?\x{AB}\x{BB}\x{201C}-\x{201F}\x{2018}\x{2019}\x{2026}\x{3001}\x{3002}\x{3008}-\x{3011}\x{FF01}\x{FF09}\x{FF0C}\x{FF1A}\x{FF1B}\x{FF1F}]++$~uD');
+		$words = preg_split('~([\t\n\r ]++)~u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+		$rest = '';
+
+		foreach ($words ?: array($mark . 'x') as $word)
+		{
+			if (strpos($word, $mark) === false)
+			{
+				$rest .= $word;
+				continue;
+			}
+
+			$bare = preg_replace($beside, '', $word);
+
+			if ($bare !== $mark && !$this->isNothingButAnAddressOfThisSite($bare))
+			{
+				return false;
+			}
+
+			$rest .= str_replace($bare, $mark, $word);
+		}
+
+		return $this->isInNoBracketedAddress($rest, $mark);
+	}
+
+
+	/**
+	 * @param string $word
+	 * @return bool whether $word is one address of this site, with no sign that could end it or begin another one
+	 */
+	private function isNothingButAnAddressOfThisSite($word)
+	{
+		return $this->isAddressOfThisSite($word) && !preg_match('~[^\x21-\x7E]|[`{}|\[\]()<>"^\'@,;]|www\.|(?!^)(?:https?|ftp|mailto):~i', $word);
+	}
+
+
+	/**
+	 * Some mail programs read an address across its blanks between < and >, or between two quotation marks in one line.
+	 *
+	 * @param string $text
+	 * @param string $mark
+	 * @return bool whether $mark stands outside of such a pair everywhere, or among nothing but words and addresses of this site
+	 */
+	private function isInNoBracketedAddress($text, $mark)
+	{
+		$quotes = '"\x{AB}\x{BB}\x{201C}-\x{201F}';
+
+		if (preg_match_all('~<([^<>]*+)(?=>)|[' . $quotes . ']([^<>\r\n' . $quotes . ']*+)(?=[' . $quotes . '])~u', $text, $pairs, PREG_SET_ORDER) === false)
+		{
+			return false;
+		}
+
+		foreach ($pairs as $pair)
+		{
+			$part = end($pair);
+
+			if (strpos($part, $mark) === false)
+			{
+				continue;
+			}
+
+			$before = preg_replace_callback('~https?://[^\s/?#]++/\S*+~i', function ($found)
+			{
+				return $this->isNothingButAnAddressOfThisSite(rtrim($found[0], ')].,;:!?')) ? ' ' : $found[0];
+			}, str_replace($mark, ' ', (string) substr($part, 0, strrpos($part, $mark))));
+
+			if (!preg_match('~^(?:[\p{L}\p{M}\p{N}\s,;!?\'()\x{2019}\x{3001}\x{FF0C}-]|[.:\x{3002}\x{FF1A}](?=\s))*+$~uD', $before)
+				|| preg_match('~https?|ftp|mailto|www|[.\x{3002}]\s*+$~iuD', $before)
+				|| preg_match('~' . $mark . '(?:[^@]*+@|\s*+[.:%\x{3002}\x{FF0E}\x{FF61}]\S)~u', $part))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+
+	/**
+	 * $text with a blank on both sides of the names in $apart, so that no value becomes a part of what stands beside it.
+	 *
+	 * @param string $text   as it was typed, before any name is filled in
+	 * @param int[]  $apart  name => 1 for blanks around the word that holds it, 2 for blanks around the name itself, 3 for a line of its own
+	 * @param bool   $isHtml
+	 * @return string
+	 */
+	private function withBlanksBesideNames($text, $apart, $isHtml)
+	{
+		$pieces = $isHtml ? preg_split(self::HTML_TAG, $text, -1, PREG_SPLIT_DELIM_CAPTURE) : array($text);
+		$break = ($isHtml && e107::getParser()->isHtml($text)) ? '<br />' : " \n ";
+
+		foreach ($pieces ?: array() as $index => $piece)
+		{
+			foreach (($index % 2 === 0) ? $apart : array() as $name => $around)
+			{
+				if (strpos($piece, $name) === false)
+				{
+					continue;
+				}
+
+				if ($around > 1)
+				{
+					$typed = '(?:\{' . $name . '(?:[:=][^{}]*+)?+\}|\|' . $name . '\|)';
+					$piece = ($around > 2)
+						? preg_replace('~\s*+(' . $typed . ')\s*+~', $break . '$1' . $break, $piece)
+						: preg_replace(array('~(?<!\s)(?=' . $typed . ')~', '~' . $typed . '(?!\s)~'), array(' ', '$0 '), $piece);
+					continue;
+				}
+
+				$words = preg_split('~(\s++|&nbsp;|&\#160;|\xC2\xA0|\xE3\x80\x80)~', $piece, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+				foreach ($words as $at => $word)
+				{
+					if (strpos($word, $name) !== false)
+					{
+						$words[$at] = (($at && trim($words[$at - 1]) === '') ? '' : ' ') . preg_replace('~(?!^)(?=https?://)~i', ' ', $word) . ' ';
+					}
+				}
+
+				$piece = implode('', $words);
+			}
+
+			$pieces[$index] = $piece;
+		}
+
+		return $pieces ? implode('', $pieces) : $text;
+	}
+
+
+
+
+	/**
+	 * @return string the body of the mail in hand as {@see e_parse::inOneReading()} returns it
+	 */
+	private function bodyInOneReading()
+	{
+		if ($this->lastReading[0] !== $this->currentMailBody)
+		{
+			$this->lastReading = array($this->currentMailBody, e107::getParser()->inOneReading($this->currentMailBody, true, true));
+		}
+
+		return $this->lastReading[1];
+	}
+
+
+	/**
+	 * @param string $address
+	 * @return bool whether $address is a full address of this site, in any of its languages, with no white space and no second address in it
+	 */
+	private function isAddressOfThisSite($address)
+	{
+		if (!preg_match('~^(https?://([^\s/?#@\\\\:]++)(?::(\d++))?+)(?:(?=[/?#])(?:(?!//)[^\s\\\\])*+)?$~D', $address, $found))
+		{
+			return false;
+		}
+
+		$ports = array('', '80', '443', (string) parse_url(SITEURL, PHP_URL_PORT));
+		$domains = e107::getPref('multilanguage_domain');
+
+		return ($this->siteAddress !== '' && $found[1] === $this->siteAddress) || (in_array(varset($found[3], ''), $ports, true)
+			&& (e107::getInstance()->isTrustedHost($found[2]) || (is_array($domains) && in_array(eShims::strtolower($found[2]), array_map('trim', $domains), true))));
 	}
 
 

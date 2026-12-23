@@ -230,7 +230,7 @@ return [
     'LAN_AL_MAIL_04' => "Mailshot details deleted",
     'LAN_AL_MAIL_05' => "Mail Database tidy",
     'LAN_AL_MAIL_06' => "Mailout activated",
-    'LAN_AL_MAIL_07' => "",
+    'LAN_AL_MAIL_07' => "Mail sent with sign-in data shown as a name, or cut off from an address by a blank, because that address isn't this site's own. If it is, enter the full address of the site under Site URL",
     'LAN_AL_PLUGMAN_01' => "Plugin installed",
     'LAN_AL_PLUGMAN_02' => "Plugin updated",
     'LAN_AL_PLUGMAN_03' => "Plugin uninstalled",

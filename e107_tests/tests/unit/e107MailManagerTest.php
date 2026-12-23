@@ -128,6 +128,343 @@ class e107MailManagerTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array[] the text of a mail as it is stored
+	 */
+	public function textsWithASignInValueOfThisSite()
+	{
+		return array(
+			'a password'                       => array('<p>Password: {PASSWORD}</p>'),
+			'both values and a full stop'      => array('<p>{LOGINNAME} / {PASSWORD}. Bye</p>'),
+			'the link'                         => array('<p>Go to {ACTIVATION_LINK}.</p>'),
+			'the address in a link'            => array('<p><a href=&quot;{ACTIVATION_URL}&quot;>b</a> or ({ACTIVATION_URL})</p>'),
+			'a key in an address of this site' => array('<p><a class=&quot;b&quot; href=&quot;https://site.example/signup.php?activate.5.{SIGNUP_LINK}&quot;>c</a></p>'),
+			'a key in a text'                  => array('<p>https://site.example/signup.php?activate.5.{SIGNUP_LINK}</p>'),
+			'a picture of this site'           => array('<p><img src=&quot;https://site.example/b.php?{SIGNUP_LINK}&quot; alt=&quot;&quot; /></p>'),
+			'beside a link to another site'    => array('<p>{PASSWORD} <a href=&quot;https://other.example/&quot;>b</a> https://other.example/</p>'),
+			'the older spelling'               => array('<p>|LOGINNAME| |PASSWORD| |ACTIVATION_LINK|</p>'),
+			'in quotation marks'               => array('<p>Go to \'https://site.example/login.php\' and sign in as {LOGINNAME}, &quot;{PASSWORD}&quot;</p>'),
+			'between two quotations'           => array('<p>&quot;My Site&quot;<br />https://site.example/<br />Name: {LOGINNAME}<br />Password: {PASSWORD}<br />&quot;The team&quot;</p>'),
+			'a sentence between quotations'    => array('<p>Welcome to &quot;My Site&quot;. Sign in at https://site.example/login.php, with the password {PASSWORD} today. Questions? See &quot;Help&quot;.</p>'),
+			'a key as a whole address'         => array('<p>{SIGNUP_LINK} <a href=&quot;{SIGNUP_LINK}&quot;>b</a></p>'),
+			'a language of its own domain'     => array('<p>https://site-fr.example/signup.php?activate.5.{SIGNUP_LINK}</p>'),
+		);
+	}
+
+	/**
+	 * @dataProvider textsWithASignInValueOfThisSite
+	 * @param string $body
+	 */
+	public function testASignInValueIsFilledInWhereTheAddressIsOfThisSite($body)
+	{
+		list($mail, $values) = $this->mailWithSignInValues($body);
+		$names = array();
+
+		foreach ($values as $name => $value)
+		{
+			$names['{' . $name . '}'] = $value;
+			$names['|' . $name . '|'] = $value;
+		}
+
+		self::assertSame(strtr($body, $names), $mail['email_body']);
+	}
+
+	/**
+	 * @return array[] the text of a mail as it is stored, and with the blanks and line breaks it is sent with
+	 */
+	public function textsWithASignInValueBesideOtherText()
+	{
+		return array(
+			'one paragraph after the other'   => array('<p>{ACTIVATION_URL}</p><p>https://site.example/</p><p>{PASSWORD}</p>', '<p> {ACTIVATION_URL} </p><p>https://site.example/</p><p> {PASSWORD} </p>'),
+			'a sentence in front of it'       => array('<p>Your password is below.</p><p>{PASSWORD}</p><p>Please confirm your account.</p><p>{ACTIVATION_LINK}</p>', '<p>Your password is below.</p><p> {PASSWORD} </p><p>Please confirm your account.</p><p> {ACTIVATION_LINK} </p>'),
+			'a sentence behind it'            => array('<p>Password: {PASSWORD}.</p><p>Bye</p>', '<p>Password: {PASSWORD}. </p><p>Bye</p>'),
+			'the address of this site before' => array('<p>Welcome to https://site.example</p><p>{ACTIVATION_LINK}</p>', '<p>Welcome to https://site.example</p><p> {ACTIVATION_LINK} </p>'),
+			'a typed address of this site'    => array('<p>Click:</p><p>https://site.example/signup.php?activate.5.{SIGNUP_LINK}</p><p>Bye</p>', '<p>Click:</p><p> https://site.example/signup.php?activate.5.{SIGNUP_LINK} </p><p>Bye</p>'),
+			'the word and its address'        => array('<p>Click:https://site.example/signup.php?activate.5.{SIGNUP_LINK}</p>', '<p> Click: https://site.example/signup.php?activate.5.{SIGNUP_LINK} </p>'),
+			'a link and the word before it'   => array('<p>Click:{ACTIVATION_URL} <a href=&quot;{ACTIVATION_URL}&quot;>b</a></p>', '<p>Click: {ACTIVATION_URL} <a href=&quot;{ACTIVATION_URL}&quot;>b</a></p>'),
+			'two values with a slash'         => array('<p>{LOGINNAME}/{PASSWORD}</p>', '<p> {LOGINNAME} / {PASSWORD} </p>'),
+			'the older spelling'              => array('<p>Password:|PASSWORD|</p>', '<p>Password: |PASSWORD| </p>'),
+			'sentences in quotation marks'    => array('<p>&quot;My Site&quot;. Your password:{PASSWORD}. See &quot;Help&quot;.</p>', '<p>&quot;My Site&quot;. Your password: {PASSWORD} . See &quot;Help&quot;.</p>'),
+			'signs of another script'         => array("<p>\xE8\xAF\xB7\xE7\x82\xB9\xE5\x87\xBB\xEF\xBC\x9A{ACTIVATION_LINK}</p>", "<p>\xE8\xAF\xB7\xE7\x82\xB9\xE5\x87\xBB\xEF\xBC\x9A {ACTIVATION_LINK} </p>"),
+			'an address'                      => array('<p>http://other.example/{PASSWORD}</p>', '<p>http://other.example/ {PASSWORD} </p>'),
+			'an address with a final dot'     => array('<p>www.other.example./?b={PASSWORD}</p>', '<p>www.other.example./?b= {PASSWORD} </p>'),
+			'an address over two tags'        => array('<p>http://other.example/<b>{PASSWORD}</b></p>', '<p>http://other.example/<b> {PASSWORD} </b></p>'),
+			'a host name'                     => array('<p>{PASSWORD}.other.example</p>', '<p> {PASSWORD} .other.example</p>'),
+			'an address of a mailbox'         => array('<p>{LOGINNAME}@other.example</p>', '<p> {LOGINNAME} @other.example</p>'),
+			'the link of this site behind it' => array('<p>http://other.example/{ACTIVATION_LINK}</p>', '<p>http://other.example/ {ACTIVATION_LINK} </p>'),
+			'a folder of another computer'    => array('<p>\\\\other\\{PASSWORD}</p>', '<p>\\\\other\\ {PASSWORD} </p>'),
+			'a control character'             => array("<p>http://other.example/?b=\x7f{PASSWORD}</p>", "<p>http://other.example/?b=\x7f {PASSWORD} </p>"),
+			'a comment behind the address'    => array('<p>b</p><!-- <title> --><p>http://other.example/?b=<!-- c d -->{PASSWORD}</p><!-- </title> -->', '<p>b</p><!-- <title> --><p>http://other.example/?b=<!-- c d --> {PASSWORD} </p><!-- </title> -->'),
+			'a paragraph in the same line'    => array('<p>b</p><!-- <title> --><p>http://other.example/?b=</p><p style=&quot;display:inline&quot;>{PASSWORD}</p><!-- </title> -->', '<p>b</p><!-- <title> --><p>http://other.example/?b=</p><p style=&quot;display:inline&quot;> {PASSWORD} </p><!-- </title> -->'),
+			'a thin space'                    => array("<p>http://other.example/?b=\xE2\x80\x89{PASSWORD}</p>", "<p>http://other.example/?b=\xE2\x80\x89 {PASSWORD} </p>"),
+			'a second address behind a mark'  => array('<p>https://site.example/`www.other.example/?b={PASSWORD}</p>', '<p>https://site.example/`www.other.example/?b= {PASSWORD} </p>'),
+			'a second address behind a comma' => array('<p>https://site.example/,https://other.example/{PASSWORD}</p>', '<p>https://site.example/,https://other.example/ {PASSWORD} </p>'),
+			'a quotation mark in between'     => array("<p>http://other.example/?b=\xC2\xAB{PASSWORD}</p>", "<p>http://other.example/?b=\xC2\xAB {PASSWORD} </p>"),
+			'a comment for Outlook'           => array('<p>{PASSWORD}<!--[if mso]>.other.example<![endif]--></p>', '<p> {PASSWORD} <!--[if mso]>.other.example<![endif]--></p>'),
+			'a space inside the scheme'       => array('<p>&quot;h ttp://other.example/?b= {PASSWORD}&quot;</p>', '<p>&quot;h ttp://other.example/?b=<br />{PASSWORD}<br />&quot;</p>'),
+			'a mailbox in quotation marks'    => array('<p>&quot;b@other.example?subject=c {PASSWORD}&quot;</p>', '<p>&quot;b@other.example?subject=c<br />{PASSWORD}<br />&quot;</p>'),
+			'this site in front of another'   => array('<p>&quot;https://site.example/,http://other.example/?b= {PASSWORD}&quot;</p>', '<p>&quot;https://site.example/,http://other.example/?b=<br />{PASSWORD}<br />&quot;</p>'),
+			'a host that goes on'             => array('<p>&quot;https://site.example .other.example/ {PASSWORD}&quot;</p>', '<p>&quot;https://site.example .other.example/<br />{PASSWORD}<br />&quot;</p>'),
+			'a space in quotation marks'      => array('<p>&quot;http://other.example/?b= {PASSWORD}&quot;</p>', '<p>&quot;http://other.example/?b=<br />{PASSWORD}<br />&quot;</p>'),
+			'quotation marks in capitals'     => array('<p>&amp;QUOT;http://other.example/?b= {PASSWORD}&amp;QUOT;</p>', '<p>&amp;QUOT;http://other.example/?b=<br />{PASSWORD}<br />&amp;QUOT;</p>'),
+			'quotation marks without an end'  => array('<p>&amp;quothttp://other.example/?b= {PASSWORD}&amp;#34</p>', '<p>&amp;quothttp://other.example/?b=<br />{PASSWORD}<br />&amp;#34</p>'),
+			'a mailbox behind the sentence'   => array('<p>&quot;My Site&quot;: your password is {PASSWORD}. Write to b@other.example or see &quot;Help&quot;.</p>', '<p>&quot;My Site&quot;: your password is<br />{PASSWORD}<br />. Write to b@other.example or see &quot;Help&quot;.</p>'),
+			'a line end in the source'        => array('<p>&quot;http://other.example/?b=&#13;{PASSWORD}&quot;</p>', '<p>&quot;http://other.example/?b=&#13;<br />{PASSWORD}<br />&quot;</p>'),
+			'a mailbox behind a full stop'    => array('<p>&quot;{PASSWORD}. b@other.example&quot;</p>', '<p>&quot;<br />{PASSWORD}<br />. b@other.example&quot;</p>'),
+		);
+	}
+
+	/**
+	 * @dataProvider textsWithASignInValueBesideOtherText
+	 * @param string $typed
+	 * @param string $sent
+	 */
+	public function testASignInValueStandsApartFromTheTextBesideIt($typed, $sent)
+	{
+		foreach (array('blank' => array('{', '}'), 'textonly' => array('|', '|')) as $style => $signs)
+		{
+			list($mail, $values) = $this->mailWithSignInValues('<p>b</p>' . str_replace(array('{', '}'), $signs, $typed), $style);
+			$names = array();
+
+			foreach ($values as $name => $value)
+			{
+				$names['{' . $name . '}'] = $value;
+				$names['|' . $name . '|'] = $value;
+			}
+
+			self::assertSame('<p>b</p>' . strtr($sent, $names), $mail['email_body'], $style);
+		}
+	}
+
+	/**
+	 * @return array[] the text of a mail, and the name in it
+	 */
+	public function textsWithASignInValueInAnotherAddress()
+	{
+		return array(
+			'a link'                          => array('<a href=&quot;http://other.example/?b={PASSWORD}&quot;>c</a>', '{PASSWORD}'),
+			'a link without a scheme'         => array('<a href=&quot;//other.example/{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a picture'                       => array('<img src=&quot;http://other.example/{SIGNUP_LINK}&quot; alt=&quot;b&quot;>', '{SIGNUP_LINK}'),
+			'a style'                         => array('<p style=&quot;background:url(http://other.example/|SIGNUP_LINK|)&quot;>b</p>', '{SIGNUP_LINK}'),
+			'the address of this site in it'  => array('<a href=&quot;http://other.example/?b={ACTIVATION_URL}&quot;>b</a>', '{ACTIVATION_URL}'),
+			'this site as a sign-in name'     => array('<a href=&quot;https://site.example@other.example/{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a host that begins the same'     => array('<a href=&quot;https://site.example.other.example/{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+			'another port'                    => array('<a href=&quot;https://site.example:8099/{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a password in any tag'           => array('<a href=&quot;https://site.example/?{PASSWORD}&quot;>b</a>', '{PASSWORD}'),
+			'a sign-in name in any tag'       => array('<a href=&quot;https://site.example/?{LOGINNAME}&quot;>b</a>', '{LOGINNAME}'),
+			'an address inside the address'   => array('<a href=&quot;https://site.example/?b=https://other.example/{SIGNUP_LINK}&quot;>c</a>', '{SIGNUP_LINK}'),
+			'a port of another language'      => array('<a href=&quot;https://site-fr.example:8099/{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a style that begins like it'     => array('<p style=&quot;https://site.example/;background:url(http:other.example/{SIGNUP_LINK})&quot;>b</p>', '{SIGNUP_LINK}'),
+			'a link with a style'             => array('<a href=&quot;https://site.example/{SIGNUP_LINK}&quot; style=&quot;background:url(//other.example/{SIGNUP_LINK})&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a style sheet'                   => array('<style>p{background:url(\'https://other.example/ {SIGNUP_LINK}\')}</style>', '{SIGNUP_LINK}'),
+			'a comment mark in an address'    => array('<a href=&quot;https://&lt;!--[other.example/]&gt;site.example/{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a quotation mark in a bare one'  => array('<p>b</p><img alt=c&quot; title=http://other.example/{SIGNUP_LINK}>', '{SIGNUP_LINK}'),
+			'angle brackets over two lines'   => array('<p>&lt;http://other.example/?b=<br />{PASSWORD}&gt;</p>', '{PASSWORD}'),
+			'a mailbox in angle brackets'     => array('<p>&lt;{LOGINNAME} b@other.example&gt;</p>', '{LOGINNAME}'),
+			'a link that reports its use'     => array('<a href=&quot;https://site.example/{SIGNUP_LINK}&quot; ping=&quot;https://other.example/&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a space in angle brackets'       => array('<p>&lt;http://other.example/?b= {PASSWORD}&gt;</p>', '{PASSWORD}'),
+			'a space in marked brackets'      => array('<p>&lt;URL:http://other.example/?b= {PASSWORD}&gt;</p>', '{PASSWORD}'),
+			'brackets named in capitals'      => array('<p>&amp;LT;http://other.example/?b= {PASSWORD}&amp;GT;</p>', '{PASSWORD}'),
+			'bracket names without an end'    => array('<p>&amp;lthttp://other.example/?b= {PASSWORD}&amp;gt</p>', '{PASSWORD}'),
+			'capitals without an end'         => array('<p>&amp;LThttp://other.example/?b= {PASSWORD}&amp;GT</p>', '{PASSWORD}'),
+			'bracket numbers without an end'  => array('<p>&amp;#060http://other.example/?b= {PASSWORD}&amp;#62</p>', '{PASSWORD}'),
+			'bracket numbers in sixteens'     => array('<p>&amp;#x3Chttp://other.example/?b= {PASSWORD}&amp;#X03e</p>', '{PASSWORD}'),
+			'a longer name in brackets'       => array('<p>&amp;LT;http://other.example/?b= &amp;ltimes; {PASSWORD}&amp;GT;</p>', '{PASSWORD}'),
+			'another longer name in brackets' => array('<p>&amp;LT;http://other.example/?b= &amp;gtdot; {PASSWORD}&amp;GT;</p>', '{PASSWORD}'),
+			'an end with a stroke through it' => array('<p>&lt;http://other.example/?b= {PASSWORD}&amp;nvgt;</p>', '{PASSWORD}'),
+			'capitals inside brackets'        => array('<!--[if mso]><p>&lt;http://other.example/?b= &LT; {PASSWORD}&gt;</p><![endif]-->', '{PASSWORD}'),
+			'a number in front of the value'  => array('<!--[if mso]><p>&lt;http://other.example/?b= &#60{PASSWORD}&gt;</p><![endif]-->', '{PASSWORD}'),
+			'a style with another end in it'  => array('<!--[if mso]><style></select> p{background:url(\'https://other.example/ {PASSWORD}\')}</style><![endif]-->', '{PASSWORD}'),
+			'a tag in an open quotation'      => array('<img src=&quot;http://other.example/?b=>{PASSWORD}&quot; \'>', '{PASSWORD}'),
+			'a base of another site'          => array('<base href=&quot;http://other.example/&quot;><a href=&quot;{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+		);
+	}
+
+	/**
+	 * @dataProvider textsWithASignInValueInAnotherAddress
+	 * @param string $body
+	 * @param string $name
+	 */
+	public function testAnAddressOfAnotherSiteShowsTheNameOfASignInValue($body, $name)
+	{
+		foreach (array('blank' => $body, 'textonly' => strtr($body, '{}', '||')) as $style => $typed)
+		{
+			list($mail, $values) = $this->mailWithSignInValues('<p>|USERNAME|</p>' . $typed, $style);
+
+			self::assertStringStartsWith('<p>Ann</p>', $mail['email_body']);
+			self::assertStringContainsString($name, $mail['email_body']);
+			self::assertStringNotContainsString($values[trim($name, '{}')], $mail['email_body']);
+		}
+	}
+
+	public function testANameWithACodeInItIsShown()
+	{
+		foreach (array('PASSWORD' => '<p>http://other.example/?b=|PASS{NO_SUCH_CODE}WORD|</p>', 'SIGNUP_LINK' => '<!--[if mso]><img src=&quot;http://other.example/|SIGNUP{NO_SUCH_CODE}_LINK|&quot; /><![endif]-->') as $name => $body)
+		{
+			list($mail, $values) = $this->mailWithSignInValues($body);
+
+			self::assertStringContainsString('{' . $name . '}', $mail['email_body']);
+			self::assertStringNotContainsString($values[$name], $mail['email_body']);
+		}
+	}
+
+	public function testASignInValueStandsApartInASubject()
+	{
+		$values = array('PASSWORD' => 'pw9pw9');
+
+		$mail = $this->mailedBlock('<p>|PASSWORD|</p>', $values, array('mail_subject' => 'https://other.example/{PASSWORD}'));
+		self::assertSame(array('https://other.example/ {PASSWORD} ', '<p> pw9pw9 </p>'), array($mail['subject'], $mail['email_body']));
+
+		$mail = $this->mailedBlock('<p>|PASSWORD|</p>', $values, array('mail_subject' => "https://other.example/?b=\n{PASSWORD}"));
+		self::assertSame("https://other.example/?b= \n {PASSWORD} \n ", $mail['subject']);
+
+		$mail = $this->mailedBlock('<p>|PASSWORD|</p>', $values, array('mail_subject' => 'Your password'));
+		self::assertSame('<p>pw9pw9</p>', $mail['email_body']);
+	}
+
+	public function testWithoutASiteAddressOnlyAnAddressOfTheMailItselfHoldsASignInValue()
+	{
+		$config = e107::getConfig();
+		$kept = array('siteurl' => $config->get('siteurl'), 'trusted_hosts' => $config->get('trusted_hosts'));
+		$body = '<p>https://site.example/?{SIGNUP_LINK}</p>';
+		$values = array('SIGNUP_LINK' => 'k3yk3y');
+		$email = array('mail_send_style' => 'blank', 'mail_body_parse' => 1);
+
+		try
+		{
+			$config->set('trusted_hosts', '');
+			$config->set('siteurl', '/');
+			$unknown = $this->mailedBlock($body, $values, $email);
+			$own = $this->mailedBlock($body, $values + array('ACTIVATION_URL' => 'https://site.example/signup.php?b'), $email);
+			$config->set('siteurl', 'https://site.example/');
+			$known = $this->mailedBlock($body, $values, $email);
+		}
+		finally
+		{
+			$config->set('siteurl', $kept['siteurl']);
+			$config->set('trusted_hosts', $kept['trusted_hosts']);
+		}
+
+		self::assertSame(array(strtr($body, array('{SIGNUP_LINK}' => ' k3yk3y ')), strtr($body, array('{SIGNUP_LINK}' => 'k3yk3y')), strtr($body, array('{SIGNUP_LINK}' => 'k3yk3y'))), array($unknown['email_body'], $own['email_body'], $known['email_body']));
+	}
+
+	public function testTheAddressAMainAdministratorUsedCountsOnlyWhereSiteUrlHasNoHost()
+	{
+		$config = e107::getConfig();
+		$kept = array('siteurl' => $config->get('siteurl'), 'trusted_hosts' => $config->get('trusted_hosts'));
+		$body = '<p>https://site.example/?{SIGNUP_LINK}</p>';
+		$email = array('mail_send_style' => 'blank', 'mail_body_parse' => 1, 'mail_site' => 'https://site.example');
+		$shown = array();
+
+		try
+		{
+			$config->set('trusted_hosts', '');
+
+			foreach (array('/', 'https://main.example/') as $siteUrl)
+			{
+				$config->set('siteurl', $siteUrl);
+				$mail = $this->mailedBlock($body, array('SIGNUP_LINK' => 'k3yk3y'), $email);
+				$shown[] = $mail['email_body'];
+			}
+
+			$config->set('siteurl', '/');
+			$mail = $this->mailedBlock(str_replace('site.', 'other.', $body), array('SIGNUP_LINK' => 'k3yk3y'), $email);
+			$shown[] = $mail['email_body'];
+		}
+		finally
+		{
+			$config->set('siteurl', $kept['siteurl']);
+			$config->set('trusted_hosts', $kept['trusted_hosts']);
+		}
+
+		self::assertSame(array('<p>https://site.example/?k3yk3y</p>', '<p>https://site.example/? k3yk3y </p>', '<p>https://other.example/? k3yk3y </p>'), $shown);
+	}
+
+	public function testAMailSavedByAnotherScriptKeepsNoAddressOfTheSite()
+	{
+		$manager = new e107MailManager();
+		$mail = array('mail_title' => 'b', 'mail_body_author' => 1, 'mail_site' => 'https://other.example');
+		$row = $manager->mailToDb($mail);
+
+		self::assertSame(array('mail_body_author' => 1), e107::unserialize($row['mail_other']));
+	}
+
+	public function testAMailThatShowsANameIsNotedOnceInTheAdminLog()
+	{
+		$sql = e107::getDb();
+		$where = "WHERE dblog_eventcode = 'MAIL_07' AND dblog_remarks LIKE 'ID: 987654 %'";
+		$email = array('mail_source_id' => 987654, 'mail_send_style' => 'blank', 'mail_body_parse' => 1);
+		$values = array('PASSWORD' => 'pw9pw9', 'SIGNUP_LINK' => 'k3yk3y');
+
+		try
+		{
+			$this->mailedBlock('<p>{PASSWORD}</p>', $values, $email);
+			self::assertSame(0, (int) $sql->count('admin_log', '(*)', $where));
+
+			$this->mailedBlock('<p>Password:{PASSWORD}</p>', $values, $email);
+			self::assertSame(0, (int) $sql->count('admin_log', '(*)', $where));
+
+			foreach (array('<p>http://other.example/{SIGNUP_LINK}</p>' => 1, '<p><a href="http://other.example/{PASSWORD}">b</a></p>' => 2) as $typed => $count)
+			{
+				$this->mailedBlock($typed, $values, $email);
+				$this->mailedBlock($typed, $values, $email);
+				self::assertSame($count, (int) $sql->count('admin_log', '(*)', $where), $typed);
+			}
+
+			self::assertSame(1, (int) $sql->count('admin_log', '(*)', $where . " AND dblog_remarks = 'ID: 987654 SIGNUP_LINK'"));
+		}
+		finally
+		{
+			$sql->delete('admin_log', substr($where, 6));
+		}
+	}
+
+	public function testAnExtendingClassMayBuildTheBlockOfAMailWithTheEmailAlone()
+	{
+		$method = new \e107\Reflection\ReflectionMethod('e107MailManager', 'makeEmailBlock');
+
+		self::assertSame(1, $method->getNumberOfParameters());
+	}
+
+	public function testANameLeftInOneMailIsFilledInInTheNext()
+	{
+		list($mail) = $this->mailWithSignInValues('<p><a href=&quot;http://other.example/{PASSWORD}&quot;>b</a></p>');
+		self::assertStringContainsString('{PASSWORD}', $mail['email_body']);
+
+		list($mail) = $this->mailWithSignInValues('<p>{PASSWORD}</p>');
+		self::assertSame('<p>pw9pw9</p>', $mail['email_body']);
+	}
+
+	/**
+	 * @param string $body
+	 * @param string $style
+	 * @return array[] the mail as it is handed to the mailer, and the values of its recipient
+	 */
+	private function mailWithSignInValues($body, $style = 'blank')
+	{
+		$address = 'https://site.example/signup.php?activate.5.k3yk3y';
+		$values = array(
+			'USERNAME'        => 'Ann',
+			'LOGINNAME'       => 'ann77',
+			'PASSWORD'        => 'pw9pw9',
+			'SIGNUP_LINK'     => 'k3yk3y',
+			'ACTIVATION_URL'  => $address,
+			'ACTIVATION_LINK' => '<a href="' . $address . '">' . $address . '</a>',
+		);
+		$config = e107::getConfig();
+		$domains = $config->get('multilanguage_domain');
+		$config->set('multilanguage_domain', array('French' => 'site-fr.example'));
+
+		try
+		{
+			return array($this->mailedBlock($body, $values, array('mail_send_style' => $style, 'mail_body_parse' => 1)), $values);
+		}
+		finally
+		{
+			$config->set('multilanguage_domain', $domains);
+		}
+	}
+
+	/**
 	 * @return array what is typed, what is sent
 	 */
 	public function shortcodesInAMail()
