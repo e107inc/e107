@@ -1780,6 +1780,10 @@ class users_admin_ui extends e_admin_ui
 		if ($lfile == "")
 		{
 			$lan = $sysuser->getValue('language');
+			if (!in_array($lan, e107::getLanguage()->installed(), true))
+			{
+				$lan = '';
+			}
 			if ($lan)
 			{
 				$lfile = e_LANGUAGEDIR.$lan.'/lan_signup.php';
@@ -1830,7 +1834,7 @@ class users_admin_ui extends e_admin_ui
 			$vars = array('x'=> $sysuser->getId(), 'y'=>$sysuser->getName(), 'z'=> $sysuser->getValue('email'));
 			$message = e107::getParser()->lanVars(USRLAN_167,$vars);
 			e107::getLog()->add('USET_11', $message, E_LOG_INFORMATIVE);
-			$mes->addSuccess(USRLAN_140.": <a href='mailto:".e107::getParser()->attributeValue($sysuser->getValue('email'))."' title=\"".LAN_USER_60."\" >".e107::getParser()->attributeValue($sysuser->getName())." (".e107::getParser()->attributeValue($sysuser->getValue('email')).")</a> ({$lan}) ");
+			$mes->addSuccess(USRLAN_140.": <a href='mailto:".e107::getParser()->attributeValue($sysuser->getValue('email'))."' title=\"".LAN_USER_60."\" >".e107::getParser()->attributeValue($sysuser->getName())." (".e107::getParser()->attributeValue($sysuser->getValue('email')).")</a> (".e107::getParser()->attributeValue($lan).") ");
 		}
 		else
 		{
