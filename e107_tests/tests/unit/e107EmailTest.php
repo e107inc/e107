@@ -16,6 +16,8 @@
 		/** @var e107Email */
 		protected $eml;
 
+		private $server = array();
+
 		protected function _before()
 		{
 
@@ -643,6 +645,32 @@ Admin<br />
 				['body' => 'Message body']
 			);
 			$this::assertTrue($this->fileContainsString($logFilePath, $randomString2));
+		}
+
+		public function testAnAnswerSentBeforeTheEncryptionIsNotReadAfterIt()
+		{
+			self::assertTrue($this->connectionThatHolds("250 ok\r\n")->noop());
+
+			$smtp = $this->connectionThatHolds("220 ready\r\n250 ok\r\n");
+
+			self::assertFalse($smtp->startTLS());
+			self::assertFalse($smtp->noop());
+		}
+
+		/**
+		 * @param string $answers what the server has sent already
+		 * @return \PHPMailer\PHPMailer\SMTP
+		 */
+		private function connectionThatHolds($answers)
+		{
+			list($client, $this->server[]) = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+			fwrite(end($this->server), $answers);
+
+			$smtp = new \PHPMailer\PHPMailer\SMTP();
+			$connection = new \e107\Reflection\ReflectionProperty($smtp, 'smtp_conn');
+			$connection->setValue($smtp, $client);
+
+			return $smtp;
 		}
 
 		/**
