@@ -429,6 +429,42 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 		self::assertSame(1, $method->getNumberOfParameters());
 	}
 
+	/**
+	 * @return array[] the text of a mail with a word in capitals, and what the mail shows
+	 */
+	public function mailsWithAWordInCapitals()
+	{
+		return array(
+			'a link that reports its use' => array('<a href=&quot;https://site.example/{SIGNUP_LINK}&quot; PING=&quot;https://other.example/&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a base for links'            => array('<meta name=&quot;HYPERLINKBASE&quot; content=&quot;https://other.example/&quot;><a href=&quot;https://site.example/{SIGNUP_LINK}&quot;>b</a>', '{SIGNUP_LINK}'),
+			'a mailbox in brackets'       => array('<p>&lt;MAILTO {PASSWORD}&gt;</p>', '{PASSWORD}'),
+			'a mailbox in an address'     => array('<p>https://site.example/?MAILTO:b={PASSWORD}</p>', '?MAILTO:b= pw9pw9'),
+		);
+	}
+
+	/**
+	 * @dataProvider mailsWithAWordInCapitals
+	 * @param string $typed
+	 * @param string $shown
+	 */
+	public function testAWordInCapitalsIsReadTheSameWhateverTheLocale($typed, $shown)
+	{
+		list($expected) = $this->mailWithSignInValues($typed);
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			list($mail) = $this->mailWithSignInValues($typed);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertStringContainsString($shown, $expected['email_body']);
+		self::assertSame($expected['email_body'], $mail['email_body']);
+	}
+
 	public function testANameLeftInOneMailIsFilledInInTheNext()
 	{
 		list($mail) = $this->mailWithSignInValues('<p><a href=&quot;http://other.example/{PASSWORD}&quot;>b</a></p>');

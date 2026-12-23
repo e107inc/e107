@@ -15,6 +15,7 @@
  */
 class importedPostTest extends \Codeception\Test\Unit
 {
+	use \Test\Locales;
 	use \Test\PostClasses;
 
 	const SCRIPT = '<script>document.title="q7p"</script>';
@@ -184,6 +185,25 @@ class importedPostTest extends \Codeception\Test\Unit
 
 			self::assertSame(array('[html]'.$stored.'[/html]', '[html]'.$stored.'[/html]'), array($page['page_text'], $item['page_text']), $typed);
 		}
+	}
+
+	public function testInsertedTextInCapitalsStaysWhateverTheLocale()
+	{
+		$post = $this->wordpressPost('a <INS cite="x">text</INS> b');
+		$expected = $this->imported(new wordpress_import(), 'page', $post, e_UC_NOBODY);
+		$restore = $this->withTurkishLocale(LC_CTYPE);
+
+		try
+		{
+			$page = $this->imported(new wordpress_import(), 'page', $post, e_UC_NOBODY);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame('[html]a <u>text</u> b[/html]', $expected['page_text']);
+		self::assertSame($expected['page_text'], $page['page_text']);
 	}
 
 	public function testATextWithABodyTagKeepsItsStart()

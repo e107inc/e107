@@ -1253,7 +1253,7 @@ class e107MailManager
 		$pieces = $isHtml ? preg_split(self::HTML_TAG, $text, -1, PREG_SPLIT_DELIM_CAPTURE) : array($text);
 		$unread = 'scr[iI]pt|style|textarea|select|opt[iI]on|datal[iI]st';
 
-		if (!$pieces || ($isHtml && preg_match('~<base[\s/>]|hyperlinkbase~i', $text) !== 0) || ($isHtml && preg_match('~<(' . $unread . ')(?=[\s/>])(?:(?!</\1(?=[\s/>])|' . $mark . ').)*+' . $mark . '~is', $text) !== 0))
+		if (!$pieces || ($isHtml && preg_match('~<base[\s/>]|hyperl[iI]nkbase~i', $text) !== 0) || ($isHtml && preg_match('~<(' . $unread . ')(?=[\s/>])(?:(?!</\1(?=[\s/>])|' . $mark . ').)*+' . $mark . '~is', $text) !== 0))
 		{
 			return false;
 		}
@@ -1297,7 +1297,7 @@ class e107MailManager
 	{
 		$count = substr_count(html_entity_decode($tag, ENT_QUOTES, 'UTF-8'), $mark);
 
-		if (!$count || !$mayHold || preg_match('~\sping(?=[\s=/>])~i', $tag))
+		if (!$count || !$mayHold || preg_match('~\sp[iI]ng(?=[\s=/>])~i', $tag))
 		{
 			return !$count;
 		}
@@ -1379,7 +1379,7 @@ class e107MailManager
 	 */
 	private function isNothingButAnAddressOfThisSite($word)
 	{
-		return $this->isAddressOfThisSite($word) && !preg_match('~[^\x21-\x7E]|[`{}|\[\]()<>"^\'@,;]|www\.|(?!^)(?:https?|ftp|mailto):~i', $word);
+		return $this->isAddressOfThisSite($word) && !preg_match('~[^\x21-\x7E]|[`{}|\[\]()<>"^\'@,;]|www\.|(?!^)(?:https?|ftp|ma[iI]lto):~i', $word);
 	}
 
 
@@ -1414,7 +1414,7 @@ class e107MailManager
 			}, str_replace($mark, ' ', (string) substr($part, 0, strrpos($part, $mark))));
 
 			if (!preg_match('~^(?:[\p{L}\p{M}\p{N}\s,;!?\'()\x{2019}\x{3001}\x{FF0C}-]|[.:\x{3002}\x{FF1A}](?=\s))*+$~uD', $before)
-				|| preg_match('~https?|ftp|mailto|www|[.\x{3002}]\s*+$~iuD', $before)
+				|| preg_match('~https?|ftp|ma[iI]lto|www|[.\x{3002}]\s*+$~iuD', $before)
 				|| preg_match('~' . $mark . '(?:[^@]*+@|\s*+[.:%\x{3002}\x{FF0E}\x{FF61}]\S)~u', $part))
 			{
 				return false;

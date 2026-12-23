@@ -196,7 +196,7 @@ class base_import_class
 	 */
 	protected static function withInsertedTextUnderlined($text)
 	{
-		return preg_replace('#<(/?)ins(?:[\s/][^<>]*+)?>#i', '<$1u>', $text);
+		return preg_replace('#<(/?)[iI]ns(?:[\s/][^<>]*+)?>#i', '<$1u>', $text);
 	}
 
 	/**
