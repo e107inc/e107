@@ -968,7 +968,7 @@ class user_class
 		}
 
 		$inValue = array('&quot;' => '&amp;quot;', '&#039;' => '&amp;#039;', '<' => '&lt;', '>' => '&gt;', ' ' => '&#32;', "\t" => '&#9;', "\n" => '&#10;', "\f" => '&#12;', "\r" => '&#13;');
-		$html = preg_replace_callback('#<!--(?:-?>|.*?--!?>)|<[a-z](?:"[^"]*"|\'[^\']*\'|[^\'">])*>#is', function ($tag) use ($inValue)
+		$html = preg_replace_callback('#<!--(?:-?>|.*?--!?>)|<[a-zA-Z](?:"[^"]*"|\'[^\']*\'|[^\'">])*>#s', function ($tag) use ($inValue)
 		{
 			return ($tag[0][1] === '!') ? $tag[0] : preg_replace_callback('#"[^"]*"|\'[^\']*\'#', function ($value) use ($inValue)
 			{

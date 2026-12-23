@@ -2605,10 +2605,25 @@ class e_formTest extends \Test\Unit
 		}
 	}
 
-	public function testAListCellShowsATagInCapitalsTheSameWhateverTheLocale()
+	/**
+	 * @return array[] a stored text, and what the cell holds
+	 */
+	public function cellsWithATagInCapitals()
+	{
+		return array(
+			'a break and an i' => array('a<BR title=&quot;b&quot; /><I title=&quot;c&quot;>d</I>', 'title="c"'),
+			'an iframe'        => array('A <IFRAME src=&quot;/x&quot;><b title=&quot;t&quot;>y</b></IFRAME> B', 'A  B'),
+		);
+	}
+
+	/**
+	 * @dataProvider cellsWithATagInCapitals
+	 * @param string $stored
+	 * @param string $shown
+	 */
+	public function testAListCellShowsATagInCapitalsTheSameWhateverTheLocale($stored, $shown)
 	{
 		$text = array('type' => 'text', 'title' => 'Title');
-		$stored = 'a<BR title=&quot;b&quot; /><I title=&quot;c&quot;>d</I>';
 		$expected = $this->_frm->renderValue('page_title', $stored, $text, 5);
 		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
 
@@ -2621,7 +2636,7 @@ class e_formTest extends \Test\Unit
 			$restore();
 		}
 
-		self::assertStringContainsString('title="c"', $expected);
+		self::assertStringContainsString($shown, $expected);
 		self::assertSame($expected, $cell);
 	}
 

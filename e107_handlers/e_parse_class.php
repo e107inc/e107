@@ -49,7 +49,7 @@ class e_parse
 	 *
 	 * @internal shared by the readers of bbcode tags, not part of the parser API
 	 */
-	const HTML_TAG_A_BBCODE_TAG_MAY_HOLD = '<(?!\/?(?i:' . self::ELEMENTS_NOT_READ_AS_HTML . ')(?![^\t\n\f\r \/>]))(?=\/?[a-zA-Z])(?:[^<>"\'\]]++|"[^"\]]*+"|\'[^\'\]]*+\')*+>';
+	const HTML_TAG_A_BBCODE_TAG_MAY_HOLD = '<(?!\/?(?i:' . self::ELEMENTS_NOT_READ_AS_HTML . '|[iI]frame|noscr[iI]pt|pla[iI]ntext|scr[iI]pt|t[iI]tle)(?![^\t\n\f\r \/>]))(?=\/?[a-zA-Z])(?:[^<>"\'\]]++|"[^"\]]*+"|\'[^\'\]]*+\')*+>';
 
 	/**
 	 * A lookahead holding where the text up to the next ] leaves no HTML tag or comment open and holds no tag of an element whose content a browser does not read as HTML.
@@ -2339,7 +2339,7 @@ class e_parse
 		$saveOpts = $opts;
 
 
-		$keyCodes = implode('|', array_diff(array('table', 'html', 'php', 'code', 'scode', 'hide'), $stripCodes));
+		$keyCodes = str_replace('hide', 'h[iI]de', implode('|', array_diff(array('table', 'html', 'php', 'code', 'scode', 'hide'), $stripCodes)));
 
 		if ($parseBB == false || $keyCodes === '')
 		{
@@ -2506,7 +2506,7 @@ class e_parse
 	 */
 	private function setAsideHideBlocks($text, &$blocks)
 	{
-		$bracket = '#\[(?=/?hide)#i';
+		$bracket = '#\[(?=/?h[iI]de)#i';
 
 		if (!preg_match($bracket, $text))
 		{
@@ -2828,14 +2828,14 @@ class e_parse
 	{
 		$read = array('edits' => array(), 'children' => array(), 'own' => array(), 'html' => array(), 'markup' => array(array(), array()));
 
-		if (!preg_match('#\[(?=/?hide)#i', $content))
+		if (!preg_match('#\[(?=/?h[iI]de)#i', $content))
 		{
 			return $read;
 		}
 
 		$pieces = $this->tagPieces($content, true);
 		$places = $this->tagPlaces($content);
-		preg_match_all('#\[(?=/?hide)#i', $content, $brackets, PREG_OFFSET_CAPTURE);
+		preg_match_all('#\[(?=/?h[iI]de)#i', $content, $brackets, PREG_OFFSET_CAPTURE);
 
 		foreach ($brackets[0] as $match)
 		{
@@ -2940,7 +2940,7 @@ class e_parse
 
 			foreach (array($block['start'] => $block['open'], $close => $block['close']) as $at => $tag)
 			{
-				preg_match_all('#\[(?=/?hide)#i', $tag, $brackets, PREG_OFFSET_CAPTURE);
+				preg_match_all('#\[(?=/?h[iI]de)#i', $tag, $brackets, PREG_OFFSET_CAPTURE);
 
 				foreach ($brackets[0] as $bracket)
 				{
@@ -3430,7 +3430,7 @@ class e_parse
 		do
 		{
 			$part = (string) substr($html, $from, 65536);
-			$found = ($found === false) ? false : preg_match(self::$finishedMarkup, $part, $read);
+			$found = ($found === false) ? false : preg_match(self::$finishedMarkup, eShims::strtolower($part), $read);
 			$readToTheEnd = ($found !== false && $from + strlen($part) === $end);
 			$from += ($found === 1) ? strlen($read[0]) : 0;
 			$markupAt = strpos($html, '<', $from);
@@ -9046,7 +9046,7 @@ class e_parse
 			return $value;
 		}
 
-		$html = (string) preg_replace('#<(?![a-z/!?])#i', '&lt;', $this->storedHtmlWithoutScript($value, false));
+		$html = (string) preg_replace('#<(?![a-zA-Z/!?])#', '&lt;', $this->storedHtmlWithoutScript($value, false));
 
 		return $this->attributeValue(strip_tags($html));
 	}

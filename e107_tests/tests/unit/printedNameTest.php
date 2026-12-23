@@ -85,6 +85,24 @@ class printedNameTest extends \Test\Unit
 		self::assertStringContainsString('>'.$name.'</a>', $uc->show_graphical_tree());
 	}
 
+	public function testAClassNameWithATagInCapitalsIsNamedTheSameWhateverTheLocale()
+	{
+		$uc = $this->classNamed('k7n <I title=&quot;a b&quot;>c</I>', 'd <I title=&quot;e f&quot;>g</I>');
+		$expected = $this->printedBy($uc);
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$shown = $this->printedBy($uc);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame($expected, $shown);
+	}
+
 	public function testAClassKeepsItsColourWhereverItIsNamed()
 	{
 		$uc = $this->classNamed('<span style=&quot;color: green&quot;>Tea</span>', '<i title=&quot;Tea &amp;gt; milk&quot;>drink</i>');

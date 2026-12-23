@@ -93,7 +93,7 @@ class e_bbcode
 			return false;
 		}
 
-		return array_key_exists(strtolower($matches[2]), $this->bbLocation);
+		return array_key_exists(eShims::strtolower($matches[2]), $this->bbLocation);
 	}
 
 
@@ -133,7 +133,7 @@ class e_bbcode
 	 */
 	public function hideBlockTree($text)
 	{
-		if (!is_string($text) || stripos($text, '[hide') === false)
+		if (!is_string($text) || strpos(eShims::strtolower($text), '[hide') === false)
 		{
 			return array();
 		}
@@ -390,10 +390,10 @@ class e_bbcode
 
 					if ($forceLower)
 					{
-						$bbword = strtolower($bbword);
+						$bbword = eShims::strtolower($bbword);
 					}
 
-					if (($bbword !== '') && $anySpelling && (stripos($cont, '['.$matches[1].$blockCode) === 0))
+					if (($bbword !== '') && $anySpelling && (strpos(eShims::strtolower($cont), eShims::strtolower('['.$matches[1].$blockCode)) === 0))
 					{
 						$bbword = $blockCode;
 						$matches[3] = '';
@@ -554,7 +554,7 @@ class e_bbcode
 							{
 								$openBlockCodes++;
 
-								if ($outermost && !preg_match('#^\['.preg_quote($blockCode, '#').'(?![A-Za-z_\d])#i', $cont))
+								if ($outermost && !preg_match('#^\['.preg_quote($blockCode, '#').'(?![A-Za-z_\d])#', eShims::strtolower($cont)))
 								{
 									$spelledOtherwise[$key][] = $id;
 

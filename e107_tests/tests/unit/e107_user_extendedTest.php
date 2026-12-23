@@ -1344,6 +1344,23 @@
 			self::assertSame($taken ? $printed : false, $this->ue->includeText($stored, true));
 		}
 
+		public function testAnIncludeTextInCapitalsIsReadTheSameWhateverTheLocale()
+		{
+			$stored = array("DATA-DISMISS=modal SIZE=4", "TITLE='&lt;I&gt;b' SIZE=4", "TITLE='b' SIZE=4", "class='FILTER E-TIP TINYINSERT tbox'");
+			$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+			try
+			{
+				$printed = array_map(array($this->ue, 'includeText'), $stored);
+			}
+			finally
+			{
+				$restore();
+			}
+
+			self::assertSame(array('SIZE=4', 'SIZE=4', "TITLE='b' SIZE=4", "class='E-TIP tbox'"), $printed);
+		}
+
 		/**
 		 * @param string $type the constant of the field's type
 		 * @param string $include

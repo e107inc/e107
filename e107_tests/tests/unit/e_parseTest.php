@@ -2620,6 +2620,13 @@ EXPECTED;
 			'an entity in capitals'      => array('<p>&Igrave;&amp;Iuml;</p>'),
 			'a constant in a value'      => array('<I title=&quot;{e_CORE}&quot;>c</I>'),
 			'a picture of the site'      => array('<P ALIGN="center"><IMG SRC="{e_MEDIA_IMAGE}b.png" /></P>'),
+			'a title without an end'     => array('b <TITLE>c'),
+			'a tag in a bbcode'          => array('[hide]<I<i title=b>c</i>&quot;><svg>[b<TITLE>[/hide]>'),
+			'a block bbcode'             => array('b[HIDE]c[/HIDE]d'),
+			'a block bbcode in a value'  => array('<b title=&quot;[HIDE]c[/HIDE]&quot;>d</b>[hide][HIDE]e[/HIDE][/hide]'),
+			'a block bbcode in a broken one' => array('[/code][link=[HIDE][url=[/code][/HIDE]'),
+			'a block bbcode begun twice' => array('[HIDE]b[HIDE]c[/HIDE]'),
+			'a picture as a bbcode'      => array('[IMG]{e_IMAGE}logo.png[/IMG]'),
 			'a script and a style'       => array('<SCRIPT>b</SCRIPT>c<STYLE>d</STYLE>'),
 		);
 	}
@@ -2632,7 +2639,7 @@ EXPECTED;
 	{
 		$read = function () use ($text)
 		{
-			return array($this->tp->toHTML($text, true, 'BODY'), $this->tp->toEmail($text), $this->tp->toRss($text, true), $this->tp->cleanHtml($text), $this->tp->readyToSplit($text, 'newpage'), $this->tp->storedHtmlWithoutScript($text, false));
+			return array($this->tp->toHTML($text, true, 'BODY'), $this->tp->toEmail($text), $this->tp->toRss($text, true), $this->tp->cleanHtml($text), $this->tp->readyToSplit($text, 'newpage'), $this->tp->storedHtmlWithoutScript($text, false), $this->tp->storedTextWithoutTags($text));
 		};
 
 		$expected = $read();
