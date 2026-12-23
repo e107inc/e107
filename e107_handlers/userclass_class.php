@@ -231,7 +231,7 @@ class user_class
 
 
 	/** 
-	 *	Given the list of 'base' classes a user belongs to, returns a comma separated list including ancestors. Duplicates stripped
+	 *	Given the list of 'base' classes a user belongs to, returns a comma separated list including those the class tree adds; it adds none that {@see user_class::takesMembers()} refuses. Duplicates stripped
 	 *
 	 *	@param string $startList - comma-separated list of classes user belongs to
 	 *	@param boolean $asArray - if TRUE, result returned as array; otherwise result returned as string
@@ -247,19 +247,25 @@ class user_class
 		foreach ($start_array as $sa)
 		{	// Merge in latest values - should eliminate duplicates as it goes
 			$is[] = $sa; // add parent to the flat list first
-			if (isset($this->class_tree[$sa]))
-			{
-				if($this->class_tree[$sa]['userclass_accum'])
-				{
-					$is = array_merge($is,explode(',',$this->class_tree[$sa]['userclass_accum']));
-				}
-			}
+			$is = array_merge($is, $this->classesTakingMembers($this->classesInTree($sa)));
 		}
 		if ($asArray)
 		{
 			return array_unique($is);
 		}
 		return implode(',',array_unique($is));
+	}
+
+
+	/**
+	 * The list the class tree stores for a class, itself included; its members hold those that {@see user_class::takesMembers()} accepts.
+	 *
+	 * @param int|string $classID
+	 * @return string[]
+	 */
+	private function classesInTree($classID)
+	{
+		return empty($this->class_tree[$classID]['userclass_accum']) ? array() : explode(',', $this->class_tree[$classID]['userclass_accum']);
 	}
 
 
@@ -387,7 +393,7 @@ class user_class
 		$dropClasses = array();
 		foreach ($oldClasses as $c)
 		{  // Look at our parents (which are in 'userclass_accum') - if any of them are contained in oldClasses, we can drop them.
-			$tc = array_flip(explode(',',$this->class_tree[$c]['userclass_accum']));
+			$tc = array_flip($this->classesTakingMembers($this->classesInTree($c)));
 			unset($tc[$c]);		// Current class should be in $tc anyway
 			foreach ($tc as $tc_c => $v)
 			{
@@ -1233,7 +1239,10 @@ class user_class
 
 		if($includeAncestors === true)
 		{
-			$classList = $this->get_all_user_classes($classes, true);
+			foreach($classList as $class)
+			{
+				$classList = array_merge($classList, $this->classesInTree($class));
+			}
 		}
 
 		$classList = array_flip($classList);
