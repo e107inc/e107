@@ -14,16 +14,8 @@
  */
 class forumModeratorClassTreeTest extends \Codeception\Test\Unit
 {
+	use \Test\ClassTreeRows;
 	use \Test\ForumRows;
-
-	/** @var array[] every userclass_classes row as it was before the test */
-	private $classRows = array();
-
-	/** @var user_class the shared class tree, put back after the test */
-	private $savedUserClass;
-
-	/** @var int[] user ids planted, keyed by role */
-	private $users = array();
 
 	/** @var int */
 	private $categoryId;
@@ -34,49 +26,15 @@ class forumModeratorClassTreeTest extends \Codeception\Test\Unit
 
 		require_once(e_PLUGIN.'forum/forum_class.php');
 
-		$db = e107::getDb();
-		$db->select('userclass_classes', '*');
-
-		while($row = $db->fetch())
-		{
-			$this->classRows[] = $row;
-		}
-
-		$this->savedUserClass = e107::getUserClass();
-		e107::setRegistry('core/e107/singleton/user_class', new user_class());
+		$this->keepClassTree();
 
 		$this->categoryId = $this->haveForum('e107help moderator tree category');
 	}
 
 	protected function _after()
 	{
-		$db = e107::getDb();
-
 		$this->dropForumRows();
-
-		foreach($this->users as $id)
-		{
-			$db->delete('user', 'user_id = '.(int) $id);
-		}
-
-		$this->users = array();
-
-		if($this->classRows)
-		{
-			$db->delete('userclass_classes', 'userclass_id >= 0');
-
-			foreach($this->classRows as $row)
-			{
-				$db->insert('userclass_classes', $row);
-			}
-		}
-
-		e107::getCache()->clear_sys(UC_CACHE_TAG);
-
-		if($this->savedUserClass)
-		{
-			e107::setRegistry('core/e107/singleton/user_class', $this->savedUserClass);
-		}
+		$this->restoreClassTree();
 	}
 
 	public function testAClassUnderMembersIsModeratedOnlyByItsOwnMembers()
@@ -205,130 +163,6 @@ class forumModeratorClassTreeTest extends \Codeception\Test\Unit
 		sort($planted);
 
 		return $planted;
-	}
-
-	/**
-	 * @param int $classId
-	 * @return int[] sorted
-	 */
-	private function holdersAmongPlanted($classId)
-	{
-		$holders = array();
-
-		foreach($this->users as $id)
-		{
-			$user = e107::getObject('e_system_user');
-			$user->load($id);
-
-			if(in_array((int) $classId, array_map('intval', $user->getClassList()), true))
-			{
-				$holders[] = $id;
-			}
-		}
-
-		sort($holders);
-
-		return $holders;
-	}
-
-	/**
-	 * @param string[] $roles
-	 * @return int[] sorted
-	 */
-	private function idsOf(array $roles)
-	{
-		$ids = array();
-
-		foreach($roles as $role)
-		{
-			$ids[] = $this->users[$role];
-		}
-
-		sort($ids);
-
-		return $ids;
-	}
-
-	/**
-	 * The class form's create, then what userclass2.php runs after it.
-	 *
-	 * @param string $name
-	 * @param int $parent
-	 * @return int the new class id
-	 */
-	private function haveClass($name, $parent)
-	{
-		$admin = new user_class_admin();
-		$id = (int) $admin->findNewClassID();
-
-		self::assertTrue($admin->add_new_class(array(
-			'userclass_id'          => $id,
-			'userclass_name'        => $name,
-			'userclass_description' => $name,
-			'userclass_type'        => UC_TYPE_STD,
-			'userclass_editclass'   => e_UC_MAINADMIN,
-			'userclass_visibility'  => e_UC_MAINADMIN,
-			'userclass_parent'      => (int) $parent,
-		)), 'the fixture could not create class '.$name);
-
-		$this->rebuildTree($admin);
-
-		return $id;
-	}
-
-	/**
-	 * Options > Create a default tree.
-	 *
-	 * @return void
-	 */
-	private function haveDefaultTree()
-	{
-		e107::coreLan('userclass2', true);
-
-		$admin = new user_class_admin();
-		$admin->set_default_structure();
-		$this->rebuildTree($admin);
-	}
-
-	/**
-	 * @param user_class_admin $admin
-	 * @return void
-	 */
-	private function rebuildTree($admin)
-	{
-		e107::getUserClass()->clearCache();
-		$admin->calc_tree();
-		$admin->save_tree();
-		e107::getUserClass()->clearCache();
-		e107::getUserClass()->readTree(true);
-	}
-
-	/**
-	 * @param string $role
-	 * @param string $classes user_class as stored
-	 * @param int $admin
-	 * @param string $perms
-	 * @return void
-	 */
-	private function haveUser($role, $classes, $admin = 0, $perms = '')
-	{
-		$name = 'e107help mod tree '.$role.' '.mt_rand(100000, 999999);
-
-		$id = e107::getDb()->insert('user', array(
-			'user_name'      => $name,
-			'user_loginname' => $name,
-			'user_email'     => str_replace(' ', '.', $name).'@example.com',
-			'user_password'  => md5($name),
-			'user_join'      => 1262304000,
-			'user_ban'       => 0,
-			'user_class'     => $classes,
-			'user_admin'     => (int) $admin,
-			'user_perms'     => $perms,
-		));
-
-		self::assertNotEmpty($id, 'the fixture could not plant user '.$role);
-
-		$this->users[$role] = (int) $id;
 	}
 
 	/**
