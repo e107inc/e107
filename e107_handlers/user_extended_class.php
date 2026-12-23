@@ -1396,7 +1396,14 @@ class e107_user_extended
 
 				$attributes['method'] = 'user_'.$struct['user_extended_struct_name'];
 
-				return $form->renderElement($fname, $curval, array_intersect_key((array) $opts, array('shown' => true)) + $attributes);
+				$shown = isset($opts['shown']) ? $opts['shown'] : $curval;
+
+				if(!empty($shown))
+				{
+					$attributes['shown'] = $this->shownAnswer($shown, $attributes);
+				}
+
+				return $form->renderElement($fname, $curval, $attributes);
 			break;
 
 
@@ -2204,6 +2211,20 @@ class e107_user_extended
 	}
 
 	/**
+	 * @param mixed $value the answer as stored
+	 * @param string $field the field's name, with user_
+	 * @param string $modifiers for {@see e_parse::toHTML()}
+	 * @param mixed $postID for {@see e_parse::toHTML()}
+	 * @return mixed the answer as {@see e107_user_extended::renderValue()} gives it, its bbcodes parsed unless it is a rich text
+	 */
+	public function renderValueAsHtml($value, $field, $modifiers = '', $postID = '')
+	{
+		$html = $this->renderValue($value, $field);
+
+		return (empty($html) || $this->getFieldType($field) === EUF_RICHTEXTAREA) ? $html : e107::getParser()->toHTML($html, true, $modifiers, $postID);
+	}
+
+	/**
 	 * A field's include text as it goes into the field's tag: the parameters in {@see e107_user_extended::INCLUDE_PARAMETERS} and aria-*, up to a quote that stays open, without a title that holds a tag and without the classes that e107's own scripts act on.
 	 *
 	 * @param string $text the include text as stored
@@ -2277,6 +2298,31 @@ class e107_user_extended
 		$others = trim(implode(' ', array_diff($classes, $acting)));
 
 		return $others === '' ? '' : $quote.$others.$quote;
+	}
+
+	/**
+	 * @param mixed $answer     to a plugin's field
+	 * @param array $attributes the plugin's declaration of the field
+	 * @return mixed the answer as {@see e_form::renderElement()} may show it without an input, an array where the declaration says that one is stored
+	 */
+	private function shownAnswer($answer, $attributes)
+	{
+		if(is_string($answer) && in_array(varset($attributes['data']), array('array', 'json'), true))
+		{
+			$answer = e107::unserialize($answer);
+		}
+
+		if(!is_array($answer))
+		{
+			return $this->withoutScript($answer);
+		}
+
+		array_walk_recursive($answer, function (&$text)
+		{
+			$text = $this->withoutScript($text);
+		});
+
+		return $answer;
 	}
 
 	/**

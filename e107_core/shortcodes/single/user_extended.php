@@ -15,7 +15,6 @@
 	{
 
 	//	$currentUser = e107::user();
-		$tp = e107::getParser();
 		$ue = e107::getUserExt();
 
 		global $loop_uid, $e107, $sc_style;
@@ -154,12 +153,7 @@
 
 				if(!empty($uVal))
 				{
-					$ret = $ue->renderValue($uVal, $fullField);
-
-					if(!empty($ret) && $ue->getFieldType($fullField) !== EUF_RICHTEXTAREA)
-					{
-						$ret = $tp->toHTML($ret, TRUE, 'no_make_clickable', "class:{$udata['user_class']}");
-					}
+					$ret = $ue->renderValueAsHtml($uVal, $fullField, 'no_make_clickable', "class:{$udata['user_class']}");
 				}
 				elseif(!isset($udata[$fullField]))
 				{

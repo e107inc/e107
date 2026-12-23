@@ -86,6 +86,64 @@ class AdminUsersExtendedFieldScriptCest
 	}
 
 	/**
+	 * @example { "field": "'type' => 'textarea', 'readonly' => 1" }
+	 * @example { "field": "'type' => 'textarea', 'readonly' => 2" }
+	 * @example { "field": "'type' => 'textarea', 'readonly' => 3" }
+	 * @example { "field": "'type' => 'bbarea', 'readonly' => 1" }
+	 * @example { "field": "'type' => 'language', 'readonly' => 1" }
+	 * @example { "field": "'type' => 'date', 'readonly' => 1" }
+	 * @example { "field": "'type' => 'date', 'writeParms' => array('readonly' => 1)" }
+	 * @example { "field": "'type' => 'date', 'writeParms' => 'readonly=1'" }
+	 * @example { "field": "'type' => 'textarea', 'writeParms' => array('append' => 1)" }
+	 * @example { "field": "'type' => 'string'" }
+	 * @example { "field": "'type' => 'textarea', 'readonly' => 1, 'data' => 'json', 'multilan' => true" }
+	 * @example { "field": "'type' => 'string', 'data' => 'json', 'multilan' => true" }
+	 */
+	public function anAnswerShownWithoutAnInputHasNoScript(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$answer = '<b>Bold</b><svg id=r7xraw onload=go()></svg><script>go()</script>';
+		$answer = strpos($example['field'], 'json') ? json_encode(array('English' => $answer), JSON_HEX_TAG) : $answer;
+		$member = $this->haveMemberWithField($I, 12, 'array ('.$example['field'].')', $answer);
+
+		$I->loginAsMember(self::MEMBER, self::MEMBER);
+		$I->amOnPage('/usersettings.php');
+		$I->seeInSource('<b>Bold</b>');
+		$this->seeNoScript($I);
+
+		$I->resetAllCookies();
+		$I->loginAsAdmin();
+		$I->amOnPage(self::ROUTE_EDIT.$member);
+		$I->see('Field r7xraw');
+		$I->see(strpos($example['field'], "'string'") ? "Unknown 'type'" : '<b>Bold</b>');
+		$this->seeNoScript($I);
+
+		$I->seeInDatabase('e107_user_extended', array('user_extended_id' => $member, self::COLUMN => $answer));
+	}
+
+	public function aTextThatReadsLikeAListIsShownAsAText(AcceptanceTester $I)
+	{
+		$text = '{"English":"Tea\u003Csvg id=r7xraw onload=go()\u003E\u003C/svg\u003E &quot;"}';
+		$member = $this->haveMemberWithField($I, 12, "array ('type' => 'textarea', 'readonly' => 1, 'data' => 'json', 'multilan' => true)", json_encode(array('English' => $text)));
+
+		$I->loginAsMember(self::MEMBER, self::MEMBER);
+		$I->amOnPage('/usersettings.php');
+		$I->seeInSource('{"English":"Tea');
+		$this->seeNoScript($I);
+
+		$I->resetAllCookies();
+		$I->loginAsAdmin();
+		$I->amOnPage(self::ROUTE_EDIT.$member);
+		$I->seeInSource('{"English":"Tea');
+		$this->seeNoScript($I);
+	}
+
+	private function seeNoScript(AcceptanceTester $I)
+	{
+		$I->dontSeeElement('[onload="go()"]');
+		$I->dontSeeInSource('<script>go()');
+	}
+
+	/**
 	 * @example { "type": 2, "value": "one|" }
 	 * @example { "type": 3, "value": "" }
 	 * @example { "type": 10, "value": "" }
