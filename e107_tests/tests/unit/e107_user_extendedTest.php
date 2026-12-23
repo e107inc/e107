@@ -1294,6 +1294,21 @@
 			$this->assertStringNotContainsString('onerror=', $html);
 		}
 
+		public function testACheckboxFieldTakesTicksAndNotTheTextOfAList()
+		{
+			$this->assertSame(array('user_checkbox' => array('Red', 'O&#039;Brien')), $this->ue->sanitizeAll(array('user_checkbox' => array('Red', "O'Brien"))));
+
+			foreach (array('Red', 'Red,Green', 'a: Red', 'a:1', '[1,2]', '') as $text)
+			{
+				$this->assertSame(array('user_checkbox' => $text), $this->ue->sanitizeAll(array('user_checkbox' => $text)), $text);
+			}
+
+			foreach (array(serialize(array(1, 2)), ' ' . serialize(array('Red')), 'a:0:{}', "\x01" . serialize(array('Red')), "a:\x0B1:\x1F{i:0;i:1;}", 'a:+1:{i:0;i:1;}') as $text)
+			{
+				$this->assertSame(array(), $this->ue->sanitizeAll(array('user_checkbox' => $text)), $text);
+			}
+		}
+
 		/** Choices that look like numbers, each beside one it equals only loosely. */
 		public function testACheckboxFieldTicksOnlyTheStoredChoices()
 		{

@@ -664,7 +664,6 @@ class e107_user_extended
 				case EUF_TEXT :  //textbox
 				case EUF_COUNTRY:
 				case EUF_RADIO : //radio
-				case EUF_CHECKBOX : //checkboxes
 				case EUF_DROPDOWN : //dropdown
 				case EUF_PREDEFINED : // predefined list, shown in dropdown
 				case EUF_DB_FIELD : //db_field
@@ -676,6 +675,15 @@ class e107_user_extended
 
 					$arr[$field] = e107::getParser()->filter($value);
 			    break;
+
+				case EUF_CHECKBOX :
+					$ticked = e107::getParser()->filter($value);
+
+					if(is_array($ticked) || !preg_match('/^\s*a:\+?\d+:\{/', (string) e107::getParser()->toDB($ticked)))
+					{
+						$arr[$field] = $ticked;
+					}
+				break;
 
 				case EUF_RICHTEXTAREA : // rich textarea (using WYSIWYG editor)
 					$arr[$field] = e107::getParser()->cleanHtml($value);
