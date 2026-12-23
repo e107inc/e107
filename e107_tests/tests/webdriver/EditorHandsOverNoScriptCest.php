@@ -139,7 +139,7 @@ JS;
 	}
 
 	/**
-	 * A member's text goes to the rich-text editor, which names what it will leave out before anything is saved.
+	 * A member's text goes to the rich-text editor without its script, which the page names before anything is saved.
 	 */
 	public function aMembersTextIsHandedOverWithoutScript(\WebDriverTester $I)
 	{
@@ -149,21 +149,42 @@ JS;
 		$I->amOnPage(\Helper\NewsForm::CREATE.'&sub='.$sent);
 		$I->waitForEditor(self::EDITOR);
 
-		$notices = $I->executeJS(self::NOTICES, array(self::EDITOR));
-		$I->assertStringContainsString('onclick', $notices);
-		$I->assertStringContainsString('without saving', $notices);
+		$I->see('this will be left out: onclick, script.');
+		$I->see('leave this page without saving');
+		$I->assertSame('', $I->executeJS(self::NOTICES, array(self::EDITOR)));
 
-		$tried = $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR));
-		$I->assertTrue($tried[0]);
-		$I->assertStringContainsString('has not been saved yet', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
-		$I->assertStringContainsString('onclick, script', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
-
-		$I->executeJS(self::CLOSE_DIALOG, array(self::EDITOR));
 		$tried = $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR));
 		$I->assertFalse($tried[0]);
 		$I->assertStringContainsString('<p>sent in</p>', $tried[1]);
 		$I->assertStringNotContainsString('other()', $tried[1]);
 		$I->assertSame($text, $I->grabFromDatabase('e107_submitnews', 'submitnews_item', array('submitnews_id' => $sent)));
+	}
+
+	public function scriptThatNobodyWasToldAboutIsNamedBeforeTheFirstSave(\WebDriverTester $I)
+	{
+		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+		$I->executeJS('window.tinymce.get(arguments[0]).getBody().innerHTML = arguments[1];', array(self::EDITOR, '<p onclick="other()">other</p>'));
+
+		$I->assertSame(array(true, '[html]<p>text</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
+		$I->assertStringContainsString('can\'t keep this: onclick.', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
+
+		$I->executeJS(self::CLOSE_DIALOG, array(self::EDITOR));
+		$I->assertSame(array(false, '[html]<p>other</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
+	}
+
+	/**
+	 * @example { "what": "a field named like a method", "text": "<form action=\"/a\"><p><input type=\"text\" name=\"getAttribute\"></p></form>", "how": "" }
+	 * @example { "what": "another plugin's error", "text": "", "how": "editor.on('SaveContent', function () { throw new Error('other'); });" }
+	 */
+	public function aFormStaysWhenTheEditorCannotReadItsTextOut(\WebDriverTester $I, \Codeception\Example $error)
+	{
+		$this->haveTheEditorOpenedOn($I, '<p>text</p>'.$error['text']);
+		$I->executeJS('var editor = window.tinymce.get(arguments[0]); editor.getBody().firstChild.textContent = "typed"; '.$error['how'], array(self::EDITOR));
+
+		$I->assertSame(array(true, '[html]<p>text</p>'.$error['text'].'[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
+		$I->assertStringContainsString('can\'t read it out', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
+		$I->executeJS(self::CLOSE_DIALOGS, array(self::EDITOR));
+		$I->assertStringContainsString('typed', $I->executeJS('return window.tinymce.get(arguments[0]).getBody().textContent;', array(self::EDITOR)));
 	}
 
 	public function aFormStaysWhenTheSiteDoesNotAnswerTheEditor(\WebDriverTester $I)

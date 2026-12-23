@@ -468,7 +468,7 @@ class e_formTest extends \Test\Unit
 	}
 
 	/**
-	 * A text with script opens in a box without the rich-text editor, which says so, and saving the box as it stands keeps the text byte for byte.
+	 * A text with script opens in a box without the rich-text editor, which says so. Saving a box as it stands keeps the text byte for byte, but for the status text that old mail links bring along.
 	 *
 	 * @dataProvider textsForAnEditorBox
 	 * @param string $written
@@ -489,10 +489,296 @@ class e_formTest extends \Test\Unit
 				$form->assertSame($holdsScript, strpos($box, 'e-wysiwyg') === false, $box);
 				$form->assertSame($holdsScript, strpos($box, "<div class='alert alert-warning'>") !== false, $box);
 
-				if ($holdsScript || $text !== $written)
+				$expected = $holdsScript ? $stored : $tp->toDBLeavingOutScript($text);
+				$form->assertSame($expected, $tp->toDB($form->editorBoxText(array('body' => $stored))));
+			}
+		});
+	}
+
+	/**
+	 * @return array[] a text as somebody without the script class wrote it
+	 */
+	public function textsWithQuotes()
+	{
+		return array(
+			'attributes'            => array('<p class="lead" title="one two=three four">a "b" \'c\' &amp; <a href="/a?b=1&amp;c=2">d</a></p>'),
+			'names in a value'      => array('<p title="a onclick=b() c">d</p>'),
+			'names, single quotes'  => array("<p title='a \"b\" onclick=c() d'>e</p>"),
+			'a typed quote'         => array('<p title="a&quot; onclick=b() c">d</p>'),
+			'a typed number'        => array('<p title="a&#34; onclick=b() \'c\' &#x22; d">e</p>'),
+			'a quote typed twice'   => array('<p title="a&amp;quot; onclick=b() c">d &amp;quot; e</p>'),
+			'a picture and a style' => array('<p style="font-family: \'A B\'"><img src="/a.png" alt="a &quot;b&quot; c"></p>'),
+			'text'                  => array('a "b" \'c\' \\ d'),
+			'BBCode'                => array("[b]a \"b\"[/b] [link=/a]c[/link]\nd"),
+		);
+	}
+
+	/**
+	 * A form that is sent before the rich-text editor runs keeps the text, and nobody is told about script that isn't there.
+	 *
+	 * @dataProvider textsWithQuotes
+	 * @param string $written
+	 */
+	public function testAnEditorBoxSentAsItStandsKeepsTheText($written)
+	{
+		$form = $this;
+
+		foreach (array(e_UC_PUBLIC, e_UC_NOBODY) as $class)
+		{
+			$this->whereEverybodyMayPostScript(function () use ($form, $written)
+			{
+				$tp = e107::getParser();
+				$stored = $tp->toDB($written);
+				$box = $form->editorBox($form->modelOf(array('body' => $stored)));
+
+				$form->assertStringContainsString('e-wysiwyg', $box);
+				$form->assertStringNotContainsString('alert-warning', $box);
+				$form->assertSame($stored, $tp->toDB($form->editorBoxText(array('body' => $stored))));
+			}, $class);
+		}
+	}
+
+	/**
+	 * Whatever a box holds, the editor shows the page's text and a save keeps it, however often its signs are encoded.
+	 * The editor's parser drops backslashes from a text with [html] and from every text it hands back.
+	 */
+	public function testTheEditorShowsAndSavesTheTextOfThePage()
+	{
+		@define('TINYMCE_UNIT_TEST', true);
+		require_once(e_PLUGIN.'tinymce4/plugins/e107/parser.php');
+
+		$form = $this;
+		$editor = $this->make('e107TinyMceParser');
+		$editor->setHtmlClass(e_UC_PUBLIC);
+
+		foreach (array(e_UC_PUBLIC, e_UC_NOBODY) as $class)
+		{
+			$this->whereEverybodyMayPostScript(function () use ($form, $editor, $class)
+			{
+				$tp = e107::getParser();
+				$page = function ($stored) use ($form, $tp)
 				{
-					$form->assertSame($stored, $tp->toDB($form->editorBoxText(array('body' => $stored))));
+					return $form->asTheBrowserHasIt($tp->toHTML($stored, true, 'BODY'));
+				};
+
+				foreach ($form->textsWithEncodedSigns() as $written)
+				{
+					$stored = $tp->toDB($written);
+					$hasHtml = strpos($stored, '[html]') === 0;
+					$expected = $page($class === e_UC_PUBLIC ? $tp->toDBLeavingOutScript($tp->textStoredAs($stored)) : $stored);
+					$boxes = array(
+						'the form'   => $form->editorBox($form->modelOf(array('body' => $stored))),
+						'the plugin' => e107::getForm()->bbarea('body', htmlspecialchars($hasHtml ? $tp->htmlAsWritten($stored) : $stored, ENT_QUOTES)),
+					);
+
+					foreach ($boxes as $whose => $box)
+					{
+						$text = $form->textOfBox($box);
+
+						if (strpos($box, 'e-wysiwyg') === false)
+						{
+							$form->assertSame($stored, $tp->toDB($form->asABrowserPosts($text)), 'source of '.$stored);
+							continue;
+						}
+
+						$shown = $form->asTheBrowserHasIt($editor->toHTML($text));
+						$saved = $page($tp->toDB($form->asABrowserPosts($editor->toDB($shown))));
+						$drop = function ($html) { return preg_replace('~ +~', ' ', str_replace('\\', '', $html)); };
+
+						$form->assertSame($expected, $page($tp->toDB($form->asABrowserPosts($text))), $whose.', saved before the editor started: '.$stored);
+						$form->assertSame($hasHtml ? $drop($expected) : $expected, $hasHtml ? $drop($shown) : $shown, $whose.', in the editor: '.$stored);
+						$form->assertSame($drop($expected), $drop($saved), $whose.', saved by the editor: '.$stored);
+					}
 				}
+			}, $class);
+		}
+	}
+
+	/**
+	 * @return string[] texts of the signs that change when they are decoded once too often, the same ones each time
+	 */
+	public function textsWithEncodedSigns()
+	{
+		$signs = array('&', '"', "'", '\\', '<', '>', '&amp;', '&quot;', '&#34;', '&#039;', '&#x27;', '&lt;', '&gt;', '&#092;',
+			'&amp;quot;', '&amp;#039;', '&amp;lt;', '&amp;amp;', '&amp;amp;quot;', 'a', ' b=c ', "\r\n");
+		$beside = array('', '', ' onclick="d()"', ' onmouseover=\'window.status="mai"+"lto:"+"e"+"@"+"f"; return true;\'');
+		$draw = function ($most) use ($signs)
+		{
+			for ($text = '', $i = mt_rand(1, $most); $i > 0; $i--)
+			{
+				$text .= (mt_rand(0, 2) ? '' : '\\').$signs[mt_rand(0, count($signs) - 1)];
+			}
+
+			return $text;
+		};
+
+		mt_srand(2316);
+		$texts = array();
+
+		for ($i = 0; $i < 150; $i++)
+		{
+			$quote = mt_rand(0, 1) ? '"' : "'";
+			$value = str_replace($quote, '', $draw(6));
+			$text = str_replace('<', '< ', $draw(6));
+			$html = '<p title='.$quote.$value.$quote.$beside[mt_rand(0, 3)].'>'.$text.'</p>';
+			$texts[] = $html;
+			$texts[] = '[html]'.$html.'[/html]';
+		}
+
+		mt_srand();
+
+		return $texts;
+	}
+
+	/**
+	 * @param string $html
+	 * @return string $html as a browser writes it once it has read it
+	 */
+	public function asTheBrowserHasIt($html)
+	{
+		$html = str_replace(array('<!-- bbcode-html-start -->', '<!-- bbcode-html-end -->'), '', $html);
+		$page = $this->parsedCell($html);
+		$written = '';
+
+		foreach ($page->getElementsByTagName('body')->item(0)->childNodes as $node)
+		{
+			$written .= $page->saveHTML($node);
+		}
+
+		return preg_replace(array('~\s+~u', '~ ?<br> ?~'), array(' ', '<br>'), $written);
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text as a browser posts it from a box
+	 */
+	public function asABrowserPosts($text)
+	{
+		return preg_replace('~\r\n?|\n~', "\r\n", str_replace("\0", "\xEF\xBF\xBD", $text));
+	}
+
+	/**
+	 * A box is opened by the text that a browser will have in it, whatever line breaks and codes it was given.
+	 */
+	public function testAnEditorBoxIsOpenedByTheTextThatABrowserHasInIt()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$tp = e107::getParser();
+			$frm = e107::getForm();
+			$given = array('&LT;p&GT;a&LT;/p&GT;&LT;script&GT;b()&LT;/script&GT;');
+
+			foreach (array("\r", "\r\n", "\n", "\0") as $sign)
+			{
+				foreach (array('<'.$sign.'pre><script>b()</script><!--', '<p>a</p>'.$sign.'<script>b()</script>') as $stored)
+				{
+					$box = $form->editorBox($form->modelOf(array('body' => $stored)));
+
+					$form->assertStringNotContainsString('e-wysiwyg', $box, json_encode($stored));
+					$form->assertStringContainsString('<script>b()</script>', $form->textOfBox($box));
+					$given[] = htmlspecialchars(str_replace('b()', 'c()', $stored), ENT_QUOTES);
+				}
+			}
+
+			foreach ($given as $value)
+			{
+				$box = $frm->bbarea('body', $value);
+				$saved = $tp->toDB($form->asABrowserPosts($form->textOfBox($box)));
+
+				$form->assertStringContainsString('this will be left out: script.', $box, json_encode($value));
+				$form->assertStringNotContainsString('<script', $tp->toHTML($saved, true, 'BODY'), json_encode($value));
+			}
+		});
+	}
+
+	/**
+	 * A box that can't open as source holds what can be saved from it, and the page names what is left out.
+	 */
+	public function testAnEditorBoxThatNobodyJudgedHoldsNoScript()
+	{
+		$form = $this;
+		$text = '<p class="a" onclick="'.uniqid('b').'()">one &lt;b&gt;</p><script>c("d")</script>';
+
+		foreach (array(e_UC_PUBLIC => true, e_UC_NOBODY => false) as $class => $mayPostScript)
+		{
+			$this->whereEverybodyMayPostScript(function () use ($form, $text, $mayPostScript)
+			{
+				$frm = e107::getForm();
+
+				foreach (array('[html]'.$text.'[/html]', $text) as $given)
+				{
+					$box = $frm->bbarea('body', htmlspecialchars($given, ENT_QUOTES));
+					$kept = str_replace($text, '<p class="a">one &lt;b&gt;</p>', $given);
+
+					$form->assertStringContainsString('e-wysiwyg', $box);
+					$form->assertStringContainsString('>'.htmlspecialchars($mayPostScript ? $kept : $given, ENT_QUOTES).'</textarea>', $box);
+					$form->assertSame($mayPostScript, strpos($box, 'this will be left out: onclick, script.') !== false, $box);
+				}
+			}, $class);
+		}
+	}
+
+	/**
+	 * What somebody has just typed isn't decoded once more when the form comes back.
+	 */
+	public function testAnEditorBoxShowsAPostedTextAsItWasTyped()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$typed = 'a &quot;b&quot; '.uniqid('c');
+			$model = $form->modelOf(array('body' => 'stored'));
+			$model->setPostedData(array('body' => $typed));
+
+			$shown = '>'.htmlspecialchars($typed, ENT_QUOTES).'</textarea>';
+			$form->assertStringContainsString($shown, $form->editorBox($model));
+
+			$again = htmlspecialchars($typed.' again', ENT_QUOTES);
+			$_POST['ue'] = array('user_text' => $typed.' again');
+
+			try
+			{
+				$form->assertStringContainsString('>'.$again.'</textarea>', e107::getForm()->bbarea('ue[user_text]', $again));
+			}
+			finally
+			{
+				unset($_POST['ue']);
+			}
+
+			$form->assertStringNotContainsString('>'.$again.'</textarea>', e107::getForm()->bbarea('ue[user_text]', $again));
+
+			$_POST['ue'] = array('user_text' => '&amp;quot; as it came');
+
+			try
+			{
+				$form->assertStringContainsString('>&amp;quot; as it came</textarea>', e107::getForm()->bbarea('ue[user_text]', $_POST['ue']['user_text']));
+			}
+			finally
+			{
+				unset($_POST['ue']);
+			}
+		});
+	}
+
+	/**
+	 * usersettings.php and submitnews.php remove the posted fields once they are saved, and go on to print their boxes.
+	 */
+	public function testAnEditorBoxOpensAfterAPageHasRemovedThePostedFields()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$posted = $_POST;
+			unset($_POST);
+
+			try
+			{
+				$form->assertStringContainsString('>one</textarea>', e107::getForm()->bbarea('signature', 'one'));
+			}
+			finally
+			{
+				$_POST = $posted;
 			}
 		});
 	}
@@ -1250,8 +1536,17 @@ class e_formTest extends \Test\Unit
 		}
 
 		$fields = array('body' => $field + array('title' => 'Body', 'type' => 'bbarea', 'data' => 'str'));
-		$form = $this->_frm->renderCreateFieldset('editor-box', array('fields' => $fields), $model);
 
+		return $this->textOfBox($this->_frm->renderCreateFieldset('editor-box', array('fields' => $fields), $model), $name);
+	}
+
+	/**
+	 * @param string $form
+	 * @param string $name the box's name in the form
+	 * @return string the box's content as the browser reads it
+	 */
+	public function textOfBox($form, $name = 'body')
+	{
 		self::assertSame(1, preg_match('/<textarea name=\''.preg_quote($name, '/').'\'[^>]*>([^<]*)<\/textarea>/', $form, $match), "the form has no editor box:\n".$form);
 
 		return html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');

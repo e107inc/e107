@@ -48,14 +48,14 @@ class ForumEditorStoredTextCest
 		$I->seeInSource('Look &amp;lt;details open ontoggle=x');
 	}
 
-	public function anAdministratorsQuoteOfAnHtmlPostReachesTheEditorAsStored(AcceptanceTester $I)
+	public function anAdministratorsQuoteOfAnHtmlPostKeepsItsAttributeValuesWhole(AcceptanceTester $I)
 	{
-		$post = $I->haveForumPost('[html]<p><a href=&quot;https://example.com/q&quot;>l</a></p>[/html]', $this->ids['threadA'], $this->ids['forumA'], 1);
+		$post = $I->haveForumPost('[html]<p><a href=&quot;https://example.com/q&quot; title=&quot;x&amp;quot; q&#039;s&quot;>l</a></p>[/html]', $this->ids['threadA'], $this->ids['forumA'], 1);
 		$I->loginAsAdmin();
 
 		$I->amOnPage('/e107_plugins/forum/forum_post.php?f=quote&id='.$this->ids['threadA'].'&post='.$post);
 
-		$I->seeInSource('&lt;a href=&amp;quot;https://example.com/q&amp;quot;&gt;l&lt;/a&gt;');
+		$I->seeInSource('&lt;a href=&quot;https://example.com/q&quot; title=&quot;x&amp;amp;quot; q&#039;s&quot;&gt;l&lt;/a&gt;');
 	}
 
 	public function anAdministratorsPreviewHoldsWhatTheEditorSent(AcceptanceTester $I)
@@ -86,7 +86,7 @@ class ForumEditorStoredTextCest
 
 		$I->amOnPage('/e107_plugins/forum/forum_post.php?f=edit&id='.$this->ids['threadA'].'&post='.$post);
 
-		$I->seeInSource('&lt;cite title="x&amp;quot; q\'s"&gt;');
+		$I->seeInSource('&lt;cite title=&quot;x&amp;quot; q&#039;s&quot;&gt;');
 	}
 
 	public function anAdministratorsEditBoxKeepsPercentEscapesInAnHtmlPostAsText(AcceptanceTester $I)

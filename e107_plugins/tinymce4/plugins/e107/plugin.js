@@ -20,6 +20,7 @@
 
 			var t = this;
 			var getContent = ed.getContent;
+			var save = ed.save;
 
             console.log('Initializing e107 TinyMce Plugin');
 
@@ -70,6 +71,22 @@
 
 			ed.getContent = function() {
 				return t['_e107_releaseHandlers'](getContent.apply(ed, arguments));
+			};
+
+			ed.save = function(args) {
+				try
+				{
+					return save.apply(ed, arguments);
+				}
+				catch (error)
+				{
+					if (error !== t['_e107_stopped'] && !(args && args.no_events))
+					{
+						t['_e107_stop'](ed, {}, ed.settings.e107_not_read[0]);
+					}
+
+					throw error;
+				}
 			};
 
 			ed.on('dragstart', function(e) {
@@ -498,7 +515,7 @@
 
 			ed.windowManager.alert(text);
 
-			throw new Error('The text was not handed over');
+			throw this['_e107_stopped'] = new Error('The text was not handed over');
 		},
 
 		/**
