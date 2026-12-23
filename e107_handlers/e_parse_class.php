@@ -60,8 +60,8 @@ class e_parse
 
 	private static $hideMarkers = 0; // sets of [hide] markers handed out by setAsideHideBlocks(), so that no two renders share one
 
-	/** @var string a [code] block as the bbcode parser pairs one, the number its tags carry captured second, for a text {@see e_parse::blankBracketsBeginningNoBBCodeTag()} has read */
-	private static $codeBlockPattern = '#(\[code(?![a-z_])(\d*)(?!\d)[^\]\n]*\].*?\[/code(?![a-z_])\2(?!\d)[^\]\n]*\])#is';
+	/** @var string the name of a [code] tag as the bbcode parser reads one, the number it carries captured, for {@see e_parse::splitAtBBCodeBlocks()} */
+	private static $codeTagName = 'code(?![a-z_])(\d*)(?!\d)';
 
 	/**
 	 * Matches one HTML entity, the unit both truncators count as a single character.
@@ -1148,7 +1148,7 @@ class e_parse
 	 */
 	private function withCodeAsTyped($text)
 	{
-		return preg_replace_callback('~\[code[^\]]*\].*?\[/code\]~is', function ($block)
+		return preg_replace_callback('~\[code[^\]]*+(?:\].*?\[/code\]|(*COMMIT)(*F))~is', function ($block)
 		{
 			return strtr($block[0], array('&nbsp;' => "\xC2\xA0", '&lt;' => '<', '&gt;' => '>', '&amp;' => '&'));
 		}, $text);
@@ -2236,12 +2236,12 @@ class e_parse
 		{
 			// Split each text block into bits which are either within one of the 'key' bbcodes, or outside them
 			// (Because we have to match end words, the 'extra' capturing subpattern gets added to output array. We strip it later)
-			$content = self::splitAtBBCodeTags('#(\[(' . $keyCodes . ').*?\[\/(?:\\2)\])#mis', $text, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE);
+			$content = array_filter(self::splitAtBBCodeBlocks($text, '(' . $keyCodes . ')', false), 'strlen');
 		}
 
 
 		// Use $full_text variable so its available to special bbcodes if required
-		foreach ($content as $full_text)
+		foreach ($content as $part => $full_text)
 		{
 			$proc_funcs = true;
 			$convertNL = true;
@@ -2263,7 +2263,7 @@ class e_parse
 
 				// Have to have a good test in case a 'non-key' bbcode starts the block
 				// - so pull out the bbcode parameters while we're there
-				if (($parseBB !== false) && ($keyCodes !== '') && preg_match('#(^\[(' . $keyCodes . ')' . self::BBCODE_TAG_LEAVES_NO_HTML_TAG_OPEN . '(.*?)\])(.*?)(\[/\\2\]$)#is', $full_text, $matches))
+				if (($parseBB !== false) && ($part % 3 === 1) && preg_match('#(^\[(' . $keyCodes . ')' . self::BBCODE_TAG_LEAVES_NO_HTML_TAG_OPEN . '([^\]]*+)\])(.*)(\[/[^\[\]]*+\]$)#is', $full_text, $matches))
 				{
 
 					$proc_funcs = false;
@@ -2752,12 +2752,19 @@ class e_parse
 				continue;
 			}
 
-			if ((stripos($piece['text'], '[code') !== false) && preg_match_all(self::$codeBlockPattern, self::blankBracketsBeginningNoBBCodeTag($piece['text']), $found, PREG_OFFSET_CAPTURE))
+			if (stripos($piece['text'], '[code') !== false)
 			{
-				foreach ($found[0] as $span)
+				$at = $piece['offset'];
+
+				foreach (array_chunk(self::splitAtBBCodeBlocks($piece['text'], self::$codeTagName, true), 3) as $parts)
 				{
-					$spans[0][] = $piece['offset'] + $span[1];
-					$spans[1][] = $piece['offset'] + $span[1] + strlen($span[0]);
+					if (isset($parts[1]))
+					{
+						$at += strlen($parts[0]);
+						$spans[0][] = $at;
+						$at += strlen($parts[1]);
+						$spans[1][] = $at;
+					}
 				}
 			}
 
@@ -4646,12 +4653,28 @@ class e_parse
 				'text'   => $segment,
 				'offset' => $offset,
 				'tag'    => $tag,
-				'inTag'  => $tag || (preg_match('#<[a-zA-Z]#', $segment) === 1 && (!$codeRead || preg_match('#<[a-zA-Z]#', (string) preg_replace(self::$codeBlockPattern, '', self::blankBracketsBeginningNoBBCodeTag($segment))) === 1)),
+				'inTag'  => $tag || (preg_match('#<[a-zA-Z]#', $segment) === 1 && (!$codeRead || preg_match('#<[a-zA-Z]#', $this->withoutCodeBlocks($segment)) === 1)),
 			);
 			$offset += strlen($segment);
 		}
 
 		return $pieces;
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text without the [code] blocks the bbcode parser reads in it
+	 */
+	private function withoutCodeBlocks($text)
+	{
+		$outside = '';
+
+		foreach (array_chunk(self::splitAtBBCodeBlocks($text, self::$codeTagName, true), 3) as $parts)
+		{
+			$outside .= $parts[0];
+		}
+
+		return $outside;
 	}
 
 	/**
@@ -9682,12 +9705,14 @@ class e_parse
 	{
 		$flags &= PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE;
 
-		if (preg_match('#\[[^\[\]<]*+<#', $text) === 0)
+		$search = self::blankBracketsBeginningNoBBCodeTag($text);
+
+		if ($search === $text)
 		{
 			return preg_split($pattern, $text, -1, $flags);
 		}
 
-		$pieces = preg_split($pattern, self::blankBracketsBeginningNoBBCodeTag($text), -1, $flags | PREG_SPLIT_OFFSET_CAPTURE);
+		$pieces = preg_split($pattern, $search, -1, $flags | PREG_SPLIT_OFFSET_CAPTURE);
 
 		if ($pieces === false)
 		{
@@ -9703,6 +9728,76 @@ class e_parse
 	}
 
 	/**
+	 * $text split at each block from a bbcode tag to the next closing tag of the same name, read once however many tags are never closed; a [ that cannot begin a bbcode tag begins none ({@see e_parse::blankBracketsBeginningNoBBCodeTag()}).
+	 *
+	 * @param string $text
+	 * @param string $name     what follows the [ or [/ of a tag, as a pattern whose first group a closing tag repeats, in any case
+	 * @param bool   $wholeTag whether a tag reads on to the next ] of its line; otherwise an opening tag ends with $name, and a closing tag with the ] right behind it
+	 * @return string[] text, block, first group of its opening tag, text and so on, beginning and ending with a text that may be empty
+	 */
+	private static function splitAtBBCodeBlocks($text, $name, $wholeTag)
+	{
+		$search = self::blankBracketsBeginningNoBBCodeTag($text);
+		$closings = array();
+		$tagEnd = -1;
+		$at = 0;
+
+		while (preg_match('#\[/' . $name . ($wholeTag ? '' : '\]') . '#i', $search, $tag, PREG_OFFSET_CAPTURE, $at))
+		{
+			$at = $tag[0][1] + strlen($tag[0][0]);
+			$tagEnd = ($tagEnd < $at) ? $at + strcspn($search, "]\n", $at) : $tagEnd;
+
+			if (!$wholeTag || ((string) substr($search, $tagEnd, 1) === ']'))
+			{
+				$closings[eShims::strtolower($tag[1][0])][] = $tag[0][1];
+			}
+		}
+
+		$closings = array_map('array_reverse', $closings);
+		$pieces = array();
+		$from = 0;
+		$tagEnd = -1;
+		$at = 0;
+
+		while ($closings && preg_match('#\[' . $name . '#i', $search, $tag, PREG_OFFSET_CAPTURE, $at))
+		{
+			$start = $tag[0][1];
+			$at = $start + strlen($tag[0][0]);
+			$key = eShims::strtolower($tag[1][0]);
+
+			if ($wholeTag)
+			{
+				$tagEnd = ($tagEnd < $at) ? $at + strcspn($search, "]\n", $at) : $tagEnd;
+
+				if ((string) substr($search, $tagEnd, 1) !== ']')
+				{
+					$at = $tagEnd;
+					continue;
+				}
+			}
+
+			while (!empty($closings[$key]) && (end($closings[$key]) < ($wholeTag ? $tagEnd : $at)))
+			{
+				array_pop($closings[$key]);
+			}
+
+			if (empty($closings[$key]))
+			{
+				unset($closings[$key]);
+				continue;
+			}
+
+			$at = strpos($search, ']', end($closings[$key])) + 1;
+			array_push($pieces, (string) substr($text, $from, $start - $from), (string) substr($text, $start, $at - $start), $tag[1][0]);
+			$from = $at;
+		}
+
+		$pieces[] = (string) substr($text, $from);
+
+		return $pieces;
+	}
+
+	/**
 	 * $text with every [ that cannot begin a bbcode tag by {@see e_parse::BBCODE_TAG_LEAVES_NO_HTML_TAG_OPEN} written as a NUL byte, read once from its end.
 	 *
 	 * @param string $text
@@ -9710,7 +9805,7 @@ class e_parse
 	 */
 	private static function blankBracketsBeginningNoBBCodeTag($text)
 	{
-		if (strpos($text, '[') === false)
+		if (preg_match('#\[[^\[\]<]*+<#', $text) === 0)
 		{
 			return $text;
 		}
@@ -9838,7 +9933,7 @@ class e_parse
 	 */
 	private function restoreEntitiesOutsideCode($text, $forAttributeValue)
 	{
-		$parts = self::splitAtBBCodeTags(self::$codeBlockPattern, $text, PREG_SPLIT_DELIM_CAPTURE);
+		$parts = self::splitAtBBCodeBlocks($text, self::$codeTagName, true);
 		$result = '';
 
 		foreach ($parts as $index => $part)
