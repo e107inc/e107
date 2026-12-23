@@ -324,7 +324,7 @@ class plugin_hero_hero_shortcodes extends e_shortcode
 			return $tp->toHTML(varset($part['label']), false, 'TITLE,defs_off');
 		}
 
-		return $tp->attributeValue($tp->parseTemplate(varset($part['label'])));
+		return $tp->toLinkAddressAttribute(varset($part['label']));
 	}
 
 	/**
@@ -337,7 +337,12 @@ class plugin_hero_hero_shortcodes extends e_shortcode
 	{
 		$tp = e107::getParser();
 		$part = varset($this->var[$button], array());
-		$url = $tp->parseTemplate(varset($part['url']));
+		$url = (string) varset($part['url']);
+
+		if(strpos($url, '{') !== false)
+		{
+			$url = htmlspecialchars_decode($tp->toLinkAddressAttribute($url), ENT_QUOTES);
+		}
 
 		if($this->trustOf($part, 'url') < 1)
 		{
