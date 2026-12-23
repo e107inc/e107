@@ -644,13 +644,13 @@ PHP;
 	public function testAPathIsTheForumsOnlyOnASiteThatHasTheForum()
 	{
 		$config = e107::getConfig();
-		$was = $config->getPref('plug_installed/forum');
+		$was = $config->get('plug_installed');
 
 		$config->setPref('plug_installed/forum', '2.0');
 		$with = array(e_online::isForumPath('forum/a-name'), e_online::isForumPath('forum'), e_online::isForumPath('shop/forum/a-name'));
 		$config->setPref('plug_installed/forum', null);
 		$without = e_online::isForumPath('forum/a-name');
-		$config->setPref('plug_installed/forum', $was);
+		$config->set('plug_installed', $was);
 
 		self::assertSame(array(true, true, false), $with);
 		self::assertFalse($without);
