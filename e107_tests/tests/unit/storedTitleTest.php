@@ -223,6 +223,8 @@ class storedTitleTest extends \Codeception\Test\Unit
 
 		$user = e107::getScBatch('user');
 		$comment = e107::getScBatch('comment');
+		$archive = e107::getScBatch('news_archive');
+		$archive->setVars(array('news_id' => 5, 'news_title' => $stored));
 		$user->setVars(array('user_customtitle' => $stored));
 		$comment->setVars(array('comment_subject' => $stored));
 
@@ -234,6 +236,7 @@ class storedTitleTest extends \Codeception\Test\Unit
 			'a title of a member'         => $user->sc_user_customtitle(),
 			'a title of an author'        => $post->sc_customtitle(),
 			'the subject of a comment'  => $comment->sc_subject(),
+			'the news archive'          => $archive->sc_archive_link(),
 		);
 
 		$news->setScVar('news_item', $shown);

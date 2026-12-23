@@ -253,6 +253,25 @@ class forumStatsTest extends \Codeception\Test\Unit
 		$this->assertGuestNamePrintedAsText($threads, 2);
 	}
 
+	/**
+	 * A topic's title stored with markup shows the markup as text, as the other tables of the page do.
+	 */
+	public function testTheMostActiveThreadsPrintATopicsTitleAsText()
+	{
+		$this->haveForumTables();
+
+		$category = $this->haveForum('e107help stats probe category');
+		$forumId = $this->haveForum('e107help stats probe forum', $category);
+		$this->haveForumThread('stats <b onclick=go()>tea</b>', $forumId);
+
+		ob_start();
+		$this->stats->mostActiveTopics();
+		$rendered = ob_get_clean();
+
+		self::assertStringContainsString('stats &lt;b onclick=go()', $rendered);
+		self::assertStringNotContainsString('<b onclick', $rendered);
+	}
+
 	public function testTheMostActiveThreadsPageLinksCountOnlyTheThreadsTheVisitorMayRead()
 	{
 		$this->haveForumTables();
