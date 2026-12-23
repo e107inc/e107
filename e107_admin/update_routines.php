@@ -2233,11 +2233,16 @@ function get_default_prefs()
 	return e107::getSingleton('xmlClass')->e107ImportPrefs($xmlArray,'core');
 }
 
+/**
+ * @param string $serializedData a stored list
+ * @param string $type not used
+ * @return string|null the list as {@see e107::serialize()} writes it, with slashes added for a query
+ */
 function convert_serialized($serializedData, $type='')
 {
 	$arrayData = e107::unserialize($serializedData);
 
-	return e107::serialize($arrayData);
+	return e107::serialize($arrayData, true);
 }
 
 function theme_foot()

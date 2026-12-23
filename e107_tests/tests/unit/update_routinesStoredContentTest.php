@@ -68,4 +68,34 @@ class update_routinesStoredContentTest extends \Codeception\Test\Unit
 			$this->assertSame($columns, array_intersect_key($row, $columns), $table);
 		}
 	}
+
+	/**
+	 * @dataProvider oldRowProvider
+	 */
+	public function testAConvertedPreferenceRowReadsAsItWasStored($stored, $prefs)
+	{
+		$sql = e107::getDb();
+		$where = "e107_name = 'test_converted_row'";
+		$sql->delete('core', $where);
+		$sql->insert('core', array('e107_name' => 'test_converted_row', 'e107_value' => $stored));
+
+		$changed = $sql->update('core', 'e107_value="'.convert_serialized($stored).'" WHERE '.$where);
+		$read = e107::unserialize($sql->retrieve('core', 'e107_value', $where));
+		$sql->delete('core', $where);
+
+		$this->assertSame(1, $changed);
+		$this->assertSame($prefs, $read);
+	}
+
+	public function oldRowProvider()
+	{
+		$apostrophe = array('caption' => "What's new", 'count' => 3, 'list' => array('a', 'b'));
+		$quotes = array('caption' => 'The "best" \\ of', 'list' => array("a\nb"));
+
+		return array(
+			'packed, an apostrophe'   => array(serialize($apostrophe), $apostrophe),
+			'packed, quotation marks' => array(serialize($quotes), $quotes),
+			'JSON, an apostrophe'     => array(json_encode($apostrophe), $apostrophe),
+		);
+	}
 }
