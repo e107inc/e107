@@ -217,7 +217,7 @@ class e_search
 		foreach ($search_fields as $field_key => $field)
 		{
 			$hideOpen[$field_key] = $this->hideBlocksOpenSql($field);
-			$closedColumns .= ', '.e107::getBB()->closedHideBlockSql($field, $hideOpen[$field_key]).' AS hide_blocks_closed_'.$field_key;
+			$closedColumns .= ', '.e107::getBB()->closedHideBlockSql($field, $hideOpen[$field_key]).' AS hide_blocks_closed_'.(count($hideOpen) - 1);
 		}
 
 		if (!$search_prefs['mysql_sort'])
