@@ -3960,11 +3960,26 @@ class e_parse
 	 *
 	 * @param string $text stored HTML
 	 * @param bool   $forMail whether $text, if a tag, a comment or an iframe can't end in two places in it, is returned with its comments and iframes as they are
-	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when {@see e_parse::readsTwoWays()} finds a tag, the same of $text saved again, or all of it as text if one is still found
+	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when {@see e_parse::readsTwoWays()} finds a tag, the same of $text saved again, or all of it as text if one is still found; with "#" before an address whose script scheme holds a control character
 	 */
 	public function inOneReading($text, $forMail = false)
 	{
-		if (!is_string($text) || !preg_match('#<(?:!--|iframe|noscript)|&(?:\{|&\#123;)#i', $text))
+		if (!is_string($text))
+		{
+			return $text;
+		}
+
+		$brokenScheme = '#(?<=' . implode('|', self::$addressAttributes) . ')\s*+=\s*+(?:"|\'|&quot;|&\#0?39;)[\x00-\x20\x7F]*+(?:[jvd][a-z]*+)?+(?:[\x00-\x20\x7F]|&(?!quot;|\#0?39;))#i';
+
+		if (preg_match($brokenScheme, $text))
+		{
+			$text = $this->withoutScriptAddresses($text, '', function ($address)
+			{
+				return preg_replace('/(?<=[^\x00-\x20])[\x00-\x1F\x7F]/', '#', $this->decodeReferences($address));
+			}, 'strval');
+		}
+
+		if (!preg_match('#<(?:!--|iframe|noscript)|&(?:\{|&\#123;)#i', $text))
 		{
 			return $text;
 		}
@@ -4669,7 +4684,7 @@ class e_parse
 	 * $html with "#" before each quoted address that holds $marker and names a script scheme as it is shown but not as it was typed.
 	 *
 	 * @param string   $html
-	 * @param string   $marker
+	 * @param string   $marker '' for every address
 	 * @param callable $typed takes the address as written, and returns it as its author typed it
 	 * @param callable $shown takes the address as written, and returns it as the page shows it
 	 * @return string
@@ -4694,7 +4709,7 @@ class e_parse
 			$close = strpos($html, $attribute[2][0], $start);
 			$address = (string) substr($html, $start, (($close === false) ? strlen($html) : $close) - $start);
 
-			if (strpos($address, $marker) !== false && !$this->isScriptAddress($typed($address)) && $this->isScriptAddress($shown($address)))
+			if (($marker === '' || strpos($address, $marker) !== false) && !$this->isScriptAddress($typed($address)) && $this->isScriptAddress($shown($address)))
 			{
 				$checked .= '#';
 			}
