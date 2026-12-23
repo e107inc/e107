@@ -9,7 +9,7 @@
  */
 
 /**
- * What a cache entry is filed under, read for two web paths and two releases of one site.
+ * What a cache entry is filed under, read for two web paths, two addresses and two releases of one site.
  */
 class e107WebPathCacheKeyTest extends \Test\Unit
 {
@@ -32,6 +32,39 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 
 		self::assertSame($root[$entry], $again[$entry], "$entry is filed under another name for the same web path");
 		self::assertNotSame($root[$entry], $other[$entry], "$entry is filed under one name for the web paths / and /zq9mk/");
+	}
+
+	/**
+	 * @dataProvider contentEntriesOfTwoAddresses
+	 * @param string $entry a key of what {@see e107WebPathCacheKeyTest::keysFor()} returns
+	 * @param string $address another address of the site, up to its host and port
+	 */
+	public function testTwoAddressesOfOneSiteGetTwoEntries($entry, $address)
+	{
+		$first = $this->keysFor('/', '2.3.14', '2.3.14', 'http://example.org');
+		$again = $this->keysFor('/', '2.3.14', '2.3.14', 'http://example.org');
+		$other = $this->keysFor('/', '2.3.14', '2.3.14', $address);
+
+		self::assertSame($first[$entry], $again[$entry], "$entry is filed under another name for the same address");
+		self::assertNotSame($first[$entry], $other[$entry], "$entry is filed under one name for http://example.org and $address");
+	}
+
+	/**
+	 * @return array[] what {@see e107WebPathCacheKeyTest::testTwoAddressesOfOneSiteGetTwoEntries()} takes
+	 */
+	public function contentEntriesOfTwoAddresses()
+	{
+		$sets = array();
+
+		foreach(array('setMD5', 'page', 'text', 'nq') as $entry)
+		{
+			foreach(array('http://www.example.org', 'https://example.org', 'http://example.org:8080') as $address)
+			{
+				$sets[$entry.' and '.$address] = array($entry, $address);
+			}
+		}
+
+		return $sets;
 	}
 
 	/**
@@ -90,9 +123,10 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 	 * @param string $webPath what e_HTTP holds
 	 * @param string $stored the version the site has stored
 	 * @param string|null $files the version in the admin folder's ver.php; null for a folder without one
+	 * @param string|null $address what SITEURLBASE holds; null leaves it undefined
 	 * @return string[] the name each kind of entry is filed under, with everything else the same
 	 */
-	private function keysFor($webPath, $stored = '2.3.14', $files = '2.3.14')
+	private function keysFor($webPath, $stored = '2.3.14', $files = '2.3.14', $address = null)
 	{
 		$root = rtrim(APP_PATH, '/\\');
 		$admin = $this->makeScratchDir('cachekey');
@@ -104,6 +138,7 @@ class e107WebPathCacheKeyTest extends \Test\Unit
 
 		$php = "define('e107_INIT', true); "
 			."define('e_HTTP', ".var_export($webPath, true)."); "
+			.($address === null ? '' : "define('SITEURLBASE', ".var_export($address, true)."); ")
 			."define('e_BASE', './'); "
 			."define('e_ADMIN', ".var_export($admin, true)."); "
 			."define('e_VERSION', ".var_export($stored, true)."); "
