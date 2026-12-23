@@ -359,7 +359,7 @@ if ($action == "reply")
 				if ($sql->select('user','user_name',"user_id={$nid} "))
 				{
 					$row = $sql->fetch();
-					$subject = $row['user_name'];
+					$subject = $tp->attributeValue($row['user_name']);
 					$title = COMLAN_12;
 				}
 				else
@@ -460,7 +460,7 @@ elseif ($action == 'comment')
 				if ($sql->select('user','user_name',"user_id={$id} "))
 				{
 					$row = $sql->fetch();
-					$subject = $row['user_name'];
+					$subject = $tp->attributeValue($row['user_name']);
 					//$title = 'Edit comment about user';
 					$field = $id;
 					require_once(HEADERF);

@@ -22,7 +22,7 @@ function custom_shortcode($parm)
 
 			if (USER == true)
 			{
-				$ret .= "<span class='mediumtext'><span class='loginc welcome'>".LAN_LOGINMENU_5." ".USERNAME."</span>&nbsp;&nbsp;&nbsp;".$sep." ";
+				$ret .= "<span class='mediumtext'><span class='loginc welcome'>".LAN_LOGINMENU_5." ".e107::getParser()->attributeValue(USERNAME)."</span>&nbsp;&nbsp;&nbsp;".$sep." ";
 				if(ADMIN == true)
 				{
 					$ret .= "<a class='loginc admin' href='".e_ADMIN."admin.php'>".LAN_LOGINMENU_11."</a> ".$sep.' ';

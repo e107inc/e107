@@ -84,7 +84,7 @@ class list_news
 							//$record['author'] = "<a href='".e_BASE."user.php?id.".$row['news_author_id']."'>".$row['news_author_name']."</a>";
 							$uparams = array('id' => $row['news_author_id'], 'name' => $row['news_author_name']);
 							$link = e107::getUrl()->create('user/profile/view', $uparams);
-							$record['author'] = "<a href='".$link."'>".$row['news_author_name']."</a>";
+							$record['author'] = "<a href='".$link."'>".e107::getParser()->attributeValue($row['news_author_name'])."</a>";
 						}
 					}
 				}

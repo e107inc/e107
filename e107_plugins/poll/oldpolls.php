@@ -52,7 +52,7 @@ class oldpolls_front
 				$end_datestamp = $tp->toDate($row['poll_end_datestamp'], "long");
 				$uparams = array('id' => $row['user_id'], 'name' => $row['user_name']);
 				$link = e107::getUrl()->create('user/profile/view', $uparams);
-				$userlink = "<a href='" . $link . "'>" . $row['user_name'] . "</a>";
+				$userlink = "<a href='" . $link . "'>" . $tp->attributeValue($row['user_name']) . "</a>";
 
 
 				$text = $pl->render_poll($row, 'forum', 'oldpolls', true);
@@ -145,7 +145,7 @@ class oldpolls_front
 			$link = e107::getUrl()->create('user/profile/view', $uparams);
 
 
-			$userlink = "<a href='" . $link . "'>" . $row['user_name'] . "</a>";
+			$userlink = "<a href='" . $link . "'>" . $tp->attributeValue($row['user_name']) . "</a>";
 			$text .= "<tr>
 		<td class='forumheader3' style='width: 55%;'><a href='" . e_SELF . "?" . $row['poll_id'] . "'>{$poll_title}</a></td>
 		<td class='forumheader3' style='width: 15%;'>" . $userlink . "</td>

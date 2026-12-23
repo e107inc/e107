@@ -101,7 +101,7 @@ class plugin_signin_signin_shortcodes extends e_shortcode
 
 	function sc_signin_username($parm=null)
 	{
-		return !empty($parm['username']) ? USERNAME : '';
+		return !empty($parm['username']) ? e107::getParser()->attributeValue(USERNAME) : '';
 	}
 
 

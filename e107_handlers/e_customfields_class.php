@@ -272,7 +272,7 @@ use e107\Http\Request;
 					break;
 
 				case 'user':
-					$ret = ($raw) ? $text : e107::getSystemUser($value,true)->getName();
+					$ret = ($raw) ? $text : $tp->attributeValue(e107::getSystemUser($value,true)->getName());
 					break;
 
 				case 'userclass':

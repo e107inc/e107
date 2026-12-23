@@ -278,7 +278,7 @@ class adminstyle_infopanel
 
 	//	e107::getDebug()->log($this->iconlist);
 
-		$caption = $tp->lanVars(LAN_CONTROL_PANEL, ucwords(USERNAME));
+		$caption = $tp->lanVars(LAN_CONTROL_PANEL, $tp->attributeValue(ucwords(USERNAME)));
 
 		$text3 = $this->renderAddonDashboards();
 

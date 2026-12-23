@@ -994,7 +994,7 @@ class system_tools
 				<tr>
 					<td><label for='u_name'>".LANINS_072."</label></td>
 					<td>
-						<input class='tbox' type='text' autofocus name='u_name' id='u_name' placeholder='admin' size='30' required='required' value='".USERNAME."' maxlength='60' />
+						<input class='tbox' type='text' autofocus name='u_name' id='u_name' placeholder='admin' size='30' required='required' value='".e107::getParser()->attributeValue(USERNAME)."' maxlength='60' />
 						<span class='field-help'>".LANINS_073."</span>
 					</td>
 				</tr>
@@ -1002,7 +1002,7 @@ class system_tools
 				<tr>
 					<td><label for='d_name'>".LANINS_074."</label></td>
 					<td>
-						<input class='tbox' type='text' name='d_name' id='d_name' size='30' placeholder='Administrator'  value='".USERNAME."' maxlength='60' />
+						<input class='tbox' type='text' name='d_name' id='d_name' size='30' placeholder='Administrator'  value='".e107::getParser()->attributeValue(USERNAME)."' maxlength='60' />
 						<span class='field-help'>".LANINS_123."</span>
 					</td>
 				</tr>

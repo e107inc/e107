@@ -47,7 +47,7 @@ class news_archive_shortcodes extends e_shortcode
 	
 	function sc_archive_author()
 	{
-		return "<a href='".e_BASE."user.php?id.".$this->var['user_id']."'>".$this->var['user_name']."</a>";
+		return "<a href='".e_BASE."user.php?id.".$this->var['user_id']."'>".e107::getParser()->attributeValue($this->var['user_name'])."</a>";
 	}
 	
 

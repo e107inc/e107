@@ -1119,7 +1119,7 @@ class forum_post_handler
 		require_once(HEADERF);
 		if (USER)
 		{
-			$poster = USERNAME;
+			$poster = $tp->attributeValue(USERNAME);
 		}
 		else
 		{

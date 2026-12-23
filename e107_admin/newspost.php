@@ -1419,7 +1419,7 @@ class news_admin_ui extends e_admin_ui
 			$data['news_title'] = $tp->filter($row['submitnews_title']);
 			$data['news_body'] = $row['submitnews_item'];
 			$data['news_category'] = intval( $row['submitnews_category']);
-			$data['news_body'] .= "\n[[b]".NWSLAN_49." {$row['submitnews_name']}[/b]]";
+			$data['news_body'] .= "\n[[b]".NWSLAN_49.' '.str_replace('<', '&lt;', $row['submitnews_name']).'[/b]]';
 
 			if($mediaData = $this->processSubmittedMedia($row['submitnews_media'], $row['submitnews_user']))
 			{

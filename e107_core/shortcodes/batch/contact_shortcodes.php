@@ -121,7 +121,7 @@ class contact_shortcodes extends e_shortcode
 		{
 		    while($row = $sql->fetch())
 			{
-		    	$text .= "<option value='".$row['user_id']."'>".$row['user_name']."</option>\n";
+		    	$text .= "<option value='".$row['user_id']."'>".e107::getParser()->attributeValue($row['user_name'])."</option>\n";
 		    }
 		}
 		else

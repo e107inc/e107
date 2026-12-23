@@ -1033,10 +1033,10 @@ class poll_shortcodes extends e_shortcode
 	{
 		$uparams = array('id' => $this->var['poll_admin_id'], 'name' => $this->var['user_name']);
 		$link = e107::getUrl()->create('user/profile/view', $uparams);
-		$userlink = "<a href='".$link."'>".$this->var['user_name']."</a>";
+		$userlink = "<a href='".$link."'>".e107::getParser()->attributeValue($this->var['user_name'])."</a>";
 
 	//	return print_a($this->var,true);
-		return LAN_POSTED_BY." ".(($this->pollType == 'preview' || $this->pollType == 'forum') ? USERNAME : $userlink);
+		return LAN_POSTED_BY." ".(($this->pollType == 'preview' || $this->pollType == 'forum') ? e107::getParser()->attributeValue(USERNAME) : $userlink);
 	}
 
 
