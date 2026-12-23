@@ -146,14 +146,32 @@ class storedAddressTest extends \Test\Unit
 	 * @param string $address as it is stored
 	 * @param string $printed
 	 */
-	public function testTheBanFormOffersTheAddressAsItWasTyped($address, $printed)
+	public function testSavingTheBanFormAsItOpensKeepsTheAddress($address, $printed)
 	{
 		$id = $this->plant('banlist', 'banlist_ip', array('banlist_bantype' => -5, 'banlist_reason' => 'storedAddressTest', 'banlist_notes' => ''), $address);
+		$this->planted['banlist'] = array('banlist_id', $id);
+		$query = 'mode=main&action=edit&id='.$id;
+		$page = $this->openAdminPage('e107_admin/banlist.php', $query);
 
-		$page = $this->openAdminPage('e107_admin/banlist.php', 'mode=main&action=edit&id='.$id);
+		self::assertStringNotContainsString("<i>o'neill</i>", $page);
+		self::assertSame(1, preg_match("#<input[^>]* name='banlist_ip'[^>]* value='([^'<>]*)'#", $page, $box));
 
-		self::assertSame(1, preg_match("#<input[^>]* name='banlist_ip'[^>]*>#", $page, $box));
-		self::assertStringContainsString("value='".$printed."'", $box[0]);
+		$post = array('banlist_ip' => html_entity_decode($box[1], ENT_QUOTES, 'UTF-8'), 'banlist_bantype' => '-5', 'banlist_reason' => 'storedAddressTest', 'banlist_notes' => '', 'etrigger_submit' => 'update');
+		\Test\CoreTable::create('admin_history');
+
+		try
+		{
+			$this->openAdminPage('e107_admin/banlist.php', $query, '0', '$_POST = '.var_export($post, true).'; ', array('ADMINID' => 1));
+		}
+		finally
+		{
+			\Test\CoreTable::drop('admin_history');
+		}
+
+		$saved = e107::getDb()->createQueryBuilder()->select('banlist_ip', 'banlist_admin')->from('banlist')->where('banlist_id', $id)->fetchRow();
+
+		self::assertEquals(1, $saved['banlist_admin'], 'the form was not saved');
+		self::assertSame($printed, e107::getParser()->attributeValue($saved['banlist_ip']));
 	}
 
 	/**
