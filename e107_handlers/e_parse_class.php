@@ -1362,7 +1362,7 @@ class e_parse
 
 
 		// Start of the serious stuff - split into HTML tags and text between
-		$content = preg_split('#(<.*?' . '>)#mis', $str, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE);
+		$content = preg_split('#(<(*COMMIT)[^>]*+>)#', $str, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE);
 		foreach ($content as $value)
 		{
 			if ($value[0] === '<')
@@ -1564,16 +1564,18 @@ class e_parse
 	public function html_truncate($text, $length = 100, $ending = '...', $exact = true)
 	{
 
-		if (count($this->visibleUnits(preg_replace('/<.*?>/', '', $text), (int) (float) $length + 1)) <= $length)
+		if (count($this->visibleUnits(preg_replace('/<[^>\n]*+(?:>|(*SKIP)(*F))/', '', $text), (int) (float) $length + 1)) <= $length)
 		{
 			return $text;
 		}
 		$totalLength = 0;
 		$openTags = array();
 		$truncate = '';
-		preg_match_all('/(<\/?([\w+]+)[^>]*>)?([^<>]*)/', $text, $tags, PREG_SET_ORDER);
+		$lastTagEnds = (int) strrpos('>' . $text, '>');
+		preg_match_all('/(<\/?([\w+]+)[^>]*>)?([^<>]*)/', (string) substr($text, 0, $lastTagEnds), $tags, PREG_SET_ORDER);
+		preg_match_all('/()()([^<>]*)/', (string) substr($text, $lastTagEnds), $tagless, PREG_SET_ORDER);
 
-		foreach ($tags as $tag)
+		foreach (array_merge($tags, $tagless) as $tag)
 		{
 			if (!$tag[2] || !preg_match('/img|br|input|hr|area|base|basefont|col|frame|isindex|link|meta|param/i', $tag[2]))
 			{
