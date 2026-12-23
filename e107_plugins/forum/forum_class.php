@@ -1126,14 +1126,7 @@ class e107forum
 	 */
 	public static function withoutHiddenBlocks($text)
 	{
-		$text = (string) $text;
-
-		foreach(array_reverse(e107::getBB()->hideBlocks($text)) as $block)
-		{
-			$text = substr_replace($text, ' ', $block['start'], $block['length']);
-		}
-
-		return $text;
+		return e107::getBB()->withoutHideBlocks($text);
 	}
 
 

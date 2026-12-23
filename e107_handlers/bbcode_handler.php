@@ -126,6 +126,26 @@ class e_bbcode
 
 
 	/**
+	 * @param string $text
+	 * @return string $text with a space for each block {@see e_bbcode::hideBlocks()} finds in it
+	 */
+	public function withoutHideBlocks($text)
+	{
+		$text = (string) $text;
+		$kept = '';
+		$from = 0;
+
+		foreach ($this->hideBlocks($text) as $block)
+		{
+			$kept .= substr($text, $from, $block['start'] - $from).' ';
+			$from = $block['start'] + $block['length'];
+		}
+
+		return $kept.substr($text, $from);
+	}
+
+
+	/**
 	 * "This text may hold a [hide] block that is closed to the reader", as an SQL condition that is never NULL: [hide is somewhere in it, in any capitals and whatever the collation of the column, which the comparison of its bytes leaves out.
 	 *
 	 * @param string $columns developer SQL: a column, or several with commas between them as MATCH takes them

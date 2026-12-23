@@ -272,9 +272,19 @@ class faq
 		if(!empty($srch))
 		{
 			$srch = $tp->toDB($srch);
+			$found = array();
+
+			foreach(array('f.faq_question', 'f.faq_answer') as $column)
+			{
+				$found[] = $qb->expr()->allOf(
+					$qb->expr()->like($column, '%'.$srch.'%'),
+					$qb->expr()->not($qb->raw(e107::getBB()->closedHideBlockSql($column)))
+				);
+			}
+
 			$searchPredicate = $qb->expr()->anyOf(
-				$qb->expr()->like('f.faq_question', '%'.$srch.'%'),
-				$qb->expr()->like('f.faq_answer', '%'.$srch.'%'),
+				$found[0],
+				$found[1],
 				'FIND_IN_SET ('.$qb->createNamedParameter($srch).', f.faq_tags)'
 			);
 
