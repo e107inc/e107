@@ -67,6 +67,20 @@ class forum_search extends e_search // include plugin-folder in the name.
 	}
 
 
+	protected function hideBlocksOpenSql($field)
+	{
+		if ($field !== 'p.post_entry')
+		{
+			return '(1=1)';
+		}
+
+		require_once(e_PLUGIN.'forum/forum_class.php');
+		$forum = new e107forum();
+
+		return $forum->hideBlocksOpenSql();
+	}
+
+
 
 	/* Compile Database data for output */
 	function compile($row)

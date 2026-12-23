@@ -106,6 +106,18 @@ class e_search
 
 
 	/**
+	 * "The reader may see what the [hide] blocks in $field hold", as an SQL condition on the row; '' where nobody may. A handler whose pages open them to some readers overrides it.
+	 *
+	 * @param string $field one of the handler's search fields, as it names it
+	 * @return string
+	 */
+	protected function hideBlocksOpenSql($field)
+	{
+		return '';
+	}
+
+
+	/**
 	 * @param $table
 	 * @param $return_fields
 	 * @param $search_fields
@@ -135,6 +147,14 @@ class e_search
 		}
 		
 		$this -> query = $tp -> toDB($query);
+		$hideOpen = array();
+		$closedColumns = '';
+
+		foreach ($search_fields as $field_key => $field)
+		{
+			$hideOpen[$field_key] = $this->hideBlocksOpenSql($field);
+			$closedColumns .= ', '.e107::getBB()->closedHideBlockSql($field, $hideOpen[$field_key]).' AS hide_blocks_closed_'.$field_key;
+		}
 
 		if (!$search_prefs['mysql_sort'])
 		{
@@ -189,9 +209,10 @@ class e_search
 
 				$field_conditions = array();
 
-				foreach ($search_fields as $field)
+				foreach ($search_fields as $field_key => $field)
 				{
-					$field_condition = $expr->regexp($field, $regexp);
+					$searched = e107::getBB()->readableTextSql($field, $hideOpen[$field_key]);
+					$field_condition = $qb->raw($searched.' '.$qb->getPlatform()->getRegexpOperator().' '.$qb->createNamedParameter($regexp));
 					$field_conditions[] = $negate ? $expr->not($field_condition) : $field_condition;
 				}
 
@@ -209,7 +230,7 @@ class e_search
 				}
 			}
 
-			$qb->selectRaw($return_fields)->fromRaw('#'.$table);
+			$qb->selectRaw($return_fields.$closedColumns)->fromRaw('#'.$table);
 
 			$this->applyHandlerWhere($qb, $where);
 
@@ -253,8 +274,10 @@ class e_search
 
 			foreach ($search_fields as $field_key => $field)
 			{
-				$search_query[] = "(". varset($weights[$field_key],0.6)." * (MATCH(".$field.") AGAINST (".$keyword." IN BOOLEAN MODE)))";
-				$field_query[] = "MATCH(".$field.") AGAINST (".$keyword." IN BOOLEAN MODE)";
+				$closed = e107::getBB()->closedHideBlockSql($field, $hideOpen[$field_key]);
+				$match = "MATCH(".$field.") AGAINST (".$keyword." IN BOOLEAN MODE)";
+				$search_query[] = "(". varset($weights[$field_key],0.6)." * IF(".$closed.", 0, ".$match."))";
+				$field_query[] = "(".$match." AND NOT ".$closed.")";
 			}
 
 			$match_query = implode(' + ', $search_query);
@@ -311,7 +334,7 @@ class e_search
 					$endweight = FALSE;
 					foreach ($crop_fields as $field_key => $field) 
 					{
-						$this -> text = (string) $row[$field];
+						$this -> text = empty($row['hide_blocks_closed_'.$field_key]) ? (string) $row[$field] : '';
 						foreach ($this -> keywords['match'] as $k_key => $this -> query) 
 						{
 							if (stripos($this->text, $this->query) !== false)

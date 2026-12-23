@@ -3652,6 +3652,43 @@ class e107forum
 
 
 	/**
+	 * "The reader may see what the [hide] blocks of this post hold", as an SQL condition for posts of forums the reader may view: the reader has posted in the thread, as {@see e107forum::mayReadHidden()} asks, or may edit the post as a moderator.
+	 *
+	 * @param string $post   the forum_post alias in the query being built
+	 * @param string $thread the forum_thread alias in it
+	 * @return string '' where the reader may open none, as for a guest
+	 */
+	public function hideBlocksOpenSql($post = 'p', $thread = 't')
+	{
+		$reader = e107::getUser();
+
+		if(!$reader->isUser())
+		{
+			return '';
+		}
+
+		$threads = array_filter(array_map('intval', e107::getDb()->createQueryBuilder()->select('post_thread')->distinct()->from('forum_post')->where('post_user', (int) $reader->getId())->fetchColumn()));
+		$open = $threads ? array($post.'.post_thread IN ('.implode(',', $threads).')') : array();
+		$moderated = array();
+
+		foreach((array) e107::getDb()->createQueryBuilder()->select('forum_id', 'forum_moderators')->from('forum')->fetchAll() as $forum)
+		{
+			if($this->actorModerates(array_keys($this->moderatorsOfClass($forum['forum_moderators']))))
+			{
+				$moderated[] = (int) $forum['forum_id'];
+			}
+		}
+
+		if($moderated)
+		{
+			$open[] = $thread.'.thread_forum_id IN ('.implode(',', $moderated).')';
+		}
+
+		return $open ? '('.implode(' OR ', $open).')' : '';
+	}
+
+
+	/**
 	 * Whether the current reader may see what a [hide] block in thread $threadId holds: a member who may view its forum and has posted in it; with $postId, only while that post is still in the thread.
 	 *
 	 * @param int $threadId
