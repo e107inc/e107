@@ -1011,6 +1011,44 @@ Following fields auto-filled in code as required:
 
 
 	/**
+	 * Whether an account is closed to its owner: deleted by the owner, or set to Deleted in the list of users.
+	 *
+	 * The status Deleted never closes the last main administrator who can sign in.
+	 *
+	 * @param array $user a row of the user table
+	 * @param e_db $sql
+	 * @return bool
+	 */
+	public static function isClosedAccount($user, $sql)
+	{
+		$status = (int) varset($user['user_ban']);
+
+		return $status === USER_TEMPORARY_ACCOUNT || ($status === USER_BOUNCED_RESET && !self::isLastMainAdmin($user, $sql));
+	}
+
+
+	/**
+	 * @param array $user a row of the user table
+	 * @param e_db $sql
+	 * @return bool whether no other main administrator can sign in
+	 */
+	private static function isLastMainAdmin($user, $sql)
+	{
+		if(empty($user['user_admin']) || !e_userperms::simulateHasAdminPerms('0', varset($user['user_perms'], '')))
+		{
+			return false;
+		}
+
+		return !$sql->createQueryBuilder()->from('user')
+			->where('user_admin', 1)
+			->where(function($perms) { $perms->where('user_perms', '0')->orWhere('user_perms', 'LIKE', '0.%'); })
+			->whereIn('user_ban', array(USER_VALIDATED, USER_EMAIL_BOUNCED))
+			->where('user_id', '!=', (int) varset($user['user_id']))
+			->count();
+	}
+
+
+	/**
 	 *	Delete time-expired partial registrations from the user DB, clean up user_extended table
 	 *
 	 *	@param bool $force - set TRUE to force check of user_extended table

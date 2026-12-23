@@ -2343,8 +2343,10 @@ class e_user extends e_user_model
 				return $this;
 			}
 
+			$isClosed = !empty($udata['user_ban']) && UserHandler::isClosedAccount($udata, e107::getDb());
+
 			// we have a match
-			if(hash_equals(md5($udata['user_password']), $token->passwordDigest()))
+			if(!$isClosed && hash_equals(md5($udata['user_password']), $token->passwordDigest()))
 			{
 				// set current user data
 				$this->setData($udata);
@@ -2372,7 +2374,7 @@ class e_user extends e_user_model
 				e107::getSession()->getAccountSessions()->end($token->accountId(), $token->handle());
 			}
 
-			$this->_destroyBadSession();
+			$isClosed ? $this->_destroySession() : $this->_destroyBadSession();
 			$this->_initConstants();
 			return $this;
 		}

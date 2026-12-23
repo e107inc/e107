@@ -148,6 +148,21 @@
 			$this->assertStringContainsString('&quot;&lt;i&gt;o&#039;neill&lt;/i&gt;&quot;@example.com', e107::getMessage()->mergeWithSession(true)->render('default', E_MESSAGE_WARNING, false));
 		}
 
+		public function testAnAccountSetToDeletedDoesNotSignInUntilItIsActiveAgain()
+		{
+			$xup = 'Facebook_100000000000704';
+			$id = $this->haveProviderUser('setdeleted', $xup);
+
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_ban', USER_BOUNCED_RESET)->where('user_id', $id)->execute();
+			$lg = new userlogin();
+			$this->assertFalse($lg->loginProvider($xup));
+			$this->assertSame(array(), $lg->getUserData());
+
+			e107::getDb()->createQueryBuilder()->update('user')->set('user_ban', USER_VALIDATED)->where('user_id', $id)->execute();
+			$lg = new userlogin();
+			$this->assertTrue($lg->loginProvider($xup));
+		}
+
 		/**
 		 * Accounts deleted before the user plugin cleared user_xup still carry it.
 		 */
