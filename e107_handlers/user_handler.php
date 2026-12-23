@@ -862,7 +862,7 @@ Following fields auto-filled in code as required:
 			{	// See if email address banned
 				$wc = e107::getIPHandler()->makeEmailQuery($v);		// Generate the query for the ban list
 				if ($wc) { $wc = "`banlist_ip`='".$u_sql->escape($v)."' OR ".$wc;  }
-				if (($wc === false) || !e107::getIPHandler()->checkBan($wc, false, TRUE))
+				if (($wc === false) || ($v !== deftrue('USEREMAIL') && !e107::getIPHandler()->checkBan($wc, false, TRUE)))
 				{
 //					echo "Email banned<br />";
 					$errMsg = ERR_BANNED_EMAIL;

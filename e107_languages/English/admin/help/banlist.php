@@ -64,8 +64,9 @@ Entering an IP address with one or more wildcards in the end blocks, such as 123
 site. (Note that there must be exactly four groups of digits or asterisks)<br /><br />
 IPV6 format addresses are also supported, including '::' to represent a block of zero values. Each pair of digits in the end fields may be a separate wildcard<br /><br />
 <b>Banning by email address</b><br />
-Entering the email address foo@bar.com will stop anyone using that email address from registering as a member on your site.<br />
-Entering the email address *@bar.com will stop anyone using that email domain from registering as a member on your site.<br /><br />
+Entering the email address foo@bar.com will stop anyone using that email address from registering as a member on your site, and turn away the member who has it.<br />
+Entering the email address *@bar.com will do so for every address at bar.com, and *.bar.com for every address at bar.com or below it, such as foo@mail.bar.com. When the reverse DNS option is enabled, *.bar.com also stops visitors whose IP address resolves to a host under bar.com.<br />
+A main administrator who is signed in is never turned away by these entries.<br /><br />
 <b>Banning by user name</b><br />
 This is done from the user administration page.<br /><br />";
   break;

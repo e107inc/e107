@@ -129,6 +129,7 @@ class eIPHandler
 	private $ipAddressStatus = 0;
 
 
+
 	/**
 	 *	Flag set to the IP address that triggered the match, if current IP has an expired ban to clear
 	 */
@@ -819,7 +820,7 @@ class eIPHandler
 	function makeDomainQuery($email, $fieldName = 'banlist_ip')
 	{
 		$tp = e107::getParser();
-		if (($tv = strrpos('@', $email)) !== FALSE)
+		if (($tv = strrpos($email, '@')) !== FALSE)
 		{
 			$email = (string) substr($email, $tv+1);
 		}
@@ -912,48 +913,147 @@ class eIPHandler
 
 
 		// do other checks - main IP check is in _construct()
-		if($this->actionCount)
+		if ($this->isBanExempt())
 		{
-			$ip = $this->getIP(); // This will be in normalised IPV6 form
+			return;
+		}
 
-			if ($ip !== e107::LOCALHOST_IP && ($ip !== e107::LOCALHOST_IP2) && ($ip !== $this->serverIP)) // Check host name, user email to see if banned
+		$vals = array();
+		$ip = $this->getIP(); // This will be in normalised IPV6 form
+
+		if ($ip !== e107::LOCALHOST_IP && ($ip !== e107::LOCALHOST_IP2) && ($ip !== $this->serverIP)) // Check host name to see if banned
+		{
+			if ($this->actionCount && e107::getPref('enable_rdns'))
 			{
-				$vals = array();
-				if (e107::getPref('enable_rdns'))
-				{
-					$vals = array_merge($vals, $this->makeDomainQuery($this->get_host_name($ip), '') ?: array());
-				}
-				if ((defined('USEREMAIL') && USEREMAIL))
-				{
-						// @todo is there point to this? Usually avoid a complete query if we skip it
-					$vals = array_merge($vals, $this->makeDomainQuery(USEREMAIL, '') ?: array());
-				}
-				if (count($vals))
-				{
-					$vals = array_unique($vals);			// Could get identical values from domain name check and email check
-
-					if($this->debug)
-					{
-						print_a($vals);
-					}
-
-
-					$valsEsc = array();
-					foreach($vals as $valItem)
-					{
-						$valsEsc[] = e107::getDb()->escape($valItem);
-					}
-					$match = "`banlist_ip`='".implode("' OR `banlist_ip`='", $valsEsc)."'";
-					$this->checkBan($match);
-				}
+				$vals = $this->makeDomainQuery($this->get_host_name($ip), '') ?: array();
 			}
-			elseif($this->debug)
-			{
-				print_a("IP is LocalHost -  skipping ban-check");
-			}
+		}
+		elseif($this->debug)
+		{
+			print_a("IP is LocalHost -  skipping host name check");
+		}
+
+		if (deftrue('USEREMAIL'))
+		{
+			$vals = array_merge($vals, array(USEREMAIL), $this->entriesCoveringEmail(USEREMAIL));
+		}
+
+		$banIds = $this->findBanIds(array_unique($vals));
+
+		if($this->debug)
+		{
+			print_a($vals);
+		}
+
+		if ($banIds && !$this->isVisitorWhitelisted())
+		{
+			$this->checkBan('`banlist_id` IN ('.implode(',', $banIds).')');
 		}
 	}
 
+
+	/**
+	 * Whether the ban list is kept from the current user: a main administrator, also while looking at the site as somebody else.
+	 *
+	 * @return bool
+	 */
+	private function isBanExempt()
+	{
+		$user = e107::getUser();
+
+		return $user->isMainAdmin() || $user->getParentId();
+	}
+
+
+	/**
+	 * Whether the whitelist covers the visitor's network address; the table knows it also while there is no ban file.
+	 *
+	 * @return bool
+	 */
+	private function isVisitorWhitelisted()
+	{
+		$rows = e107::getDb()->retrieve('banlist', 'banlist_ip', '`banlist_bantype` >= '.eIPHandler::BAN_TYPE_WHITELIST.' AND (`banlist_banexpires` = 0 OR `banlist_banexpires` > '.time().')', true) ?: array();
+
+		foreach ($rows as $row)
+		{
+			$start = (string) substr($row['banlist_ip'], 0, strcspn($row['banlist_ip'], 'x*'));
+
+			if ($this->whatIsThis($row['banlist_ip']) === 'ip' && $start !== '' && strpos($this->ourIP, $start) === 0)
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+
+	/**
+	 * What the ban list can hold to cover an email address: the address, *@ with its domain, and *. with that domain or one above it.
+	 *
+	 * @param string $email as the user table holds it
+	 * @return string[] empty for a text without a domain
+	 */
+	private function entriesCoveringEmail($email)
+	{
+		$email = $this->plainEntry($email);
+		$at = strrpos($email, '@');
+		$domain = $at === false ? '' : trim((string) substr($email, $at + 1), '.');
+
+		if ($domain === '')
+		{
+			return array();
+		}
+
+		$entries = array($email, '*@'.$domain);
+		for ($labels = explode('.', $domain); $labels; array_shift($labels))
+		{
+			$entries[] = '*.'.implode('.', $labels);
+		}
+
+		return $entries;
+	}
+
+
+	/**
+	 * @param string $text an entry or an address, as typed or as stored
+	 * @return string decoded, with A to Z in lower case
+	 */
+	private function plainEntry($text)
+	{
+		return eShims::strtolower(trim(html_entity_decode((string) $text, ENT_QUOTES, 'UTF-8')));
+	}
+
+
+	/**
+	 * The ban list rows that hold one of these entries letter for letter; the database alone takes u for ü.
+	 *
+	 * @param string[] $entries
+	 * @return int[] banlist_id
+	 */
+	private function findBanIds($entries)
+	{
+		$ids = array();
+
+		if (!$entries)
+		{
+			return $ids;
+		}
+
+		$sql = e107::getDb();
+		$plain = array_map(array($this, 'plainEntry'), $entries);
+		$quoted = "'".implode("','", array_map(array($sql, 'escape'), $entries))."'";
+
+		foreach ($sql->retrieve('banlist', 'banlist_id, banlist_ip', '`banlist_ip` IN ('.$quoted.') AND `banlist_bantype` != '.eIPHandler::BAN_TYPE_TEMPORARY, true) ?: array() as $row)
+		{
+			if (in_array($this->plainEntry($row['banlist_ip']), $plain, true))
+			{
+				$ids[] = (int) $row['banlist_id'];
+			}
+		}
+
+		return $ids;
+	}
 
 
 	/**
@@ -988,10 +1088,10 @@ class eIPHandler
 			// Found banlist entry in table here
 			if(($row['banlist_banexpires'] > 0) && ($row['banlist_banexpires'] < time()))
 			{ // Ban has expired - delete from DB
-				$sql->delete('banlist', '`banlist_id` = '.(int) $row['banlist_id']);
+				$isCleared = $sql->delete('banlist', '`banlist_id` = '.(int) $row['banlist_id']);
 				$this->regenerateFiles();
 
-				return true;
+				return $isCleared === false ? true : $this->checkBan($query, $show_error, $do_return);
 			}
 
 			// User is banned hereafter - just need to sort out the details.
@@ -1005,7 +1105,11 @@ class eIPHandler
 				);
 
 				$sql->update('banlist', $updateQry);
-				$this->regenerateFiles();
+
+				if ($this->whatIsThis($row['banlist_ip']) === 'ip')
+				{
+					$this->regenerateFiles();
+				}
 				//$admin_log->addEvent(4,__FILE__."|".__FUNCTION__."@".__LINE__,"DBG","Retrigger Ban",$row['banlist_ip'],FALSE,LOG_TO_ROLLING);
 			}
 			//$admin_log->addEvent(4,__FILE__."|".__FUNCTION__."@".__LINE__,"DBG","Active Ban",$query,FALSE,LOG_TO_ROLLING);
