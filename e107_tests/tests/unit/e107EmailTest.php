@@ -647,6 +647,72 @@ Admin<br />
 			$this::assertTrue($this->fileContainsString($logFilePath, $randomString2));
 		}
 
+		public function testAPriorityGivenAsTextIsSent()
+		{
+			self::assertStringContainsString("\r\nX-Priority: 1\r\n", $this->messageOf(array('body' => '<p>b</p>', 'priority' => '1')));
+
+			foreach(array('5', 5.0, 5) as $priority)
+			{
+				$this->eml->Priority = $priority;
+
+				self::assertStringContainsString("\r\nX-Priority: 5\r\n", $this->messageOf(array('body' => '<p>b</p>')));
+			}
+		}
+
+		public function testAnAddressThatIsNotTakenLeavesTheCheckOfTheNextOnesAsItWas()
+		{
+			self::assertFalse($this->eml->addAddress("j\xC3\xB6rg@test.com"));
+			self::assertFalse($this->eml->addAddress('a..b@test.com'));
+			self::assertFalse($this->eml->addAddress('member@intranet'));
+			self::assertTrue($this->eml->addAddress('member@test.com'));
+		}
+
+		/**
+		 * @param array $eml what the mail says beside its sender and subject
+		 * @return string the whole message
+		 */
+		private function messageOf(array $eml)
+		{
+			$this->eml->clearAllRecipients();
+			$this->eml->arraySet($eml + array('subject' => 'Subject', 'sender_email' => 'noreply@test.com', 'sender_name' => 'Test Person', 'html' => true));
+			$this->eml->addAddress('member@test.com');
+
+			self::assertTrue($this->eml->preSend());
+
+			return $this->eml->getSentMIMEMessage();
+		}
+
+		/**
+		 * @dataProvider partsThatAreNotText
+		 */
+		public function testTheTextOfAMailLeavesOutPartsThatAreNotText($html, $text)
+		{
+			$this->eml->MsgHTML($html);
+
+			self::assertSame($text, str_replace("\r\n", "\n", $this->eml->AltBody));
+		}
+
+		public function partsThatAreNotText()
+		{
+			return array(
+				'a style sheet in front'       => array('<style>p{color:red}</style><p>b</p>', 'b'),
+				'a style sheet in between'     => array('<p>b</p><STYLE type="text/css">p{color:red}</STYLE><p>c</p>', 'bc'),
+				'two style sheets'             => array('<style>p{}</style><p>b</p><style>i{}</style><p>c</p>', 'bc'),
+				'a style sheet in the body'    => array('<html><head></head><body><style>p{}</style><p>b</p></body></html>', 'b'),
+				'a script'                     => array('<p>b</p><script>var a = 1;</script><p>c</p>', 'bc'),
+				'a title in capitals'          => array('<TITLE>a</TITLE><p>b</p>', 'b'),
+				'a head without a body'        => array('<html><head><title>a</title><style>p{}</style></head><p>b</p></html>', 'b'),
+				'an end of a head on its own'  => array('<p>b</p></head><p>c</p>', 'bc'),
+				'a line behind a whole page'   => array('<html><body><p>b</p></body></html><br />c', "b\nc"),
+				'words around a header'        => array('<header>a</header><p>b</p>', 'ab'),
+			);
+		}
+
+		public function testAFunctionThatTurnsHtmlIntoTextGetsTheWholeHtml()
+		{
+			self::assertSame('<STYLE>P{}</STYLE>B', $this->eml->html2text('<style>p{}</style>b', 'strtoupper'));
+		}
+
 		public function testAnAnswerSentBeforeTheEncryptionIsNotReadAfterIt()
 		{
 			self::assertTrue($this->connectionThatHolds("250 ok\r\n")->noop());
