@@ -143,6 +143,67 @@ class e_search
 
 
 	/**
+	 * Whether MATCH ... AGAINST weighs a row by its own words alone, as MyISAM and Aria do.
+	 *
+	 * @param string $table the tables of a search, each after a # but the first
+	 * @return bool
+	 */
+	private function weighsRowsAlone($table)
+	{
+		preg_match_all('/#(\w+)/', '#'.$table, $found);
+		$sql = e107::getDb();
+
+		foreach (array_unique($found[1]) as $name)
+		{
+			$sql->gen("SELECT ENGINE AS table_engine FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '".MPREFIX.$sql->hasLanguage($name)."'");
+			$row = $sql->fetch();
+
+			if (!$row || !in_array(strtolower((string) $row['table_engine']), array('myisam', 'aria')))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+
+	/**
+	 * The weight of a row for the words searched for, as MyISAM gives it, from which of them $field holds.
+	 *
+	 * @param string $field developer SQL
+	 * @param string $match the whole search on $field, as an SQL expression
+	 * @return string
+	 */
+	private function weightSql($field, $match)
+	{
+		$required = in_array('+', $this->keywords['boolean'], true);
+		$words = array();
+
+		foreach ($this->keywords['match'] as $k_key => $word)
+		{
+			$counts = !$this->keywords['boolean'][$k_key] && strpos($word, '~') !== 0;
+			$word = trim(preg_replace('/[^\p{L}\p{M}\p{N}_]+/u', ' ', $word));
+
+			if ($counts && $word !== '')
+			{
+				$word = strpos($word, ' ') !== false ? '"'.$word.'"' : $word.($this->keywords['wildcard'][$k_key] ? '*' : '');
+				$words[] = "(MATCH(".$field.") AGAINST ('".$this->quoteFullTextLiteral($word)."' IN BOOLEAN MODE) > 0)";
+			}
+		}
+
+		if (!$words || (!$required && count($words) === 1))
+		{
+			return '('.$match.' <> 0)';
+		}
+
+		$held = implode(' + ', $words);
+
+		return '(('.$match.' <> 0) * '.($required ? '(1 + ('.$held.') / 3)' : 'GREATEST(1, '.$held.')').')';
+	}
+
+
+	/**
 	 * @param $table
 	 * @param $return_fields
 	 * @param $search_fields
@@ -299,11 +360,13 @@ class e_search
 			$this -> query = str_replace('&quot;', '"', $this -> query);
 			$quoted_query = $this->quoteFullTextLiteral($this -> query);
 
+			$weighsRowsAlone = $this->weighsRowsAlone($table);
+
 			foreach ($search_fields as $field_key => $field)
 			{
 				$closed = e107::getBB()->closedHideBlockSql($field, $hideOpen[$field_key]);
 				$match = "MATCH(".$field.") AGAINST ('".$quoted_query."' IN BOOLEAN MODE)";
-				$search_query[] = "(". varset($weights[$field_key],0.6)." * IF(".$closed.", 0, ".$match."))";
+				$search_query[] = "(". varset($weights[$field_key],0.6)." * IF(".$closed.", 0, ".($weighsRowsAlone ? $match : $this->weightSql($field, $match))."))";
 				$field_query[] = "(".$match." AND NOT ".$closed.")";
 			}
 			
