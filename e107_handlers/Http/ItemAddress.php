@@ -11,7 +11,7 @@
 namespace e107\Http;
 
 /**
- * The addresses e107 writes for a news item, a news category, a custom page, a chapter and a book, whatever address the request spelled.
+ * The addresses e107 writes for a news item, a news category, a custom page, a chapter, a book, a forum board and a topic.
  */
 final class ItemAddress
 {
@@ -36,6 +36,50 @@ final class ItemAddress
 	}
 
 	/**
+	 * @param string $script the name of the forum's script that runs
+	 * @param array $variables what the script reads as $_GET
+	 * @return string|null the path of the board, the topic, the list of boards or the page posts are written on, from the site's folder, '' when there is no such board or topic, null when the script shows none of them
+	 */
+	public static function ofForum($script, array $variables)
+	{
+		if($script === 'forum_post.php')
+		{
+			return (string) \e107::url('forum', 'post', array(), array('mode' => 'raw'));
+		}
+
+		if($script === 'forum.php' && isset($variables['f']) && !in_array($variables['f'], array('mfar', 'rules', 'track'), true))
+		{
+			return (string) \e107::url('forum', 'index', array(), array('mode' => 'raw'));
+		}
+
+		if($script === 'forum_viewforum.php')
+		{
+			$board = isset($variables['sef']) && is_string($variables['sef']) ? self::row('forum', 'forum_sef', $variables['sef']) : array();
+
+			return $board ? (string) \e107::url('forum', 'forum', $board, array('mode' => 'raw')) : '';
+		}
+
+		if($script !== 'forum_viewtopic.php')
+		{
+			return null;
+		}
+
+		$id = isset($variables['id']) ? (int) $variables['id'] : 0;
+		$isPostLink = !isset($variables['last']) && isset($variables['f']) && is_string($variables['f']) && trim($variables['f']) === 'post';
+
+		if($isPostLink || isset($variables['dl']))
+		{
+			$post = self::row('forum_post', 'post_id', $id);
+			$id = $post ? (int) $post['post_thread'] : 0;
+		}
+
+		$topic = self::row('forum_thread', 'thread_id', $id);
+		$board = $topic ? self::row('forum', 'forum_id', (int) $topic['thread_forum_id']) : array();
+
+		return $board ? (string) \e107::url('forum', 'topic', $topic + $board + array('thread_sef' => \eHelper::title2sef($topic['thread_name'], 'dashl')), array('mode' => 'raw')) : '';
+	}
+
+	/**
 	 * @param string $query
 	 * @return array|null a route and a row for {@see \eUrl::create()}, empty when there is no such row, null when the query names no single item
 	 */
@@ -45,7 +89,7 @@ final class ItemAddress
 
 		if($action === 'list' || $action === 'cat')
 		{
-			$category = self::row('news_category', 'category_id', $id);
+			$category = self::row('news_category', 'category_id', (int) $id);
 
 			return $category ? array($action === 'cat' ? 'news/list/short' : 'news/list/category', $category) : array();
 		}
@@ -55,9 +99,9 @@ final class ItemAddress
 			return null;
 		}
 
-		$news = self::row('news', 'news_id', $id);
+		$news = self::row('news', 'news_id', (int) $id);
 
-		return $news ? array('news/view/item', $news + self::row('news_category', 'category_id', $news['news_category'])) : array();
+		return $news ? array('news/view/item', $news + self::row('news_category', 'category_id', (int) $news['news_category'])) : array();
 	}
 
 	/**
@@ -76,12 +120,12 @@ final class ItemAddress
 
 		if($type === 'bk=' || $type === 'ch=')
 		{
-			$chapter = self::row('page_chapters', 'chapter_id', $id);
+			$chapter = self::row('page_chapters', 'chapter_id', (int) $id);
 
 			return $chapter ? array($type === 'bk=' ? 'page/book/index' : 'page/chapter/index', \pageHelper::addSefFields($chapter, 'chapter_parent')) : array();
 		}
 
-		$page = self::row('page', 'page_id', $id);
+		$page = self::row('page', 'page_id', (int) $id);
 
 		return $page ? array(empty($page['page_chapter']) ? 'page/view/other' : 'page/view/index', \pageHelper::addSefFields($page)) : array();
 	}
@@ -89,12 +133,12 @@ final class ItemAddress
 	/**
 	 * @param string $table
 	 * @param string $key
-	 * @param int|string $id as the module's script takes it, which reads a number at its beginning
-	 * @return array empty when there is no such row
+	 * @param int|string $value
+	 * @return array the first such row, empty when there is none
 	 */
-	private static function row($table, $key, $id)
+	private static function row($table, $key, $value)
 	{
-		$row = \e107::getDb('url')->createQueryBuilder()->select('*')->from($table)->where($key, (int) $id)->fetchRow();
+		$row = \e107::getDb('url')->createQueryBuilder()->select('*')->from($table)->where($key, $value)->setMaxResults(1)->fetchRow();
 
 		return $row ? $row : array();
 	}

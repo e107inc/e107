@@ -315,7 +315,7 @@ return [
     'LAN_PREFS_MEMBERSONLY_OPENS_FRONT_PAGE' => "the front page",
     'LAN_PREFS_MEMBERSONLY_OPENS_FRONT_PAGE_ON_HOST' => "the front page, under the name [y]",
     'LAN_PREFS_MEMBERSONLY_OPENS_SCRIPT' => "scripts with [x] in their path",
-    'LAN_PREFS_MEMBERSONLY_OPENS_ADDRESS' => "addresses that begin with [x], news and pages with [x] as a whole part of their own address, and scripts with [x] in their path",
+    'LAN_PREFS_MEMBERSONLY_OPENS_ADDRESS' => "addresses that begin with [x], news, pages, forum boards and topics with [x] as a whole part of their own address, and scripts with [x] in their path",
     'LAN_PREFS_MEMBERSONLY_OPENS_ON_HOST' => "addresses and scripts that begin with [x], under the name [y]",
     'LAN_PREFS_MEMBERSONLY_OPENS_NOTHING' => "nothing. An address with ?, # or * is never matched, a name alone has to be the Site URL's, a trusted host or a language domain, and a full address has to be in the site's folder.",
 ];

@@ -402,6 +402,7 @@ class e_urlTest extends \Test\Unit
 				'config' => array('alias' => 'probe', 'regex' => '^probe\/?$', 'redirect' => APP_PATH.'/page.php?from=route', 'noOnline' => true),
 				'file'   => APP_PATH.'/page.php',
 				'query'  => 'from=route&news.2',
+				'get'    => array('from' => 'route'),
 			),
 			'include' => null,
 			'query'   => null,

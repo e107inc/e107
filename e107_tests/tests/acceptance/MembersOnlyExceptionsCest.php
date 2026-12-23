@@ -162,6 +162,68 @@ class MembersOnlyExceptionsCest
 		$this->seeSentToSignIn($I);
 	}
 
+	/**
+	 * @example { "format": "core/sef_full", "line": "news/tag", "address": "/news/tag/fix.ture", "opens": true }
+	 * @example { "format": "core/sef_full", "line": "news/tag", "address": "/news/tag/R%26D", "opens": false }
+	 * @example { "format": "core/sef_noid", "line": "/news/tag/fix.ture", "address": "/news/tag/fix.ture", "opens": true }
+	 * @example { "format": "core/sef_noid", "line": "/news/tag/fix.ture", "address": "/news/tag/fix.ture/&amp;tag", "opens": false }
+	 * @example { "format": "core/sef_noid", "line": "/news/tag/R%26D", "address": "/news/tag/R%26D", "opens": false }
+	 */
+	public function aNewsKeywordOpensUnlessItHasAnAmpersand(AcceptanceTester $I, Example $example)
+	{
+		$I->haveInDatabase('e107_news', Rows::news(array('news_title' => 'Fixture Keyword News', 'news_sef' => 'fixture-keyword-news', 'news_summary' => 'Fixture Keyword Summary', 'news_body' => 'Fixture Keyword Summary', 'news_meta_keywords' => 'fix.ture', 'news_datestamp' => time() - 3600, 'news_author' => 1, 'news_category' => 1)));
+		$I->haveSitePrefUntilAfter('url_config/news', $example['format']);
+		$I->haveSitePrefUntilAfter('membersonly_exceptions', array($example['line']));
+
+		$I->amOnPage($example['address']);
+
+		if ($example['opens'])
+		{
+			$I->seeResponseCodeIs(200);
+			$I->seeInSource('Fixture Keyword Summary');
+		}
+		else
+		{
+			$this->seeSentToSignIn($I);
+		}
+	}
+
+	/**
+	 * @example { "line": "download/category/%1$d/fixture-open", "address": "/download/category/%1$d/fixture-open/?action=list&order=name&sort=asc&view=10&from=0&id=%1$d", "opens": true }
+	 * @example { "line": "download/category/%1$d/fixture-open", "address": "/download/category/%1$d/fixture-open/?action=list&order=name&id=%2$d", "opens": false }
+	 * @example { "line": "download/category/%1$d/fixture-open", "address": "/download/category/%1$d/fixture-open/?action=list&order=name&sort=asc&view=10&from=0&id=%2$d", "opens": false }
+	 * @example { "line": "download/category/%1$d/fixture-open", "address": "/download/category/%1$d/fixture-open/?id=%2$d&id=%1$d", "opens": false }
+	 * @example { "line": "download/category/%1$d/fixture-open", "address": "/download/category/%1$d/fixture-open/?action=view&id=%1$d", "opens": false }
+	 * @example { "line": "download/category/%1$d/fixture-open", "address": "/download/category/%1$d/fixture-open/?action=list&order=name&sort=asc&view=10&from=0&id=%1$d&tag=1", "opens": false }
+	 * @example { "line": "download/category/%1$d", "address": "/download/category/%1$d/fixture-open&id=%2$d", "opens": false }
+	 */
+	public function aDownloadCategoryOpensInEveryOrder(AcceptanceTester $I, Example $example)
+	{
+		$I->havePluginInstalled('download');
+		$ids = array();
+
+		foreach (array('open', 'closed') as $name)
+		{
+			$ids[] = $I->haveInDatabase('e107_download_category', array('download_category_name' => 'Fixture '.$name, 'download_category_sef' => 'fixture-'.$name, 'download_category_description' => '', 'download_category_icon' => '', 'download_category_parent' => 0, 'download_category_class' => 0, 'download_category_order' => 0));
+		}
+
+		$I->haveSitePrefUntilAfter('e_url_list/download', 'download');
+
+		$I->haveSitePrefUntilAfter('membersonly_exceptions', array(vsprintf($example['line'], $ids)));
+
+		$I->amOnPage(vsprintf($example['address'], $ids));
+
+		if ($example['opens'])
+		{
+			$I->seeResponseCodeIs(200);
+			$I->seeInSource('Fixture open');
+		}
+		else
+		{
+			$this->seeSentToSignIn($I);
+		}
+	}
+
 	public function theSettingsPageSaysWhatEachLineOpens(AcceptanceTester $I)
 	{
 		$I->startFollowingRedirects();
