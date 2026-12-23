@@ -20,6 +20,8 @@ class adminUiFilterResponseColumnsTest extends \Codeception\Test\Unit
 
 	const SIGNATURE = 'p7rpfilterSIGNATURE';
 
+	const EMAIL = 'p7rpfilter@p7rpfilte.example.com';
+
 	const LOGIN = '<i>p7rpfilterlogin</i>';
 
 	/** @var array what users.php declares for these columns, one of each kind the filter has to tell apart */
@@ -46,7 +48,7 @@ class adminUiFilterResponseColumnsTest extends \Codeception\Test\Unit
 		e107::getDb()->insert('user', array(
 			'user_name'      => self::NAME,
 			'user_loginname' => self::NAME,
-			'user_email'     => self::NAME . '@example.com',
+			'user_email'     => self::EMAIL,
 			'user_password'  => self::PASSWORD,
 			'user_sess'      => self::SESSION,
 			'user_signature' => self::SIGNATURE,
@@ -81,7 +83,7 @@ class adminUiFilterResponseColumnsTest extends \Codeception\Test\Unit
 	{
 		$answer = $this->filter(self::NAME);
 
-		$this->assertStringContainsString(self::NAME . '@example.com', $answer,
+		$this->assertStringContainsString(self::EMAIL, $answer,
 			'A column the list searches is still suggested.');
 		$this->assertStringNotContainsString(self::PASSWORD, $answer,
 			'A column declaring \'search\' => false must not be suggested.');
@@ -93,9 +95,9 @@ class adminUiFilterResponseColumnsTest extends \Codeception\Test\Unit
 
 	public function testTheFilterTakesTheTermAsTextNotAsAPattern()
 	{
-		$answer = $this->filter('.');
+		$answer = $this->filter('p7rpfilte.');
 
-		$this->assertStringContainsString(self::NAME . '@example.com', $answer,
+		$this->assertStringContainsString(self::EMAIL, $answer,
 			'A full stop still matches a value holding one.');
 		$this->assertStringNotContainsString('<li>' . self::NAME . '</li>', $answer,
 			'A full stop must not match a value that holds none.');
@@ -105,7 +107,7 @@ class adminUiFilterResponseColumnsTest extends \Codeception\Test\Unit
 	{
 		$answer = $this->filter('p7rp*ter');
 
-		$this->assertStringContainsString(self::NAME . '@example.com', $answer,
+		$this->assertStringContainsString(self::EMAIL, $answer,
 			'A term with the list search\'s wildcard is matched as the search matches it.');
 		$this->assertStringNotContainsString(self::PASSWORD, $answer);
 	}
