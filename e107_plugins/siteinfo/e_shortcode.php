@@ -10,15 +10,7 @@ class siteinfo_shortcodes // must match the folder name of the plugin.
 {
 	function sc_sitebutton($parm=null)
 	{
-		
-		if(!empty($_POST['sitebutton']) && !empty($_POST['ajax_used']))
-		{
-			$path = e107::getParser()->replaceConstants($_POST['sitebutton']);
-		}
-		else 
-		{
-			$path = (strpos(SITEBUTTON, 'http:') !== false ? SITEBUTTON : e_IMAGE.SITEBUTTON);
-		}
+		$path = (strpos(SITEBUTTON, 'http:') !== false ? SITEBUTTON : e_IMAGE.SITEBUTTON);
 
 		if(varset($parm['type']) == 'email' || $parm == 'email') // (retain {}  constants )
 		{
