@@ -46,6 +46,8 @@ class pageBreakTest extends \Codeception\Test\Unit
 			'a code sample with a "<"'       => array("Intro[newpage]Write this:\n[code]<p>Hello</p>\nfor (i=0;i<n;i++) x();[/code][newpage]Done", 2, 'Done', 'Write this'),
 			'a value around the break'       => array('<p title=&quot;&{a[newpage]<b>note</b>}&quot;>last</p>', 1, 'last</p>', '<b>note</b>'),
 			'a break in a tag in a noscript' => array('<noscript><a href=&quot;/x[newpage]?<i lang=x&quot;>a</a></noscript><p>last</p>', 1, '<noscript><a href="/x', '[newpage'),
+			'a hide block behind an iframe'  => array('<p>first</p><iframe src=&quot;/x&quot;>a <b</iframe>[hide]x9k[/hide][newpage]<p>last</p><iframe src=&quot;/y&quot;></iframe>', 0, '<p>first</p>', 'x9k'),
+			'a hide block around an iframe'  => array('<p>first</p>[hide]<iframe src=&quot;/x&quot;>a <b</iframe>x9k[/hide][newpage]<p>second</p><iframe src=&quot;/y&quot;></iframe>', 1, '<p>second</p>', 'x9k'),
 			'a break between its tags'       => array('<noscript><p>first</p>[newpage]<p>second</p></noscript>', 1, '<p>second</p>', '<p>first</p>'),
 		);
 	}
@@ -64,6 +66,12 @@ class pageBreakTest extends \Codeception\Test\Unit
 
 			self::assertSame($shown, $page->sc_cpagebody(array('strip' => 'blocks')), $text);
 		}
+
+		$text = '<!--><i lang=x>k</i>--><p>first</p><iframe src=&quot;/x&quot;>a <b</iframe>[hide]x9k[/hide]<iframe src=&quot;/y&quot;></iframe>';
+		$html = e107::getScBatch('page', null, 'cpage')->setVars(array('page_text' => $text))->sc_cpagebody(array('strip' => 'blocks'));
+
+		self::assertStringContainsString('first', $html);
+		self::assertStringNotContainsString('x9k', $html);
 	}
 
 	/**
