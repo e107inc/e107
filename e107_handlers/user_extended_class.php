@@ -38,6 +38,9 @@ e107::coreLan('user_extended');
  */
 class e107_user_extended
 {
+	/** the parameters that a field's include text may hold, besides aria-* */
+	const INCLUDE_PARAMETERS = array('accesskey', 'autocapitalize', 'autocomplete', 'autocorrect', 'class', 'col', 'cols', 'dir', 'disabled', 'inputmode', 'lang', 'max', 'maxlength', 'min', 'minlength', 'pattern', 'placeholder', 'readonly', 'required', 'rows', 'size', 'spellcheck', 'step', 'style', 'tabindex', 'title', 'wrap');
+
 	public $user_extended_types;	// Text description corresponding to each field type
 	private $extended_xml 		= FALSE;
 	public $typeArray;				// Cross-reference between names of field types, and numeric ID (must be public)
@@ -1335,7 +1338,7 @@ class e107_user_extended
 		}
 		
 		$parms 		= explode("^,^",$struct['user_extended_struct_parms']);
-		$include 	= preg_replace("/\n/", " ", $tp->toHTML($parms[0]));
+		$include 	= $this->includeText($parms[0]);
 		// $regex 		= $tp->toText(varset($parms[1]));
 		// $regexfail 	= $tp->toText(varset($parms[2]));
 		$fname 		= "ue[user_".$struct['user_extended_struct_name']."]";
@@ -2190,6 +2193,82 @@ class e107_user_extended
 		}
 
 		return ($type == EUF_RICHTEXTAREA) ? $ret : $this->withoutScript($ret);
+	}
+
+	/**
+	 * A field's include text as it goes into the field's tag: the parameters in {@see e107_user_extended::INCLUDE_PARAMETERS} and aria-*, up to a quote that stays open, without a title that holds a tag and without the classes that e107's own scripts act on.
+	 *
+	 * @param string $text the include text as stored
+	 * @param bool   $new  true for a text that is being entered; a stored one also keeps its event handlers and data-* parameters, but for those that scripts look for by themselves
+	 * @return string|false false when a new text holds anything else
+	 */
+	public function includeText($text, $new = false)
+	{
+		$text = str_replace("\n", ' ', (string) e107::getParser()->toHTML($text, false, 'defaults_off,nobreak,retain_nl'));
+		$space = '[\t\n\f\r ]*+';
+		$kept = array();
+		$length = 0;
+		$whole = true;
+
+		preg_match_all('/\G[\t\n\f\r \/]*+([^\t\n\f\r "\'<>\/=]++)(?:'.$space.'='.$space.'("[^"]*+"|\'[^\']*+\'|[^\t\n\f\r "\'>][^\t\n\f\r >]*+)|(?!'.$space.'=))/', $text, $parameters, PREG_SET_ORDER);
+
+		foreach($parameters as $parameter)
+		{
+			$length += strlen($parameter[0]);
+			$name = strtolower($parameter[1]);
+			$value = isset($parameter[2]) ? $parameter[2] : '';
+			$allowed = in_array($name, self::INCLUDE_PARAMETERS, true) || strpos($name, 'aria-') === 0
+				|| (!$new && preg_match('/^(?:on|data-(?!(?:bs-)?(?:toggle|target|dismiss|slide|slide-to|ride|spy)$|(?:loading-text|preset-fill|forum-action|comment-action|provides?|type)$))/', $name))
+				|| (!$new && $name === 'data-provide' && trim($value, '"\'') === 'datepicker');
+
+			if($name === 'title' && preg_match('/(?:<|&(?:lt|#0*60|#x0*3c);?)[a-z\/!?&]/i', $value))
+			{
+				$allowed = false;
+			}
+
+			if($allowed && $name === 'class' && $value !== '')
+			{
+				$value = $this->withoutScriptClasses($value);
+				$allowed = $value !== '';
+				$whole = $whole && $value === $parameter[2];
+			}
+
+			if($allowed)
+			{
+				$kept[] = $parameter[1].($value === '' ? '' : '='.$value);
+			}
+			else
+			{
+				$whole = false;
+			}
+		}
+
+		if($whole && trim((string) substr($text, $length), "\t\n\f\r /") === '')
+		{
+			return $text;
+		}
+
+		return $new ? false : implode(' ', $kept);
+	}
+
+	/**
+	 * @param string $value the value of a class parameter, in its quotes if it has them
+	 * @return string the same without the classes that e107's own scripts act on, empty when no other is left
+	 */
+	private function withoutScriptClasses($value)
+	{
+		$quote = ($value[0] === '"' || $value[0] === "'") ? $value[0] : '';
+		$classes = preg_split('/[\t\n\f\r ]+/', $quote === '' ? $value : (string) substr($value, 1, -1));
+		$acting = preg_grep('/&|^(?:e-(?!(?:tip|date|datetime|autoheight)$)|(?:filter|toggle-all|user-action|sort-trigger|delete|column|addemote|tinyinsert)$)/i', $classes);
+
+		if(empty($acting))
+		{
+			return $value;
+		}
+
+		$others = trim(implode(' ', array_diff($classes, $acting)));
+
+		return $others === '' ? '' : $quote.$others.$quote;
 	}
 
 	/**

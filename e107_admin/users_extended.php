@@ -337,6 +337,9 @@ e107::js('footer-inline', js());
 
 	class user_extended_struct_ui extends e_admin_ui
 	{
+		/** what the column user_extended_struct_parms holds */
+		const SETTINGS_LENGTH = 255;
+
 
 		protected $pluginTitle		= EXTLAN_9;
 		protected $pluginName		= 'user_extended';
@@ -497,55 +500,45 @@ e107::js('footer-inline', js());
 		}
 
 		/**
-		 * Whether the current administrator may save the field's include text: outside the post_script class it must print as a plain list of tag parameters, with no event handler, data attribute or script address, unless it is stored unchanged.
+		 * Says why when the field's settings may not be saved: when they are longer than their column or hold an emoji, which it can't store, or, outside the post_script class, when the include text holds more than {@see e107_user_extended::includeText()} takes from a new one; a stored include text may stay as it is.
 		 *
 		 * @param array $new_data the field as it will be saved
 		 * @param array $old_data the field as stored, empty for a new one
 		 * @return bool
 		 */
-		private function maySaveIncludeText($new_data, $old_data)
+		private function maySaveSettings($new_data, $old_data)
 		{
-			if(!isset($new_data['user_extended_struct_parms']) || check_class(e107::getPref('post_script', e_UC_NOBODY)))
+			if(!isset($new_data['user_extended_struct_parms']))
 			{
 				return true;
 			}
 
-			$tp = e107::getParser();
-			$stored = $this->includeText($tp->toDB($new_data['user_extended_struct_parms'], false, false, 'model', array('type' => 'hidden', 'field' => 'user_extended_struct_parms')));
+			$stored = e107::getParser()->toDB($new_data['user_extended_struct_parms'], false, false, 'model', array('type' => 'hidden', 'field' => 'user_extended_struct_parms'));
+			$length = is_string($stored) ? mb_strlen($stored, 'UTF-8') : 0;
 
-			if(isset($old_data['user_extended_struct_parms']) && $tp->isUnchangedPost($stored, $this->includeText($old_data['user_extended_struct_parms'])))
+			if($length > self::SETTINGS_LENGTH)
 			{
-				return true;
-			}
-
-			$printed = $tp->toHTML($stored);
-			$space = '[\t\n\f\r ]*+';
-			$attribute = $space.'([^\t\n\f\r "\'<>\/=]++)(?:'.$space.'='.$space.'("[^"]*+"|\'[^\']*+\'|[^\t\n\f\r "\'>][^\t\n\f\r >]*+))?';
-
-			if(!preg_match('/^(?:'.$attribute.'|'.$space.'\/)*+'.$space.'$/D', $printed))
-			{
+				e107::getMessage()->addError(str_replace(array('[x]', '[y]'), array(self::SETTINGS_LENGTH, $length), defset('EXTLAN_SETTINGS_TOO_LONG', "The settings of a field may take [x] characters together: the include text, the validation with its message, the placeholder and the help tip. A quotation mark counts as six. These take [y], so nothing was saved.")));
 				return false;
 			}
 
-			preg_match_all('/'.$attribute.'/', $printed, $attributes, PREG_SET_ORDER);
-
-			foreach($attributes as $match)
+			if($length > 0 && preg_match('/[\xF0-\xF4]/', $new_data['user_extended_struct_parms']))
 			{
-				if(preg_match('/^(?:on|data-)/i', $match[1]) || (isset($match[2]) && !$tp->maySaveLinkAddress(trim($match[2], '"\''))))
-				{
-					return false;
-				}
+				e107::getMessage()->addError(defset('EXTLAN_SETTINGS_EMOJI', "The settings of a field can't hold an emoji, because the database can't store it. So nothing was saved."));
+				return false;
 			}
 
-			return true;
-		}
+			if(check_class(e107::getPref('post_script', e_UC_NOBODY))
+				|| (isset($old_data['user_extended_struct_parms']) && e107::getParser()->isUnchangedPost($this->includeText($stored), $this->includeText($old_data['user_extended_struct_parms'])))
+				|| e107::getUserExt()->includeText($this->includeText($stored), true) !== false)
+			{
+				return true;
+			}
 
-		/**
-		 * @return string why the field's include text was not saved
-		 */
-		private function includeTextRefused()
-		{
-			return defset('EXTLAN_INCLUDE_TEXT_SCRIPT_REFUSED', "Only members of the class that can post &lt;script&gt; and similar tags may save field include text that is not a plain list of tag parameters, or that holds an event handler such as onfocus, a data-* parameter or an address that starts with javascript:, vbscript: or data:.");
+			$parameters = implode(', ', array_merge(e107_user_extended::INCLUDE_PARAMETERS, array('aria-*')));
+			e107::getMessage()->addError(str_replace('[x]', $parameters, defset('EXTLAN_INCLUDE_TEXT_SCRIPT_REFUSED', "Only members of the class that can post &lt;script&gt; and similar tags may save field include text with anything but a plain list of these parameters: [x]. Each quotation mark needs its closing one, a title can't hold a tag, and the classes of e107's own scripts, such as e-ajax, can't be used.")));
+
+			return false;
 		}
 
 		/**
@@ -645,9 +638,8 @@ e107::js('footer-inline', js());
 
 			$new_data = $this->compileData($new_data);
 
-			if(!$this->maySaveIncludeText($new_data, array()))
+			if(!$this->maySaveSettings($new_data, array()))
 			{
-				$mes->addError($this->includeTextRefused());
 				return false;
 			}
 
@@ -746,9 +738,8 @@ e107::js('footer-inline', js());
 
 			$new_data = $this->compileData($new_data);
 
-			if(!$this->maySaveIncludeText($new_data, $old_data))
+			if(!$this->maySaveSettings($new_data, $old_data))
 			{
-				$mes->addError($this->includeTextRefused());
 				return false;
 			}
 

@@ -8,7 +8,7 @@
  */
 
 /**
- * An administrator outside the class that may post script saves an extended field's include text as a plain list of tag parameters, with no event handler, data attribute or script address.
+ * An administrator outside the class that may post script saves an extended field's include text as a plain list of the parameters that {@see e107_user_extended::INCLUDE_PARAMETERS} names, and nothing that its column would drop.
  */
 class ExtendedFieldIncludeTextCest
 {
@@ -97,6 +97,47 @@ class ExtendedFieldIncludeTextCest
 
 		$I->see(self::REFUSED);
 		$I->dontSeeInDatabase('e107_user_extended_struct', array('user_extended_struct_name' => 'include_data'));
+	}
+
+	/**
+	 * @example { "name": "include_link", "include": "class='tbox' href=/news.php" }
+	 * @example { "name": "include_form", "include": "class='tbox' form='other'" }
+	 * @example { "name": "include_formaction", "include": "size='40' formaction=/news.php" }
+	 * @example { "name": "include_dirname", "include": "class=tbox dirname=other" }
+	 * @example { "name": "include_class", "include": "class='tbox e-ajax'" }
+	 * @example { "name": "include_title", "include": "title='&lt;b>Town&lt;/b>'" }
+	 */
+	public function aParameterOutsideTheListIsRefused(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$this->createTextField($I, $example['name'], $example['include']);
+
+		$I->see(self::REFUSED);
+		$I->see('maxlength, min, minlength');
+		$I->dontSeeInDatabase('e107_user_extended_struct', array('user_extended_struct_name' => $example['name']));
+	}
+
+	public function settingsLongerThanTheirColumnAreRefused(AcceptanceTester $I)
+	{
+		$this->createTextField($I, 'include_long', 'class=tbox title='.str_repeat('a', 223));
+
+		$I->see('may take 255 characters together');
+		$I->see('These take 256');
+		$I->dontSeeInDatabase('e107_user_extended_struct', array('user_extended_struct_name' => 'include_long'));
+	}
+
+	public function settingsWithAnEmojiAreRefused(AcceptanceTester $I)
+	{
+		$this->createTextField($I, 'include_emoji', "class='tbox' title='\xF0\x9F\x98\x80 Town'");
+
+		$I->see("can't hold an emoji");
+		$I->dontSeeInDatabase('e107_user_extended_struct', array('user_extended_struct_name' => 'include_emoji'));
+	}
+
+	public function settingsThatFillTheirColumnAreSavedWhole(AcceptanceTester $I)
+	{
+		$this->createTextField($I, 'include_full', 'class=tbox title='.str_repeat('a', 222));
+
+		$I->seeInDatabase('e107_user_extended_struct', array('user_extended_struct_name' => 'include_full', 'user_extended_struct_parms' => 'class=tbox title='.str_repeat('a', 222).'^,^^,^^,^0^,^^,^'));
 	}
 
 	public function aHandlerAddedOnEditIsRefused(AcceptanceTester $I)
