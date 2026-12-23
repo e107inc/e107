@@ -77,6 +77,23 @@ class Unit extends E107Base
 	}
 
 	/**
+	 * Takes back the failed sign-ins the test left and the ban they end in.
+	 */
+	public function _after(\Codeception\TestInterface $test)
+	{
+		$handler = \e107::getIPHandler();
+		$sql = \e107::getDb();
+		$sql->delete('generic', "gen_type IN ('failed_login','auto_banned') AND gen_ip='".$handler->getIP()."'");
+
+		if($sql->delete('banlist', "banlist_ip='".$handler->getIP()."'"))
+		{
+			$handler->regenerateFiles();
+		}
+
+		parent::_after($test);
+	}
+
+	/**
 	 * Copies a fixture tree, e.g. a theme out of tests/_data into e_THEME, journaled so the run takes it back out.
 	 *
 	 * @param string $src
