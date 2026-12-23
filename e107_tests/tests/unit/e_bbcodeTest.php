@@ -31,6 +31,7 @@
 			}
 
 			$this->bb->__construct();
+			e107::getBB()->clearClass();
 
 		}
 
