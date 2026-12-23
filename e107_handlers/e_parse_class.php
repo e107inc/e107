@@ -94,8 +94,11 @@ class e_parse
 	/** @var array|null see {@see e_parse::bodyEntities()} */
 	private $bodyEntities = null;
 
-	/** @var array[]|null see {@see e_parse::restoredForms()} */
-	private $restoredForms = null;
+	/** @var array[] see {@see e_parse::restoredForms()} */
+	private $restoredForms = array();
+
+	/** @var bool whether a text is read as a mail program reads it, for which an encoded > ends no tag */
+	private $isReadAsMail = false;
 
 	/** @var string[] see {@see e_parse::writtenStarts()} */
 	private $writtenStarts = array();
@@ -3718,17 +3721,19 @@ class e_parse
 	 */
 	private function restoredForms()
 	{
-		if ($this->restoredForms === null)
-		{
-			$this->restoredForms = array();
+		$kind = (int) $this->isReadAsMail;
 
-			foreach ($this->bodyEntities() as $written => $replacement)
+		if (!isset($this->restoredForms[$kind]))
+		{
+			$this->restoredForms[$kind] = array();
+
+			foreach ($this->isReadAsMail ? array_filter($this->bodyEntities(), function ($form) { return strpos($form, '>') === false; }) : $this->bodyEntities() as $written => $replacement)
 			{
-				$this->restoredForms[substr((string) $written, 0, 1)][(string) $written] = (string) $replacement;
+				$this->restoredForms[$kind][substr((string) $written, 0, 1)][(string) $written] = (string) $replacement;
 			}
 		}
 
-		return $this->restoredForms;
+		return $this->restoredForms[$kind];
 	}
 
 	/**
@@ -3738,7 +3743,7 @@ class e_parse
 	 */
 	private function writtenStarts($chars, $restored)
 	{
-		$key = $chars . (int) $restored;
+		$key = $chars . (int) $restored . (int) $this->isReadAsMail;
 
 		if (!isset($this->writtenStarts[$key]))
 		{
@@ -4189,7 +4194,9 @@ class e_parse
 		}
 
 		$hidden = array();
+		$this->isReadAsMail = $forMail;
 		$inert = $this->inertHiddenText($text, $codesFollow, $hidden);
+		$this->isReadAsMail = false;
 
 		if ($inert === false)
 		{
