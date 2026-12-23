@@ -8,7 +8,9 @@
  *
  */
 
-/** What base_import_class::debug() prints for a row read from the source site. */
+/**
+ * What {@see base_import_class::debug()} prints for a row read from the source site.
+ */
 class importDebugTableTest extends \Test\Unit
 {
 	protected function _before()
