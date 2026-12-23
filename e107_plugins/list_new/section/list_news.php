@@ -94,7 +94,7 @@ class list_news
 				$record['category'] = '';
 				if(vartrue($this->parent->settings['category']))
 				{
-					$record['category'] = "<a href='".e_BASE."news.php?cat.".$row['news_category_id']."'>".$row['news_category_name']."</a>";
+					$record['category'] = "<a href='".e_BASE."news.php?cat.".$row['news_category_id']."'>".e107::getParser()->storedHtmlWithoutScript($row['news_category_name'], false)."</a>";
 				}
 
 				$record['date'] = '';

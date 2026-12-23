@@ -2467,7 +2467,8 @@ class e_formTest extends \Test\Unit
 
 		foreach($classCells as $case => $html)
 		{
-			self::assertStringContainsString('<b title="x autofocus onfocus=alert(1) y">T</b>', $html, $case);
+			self::assertStringContainsString('>T</b>', $html, $case);
+			self::assertSame(0, (new DOMXPath($this->parsedCell($html)))->query('//*[@onfocus]')->length, $case);
 		}
 
 		$label = $this->_frm->renderValue('page_chapter', 2, array('type' => 'dropdown', 'title' => 'Chapter', 'writeParms' => array('optArray' => array(2 => $stored)), 'readParms' => array('editable' => 1)), 5);

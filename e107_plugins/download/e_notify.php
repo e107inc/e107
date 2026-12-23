@@ -37,7 +37,7 @@ class download_notify extends notify // plugin-folder + '_notify'
 		else
 		{	
 			$message = LAN_DL_NT_02;
-			$message .= " <a href=".$download_url.">".$data['download_name']."</a><br>"; 
+			$message .= " <a href=".$download_url.">".e107::getParser()->storedHtmlWithoutScript($data['download_name'], false)."</a><br>"; 
 			$message .= str_replace("[x]", $data['user'], LAN_DL_NT_03)."<br>";
 			$message .= $data['report_add']."<br><br>"; 
 			

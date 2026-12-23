@@ -25,7 +25,7 @@ class rss_menu_shortcodes extends e_shortcode
 	function sc_rss_feed()
 	{
 		$url2 = e107::url('rss_menu','rss', $this->var);
-		return "<a href='".$url2."'>".$this->tp->toHTML($this->var['rss_name'], TRUE)."</a>";
+		return "<a href='".$url2."'>".$this->tp->toHTML($this->tp->storedHtmlWithoutScript($this->var['rss_name'], false), TRUE)."</a>";
 	}
 
 	function sc_rss_icon()
@@ -36,7 +36,7 @@ class rss_menu_shortcodes extends e_shortcode
 
 	function sc_rss_text()
 	{
-		return $this->tp->toHTML($this->var['rss_text'], TRUE, "defs");
+		return $this->tp->toHTML($this->tp->storedHtmlWithoutScript($this->var['rss_text'], false), TRUE, "defs");
 	}
 
 	function sc_rss_types()
@@ -97,12 +97,12 @@ class rss_menu_shortcodes extends e_shortcode
 	function sc_rss_admin_import_name()
 	{
 		global $i;
-		return "<label for='import-".$i."'>".$this->var['name']."</label>";
+		return "<label for='import-".$i."'>".$this->tp->storedHtmlWithoutScript($this->var['name'], false)."</label>";
 	}
 
 	function sc_rss_admin_import_text()
 	{
-		return !empty($this->var['description'])  ? $this->var['description'] : $this->var['text'];
+		return $this->tp->storedHtmlWithoutScript(!empty($this->var['description']) ? $this->var['description'] : $this->var['text'], false);
 	}
 
 	function sc_rss_admin_import_url()

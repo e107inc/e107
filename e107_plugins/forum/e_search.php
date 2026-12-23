@@ -84,7 +84,7 @@ class forum_search extends e_search // include plugin-folder in the name.
 
 	$row['thread_sef'] = eHelper::title2sef($row['thread_name'],'dashl');
 
-	$forumTitle = "<a href='".e107::url('forum','forum',$row)."'>".$row['forum_name']."</a>";
+	$forumTitle = "<a href='".e107::url('forum','forum',$row)."'>".e107::getParser()->storedHtmlWithoutScript($row['forum_name'], false)."</a>";
 
 	$res['link'] 		= e107::url('forum','topic', $row, array('query'=>array('f'=>'post','id'=>$row['post_id'])));
 	$res['pre_title'] 	= '';

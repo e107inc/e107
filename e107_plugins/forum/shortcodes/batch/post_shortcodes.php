@@ -87,7 +87,7 @@ class plugin_forum_post_shortcodes extends e_shortcode
 		$text = "<form class='form-inline' method='post' action='".e_REQUEST_URI."'><div class='btn-group'><p>".LAN_FORUM_1017.": <select name='forumjump' class='tbox form-control'>";
 		foreach($jumpList as $key => $val)
 		{
-			$text .= "\n<option value='".e107::url('forum','forum', $val)."'>".$val['forum_name']."</option>";
+			$text .= "\n<option value='".e107::url('forum','forum', $val)."'>".e107::getParser()->storedTextWithoutTags($val['forum_name'])."</option>";
 		}
 		$text .= "</select><input class='btn btn-default btn-secondary button' type='submit' name='fjsubmit' value='".LAN_GO."' /></p></div></form>";
 

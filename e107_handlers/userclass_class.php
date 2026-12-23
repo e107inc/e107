@@ -218,7 +218,7 @@ class user_class
 			{
 				if (!isset($this->class_tree[$uc['userclass_parent']]))
 				{
-					echo "Orphaned class record: ID=".$uc['userclass_id']." Name=".$uc['userclass_name']."  Parent=".$uc['userclass_parent']."<br />";
+					echo "Orphaned class record: ID=".$uc['userclass_id']." Name=".$this->printed($uc['userclass_name'])."  Parent=".$uc['userclass_parent']."<br />";
 				}
 				else
 				{	// Add to array
@@ -478,7 +478,7 @@ class user_class
 			else
 			{
 				$s = ($curval == $k && $curval !== '') ?  "selected='selected'" : '';
-				$text .= "<option class='uc-select'  value='".$k."' ".$s.">".$v."</option>\n";
+				$text .= "<option class='uc-select'  value='".$k."' ".$s.">".e107::getParser()->storedTextWithoutTags($v)."</option>\n";
 			}
 		}
 
@@ -520,7 +520,7 @@ class user_class
 				if($k != e_UC_PUBLIC && $k != e_UC_NOBODY && $k != e_UC_READONLY)  // remove everyone, nobody and readonly from list.
 				{
 					$s = ($curval == ('-'.$k) && $curval !== '') ?  "selected='selected'" : '';
-					$text .= "<option class='uc-select-inverted' value='-".$k."' ".$s.">".str_replace("[x]", $v, UC_LAN_INVERT)."</option>\n";
+					$text .= "<option class='uc-select-inverted' value='-".$k."' ".$s.">".str_replace("[x]", e107::getParser()->storedTextWithoutTags($v), UC_LAN_INVERT)."</option>\n";
 				}
 			}
 			$text .= "</optgroup>\n";
@@ -573,7 +573,7 @@ class user_class
 			if ($just_ids) return $temp;
 			foreach ($temp as $c => $t)
 			{
-				$temp[$c] = $this->class_tree[$c]['userclass_name'];
+				$temp[$c] = $this->printed($this->class_tree[$c]['userclass_name']);
 			}
 			return $temp;
 		}
@@ -616,7 +616,7 @@ class user_class
 					)
 					)
 				{
-					$ret[$uc_id] = $just_ids ? '1' : $this->class_tree[$uc_id]['userclass_name'];
+					$ret[$uc_id] = $just_ids ? '1' : $this->printed($this->class_tree[$uc_id]['userclass_name']);
 				}
 			}
 		}
@@ -662,7 +662,7 @@ class user_class
 				if ($showdescription) $v .= ' ('.$this->getDescription($k).')';
 				//$ret[] = "<div class='field-spacer'><input type='checkbox' class='checkbox' name='{$fieldname}[{$k}]' id='{$fieldname}-{$k}' value='{$k}'{$c} /><label for='{$fieldname}-{$k}'>".$v."</label></div>\n";
 				$name = $fieldname.'['.$k.']';
-				$ret[] = $frm->checkbox($name,$k,$c,$v);
+				$ret[] = $frm->checkbox($name,$k,$c,array('label'=>$v));
 				//$ret[] = "<div class='field-spacer'><input type='checkbox' class='checkbox' name='{$fieldname}[{$k}]' id='{$fieldname}-{$k}' value='{$k}'{$c} /><label for='{$fieldname}-{$k}'>".$v."</label></div>\n";
 		
 			}
@@ -816,7 +816,7 @@ class user_class
 			$prefix = '&nbsp;&nbsp;'.str_repeat('--',$nest_level-1).'>';
 			$style = '';
 		}
-		$ucString = $this->class_tree[$classIndex]['userclass_name'];
+		$ucString = e107::getParser()->storedTextWithoutTags($this->class_tree[$classIndex]['userclass_name']);
 		if ($classSign == '-')
 		{
 			$ucString = str_replace('[x]', $ucString, UC_LAN_INVERT);
@@ -851,7 +851,7 @@ class user_class
 			$style = " style='text-indent:".(1.2 * $nest_level)."em'";
 		}
 
-		$ucString = $this->class_tree[$classIndex]['userclass_name'];
+		$ucString = $this->printed($this->class_tree[$classIndex]['userclass_name']);
 
 		if ($classSign == '-')
 		{
@@ -901,14 +901,14 @@ class user_class
 
 		$id = "{$treename}_{$classnum}";
 
-		$ucString = $this->class_tree[$classIndex]['userclass_name'];
+		$ucString = $this->printed($this->class_tree[$classIndex]['userclass_name']);
 
 		if ($classSign == '-')
 		{
 			$ucString = str_replace('[x]', $ucString, UC_LAN_INVERT);
 		}
 
-		$description = $ucString.'  ('.$this->class_tree[$classIndex]['userclass_description'].")";
+		$description = $ucString.'  ('.$this->printed($this->class_tree[$classIndex]['userclass_description']).")";
 
 		$id ="{$treename}_{$classSign}{$classnum}";
 
@@ -953,6 +953,34 @@ class user_class
 
 
 	/**
+	 * A class's name or description for the page, fit for an attribute and for {@see e_parse::toHTML()} too: its quotes stay entities, as they are stored.
+	 *
+	 * @param mixed $text as it is stored
+	 * @return mixed
+	 */
+	protected function printed($text)
+	{
+		$html = e107::getParser()->storedHtmlWithoutScript($text, false);
+
+		if(!is_string($html) || strpbrk($html, '"\'') === false)
+		{
+			return $html;
+		}
+
+		$inValue = array('&quot;' => '&amp;quot;', '&#039;' => '&amp;#039;', '<' => '&lt;', '>' => '&gt;', ' ' => '&#32;', "\t" => '&#9;', "\n" => '&#10;', "\f" => '&#12;', "\r" => '&#13;');
+		$html = preg_replace_callback('#<!--(?:-?>|.*?--!?>)|<[a-z](?:"[^"]*"|\'[^\']*\'|[^\'">])*>#is', function ($tag) use ($inValue)
+		{
+			return ($tag[0][1] === '!') ? $tag[0] : preg_replace_callback('#"[^"]*"|\'[^\']*\'#', function ($value) use ($inValue)
+			{
+				return strtr($value[0], $inValue);
+			}, $tag[0]);
+		}, $html);
+
+		return ($html === null) ? e107::getParser()->attributeValue($text) : strtr($html, array('"' => '&quot;', "'" => '&#039;'));
+	}
+
+
+	/**
 	 *	Return class name for given class ID
 	 *	Handles 'not a member of...' construct by replacing '--CLASS--' in UC_LAN_INVERT with the class name
 	 *	@param int $id - class number. A negative number indicates 'not a member of...'
@@ -966,7 +994,7 @@ class user_class
 		
 		if (isset($this->class_tree[$cn]))
 		{
-			$ucString = $this->class_tree[$cn]['userclass_name'];
+			$ucString = $this->printed($this->class_tree[$cn]['userclass_name']);
 		}
 		elseif (isset($this->fixed_classes[$cn]))
 		{
@@ -1022,7 +1050,7 @@ class user_class
 
 		if(isset($this->class_tree[$id]))
 		{
-			return $this->class_tree[$id]['userclass_description'];
+			return $this->printed($this->class_tree[$id]['userclass_description']);
 		}
 		if (isset($this->fixed_classes[$id]))
 		{
@@ -1655,7 +1683,7 @@ class user_class_admin extends user_class
 		$marker = '--'.$marker;
 		foreach ($this->class_tree[$listnum]['class_children'] as $p)
 		{
-			$ret .= $marker.$this->class_tree[$p]['userclass_id'].':'.$this->class_tree[$p]['userclass_name'];
+			$ret .= $marker.$this->class_tree[$p]['userclass_id'].':'.$this->printed($this->class_tree[$p]['userclass_name']);
 			if ($add_class) $ret .= " (".$this->class_tree[$p]['userclass_accum'].")";
 			$ret .= "  Children: ".count($this->class_tree[$p]['class_children']);
 			$ret .= "<br />";
@@ -1675,7 +1703,7 @@ class user_class_admin extends user_class
 		$ret = '';
 		foreach ($this->class_parents as $p)
 		{
-		  $ret .= $this->class_tree[$p]['userclass_id'].':'.$this->class_tree[$p]['userclass_name'];
+		  $ret .= $this->class_tree[$p]['userclass_id'].':'.$this->printed($this->class_tree[$p]['userclass_name']);
 		  if ($add_class) $ret .= " (".$this->class_tree[$p]['userclass_accum'].")";
 		  $ret .= "  Children: ".count($this->class_tree[$p]['class_children']);
 		  $ret .= "<br />";
@@ -1731,11 +1759,11 @@ class user_class_admin extends user_class
 
 		if ($this->class_tree[$listnum]['userclass_type'] == UC_TYPE_GROUP)
 		{
-			$name_line .= '<b>'.$this->class_tree[$listnum]['userclass_name'].'</b> ('.UCSLAN_81.').';	// Highlight groups
+			$name_line .= '<b>'.$this->printed($this->class_tree[$listnum]['userclass_name']).'</b> ('.UCSLAN_81.').';	// Highlight groups
 		}
 		else
 		{
-			$name_line .= $this->class_tree[$listnum]['userclass_name'];
+			$name_line .= $this->printed($this->class_tree[$listnum]['userclass_name']);
 		}
 		if ($this->graph_debug) $name_line .= "[vis:".$this->class_tree[$listnum]['userclass_visibility'].", edit:".$this->class_tree[$listnum]['userclass_editclass']."] = ".$this->class_tree[$listnum]['userclass_accum']." Children: ".implode(',',$this->class_tree[$listnum]['class_children']);
 		// Next (commented out) line gives a 'conventional' link

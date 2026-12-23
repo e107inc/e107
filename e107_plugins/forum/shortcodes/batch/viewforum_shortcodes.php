@@ -126,7 +126,7 @@
 			//--	foreach($jumpList as $key => $val)
 			foreach($jumpList as $val)
 			{
-				$text .= '<li><a class="dropdown-item" href="' . e107::url('forum', 'forum', $val) . '">' . LAN_FORUM_1017 . ': ' . $val['forum_name'] . '</a></li>';
+				$text .= '<li><a class="dropdown-item" href="' . e107::url('forum', 'forum', $val) . '">' . LAN_FORUM_1017 . ': ' . e107::getParser()->storedHtmlWithoutScript($val['forum_name'], false) . '</a></li>';
 			}
 
 			$text .= '
@@ -369,7 +369,7 @@
 			//--	foreach($jumpList as $key => $val)
 			foreach($jumpList as $val)
 			{
-				$text .= "\n<option value='" . e107::url('forum', 'forum', $val, 'full') . "'>" . $val['forum_name'] . "</option>";
+				$text .= "\n<option value='" . e107::url('forum', 'forum', $val, 'full') . "'>" . e107::getParser()->storedTextWithoutTags($val['forum_name']) . "</option>";
 			}
 			$text .= "</select> <input class='btn btn-default btn-secondary button' type='submit' name='fjsubmit' value='" . LAN_GO . "' /></form>";
 			return $text;

@@ -8912,6 +8912,25 @@ class e_parse
 		return preg_replace('~&amp;' . $bracket, '&', strtr($html, $quotesInTags + array_flip($inert)));
 	}
 
+
+	/**
+	 * Text as it is stored, for an option: its tags are left out. An attribute needs {@see e_parse::attributeValue()} round it.
+	 *
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	public function storedTextWithoutTags($value)
+	{
+		if (!is_string($value) || strpos($value, '<') === false)
+		{
+			return $value;
+		}
+
+		$html = (string) preg_replace('#<(?![a-z/!?])#i', '&lt;', $this->storedHtmlWithoutScript($value, false));
+
+		return $this->attributeValue(strip_tags($html));
+	}
+
 	/**
 	 * @param string $name
 	 * @return bool whether the attribute is an event attribute or a data attribute, other than the editor's own

@@ -2060,7 +2060,7 @@ class users_admin_ui extends e_admin_ui
 				{
 					if (!isset ($e_userclass->fixed_classes[$a]))
 					{
-						$messaccess .= $e_userclass->class_tree[$a]['userclass_name']." - ".$e_userclass->class_tree[$a]['userclass_description']."\n";
+						$messaccess .= $e_userclass->getName($a)." - ".$e_userclass->getDescription($a)."\n";
 					}
 				}
 				if ($messaccess == '') $messaccess = UCSLAN_12."\n";
@@ -3914,7 +3914,7 @@ class users_admin_form_ui extends e_admin_form_ui
 			switch($mode)
 			{
 				case 'read':
-					return '<img src="'.e_IMAGE.'ranks/'.$curVal.'"/><br/>'.$curVal;
+					return '<img src="'.e_IMAGE.'ranks/'.$this->tp->attributeValue($curVal).'"/><br/>'.$this->tp->attributeValue($curVal);
 					break;
 
 				case 'write':

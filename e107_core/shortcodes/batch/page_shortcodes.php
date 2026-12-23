@@ -715,17 +715,17 @@ class cpage_shortcodes extends e_shortcode
 			return null;
 		}
 
-		$breadcrumb[] = array('text'=> $brow['chapter_name'], 'url'=> e107::getUrl()->create('page/book/index', $brow,'allow=chapter_id,chapter_sef,book_sef,page_sef'));
+		$breadcrumb[] = array('text'=> e107::getParser()->storedHtmlWithoutScript($brow['chapter_name'], false), 'url'=> e107::getUrl()->create('page/book/index', $brow,'allow=chapter_id,chapter_sef,book_sef,page_sef'));
 
 		if($row && $action !== 'listChapters')
 		{
 			$row['book_sef'] = $brow['chapter_sef'];
-			$breadcrumb[] = array('text'=> $row['chapter_name'], 'url'=> e107::getUrl()->create('page/chapter/index', $row,'allow=chapter_id,chapter_sef,book_sef'));
+			$breadcrumb[] = array('text'=> e107::getParser()->storedHtmlWithoutScript($row['chapter_name'], false), 'url'=> e107::getUrl()->create('page/chapter/index', $row,'allow=chapter_id,chapter_sef,book_sef'));
 		}
 
 		if($action === 'showPage')
 		{
-			$breadcrumb[] = array('text'=> $this->var['page_title']); 
+			$breadcrumb[] = array('text'=> e107::getParser()->storedHtmlWithoutScript($this->var['page_title'], false)); 
 		}
 
 		e107::breadcrumb($breadcrumb);

@@ -592,7 +592,7 @@ class frontpage
 					if($path == $multipage['page'])
 					{
 						//			  return $front_value['title'].":".$path;
-						return $front_value['title'].": ".$multipage['title'];
+						return $front_value['title'].": ".e107::getParser()->storedHtmlWithoutScript($multipage['title'], false);
 					}
 				}
 			}

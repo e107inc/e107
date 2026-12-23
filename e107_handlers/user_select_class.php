@@ -106,7 +106,7 @@ class user_select
 			{
 				if (check_class($row['userclass_id']) || ADMINPERMS == '0')
 				{
-					$text .= "<option value='".$row['userclass_id'].":".$row['userclass_name']."'>".$row['userclass_name']."</option>";
+					$text .= "<option value='".$row['userclass_id'].":".e107::getParser()->attributeValue($row['userclass_name'])."'>".e107::getParser()->storedTextWithoutTags($row['userclass_name'])."</option>";
 				}
 			}
 		}
@@ -117,7 +117,7 @@ class user_select
 				->orderBy('userclass_name', 'ASC')->fetchAll();
 			foreach ($rows as $row)
 			{
-				$text .= "<option value='".$row['userclass_id'].":".$row['userclass_name']."'>".$row['userclass_name']."</option>";
+				$text .= "<option value='".$row['userclass_id'].":".e107::getParser()->attributeValue($row['userclass_name'])."'>".e107::getParser()->storedTextWithoutTags($row['userclass_name'])."</option>";
 			}
 		}
 		return $text;
