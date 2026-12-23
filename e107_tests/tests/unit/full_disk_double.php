@@ -9,12 +9,15 @@
  */
 
 /**
- * Stream wrapper for a flat folder on a disk that can be full; opening a file for writing still empties it.
+ * Stream wrapper for a flat folder on a disk that can be full or refuse to read; opening a file for writing still empties it.
  */
 class full_disk_double
 {
 	/** @var bool */
 	public static $isFull = false;
+
+	/** @var bool */
+	public static $isUnreadable = false;
 
 	/** @var string[] contents by address */
 	public static $files = array();
@@ -34,7 +37,7 @@ class full_disk_double
 
 		if($mode[0] === 'r')
 		{
-			return isset(self::$files[$address]);
+			return !self::$isUnreadable && isset(self::$files[$address]);
 		}
 
 		if($mode[0] === 'x' && isset(self::$files[$address]))
