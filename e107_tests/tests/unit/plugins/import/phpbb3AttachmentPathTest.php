@@ -58,6 +58,7 @@ class phpbb3AttachmentPathTest extends \Test\Unit
 		$sql = e107::getDb();
 		$sql->dropTable(self::PREFIX.'attachments');
 		$sql->dropTable(self::PREFIX.'posts');
+		$sql->dropTable(self::PREFIX.'topics');
 
 		e107::setRegistry(self::SOURCE_DB, $this->sourceDb);
 
@@ -167,7 +168,14 @@ class phpbb3AttachmentPathTest extends \Test\Unit
 			'real_filename'     => Column::define('VARCHAR', 255)->notNull(),
 		));
 		$schema->createTable(self::PREFIX.'posts', array(
-			'post_id' => Column::define('INT')->notNull(),
+			'post_id'         => Column::define('INT')->notNull(),
+			'topic_id'        => Column::define('INT')->notNull(),
+			'post_visibility' => Column::define('TINYINT')->notNull(),
+		));
+		$schema->createTable(self::PREFIX.'topics', array(
+			'topic_id'         => Column::define('INT')->notNull(),
+			'topic_visibility' => Column::define('TINYINT')->notNull(),
+			'topic_moved_id'   => Column::define('INT')->notNull(),
 		));
 		$sql->createQueryBuilder()->insert(self::PREFIX.'attachments')->values(array(
 			array('post_msg_id' => self::POST, 'in_message' => 0, 'physical_filename' => '2_postfile', 'real_filename' => 'diagram.png'),
