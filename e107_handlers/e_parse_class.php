@@ -4559,13 +4559,14 @@ class e_parse
 		}
 
 		$places = $this->tagPlaces($text);
+		$unscripted = $unreadToo ? $places : $this->tagPlacesWithoutScripting($text, $places);
 		$edits = array();
 		preg_match_all($pattern, $text, $found, PREG_OFFSET_CAPTURE);
 
 		foreach ($found[0] as $match)
 		{
 			$piece = $pieces[$this->tagPieceAt($pieces, $match[1])];
-			$place = $this->placeAt($places, $match[1]);
+			$place = $this->placeAt($places, $match[1]) ?: $this->placeAt($unscripted, $match[1]);
 			$inTag = $unreadToo ? $piece['inTag'] : ($piece['tag'] && preg_match('#^<[a-z/!?]#i', $piece['text']));
 
 			if (($place > 0) || ($tagsToo && ($place < 0)) || ($inTag && ($tagsToo || !$piece['tag'])))
@@ -4609,6 +4610,18 @@ class e_parse
 		}
 
 		return $pieces;
+	}
+
+	/**
+	 * {@see e_parse::tagPlaces()} for a browser that runs no scripts, which reads what is in a noscript as HTML.
+	 *
+	 * @param string  $text
+	 * @param int[][] $places what {@see e_parse::tagPlaces()} returns for $text
+	 * @return int[][] $places itself when $text has no noscript
+	 */
+	private function tagPlacesWithoutScripting($text, $places)
+	{
+		return (stripos($text, '<noscript') === false) ? $places : $this->tagPlaces(str_ireplace('<noscript', '<unscript', $text));
 	}
 
 	/**
