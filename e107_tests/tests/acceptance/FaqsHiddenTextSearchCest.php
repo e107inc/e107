@@ -14,6 +14,7 @@ class FaqsHiddenTextSearchCest
 
 		foreach(array(
 			'Quokkaquestion' => 'Wombatword [hide]'.str_repeat('pelicanword ', 12).'[/hide]',
+			'Dingoquestion' => 'Possumword [HIDE]'.str_repeat('pelicanword ', 12).'[h[/hide]',
 			'Narwhalquestion' => 'An otterword for everybody',
 		) as $question => $answer)
 		{
@@ -45,6 +46,11 @@ class FaqsHiddenTextSearchCest
 		$I->amOnPage('/search.php?t=faqs&r=0&q=quokkaquestion');
 
 		$I->see('Wombatword');
+		$I->dontSeeInSource('pelicanword');
+
+		$I->amOnPage('/search.php?t=faqs&r=0&q=dingoquestion');
+
+		$I->see('Possumword');
 		$I->dontSeeInSource('pelicanword');
 	}
 
