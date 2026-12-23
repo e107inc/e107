@@ -842,6 +842,59 @@ EXPECTED;
 		}
 	}
 
+	public function testInOneReadingMarksAnAddressWithABreakInItsScheme()
+	{
+		$marked = array(
+			'a line feed'              => "<a href=&quot;%sjava\nscript:void(0)&quot;>notes</a>",
+			'a tab'                    => "<a href=&quot;%sjava\tscript:void(0)&quot;>notes</a>",
+			'a carriage return'        => "<a href=&quot;%sjava\r\nscript:void(0)&quot;>notes</a>",
+			'a number'                 => '<a href=&quot;%sjava&#10;script:void(0)&quot;>notes</a>',
+			'a number, no semicolon'   => '<a href=&quot;%sJava&#010Script:void(0)&quot;>notes</a>',
+			'a hexadecimal number'     => '<a href=&quot;%sjava&#x0D;script:void(0)&quot;>notes</a>',
+			'a name'                   => '<a href=&quot;%sjava&Tab;script:void(0)&quot;>notes</a>',
+			'another name'             => '<a href=&quot;%svb&NewLine;script:void(0)&quot;>notes</a>',
+			'a character toHTML drops' => "<a href=&quot;%sjava\x02script:void(0)&quot;>notes</a>",
+			'before the colon'         => "<a href=&quot;%sjavascript\n:void(0)&quot;>notes</a>",
+			'a break in front as well' => "<a href=&quot;%s\n java\nscript:void(0)&quot;>notes</a>",
+			'a letter as a number'     => "<a href=&quot;%s&#106;ava\nscript:void(0)&quot;>notes</a>",
+			'a colon as a name'        => "<a href=&quot;%sjava\nscript&colon;void(0)&quot;>notes</a>",
+			'a frame'                  => "<iframe src=&#039;%sda\nta:text/html,x&#039;></iframe>",
+			'a delete character'       => "<a href=&quot;%sjava\x7Fscript:void(0)&quot;>notes</a>",
+			'a shorter quote'          => "<a href=&#39;%sjava\nscript:void(0)&#39;>notes</a>",
+			'plain quotes'             => "<a title='x' href = \"%sjava\nscript:void(0)\">notes</a>",
+			'the second address'       => "<a href=&quot;/a?b:c&quot;>a</a><img src=&quot;%sjava\nscript:void(0)&quot;>",
+		);
+
+		foreach ($marked as $name => $text)
+		{
+			self::assertSame(sprintf($text, '#'), $this->tp->inOneReading(sprintf($text, '')), $name);
+			self::assertSame(sprintf($text, '#'), $this->tp->inOneReading(sprintf($text, ''), true), $name . ', for a mail');
+		}
+
+		$kept = array(
+			'an ordinary address'     => "<a href=&quot;docs\n/a.php?b:c&quot;>notes</a>",
+			'an address with an &'    => '<a href=&quot;view&amp;b:c&quot;>notes</a>',
+			'an empty address'        => '<a href=&quot;&quot; title=&quot;java&quot;>notes</a>',
+			'another attribute'       => "<a title=&quot;java\nscript: notes&quot;>notes</a>",
+			'text'                    => "<p>java\nscript: notes</p>",
+		);
+
+		foreach ($kept as $name => $text)
+		{
+			self::assertSame($text, $this->tp->inOneReading($text), $name);
+		}
+	}
+
+	public function testToHTMLMarksAnAddressWithABreakInItsScheme()
+	{
+		foreach (array('', 'BODY', 'USER_BODY', 'TITLE', 'E_BODY') as $modifiers)
+		{
+			self::assertSame("<p><a href=\"#java\nscript:void(0)\">notes</a></p>", $this->tp->toHTML("<p><a href=&quot;java\nscript:void(0)&quot;>notes</a></p>", true, $modifiers), $modifiers);
+		}
+
+		self::assertStringContainsString("<a href=\"#java\nscript:void(0)\">notes</a>", $this->tp->toEmail("<p><a href=&quot;java\nscript:void(0)&quot;>notes</a></p>"));
+	}
+
 	/**
 	 * @param string $html
 	 * @return string[] the attribute values an HTML parser reads in $html, by element and attribute; an element without attributes by its name alone
