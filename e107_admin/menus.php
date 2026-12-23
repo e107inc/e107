@@ -204,6 +204,11 @@ TEMPL;
 
 				address.href = link;
 
+				if(address.protocol === 'http:' && window.parent.location.protocol === 'https:')
+				{
+					address.protocol = 'https:';
+				}
+
 				if(address.href.split(/[?#]/)[0] !== window.parent.location.href.split(/[?#]/)[0])
 				{
 					return false;

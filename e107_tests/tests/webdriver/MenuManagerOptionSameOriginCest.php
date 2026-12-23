@@ -64,6 +64,33 @@ class MenuManagerOptionSameOriginCest
 	}
 
 	/**
+	 * A site behind a proxy may print its own address with http on a page it serves over https.
+	 *
+	 * @env tls
+	 */
+	public function anOptionPrintedWithHttpOpensAndSavesOnAnHttpsPage(\WebDriverTester $I)
+	{
+		$I->executeJS('var link = document.getElementById("mmo-core"); link.href = link.href.replace("https:", "http:");');
+		$this->openCoreOption($I);
+
+		$I->assertStringNotContainsString('http://', $I->grabRequestsOpened());
+
+		$menu = array('menu_name' => 'login_menu');
+		$class = $I->grabFromDatabase('e107_menus', 'menu_class', $menu);
+
+		try
+		{
+			$I->executeJS('var form = jQuery("#uiModal #e-save-form"); form.attr("action", jQuery("<a>", {href: form.attr("action")})[0].href.replace("https:", "http:")); form.find("[name=menu_class]").val("254").trigger("change");');
+			$I->waitForJS('return jQuery.active === 0 && document.getElementById("menu_iframe").contentWindow.jQuery.active === 0;', 10);
+			$I->seeInDatabase('e107_menus', $menu + array('menu_class' => 254));
+		}
+		finally
+		{
+			$I->updateInDatabase('e107_menus', array('menu_class' => $class), $menu);
+		}
+	}
+
+	/**
 	 * Checks that the probe page's script, wherever it was fetched from, never ran in the admin page.
 	 */
 	private function assertProbeDidNotRun(\WebDriverTester $I)
