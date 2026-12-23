@@ -127,6 +127,157 @@ class e107MailManagerTest extends \Test\Unit
 		}
 	}
 
+	/**
+	 * @return array what is typed, what is sent
+	 */
+	public function shortcodesInAMail()
+	{
+		$rows = array(
+			'a code'                            => array('<p>{NAME}</p>', '<p>Ann</p>'),
+			'a parameter'                       => array('{NAME=b&c}{NAME: b=c}{NAME|b}', 'AnnAnnAnn'),
+			'a parameter with a reference'      => array('{NAME=&amp;quot;}{NAME=&#345;}', 'AnnAnn'),
+			'a quote in a parameter'            => array('{NAME|O\'Neil}{NAME="b"}{NAME: b=c&d=What\'s e}', 'AnnAnnAnn'),
+			'a value'                           => array('<b title=&quot;{NAME}&quot;>c</b>', '<b title=&quot;Ann&quot;>c</b>'),
+			'an address'                        => array('<a href=&quot;http://e107.org/?b={NAME}&amp;c=d&quot;>e</a>', '<a href=&quot;http://e107.org/?b=Ann&amp;c=d&quot;>e</a>'),
+			'behind another brace'              => array('{b {NAME}{{NAME}}', '{b Ann{Ann}'),
+			'a comment'                         => array('<!--[if mso]><p>{NAME}</p><![endif]-->{NAME}', '<!--[if mso]><p>Ann</p><![endif]-->Ann'),
+			'a style'                           => array('<style>p{color:red}</style>{NAME}', '<style>p{color:red}</style>Ann'),
+			'a tag in a comment'                => array('<!-- {BOLD} -->', '<!-- <b>c</b> -->'),
+			'a brace in a value in a comment'   => array('<!-- {BRACES} -->{BRACES}', '<!-- {NAME} -->{NAME}'),
+			'a comment in a comment'            => array('<!-- {REMARK} --><p>{NAME}</p><!-- {NAME} -->', '<!-- {REMARK} --><p>Ann</p><!-- Ann -->'),
+			'the other code beside it'          => array('<!-- {NAME} {REMARK} -->', '<!-- {NAME} {REMARK} -->'),
+			'a comment in the text'             => array('<p>{REMARK}</p>', '<p><!-- d --></p>'),
+			'an element in an element'          => array('<noscript>{NO_SCRIPT}{NAME}</noscript>', '<noscript>{NO_SCRIPT}{NAME}</noscript>'),
+			'the same in capitals'              => array('<NOSCRIPT>{NO_SCRIPT}</NOSCRIPT>', '<NOSCRIPT>{NO_SCRIPT}</NOSCRIPT>'),
+			'an element without an end'         => array('<noscript>b {REMARK}', '<noscript>b {REMARK}'),
+			'around a comment'                  => array('{NAME|<!--x}--><b>c</b>', '{NAME|<!--x}--><b>c</b>'),
+			'around a tag'                      => array('{NAME|<b>c}</b>', '{NAME|<b>c}</b>'),
+			'from a value'                      => array('<b title=&quot;{NAME|&quot;>c}</b>', '<b title=&quot;{NAME|&quot;>c}</b>'),
+			'around a brace'                    => array('{NAME|{b}', 'Ann'),
+			'around a tag in a comment'         => array('<!-- {NAME|<b>c} --> {NAME}', '<!-- {NAME|<b>c} --> Ann'),
+		);
+
+		foreach (array('&quot;', '&#039;', '&#39;', '&#34;', '&#x22;', '&#X27;', '&apos;', '"', "'") as $quote)
+		{
+			$typed = '<b title=' . $quote . '{NAME|' . $quote . ' class=' . $quote . '}' . $quote . '>c</b>';
+			$rows['around ' . $quote] = array($typed, $typed);
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * @dataProvider shortcodesInAMail
+	 * @param string $typed
+	 * @param string $sent
+	 */
+	public function testAShortcodeLeavesTheTagsAndCommentsOfAMailAsTyped($typed, $sent)
+	{
+		$values = array('NAME' => 'Ann', 'BOLD' => '<b>c</b>', 'BRACES' => '{NAME}', 'REMARK' => '<!-- d -->', 'NO_SCRIPT' => '<noscript>e</noscript>');
+		$mail = $this->mailedBlock($typed, $values, array('mail_body_parse' => 1, 'mail_send_style' => 'blank'));
+
+		self::assertSame($sent, $mail['email_body']);
+	}
+
+	public function testAShortcodeInAnIframeInCapitalsStaysAsTypedWhateverTheLocale()
+	{
+		$values = array('NAME' => 'Ann', 'END' => '</IFRAME>');
+		$email = array('mail_body_parse' => 1, 'mail_send_style' => 'blank');
+		$expected = $this->mailedBlock('<IFRAME>{END}</IFRAME>{NAME}', $values, $email);
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$mail = $this->mailedBlock('<IFRAME>{END}</IFRAME>{NAME}', $values, $email);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame('<IFRAME>{END}</IFRAME>Ann', $expected['email_body']);
+		self::assertSame($expected['email_body'], $mail['email_body']);
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function shortcodesInMarkup()
+	{
+		return array(
+			'the end of a comment in a comment' => array('<!-- {DASHES}> {NAME} -->{NAME}', '<!-- {DASHES}> {NAME} -->Ann'),
+			'its other end in a comment'        => array('<!-- {BANG} -->{NAME}', '<!-- {BANG} -->Ann'),
+			'a comment that ends with a bang'   => array('<!-- {REMARK} --!>{REMARK}', '<!-- {REMARK} --!><!-- d -->'),
+			'a comment without a text'          => array('<!-->{REMARK}<!--->{REMARK}', '<!--><!-- d --><!---><!-- d -->'),
+			'a comment without an end'          => array('<!-- {REMARK}', '<!-- {REMARK}'),
+			'the start of a comment in it'      => array('<noscript>{START}</noscript>{NAME}', '<noscript>{START}</noscript>Ann'),
+			'another element in it'             => array('<noscript>{FRAME}</noscript>{NAME}', '<noscript>{FRAME}</noscript>Ann'),
+			'its end in capitals in it'         => array('<noscript>{END}</noscript>{NAME}', '<noscript>{END}</noscript>Ann'),
+			'a space at the end of a parameter' => array('{NAME|b }<!--}-->c', '{NAME|b }<!--}-->c'),
+			'a quote in a value'                => array('<b title="{QUOTED}" class=\'{QUOTED}\'>{QUOTED}</b>', '<b title="c &#x22;d&#x22; e\'s" class=\'c "d" e&#x27;s\'>c "d" e\'s</b>'),
+			'beside a value'                    => array('<b {NAME} title={NAME}>c</b>', '<b Ann title=Ann>c</b>'),
+			'an element in a value'             => array('<b title="<!-- {NAME}">{NAME}</b>', '<b title="<!-- Ann">Ann</b>'),
+			'around the end of a tag'            => array('<b {NAME|>c}</b>', '<b {NAME|>c}</b>'),
+			'a style in a comment'              => array('<!--[if mso]>{SHEET}<p>{NAME}</p><![endif]-->', '<!--[if mso]><style>p{color:red}</style><p>Ann</p><![endif]-->'),
+			'a style in the text'               => array('{SHEET}<p>{NAME}</p>', '<style>p{color:red}</style><p>Ann</p>'),
+			'a style in a style'                => array('<style>{SHEET}</style>{NAME}', '<style>{SHEET}</style>Ann'),
+			'a value of an element'             => array('<textarea title="{NAME}">b</textarea>', '<textarea title="Ann">b</textarea>'),
+			'a tag that never ends'             => array('<b title="{NAME}<i>{NAME}</i>', '<b title="{NAME}<i>Ann</i>'),
+			'a space in the end of an element'  => array('<style>a</style >{REMARK}{NAME}', '<style>a</style ><!-- d -->Ann'),
+			'a comment in an element'           => array('<noscript><!-- {REMARK} -->{NAME}</noscript>', '<noscript><!-- {REMARK} -->{NAME}</noscript>'),
+			'a quote in a stored value'         => array('<b title=&quot;{QUOTED}&quot; class=&#039;{STORED}&#039;>c</b>', '<b title=&quot;c &#x22;d&#x22; e&#x27;s&quot; class=&#039;f&#x27;s &quot;g&quot;&#039;>c</b>'),
+			'a stored quote in stored quotes'   => array('<b title=&quot;{STORED}&quot;>c</b>', '<b title=&quot;f&#039;s &#x22;g&#x22;&quot;>c</b>'),
+			'a word before another tag'         => array('5 <b {NAME: a=b c} <i>d</i>', '5 <b Ann <i>d</i>'),
+		);
+	}
+
+	/**
+	 * @dataProvider shortcodesInMarkup
+	 * @param string $typed
+	 * @param string $filled
+	 */
+	public function testShortcodesAreFilledInWhereTheyMoveNoMarkup($typed, $filled)
+	{
+		$values = array('NAME' => 'Ann', 'REMARK' => '<!-- d -->', 'QUOTED' => 'c "d" e\'s', 'DASHES' => 'b --', 'BANG' => 'b --!>', 'START' => '<!-- d', 'FRAME' => '<iframe>', 'END' => '</NOSCRIPT>', 'SHEET' => '<style>p{color:red}</style>', 'STORED' => 'f&#039;s &quot;g&quot;');
+
+		self::assertSame($filled, $this->parseShortcodes($typed, $values));
+	}
+
+	public function testAMailThatCannotBeSearchedKeepsItsShortcodesAsTyped()
+	{
+		$limits = array('pcre.jit' => ini_get('pcre.jit'), 'pcre.backtrack_limit' => ini_get('pcre.backtrack_limit'));
+		ini_set('pcre.jit', '0');
+		ini_set('pcre.backtrack_limit', '1');
+
+		try
+		{
+			$body = $this->parseShortcodes('<p>a</p><!-- b -->{NAME}', array('NAME' => 'Ann'));
+			$tag = $this->invokeOnMailManager('parseShortcodesInTag', '<p title="{NAME}">', array('NAME' => 'Ann'));
+		}
+		finally
+		{
+			foreach (array_filter($limits, 'is_string') as $name => $value)
+			{
+				ini_set($name, $value);
+			}
+		}
+
+		self::assertSame('<p>a</p><!-- b -->{NAME}', $body);
+		self::assertSame('<p title="{NAME}">', $tag);
+	}
+
+	private function parseShortcodes($body, $values)
+	{
+		return $this->invokeOnMailManager('parseShortcodes', $body, $values);
+	}
+
+	private function invokeOnMailManager($name, $html, $values)
+	{
+		$method = new \e107\Reflection\ReflectionMethod('e107MailManager', $name);
+
+		return $method->invoke(new e107MailManager(), $html, $values);
+	}
+
 	public function testEachMailOfAManagerHasItsOwnText()
 	{
 		$manager = new e107MailManager();

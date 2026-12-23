@@ -1112,7 +1112,7 @@ class e107MailManager
 
 		if ($template && (!empty($email['mail_body_parse']) || $tp->shortcodeModifiersForAuthor('BODY', varset($email['mail_body_author'], 0)) === 'BODY'))
 		{
-			$body = $tp->parseTemplate($body, true, $bodyValues);
+			$body = $this->parseShortcodes($body, $bodyValues);
 		}
 
 		$result['email_body'] = str_replace($search, $bodyValues, $body);
@@ -1178,6 +1178,87 @@ class e107MailManager
 		}
 
 		return $result;
+	}
+
+
+	/**
+	 * $html with its shortcodes filled in, each within one text, one attribute's value, or the inside of one comment or element whose content is not read as HTML. Braces that reach further stay as typed, and so does an inside that would end elsewhere once it is filled in.
+	 *
+	 * @param string $html
+	 * @param array  $values placeholder => value, as {@see e107Email::placeholdersForBody()} returns them
+	 * @param bool   $isInside whether $html is such an inside
+	 * @return string
+	 */
+	private function parseShortcodes($html, $values, $isInside = false)
+	{
+		$names = str_replace('i', '[iI]', e_parse::ELEMENTS_NOT_READ_AS_HTML);
+		$between = '[^<>"\'&]++|&(?!quot;|\#0?39;)|';
+		$rawQuotes = '(?:' . $between . '"[^"]*+"|\'[^\']*+\')*+>';
+		$storedQuotes = '(?:' . $between . '&quot;(?:[^"\'&]++|&(?!quot;))*+&quot;|&\#0?39;(?:[^"\'&]++|&(?!\#0?39;))*+&\#0?39;)*+>';
+		$tag = '(?:' . $rawQuotes . '|' . $storedQuotes . ')';
+		$blocks = '(?<start><!--(?!-?>))(?<inside>(?:[^-]++|-(?!-!?>))*+)|(?<element><(?<name>' . $names . ')(?=[\s/>])' . $tag . ')(?<content>(?:[^<]++|<(?!/\k<name>[\s/>]))*+)|';
+		$pieces = '(?<tag></?[a-zA-Z]' . $tag . ')|(?<unreadable></?[a-zA-Z](?=[^<]*?(?:[>"\']|&quot;|&\#0?39;))[^<]*+)|[^<]++|<';
+
+		$filled = preg_replace_callback('~' . ($isInside ? '' : $blocks) . $pieces . '~is', function ($piece) use ($values, $names)
+		{
+			if (strpos($piece[0], '{') === false || !empty($piece['unreadable']))
+			{
+				return $piece[0];
+			}
+
+			if (!empty($piece['tag']))
+			{
+				return $this->parseShortcodesInTag($piece['tag'], $values);
+			}
+
+			if (empty($piece['start']) && empty($piece['element']))
+			{
+				return e107::getParser()->parseTemplate($piece[0], true, $values);
+			}
+
+			$start = !empty($piece['start']) ? $piece['start'] : $this->parseShortcodesInTag($piece['element'], $values);
+			$typed = !empty($piece['start']) ? $piece['inside'] : $piece['content'];
+			$parsed = $this->parseShortcodes($typed, $values, true);
+			$ends = '~<!--(?:-?!?>)?|--!?>' . (!empty($piece['start']) ? '' : '|</?(?:' . $names . ')(?=[\s/>])') . '~i';
+			preg_match_all($ends, '<!--' . $typed . '-->', $endsTyped);
+			preg_match_all($ends, '<!--' . $parsed . '-->', $endsParsed);
+
+			return $start . (($endsTyped[0] === $endsParsed[0]) ? $parsed : $typed);
+		}, $html);
+
+		return ($filled === null) ? $html : $filled;
+	}
+
+
+	/**
+	 * $tag with its shortcodes filled in. In a quoted value, a quotation mark that would end it is written as a character reference that no reading of the mail decodes.
+	 *
+	 * @param string $tag
+	 * @param array  $values
+	 * @return string
+	 */
+	private function parseShortcodesInTag($tag, $values)
+	{
+		$quoted = '(?<quote>["\'])(?:[^"\']++|(?!\k<quote>)["\'])*+\k<quote>|(?<stored>&quot;)(?:[^&]++|&(?!quot;))*+&quot;|(?<single>&\#0?39;)(?:[^&]++|&(?!\#0?39;))*+&\#0?39;';
+
+		$filled = preg_replace_callback('~' . $quoted . '|(?:(?!&quot;|&\#0?39;)[^\s"\'])++~s', function ($part) use ($values)
+		{
+			if (strpos($part[0], '{') === false)
+			{
+				return $part[0];
+			}
+
+			$quote = !empty($part['quote']) ? $part['quote'] : (!empty($part['stored']) ? '&quot;' : (!empty($part['single']) ? $part['single'] : ''));
+			$end = ($quote === '') ? '' : (string) substr($part[0], strrpos($part[0], $quote[0]));
+			$typed = (string) substr($part[0], strlen($quote), strlen($part[0]) - strlen($quote) - strlen($end));
+			$filled = e107::getParser()->parseTemplate($typed, true, $values);
+			$ends = array('' => array(), '"' => array('"' => '&#x22;'), "'" => array("'" => '&#x27;'), '&quot;' => array('"' => '&#x22;', "'" => '&#x27;', '&quot;' => '&#x22;'));
+			$single = array('"' => '&#x22;', "'" => '&#x27;', '&#039;' => '&#x27;', '&#39;' => '&#x27;');
+
+			return $quote . strtr($filled, isset($ends[$quote]) ? $ends[$quote] : $single) . $end;
+		}, $tag);
+
+		return ($filled === null) ? $tag : $filled;
 	}
 
 
