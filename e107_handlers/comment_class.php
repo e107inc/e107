@@ -1896,7 +1896,16 @@ class comment
 					$comment_author_name = $row['comment_author_name'];
 					$ret['comment_author'] = (USERID ? "<a href='".e107::getUrl()->create('user/profile/view', array('id' => $comment_author_id, 'name' => $comment_author_name))."'>".$tp->attributeValue($comment_author_name)."</a>" : $tp->attributeValue($comment_author_name));
 					//comment text
-					$comment = strip_tags(preg_replace('/\[[^\]\n]*+(?:\]|(*SKIP)(*F))/', '', e107::getBB()->withoutHideBlocks($row['comment_comment']))); // remove bbcode - but leave text in between
+					$comment = e107::getBB()->withoutHideBlocks($row['comment_comment']);
+					$open = stripos($comment, '[hide');
+
+					if($open !== false && strlen($row['comment_comment']) > 4000)
+					{
+						$comment = (string) substr($comment, 0, $open);
+						$open = false;
+					}
+
+					$comment = strip_tags($open === false ? preg_replace('/\[[^\]\n]*+(?:\]|(*SKIP)(*F))/', '', $comment) : preg_replace('~<br\s*/?>\n?~i', "\n", $tp->toHTML($row['comment_comment'], true))); // remove bbcode - but leave text in between
 					$ret['comment_comment'] = $tp->toHTML($comment, false, "", "", $pref['main_wordwrap']);
 					//subject
 					$ret['comment_subject'] = $tp->toHTML($tp->storedHtmlWithoutScript($row['comment_subject'], false), true);

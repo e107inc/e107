@@ -24,6 +24,37 @@ class commentListTextTest extends \Test\Unit
 		self::assertSame(array('cmtlist open closing', 'cmtlist plain'), $this->listed(array('cmtlist open [hide]pelicanword [b]walrusword[/b][/hide] closing', 'cmtlist [HIDE=x]pelicanword[/HIDE]plain')));
 	}
 
+	public function testAHideTagWithoutABlockIsShownAsOnThePageOfTheComment()
+	{
+		$texts = array('cmtlist open [HIDE] pelicanword [h[/hide] closing', 'cmtlist use the [hide] tag [b]like[/b] that');
+		$page = array();
+
+		foreach ($texts as $text)
+		{
+			$page[] = trim(preg_replace('/\s+/', ' ', strip_tags(e107::getParser()->toHTML($text, true))));
+		}
+
+		self::assertStringNotContainsString('pelicanword', $page[0]);
+		self::assertStringContainsString('tag like that', $page[1]);
+		self::assertSame($page, $this->listed($texts));
+	}
+
+	public function testTheLinesOfACommentWithAHideTagStayApart()
+	{
+		self::assertSame(array('cmtlist one two the [hide] tag'), $this->listed(array("cmtlist one\ntwo the [hide] tag"), ' '));
+	}
+
+	public function testALongCommentIsListedUpToItsFirstHideTagWithoutABlock()
+	{
+		$texts = array(
+			'cmtlist a before '.str_repeat('[/hide][hide ', 5000),
+			'cmtlist b [hide]pelicanword[/hide]between '.str_repeat('[b]c[/b]', 600).' [hide]walrusword',
+			'cmtlist c before [hide '.str_repeat('<', 60000),
+		);
+
+		self::assertSame(array('cmtlist a before', 'cmtlist b between '.str_repeat('c', 600), 'cmtlist c before'), $this->listed($texts));
+	}
+
 	/**
 	 * @dataProvider longBlocks
 	 */
@@ -49,7 +80,7 @@ class commentListTextTest extends \Test\Unit
 	 * @param string[] $texts comments on one news item, each beginning with cmtlist
 	 * @return string[] what the list shows of each, sorted
 	 */
-	private function listed(array $texts)
+	private function listed(array $texts, $lineBreak = '')
 	{
 		$db = e107::getDb();
 		$news = (int) $db->insert('news', \Test\Rows::news(array('news_title' => 'cmtlist', 'news_datestamp' => time() - 60, 'news_start' => 0)));
@@ -71,7 +102,7 @@ class commentListTextTest extends \Test\Unit
 			{
 				if (strpos((string) $entry['comment_comment'], 'cmtlist') !== false)
 				{
-					$shown[] = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($entry['comment_comment']), ENT_QUOTES, 'UTF-8')));
+					$shown[] = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(str_replace('<br', $lineBreak.'<br', $entry['comment_comment'])), ENT_QUOTES, 'UTF-8')));
 				}
 			}
 		}
