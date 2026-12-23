@@ -2577,11 +2577,16 @@ EXPECTED;
 	public function testAnEndTagInCapitalsEndsAnIframeWhateverTheLocale()
 	{
 		$stored = "<p>a</p><iframe></IFRAME\n><b d=&quot;e&quot;>c</b></iframe>";
+		$read = function() use ($stored)
+		{
+			return array($this->tp->toHTML($stored, true, 'BODY'), $this->tp->toEmail($stored), $this->tp->toRss($stored, true));
+		};
+		$read();
 		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
 
 		try
 		{
-			$shown = array($this->tp->toHTML($stored, true, 'BODY'), $this->tp->toEmail($stored), $this->tp->toRss($stored, true));
+			$shown = $read();
 		}
 		finally
 		{
@@ -2626,6 +2631,7 @@ EXPECTED;
 			'a block bbcode in a value'  => array('<b title=&quot;[HIDE]c[/HIDE]&quot;>d</b>[hide][HIDE]e[/HIDE][/hide]'),
 			'a block bbcode in a broken one' => array('[/code][link=[HIDE][url=[/code][/HIDE]'),
 			'a block bbcode begun twice' => array('[HIDE]b[HIDE]c[/HIDE]'),
+			'a block bbcode ended in small letters' => array('[quote[HIDE]b[/hide]c'),
 			'a picture as a bbcode'      => array('[IMG]{e_IMAGE}logo.png[/IMG]'),
 			'a script and a style'       => array('<SCRIPT>b</SCRIPT>c<STYLE>d</STYLE>'),
 		);
@@ -2659,11 +2665,13 @@ EXPECTED;
 
 	public function testAnAddressIsReadBehindAHideBlockWhateverTheLocale()
 	{
+		$stored = '<a href="[HIDE]b[/HIDE]java{e_CORE}script:c">d</a>';
+		$this->tp->cleanHtml($stored);
 		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
 
 		try
 		{
-			$html = $this->tp->cleanHtml('<a href="[HIDE]b[/HIDE]java{e_CORE}script:c">d</a>');
+			$html = $this->tp->cleanHtml($stored);
 		}
 		finally
 		{
