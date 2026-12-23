@@ -2637,12 +2637,18 @@ class e_form
 			$options['wysiwyg'] = true;
 		}
 
-		$source = e107::wysiwyg($options['wysiwyg'], true) === 'tinymce4' ? $this->sourceOf($value) : null;
+		$isRichText = e107::wysiwyg($options['wysiwyg'], true) === 'tinymce4';
+		$source = $isRichText ? $this->sourceOf($value) : null;
+		$leftOut = array();
 		$options['class'] 	= 'tbox bbarea '.($size ? ' '.$size : '').($source === null ? ' e-wysiwyg' : '').' e-autoheight form-control';
 
 		if ($source !== null)
 		{
 			$value = htmlspecialchars($source, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		}
+		elseif ($isRichText)
+		{
+			$value = $this->asItIsPosted($value, $leftOut);
 		}
 
 		if (isset($options['id']) && !empty($options['id']))
@@ -2671,12 +2677,14 @@ class e_form
 		<div class='field-spacer'><!-- --></div>\n";
 
 
-		if($source !== null)
+		if($source !== null || $leftOut)
 		{
 			e107::lan('tinymce4');
-			$ret .= "<div class='alert alert-warning'>".$this->asElementContent(defset('LAN_TMCE_AS_SOURCE'))."</div>\n";
+			$sentence = ($source !== null) ? defset('LAN_TMCE_AS_SOURCE') : str_replace('[x]', implode(', ', $leftOut), defset('LAN_TMCE_NOT_KEPT'));
+			$ret .= "<div class='alert alert-warning'>".$this->asElementContent($sentence)."</div>\n";
 		}
-		elseif(e107::wysiwyg() === true) // && $wysiwyg !== false)
+
+		if($source === null && e107::wysiwyg() === true) // && $wysiwyg !== false)
 		{
 			$eParseList = e107::getConfig()->get('e_parse_list');
 
@@ -2703,7 +2711,7 @@ class e_form
             }
 
         }
-        else 
+        elseif($source === null)
         {
             $ret .=	e107::getBB()->renderButtons($template,$help_tagid);
         }
@@ -2742,7 +2750,16 @@ class e_form
 	 */
 	protected function boxShows($text, $stored = '')
 	{
-		self::$textsInBoxes[md5(is_string($text) ? $text : '')] = $stored;
+		self::$textsInBoxes[md5(is_string($text) ? $this->inABox($text) : '')] = $stored;
+	}
+
+	/**
+	 * @param string $text
+	 * @return string $text as a browser has it in a box: with one kind of line break, and without a NUL
+	 */
+	private function inABox($text)
+	{
+		return str_replace(array("\r\n", "\r", "\0"), array("\n", "\n", "\xEF\xBF\xBD"), $text);
 	}
 
 	/**
@@ -2751,7 +2768,7 @@ class e_form
 	 */
 	private function sourceOf($value)
 	{
-		$text = html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+		$text = $this->inABox(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 		$hash = md5($text);
 
 		if (!isset(self::$textsInBoxes[$hash]) || !check_class(e107::getPref('post_html')) || !check_class(e107::getPref('post_script', e_UC_NOBODY)))
@@ -2760,10 +2777,61 @@ class e_form
 		}
 
 		$stored = self::$textsInBoxes[$hash];
-		$source = ($stored === '') ? $text : $this->tp->textStoredAs($stored);
+		$source = ($stored === '') ? $text : $this->inABox($this->tp->textStoredAs($stored));
 		$this->tp->toDBLeavingOutScript($source, $leftOut);
 
 		return empty($leftOut) ? null : $source;
+	}
+
+	/**
+	 * @param mixed    $value   the content of a box that the rich-text editor reads as HTML
+	 * @param string[] $leftOut set to the names of the tags and attributes that the text loses, where the current user may post script
+	 * @return mixed the content from which a form that is sent before the editor runs saves the text that the box shows
+	 */
+	private function asItIsPosted($value, &$leftOut)
+	{
+		if (!is_string($value) || !check_class(e107::getPref('post_html')))
+		{
+			return $value;
+		}
+
+		$text = $this->inABox(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+		$isDecodedAgain = strpos($text, '[html]') === false;
+		$isAsStored = $isDecodedAgain && strpbrk($text, '"\'') === false && !$this->isTyped($text);
+		$quotes = array('&quot;' => '"', '&#039;' => "'");
+		$posted = $isAsStored ? strtr($text, $quotes) : $text;
+
+		if (check_class(e107::getPref('post_script', e_UC_NOBODY)))
+		{
+			$kept = $this->tp->toDBLeavingOutScript($posted, $leftOut);
+
+			if ($kept !== $this->tp->toDBWithoutWarning($posted))
+			{
+				$posted = $this->tp->textStoredAs($kept);
+				$posted = $isDecodedAgain ? strtr($posted, array('&quot;' => '&amp;quot;', '&#039;' => '&amp;#039;', '\\' => '&#092;')) : $posted;
+			}
+		}
+
+		return htmlspecialchars($posted, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
+
+	/**
+	 * @param string $text what a box shows
+	 * @return bool whether somebody has just typed it, so that it comes back to them instead of from the database
+	 */
+	private function isTyped($text)
+	{
+		$hash = md5($text);
+		$isTyped = isset(self::$textsInBoxes[$hash]) && self::$textsInBoxes[$hash] === '';
+		$sent = isset($_POST) ? $_POST : array();
+
+		array_walk_recursive($sent, function ($typed) use ($text, &$isTyped)
+		{
+			$typed = $this->inABox((string) $typed);
+			$isTyped = $isTyped || in_array($text, array($typed, html_entity_decode($typed, ENT_QUOTES | ENT_HTML5, 'UTF-8')), true);
+		});
+
+		return $isTyped;
 	}
 
 	/**

@@ -155,6 +155,19 @@ class forum_post_shortcodesTest extends \Codeception\Test\Unit
 		$this->assertTheEditorGetsTheQuotedLinkAsWritten($entry, $author);
 	}
 
+	/**
+	 * A reply that is sent before the rich-text editor runs quotes the post as it is.
+	 */
+	public function testAReplySentAsItsBoxStandsKeepsTheQuotedPost()
+	{
+		$stored = $this->withPostClasses(e_UC_PUBLIC, e_UC_PUBLIC, function ()
+		{
+			return e107::getParser()->toDB($this->richTextBox('quote', self::QUOTED_LINK));
+		});
+
+		self::assertSame("[quote=admin]\n".self::QUOTED_LINK."\n[/quote]", trim(str_replace('&#61;', '=', $stored)));
+	}
+
 	/** @return array[] a post as stored and its author's name */
 	public function markerMakers()
 	{

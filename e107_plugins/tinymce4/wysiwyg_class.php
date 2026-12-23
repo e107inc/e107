@@ -368,6 +368,7 @@ class wysiwyg
 
 		e107::lan('tinymce4');
 		$ret['e107_not_converted'] = $this->message('LAN_TMCE_NOT_CONVERTED');
+		$ret['e107_not_read'] = $this->message('LAN_TMCE_NOT_READ');
 
 		if(check_class(e107::getPref('post_script', e_UC_NOBODY)))
 		{

@@ -117,9 +117,12 @@ class wysiwygTest extends \Codeception\Test\Unit
 			{
 				return $this->optionsRenderedForThemeTemplate('');
 			});
-			$notConverted = json_decode($rendered['e107_not_converted']);
 
-			$this->assertStringContainsString('has not been saved', $notConverted[0]);
+			foreach(array('e107_not_converted', 'e107_not_read') as $option)
+			{
+				$text = json_decode($rendered[$option]);
+				$this->assertStringContainsString('has not been saved', $text[0]);
+			}
 
 			foreach(array('e107_left_out' => '[x]', 'e107_not_kept' => '[x]', 'e107_not_saved' => '[x]', 'e107_as_source' => 'source code') as $option => $holds)
 			{
