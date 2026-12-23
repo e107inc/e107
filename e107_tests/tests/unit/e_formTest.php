@@ -537,12 +537,8 @@ class e_formTest extends \Codeception\Test\Unit
 	 */
 	public function testTheEditorShowsAndSavesTheTextOfThePage()
 	{
-		@define('TINYMCE_UNIT_TEST', true);
-		require_once(e_PLUGIN.'tinymce4/plugins/e107/parser.php');
-
 		$form = $this;
-		$editor = $this->make('e107TinyMceParser');
-		$editor->setHtmlClass(e_UC_PUBLIC);
+		$editor = $this->parserOfTheEditor();
 
 		foreach (array(e_UC_PUBLIC, e_UC_NOBODY) as $class)
 		{
@@ -585,6 +581,20 @@ class e_formTest extends \Codeception\Test\Unit
 				}
 			}, $class);
 		}
+	}
+
+	/**
+	 * @return e107TinyMceParser that somebody who may post HTML gets
+	 */
+	private function parserOfTheEditor()
+	{
+		@define('TINYMCE_UNIT_TEST', true);
+		require_once(e_PLUGIN.'tinymce4/plugins/e107/parser.php');
+
+		$editor = $this->make('e107TinyMceParser');
+		$editor->setHtmlClass(e_UC_PUBLIC);
+
+		return $editor;
 	}
 
 	/**
@@ -707,6 +717,101 @@ class e_formTest extends \Codeception\Test\Unit
 					$form->assertStringContainsString('e-wysiwyg', $box);
 					$form->assertStringContainsString('>'.htmlspecialchars($mayPostScript ? $kept : $given, ENT_QUOTES).'</textarea>', $box);
 					$form->assertSame($mayPostScript, strpos($box, 'this will be left out: onclick, script.') !== false, $box);
+				}
+			}, $class);
+		}
+	}
+
+	/**
+	 * A stored text that the page shows without script, because it can be read in two ways, isn't taken for one with script of its author's own.
+	 */
+	public function testATextThatCanBeReadInTwoWaysOpensAsThePageShowsIt()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			$tp = e107::getParser();
+			$text = '<p>a</p><p><a href=&quot;#&quot; title=&#039;&quot;&{&#039; data-x=1 b=}&#039;>c</a></p>';
+
+			foreach (array($text, '[html]'.$text.'[/html]') as $stored)
+			{
+				$form->assertTrue($tp->isInDoubt($stored), $stored);
+
+				$box = $form->editorBox($form->modelOf(array('body' => $stored)));
+				$saved = $tp->toDB($form->editorBoxText(array('body' => $stored)));
+
+				$form->assertStringContainsString('e-wysiwyg', $box);
+				$form->assertStringContainsString('this will be left out: data-x.', $box);
+				$form->assertStringNotContainsString('data-x', $saved);
+				$form->assertStringContainsString('>c</a></p>', $saved);
+				$form->assertFalse($tp->isInDoubt($saved), $saved);
+			}
+		});
+	}
+
+	/**
+	 * @return string[] stored texts that can be read in two ways
+	 */
+	public function textsInDoubt()
+	{
+		return array(
+			'<p>a</p><p><a href=&quot;#&quot; title=&#039;&quot;&{&#039; onclick=b() x=}&#039;>c</a></p>',
+			'<p title=&quot;<!-- a &quot; onclick=b() --> c&quot;>d</p>',
+			'<p title=&quot;a &{ &amp;quot;b&amp;quot; c&quot; onclick=&quot;d()&quot;>e</p>',
+		);
+	}
+
+	public function testATextInDoubtOpenedBySomebodyWhoMayPostScriptIsSavedAsThePageShowsIt()
+	{
+		$form = $this;
+		$editor = $this->parserOfTheEditor();
+		$this->whereEverybodyMayPostScript(function () use ($form, $editor)
+		{
+			$tp = e107::getParser();
+
+			foreach ($form->textsInDoubt() as $row)
+			{
+				foreach (array($row, '[html]'.$row.'[/html]') as $stored)
+				{
+					$page = $form->asTheBrowserHasIt($tp->toHTML($stored, true, 'BODY'));
+					$box = $form->editorBox($form->modelOf(array('body' => $stored)));
+					$text = $form->textOfBox($box);
+					$ways = array($text, $editor->toDB($form->asTheBrowserHasIt($editor->toHTML($text))));
+
+					$form->assertTrue($tp->isInDoubt($stored), $stored);
+					$form->assertStringContainsString('e-wysiwyg', $box, $stored);
+
+					foreach ($ways as $posted)
+					{
+						$saved = $tp->toDB($form->asABrowserPosts($posted));
+
+						$form->assertSame($page, $form->asTheBrowserHasIt($tp->toHTML($saved, true, 'BODY')), $stored);
+						$form->assertFalse($tp->isInDoubt($saved), $saved);
+					}
+				}
+			}
+		});
+	}
+
+	public function testTheEditorShowsTheSameReadingOfATextAsThePage()
+	{
+		$form = $this;
+		$editor = $this->parserOfTheEditor();
+
+		foreach (array(e_UC_PUBLIC, e_UC_NOBODY) as $class)
+		{
+			$this->whereEverybodyMayPostScript(function () use ($form, $editor)
+			{
+				$tp = e107::getParser();
+
+				foreach ($form->textsInDoubt() as $stored)
+				{
+					$page = $form->asTheBrowserHasIt($tp->toHTML($stored, true, 'BODY'));
+					$text = $form->textOfBox($form->editorBox($form->modelOf(array('body' => $stored))));
+
+					$form->assertTrue($tp->isInDoubt($stored), $stored);
+					$form->assertStringNotContainsString('onclick="', $page);
+					$form->assertSame($page, $form->asTheBrowserHasIt($editor->toHTML($text)), $stored);
 				}
 			}, $class);
 		}

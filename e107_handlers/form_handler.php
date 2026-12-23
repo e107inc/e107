@@ -2777,6 +2777,12 @@ class e_form
 		}
 
 		$stored = self::$textsInBoxes[$hash];
+
+		if ($stored !== '' && $this->tp->isInDoubt($stored))
+		{
+			return null;
+		}
+
 		$source = ($stored === '') ? $text : $this->inABox($this->tp->textStoredAs($stored));
 		$this->tp->toDBLeavingOutScript($source, $leftOut);
 
@@ -2810,6 +2816,11 @@ class e_form
 				$posted = $this->tp->textStoredAs($kept);
 				$posted = $isDecodedAgain ? strtr($posted, array('&quot;' => '&amp;quot;', '&#039;' => '&amp;#039;', '\\' => '&#092;')) : $posted;
 			}
+		}
+
+		if ($isAsStored && $this->tp->isInDoubt($text))
+		{
+			$posted = strtr($this->tp->inOneReading($text), $quotes);
 		}
 
 		return htmlspecialchars($posted, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
