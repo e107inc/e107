@@ -754,6 +754,21 @@ class e_formTest extends \Test\Unit
 		});
 	}
 
+	public function testAnEditorBoxKeepsTheHideBlocksThatAPageLeavesOut()
+	{
+		$form = $this;
+		$this->whereEverybodyMayPostScript(function () use ($form)
+		{
+			foreach (array('<iframe src=&quot;/a&quot;>b <c</iframe>[hide]x9k[/hide]<iframe src=&quot;/d&quot;></iframe>', 'b [hide]x9k <iframe src=&quot;/a&quot;>c[/hide]</iframe>') as $stored)
+			{
+				$box = $form->editorBox($form->modelOf(array('body' => $stored)));
+
+				$form->assertStringNotContainsString('x9k', e107::getParser()->toHTML($stored, true, 'BODY'));
+				$form->assertStringContainsString('x9k', $form->textOfBox($box));
+			}
+		});
+	}
+
 	/**
 	 * @return string[] stored texts that can be read in two ways
 	 */

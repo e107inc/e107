@@ -970,6 +970,14 @@
 				'What the parser cannot render it cannot absorb, so the payload of a cut tag survives here as it did before. The cut is the defect, not the cleanup.');
 		}
 
+		public function testExcerptTextLeavesOutAHideBlockBehindAnIframe()
+		{
+			$excerpt = $this->toExcerptText('a <iframe src="/b">c <d</iframe> [hide]x9k[/hide] <iframe src="/e"></iframe>');
+
+			self::assertStringStartsWith('a ', $excerpt);
+			self::assertStringNotContainsString('x9k', $excerpt);
+		}
+
 		public function testExcerptTextKeepsTheAuthorsLineBreaksAsSpaces()
 		{
 			self::assertSame('He said something quoted earlier today',

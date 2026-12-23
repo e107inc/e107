@@ -2285,7 +2285,7 @@ class e_parse
 			return $text;
 		}
 
-		$text = $this->inOneReading($text);
+		$text = $this->inOneReading(($depth < 2 && $modifiers !== 'WYSIWYG') ? $this->withoutHideBlocksInIframes($text) : $text);
 
 		if (empty($this->pref)) // cache the prefs.
 		{
@@ -4003,7 +4003,7 @@ class e_parse
 	/**
 	 * @param string  $text stored HTML
 	 * @param bool    $codesFollow whether constants, codes or bbcode markers in $text are still to be replaced
-	 * @param array[] $hidden receives the text of each comment and each iframe, the names of the elements around it that end at the first end tag as keys, and whether it is a comment's
+	 * @param array[] $hidden receives the text of each comment and each iframe, the names of the elements around it that end at the first end tag as keys, and whether it is a comment's; for an iframe also whether its text leaves a comment open and its end tag follows; an empty text and null for a tag {@see e_parse::mayEndEarlier()}
 	 * @return string|false $text with the text of each comment and each iframe a browser reads in it encoded, as hiddenText() does; tags, script and style blocks unchanged; false if {@see e_parse::readsTwoWays()} finds a tag, or a line break follows the name in the end tag of an iframe
 	 */
 	private function inertHiddenText($text, $codesFollow = false, &$hidden = array())
@@ -4016,6 +4016,8 @@ class e_parse
 		$unclosed = false;
 		$hasNoscript = (strpos(eShims::strtolower($text), '<noscript') !== false);
 		$noscriptEnd = $codesFollow ? '#<[/{[|<\x00-\x1f]#' : '#<[/{[\x00-\x1f]#';
+		$ends = preg_split('~<(?=/(?:scr[iI]pt|style|[a-z]*+[{[])|[{[])~i', $text);
+		$lastEnd = strlen($text) - strlen((string) end($ends));
 
 		while (true)
 		{
@@ -4054,7 +4056,7 @@ class e_parse
 
 			$past = ($iframeClose === null && !$unclosed && $tag !== 'script' && $tag !== 'style') ? $this->pastTag($text, $lt) : $lt + 1;
 
-			if ($past !== $lt + 1 && $this->readsTwoWays($text, $lt, ($past === false) ? strlen($text) : $past, $hasNoscript ? $noscriptEnd : null))
+			if ($past !== $lt + 1 && $this->readsTwoWays($text, $lt, $past, $hasNoscript ? $noscriptEnd : null))
 			{
 				return false;
 			}
@@ -4063,6 +4065,10 @@ class e_parse
 			{
 				$unclosed = true;
 				$past = $lt + 1;
+			}
+			elseif ($this->mayEndEarlier((string) substr($text, $lt + 1, $past - $lt - 1), $lt < $lastEnd))
+			{
+				$hidden[] = array('', array(), false, null);
 			}
 
 			if ($iframeClose === null && preg_match('~\G<(/?)(noembed|noframes|noscr[iI]pt|textarea|t[iI]tle|xmp)(?=[\s/>])~i', $text, $match, 0, $lt))
@@ -4097,7 +4103,10 @@ class e_parse
 				{
 					return false;
 				}
-				$hidden[] = array((string) substr($text, $past, $iframeClose - $past), $open + array('iframe' => true), false);
+				$inner = (string) substr($text, $past, $iframeClose - $past);
+				$comment = strrpos($inner, '<!--');
+				$leavesOpen = $comment !== false && $iframeClose < strlen($text) && strpos($inner, '-->', $comment + 4) === false;
+				$hidden[] = array($inner, $open + array('iframe' => true), false, $leavesOpen);
 				continue;
 			}
 
@@ -4107,16 +4116,23 @@ class e_parse
 		return $out . substr($text, $copied);
 	}
 
+
+
 	/**
 	 * @param string $text
 	 * @param int    $lt   where a tag begins
-	 * @param int    $past the offset just past the tag
+	 * @param int|false $past the offset just past the tag, false if nothing ends it
 	 * @param string|null $noscriptEnd the pattern of what may be the end tag of a noscript once it is replaced, null if $text has no noscript
-	 * @return bool whether the tag holds $noscriptEnd, or a comment whose text, up to its --> or the end of $text, {@see e_parse::hiddenText()} would change, or a &{ or &&#123; with a reference to a quote after it
+	 * @return bool whether the tag is an iframe's with a comment between its encoded > and the next plain one, or holds $noscriptEnd, or a comment whose text, up to its --> or the end of $text, {@see e_parse::hiddenText()} would change, or a &{ or &&#123; with a reference to a quote after it
 	 */
 	private function readsTwoWays($text, $lt, $past, $noscriptEnd)
 	{
-		$tag = (string) substr($text, $lt + 1, $past - $lt - 1);
+		$tag = (string) substr($text, $lt + 1, (($past === false) ? strlen($text) : $past) - $lt - 1);
+
+		if ($past !== false && substr($tag, -1) !== '>' && $this->rawTextStartTag($text, $lt, array('iframe')) !== false && strpos((string) substr($text, $past, strcspn($text, '>', $past)), '<!--') !== false)
+		{
+			return true;
+		}
 
 		if ($noscriptEnd !== null && preg_match($noscriptEnd, $tag))
 		{
@@ -4150,7 +4166,9 @@ class e_parse
 	 */
 	public function isInDoubt($text)
 	{
-		return is_string($text) && $this->inertHiddenText($text) === false;
+		$hidden = array();
+
+		return is_string($text) && ($this->inertHiddenText($text, false, $hidden) === false || $this->isUnclear($text, $hidden));
 	}
 
 	/**
@@ -4170,6 +4188,8 @@ class e_parse
 			return $text;
 		}
 
+		$text = $this->withoutHideBlocksInIframes($text);
+		$count = preg_match_all($opening, $text);
 		$whole = $this->inOneReading($text);
 
 		if (!$this->isInDoubt($text) && preg_match_all($opening, $whole) === $count)
@@ -4181,12 +4201,64 @@ class e_parse
 	}
 
 	/**
+	 * For a text that is shown. The box it is edited in keeps the blocks, or saving would lose them.
+	 *
+	 * @param string $text stored HTML
+	 * @return string $text; saved again without anything from its first [hide to its last [/hide] if {@see e_parse::inertHiddenText()} finds one of them in the text of an iframe
+	 */
+	public function withoutHideBlocksInIframes($text)
+	{
+		$tag = '#\[/?h[iI]de#i';
+
+		if (!is_string($text) || !preg_match($tag, $text) || !preg_match('#<[iI]frame#i', $text))
+		{
+			return $text;
+		}
+
+		$read = $text;
+		$hidden = array();
+
+		if ($this->inertHiddenText($read, false, $hidden) === false)
+		{
+			$read = $this->savedAgain($text);
+			$hidden = array();
+
+			if ($this->inertHiddenText($read, false, $hidden) === false)
+			{
+				$hidden[] = array($read, array(), false);
+			}
+		}
+
+		foreach ($hidden as $part)
+		{
+			if (!$part[2] && preg_match($tag, $part[0]))
+			{
+				$lower = eShims::strtolower($text);
+				$start = strpos($lower, '[hide');
+				$last = strrpos($lower, '[/hide');
+
+				if ($start === false || $last === false || $last < $start)
+				{
+					return $text;
+				}
+
+				$end = strpos($text, ']', $last);
+				$behind = ($end === false) ? '' : (string) substr($text, $end + 1);
+
+				return $this->withoutHideBlocksInIframes($this->savedAgain(substr($text, 0, $start) . ' ' . $behind));
+			}
+		}
+
+		return $text;
+	}
+
+	/**
 	 * toHTML() does this first; a caller that fills codes in has to do it before that, and one that shows a stored text in parts splits what {@see e_parse::readyToSplit()} returns.
 	 *
 	 * @param string $text stored HTML
 	 * @param bool   $forMail whether $text, if a tag, a comment or an iframe can't end in two places in it, is returned with its comments and iframes as they are
 	 * @param bool   $codesFollow for a mail, whether constants, codes or bbcode markers in $text are still to be replaced
-	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when that returns false, the same of $text saved again, or all of it as text if that returns false too; with "#" before an address whose script scheme holds a control character
+	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when that returns false or $text {@see e_parse::isUnclear()}, the same of $text saved again, or all of it as text if that returns false too; with "#" before an address whose script scheme holds a control character
 	 */
 	public function inOneReading($text, $forMail = false, $codesFollow = false)
 	{
@@ -4205,7 +4277,7 @@ class e_parse
 			}, 'strval');
 		}
 
-		if (!preg_match('#<(?:!--|[iI]frame|noscr[iI]pt)|&(?:\{|&\#123;)#i', $text))
+		if (!preg_match('#<(?:!--|[iI]frame|(?:no)?scr[iI]pt|style)|&(?:\{|&\#123;)#i', $text))
 		{
 			return $text;
 		}
@@ -4217,6 +4289,10 @@ class e_parse
 		{
 			$inert = $this->inertHiddenText($this->savedAgain($text));
 		}
+		elseif ($this->isUnclear($text, $hidden, $forMail))
+		{
+			$inert = $this->inertHiddenText($this->savedAgain($inert));
+		}
 		elseif ($forMail && !$this->hidesAnEnd($hidden, $codesFollow))
 		{
 			return $text;
@@ -4224,6 +4300,66 @@ class e_parse
 
 		return ($inert === false) ? $this->hiddenText($text) : $inert;
 	}
+
+
+	/**
+	 * @param string $tag a tag without its <, as it is stored
+	 * @param bool   $endFollows whether the end tag of a script or a style, or what may become one once shortcodes and bbcodes are replaced, stands behind the start of $tag
+	 * @return bool whether $tag holds the start of an iframe without its end right after, or of a script or a style if $endFollows, or is an iframe's with an encoded quote and has a > before its end
+	 */
+	private function mayEndEarlier($tag, $endFollows)
+	{
+		return (preg_match('/^[iI]frame[^>]*+>./is', $tag) !== 0 && preg_match('/&(?:quot|#0*39);/', $tag) !== 0)
+			|| preg_match('~<[iI]frame(?![^<>{[]*+>(?:(?!&(?:quot|\#0*39);)[^<{[])*+</[iI]frame>)' . ($endFollows ? '|<(?:scr[iI]pt|style|[a-z]*+[{[])' : '') . '~is', $tag) !== 0;
+	}
+
+	/**
+	 * @param string  $text
+	 * @param array[] $hidden what {@see e_parse::inertHiddenText()} found in it
+	 * @param bool    $forMail whether the text goes into a mail or a feed, where the references that saving writes would be seen
+	 * @return bool whether an iframe in it leaves a comment open, or a tag {@see e_parse::mayEndEarlier()} and, $forMail, $text {@see e_parse::mayHoldScript()}
+	 */
+	private function isUnclear($text, array $hidden, $forMail = false)
+	{
+		$kinds = array_column($hidden, 3);
+
+		return in_array(true, $kinds, true) || (in_array(null, $kinds, true) && (!$forMail || $this->mayHoldScript($text)));
+	}
+
+	/**
+	 * @param string $text stored HTML
+	 * @return bool whether anything in it could be an event attribute, a script address or an element for authors who may post script, wherever it stands, also once everything in braces and square brackets is taken out
+	 */
+	private function mayHoldScript($text)
+	{
+		$text = preg_replace('/[\x00-\x08\x0E-\x1F\x7F]++/', '', $this->decodeReferences($this->decodeReferences($text)));
+
+		$names = '~(?<![a-z])on[a-z]++\s*+=|srcdoc|<(?:[{[]|base|embed|form|l[iI]nk|math|meta|object|scr[iI]pt|svg)|(?:s\s*+c\s*+r\s*+[iI]\s*+p\s*+t|d\s*+a\s*+t\s*+a)\s*+:~i';
+
+		for ($pass = 0; $pass < 10; $pass++)
+		{
+			if (preg_match($names, $text) !== 0)
+			{
+				return true;
+			}
+
+			$text = preg_replace('/\{[^{}]*+\}|\[[^\[\]]*+\]/', '', $text, -1, $count);
+
+			if ($count === 0)
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+
+
+
+
+
+
 
 	/**
 	 * @param string $text stored HTML
@@ -5323,8 +5459,8 @@ class e_parse
 			$text = $this->stripTagsKeepingLineBreaks($text, "\n");
 		}
 
-		$search = array('&amp;#039;', '&amp;#036;', '&#039;', '&#036;', '&#092;', '&amp;#092;');
-		$replace = array("'", '$', "'", '$', "\\", "\\");
+		$search = array('&amp;#039;', '&amp;#036;', '&#039;', '&#036;', '&#092;', '&amp;#092;', '&#62;', '&#x22;');
+		$replace = array("'", '$', "'", '$', "\\", "\\", '>', '"');
 
 		return str_replace($search, $replace, $text);
 

@@ -383,7 +383,7 @@ EXPECTED;
 			),
 			'an iframe with a comment in its title'    => array(
 				'<iframe src=&quot;/x&quot; title=&quot;<!---->&quot;>[b]a[/b]</iframe><img title=&quot; onclick=bad() &quot;>',
-				'<iframe src="/x" title="<!---->">&#91;b]a&#91;/b]</iframe><img title=" onclick=bad() ">',
+				'<iframe src="/x" title="&lt;!----&#62;">&amp;#91;b]a&amp;#91;/b]</iframe><img title=" onclick&#61;bad() ">',
 			),
 			'after an iframe with no text'             => array(
 				'<iframe src=&quot;/x&quot;></iframe><p>a</p><b title=&quot;&{</iframe><img src=x onclick=bad()>}&quot;>b</b>',
@@ -515,6 +515,17 @@ EXPECTED;
 			'<p title=&quot;a &&#123;x&#125; b&quot;>t</p>',
 			'<p title=&#039;a &quot;&{ b&#039;>t',
 			'<p title=&quot;<!-- <b>x</b> -->&quot;>t</p>',
+			'<iframe src=&quot;/x&quot;><!-- x</iframe><p>t</p>',
+			'<iframe src=&quot;/x>y&quot;></iframe><p>t</p>',
+			'<iframe title=&quot;<!-- x&quot;></iframe><p>t</p>',
+			'<iframe title=&quot;x&quot;&gt;<!--> y</iframe><p>t</p>',
+			'<a href=&quot;/x?<iframe>&quot;>y</a><p>t</p>',
+			'<a href=&quot;/x?<IFRAME/&quot;>y</a><p>t</p>',
+			'<a title=&quot;<iframe></iframes>&quot;>y</a><p>t</p>',
+			'<b data-<iframe>y</b><p title=&quot;x&quot;>t</p>',
+			'<a title=&quot;<iframe>[b]</iframe>&quot;>y</a><p>t</p>',
+			'<a href=&quot;/x?<style>&quot;>y</a><p title=&quot;</style>&quot;>t</p>',
+			'<a href=&quot;/x?<script>&quot;>y</a><p title=&quot;</script>&quot;>t</p>',
 		);
 
 		foreach ($rows as $row)
@@ -523,7 +534,7 @@ EXPECTED;
 			self::assertFalse($this->tp->isInDoubt($this->tp->inOneReading($row)), $row);
 		}
 
-		foreach (array('', null, 'a &{x} &quot;b&quot;', '<p title=&quot;a &amp;{x} b&quot;>t</p>', '<!-- <b>x</b> --><p>t</p>', '<iframe src=&quot;/x&quot;><b>x</b></iframe>') as $text)
+		foreach (array('', null, 'a &{x} &quot;b&quot;', '<p title=&quot;a &amp;{x} b&quot;>t</p>', '<!-- <b>x</b> --><p>t</p>', '<iframe src=&quot;/x&quot;><b>x</b></iframe>', '<iframe src=&quot;/x&quot;><!-- x --></iframe>', '<iframe title=&quot;x &gt; y&quot;><!-- z --></iframe>', '<a title=&quot;<style>&quot; onclick=&quot;z()&quot;>y</a>', '<a title=&quot;<iframe src=&#039;/x&#039;></iframe>&quot; onclick=&quot;z()&quot;>y</a>', '<iframe title=&quot;&lt;!-- x&quot;></iframe>', '<iframe title="x > y"></iframe>', '<a title=&quot;&lt;iframe&gt;&quot;>x</a>') as $text)
 		{
 			self::assertFalse($this->tp->isInDoubt($text));
 		}
@@ -619,19 +630,19 @@ EXPECTED;
 		$tests = array(
 			'start tag split by a script'               => array(
 				'<scr<script x>y</script>ipt>bad()</script>',
-				'<scr&lt;script x>y</script>ipt>bad()</script>',
+				'yipt&#62;bad()',
 			),
 			'script opened in a quoted value'           => array(
 				'<a href="<script x>">a</a><b </script>b</b><i title=" tabindex=1 autofocus onfocus=bad() ">z</i>',
-				'<a href="&lt;script x>">a</a><b </script>b</b><i title=" tabindex=1 autofocus onfocus=bad() ">z</i>',
+				'<a href="&lt;script%20x&#62;">a</a><b>b</b><i title=" tabindex&#61;1 autofocus onfocus&#61;bad() ">z</i>',
 			),
 			'script opened in a value quoted as stored' => array(
 				'<a href=&quot;<script x>&quot;>a</a><b </script>b</b><i title=&quot; tabindex=1 autofocus onfocus=bad() &quot;>z</i>',
-				'<a href="&lt;script x>">a</a><b </script>b</b><i title=" tabindex=1 autofocus onfocus=bad() ">z</i>',
+				'<a href="&lt;script%20x&#62;">a</a><b>b</b><i title=" tabindex&#61;1 autofocus onfocus&#61;bad() ">z</i>',
 			),
 			'script opened in a stored value with a >'  => array(
 				'<a title=&quot;a>b<script x>&quot;</script>&quot; onfocus=bad() y=&quot;>',
-				'<a title="a>b&lt;script x>"</script>" onfocus=bad() y=">',
+				'<a title="a&#62;b&lt;script x&#62;">" onfocus=bad() y="&#62;</a>',
 			),
 			'script opened in noscript text'            => array(
 				'<noscript><script x>a</noscript><b title="</script>" class="c">q</b>',
@@ -654,7 +665,7 @@ EXPECTED;
 
 		$table = $this->tp->toHTML('x [table]<tr><td><a href=&quot;<script x>&quot;>a</a><b </script>b</b><i title=&quot; onfocus=bad() &quot;>z</i></td></tr>[/table]', true, 'USER_BODY');
 
-		self::assertStringContainsString('<td><a href="&lt;script x>">a</a><b </script>b</b><i title=" onfocus=bad() ">z</i></td>', $table, 'script opened in a value inside [table]');
+		self::assertStringContainsString('<td><a href="&lt;script%20x&#62;">a</a><b>b</b><i title=" onfocus&#61;bad() ">z</i></td>', $table, 'script opened in a value inside [table]');
 
 		$html = $this->tp->toHTML('a [html]<p>x</p><script&gt;<script x><details open ontoggle=bad()></script>[/html] b', true, 'USER_BODY');
 
@@ -681,7 +692,6 @@ EXPECTED;
 			'script whose start tag ends once restored' => array('a<script&gt;bad()</script>b', 'USER_BODY', 'ab'),
 			'uppercase script ending once restored'     => array('a<SCRIPT&gt;bad()</SCRIPT>b', 'USER_BODY', 'ab'),
 			'script whose end tag ends once restored'   => array('<script x><img src=x ontoggle=bad()></script&gt;</script>', 'USER_BODY', '</script>'),
-			'script ending once restored, then text'    => array('<script x>a</script&gt;<textarea></script><i title="<script x>"><b></script>', 'USER_BODY', '<textarea></script><i title="&lt;script x>"><b></script></textarea>'),
 			'style whose start tag ends once restored'  => array('x<style&gt;<details open ontoggle=bad()>', 'USER_BODY', 'x<style><details open ontoggle=bad()></style>'),
 			'script whose end tag has a space'          => array('<p>a</p><script x>ok()</script><script y>bad()</script >', 'USER_BODY', '<p>a</p>'),
 			'script with no end tag'                    => array('<script>bad()', 'USER_BODY', ''),
@@ -696,6 +706,11 @@ EXPECTED;
 		$quoted = $this->tp->toHTML('<p>x</p><script>var a = &#039;<a href=&quot;&#039;;</script><script src=&quot;w.js&quot;></script>', false, 'BODY');
 
 		self::assertStringContainsString('<script src="w.js"></script>', $quoted, 'script after a script holding a quote');
+
+		$ended = $this->tp->toHTML('<script x>a</script&gt;<textarea></script><i title="<script x>"><b></script>', false, 'USER_BODY');
+
+		self::assertStringNotContainsString('<script', $ended, 'script ending once restored, then text');
+		self::assertStringNotContainsString('a', strip_tags($ended), 'script ending once restored, then text');
 	}
 
 	public function testToHTMLStripsTheBlockBbcodesAStripListNames()
@@ -2574,6 +2589,54 @@ EXPECTED;
 		self::assertSame(str_replace('&quot;', '"', $stored), $this->tp->toEmail($stored));
 	}
 
+	public function testATextWithACommentLeftOpenInAnIframeIsShownAsItIsSavedNow()
+	{
+		$stored = '<p>a</p><iframe src=&quot;https://e107.org/&quot;><!-- %s</iframe><p>b <b d=&quot;e&quot;>c</b> <a href=&quot;/f&quot;>g</a></p>';
+		$shown = '<p>a</p><iframe src="https://e107.org/"><!-- %s</iframe><p>b <b%s>c</b> <a href="/f">g</a></p>';
+		$tests = array(
+			'x'     => sprintf($shown, 'x-->', ''),
+			'x -->' => sprintf($shown, 'x -->', ' d="e"'),
+		);
+
+		foreach ($tests as $comment => $expected)
+		{
+			$text = sprintf($stored, $comment);
+
+			self::assertSame($expected, $this->tp->toHTML($text, true, 'BODY'));
+			self::assertSame($expected, $this->tp->toEmail($text));
+			self::assertSame('<![CDATA[' . $expected . ']]>', $this->tp->toRss($text, true));
+		}
+	}
+
+	public function testATagWithAnIframeInAValueIsShownAsItIsSavedNow()
+	{
+		$stored = '<p>a</p><a href=&quot;/b?<iframe>&quot; onclick=&quot;c()&quot;>d</a><p>e <a href=&quot;/f&quot;>g</a></p>';
+		$shown = '<p>a</p><a href="/b?&lt;iframe&#62;">d</a><p>e <a href="/f">g</a></p>';
+
+		self::assertSame($shown, $this->tp->toHTML($stored, true, 'BODY'));
+		self::assertSame($shown, $this->tp->toEmail($stored));
+		self::assertStringContainsString('<p>e <a href="/f">g</a></p>', $this->tp->toRss($stored, true));
+	}
+
+	public function testABracketInAValueStaysTheSameToAReader()
+	{
+		$tests = array(
+			'<img src=&quot;/a?b=<iframe>&quot;><p>c</p>' => array('<img src="/a?b=<iframe>"><p>c</p>', 'c'),
+			'<a data-b=&quot;<iframe src=&#039;/c&#039;></iframe>&quot; onclick=&quot;d()&quot;>e</a>' => array('<a data-b="<iframe src=\'/c\'></iframe>" onclick="d()">e</a>', 'e'),
+			'<iframe src=&quot;/a?b=c>d&quot; title=&quot;e > f&quot;><!-- g --></iframe><p title=&quot;h&quot;>i &gt; &quot;j&quot;</p>' => array('<iframe src="/a?b=c>d" title="e > f"><!-- g --></iframe><p title="h">i > "j"</p>', 'i > "j"'),
+		);
+
+		foreach ($tests as $stored => $expected)
+		{
+			$sent = str_replace('i > "j"', 'i &gt; "j"', $expected[0]);
+
+			self::assertSame($this->elementsRead($expected[0]), $this->elementsRead($this->tp->toHTML($stored, true, 'BODY')));
+			self::assertSame($expected[1], $this->tp->toText($stored));
+			self::assertSame($sent, $this->tp->toEmail($stored));
+			self::assertSame('<![CDATA[' . str_replace('&gt;', '&amp;gt;', $sent) . ']]>', $this->tp->toRss($stored, true));
+		}
+	}
+
 	public function testAnEndTagInCapitalsEndsAnIframeWhateverTheLocale()
 	{
 		$stored = "<p>a</p><iframe></IFRAME\n><b d=&quot;e&quot;>c</b></iframe>";
@@ -2661,6 +2724,114 @@ EXPECTED;
 		}
 
 		self::assertSame($expected, $shown);
+	}
+
+	/**
+	 * @param string $stored
+	 * @param bool   $mayRead whether the reader may see what a hide block holds
+	 * @return string the page, and after it the parts of the page with a break behind $stored
+	 */
+	private function shownTo($stored, $mayRead)
+	{
+		global $e_hide_allowed;
+		$was = $e_hide_allowed;
+		$e_hide_allowed = $mayRead;
+		$html = $this->tp->toHTML($stored, true, 'BODY');
+
+		foreach (explode('[newpage]', $this->tp->readyToSplit($stored . '[newpage]h', 'newpage')) as $part)
+		{
+			$html .= $this->tp->toHTML($part, true, 'BODY');
+		}
+
+		$e_hide_allowed = $was;
+
+		return $html;
+	}
+
+	public function testAHideBlockStaysHiddenWhereAnIframeTakesInATagOfIt()
+	{
+		$texts = array(
+			'<iframe src="/a">b <c</iframe> [hide]x9k[/hide] <iframe src="/d"></iframe>',
+			'<iframe src="/a">b <c</iframe> <p>e</p> <iframe src="/d"></iframe> [HIDE=253]x9k[/HIDE] <iframe src="/d"></iframe>',
+			'e [hide]f <iframe src="/a">b <c</iframe> x9k[/hide] g <iframe src="/d"></iframe>',
+			'<iframe src="/a">[hide]x9k[/hide]</iframe> e',
+			'e [hide]x9k <iframe src="/a">b[/hide]</iframe> f',
+			'<iframe src="/a">[hide]</iframe>x9k[/hide] e',
+			'[hide]<iframe>[/hide]</iframe>x9k[/hide]',
+			'[hide]x9k <iframe src="/a">b [hide] c</iframe> x9k[/hide] <p>d</p>',
+			'[hide]x9k <iframe src="/a">b [/hide] c</iframe> x9k[/hide] <p>d</p>',
+			'[HIDE]a<iframe src="/f">[/hide]</iframe>x9k[/HIDE] b',
+			'[hide=x]<iframe>x9k[hide]</iframe>[/hide]',
+			'[hide]a<iframe>[/hide] <b</iframe>x9k[/hide]',
+			"<iframe src=\"/a\">[hide]x9k[/hide]</iframe\n>e",
+			'<p>e</p><iframe src=&quot;/a>f&quot;>b <c</iframe> [hide]<iframe src=&quot;/d>g&quot;>h</iframe>x9k[/hide]',
+			'<p title=&quot;<!-- a &quot; --> c&quot;>d</p><iframe src="/a">b <c</iframe> [hide]x9k[/hide] <iframe src="/d"></iframe>',
+		);
+
+		foreach ($texts as $text)
+		{
+			$saved = $this->tp->toDB($text);
+			self::assertStringContainsString('x9k', $saved);
+
+			foreach (array($text, $saved) as $stored)
+			{
+				self::assertStringNotContainsString('x9k', $this->shownTo($stored, false), $stored);
+			}
+
+			self::assertStringContainsString('x9k', $this->tp->inOneReading($text), 'The box it is edited in keeps it.');
+		}
+
+		self::assertStringNotContainsString('x9k', $this->shownTo($this->tp->toDB($texts[0], false, false, 'no_html'), false));
+	}
+
+	public function testTheRichTextBoxKeepsAHideBlockThatAnIframeTakesIn()
+	{
+		foreach (array('<iframe src="/a">b <c</iframe> [hide]x9k[/hide] <iframe src="/d"></iframe>', '<iframe src="/a">[hide]x9k[/hide]</iframe> e') as $text)
+		{
+			self::assertStringContainsString('x9k', $this->tp->toHTML($text, true, 'WYSIWYG'));
+			self::assertStringNotContainsString('x9k', $this->tp->toHTML($text, true, 'BODY'));
+		}
+	}
+
+	public function testALongTextOfHideTagsAndIframesIsShownInTime()
+	{
+		$start = microtime(true);
+		$html = $this->tp->toHTML('a' . str_repeat('[hide]<iframe>[/hide', 40000) . 'x9k[/hide] b', true, 'BODY');
+
+		self::assertStringStartsWith('a', $html);
+		self::assertStringNotContainsString('x9k', $html);
+		self::assertLessThan(5, microtime(true) - $start);
+	}
+
+	public function testWhatAHideBlockLeavesBehindIsShownAsItWouldBeSaved()
+	{
+		$text = '[hide]<iframe src="/a">[/hide]<b onclick="c()">e</b></iframe> d';
+
+		foreach (array($text, $this->tp->toDB($text)) as $stored)
+		{
+			$html = $this->shownTo($stored, false);
+
+			self::assertStringContainsString('<b>e</b>', $html);
+			self::assertStringNotContainsString('c()', $html);
+		}
+	}
+
+	public function testAnIframeAndAHideBlockInOneTextAreShownAsBefore()
+	{
+		$frame = '<iframe src="/a">b 5 < 6</iframe>';
+
+		foreach (array("$frame [hide]x9k[/hide] c", "c [hide]x9k[/hide] $frame", "$frame [hide]x9k[/hide] $frame", "[hide]x9k {$frame}[/hide] c") as $text)
+		{
+			foreach (array($text, $this->tp->toDB($text)) as $stored)
+			{
+				self::assertStringContainsString('x9k', $this->shownTo($stored, true), $stored);
+				self::assertStringContainsString('<iframe src="/a">', $this->shownTo($stored, true), $stored);
+				self::assertStringNotContainsString('x9k', $this->shownTo($stored, false), $stored);
+			}
+		}
+
+		$form = '<!-- [hide]b[/hide] --><form action="/a"><input name="c"></form><iframe src="/d">e</iframe>';
+		self::assertStringContainsString('<form action="/a">', $this->shownTo($form, false));
 	}
 
 	public function testAnAddressIsReadBehindAHideBlockWhateverTheLocale()
