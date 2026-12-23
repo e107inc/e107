@@ -354,7 +354,7 @@ define("LAN_AL_MAIL_03", "Mail settings updated");
 define("LAN_AL_MAIL_04", "Mailshot details deleted");
 define("LAN_AL_MAIL_05", "Mail Database tidy");
 define("LAN_AL_MAIL_06", "Mailout activated");
-define("LAN_AL_MAIL_07", "");
+define("LAN_AL_MAIL_07", "Mail sent with sign-in data shown as a name, or cut off from an address by a blank, because that address isn't this site's own. If it is, enter the full address of the site under Site URL");
 
 // Plugin Manager
 //---------------
