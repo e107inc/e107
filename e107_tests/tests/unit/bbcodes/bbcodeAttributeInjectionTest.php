@@ -32,6 +32,7 @@ class bbcodeAttributeInjectionTest extends \Codeception\Test\Unit
 		global $e_hide_allowed, $e_hide_query, $sql;
 
 		$this->tp = e107::getParser();
+		e107::getBB()->clearClass();
 		e107::getScParser()->registerShortcode(new bbcodeAttributeInjectionShortcodes(), true, '', true);
 		$this->originalMakeClickable = e107::getConfig()->get('make_clickable');
 
