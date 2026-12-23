@@ -107,6 +107,17 @@ class searchHideBlocksTest extends \Codeception\Test\Unit
 		self::assertSame(1, count(array_unique($this->weights)));
 	}
 
+	public function testAHandlerMayGiveItsFieldsKeysOfItsOwn()
+	{
+		$this->haveRows(array(
+			1 => array('Pelicanword entry', 'Opening [hide]narwhalword[/hide] closing'),
+			2 => array('Pelicanword entry', 'Opening [hide]nothing of the kind[/hide] closing'),
+		));
+
+		self::assertSame(array(2, 1), $this->found('pelicanword narwhalword', 0, 'e_search', array('p.title' => 'probe_title', 'p.text' => 'probe_text')));
+		self::assertSame(1, count(array_unique($this->weights)));
+	}
+
 	public function testTwoColumnsWithOneIndexAreSearchedAsOne()
 	{
 		e107::getDb()->gen('ALTER TABLE `#search_hide_probe` ADD FULLTEXT KEY probe_both (probe_title, probe_text)');
