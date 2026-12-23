@@ -3842,7 +3842,34 @@ class e_parse
 	}
 
 	/**
-	 * toHTML() does this first; a caller that shows a stored text in parts has to do it on the whole of it, and one that fills codes in has to do it before that.
+	 * A caller that shows a stored text in parts splits what this returns.
+	 *
+	 * @param string $text stored HTML
+	 * @param string $bbcode the name of the bbcode that parts it
+	 * @return string $text with the [ of that bbcode written as &#91; inside a tag, a comment and an iframe; what {@see e_parse::inOneReading()} makes of $text when it {@see e_parse::isInDoubt()} or a comment or an iframe holds the bbcode
+	 */
+	public function readyToSplit($text, $bbcode)
+	{
+		$opening = '#\[(?=' . preg_quote($bbcode, '#') . ')#i';
+		$count = is_string($text) ? preg_match_all($opening, $text) : 0;
+
+		if (!$count)
+		{
+			return $text;
+		}
+
+		$whole = $this->inOneReading($text);
+
+		if (!$this->isInDoubt($text) && preg_match_all($opening, $whole) === $count)
+		{
+			$whole = $text;
+		}
+
+		return $this->inertInsideTags($whole, $opening, '&#91;', true, false);
+	}
+
+	/**
+	 * toHTML() does this first; a caller that fills codes in has to do it before that, and one that shows a stored text in parts splits what {@see e_parse::readyToSplit()} returns.
 	 *
 	 * @param string $text stored HTML
 	 * @param bool   $forMail whether $text, if a tag, a comment or an iframe can't end in two places in it, is returned with its comments and iframes as they are
@@ -4369,15 +4396,16 @@ class e_parse
 	}
 
 	/**
-	 * Write as $entity each match of $pattern in a quoted attribute value and in text holding a tag the parser cannot read, and anywhere in the tags it reads when $tagsToo, so that the match can neither cut a tag in two nor open one; in all of $text when it defeats the pattern engine.
+	 * Write as $entity each match of $pattern in a quoted attribute value, in text holding a tag the parser cannot read unless $unreadToo is false, and anywhere in the tags it reads when $tagsToo, so that the match can neither cut a tag in two nor open one; in all of $text when it defeats the pattern engine.
 	 *
 	 * @param string $text
 	 * @param string $pattern
 	 * @param string $entity
 	 * @param bool   $tagsToo
+	 * @param bool   $unreadToo
 	 * @return string
 	 */
-	private function inertInsideTags($text, $pattern, $entity, $tagsToo)
+	private function inertInsideTags($text, $pattern, $entity, $tagsToo, $unreadToo = true)
 	{
 		if (!preg_match($pattern, $text))
 		{
@@ -4399,8 +4427,9 @@ class e_parse
 		{
 			$piece = $pieces[$this->tagPieceAt($pieces, $match[1])];
 			$place = $this->placeAt($places, $match[1]);
+			$inTag = $unreadToo ? $piece['inTag'] : ($piece['tag'] && preg_match('#^<[a-z/!?]#i', $piece['text']));
 
-			if (($place > 0) || ($tagsToo && ($place < 0)) || ($piece['inTag'] && ($tagsToo || !$piece['tag'])))
+			if (($place > 0) || ($tagsToo && ($place < 0)) || ($inTag && ($tagsToo || !$piece['tag'])))
 			{
 				$edits[$match[1]] = array(strlen($match[0]), $entity);
 			}

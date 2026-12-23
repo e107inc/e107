@@ -1037,6 +1037,7 @@ class pageClass
 		
 		$this->pageTitles = array();		// Notice removal
 
+		$this->pageText = $tp->readyToSplit($this->pageText, 'newpage');
 		$pageBreak = '/(\[newpage.*?\])/si';
 		$marked = e_parse::splitAtBBCodeTags($pageBreak, $this->pageText, PREG_SPLIT_DELIM_CAPTURE);
 
