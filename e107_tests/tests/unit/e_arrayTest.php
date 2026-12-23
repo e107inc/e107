@@ -11,6 +11,8 @@
 
 	class e_arrayTest extends \Codeception\Test\Unit
 	{
+		use \Test\BootedCli;
+
 		/** @var e_array */
 		private $arrObj;
 
@@ -367,5 +369,183 @@ $data = array (
 			$row = var_export(array('a' => "x')"), true);
 
 			$this->assertSame(array(), $this->arrObj->unserialize((string) substr($row, 0, -4)));
+		}
+
+		/**
+		 * @dataProvider packedListProvider
+		 */
+		public function testAPackedListReadsAsItsEntries($list)
+		{
+			$this->assertSame($list, $this->arrObj->unserialize(serialize($list)));
+		}
+
+		public function packedListProvider()
+		{
+			$options = array('width' => 640, 'title' => "Tom's \\ \"two\"\nlines", 'ratio' => 0.75, 'on' => true, 'none' => null);
+
+			return array(
+				'ticks'               => array(array('Red', "O'Brien", '3 or more')),
+				'400 ticks'           => array(array_map(function ($i) { return "Choice $i, \"it's\" one"; }, range(1, 400))),
+				'lists within a list' => array(array('' => array(), 'a' => $options, 7 => array('b' => array($options, $options)))),
+				'10,000 entries'      => array(array_fill(0, 10000, null)),
+				'texts about lists'   => array(array('a:5000:{i:0;', 'k:s:900:"' => 's:900:"', 'O:8:"stdClass":0:{}', "\xC3\xBC\";a:70000:{")),
+				'a long text'         => array(array(str_repeat('text ', 40000))),
+				'NUL bytes'           => array(array("a\0b" => str_repeat("\0", 4000))),
+			);
+		}
+
+		public function testEntriesThatShareAValueAllReadAsThatValue()
+		{
+			$text = str_repeat('text ', 2000);
+			$list = array('first' => array($text, 1), 'last' => 2);
+			$list['second'] = &$list['first'];
+			$list['third'] = &$list['first'];
+
+			$this->assertSame(
+				array('first' => array($text, 1), 'last' => 2, 'second' => array($text, 1), 'third' => array($text, 1)),
+				$this->arrObj->unserialize(serialize($list))
+			);
+		}
+
+		public function testAShortTextThatStandsForManyThousandEntriesReadsAsAnEmptyList()
+		{
+			$list = array(array(1, 1));
+
+			for ($i = 1; $i < 13; $i++)
+			{
+				$list[$i] = array(&$list[$i - 1], &$list[$i - 1]);
+			}
+
+			$this->assertSame(array(), $this->arrObj->unserialize(serialize($list)));
+		}
+
+		public function testEntriesThatShareALongTextOfNulBytesReadAsAnEmptyList()
+		{
+			$list = array(str_repeat("\0", 800));
+
+			for ($i = 1; $i < 60; $i++)
+			{
+				$list[$i] = &$list[0];
+			}
+
+			$this->assertSame(array(), $this->arrObj->unserialize(serialize($list)));
+		}
+
+		/**
+		 * @dataProvider shortListProvider
+		 */
+		public function testAListWithFewerEntriesThanItClaimsReadsAsFalseInLittleMemory($packed)
+		{
+			$peak = memory_get_peak_usage();
+
+			$this->assertFalse($this->arrObj->unserialize($packed));
+			$this->assertLessThan(16777216, memory_get_peak_usage() - $peak);
+		}
+
+		public function shortListProvider()
+		{
+			return array(
+				'one list'   => array('a:4000000:{i:0;i:0;}'),
+				'many lists' => array(str_repeat('a:4000:{i:0;', 400) . serialize(str_repeat('text ', 1000)) . str_repeat('}', 400)),
+			);
+		}
+
+		/**
+		 * @dataProvider listWithAnObjectProvider
+		 */
+		public function testAListWithAnObjectReadsAsAnEmptyListAndTheObjectIsNotBuilt($packed)
+		{
+			e_arrayTestCounted::$built = 0;
+
+			$this->assertSame(array(), $this->arrObj->unserialize($packed));
+			$this->assertSame(0, e_arrayTestCounted::$built);
+		}
+
+		public function listWithAnObjectProvider()
+		{
+			$object = 'O:18:"e_arrayTestCounted":0:{}';
+
+			return array(
+				'an entry'                   => array('a:2:{i:0;s:3:"Red";i:1;' . $object . '}'),
+				'a list within a list'       => array('a:1:{s:1:"a";a:1:{i:5;a:1:{i:0;' . $object . '}}}'),
+				'plus signs'                 => array('a:+1:{i:+0;O:+18:"e_arrayTestCounted":+0:{}}'),
+				'an enum'                    => array('a:2:{i:0;s:3:"Red";i:1;E:11:"Suit:Hearts";}'),
+				'one that unpacks itself'    => array('a:1:{i:0;C:17:"e_arrayTestPacked":2:{ok}}'),
+				'after a text of brackets'   => array('a:2:{i:0;s:4:"";}}";i:1;' . $object . '}'),
+				'under a key with brackets'  => array('a:1:{s:9:"s:1:"x";}";' . $object . '}'),
+				'after a text of the same'   => array('a:2:{i:0;s:30:"' . $object . '";i:1;' . $object . '}'),
+				'inside another object'      => array('a:1:{i:0;O:8:"stdClass":1:{s:1:"a";' . $object . '}}'),
+				'after a shared value'       => array('a:3:{i:0;i:1;i:1;R:2;i:2;' . $object . '}'),
+				'after a number'             => array('a:4:{i:0;d:-1.5E+25;i:1;d:INF;i:2;b:1;i:3;' . $object . '}'),
+			);
+		}
+
+		public function testAListNestedUpToAHundredLevelsReadsAsItself()
+		{
+			$list = array('Red');
+
+			for ($i = 1; $i < 100; $i++)
+			{
+				$list = array('in' => $list, 'beside' => $i);
+			}
+
+			$this->assertSame($list, $this->arrObj->unserialize(serialize($list)));
+			$this->assertSame(array(), $this->arrObj->unserialize(serialize(array($list))));
+		}
+
+		public function testAListNestedAHundredThousandLevelsReadsAsAnEmptyList()
+		{
+			$php = "\$read = e107::unserialize(str_repeat('a:1:{i:0;', 100000).'N;'.str_repeat('}', 100000)); "
+				."echo '@@', \$read === array() ? 'an empty list' : gettype(\$read), '@@';";
+
+			$this->assertSame(array('an empty list'), $this->marksFromBootedCli($php, 1));
+		}
+
+		public function testAListThatHoldsItselfReadsAsAnEmptyListInLittleMemory()
+		{
+			$packed = 'a:900:{i:0;R:1;';
+
+			for ($i = 1; $i < 900; $i++)
+			{
+				$packed .= "i:$i;N;";
+			}
+
+			$peak = memory_get_peak_usage();
+
+			$this->assertSame(array(), $this->arrObj->unserialize($packed . '}'));
+			$this->assertLessThan(33554432, memory_get_peak_usage() - $peak);
+		}
+	}
+
+	class e_arrayTestCounted
+	{
+		public static $built = 0;
+
+		public function __wakeup()
+		{
+			self::$built++;
+		}
+	}
+
+	class e_arrayTestPacked implements Serializable
+	{
+		public function serialize()
+		{
+			return 'ok';
+		}
+
+		public function unserialize($packed)
+		{
+			e_arrayTestCounted::$built++;
+		}
+
+		public function __serialize()
+		{
+			return array();
+		}
+
+		public function __unserialize(array $entries)
+		{
+			e_arrayTestCounted::$built++;
 		}
 	}
