@@ -248,6 +248,21 @@
 		}
 
 
+		public function testTheResendPreviewShowsTheMembersNameAndAddressAsText()
+		{
+			$this->havePrefs(array('user_reg_veri' => 1, 'allowEmailLogin' => 1));
+			$id = $this->haveAccount('resendpreviewtext', '"<em>ann</em>"@example.com');
+			e107::getDb()->update('user', array('data' => array('user_name' => '<em>Ann</em>'), 'WHERE' => 'user_id = '.$id));
+
+			$page = $this->runResend('resendpreviewtext', '', '');
+			$mail = (string) substr($page, 0, strpos($page, '</html>'));
+
+			$this->assertStringContainsString(' &lt;em&gt;Ann&lt;/em&gt;,<br />', $mail);
+			$this->assertStringContainsString('<b> "&lt;em&gt;ann&lt;/em&gt;"@example.com </b>', $mail);
+			$this->assertStringNotContainsString('<em>', $mail);
+		}
+
+
 		/** Runs as the main administrator, so it covers the preview arm; SignupResendCest covers the guest's. */
 		public function testTheResendPreviewLeavesTheAccountsPasswordAlone()
 		{

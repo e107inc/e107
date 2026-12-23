@@ -203,6 +203,153 @@
 		}
 
 		/**
+		 * @return array
+		 */
+		public function placeholdersThatHoldText()
+		{
+			return array(
+				'user name'    => array('USERNAME'),
+				'display name' => array('DISPLAYNAME'),
+				'login name'   => array('LOGINNAME'),
+				'address'      => array('EMAIL'),
+				'homepage'     => array('USERURL'),
+				'password'     => array('PASSWORD'),
+			);
+		}
+
+		/**
+		 * @dataProvider placeholdersThatHoldText
+		 * @param string $placeholder
+		 */
+		public function testAMailShowsWhatItSaysAboutItsRecipientAsText($placeholder)
+		{
+			$typed = "<em class='x'>Ann</em> O'Neill & \"Bob\"";
+			$this->mailWith($placeholder, $typed);
+
+			$this::assertStringContainsString('<p title="&lt;em class=&#039;x&#039;&gt;Ann&lt;/em&gt; O&#039;Neill & &quot;Bob&quot;">&lt;em class=\'x\'&gt;Ann&lt;/em&gt; O\'Neill & "Bob"</p>', $this->eml->Body);
+			$this::assertSame('To '.$typed, $this->eml->Subject);
+			$this::assertStringContainsString($typed, $this->eml->AltBody);
+		}
+
+		/**
+		 * @return array the value as an account stores it, and as a mail has always written it
+		 */
+		public function ordinaryRecipientData()
+		{
+			return array(
+				'a plain name'                 => array('Ann', 'Ann'),
+				'an apostrophe, as typed'      => array("O'Neill", "O'Neill"),
+				'an apostrophe, encoded'       => array('O&#039;Neill', "O'Neill"),
+				'an ampersand, as typed'       => array('Ann & Bob', 'Ann & Bob'),
+				'an ampersand, encoded'        => array('Ann &amp; Bob', 'Ann & Bob'),
+				'quotation marks, as typed'    => array('Ann "Annie" Bell', 'Ann "Annie" Bell'),
+				'quotation marks, encoded'     => array('Ann &quot;Annie&quot; Bell', 'Ann "Annie" Bell'),
+				'an accent and an emoji'       => array("Zo\xc3\xab \xf0\x9f\x98\x80", "Zo\xc3\xab \xf0\x9f\x98\x80"),
+				'angle brackets, encoded'      => array('&lt;Ann&gt;', '&lt;Ann&gt;'),
+				'a dollar sign and a backslash' => array('Ann $1 \\0', 'Ann $1 \\0'),
+				'an address'                   => array("o'neill+news@example.com", "o'neill+news@example.com"),
+				'a homepage'                   => array('https://example.com/?a=1&b=2', 'https://example.com/?a=1&b=2'),
+				'nothing'                      => array('', ''),
+			);
+		}
+
+		/**
+		 * @dataProvider ordinaryRecipientData
+		 * @param string $stored
+		 * @param string $mailed
+		 */
+		public function testAMailWritesAnOrdinaryNameAsItAlwaysHas($stored, $mailed)
+		{
+			$this->mailWith('USERNAME', $stored);
+
+			$this::assertStringContainsString('>'.$mailed.'</p>', $this->eml->Body);
+		}
+
+		public function testAPlainTextMailTakesARecipientsDataAsItIs()
+		{
+			$this->mailWith('EMAIL', "o'neill&co@example.com", false);
+
+			$this::assertStringContainsString("o'neill&co@example.com", $this->eml->Body);
+			$this::assertStringNotContainsString('<p', $this->eml->Body);
+		}
+
+		public function testAMailShowsItsSubjectAsTextInItsBody()
+		{
+			$this->eml->arraySet($this->mailOf(array('title' => '{SUBJECT}'), array('subject' => 'Private message from <em>Ann</em>')));
+
+			$this::assertStringContainsString('<title>Private message from &lt;em&gt;Ann&lt;/em&gt;</title>', $this->eml->Body);
+			$this::assertSame('To Private message from <em>Ann</em>', $this->eml->Subject);
+		}
+
+		public function testAMailKeepsTheMarkupOfItsOtherPlaceholders()
+		{
+			$link = '<a href="https://example.com/?a=1">https://example.com/?a=1</a>';
+
+			foreach(array('ACTIVATION_LINK', 'SITEURL', 'NAME') as $placeholder)
+			{
+				$this->eml->arraySet($this->mailOf(array('body' => '<p>{'.$placeholder.'}</p>'), array('shortcodes' => array($placeholder => $link))));
+
+				$this::assertStringContainsString('<p>'.$link.'</p>', $this->eml->Body, $placeholder);
+			}
+		}
+
+		public function testAMailNamesTheAddressItWasSentToAsText()
+		{
+			$rest = ". If you don't want to receive these emails in the future, please <a href='https://example.com/unsubscribe.php?id=x'>unsubscribe</a>.";
+			$template = array('body' => '<div>{UNSUBSCRIBE_MESSAGE}</div>');
+
+			foreach(array(
+				'ann@example.com'                       => 'ann@example.com',
+				"o'neill@example.com"                   => "o'neill@example.com",
+				'o&#039;neill@example.com'              => "o'neill@example.com",
+				'"<em>ann</em>"@example.com'            => '"&lt;em&gt;ann&lt;/em&gt;"@example.com',
+				'"<em>ann</em>'.$rest.'"@example.com'   => '"&lt;em&gt;ann&lt;/em&gt;'.str_replace(array('<', '>'), array('&lt;', '&gt;'), $rest).'"@example.com',
+			) as $address => $shown)
+			{
+				$this->eml->arraySet($this->mailOf($template, array('shortcodes' => array('UNSUBSCRIBE_MESSAGE' => 'This message was sent to '.$address.$rest))));
+
+				$this::assertStringContainsString('<div>This message was sent to '.$shown.$rest.'</div>', $this->eml->Body);
+			}
+
+			$own = "<p><b>Bye</b>, <a class='btn' href='https://example.com/'>stop</a></p>";
+			$this->eml->arraySet($this->mailOf($template, array('shortcodes' => array('UNSUBSCRIBE_MESSAGE' => $own))));
+			$this::assertStringContainsString('<div>'.$own.'</div>', $this->eml->Body);
+		}
+
+		/**
+		 * @param string $placeholder
+		 * @param string $value
+		 * @param bool $html
+		 * @return void
+		 */
+		private function mailWith($placeholder, $value, $html = true)
+		{
+			$template = array('subject' => 'To {'.$placeholder.'}', 'body' => '<p title="{'.$placeholder.'}">{'.$placeholder.'}</p>');
+
+			$this->eml->arraySet($this->mailOf($template, array('html' => $html, 'shortcodes' => array($placeholder => $value))));
+		}
+
+		/**
+		 * @param array $template
+		 * @param array $mail
+		 * @return array
+		 */
+		private function mailOf(array $template, array $mail)
+		{
+			$title = isset($template['title']) ? $template['title'] : 'x';
+			unset($template['title']);
+
+			return $mail + array(
+				'subject'      => 'x',
+				'sender_email' => 'noreply@example.com',
+				'sender_name'  => 'Test Person',
+				'html'         => true,
+				'template'     => $template + array('subject' => 'To {SUBJECT}', 'header' => '<html lang="en"><head><title>'.$title.'</title></head><body>', 'body' => '<div>{BODY}</div>', 'footer' => '</body></html>'),
+				'body'         => 'x',
+			);
+		}
+
+		/**
 		 * Test using an email template from e107_plugins/_blank/templates/_blank_template.php
 		 * @return void
 		 */

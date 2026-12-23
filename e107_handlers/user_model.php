@@ -1800,7 +1800,7 @@ class e_system_user extends e_user_model
 		
 			$ret['send_html'] 		= TRUE;
 			$ret['email_body'] 		= $HEAD.$template.$FOOT; // e107::getParser()->parseTemplate(str_replace($search,$replace,$HEAD.$template.$FOOT), true);
-			$ret['preview'] 		= $tp->parseTemplate($ret['email_body'],true, $sc);// Non-standard field
+			$ret['preview'] 		= $tp->parseTemplate($ret['email_body'], true, e107::getEmail()->placeholdersForBody($sc, array('html' => true))); // Non-standard field
 			$ret['shortcodes'] 		= $sc;
 			
 			
