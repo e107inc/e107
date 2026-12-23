@@ -950,7 +950,7 @@ class Unit extends \Codeception\Test\Unit
 	 * @param array $e107 what $_E107 holds when class2.php boots
 	 * @return string
 	 */
-	private function cliBoot($e107)
+	protected function cliBoot($e107)
 	{
 		$boot = "error_reporting(E_ALL); ini_set('display_errors', 1); ";
 		$boot .= "\$_SERVER['SERVER_ADDR'] = '".self::SERVER_ADDRESS."'; ";
