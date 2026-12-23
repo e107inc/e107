@@ -649,7 +649,7 @@ class import_main_ui extends e_admin_ui
 				continue;
 			}
 
-			$arr[$id] = $id;
+			$arr[$id] = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
 
 		}
 
