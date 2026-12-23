@@ -4994,8 +4994,8 @@ var_dump($select_options);*/
 				$title .= $ttl;
 
 				$text .= "
-					<li role='menuitem'><a href='#' title=\"$title\">
-						".$this->checkbox('e-columns[]', $key, $checked,'label='.$ttl). '
+					<li role='menuitem'><a href='#' title=\"".str_replace('"', '&quot;', $title)."\">
+						".$this->checkbox('e-columns[]', $key, $checked, array('label' => $ttl)). '
 					</a>
 					</li>
 				';

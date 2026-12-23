@@ -2528,6 +2528,38 @@ class e_formTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array
+	 */
+	public function columnTitles()
+	{
+		defined('COLUMN_LAN_STAR') || define('COLUMN_LAN_STAR', '<i class="fa fa-star"></i> Star &amp; more');
+
+		return array(
+			'a language term'       => array('COLUMN_LAN_STAR', '<i class=&quot;fa fa-star&quot;></i> Star &amp; more', '<i class="fa fa-star"></i> Star &amp; more'),
+			'an ampersand'          => array('R&amp;D', 'R&amp;D', 'R&amp;D'),
+			'a plus and a percent'  => array('C++ 50%25', 'C++ 50%25', 'C++ 50%25'),
+			'percent codes'         => array('%3Cem%3Etea%3C/em%3E', '%3Cem%3Etea%3C/em%3E', '%3Cem%3Etea%3C/em%3E'),
+			'quotes'                => array('The "best" one', 'The &quot;best&quot; one', 'The "best" one'),
+			'an icon'               => array("<i class='fa fa-star'></i> Star", "<i class='fa fa-star'></i> Star", "<i class='fa fa-star'></i> Star"),
+			'an icon and a space'   => array('<i class="fa fa-star"></i>&nbsp;Star', '<i class=&quot;fa fa-star&quot;></i>&nbsp;Star', '<i class="fa fa-star"></i>&nbsp;Star'),
+		);
+	}
+
+	/**
+	 * @dataProvider columnTitles
+	 * @param string $title
+	 * @param string $tooltip
+	 * @param string $label
+	 */
+	public function testTheColumnMenuShowsAWholeTitle($title, $tooltip, $label)
+	{
+		$result = $this->_frm->columnSelector(array('col_a' => array('title' => $title, 'type' => 'text')), array('col_a'));
+
+		self::assertStringContainsString('<a href=\'#\' title="' . $tooltip . '">', $result);
+		self::assertStringContainsString('<span>' . $label . '</span></label>', $result);
+	}
+
+	/**
 	 * uc_checkbox() hands $current_value straight to _uc_checkbox_cb(), which
 	 * branches on is_array() and so has to answer both shapes. uc_select()
 	 * accepts the array form for the same field, and admin_ui hands classes

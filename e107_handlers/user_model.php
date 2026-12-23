@@ -3028,7 +3028,7 @@ class e_user_extended_model extends e_admin_model
 		// validaton rules
 		$vtype = $parms[1] ? 'regex' : $ftype;
 		$name = 'user_'.$structure_model->getValue('name');
-		$this->setValidationRule($name, array($vtype, $parms[1], $structure_model->getValue('text'), $parms[2]), $structure_model->getValue('required'));
+		$this->setValidationRule($name, array($vtype, $parms[1], $structure_model->getLabel(), $parms[2]), $structure_model->getValue('required'));
 
 		// data type, required for sql query
 		$this->_data_fields[$name] = $ftype;
@@ -3194,7 +3194,7 @@ class e_user_extended_structure_model extends e_model
 	public function getLabel()
 	{
 		$label = $this->isCategory() ? $this->getValue('name') : $this->getValue('text');
-		return defset($label, $label);
+		return defset($label, e107::getParser()->storedHtmlWithoutScript($label, false));
 	}
 
 	/**

@@ -622,7 +622,7 @@ class users_admin_ui extends e_admin_ui
 
 				$field = "user_".$row['user_extended_struct_name'];
 				// $title = ucfirst(str_replace("user_","",$field));
-				$label = $tp->toHTML($row['user_extended_struct_text'],false,'defs');
+				$label = $this->extendedLabel($row['user_extended_struct_text']);
 				$this->fields[$field] = array('__tableField'=>'ue.'.$field, 'title' => $label,'width' => 'auto', 'type'=>'method', 'readParms'=>array('ueType'=>$row['user_extended_struct_type']), 'method'=>'user_extended', 'data'=>$dataMode, 'tab'=>1, 'noedit'=>false);
 			
 				$this->extended[] = $field;
@@ -1954,17 +1954,27 @@ class users_admin_ui extends e_admin_ui
 	}
 
 	/**
+	 * @param string $label the label or name of an extended field or a category, as stored
+	 * @return string HTML that is ready to print, with a language term as its text
+	 */
+	private function extendedLabel($label)
+	{
+		$tp = e107::getParser();
+
+		return $tp->toHTML($tp->storedHtmlWithoutScript($label, false), false, 'defs');
+	}
+
+	/**
 	 * @param array[] $categories struct rows of the extended field categories that hold a field, in order, keyed by id.
 	 * @return array the edit form's tabs: Basic, one per category, then each declared tab a field still uses.
 	 */
 	private function extendedFieldTabs(array $categories)
 	{
-		$tp = e107::getParser();
 		$tabs = array(0 => $this->tabs[0]);
 
 		foreach($categories as $id => $category)
 		{
-			$tabs['category'.$id] = $tp->toHTML(vartrue($category['user_extended_struct_text'], $category['user_extended_struct_name']), false, 'defs');
+			$tabs['category'.$id] = $this->extendedLabel(vartrue($category['user_extended_struct_text'], $category['user_extended_struct_name']));
 		}
 
 		$used = array();
