@@ -184,6 +184,25 @@ class importedPostTest extends \Test\Unit
 		}
 	}
 
+	public function testInsertedTextInCapitalsStaysWhateverTheLocale()
+	{
+		$post = $this->wordpressPost('a <INS cite="x">text</INS> b');
+		$expected = $this->imported(new wordpress_import(), 'page', $post, e_UC_NOBODY);
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$page = $this->imported(new wordpress_import(), 'page', $post, e_UC_NOBODY);
+		}
+		finally
+		{
+			$restore();
+		}
+
+		self::assertSame('[html]a <u>text</u> b[/html]', $expected['page_text']);
+		self::assertSame($expected['page_text'], $page['page_text']);
+	}
+
 	public function testATextWithABodyTagKeepsItsStart()
 	{
 		foreach (array('<body>Hello world, <b>this</b> is it.</body>', "<bo\rdy class='a'>Hello world, <b>this</b> is it.</BODY>") as $text)
