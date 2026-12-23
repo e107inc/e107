@@ -137,8 +137,8 @@ class e_emote
 	}
 
 	/**
-	 * @param $text
-	 * @return string
+	 * @param string|string[] $text a text, or the pieces of one between its tags, each after the first with the character before it
+	 * @return string|string[]
 	 */
 	public function filterEmotes($text)
 	{
@@ -148,7 +148,7 @@ class e_emote
 			return '';
 		}
 
-		if(!empty($this->singleSearch) && (strlen($text) < 12) && in_array($text, $this->singleSearch)) // just one emoticon with no space, line-break or html tags around it.
+		if(!empty($this->singleSearch) && is_string($text) && (strlen($text) < 12) && in_array($text, $this->singleSearch)) // just one emoticon with no space, line-break or html tags around it.
 		{
 			return str_replace($this->singleSearch, $this->singleReplace, $text);
 		}

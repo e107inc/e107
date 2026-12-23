@@ -9987,6 +9987,53 @@ class e_parse
 	}
 
 	/**
+	 * @param string $html
+	 * @param bool   $restored whether $html is read as {@see e_parse::restoreEntities()} will leave it
+	 * @return string $html with an image for each emoticon code in the text a browser shows, and its tags, comments and raw text elements as they are
+	 */
+	private function emotesInText($html, $restored)
+	{
+		$emote = e107::getEmote();
+		$replaced = $emote->filterEmotes($html);
+
+		if ($replaced === $html || strpos($html, '<') === false)
+		{
+			return $replaced;
+		}
+
+		$texts = $markup = array();
+		$from = $at = 0;
+
+		while (($lt = strpos($html, '<', $at)) !== false)
+		{
+			$at = $this->markupEnd($html, $lt, $restored);
+
+			if ($at > $lt + 1)
+			{
+				$texts[] = (string) substr($html, $from, $lt - $from);
+				$from = $at - 1;
+				$markup[] = (string) substr($html, $lt, $from - $lt);
+			}
+		}
+
+		if (!$markup)
+		{
+			return $replaced;
+		}
+
+		$texts[] = (string) substr($html, $from);
+		$markup[] = '';
+		$replaced = '';
+
+		foreach ($emote->filterEmotes($texts) as $i => $text)
+		{
+			$replaced .= $text . $markup[$i];
+		}
+
+		return $replaced;
+	}
+
+	/**
 	 * @param array       $opts
 	 * @param string      $text
 	 * @param bool        $convertNL
@@ -10002,7 +10049,7 @@ class e_parse
 		// Convert emoticons to graphical icons, if enabled
 		if ($opts['emotes'])
 		{
-			$text = e107::getEmote()->filterEmotes($text);
+			$text = $this->emotesInText($text, $restoreEntities);
 		}
 
 
