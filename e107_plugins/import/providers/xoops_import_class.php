@@ -167,7 +167,7 @@ class xoops_import extends base_import_class
 		$target['user_loginname'] 	    = $source['uname'];
 		$target['user_password']    	= $source['pass'];
 		$target['user_email'] 		    = $source['email'];
-		$target['user_hideemail'] 	    = $source['user_viewemail'];
+		$target['user_hideemail'] 	    = empty($source['user_viewemail']) ? 1 : 0;
 		$target['user_join'] 		    = $source['user_regdate'];
 		$target['user_admin'] 		    = ($group === 1) ?  1: 0;
 		$target['user_lastvisit'] 	    = $source['last_login'];

@@ -35,6 +35,9 @@ class phpbb3_import extends base_import_class
 	/** @var array[] e_UC_PUBLIC and e_UC_MEMBER => phpBB forum_id => what that reader may do there, as {@see phpbb3_import::forumRights()} returns it */
 	private $rights = array(e_UC_PUBLIC => array(), e_UC_MEMBER => array());
 
+	/** @var bool whether the board shows the address of a member who allows it */
+	private $showsAddresses = false;
+
 	var $helperClass; // forum class. 
 
 
@@ -74,16 +77,17 @@ class phpbb3_import extends base_import_class
 	 * What a reader may do in each forum, added up as phpBB does it: a role stands for its settings, and one "never" outweighs every "yes".
 	 *
 	 * @param string $entries the query for the reader's rows of phpBB's permission tables
-	 * @return array[] forum_id => which of f_list and f_read the reader holds there
+	 * @param string $options the permissions to look for, quoted and separated by commas
+	 * @return array[] forum_id, 0 for the whole board => which of them the reader holds there
 	 */
-	private function forumRights($entries)
+	private function forumRights($entries, $options = "'f_list', 'f_read'")
 	{
 		$rights = array();
 
 		if ($this->ourDB->gen("SELECT a.forum_id, o.auth_option FROM ({$entries}) AS a
 			LEFT JOIN {$this->DBPrefix}acl_roles_data AS r ON r.role_id = a.auth_role_id
 			INNER JOIN {$this->DBPrefix}acl_options AS o ON o.auth_option_id = IF(a.auth_role_id > 0, r.auth_option_id, a.auth_option_id)
-			WHERE o.auth_option IN ('f_list', 'f_read') GROUP BY a.forum_id, o.auth_option
+			WHERE o.auth_option IN ({$options}) GROUP BY a.forum_id, o.auth_option
 			HAVING MIN(IF(a.auth_role_id > 0, r.auth_setting, a.auth_setting)) = 1"))
 		{
 			while ($row = $this->ourDB->fetch())
@@ -93,6 +97,14 @@ class phpbb3_import extends base_import_class
 		}
 
 		return $rights;
+	}
+
+
+	/** @return string the query for the permission rows of phpBB's group of all its members */
+	private function membersEntries()
+	{
+		return "SELECT a.forum_id, a.auth_option_id, a.auth_role_id, a.auth_setting FROM {$this->DBPrefix}acl_groups AS a
+			INNER JOIN {$this->DBPrefix}groups AS g ON g.group_id = a.group_id WHERE g.group_name = 'REGISTERED' AND g.group_type = 3";
 	}
 
 
@@ -131,6 +143,29 @@ class phpbb3_import extends base_import_class
 	}
 
 
+	/**
+	 * Whether phpBB shows its members the address of one who allows it, which it doesn't as installed.
+	 *
+	 * @return bool
+	 */
+	private function boardShowsAddresses()
+	{
+		$config = array();
+
+		if ($this->ourDB->gen("SELECT config_name, config_value FROM {$this->DBPrefix}config WHERE config_name IN ('board_email_form', 'board_hide_emails', 'email_enable')"))
+		{
+			while ($row = $this->ourDB->fetch())
+			{
+				$config[$row['config_name']] = (int) $row['config_value'];
+			}
+		}
+
+		$rights = $this->forumRights($this->membersEntries(), "'u_sendemail'");
+
+		return count($config) === 3 && !$config['board_hide_emails'] && !($config['board_email_form'] && $config['email_enable']) && isset($rights[0]);
+	}
+
+
   // Set up a query for the specified task.
   // Returns TRUE on success. FALSE on error
   // If $blank_user is true, certain cross-referencing user info is to be zeroed
@@ -141,6 +176,7 @@ class phpbb3_import extends base_import_class
 	    switch ($task)
 		{
 		  	case 'users' :
+				$this->showsAddresses = $this->boardShowsAddresses();
 				$result = $this->ourDB->gen("SELECT * FROM {$this->DBPrefix}users ORDER BY user_id ASC ");
 				if ($result === FALSE) return FALSE;
 			break;
@@ -150,8 +186,7 @@ class phpbb3_import extends base_import_class
 					e_UC_PUBLIC => $this->forumRights("SELECT forum_id, auth_option_id, auth_role_id, auth_setting FROM {$this->DBPrefix}acl_users WHERE user_id = 1
 						UNION ALL SELECT a.forum_id, a.auth_option_id, a.auth_role_id, a.auth_setting FROM {$this->DBPrefix}acl_groups AS a
 						INNER JOIN {$this->DBPrefix}user_group AS ug ON ug.group_id = a.group_id WHERE ug.user_id = 1 AND ug.user_pending = 0"),
-					e_UC_MEMBER => $this->forumRights("SELECT a.forum_id, a.auth_option_id, a.auth_role_id, a.auth_setting FROM {$this->DBPrefix}acl_groups AS a
-						INNER JOIN {$this->DBPrefix}groups AS g ON g.group_id = a.group_id WHERE g.group_name = 'REGISTERED' AND g.group_type = 3"),
+					e_UC_MEMBER => $this->forumRights($this->membersEntries()),
 				);
 				$result = $this->ourDB->gen("SELECT * FROM {$this->DBPrefix}forums");
 				if ($result === FALSE) return FALSE;	  
@@ -300,7 +335,7 @@ class phpbb3_import extends base_import_class
 		$target['user_email'] 			= $source['user_email'];
 		$target['user_signature'] 		= $this->convertText($source['user_sig']);
 		$target['user_image'] 			= $source['user_avatar'];
-		$target['user_hideemail'] 		= $source['user_allow_viewemail'];
+		$target['user_hideemail'] 		= ($this->showsAddresses && !empty($source['user_allow_viewemail'])) ? 0 : 1;
 		$target['user_join'] 			= $source['user_regdate'];
 		$target['user_lastvisit'] 		= $source['user_lastvisit'];
 		$target['user_currentvisit']	= 0;
