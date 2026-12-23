@@ -6854,6 +6854,10 @@ var_dump($select_options);*/
 		{
 			$attributes['readParms'] = $attributes['writeParms'];
 		}
+		else
+		{
+			$attributes['writeParms'] = array();
+		}
 
 		$ret = $this->renderValue($key, $stored, $attributes);
 
