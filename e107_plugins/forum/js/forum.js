@@ -9,7 +9,7 @@ var e107 = e107 || {'settings': {}, 'behaviors': {}};
 {
 
 	var QUICKREPLY = 'forum-quickreply-text';
-	var QUICKREPLY_BOX = 'form textarea#' + QUICKREPLY;
+	var QUICKREPLY_BOX = 'textarea#' + QUICKREPLY + ':not([form])';
 
 	/**
 	 * The editor behind the quick-reply box, or null when there is none.

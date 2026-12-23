@@ -1220,6 +1220,15 @@ class bbcodeAttributeInjectionTest extends \Codeception\Test\Unit
 			'A [textarea] parameter naming an allowed attribute was dropped: '.$bbcode);
 	}
 
+	public function testTheTextareaBbcodeBelongsToNoForm()
+	{
+		foreach (array('[textarea]', '[textarea name=post]', '[textarea=name=post]', '[textarea form=dataform]', '[textarea FORM=dataform]') as $start)
+		{
+			self::assertSame(1, preg_match("#^<textarea class='[^'<>]*' form='' [^<>]*>x</textarea>$#", $this->renderUnencoded($start.'x[/textarea]'), $match), $start);
+			self::assertSame(1, substr_count(strtolower($match[0]), 'form'), $start);
+		}
+	}
+
 	public function testTheTextareaBbcodeKeepsEveryAllowedAttributeOfAMultipartParameter()
 	{
 		self::assertNotSame(false, strpos($this->renderUnencoded('[textarea name=comment&rows=5&cols=40]x[/textarea]'), "name = 'comment' rows = '5' cols = '40' "),
