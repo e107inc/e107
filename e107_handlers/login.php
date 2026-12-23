@@ -242,12 +242,16 @@ class userlogin
 
 
 		// Check user status
+		if (UserHandler::isClosedAccount($this->userData, e107::getDb()))
+		{
+			return $this->invalidLogin($username, LOGIN_BANNED, $this->userData['user_id']);
+		}
+
 		switch ($this->userData['user_ban'])
 		{
 			case USER_REGISTERED_NOT_VALIDATED : // User not fully signed up - hasn't activated account.
 				return $this->invalidLogin($username, LOGIN_NOT_ACTIVATED);
 			case USER_BANNED :		// User banned
-			case USER_TEMPORARY_ACCOUNT :	// Closed by its owner, see the user plugin's delete()
 				return $this->invalidLogin($username, LOGIN_BANNED,$this->userData['user_id']);
 			case USER_VALIDATED :		// Valid user
 				break;			// Nothing to do ATM

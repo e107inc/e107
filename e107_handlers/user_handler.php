@@ -955,6 +955,39 @@ Following fields auto-filled in code as required:
 
 
 	/**
+	 * Whether an account is closed to its owner: deleted by the owner, or set to Deleted in the list of users.
+	 *
+	 * The status Deleted never closes the last main administrator who can sign in.
+	 *
+	 * @param array $user a row of the user table
+	 * @param e_db $sql
+	 * @return bool
+	 */
+	public static function isClosedAccount($user, $sql)
+	{
+		$status = (int) varset($user['user_ban']);
+
+		return $status === USER_TEMPORARY_ACCOUNT || ($status === USER_BOUNCED_RESET && !self::isLastMainAdmin($user, $sql));
+	}
+
+
+	/**
+	 * @param array $user a row of the user table
+	 * @param e_db $sql
+	 * @return bool whether no other main administrator can sign in
+	 */
+	private static function isLastMainAdmin($user, $sql)
+	{
+		if(empty($user['user_admin']) || !e_userperms::simulateHasAdminPerms('0', varset($user['user_perms'], '')))
+		{
+			return false;
+		}
+
+		return !$sql->count('user', '(*)', "WHERE user_admin = 1 AND (user_perms = '0' OR user_perms LIKE '0.%') AND user_ban IN (".USER_VALIDATED.','.USER_EMAIL_BOUNCED.') AND user_id != '.(int) varset($user['user_id']));
+	}
+
+
+	/**
 	 *	Delete time-expired partial registrations from the user DB, clean up user_extended table
 	 *
 	 *	@param bool $force - set TRUE to force check of user_extended table

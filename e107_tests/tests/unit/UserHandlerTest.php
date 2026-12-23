@@ -247,5 +247,33 @@
 			$this->assertTrue($userMethods->hasReadonlyField((object) array('user_name' => 'Someone')));
 		}
 
+		/**
+		 * @return array[] user_ban, user_admin, user_perms, whether another main administrator can sign in, expected
+		 */
+		public static function provideAccountStatuses()
+		{
+			return array(
+				'active'                                    => array(0, 0, '', true, false),
+				'banned, which has its own message'         => array(1, 0, '', true, false),
+				'not activated'                             => array(2, 0, '', true, false),
+				'mail came back'                            => array(3, 0, '', true, false),
+				'set to deleted'                            => array(4, 0, '', true, true),
+				'deleted by its owner'                      => array(5, 0, '', true, true),
+				'an administrator set to deleted'           => array(4, 1, '4.H.', false, true),
+				'a former main administrator'               => array(4, 0, '0', false, true),
+				'one of two main administrators'            => array(4, 1, '0', true, true),
+				'the last main administrator'               => array(4, 1, '0', false, false),
+				'the last main administrator, older record' => array('4', '1', '0.', false, false),
+			);
+		}
 
+		/**
+		 * @dataProvider provideAccountStatuses
+		 */
+		public function testClosedAccounts($status, $admin, $perms, $otherMainAdmin, $expected)
+		{
+			$user = array('user_id' => $otherMainAdmin ? 999999 : 1, 'user_ban' => $status, 'user_admin' => $admin, 'user_perms' => $perms);
+
+			$this->assertSame($expected, UserHandler::isClosedAccount($user, e107::getDb()));
+		}
 	}
