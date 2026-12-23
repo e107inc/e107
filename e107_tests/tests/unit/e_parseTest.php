@@ -2514,6 +2514,49 @@ EXPECTED;
 		}
 	}
 
+	public function testATextWithALineBreakInTheEndTagOfAnIframeIsShownAsItIsSavedNow()
+	{
+		$iframe = '<p>a</p><iframe src=&quot;https://e107.org/&quot;>';
+		$shown = '<p>a</p><iframe src="https://e107.org/"></iframe><p>b <b>c</b></p>';
+
+		foreach (array("</iframe\n>", "</iframe\n\n>", "</IFRAME\n>") as $end)
+		{
+			foreach (array('', '</iframe>') as $last)
+			{
+				$stored = $iframe . $end . '<p>b <b d=&quot;e&quot;>c</b></p>' . $last;
+
+				self::assertSame($shown, $this->tp->toHTML($stored, true, 'BODY'));
+				self::assertSame($shown, $this->tp->toEmail($stored));
+				self::assertSame('<![CDATA[' . $shown . ']]>', $this->tp->toRss($stored, true));
+			}
+		}
+
+		$stored = $iframe . "</iframe ><p>b <b d=&quot;e&quot;>c</b>\n</p>";
+
+		self::assertSame(str_replace('&quot;', '"', $stored), $this->tp->toEmail($stored));
+	}
+
+	public function testAnEndTagInCapitalsEndsAnIframeWhateverTheLocale()
+	{
+		$stored = "<p>a</p><iframe></IFRAME\n><b d=&quot;e&quot;>c</b></iframe>";
+		$restore = $this->withLocale(LC_CTYPE, self::TURKISH_LOCALE);
+
+		try
+		{
+			$shown = array($this->tp->toHTML($stored, true, 'BODY'), $this->tp->toEmail($stored), $this->tp->toRss($stored, true));
+		}
+		finally
+		{
+			$restore();
+		}
+
+		foreach ($shown as $html)
+		{
+			self::assertStringContainsString('<p>a</p><iframe>', $html);
+			self::assertStringNotContainsString('<b d=', $html);
+		}
+	}
+
 	public function testAMailWithManyCommentStartsInAStyleIsReadOnce()
 	{
 		$html = '<style>' . str_repeat('<!-- ', 40000) . '</style><!-- a -->';

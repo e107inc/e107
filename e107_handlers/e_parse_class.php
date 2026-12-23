@@ -3794,9 +3794,11 @@ class e_parse
 	private function rawTextClose($html, $offset, $tag, $restored = false)
 	{
 		$close = $offset;
-		while (($close = stripos($html, '</' . $tag, $close + 1)) !== false)
+		while (($close = strpos($html, '</', $close + 1)) !== false)
 		{
-			if ($this->endsTagName($html, $close + 2 + strlen($tag), $restored))
+			$nameEnd = $close + 2 + strlen($tag);
+
+			if (strcasecmp((string) substr($html, $close + 2, strlen($tag)), $tag) === 0 && $this->endsTagName($html, $nameEnd, $restored))
 			{
 				return $close;
 			}
@@ -3866,7 +3868,7 @@ class e_parse
 	 * @param string  $text stored HTML
 	 * @param bool    $codesFollow whether constants, codes or bbcode markers in $text are still to be replaced
 	 * @param array[] $hidden receives the text of each comment and each iframe, the names of the elements around it that end at the first end tag as keys, and whether it is a comment's
-	 * @return string|false $text with the text of each comment and each iframe a browser reads in it encoded, as hiddenText() does; tags, script and style blocks unchanged; false if {@see e_parse::readsTwoWays()} finds a tag
+	 * @return string|false $text with the text of each comment and each iframe a browser reads in it encoded, as hiddenText() does; tags, script and style blocks unchanged; false if {@see e_parse::readsTwoWays()} finds a tag, or a line break follows the name in the end tag of an iframe
 	 */
 	private function inertHiddenText($text, $codesFollow = false, &$hidden = array())
 	{
@@ -3955,6 +3957,10 @@ class e_parse
 				$out .= substr($text, $copied, $past - $copied);
 				$copied = $pos = $past;
 				$iframeClose = $this->iframeClose($text, $past);
+				if ((string) substr($text, $iframeClose + strlen('</iframe'), 1) === "\n")
+				{
+					return false;
+				}
 				$hidden[] = array((string) substr($text, $past, $iframeClose - $past), $open + array('iframe' => true), false);
 				continue;
 			}
@@ -4044,7 +4050,7 @@ class e_parse
 	 * @param string $text stored HTML
 	 * @param bool   $forMail whether $text, if a tag, a comment or an iframe can't end in two places in it, is returned with its comments and iframes as they are
 	 * @param bool   $codesFollow for a mail, whether constants, codes or bbcode markers in $text are still to be replaced
-	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when {@see e_parse::readsTwoWays()} finds a tag, the same of $text saved again, or all of it as text if one is still found; with "#" before an address whose script scheme holds a control character
+	 * @return string $text with the text of its comments and iframes encoded, {@see e_parse::inertHiddenText()}; when that returns false, the same of $text saved again, or all of it as text if that returns false too; with "#" before an address whose script scheme holds a control character
 	 */
 	public function inOneReading($text, $forMail = false, $codesFollow = false)
 	{
