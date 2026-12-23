@@ -2942,7 +2942,7 @@ class e_parse
 
 
 	/**
-	 * $html with a space in place of every marker of $sets left in it, as typed, entity-encoded or percent-encoded, so that the text either side cannot join.
+	 * $html with a space in place of every marker of $sets left in it, as typed, entity-encoded or percent-encoded, so that the text either side cannot join, and "#" before an address that would name a script scheme only without its markers.
 	 *
 	 * @param string $html
 	 * @param array  $sets set number => the numbers of its markers, as keys
@@ -2955,11 +2955,31 @@ class e_parse
 			return $html;
 		}
 
-		return preg_replace_callback(self::$hideMarkerPattern, function ($match) use ($sets)
+		$checked = $this->withoutScriptAddresses($html, 'e_hide_', function ($address) use ($sets)
+		{
+			return $this->replaceMarkers($address, $sets, '#');
+		}, function ($address) use ($sets)
+		{
+			return $this->replaceMarkers($address, $sets, ' ');
+		});
+
+		return $this->replaceMarkers($checked, $sets, ' ');
+	}
+
+
+	/**
+	 * @param string $html
+	 * @param array  $sets as {@see e_parse::withoutMarkers()} takes them
+	 * @param string $with
+	 * @return string $html with $with in place of every marker of $sets
+	 */
+	private function replaceMarkers($html, $sets, $with)
+	{
+		return preg_replace_callback(self::$hideMarkerPattern, function ($match) use ($sets, $with)
 		{
 			$at = ($match[1] !== '') ? 1 : ((isset($match[3]) && $match[3] !== '') ? 3 : 5);
 
-			return isset($sets[$match[$at]][$match[$at + 1]]) ? ' ' : $match[0];
+			return isset($sets[$match[$at]][$match[$at + 1]]) ? $with : $match[0];
 		}, $html);
 	}
 
@@ -3960,7 +3980,7 @@ class e_parse
 		$url = (string) $url;
 		$scheme = $this->urlScheme($url);
 
-		if ($scheme !== '' && !in_array($scheme, array('http', 'https', 'ftp', 'ftps', 'mailto'), true))
+		if (($scheme !== '' && !in_array($scheme, array('http', 'https', 'ftp', 'ftps', 'mailto'), true)) || (strpos($url, '{') !== false && $this->hasScriptScheme(self::withoutPlaceholders($url))))
 		{
 			$url = $fallback;
 		}
@@ -4129,7 +4149,7 @@ class e_parse
 	/**
 	 * @param string $attribute the attribute's name, in lower case
 	 * @param string $value its value as {@see e_parse::cleanHtml()} holds it
-	 * @return bool whether it is an address that reads as a script address once {@see e_parse::toHTML()} has filled its constants in
+	 * @return bool whether it is an address that reads as a script address once {@see e_parse::toHTML()} has filled its constants in and taken its [hide] blocks out
 	 */
 	private function hidesScriptBehindConstant($attribute, $value)
 	{
@@ -4149,9 +4169,29 @@ class e_parse
 			return false;
 		}
 
-		$shown = $this->decodeReferences(self::withoutPlaceholders($value));
+		return $this->hasScriptScheme($this->decodeReferences(self::withoutPlaceholders(self::withoutLeadingBlocks($value))));
+	}
 
-		return $this->hasScriptScheme($shown);
+	/**
+	 * @param string $value
+	 * @return string $value without the [hide] blocks it starts with, nor the placeholders and white space before and between them
+	 */
+	private static function withoutLeadingBlocks($value)
+	{
+		$lower = strtolower($value);
+		$start = 0;
+
+		while (preg_match('#\G(?:\s|\{[^{}]*+\})*+\[(/?)hide[^\]]*+\]#', $lower, $tag, 0, $start))
+		{
+			$start += strlen($tag[0]);
+
+			if ($tag[1] === '' && ($start = strpos($lower, '[/hide', $start)) === false)
+			{
+				return $value;
+			}
+		}
+
+		return (string) substr($value, $start);
 	}
 
 	/**
@@ -4417,6 +4457,44 @@ class e_parse
 		}
 
 		return implode('', $segments);
+	}
+
+	/**
+	 * $html with "#" before each quoted address that holds $marker and names a script scheme as it is shown but not as it was typed.
+	 *
+	 * @param string   $html
+	 * @param string   $marker
+	 * @param callable $typed takes the address as written, and returns it as its author typed it
+	 * @param callable $shown takes the address as written, and returns it as the page shows it
+	 * @return string
+	 */
+	private function withoutScriptAddresses($html, $marker, $typed, $shown)
+	{
+		$pattern = '#(?<![^\s"\'=<>/;])([^\s"\'=<>/;]++)\s*+=\s*+("|\'|&quot;|&\#0?39;)#';
+		$checked = '';
+		$start = 0;
+
+		while (preg_match($pattern, $html, $attribute, PREG_OFFSET_CAPTURE, $start))
+		{
+			$end = $attribute[2][1] + strlen($attribute[2][0]);
+			$checked .= substr($html, $start, $end - $start);
+			$start = $end;
+
+			if (!$this->isAddressAttribute($attribute[1][0]))
+			{
+				continue;
+			}
+
+			$close = strpos($html, $attribute[2][0], $start);
+			$address = (string) substr($html, $start, (($close === false) ? strlen($html) : $close) - $start);
+
+			if (strpos($address, $marker) !== false && !$this->isScriptAddress($typed($address)) && $this->isScriptAddress($shown($address)))
+			{
+				$checked .= '#';
+			}
+		}
+
+		return $checked . substr($html, $start);
 	}
 
 	/**
@@ -5608,7 +5686,7 @@ class e_parse
 	 *                                    "" (default) = URL's get relative path e.g. ../e107_plugins/etc
 	 * @param mixed  $all                 [optional]    if TRUE, then when $mode is "full" or TRUE, USERID is also replaced...
 	 *                                    when $mode is "" (default), ALL other e107 constants are replaced
-	 * @return string|array
+	 * @return string|array in HTML, "#" stands before a quoted address that names a script scheme only once its constants are replaced
 	 */
 	public function replaceConstants($text, $mode = '', $all = false)
 	{
@@ -5624,6 +5702,29 @@ class e_parse
 			return $new;
 		}
 
+		$replaced = $this->fillConstants($text, $mode, $all);
+
+		if (!is_string($text) || $replaced === $text || strpos($text, '<') === false)
+		{
+			return $replaced;
+		}
+
+		$checked = $this->withoutScriptAddresses($text, '{', 'strval', function ($address) use ($mode, $all)
+		{
+			return $this->fillConstants($address, $mode, $all);
+		});
+
+		return ($checked === $text) ? $replaced : $this->fillConstants($checked, $mode, $all);
+	}
+
+	/**
+	 * @param string $text
+	 * @param string $mode
+	 * @param mixed  $all
+	 * @return string $text with its constants replaced as {@see e_parse::replaceConstants()} says
+	 */
+	private function fillConstants($text, $mode, $all)
+	{
 		$replace_absolute = array();
 
 		if (!empty($mode))
