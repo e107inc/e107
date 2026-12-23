@@ -134,6 +134,9 @@ class private_msg_ui extends e_admin_ui
 
 		protected $fieldpref = array('pm_id', 'pm_from', 'pm_to', 'pm_sent', 'pm_read', 'pm_subject', 'pm_text');
 
+		/** @var int a number that no member has, which leaves the recipient's box empty */
+		private $noRecipient = 99999999;
+
 		protected $preftabs = array(LAN_BASIC, LAN_ADVANCED);
 
 		protected $prefs = array(
@@ -565,7 +568,7 @@ class private_msg_ui extends e_admin_ui
 
 			if($this->getAction() == 'create')
 			{
-				$this->fields['pm_to']['writeParms']['default'] = 99999999;
+				$this->fields['pm_to']['writeParms']['default'] = $this->noRecipient;
 				$this->fields['pm_to']['writeParms']['required'] = 1;
 				$this->fields['pm_subject']['writeParms']['required'] = 1;
 
@@ -591,7 +594,7 @@ class private_msg_ui extends e_admin_ui
 		public function beforeCreate($new_data, $old_data)
 		{
 
-			if(empty($new_data['pm_to']) || !ctype_digit((string) $new_data['pm_to']))
+			if(!$this->isMemberNumber(varset($new_data['pm_to'])))
 			{
 				e107::getMessage()->addError(ADLAN_PM_90);
 				return false;
@@ -600,6 +603,30 @@ class private_msg_ui extends e_admin_ui
 			$new_data['pm_size'] = strlen($new_data['pm_text']);
 			$new_data['pm_from'] = USERID;
 			return $new_data;
+		}
+
+		/**
+		 * @inheritdoc
+		 */
+		public function CreatePage()
+		{
+			$model = $this->getModel();
+
+			if($model->isPosted('pm_to') && !$this->isMemberNumber($model->getPosted('pm_to')))
+			{
+				$model->setPosted('pm_to', $this->noRecipient);
+			}
+
+			return parent::CreatePage();
+		}
+
+		/**
+		 * @param mixed $recipient what the To field posted
+		 * @return bool
+		 */
+		private function isMemberNumber($recipient)
+		{
+			return !empty($recipient) && ctype_digit((string) $recipient);
 		}
 
 

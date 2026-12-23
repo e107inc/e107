@@ -131,6 +131,23 @@ class PmAdminMessagesCest
 		$I->dontSeeInDatabase('e107_private_msg', array('pm_subject' => 'p7pm new'));
 	}
 
+	/**
+	 * @example {"to": "%dnd_dave"}
+	 * @example {"to": "%d.dave"}
+	 * @example {"to": ""}
+	 */
+	public function theFormComesBackWithoutARefusedRecipient(AcceptanceTester $I, \Codeception\Example $example)
+	{
+		$member = $I->grabFromDatabase('e107_user', 'user_id', array('user_name' => 'p7pmto'));
+
+		$this->sendNewMessage($I, sprintf($example['to'], $member));
+
+		$page = $I->grabPageSource();
+		$I->assertStringContainsString('Please enter a recipient', $page);
+		$I->assertStringContainsString("name='pm_to' value=''", $page);
+		$I->assertStringContainsString("name='pm_subject' value='p7pm new'", $page);
+	}
+
 	public function theMainAdministratorStillReadsTheLog(AcceptanceTester $I)
 	{
 		$I->loginAsAdmin();
