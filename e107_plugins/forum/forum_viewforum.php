@@ -332,7 +332,7 @@ function init()
 	$forum->set_crumb(true, '', $forumSCvars); // set $BREADCRUMB (and $BACKLINK)
 
 	$modUser = array();
-	$modArray = $forum->forumGetMods();
+	$modArray = $forum->forumGetMods($forumInfo['forum_moderators']);
 	foreach($modArray as $user)
 	{
 		$modUser[] = "<a href='" . e107::getUrl()->create('user/profile/view', $user) . "'>" . e107::getParser()->attributeValue($user['user_name']) . "</a>";
