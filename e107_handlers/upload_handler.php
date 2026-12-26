@@ -675,6 +675,13 @@ function get_image_mime($filename, $extended = false)
 				//	return 5; // Zero size picture or bad file format
 				break;
 
+			case 'webp':
+				if(!preg_match('/^RIFF.{4}WEBPVP8[ LX]/s', $tstr))
+				{
+					return 4;
+				}
+				break;
+
 			case 'zip':
 			case 'gzip':
 			case 'gz':
