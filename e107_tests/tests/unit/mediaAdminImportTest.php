@@ -305,6 +305,46 @@ class mediaAdminImportTest extends \Codeception\Test\Unit
 		self::assertSame(array(1, 2), array($size[0], $size[1]), "the file in the media folder was not rotated:\n".$page);
 	}
 
+	/**
+	 * @return array[] the list's batch option, and what a photo a phone stored on its side shows after it: before it, red is on the right and green at the top
+	 */
+	public function photoRotations()
+	{
+		return array(
+			array('rotate_cw', '160x80 red bottom green right'),
+			array('rotate_ccw', '160x80 red top green left'),
+		);
+	}
+
+	/**
+	 * @dataProvider photoRotations
+	 */
+	public function testRotatingAPhotoTurnsItFromTheWayAViewerSeesIt($batch, $shows)
+	{
+		$path = $this->month.'/'.$this->named('jpg');
+
+		list($page, , $paths) = $this->batchItem($batch, $this->address('e_MEDIA_IMAGE', $path), $this->phonePhoto(6), $this->expression('e_MEDIA_IMAGE', $path));
+
+		self::assertSame($shows, $this->phonePhotoShows(file_get_contents($paths[0])), "the photo was not turned from the way it is shown:\n".$page);
+	}
+
+	public function testAFileThatIsNoPhotoDoesNotKeepTheRotateBatchFromTheNextOne()
+	{
+		$broken = $this->month.'/broken-'.$this->named('jpg');
+		$path = $this->month.'/'.$this->named('jpg');
+		$ids = array($this->insertItem($this->address('e_MEDIA_IMAGE', $broken), 'image/jpeg'), $this->insertItem($this->address('e_MEDIA_IMAGE', $path), 'image/jpeg'));
+		$places = array($this->expression('e_MEDIA_IMAGE', $broken), $this->expression('e_MEDIA_IMAGE', $path));
+		$post = array('multiselect' => $ids, 'etrigger_batch' => 'options__rotate_cw', 'e__execute_batch' => 1);
+		$seed = $this->makingFolders(array('dirname('.$places[0].')')).$this->posting($post, $places[0]);
+		$seed .= $this->staging($places[1], "base64_decode('".base64_encode($this->image('jpeg'))."')");
+
+		list($page, , $paths) = $this->runPage('list', $seed, $places);
+		$size = getimagesize($paths[1]);
+
+		self::assertSame(array('error'), $this->messageTypes($page, ': '.basename($broken)), "the page did not say the file could not be rotated:\n".$page);
+		self::assertSame(array(1, 2), array($size[0], $size[1]), "the photo after it was not rotated:\n".$page);
+	}
+
 	public function testResizingAnItemWritesAResizedCopyBesideItsFileInTheMediaFolder()
 	{
 		$name = $this->named('jpg');

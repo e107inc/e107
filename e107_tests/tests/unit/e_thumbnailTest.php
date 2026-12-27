@@ -14,6 +14,7 @@
 	class e_thumbnailTest extends \Codeception\Test\Unit
 	{
 		use \Test\BootedCli;
+		use \Test\Images;
 
 		/** @var e_thumbnail */
 		protected $thm;
@@ -219,6 +220,47 @@
 
 			}
 
+		}
+
+		/**
+		 * @return array[] what is asked of thumb.php, and what the thumbnail shows of a photo stored on its side
+		 */
+		public function requestsForAPhoto()
+		{
+			return array(
+				'a width'                => array(array('w' => 40), '40x80 red right green top'),
+				'full size'              => array(array('w' => 0, 'h' => 0), '80x160 red right green top'),
+				'cropped to its top'     => array(array('aw' => 80, 'ah' => 80, 'c' => 't'), '80x80 red right green top'),
+				'cropped to its bottom'  => array(array('aw' => 80, 'ah' => 80, 'c' => 'b'), '80x80 red right'),
+			);
+		}
+
+		/**
+		 * @dataProvider requestsForAPhoto
+		 */
+		public function testAThumbnailOfAPhotoStoredOnItsSideIsUpright(array $request, $shows)
+		{
+			$photo = e_MEDIA_IMAGE.'upright-photo.jpg';
+			file_put_contents($photo, $this->phonePhoto(6));
+			$thumbnail = null;
+
+			try
+			{
+				$this->thm->setRequest($request + array('src' => '{e_MEDIA_IMAGE}upright-photo.jpg'));
+				self::assertTrue($this->thm->checkSrc());
+				$thumbnail = $this->thm->sendImage();
+
+				self::assertSame($shows, $this->phonePhotoShows(file_get_contents($thumbnail)));
+			}
+			finally
+			{
+				unlink($photo);
+
+				if($thumbnail)
+				{
+					unlink($thumbnail);
+				}
+			}
 		}
 
 		/**
