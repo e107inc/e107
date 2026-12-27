@@ -11,7 +11,8 @@
 
 
 use e107\Media\RestrictedMedia;
-use Intervention\Image\ImageManagerStatic as Image;
+use e107\Media\UprightImage;
+use Intervention\Image\ImageManagerStatic;
 
 /**
  *
@@ -797,7 +798,7 @@ class e_thumbnail
 
 		// No Cached file found - proceed with image creation.
 
-		$img = Image::make($this->_src_path);
+		$picture = new UprightImage(ImageManagerStatic::getManager(), $this->_src_path);
 
 
 		if(!empty($options['c'])) // Cropping:  $quadrant T(op), B(ottom), C(enter), L(eft), R(right)
@@ -823,11 +824,11 @@ class e_thumbnail
 
 			$position = varset($fit[$key],'top');
 
-			$img->fit(vartrue($this->_request['w'], null), vartrue($this->_request['h'], null), null, $position);
+			$img = $picture->fit(vartrue($this->_request['w'], null), vartrue($this->_request['h'], null), $position);
 		}
 		elseif(!empty($this->_request['w']) || !empty($this->_request['h']))
 		{
-			$img->resize(vartrue($this->_request['w'], null), vartrue($this->_request['h'], null), function ($constraint)
+			$img = $picture->resize(vartrue($this->_request['w'], null), vartrue($this->_request['h'], null), function ($constraint)
 			{
 		        $constraint->aspectRatio();
 
@@ -840,7 +841,11 @@ class e_thumbnail
 		}
 		elseif(!empty($this->_request['ah']) || !empty($this->_request['aw']))
 		{
-			$img->fit(vartrue($this->_request['aw'], null), vartrue($this->_request['ah'], null), null, 'top');
+			$img = $picture->fit(vartrue($this->_request['aw'], null), vartrue($this->_request['ah'], null), 'top');
+		}
+		else
+		{
+			$img = $picture->turned();
 		}
 
 		/*

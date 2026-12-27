@@ -14,6 +14,8 @@
 use e107\Database\SqlFragment;
 use e107\Http\Request;
 use e107\Media\RestrictedMedia;
+use e107\Media\UprightImage;
+use Intervention\Image\ImageManagerStatic;
 
 if(!empty($_GET['action']) && $_GET['action'] === 'dialog')
 {
@@ -516,16 +518,14 @@ class media_form_ui extends e_admin_form_ui
 
 				$mes->addDebug("Attempting to rotate by {$degrees} degrees: ".basename($original));
 
-				$source = imagecreatefromjpeg($original);
-
 				try 
 				{
-					$rotate = imagerotate($source, $degrees, 0);
+					$rotated = (new UprightImage(ImageManagerStatic::getManager(), $original))->turned()->rotate($degrees);
 				} 
 				catch (Exception $e) 
 				{
 					$mes->addError(LAN_IMA_002. ': ' .basename($original));
-					return null;
+					continue;
 				}  
 
 				$srch = array('.jpg', '.jpeg');
@@ -533,7 +533,7 @@ class media_form_ui extends e_admin_form_ui
 
 				try 
 				{
-					imagejpeg($rotate,$original,80);
+					$rotated->save($original, 80, 'jpg');
 					$mes->addSuccess(LAN_IMA_002.": ".basename($original));
 					e107::getCache()->clearAll('image',$cacheFile);
 					$mes->addDebug("Clearing Image cache with mask: ".$cacheFile);
