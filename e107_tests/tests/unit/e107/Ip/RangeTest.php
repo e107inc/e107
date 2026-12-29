@@ -83,7 +83,7 @@ class RangeTest extends \Test\Unit
 			'', ' ', null, 42,
 			'1.2.3.4/33', '::/129', '::/384', '::/24junk', '2001:db8::/24junk', '1.2.3.0/', '1.2.3.0/+24', '1.2.3.0/-24', '/24',
 			'1.2.3.5/30', '2001:db8::1/32', '1.2.3.0/24/24',
-			'9.9.9.9-1.1.1.1', '1.1.1.1-::1', '::1-1.1.1.1', '1.1.1.1-', '-1.1.1.1', '1.1.1.1-2.2.2.2-3.3.3.3',
+			'9.9.9.9-1.1.1.1', '1.1.1.1-::1', '1.1.1.1-2001:db8::1', '::1-1.1.1.1', '1.1.1.1-', '-1.1.1.1', '1.1.1.1-2.2.2.2-3.3.3.3',
 			'10.*.66.5', '10.77.66.5*', '10.77.66.**', '*.77.66.5', '10.77.66.', '10.77.66', '10.77.66.256.*', 'x.x.x',
 			'0000:0000:0000:0000:0000:ffff:0a4d:x241', '0000:0000:0000:0000:0000:ffff:0a4dxx:42', 'xxxx',
 			'256.300.1.1', 'not.an.ip', 'notanip', '10.77. 66.0', '10.77.66.0 /24', '10.77.66. *', '10.77.66.1 -10.77.66.9 x', '10 .77.66.1-10.77.66.9',
@@ -151,6 +151,59 @@ class RangeTest extends \Test\Unit
 
 		self::assertSame('10.77.66.0 - 10.77.66.255', Range::fromString('10.77.66.*')->toDisplay());
 		self::assertSame('10.77.66.65', Range::fromString('0000:0000:0000:0000:0000:ffff:0a4d:4241')->toDisplay());
+	}
+
+	/**
+	 * IPv4 sits inside the IPv6 space, so an IPv6 prefix of /80 to /95 can
+	 * start below it and end on its last address. The list has to say that
+	 * such a block takes in IPv4, in text that still reads back.
+	 */
+	public function testABlockThatEndsInsideIpv4ReadsBackFromItsDisplay()
+	{
+		self::assertSame(':: - 255.255.255.255', Range::fromString('::/80')->toDisplay());
+
+		foreach(range(80, 95) as $prefix)
+		{
+			$block = sprintf('::%x:0:0/%d', (0xffff << (96 - $prefix)) & 0xffff, $prefix);
+			$range = Range::fromString($block);
+			self::assertSame(self::V4_PREFIX.'ffffffff', $range->end(), $block.' has to end inside IPv4 for this test to mean anything');
+			$this->assertReadsBack($range, $block);
+		}
+	}
+
+	/**
+	 * Losing one f from ::ffff: would turn a ban on nine addresses into one on
+	 * most of IPv4, so a pair with one IPv4 end is refused unless it is a block.
+	 */
+	public function testAnyOtherPairWithOneIpv4EndIsRefused()
+	{
+		foreach(array('::fff:203.0.113.1-::ffff:203.0.113.9', '::-255.255.255.254', '::1-255.255.255.255', '0.0.0.0-::1:0:0:0') as $text)
+		{
+			self::assertNull(Range::fromString($text), $text.' is more likely a typo than a range');
+		}
+
+		self::assertNull(Range::between(self::V4_PREFIX.'0a4d4241', Address::MAX));
+		self::assertNotNull(Range::between(Address::MIN, Address::MAX), 'two IPv6 addresses may have IPv4 between them');
+	}
+
+	/**
+	 * @param Range $range
+	 * @param string $label
+	 * @return void
+	 */
+	private function assertReadsBack(Range $range, $label)
+	{
+		$shown = $range->toDisplay();
+		self::assertSame(self::bounds($range), self::bounds(Range::fromString($shown)), $label.': '.self::bounds($range).' is shown as '.$shown);
+	}
+
+	/**
+	 * @param Range|null $range
+	 * @return string|null both ends in hex
+	 */
+	private static function bounds($range)
+	{
+		return $range === null ? null : $range->start().' to '.$range->end();
 	}
 
 	/**
