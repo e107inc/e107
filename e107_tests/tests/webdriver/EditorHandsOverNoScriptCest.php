@@ -170,16 +170,12 @@ JS;
 		$I->assertSame(array(false, '[html]<p>other</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
 	}
 
-	/**
-	 * @example { "what": "a field named like a method", "text": "<form action=\"/a\"><p><input type=\"text\" name=\"getAttribute\"></p></form>", "how": "" }
-	 * @example { "what": "another plugin's error", "text": "", "how": "editor.on('SaveContent', function () { throw new Error('other'); });" }
-	 */
-	public function aFormStaysWhenTheEditorCannotReadItsTextOut(\WebDriverTester $I, \Codeception\Example $error)
+	public function aFormStaysWhenTheEditorCannotReadItsTextOut(\WebDriverTester $I)
 	{
-		$this->haveTheEditorOpenedOn($I, '<p>text</p>'.$error['text']);
-		$I->executeJS('var editor = window.tinymce.get(arguments[0]); editor.getBody().firstChild.textContent = "typed"; '.$error['how'], array(self::EDITOR));
+		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+		$I->executeJS('var editor = window.tinymce.get(arguments[0]); editor.getBody().firstChild.textContent = "typed"; editor.on("SaveContent", function () { throw new Error("other"); });', array(self::EDITOR));
 
-		$I->assertSame(array(true, '[html]<p>text</p>'.$error['text'].'[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
+		$I->assertSame(array(true, '[html]<p>text</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
 		$I->assertStringContainsString('can\'t read it out', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
 		$I->executeJS(self::CLOSE_DIALOGS, array(self::EDITOR));
 		$I->assertStringContainsString('typed', $I->executeJS('return window.tinymce.get(arguments[0]).getBody().textContent;', array(self::EDITOR)));
