@@ -30,7 +30,6 @@ $e_sub_cat = 'prefs';
 //e107::lan('core','mailout','admin');
 e107::coreLan('mailout', true);
 
-e107::css('inline', '.bootstrap-switch-on + .e-expandit-container.membersonly-fields { max-height:none }');
 
 require_once (e_ADMIN."auth.php");
 
