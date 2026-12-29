@@ -41,7 +41,26 @@ trait EditorEngineCases
 	}
 
 	/**
-	 * Has the site run the engine the running case names until {@see \Helper\ForumFixture::restoreSitePrefs()}; call it from a Cest's _before(), before a page loads.
+	 * @param array[] $cases
+	 * @return array[] each of $cases under every engine
+	 */
+	protected function underEveryEngine(array $cases)
+	{
+		$under = array();
+
+		foreach ($this->engines() as $engine)
+		{
+			foreach ($cases as $case)
+			{
+				$under[] = $engine + $case;
+			}
+		}
+
+		return $under;
+	}
+
+	/**
+	 * Has the site run the engine the running case names, or TinyMCE 4 where it names none, until {@see \Helper\ForumFixture::restoreSitePrefs()}; call it from a Cest's _before(), before a page loads.
 	 *
 	 * @param \WebDriverTester|\AcceptanceTester $I
 	 * @param \Codeception\Scenario $scenario
@@ -50,8 +69,7 @@ trait EditorEngineCases
 	protected function haveTheCasesEngine($I, \Codeception\Scenario $scenario)
 	{
 		$case = $scenario->current('example');
-		$I->assertTrue(isset($case['engine']), 'every case of this Cest names its engine');
-		$this->haveEngine($I, $case['engine']);
+		$this->haveEngine($I, isset($case['engine']) ? $case['engine'] : 'tinymce4');
 	}
 
 	/**

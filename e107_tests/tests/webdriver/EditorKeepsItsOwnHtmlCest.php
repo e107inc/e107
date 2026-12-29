@@ -5,6 +5,8 @@
  */
 class EditorKeepsItsOwnHtmlCest
 {
+	use \Test\EditorEngineCases;
+
 	const NEWS_EDIT = '/e107_admin/newspost.php?mode=main&action=edit&id=';
 
 	const EDITOR = 'news-body';
@@ -27,8 +29,9 @@ return {
 };
 JS;
 
-	public function _before(\WebDriverTester $I)
+	public function _before(\WebDriverTester $I, \Codeception\Scenario $scenario)
 	{
+		$this->haveTheCasesEngine($I, $scenario);
 		$id = (int) $I->haveInDatabase('e107_news', \Test\Rows::news(array(
 			'news_title'     => 'Editor round trip',
 			'news_body'      => self::STORED_BODY,
@@ -45,8 +48,12 @@ JS;
 	public function _after(\WebDriverTester $I)
 	{
 		$I->leaveEditorsClean();
+		$I->restoreSitePrefs();
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function undoAndRedoPutBackTheEditorsHtmlAsItWas(\WebDriverTester $I)
 	{
 		$I->executeJS('var editor = window.tinymce.get(arguments[0]); editor.undoManager.transact(function () { editor.getBody().appendChild(editor.getDoc().createTextNode(" typed")); });', array(self::EDITOR));
@@ -57,6 +64,9 @@ JS;
 		$this->seeTheLinksKeepTheirTitles($I, 1, 'after Redo');
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function aRestoredDraftKeepsTheEditorsHtml(\WebDriverTester $I)
 	{
 		$restored = $I->executeJS('var editor = window.tinymce.get(arguments[0]); if (!editor.plugins.autosave) { return false; } editor.setDirty(true); editor.plugins.autosave.storeDraft(); editor.plugins.autosave.restoreDraft(); return true;', array(self::EDITOR));
@@ -65,12 +75,29 @@ JS;
 		$this->seeTheLinksKeepTheirTitles($I, 1, 'after the draft is restored');
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function aPasteKeepsTheCopiedHtmlAndConvertsItsBbcode(\WebDriverTester $I)
 	{
-		$I->executeJS('var editor = window.tinymce.get(arguments[0]); editor.selection.select(editor.getBody(), true); editor.selection.collapse(false); editor.execCommand("mceInsertClipboardContent", false, {content: arguments[1]});', array(self::EDITOR, self::COPIED));
+		$I->executeJS('var editor = window.tinymce.get(arguments[0]); if (editor.options) { editor.selection.setCursorLocation(editor.getBody().firstChild, 1); } else { editor.selection.select(editor.getBody(), true); editor.selection.collapse(false); } editor.execCommand("mceInsertClipboardContent", false, {content: arguments[1], html: arguments[1]});', array(self::EDITOR, self::COPIED));
 
 		$this->seeTheLinksKeepTheirTitles($I, 2, 'after the paste');
 		$I->assertSame(array('bold'), $I->executeJS(self::LINKS, array(self::EDITOR))['bold'], 'the pasted bbcode is converted');
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
+	public function theTextForABrowserWithoutScriptIsSavedAsItIs(\WebDriverTester $I)
+	{
+		$text = '<noscript>Fish &amp; chips</noscript>';
+		$I->executeJS('window.tinymce.get(arguments[0]).setContent(arguments[1]);', array(self::EDITOR, $text));
+
+		for ($save = 1; $save <= 2; $save++)
+		{
+			$I->assertSame('[html]'.$text.'[/html]', $I->executeJS('var editor = window.tinymce.get(arguments[0]); editor.setContent(editor.getContent()); window.tinymce.triggerSave(); return document.getElementById(arguments[0]).value;', array(self::EDITOR)), 'save '.$save);
+		}
 	}
 
 	/**

@@ -41,6 +41,8 @@
 		register(hugerte);
 	}
 }(function(tinymce, answerWord, heldPrefix, heldValuePrefix) {
+	var lookAtSourceCode = null;
+
 	function registryOf(editor) {
 		return editor.ui && editor.ui.registry;
 	}
@@ -157,6 +159,75 @@
 		editor.addButton(name, {type: 'menubutton', text: text, icon: icons.tinymce4, menu: items});
 	}
 
+	function alertText(editor, text) {
+		editor.windowManager.alert(registryOf(editor) ? tinymce.DOM.encode(text) : text);
+	}
+
+	/** Has look(e, close) called when the Source code window that asks for the text now is confirmed, before what is in e.data.code goes back to the editor; e.preventDefault() keeps it from there. */
+	function onSourceCodeSubmit(editor, look) {
+		var windows = editor.windowManager.windows;
+		var win = windows && windows[windows.length - 1];
+
+		if (registryOf(editor)) {
+			lookAtSourceCode = look;
+			setTimeout(function () {
+				lookAtSourceCode = null;
+			}, 0);
+			return;
+		}
+
+		if (win && win.find('#code')[0]) {
+			win.find('form')[0].on('submit', function (e) {
+				look(e, function () {
+					win.close();
+				});
+			}, true);
+		}
+	}
+
+	function withALookAtTheSourceCode(dialog) {
+		var look = lookAtSourceCode;
+
+		if (!look || !dialog.initialData || typeof dialog.initialData.code !== 'string') {
+			return dialog;
+		}
+
+		return tinymce.extend({}, dialog, {onSubmit: function (api) {
+			var e = new Event('submit', {cancelable: true});
+
+			e.data = api.getData();
+			look(e, api.close);
+
+			if (!e.defaultPrevented) {
+				dialog.onSubmit(api);
+			}
+		}});
+	}
+
+	function withThePreviewKeptFromTheSite(dialog) {
+		var preview = dialog.initialData && dialog.initialData.preview;
+		var frames = tinymce.grep(dialog.body && dialog.body.items || [], function (item) {
+			return item.type === 'iframe' && item.name === 'preview';
+		});
+
+		if (!preview || !frames.length) {
+			return dialog;
+		}
+
+		return tinymce.extend({}, dialog, {initialData: tinymce.extend({}, dialog.initialData, {
+			preview: '<iframe sandbox="allow-scripts" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0" srcdoc="' + tinymce.DOM.encode(preview) + '"></iframe>'
+		})});
+	}
+
+	function changeDialogs(editor) {
+		var open = editor.windowManager.open;
+
+		editor.windowManager.open = function (dialog, params) {
+			return open.call(this, withThePreviewKeptFromTheSite(withALookAtTheSourceCode(dialog)), params);
+		};
+	}
+
+
 	return {
 		
 		init : function(ed,url) {
@@ -201,7 +272,7 @@
 					ed.on('remove', unlist);
 				}
 
-		        e.content = t['_e107_bbcode2html'](e.content, url, ed, e.selection === true, isKept && !isLoaded);
+		        e.content = t['_e107_bbcode2html'](e.paste ? t['_e107_releaseHandlers'](e.content) : e.content, url, ed, e.selection === true, isKept && !isLoaded);
 
 				if (typeof e.content === 'string')
 				{
@@ -246,9 +317,12 @@
 				}
 			});
 
-			ed.on('ResolveName', function(e) {
-				e.name = ed.dom.encode(e.name);
-			});
+			if (!registry)
+			{
+				ed.on('ResolveName', function(e) {
+					e.name = ed.dom.encode(e.name);
+				});
+			}
 
 			ed.on('SetContent undo redo', function() {
 				t['_e107_breakMarks'](ed);
@@ -269,7 +343,7 @@
 
 				ed.parser.addAttributeFilter('id,name', function(nodes, attributeName) {
 					tinymce.each(nodes, function(node) {
-						node.attr(attributeName, t['_e107_heldValue'](node.name, attributeName, node.attr(attributeName)));
+						node.attr(attributeName, t['_e107_heldValue'](node.name, attributeName, t['_e107_releaseHandlers'](node.attr(attributeName))));
 					});
 				});
 
@@ -333,6 +407,7 @@
 						if (node.firstChild && node.firstChild.value)
 						{
 							node.firstChild.value = node.firstChild.value.replace(/<(?=\/noscript)/gi, '&lt;');
+							node.firstChild.raw = true;
 						}
 					});
 				});
@@ -385,6 +460,28 @@
 
 			if (registry)
 			{
+				changeDialogs(ed);
+
+				ed.on('PreInit', function() {
+					var parse = ed.parser.parse;
+					var serialize = ed.serializer.serialize;
+
+					ed.parser.parse = function(html, args) {
+						return parse(t['_e107_withNamesHeld'](html), args);
+					};
+
+					ed.serializer.serialize = function(node, args) {
+						var page = document.implementation.createHTMLDocument('');
+						var copy = page.body.appendChild(page.importNode(node, true));
+
+						return serialize(t['_e107_holdNames'](page) ? copy : node, args);
+					};
+				});
+
+				ed.on('PastePreProcess', function(e) {
+					e.content = t['_e107_withNamesHeld'](e.content);
+				});
+
 				registry.addMenuItem('e107-bbcode', {text: 'e107 BBcode', icon: 'sourcecode', onAction: openDialog});
 			}
 			else
@@ -561,6 +658,53 @@
 		},
 
 		/**
+		 * Returns the text with {@see _e107_holdNames()} done, or as it is where that finds nothing.
+		 */
+		_e107_withNamesHeld : function(html) {
+			var own = this['_e107_own'];
+			var page = new DOMParser().parseFromString('<body>' + html, 'text/html');
+
+			if (!this['_e107_holdNames'](page))
+			{
+				return html;
+			}
+
+			tinymce.each(own(page, 'querySelectorAll').call(page, 'pre,textarea,listing'), function(element) {
+				var first = element.firstChild;
+
+				if (first && first.nodeType === 3 && first.nodeValue.charAt(0) === '\n')
+				{
+					first.nodeValue = '\n' + first.nodeValue;
+				}
+			});
+
+			return own(page, 'body').innerHTML;
+		},
+
+		/**
+		 * Gives every name and id that clashes, whatever element has it, the value {@see _e107_heldValue()} gives a form's, and returns whether there was one.
+		 */
+		_e107_holdNames : function(tree) {
+			var t = this;
+			var own = t['_e107_own'];
+			var isHeld = false;
+
+			tinymce.each(own(tree, 'querySelectorAll').call(tree, '*'), function(element) {
+				tinymce.each(tinymce.toArray(own(element, 'attributes')), function(attribute) {
+					var value = t['_e107_heldValue']('form', attribute.name, attribute.value);
+
+					if (attribute.value !== value)
+					{
+						attribute.value = value;
+						isHeld = true;
+					}
+				});
+			});
+
+			return isHeld;
+		},
+
+		/**
 		 * The value an attribute has while the text is in the editor: another one for a name or id by which a form or the document would answer with this element instead of its own property.
 		 */
 		_e107_heldValue : function(tag, attributeName, value) {
@@ -580,14 +724,8 @@
 		 */
 		_e107_watchSourceCode : function(ed, url) {
 			var t = this;
-			var win = ed.windowManager.windows[ed.windowManager.windows.length - 1];
 
-			if (!win || !win.find('#code')[0])
-			{
-				return;
-			}
-
-			win.find('form')[0].on('submit', function(e) {
+			onSourceCodeSubmit(ed, function(e, close) {
 				var text = e.data.code;
 				var answer = t['_e107_ask'](url, { content: text, mode: 'tobbcode' });
 
@@ -601,14 +739,14 @@
 
 				if (answer.failed)
 				{
-					ed.windowManager.alert(option(ed, 'e107_not_converted')[0]);
+					alertText(ed, option(ed, 'e107_not_converted')[0]);
 
 					return;
 				}
 
-				win.close();
+				close();
 				t['_e107_goOnAsSource'](ed, text);
-			}, true);
+			});
 		},
 
 		_e107_goOnAsSource : function(ed, text) {
@@ -661,7 +799,7 @@
 				ed.windowManager.close();
 			}
 
-			ed.windowManager.alert(text);
+			alertText(ed, text);
 
 			throw this['_e107_stopped'] = new Error('The text was not handed over');
 		},

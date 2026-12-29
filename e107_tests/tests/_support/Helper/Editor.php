@@ -87,6 +87,50 @@ JS;
 
 	const NOTICES = 'return '.self::ENGINE.'.get(arguments[0]).notificationManager.getNotifications().map(function (notice) { return notice.getEl().textContent; }).join(" ");';
 
+	/** For a script with a text area's id: the elements of the windows its editor has open, and the text area of its Source code window. */
+	const WINDOWS = 'var editor = '.self::ENGINE.".get(arguments[0]);\n".<<<'JS'
+var windows = editor.windowManager.getWindows
+	? editor.windowManager.getWindows().map(function (open) { return open.getEl(); })
+	: Array.prototype.slice.call(document.querySelectorAll('.tox-dialog'));
+var source = windows.length ? windows[0].querySelector('textarea') : null;
+JS;
+
+	const OPEN_SOURCE = self::ENGINE.'.get(arguments[0]).execCommand("mceCodeEditor");';
+
+	const SOURCE = self::WINDOWS.' return source.value;';
+
+	/** For executeJS with a text area's id and a text for its Source code window, or null for the one it shows. */
+	const CONFIRM_SOURCE = self::WINDOWS.<<<'JS'
+
+if (arguments[1] !== null)
+{
+	source.value = arguments[1];
+}
+
+if (editor.windowManager.getWindows)
+{
+	editor.windowManager.getWindows()[0].find('form')[0].submit();
+}
+else
+{
+	windows[0].querySelector('.tox-dialog__footer button:last-child').click();
+}
+JS;
+
+	const DIALOGS = self::WINDOWS.' return windows.map(function (open) { return open.textContent; }).join(" ");';
+
+	const CLOSE_DIALOG = self::WINDOWS.<<<'JS'
+
+if (editor.windowManager.getWindows)
+{
+	editor.windowManager.close();
+}
+else
+{
+	windows[windows.length - 1].querySelector('.tox-dialog__footer button').click();
+}
+JS;
+
 	const REMOVE = self::ENGINE.'.get(arguments[0]).remove();';
 
 	/** For executeJS with a text area's id: its value, the text the page rendered into it and whether it says its save keeps an untouched text, keyed value, shown and marked. */
@@ -205,6 +249,54 @@ JS;
 	public function grabEditorOption($id, $option)
 	{
 		return $this->getModule('WebDriver')->executeJS(self::OPTION, array($id, $option));
+	}
+
+	/**
+	 * @param string $id the textarea's id attribute
+	 * @return void
+	 */
+	public function openEditorSource($id)
+	{
+		$this->getModule('WebDriver')->executeJS(self::OPEN_SOURCE, array($id));
+	}
+
+	/**
+	 * @param string $id the textarea's id attribute
+	 * @return string what the open Source code window of the editor on #$id holds
+	 */
+	public function grabEditorSource($id)
+	{
+		return $this->getModule('WebDriver')->executeJS(self::SOURCE, array($id));
+	}
+
+	/**
+	 * @param string $id the textarea's id attribute
+	 * @param string|null $text what is typed over the text of the open Source code window first; null for nothing
+	 * @return void
+	 */
+	public function confirmEditorSource($id, $text = null)
+	{
+		$this->getModule('WebDriver')->executeJS(self::CONFIRM_SOURCE, array($id, $text));
+	}
+
+	/**
+	 * @param string $id the textarea's id attribute
+	 * @return string what the windows and messages the editor on #$id has open say
+	 */
+	public function grabEditorDialogs($id)
+	{
+		return $this->getModule('WebDriver')->executeJS(self::DIALOGS, array($id));
+	}
+
+	/**
+	 * Close the window or message the editor on #$id opened last.
+	 *
+	 * @param string $id the textarea's id attribute
+	 * @return void
+	 */
+	public function closeEditorDialog($id)
+	{
+		$this->getModule('WebDriver')->executeJS(self::CLOSE_DIALOG, array($id));
 	}
 
 	/**

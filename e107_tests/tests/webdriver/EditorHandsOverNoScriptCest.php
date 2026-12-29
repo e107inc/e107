@@ -5,6 +5,8 @@
  */
 class EditorHandsOverNoScriptCest
 {
+	use \Test\EditorEngineCases;
+
 	const EDITOR = \Helper\NewsForm::BODY;
 
 	/** User class of the administrators. */
@@ -20,29 +22,8 @@ class EditorHandsOverNoScriptCest
 var editor = window.tinymce.get(arguments[0]);
 
 editor.focus();
-editor.execCommand('mceInsertClipboardContent', false, {content: arguments[1]});
+editor.execCommand('mceInsertClipboardContent', false, {content: arguments[1], html: arguments[1]});
 JS;
-
-	const OPEN_SOURCE = 'window.tinymce.get(arguments[0]).execCommand("mceCodeEditor");';
-
-	const CONFIRM_SOURCE = <<<'JS'
-var source = window.tinymce.get(arguments[0]).windowManager.getWindows()[0];
-
-if (arguments[1])
-{
-	source.find('#code').value(arguments[1]);
-}
-
-source.find('form')[0].submit();
-JS;
-
-	const SOURCE = 'return window.tinymce.get(arguments[0]).windowManager.getWindows()[0].find("#code").value();';
-
-	const DIALOGS = 'return window.tinymce.get(arguments[0]).windowManager.getWindows().map(function (dialog) { return dialog.getEl().textContent; }).join(" ");';
-
-	const CLOSE_DIALOG = 'window.tinymce.get(arguments[0]).windowManager.close();';
-
-	const CLOSE_DIALOGS = 'var open = window.tinymce.get(arguments[0]).windowManager; while (open.getWindows().length) { open.close(); }';
 
 	const HAS_EDITOR = 'return Boolean(window.tinymce && window.tinymce.get(arguments[0]));';
 
@@ -59,8 +40,12 @@ window.removeEventListener('submit', look);
 return [stays, document.getElementById(arguments[0]).value];
 JS;
 
-	public function _before(\WebDriverTester $I)
+	/** @var string[] by engine, the command the Media Manager inserts with */
+	private static $insertCommands = array('tinymce4' => 'mceInsertRawHTML', 'hugerte' => 'mceInsertContent');
+
+	public function _before(\WebDriverTester $I, \Codeception\Scenario $scenario)
 	{
+		$this->haveTheCasesEngine($I, $scenario);
 		$I->haveSitePrefUntilAfter('post_script', self::ADMINISTRATORS);
 	}
 
@@ -70,6 +55,9 @@ JS;
 		$I->restoreSitePrefs();
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function aTextWithScriptIsShownAndSavedAsSource(\WebDriverTester $I)
 	{
 		$I->amEditingNewsItem($this->haveNewsItemWith($I, self::WITH_SCRIPT));
@@ -81,10 +69,20 @@ JS;
 	}
 
 	/**
-	 * @example { "what": "saved as it is", "how": "" }
-	 * @example { "what": "given a picture from the Media Manager", "how": "editor.execCommand('mceInsertRawHTML', false, '<img src=\"/a.png\" alt=\"\">');" }
-	 * @example { "what": "typed into and undone", "how": "editor.insertContent('typed'); editor.undoManager.add(); editor.undoManager.undo();" }
-	 * @example { "what": "confirmed in the Source code window", "how": "editor.execCommand('mceCodeEditor'); editor.windowManager.getWindows()[0].find('form')[0].submit();" }
+	 * @return array[] by engine, what is done with a text that was pasted, before it is saved
+	 */
+	protected function edits()
+	{
+		return $this->underEveryEngine(array(
+			array('what' => 'saved as it is', 'how' => ''),
+			array('what' => 'given a picture from the Media Manager', 'how' => "editor.execCommand(arguments[1], false, '<img src=\"/a.png\" alt=\"\">');"),
+			array('what' => 'typed into and undone', 'how' => "editor.insertContent('typed'); editor.undoManager.add(); editor.undoManager.undo();"),
+			array('what' => 'confirmed in the Source code window', 'how' => 'source'),
+		));
+	}
+
+	/**
+	 * @dataProvider edits
 	 */
 	public function whatIsPastedIsSavedWithoutItsScript(\WebDriverTester $I, \Codeception\Example $edit)
 	{
@@ -98,7 +96,16 @@ JS;
 			$I->assertStringContainsString($named, $notices);
 		}
 
-		$I->executeJS('var editor = window.tinymce.get(arguments[0]); '.$edit['how'], array(self::EDITOR));
+		if ($edit['how'] === 'source')
+		{
+			$I->openEditorSource(self::EDITOR);
+			$I->confirmEditorSource(self::EDITOR);
+		}
+		else
+		{
+			$I->executeJS('var editor = window.tinymce.get(arguments[0]); '.$edit['how'], array(self::EDITOR, self::$insertCommands[$edit['engine']]));
+		}
+
 		$I->assertTrue($I->executeJS(self::HAS_EDITOR, array(self::EDITOR)));
 		list($stopped, $text) = $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR));
 
@@ -110,26 +117,32 @@ JS;
 		$I->assertSame(0, preg_match('/<(?:h2|button)[^>]*other/', $text), $text);
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function scriptFromTheSourceCodeWindowIsKeptInThePlainBox(\WebDriverTester $I)
 	{
 		$text = '[html]'.self::WITH_SCRIPT.'<!-- a note about [html] -->[/html]';
 		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
 
-		$I->executeJS(self::OPEN_SOURCE, array(self::EDITOR));
-		$I->executeJS(self::CONFIRM_SOURCE, array(self::EDITOR, $text));
+		$I->openEditorSource(self::EDITOR);
+		$I->confirmEditorSource(self::EDITOR, $text);
 
 		$I->waitForElementVisible('#'.self::EDITOR);
 		$I->see(self::SENTENCE);
 		$I->assertSame(array(false, $text), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function sourceWithoutScriptGoesBackToTheEditor(\WebDriverTester $I)
 	{
 		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
 		$embeds = '<p>text <iframe src="/a" width="300" height="150"></iframe></p>';
 
-		$I->executeJS(self::OPEN_SOURCE, array(self::EDITOR));
-		$I->executeJS(self::CONFIRM_SOURCE, array(self::EDITOR, '[html]'.$embeds.'[/html]'));
+		$I->openEditorSource(self::EDITOR);
+		$I->confirmEditorSource(self::EDITOR, '[html]'.$embeds.'[/html]');
 
 		$I->assertTrue($I->executeJS(self::HAS_EDITOR, array(self::EDITOR)));
 		$I->assertStringContainsString('src="/a"', $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR))[1]);
@@ -138,6 +151,8 @@ JS;
 
 	/**
 	 * A member's text goes to the rich-text editor without its script, which the page names before anything is saved.
+	 *
+	 * @dataProvider engines
 	 */
 	public function aMembersTextIsHandedOverWithoutScript(\WebDriverTester $I)
 	{
@@ -158,29 +173,60 @@ JS;
 		$I->assertSame($text, $I->grabFromDatabase('e107_submitnews', 'submitnews_item', array('submitnews_id' => $sent)));
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function scriptThatNobodyWasToldAboutIsNamedBeforeTheFirstSave(\WebDriverTester $I)
 	{
 		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
 		$I->executeJS('window.tinymce.get(arguments[0]).getBody().innerHTML = arguments[1];', array(self::EDITOR, '<p onclick="other()">other</p>'));
 
 		$I->assertSame(array(true, '[html]<p>text</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
-		$I->assertStringContainsString('can\'t keep this: onclick.', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
+		$I->assertStringContainsString('can\'t keep this: onclick.', $I->grabEditorDialogs(self::EDITOR));
 
-		$I->executeJS(self::CLOSE_DIALOG, array(self::EDITOR));
+		$I->closeEditorDialog(self::EDITOR);
 		$I->assertSame(array(false, '[html]<p>other</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
 	public function aFormStaysWhenTheEditorCannotReadItsTextOut(\WebDriverTester $I)
 	{
 		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
 		$I->executeJS('var editor = window.tinymce.get(arguments[0]); editor.getBody().firstChild.textContent = "typed"; editor.on("SaveContent", function () { throw new Error("other"); });', array(self::EDITOR));
 
 		$I->assertSame(array(true, '[html]<p>text</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
-		$I->assertStringContainsString('can\'t read it out', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
-		$I->executeJS(self::CLOSE_DIALOGS, array(self::EDITOR));
+		$I->assertStringContainsString('can\'t read it out', $I->grabEditorDialogs(self::EDITOR));
+		$this->closeEveryDialog($I);
 		$I->assertStringContainsString('typed', $I->executeJS('return window.tinymce.get(arguments[0]).getBody().textContent;', array(self::EDITOR)));
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
+	public function aMessageShowsItsTextAsItIsWritten(\WebDriverTester $I)
+	{
+		$text = 'Fish &amp; <b>chips</b>';
+		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+		$I->executeJS(<<<'JS'
+var editor = window.tinymce.get(arguments[0]);
+var message = [arguments[1]];
+
+if (editor.options) { editor.options.set('e107_not_read', message); } else { editor.settings.e107_not_read = message; }
+editor.on('SaveContent', function () { throw new Error('other'); });
+JS
+			, array(self::EDITOR, $text));
+
+		$I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR));
+
+		$I->assertStringContainsString($text, $I->grabEditorDialogs(self::EDITOR));
+		$this->closeEveryDialog($I);
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
 	public function aFormStaysWhenTheSiteDoesNotAnswerTheEditor(\WebDriverTester $I)
 	{
 		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
@@ -191,30 +237,62 @@ JS;
 			$this->haveTheSiteAnswer($I, $answer);
 
 			$I->assertSame(array(true, '[html]<p>text</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
-			$I->assertStringContainsString('has not been saved', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
-			$I->executeJS(self::CLOSE_DIALOGS, array(self::EDITOR));
+			$I->assertStringContainsString('has not been saved', $I->grabEditorDialogs(self::EDITOR));
+			$this->closeEveryDialog($I);
 			$I->executeJS('window.siteAnswers();');
 		}
 
 		$I->assertSame(array(false, '[html]<p>another text</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
-		$I->assertSame('', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
+		$I->assertSame('', $I->grabEditorDialogs(self::EDITOR));
 	}
 
+	/**
+	 * @dataProvider engines
+	 */
+	public function aFormStaysWhenTheSiteDoesNotAnswerForATextNobodyChanged(\WebDriverTester $I)
+	{
+		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+		$text = array(false, '[html]<p>text</p>[/html]');
+		$I->assertSame($text, $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
+		$I->assertContains('news_body', $I->executeJS(\Helper\Editor::LISTED));
+
+		$this->haveTheSiteAnswer($I, '');
+
+		$I->assertSame(array(true, $text[1]), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
+		$I->assertStringContainsString('has not been saved', $I->grabEditorDialogs(self::EDITOR));
+		$this->closeEveryDialog($I);
+	}
+
+	/**
+	 * @dataProvider engines
+	 */
 	public function theSourceCodeWindowStaysWhenTheSiteDoesNotAnswer(\WebDriverTester $I)
 	{
 		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
-		$I->executeJS(self::OPEN_SOURCE, array(self::EDITOR));
+		$I->openEditorSource(self::EDITOR);
 		$this->haveTheSiteAnswer($I, '');
 
-		$I->executeJS(self::CONFIRM_SOURCE, array(self::EDITOR, '<p>typed</p>'));
+		$I->confirmEditorSource(self::EDITOR, '<p>typed</p>');
 
-		$I->assertStringContainsString('has not been saved', $I->executeJS(self::DIALOGS, array(self::EDITOR)));
-		$I->executeJS(self::CLOSE_DIALOG, array(self::EDITOR));
-		$I->assertSame('<p>typed</p>', $I->executeJS(self::SOURCE, array(self::EDITOR)));
+		$I->assertStringContainsString('has not been saved', $I->grabEditorDialogs(self::EDITOR));
+		$I->closeEditorDialog(self::EDITOR);
+		$I->assertSame('<p>typed</p>', $I->grabEditorSource(self::EDITOR));
 
 		$I->executeJS('window.siteAnswers();');
-		$I->executeJS(self::CONFIRM_SOURCE, array(self::EDITOR, ''));
+		$I->confirmEditorSource(self::EDITOR);
 		$I->assertSame(array(false, '[html]<p>typed</p>[/html]'), $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR)));
+	}
+
+	/**
+	 * @param \WebDriverTester $I
+	 * @return void
+	 */
+	private function closeEveryDialog(\WebDriverTester $I)
+	{
+		while ($I->grabEditorDialogs(self::EDITOR) !== '')
+		{
+			$I->closeEditorDialog(self::EDITOR);
+		}
 	}
 
 	/**
