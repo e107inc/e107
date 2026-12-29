@@ -66,6 +66,11 @@
 
 		function sc_newthreadbutton()
 		{
+			if(empty($this->var['ntUrl']))
+			{
+				return '';
+			}
+
 			return "<a href='" . $this->var['ntUrl'] . "'>" . IMAGE_newthread . '</a>';
 		}
 
@@ -101,7 +106,7 @@
 			$restricted_to_members_only = " data-toggle='tooltip' data-bs-toggle='tooltip' title='".LAN_FORUM_0006."'
 			style='cursor: not-allowed; pointer-events: all !important;'";
 			$extra_space = "<span>&nbsp;</span>";
-			if ($this->var['ntUrl'])
+			if (!empty($this->var['ntUrl']))
 			{
 				$href = $this->var['ntUrl'];
 				$disabled = "";
