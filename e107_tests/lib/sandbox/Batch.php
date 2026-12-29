@@ -93,9 +93,15 @@ class Batch
 		return $this->dir.'/console.log';
 	}
 
-	/** @return string how the batch is named in the run's output */
+	/** @return string how the batch is named in the run's output, a plugin's file with the plugin's name before its own */
 	public function label()
 	{
-		return count($this->files) === 1 ? basename($this->files[0], '.php') : 'batch-'.$this->number;
+		if (count($this->files) !== 1)
+		{
+			return 'batch-'.$this->number;
+		}
+		$plugin = preg_match('#^\.\./e107_plugins/([^/]+)/#', $this->files[0], $m) ? $m[1].'-' : '';
+
+		return $plugin.basename($this->files[0], '.php');
 	}
 }

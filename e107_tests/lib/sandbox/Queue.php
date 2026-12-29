@@ -13,20 +13,24 @@ class Queue
 	/** @var int */
 	private $workers;
 
-	/** @var float|null what a batch is worth at least, or null for a file per batch */
+	/** @var array<string,string>|null */
+	private $shares;
+
+	/** @var float what a batch is worth at least */
 	private $floor;
 
 	/**
 	 * @param array<string,float> $weights
 	 * @param int $workers
-	 * @param bool $batched whether to hand out batches of files rather than one at a time
+	 * @param array<string,string>|null $shares by file, a value that the files that may share a batch have in common; null for a file per batch
 	 */
-	public function __construct(array $weights, $workers, $batched)
+	public function __construct(array $weights, $workers, $shares)
 	{
 		arsort($weights);
 		$this->weights = $weights;
 		$this->workers = $workers;
-		$this->floor = $batched ? array_sum($weights) / (4 * $workers) : null;
+		$this->shares = $shares;
+		$this->floor = array_sum($weights) / (4 * $workers);
 	}
 
 	/** @return bool */
@@ -42,43 +46,31 @@ class Queue
 	}
 
 	/**
-	 * The next batch: one file, or a share of what is left that shrinks towards a quarter of one worker's part as the run nears its end, so the workers finish together and few processes are started.
+	 * The next batch: one file, or a share of what is left that shrinks towards a quarter of one worker's part as the run nears its end, so the workers finish together and few processes are started. A lone worker takes all that may share a batch.
 	 *
 	 * @return string[]
 	 */
 	public function next()
 	{
-		if ($this->floor === null || $this->workers === 1)
-		{
-			return $this->floor === null ? array($this->take()) : $this->takeAll();
-		}
-
-		$target = max(array_sum($this->weights) / (2 * $this->workers), $this->floor);
+		reset($this->weights);
+		$first = key($this->weights);
+		$target = $this->workers === 1 ? INF : max(array_sum($this->weights) / (2 * $this->workers), $this->floor);
 		$batch = array();
 		$sum = 0.0;
-		while (!$this->isEmpty() && ($sum < $target || empty($batch)))
+		foreach ($this->weights as $file => $weight)
 		{
-			$sum += reset($this->weights);
-			$batch[] = $this->take();
+			if ($batch && ($this->shares === null || $sum >= $target))
+			{
+				break;
+			}
+			if ($this->shares === null || $this->shares[$file] === $this->shares[$first])
+			{
+				$sum += $weight;
+				$batch[] = $file;
+			}
 		}
+		$this->weights = array_diff_key($this->weights, array_flip($batch));
 
 		return $batch;
-	}
-
-	private function take()
-	{
-		reset($this->weights);
-		$file = key($this->weights);
-		unset($this->weights[$file]);
-
-		return $file;
-	}
-
-	private function takeAll()
-	{
-		$files = array_keys($this->weights);
-		$this->weights = array();
-
-		return $files;
 	}
 }

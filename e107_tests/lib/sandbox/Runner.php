@@ -24,11 +24,11 @@ class Runner
 
 	const APP = '/var/www/html';
 
-	/** The list Codeception's RunFailed extension keeps of the tests that failed, which `-g failed` runs again. */
-	const FAILED = 'failed';
+	/** What {@see Runner::run()} returns when no test ran, which `e107-tests run` tells apart when it runs several suites. */
+	const NOTHING_RAN = 5;
 
 	/** What a batch's process writes for the runner; anything else in its output (coverage, --html, RunFailed's list) is the user's and is kept. */
-	const OWN_FILES = array('console.log', 'report.xml', 'files.txt', UpperLayer::VIOLATIONS, Boundary::TESTS, self::FAILED);
+	const OWN_FILES = array('console.log', 'report.xml', 'files.txt', UpperLayer::VIOLATIONS, Boundary::TESTS, Selection::FAILED);
 
 	/** @var Shell */
 	private $shell;
@@ -51,11 +51,8 @@ class Runner
 	/** @var array[] [label, failed tests, leaks, why it crashed or null, where its output is kept] of every batch that did not pass */
 	private $problems = array();
 
-	/** @var string[] RunFailed's list from the run before, less the tests whose files are gone; each batch of a `-g failed` run starts with its share */
-	private $failedBefore = array();
-
-	/** @var bool whether `-g failed` is the whole selection, so each batch's share of that list says which of its tests to run */
-	private $failedOnly = false;
+	/** @var Selection */
+	private $selection;
 
 	/** @var string[] what `-g failed` runs next time: RunFailed's lists of this run's batches, the tests that left their sandbox changed, and the files of a process that died */
 	private $failed = array();
@@ -71,9 +68,6 @@ class Runner
 
 	/** @var bool whether the boundary's recorder stopped before the run did */
 	private $unrecorded = false;
-
-	/** @var string[] the run's codecept options, which running its failed tests again keeps */
-	private $options = array();
 
 	/** @var array<string,int> the worker of each batch that has run, by its output directory */
 	private $workers = array();
@@ -122,9 +116,21 @@ class Runner
 		$started = microtime(true);
 		$run = substr(md5(uniqid('', true)), 0, 6);
 		$scratch = self::STATE.'/run';
-		$listed = $this->settings['output'].'/'.self::FAILED;
+		$listed = $this->settings['output'].'/'.Selection::FAILED;
 		$before = is_file($listed) ? file_get_contents($listed) : null;
-		$this->failedBefore = preg_split('/\r?\n/', (string) $before, -1, PREG_SPLIT_NO_EMPTY);
+		$this->selection = new Selection($this->suite, $args, $this->settings['value_options'], preg_split('/\r?\n/', (string) $before, -1, PREG_SPLIT_NO_EMPTY));
+		if ($this->selection->fault() !== null)
+		{
+			fwrite(STDERR, 'error: '.$this->selection->fault()."\n");
+
+			return 2;
+		}
+		if (!$this->selection->files())
+		{
+			echo $this->selection->emptiness()."\n";
+
+			return self::NOTHING_RAN;
+		}
 		$this->prepare($scratch);
 		if ($before !== null)
 		{
@@ -136,7 +142,7 @@ class Runner
 		$this->boundary = Boundary::fromImage("$scratch/boundary", $this->shell, new ProcNet());
 		try
 		{
-			return $this->boundary->raise($this->settings['loops']) ? $this->runWith($pool, $run, $scratch, $jobs, $args, $started) : 2;
+			return $this->boundary->raise($this->settings['loops']) ? $this->runWith($pool, $run, $scratch, $jobs, $started) : 2;
 		}
 		finally
 		{
@@ -151,11 +157,10 @@ class Runner
 	 * @param string $run
 	 * @param string $scratch
 	 * @param int $jobs
-	 * @param string[] $args
 	 * @param float $started
 	 * @return int exit status
 	 */
-	private function runWith(Pool $pool, $run, $scratch, $jobs, array $args, $started)
+	private function runWith(Pool $pool, $run, $scratch, $jobs, $started)
 	{
 		$pool->startDropper($this->settings['loops']);
 		foreach (array_merge($this->databases->named('e107_s'), $this->databases->named('e107_t')) as $stale)
@@ -164,30 +169,9 @@ class Runner
 		}
 
 		$this->shell->run('cd '.escapeshellarg($this->suite->root()).' && '.$this->settings['codecept'].' build');
-		list($files, $only) = $this->selection($args);
-		if (($this->failedOnly || count($only) > 1) && array_filter($only, function ($arg)
-		{
-			list(, $filter) = Suite::split($arg);
-
-			return $filter !== '';
-		}))
-		{
-			fwrite(STDERR, $this->failedOnly
-				? "error: -g failed runs the tests on its list, so it takes no :test filter; name the file whole, or run the filter without -g failed\n"
-				: "error: a :test filter picks tests from one named file at a time, as codecept takes it; name the others whole, or run them apart\n");
-
-			return 2;
-		}
-		$args = array_values(array_diff($args, $only));
-		$this->options = self::withoutGroups($args);
-		if (!$files)
-		{
-			$this->summarise(0, microtime(true) - $started);
-
-			return 0;
-		}
+		$files = $this->selection->files();
 		$jobs = max(1, min($jobs, count($files)));
-		$failFast = (bool) preg_grep('/^(-f|--fail-fast)/', $args);
+		$failFast = (bool) preg_grep('/^(-f|--fail-fast)/', $this->selection->plainOptions());
 
 		$template = "e107_t$run";
 		$layers = $this->buildTemplate($template, $scratch);
@@ -210,7 +194,7 @@ class Runner
 		$pool->startCloners($this->settings['loops'], $template, "e107_s{$run}_", $jobs + 1, 2);
 
 		$batched = !$this->suite->servesHttp() || !$this->suite->isolatesFiles();
-		$queue = new Queue($this->timings->estimate($this->suite->root(), $files), $jobs, $batched);
+		$queue = new Queue($this->timings->estimate($this->suite->root(), $files), $jobs, $batched ? $this->selection->shares($jobs) : null);
 		$total = $queue->count();
 		$passthrough = $jobs === 1 && $batched;
 		$running = array();
@@ -247,16 +231,13 @@ class Runner
 			{
 				$worker = array_shift($idle);
 				$batch = new Batch(++$number, $queue->next(), $worker, $database, "$scratch/units/$number");
-				if ($this->failedBefore)
+				if ($this->selection->readsFailedList())
 				{
-					file_put_contents($batch->dir.'/'.self::FAILED, implode("\n", array_filter($this->failedBefore, function ($line) use ($batch)
-					{
-						return in_array(self::fileOf($line), $batch->files, true);
-					}))."\n");
+					file_put_contents($batch->dir.'/'.Selection::FAILED, implode("\n", $this->selection->failedIn($batch->files))."\n");
 				}
 				$overlay = $this->sandbox($worker);
 				$overlay->mount($layers['lowers']);
-				$batch->start($this->command($batch, $overlay, $layers, $this->targets($batch, $only, $total), $args), $passthrough);
+				$batch->start($this->command($batch, $overlay, $layers, $this->selection->targets($batch), $this->selection->options($batch)), $passthrough);
 				$running[$worker] = $batch;
 			}
 			usleep(5000);
@@ -267,16 +248,16 @@ class Runner
 		$this->account($jobs);
 		if ($this->failed)
 		{
-			file_put_contents($this->settings['output'].'/'.self::FAILED, implode("\n", array_unique($this->failed))."\n");
+			file_put_contents($this->settings['output'].'/'.Selection::FAILED, implode("\n", array_unique($this->failed))."\n");
 		}
-		else
+		elseif ($this->totals['tests'] > 0)
 		{
-			@unlink($this->settings['output'].'/'.self::FAILED);
+			@unlink($this->settings['output'].'/'.Selection::FAILED);
 		}
 		$this->writeReport();
 		$this->summarise($jobs, microtime(true) - $started);
 
-		return $this->passed() ? 0 : 1;
+		return $this->passed() ? ($this->totals['tests'] === 0 ? self::NOTHING_RAN : 0) : 1;
 	}
 
 	/** @return bool */
@@ -312,92 +293,6 @@ class Runner
 			."; mountpoint -q $base || { mount --bind $app $base && mount -o remount,bind,ro $base; }"
 			."; rm -rf ".escapeshellarg($scratch)."; mkdir -p ".escapeshellarg($scratch).' '.escapeshellarg(self::OPCACHE));
 		$this->shell->run('rm -rf '.escapeshellarg($this->settings['output']).'; mkdir -p '.escapeshellarg($this->settings['output']));
-	}
-
-	/**
-	 * @param string[] $args
-	 * @return array{0: string[], 1: string[]} the files to run, and the arguments that named them
-	 */
-	private function selection(array $args)
-	{
-		$all = $this->suite->files();
-		$only = array();
-		$files = array();
-		foreach ($args as $i => $arg)
-		{
-			$path = $arg === '' || $arg[0] === '-' || ($i > 0 && in_array($args[$i - 1], $this->settings['value_options'], true)) ? null : $this->suite->locate($arg);
-			if ($path === null)
-			{
-				continue;
-			}
-			$only[] = $arg;
-			foreach ($all as $file)
-			{
-				if ($file === $path || strpos($file, "$path/") === 0)
-				{
-					$files[] = $file;
-				}
-			}
-		}
-		$files = $only ? array_values(array_unique($files)) : $all;
-		$groups = self::groups($args);
-		$this->failedOnly = $groups === array(self::FAILED);
-		$this->failedBefore = in_array(self::FAILED, $groups, true) ? array_values(array_filter($this->failedBefore, function ($line) use ($all)
-		{
-			return in_array(self::fileOf($line), $all, true);
-		})) : array();
-
-		return array($this->failedOnly ? array_values(array_intersect($files, array_map(array(__CLASS__, 'fileOf'), $this->failedBefore))) : $files, $only);
-	}
-
-	/**
-	 * @param string[] $args
-	 * @return string[] $args without the options that pick groups or colours
-	 */
-	private static function withoutGroups(array $args)
-	{
-		$kept = array();
-		for ($i = 0; $i < count($args); $i++)
-		{
-			if (in_array($args[$i], array('-g', '--group'), true))
-			{
-				$i++;
-			}
-			elseif (!preg_match('/^(-g.|--group=|--(no-)?colors$)/', $args[$i]))
-			{
-				$kept[] = $args[$i];
-			}
-		}
-
-		return $kept;
-	}
-
-	/** @return string[] the groups `-g` selects */
-	private static function groups(array $args)
-	{
-		$groups = array();
-		foreach ($args as $i => $arg)
-		{
-			if (in_array($arg, array('-g', '--group'), true) && isset($args[$i + 1]))
-			{
-				$groups[] = $args[$i + 1];
-			}
-			elseif (preg_match('/^(?:-g|--group=)(.+)$/', $arg, $m))
-			{
-				$groups[] = $m[1];
-			}
-		}
-
-		return array_values(array_unique($groups));
-	}
-
-	/**
-	 * @param string $line an entry of RunFailed's list: a test file, with the test after a colon
-	 * @return string the file
-	 */
-	private static function fileOf($line)
-	{
-		return preg_replace('/\.php:.*$/s', '.php', $line);
 	}
 
 	/**
@@ -460,33 +355,6 @@ class Runner
 	}
 
 	/**
-	 * The codecept arguments that select a batch's tests: none for a `-g failed` run, whose batches each have their share of the list; the user's own when the batch is the whole selection, so a single test named with its method runs as named.
-	 *
-	 * @param Batch $batch
-	 * @param string[] $only the arguments that named the selection
-	 * @param int $total files selected
-	 * @return string[]
-	 */
-	private function targets(Batch $batch, array $only, $total)
-	{
-		if ($this->failedOnly)
-		{
-			return array();
-		}
-		if (count($batch->files) === $total && count($only) <= 1)
-		{
-			return $only;
-		}
-		if (count($batch->files) === 1)
-		{
-			return $batch->files;
-		}
-		file_put_contents($batch->dir.'/files.txt', implode("\n", $batch->files)."\n");
-
-		return array('-o', 'groups: sandbox: '.$batch->dir.'/files.txt', '-g', 'sandbox');
-	}
-
-	/**
 	 * @param Batch $batch
 	 * @param Overlay $overlay
 	 * @param array{lowers: string[], start: string} $layers
@@ -534,7 +402,7 @@ class Runner
 
 		if ($outcome->failed)
 		{
-			$this->failed = array_merge($this->failed, file($batch->dir.'/'.self::FAILED, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
+			$this->failed = array_merge($this->failed, file($batch->dir.'/'.Selection::FAILED, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
 		}
 		foreach ($outcome->leaks as $leak)
 		{
@@ -632,9 +500,18 @@ class Runner
 			$this->suite->name(), $t['tests'], $t['assertions'], $t['failures'], $t['errors'], $t['skipped'], $jobs, $jobs === 1 ? '' : 's', $seconds);
 		if ($this->passed())
 		{
-			echo $t['skipped'] === 0
-				? "OK ({$t['tests']} tests, {$t['assertions']} assertions)\n"
-				: "OK, but incomplete, skipped, or useless tests!\nTests: {$t['tests']}, Assertions: {$t['assertions']}, Skipped: {$t['skipped']}.\n";
+			if ($t['tests'] === 0)
+			{
+				echo $this->selection->emptiness()."\n";
+			}
+			elseif ($t['skipped'] === 0)
+			{
+				echo "OK ({$t['tests']} tests, {$t['assertions']} assertions)\n";
+			}
+			else
+			{
+				echo "OK, but incomplete, skipped, or useless tests!\nTests: {$t['tests']}, Assertions: {$t['assertions']}, Skipped: {$t['skipped']}.\n";
+			}
 			if ($this->undeclared)
 			{
 				echo "!! e107 tried to reach past its sandbox, which the run refused; this tree's suites predate declaring it, so it fails nothing:\n";
@@ -669,7 +546,7 @@ class Runner
 			if ($jobs > 1)
 			{
 				echo "  The tests running at the time are on the failed list; to see which of them made each attempt, run them on one worker:\n"
-					.'    e107-tests run '.self::words(array_merge(array($this->suite->name(), '--jobs', '1', '-g', self::FAILED), $this->options))."\n";
+					.'    e107-tests run '.Shell::words(array_merge(array($this->suite->name(), '--jobs', '1', '-g', Selection::FAILED), $this->selection->plainOptions()))."\n";
 			}
 		}
 	}
@@ -686,15 +563,6 @@ class Runner
 		{
 			echo '    '.Boundary::describe($attempt).($jobs === 1 ? ', '.self::during($attempt) : '')."\n";
 		}
-	}
-
-	/** @return string $words as a shell reads them back */
-	private static function words(array $words)
-	{
-		return implode(' ', array_map(function ($word)
-		{
-			return preg_match('/^[\w.,:\/=@+-]+$/', $word) ? $word : escapeshellarg($word);
-		}, $words));
 	}
 
 	private static function during(array $attempt)

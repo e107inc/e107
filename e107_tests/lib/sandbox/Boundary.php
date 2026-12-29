@@ -2,6 +2,8 @@
 
 namespace Sandbox;
 
+use Codeception\Util\PathResolver;
+
 /**
  * The boundary round a run: while it lasts, every connection that would leave the stack, every lookup of a name outside it, and every request Apache would serve from outside a sandbox is refused and recorded, so each of them is accounted for.
  *
@@ -186,7 +188,7 @@ class Boundary
 			foreach (@file("$dir/".self::TESTS, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: array() as $line)
 			{
 				$test = json_decode($line, true);
-				$test['name'] = strpos($test['name'], $root) === 0 ? (string) substr($test['name'], strlen($root)) : $test['name'];
+				$test['name'] = PathResolver::getRelativeDir($test['name'], $root);
 				$byWorker[$worker][] = $test;
 			}
 		}

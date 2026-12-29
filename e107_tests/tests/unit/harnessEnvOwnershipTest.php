@@ -14,44 +14,21 @@
 class harnessEnvOwnershipTest extends \Codeception\Test\Unit
 {
 	use \Test\ScratchFiles;
+	use \Test\HarnessCopies;
 
 	const THEIRS = 'e107-0000000a-php8-5-mariadb-10-11';
 	const OURS = 'e107-0000000b-php8-5-mariadb-10-11';
 	const RUNS_UNIT = 'exec .*lib/sandbox/run\.php unit';
-
-	/** @var string the stand-in, which appends each call to docker.log and reads its envs from docker.ps */
-	private $docker;
-
-	/** @var string the tree whose copy of the harness every case runs */
-	private $ours;
 
 	/** @var string the tree THEIRS belongs to, with a copy of its own */
 	private $theirs;
 
 	protected function _before()
 	{
-		$this->docker = $this->makeScratchDir('harness_docker').'docker';
-		$this->writeScratchFile($this->docker, <<<'SH'
-#!/bin/sh
-printf '%s\n' "$*" >> "$0.log"
-case " $* " in
-	' ps '*) cat "$0.ps" ;;
-	*' ps --services '*) echo web ;;
-	*' ps --format '*) echo 'db running healthy' ;;
-	*' port '*) echo 0.0.0.0:8080 ;;
-	*' up '*) printf '%s\t%s\t%s\t%s\t%s\trunning\tweb\n' "$COMPOSE_PROJECT_NAME" "$E107_PHP_VERSION" "$E107_DB_IMAGE" "$E107_WITH_XDEBUG" "$E107_APP_PATH" >> "$0.ps" ;;
-esac
-SH
-		);
-		chmod($this->docker, 0755);
-		touch($this->docker.'.log');
-
-		$this->ours = $this->treeWithHarness('harness_ours');
+		$this->makeHarnessCopy();
 		$this->theirs = $this->treeWithHarness('harness_theirs');
 
-		$this->writeScratchFile($this->docker.'.ps',
-			self::THEIRS."\t8.5\tmariadb:10.11\tno\t".$this->theirs."\trunning\tweb\n"
-			.self::OURS."\t8.5\tmariadb:10.11\tno\t".$this->ours."\trunning\tweb\n");
+		$this->listEnvs(array(self::THEIRS => $this->theirs, self::OURS => $this->ours));
 	}
 
 	protected function _after()
@@ -189,48 +166,6 @@ SH
 			'as given' => array(''),
 			'forced'   => array(' --force'),
 		);
-	}
-
-	/**
-	 * @param string $label
-	 * @return string the root of a fresh tree the harness recognises, its copy of the harness under test executable, without a trailing slash
-	 */
-	private function treeWithHarness($label)
-	{
-		$root = rtrim(realpath($this->makeScratchDir($label)), '/');
-		mkdir($root.'/e107_handlers');
-		$this->writeScratchFile($root.'/e107_tests/docker/compose.yml', '');
-		$this->writeScratchFile($root.'/e107_tests/bin/e107-tests', file_get_contents(codecept_root_dir().'bin/e107-tests'));
-		chmod($root.'/e107_tests/bin/e107-tests', 0755);
-
-		return $root;
-	}
-
-	/**
-	 * @param string $args shell words after the script
-	 * @return array the output, stdout and stderr interleaved, then the exit status
-	 */
-	private function harnessWith($args)
-	{
-		$output = array();
-		$status = 0;
-		exec(sprintf('PATH=%s timeout 60 bash %s %s </dev/null 2>&1',
-			escapeshellarg(dirname($this->docker).':'.getenv('PATH')), escapeshellarg($this->ours.'/e107_tests/bin/e107-tests'), $args), $output, $status);
-
-		if($status === 124)
-		{
-			self::fail("the harness wedged:\n".implode("\n", $output));
-		}
-
-		return array(implode("\n", $output), $status);
-	}
-
-	/**
-	 * @return string[] the arguments of every docker call so far, one per line of them
-	 */
-	private function dockerCalls()
-	{
-		return file($this->docker.'.log', FILE_IGNORE_NEW_LINES);
 	}
 
 	/**

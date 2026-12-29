@@ -1031,7 +1031,7 @@ cmd_run() {
     # run was mostly steps nobody reads. A failure prints its own "Scenario
     # Steps" trace and dumps the response either way, so nothing needed to
     # diagnose one is lost. Pass --steps to get the old output.
-    local suites=() suite=${1:-} rc=0
+    local suites=() suite=${1:-} rc=0 status nothing_ran=5 idle=0
     case $suite in
         all) suites=(unit acceptance); shift ;;
         ''|-*) suites=(unit acceptance) ;;
@@ -1055,8 +1055,15 @@ cmd_run() {
     fi
     set_coverage_exec_env "$@"
     for suite in "${suites[@]}"; do
-        compose_p exec "${COVERAGE_EXEC_ENV[@]}" -w "$WEB_TESTS_DIR" web php lib/sandbox/run.php "$suite" "${cc_args[@]}" || rc=$?
+        status=0
+        compose_p exec "${COVERAGE_EXEC_ENV[@]}" -w "$WEB_TESTS_DIR" web php lib/sandbox/run.php "$suite" "${cc_args[@]}" || status=$?
+        case $status in
+            0) ;;
+            "$nothing_ran") idle=$((idle + 1)) ;;
+            *) rc=$status ;;
+        esac
     done
+    [ "$idle" -lt "${#suites[@]}" ] || rc=$nothing_ran
     return "$rc"
 }
 
@@ -1397,6 +1404,9 @@ TEST:
                                      Results and failures' output land in
                                      tests/_output/<suite>/.
                                      Extra args are passed through to `codecept`.
+                                     A path picks tests from the suite, or from a
+                                     plugin's tests/<suite>/ folder. A run that
+                                     selects no test at all fails, with status 5.
                                      Add --steps to trace every step; a failing
                                      test prints its own trace either way.
   ci-unit                            Replay CI's exact unit run.
@@ -1406,6 +1416,7 @@ TEST:
     e107-tests run acceptance --jobs 4
     e107-tests run unit tests/unit/ConstantsTest.php
     e107-tests run acceptance tests/acceptance/0000_InstallCest.php
+    e107-tests run unit ../e107_plugins/<plugin>/tests/unit
     e107-tests run acceptance --steps
     e107-tests sql "SELECT * FROM e107_user"
 
