@@ -8,14 +8,40 @@
  * Contributing: http://www.tinymce.com/contributing
  */
 
-/*global tinymce:true */
-
-(function() {
+(function(plugin) {
 	var answerWord = 'e107-' + Math.random().toString(36).slice(2);
 	var heldPrefix = answerWord + '-';
 	var heldValuePrefix = 'e107-' + Math.random().toString(36).slice(2) + '-';
+	var tinymce = window.tinymce;
+	var hugerte = window.hugerte;
 
-	tinymce.create('tinymce.plugins.e107Plugin', {
+	function register(engine) {
+		var methods = plugin(engine, answerWord, heldPrefix, heldValuePrefix);
+
+		if (engine.create)
+		{
+			engine.create('tinymce.plugins.e107Plugin', methods);
+			engine.PluginManager.add('e107', engine.plugins.e107Plugin);
+
+			return;
+		}
+
+		engine.PluginManager.add('e107', function() {
+			return engine.extend({}, methods);
+		});
+	}
+
+	if (tinymce && typeof tinymce.init === 'function' && tinymce.PluginManager)
+	{
+		register(tinymce);
+	}
+
+	if (hugerte && typeof hugerte.init === 'function' && hugerte !== tinymce)
+	{
+		register(hugerte);
+	}
+}(function(tinymce, answerWord, heldPrefix, heldValuePrefix) {
+	return {
 		
 		init : function(ed,url) {
 
@@ -701,8 +727,5 @@
 
 			return answer.failed && isHtml ? s : answer.text;
 		}
-	});
-
-	// Register plugin
-	tinymce.PluginManager.add('e107', tinymce.plugins.e107Plugin);
-})();
+	};
+}));
