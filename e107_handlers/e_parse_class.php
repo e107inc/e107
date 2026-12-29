@@ -404,7 +404,7 @@ class e_parse
 	private $allowedTags = array();
 	private $scriptTags  = array();
 
-	/** @var string[] the tags {@see e_parse::init()} allows only an author with script access, and which {@see e_parse::cleanHtml()} removes from anyone else's */
+	/** @var string[] the tags {@see e_parse::cleanHtml()} removes with what is in them from the text of an author without script access */
 	private static $postScriptTags = array('script', 'applet', 'form', 'input', 'button', 'embed', 'object', 'ins', 'select', 'textarea');
 
 	private static $tagNameEnds = " \t\n\f\r/>";
@@ -7186,7 +7186,7 @@ class e_parse
 			'small', 'caption', 'noscript', 'hr', 'section', 'iframe', 'sub', 'sup', 'cite', 'x-bbcode', 'label', 'dl', 'dt', 'dd',
 		);
 
-		$this->scriptTags = self::$postScriptTags;
+		$this->scriptTags = array_merge(self::$postScriptTags, array('datalist', 'option', 'optgroup'));
 
 		$this->allowedAttributes = array(
 			'default'  => array('id', 'style', 'class', 'title', 'lang', 'accesskey'),
@@ -7194,8 +7194,13 @@ class e_parse
 			'a'        => array('href', 'target', 'rel'),
 			'script'   => array('type', 'src', 'language', 'async'),
 			'iframe'   => array('src', 'frameborder', 'width', 'height', 'allowfullscreen', 'allow'),
-			'input'    => array('type', 'name', 'value'),
-			'form'     => array('action', 'method', 'target'),
+			'input'    => array('type', 'name', 'value', 'checked', 'placeholder', 'required', 'disabled', 'readonly', 'multiple', 'size', 'min', 'max', 'step', 'minlength', 'maxlength', 'pattern', 'list', 'accept', 'autocomplete'),
+			'textarea' => array('name', 'rows', 'cols', 'placeholder', 'required', 'disabled', 'readonly', 'minlength', 'maxlength', 'autocomplete'),
+			'select'   => array('name', 'required', 'disabled', 'multiple', 'size', 'autocomplete'),
+			'optgroup' => array('label', 'disabled'),
+			'option'   => array('value', 'label', 'selected', 'disabled'),
+			'button'   => array('type', 'name', 'value', 'disabled'),
+			'form'     => array('action', 'method', 'target', 'enctype'),
 			'audio'    => array('src', 'controls', 'autoplay', 'loop', 'muted', 'preload'),
 			'video'    => array('autoplay', 'controls', 'height', 'loop', 'muted', 'poster', 'preload', 'src', 'width'),
 			'table'    => array('border', 'cellpadding', 'cellspacing'), // BC Fix.
