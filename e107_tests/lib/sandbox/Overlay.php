@@ -63,15 +63,17 @@ class Overlay
 	}
 
 	/**
-	 * Take the merged tree down but keep the upper layer, read-only from now on, to be a lower layer of others, and the tree it made read-only at {@see view()}.
+	 * Take the merged tree down, once nothing uses it, but keep the upper layer, read-only from now on, to be a lower layer of others, and the tree it made read-only at {@see view()}.
 	 *
 	 * @param string[] $lowers as mounted
 	 * @return void
+	 * @throws \RuntimeException if the tree is still in use after ten seconds
 	 */
 	public function freeze(array $lowers)
 	{
+		$mp = escapeshellarg($this->mountPoint);
 		$view = escapeshellarg($this->view());
-		$this->shell->run('set -e; umount '.escapeshellarg($this->mountPoint)."; mkdir $view; mount -t overlay sandbox -o "
+		$this->shell->run('set -e; '.self::unmountWhenIdle($mp, "umount $mp")."; mkdir $view; mount -t overlay sandbox -o "
 			.self::options(array_merge(array($this->upper()), $lowers), '')." $view");
 	}
 
@@ -91,8 +93,7 @@ class Overlay
 		$mp = escapeshellarg($this->mountPoint);
 		$view = escapeshellarg($this->view());
 		$st = escapeshellarg($this->state);
-		$output = $this->shell->run("set -e; detached=0; if mountpoint -q $mp; then i=0; until umount $mp 2>/dev/null; do i=\$((i + 1));"
-			." if [ \$i -ge 100 ]; then umount -l $mp; detached=1; break; fi; sleep 0.1; done; fi"
+		$output = $this->shell->run("set -e; detached=0; if mountpoint -q $mp; then ".self::unmountWhenIdle($mp, "umount -l $mp; detached=1").'; fi'
 			."; if mountpoint -q $view; then umount $view; fi; if mountpoint -q $st; then umount $st; fi; echo \$detached");
 
 		return end($output) === '0';
@@ -114,6 +115,16 @@ class Overlay
 		$this->shell->run("rm -rf $lo ".escapeshellarg($this->mountPoint).' '.escapeshellarg($this->state).' '.escapeshellarg($this->sessions));
 
 		return end($output) === '1';
+	}
+
+	/**
+	 * @param string $mp the mount point, quoted for the shell
+	 * @param string $busy what to run if the tree is still in use after ten seconds
+	 * @return string the shell commands
+	 */
+	private static function unmountWhenIdle($mp, $busy)
+	{
+		return "i=0; until umount $mp 2>/dev/null; do i=\$((i + 1)); if [ \$i -ge 100 ]; then $busy; break; fi; sleep 0.1; done";
 	}
 
 	/**
