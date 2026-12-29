@@ -773,7 +773,7 @@
 			{
 				$ICON = ($newflag ? IMAGE_new_popular : IMAGE_nonew_popular);
 			}
-			elseif(empty($this->var['thread_total_replies']) && defined('IMAGE_noreplies'))
+			elseif(!$newflag && empty($this->var['thread_total_replies']) && defined('IMAGE_noreplies'))
 			{
 				$ICON = IMAGE_noreplies;
 			}
