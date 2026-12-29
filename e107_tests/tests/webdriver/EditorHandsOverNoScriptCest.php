@@ -66,7 +66,7 @@ JS;
 
 	public function _after(\WebDriverTester $I)
 	{
-		$I->executeJS('window.tinymce && window.tinymce.editors.forEach(function (editor) { if (editor.plugins.autosave) { editor.plugins.autosave.removeDraft(false); } editor.setDirty(false); });');
+		$I->leaveEditorsClean();
 		$I->restoreSitePrefs();
 	}
 

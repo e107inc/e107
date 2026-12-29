@@ -66,14 +66,14 @@ JS;
 
 	public function _after(\WebDriverTester $I)
 	{
-		$I->executeJS('window.tinymce.editors.forEach(function (editor) { if (editor.plugins.autosave) { editor.plugins.autosave.removeDraft(false); } editor.setDirty(false); });');
+		$I->leaveEditorsClean();
 		$I->restoreSitePrefs();
 	}
 
 	public function whatATextDoesOnAClickWaitsForTheSite(\WebDriverTester $I)
 	{
 		$text = '<p><b onclick="'.self::NOTE.'">text</b></p>';
-		$this->haveTheEditorOpenedOn($I, $text);
+		$I->haveTheEditorOpenedOn($text);
 
 		$I->executeJS('window.tinymce.get(arguments[0]).dom.select("b")[0].click();', array(self::EDITOR));
 
@@ -89,7 +89,7 @@ JS;
 	 */
 	public function aTablePastedIntoACellTakesItsPlaceAmongTheCells(\WebDriverTester $I, \Codeception\Example $table)
 	{
-		$this->haveTheEditorOpenedOn($I, '<table><tbody><tr><td>old</td><td>beside</td></tr></tbody></table>');
+		$I->haveTheEditorOpenedOn('<table><tbody><tr><td>old</td><td>beside</td></tr></tbody></table>');
 
 		$I->assertSame($table['cells'], $I->executeJS(self::PASTED_INTO_A_CELL, array(self::EDITOR, $table['pasted'])));
 	}
@@ -100,7 +100,7 @@ JS;
 	 */
 	public function aPictureThatDoesSomethingIsPastedIntoACellAsItIs(\WebDriverTester $I, \Codeception\Example $picture)
 	{
-		$this->haveTheEditorOpenedOn($I, '<table><tbody><tr><td>old</td><td>beside</td></tr></tbody></table>');
+		$I->haveTheEditorOpenedOn('<table><tbody><tr><td>old</td><td>beside</td></tr></tbody></table>');
 		$cells = $I->executeJS(self::PASTED_INTO_A_CELL, array(self::EDITOR, sprintf($picture['pasted'], self::PICTURE, self::NOTE)));
 		$this->waitForThePictures($I);
 
@@ -117,7 +117,7 @@ JS;
 	 */
 	public function aTextLeavesTheEditorAsItCame(\WebDriverTester $I, \Codeception\Example $text)
 	{
-		$this->haveTheEditorOpenedOn($I, $text['html']);
+		$I->haveTheEditorOpenedOn($text['html']);
 
 		$I->assertSame(array(), $I->executeJS(self::EVENT_ATTRIBUTES, array(self::EDITOR)));
 
@@ -150,7 +150,7 @@ JS
 
 	public function aTextThatWasInsertedIsOneStepToUndo(\WebDriverTester $I)
 	{
-		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+		$I->haveTheEditorOpenedOn('<p>text</p>');
 
 		$I->executeJS('window.tinymce.get(arguments[0]).insertContent(arguments[1]);', array(self::EDITOR, '<b onclick="a()">inserted</b>'));
 
@@ -164,7 +164,7 @@ JS
 	public function aPictureInAListWaitsForTheSiteWhileTheListIsIndented(\WebDriverTester $I, \Codeception\Example $form)
 	{
 		$list = '<form><ol><ul><li>first <img src="'.self::PICTURE.'" onload="'.self::NOTE.'"></li></ul><li>second</li><li class="last">last</li></ol><input name="insertBefore"></form>';
-		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
+		$I->haveTheEditorOpenedOn('<p>text</p>');
 
 		$I->executeJS('try { window.tinymce.get(arguments[0]).execCommand("mceInsertClipboardContent", false, {content: arguments[1]}); } catch (error) {}', array(self::EDITOR, '<form><input name="'.$form['field'].'"></form>'.$list));
 		$I->assertSame(array(), $I->executeJS(self::EVENT_ATTRIBUTES, array(self::EDITOR)));
@@ -177,7 +177,7 @@ JS
 	public function undoPutsBackAFormWithAFieldBesideIt(\WebDriverTester $I)
 	{
 		$form = '<form id="f"><p class="word">word <img src="'.self::PICTURE.'" onload="'.self::NOTE.'"></p></form>';
-		$this->haveTheEditorOpenedOn($I, $form.'<p><input form="f" name="parentNode"></p><!-- </iframe> -->');
+		$I->haveTheEditorOpenedOn($form.'<p><input form="f" name="parentNode"></p><!-- </iframe> -->');
 
 		$undone = $I->executeJS(<<<'JS'
 var editor = window.tinymce.get(arguments[0]);
@@ -202,7 +202,7 @@ JS
 
 	public function aFormKeepsItsTitleInADraft(\WebDriverTester $I)
 	{
-		$this->haveTheEditorOpenedOn($I, '<form title="about data-mce-selected=" class="contact"><input name="attributes"></form>');
+		$I->haveTheEditorOpenedOn('<form title="about data-mce-selected=" class="contact"><input name="attributes"></form>');
 
 		$I->assertStringContainsString('<form title="about data-mce-selected =" class="contact">',
 			$I->executeJS('return window.tinymce.get(arguments[0]).getContent({format: "raw", no_events: true});', array(self::EDITOR)));
@@ -210,7 +210,7 @@ JS
 
 	public function theStatusBarShowsAnObjectsNameAsText(\WebDriverTester $I)
 	{
-		$this->haveTheEditorOpenedOn($I, '<p>one <b>two</b></p>');
+		$I->haveTheEditorOpenedOn('<p>one <b>two</b></p>');
 
 		$path = $I->executeJS(<<<'JS'
 var editor = window.tinymce.get(arguments[0]);
@@ -245,19 +245,5 @@ JS
 	{
 		$I->executeJS('var later = new Image(); later.onload = function () { window.laterPictureShown = true; }; later.src = arguments[0];', array(self::PICTURE));
 		$I->waitForJS('return window.laterPictureShown === true;', 10);
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @param string $html what the opened news item holds
-	 * @return void
-	 */
-	private function haveTheEditorOpenedOn(\WebDriverTester $I, $html)
-	{
-		$id = $I->haveNewsItem(array('news_title' => 'Editor', 'news_body' => '[html]'.str_replace('"', '&quot;', $html).'[/html]'));
-
-		$I->amSignedInAs();
-		$I->amEditingNewsItem($id);
-		$I->waitForEditor(self::EDITOR);
 	}
 }
