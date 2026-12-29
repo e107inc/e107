@@ -50,7 +50,7 @@ class Range
 	/**
 	 * @param string $start hex, at or below $end
 	 * @param string $end hex
-	 * @return Range|null null when the bounds are reversed
+	 * @return Range|null null when the bounds are reversed, or when only one of them is an IPv4 address and they are not the ends of one CIDR block
 	 */
 	public static function between($start, $end)
 	{
@@ -59,7 +59,10 @@ class Range
 			return null;
 		}
 
-		return new self($start, $end);
+		$range = new self($start, $end);
+		$mixesFamilies = Address::isV4Mapped($start) !== Address::isV4Mapped($end);
+
+		return $mixesFamilies && count($range->toCidr()) > 1 ? null : $range;
 	}
 
 	/**
@@ -114,7 +117,7 @@ class Range
 		$start = Address::toHex($parts[1]);
 		$end = Address::toHex($parts[2]);
 
-		if($start === null || $end === null || Address::isV4Mapped($start) !== Address::isV4Mapped($end))
+		if($start === null || $end === null)
 		{
 			return null;
 		}

@@ -10,6 +10,8 @@
 
 namespace e107\Ip;
 
+use Test\SeededRandom;
+
 /**
  * The compiled table is what every request searches, so a segment boundary
  * one address off, or a candidate in the wrong order, is a visitor banned or
@@ -241,6 +243,74 @@ class RangeSetTest extends \Test\Unit
 
 		self::assertSame($first, $second);
 		self::assertSame($first, $third);
+	}
+
+	/**
+	 * The table is a faster way to ask which rows cover an address, so it has
+	 * to give the answer that reading every row gives, however they overlap.
+	 */
+	public function testLookupAgreesWithReadingEveryRow()
+	{
+		foreach(SeededRandom::cases(107, 200) as $case => $random)
+		{
+			$rows = $this->overlappingRows($random);
+			$set = $this->compiled($rows);
+			$probes = array(Address::MIN, Address::MAX);
+
+			foreach($rows as $row)
+			{
+				$range = Range::fromString($row[0]);
+				array_push($probes, $range->start(), $range->end(), Address::pred($range->start()), Address::succ($range->end()));
+			}
+
+			foreach(array_filter($probes) as $hex)
+			{
+				self::assertSame($this->idsByReadingEveryRow($rows, $hex), $this->idsAt($set, $hex), $case.': '.Address::toDisplay($hex).' in '.json_encode($rows));
+			}
+		}
+	}
+
+	/**
+	 * @param SeededRandom $random
+	 * @return array[] rows for {@see RangeSetTest::compiled()}, crowded into an IPv4 /24 and the two ends of the IPv6 space
+	 */
+	private function overlappingRows(SeededRandom $random)
+	{
+		$top = 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ff%02x';
+		$rows = array();
+
+		for($id = $random->number(1, 12); $id > 0; $id--)
+		{
+			$form = $random->pick(array('10.77.66.%d-10.77.66.%d', '::%x-::%x', $top.'-'.$top, '::%x-'.$top));
+			$first = $random->number(0, 255);
+			$rows[] = array(sprintf($form, $first, $random->number($first, 255)), $id, $random->pick(array(self::WHITELIST, self::MANUAL, self::FLOOD)));
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * @param array[] $rows as {@see RangeSetTest::compiled()} takes them
+	 * @param string $hex
+	 * @return int[] ids of the rows covering the address, whitelist first, then narrowest, then oldest
+	 */
+	private function idsByReadingEveryRow(array $rows, $hex)
+	{
+		$order = array();
+
+		foreach($rows as $row)
+		{
+			$range = Range::fromString($row[0]);
+
+			if($range->contains($hex))
+			{
+				$order[$row[1]] = ($row[2] === self::WHITELIST ? '0' : '1').$range->width().sprintf('%02d', $row[1]);
+			}
+		}
+
+		asort($order, SORT_STRING);
+
+		return array_keys($order);
 	}
 
 	/**

@@ -137,6 +137,8 @@ class AddressTest extends \Test\Unit
 		self::assertSame('00000000000000000000ffff0a4d4300', Address::succ('00000000000000000000ffff0a4d42ff'));
 		self::assertSame('00000000000000000000ffff0a4d42ff', Address::pred('00000000000000000000ffff0a4d4300'));
 		self::assertSame('00000000000000000000000000000000', Address::pred('00000000000000000000000000000001'));
+		self::assertSame('20000000000000000000000000000000', Address::succ('1fffffffffffffffffffffffffffffff'), 'a carry reaches the first nibble');
+		self::assertSame('1fffffffffffffffffffffffffffffff', Address::pred('20000000000000000000000000000000'), 'a borrow reaches the first nibble');
 		self::assertNull(Address::succ(Address::MAX), 'nothing follows the all-ones address');
 		self::assertNull(Address::pred(Address::MIN), 'nothing precedes the all-zeros address');
 	}
@@ -175,6 +177,7 @@ class AddressTest extends \Test\Unit
 	{
 		self::assertSame('000000000000000000000000000000ff', Address::sub('00000000000000000000ffff0a4d42ff', '00000000000000000000ffff0a4d4200'));
 		self::assertSame('00000000000000000000000000000001', Address::sub('00000000000000000000ffff0a4d4300', '00000000000000000000ffff0a4d42ff'));
+		self::assertSame('1fffffffffffffffffffffffffffffff', Address::sub('20000000000000000000000000000000', '00000000000000000000000000000001'), 'a borrow reaches the first nibble');
 		self::assertSame(Address::MIN, Address::sub(self::V4, self::V4));
 		self::assertSame(Address::MAX, Address::sub(Address::MAX, Address::MIN));
 		self::assertSame('000000000000000000000000ffffffff', Address::sub('00000000000000000000ffff00000000', '00000000000000000000fffe00000001'));
