@@ -200,6 +200,31 @@ class eIPHandlerTest extends \Test\Unit
 
 
 	/**
+	 * The address a proxy passes on is taken only from a proxy on a private address, also where the server reports IPv4 addresses in their IPv6 form.
+	 */
+	public function testForwardedAddressIsTakenFromAPrivateProxyOnly()
+	{
+		$method = new ReflectionMethod($this->ip, 'getCurrentIP');
+		$seen = array();
+		putenv('HTTP_X_FORWARDED_FOR=9.9.9.9');
+
+		try
+		{
+			foreach(array('8.8.8.8', '::ffff:8.8.8.8', '10.0.0.45', '::ffff:10.0.0.45') as $remote)
+			{
+				$this->ip->setIP(null);
+				$seen[$remote] = $this->ip->ipDecode($method->invoke($this->ip, array('REMOTE_ADDR' => $remote)));
+			}
+		}
+		finally
+		{
+			putenv('HTTP_X_FORWARDED_FOR');
+		}
+
+		self::assertSame(array('8.8.8.8' => '8.8.8.8', '::ffff:8.8.8.8' => '8.8.8.8', '10.0.0.45' => '9.9.9.9', '::ffff:10.0.0.45' => '9.9.9.9'), $seen);
+	}
+
+	/**
 	 * Test IPHandler::add_ban()
 	 */
 	public function testAdd_ban()
@@ -523,6 +548,12 @@ class eIPHandlerTest extends \Test\Unit
 			['ip' => '240.0.0.1', 'expected' => false],
 			['ip' => '24.300.0.124', 'expected' => false],
 			['ip' => '2001:4860:4860::8888', 'expected' => true],
+			['ip' => '::ffff:8.8.8.8', 'expected' => true],
+			['ip' => '0000:0000:0000:0000:0000:ffff:0808:0808', 'expected' => true],
+			['ip' => '::ffff:10.0.0.45', 'expected' => false],
+			['ip' => '::ffff:127.0.0.1', 'expected' => false],
+			['ip' => '::ffff:224.0.0.1', 'expected' => false],
+			['ip' => '::1', 'expected' => false],
 		];
 
 		foreach($testCases as $case)

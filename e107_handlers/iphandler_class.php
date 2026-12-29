@@ -290,11 +290,17 @@ class eIPHandler
 	/**
 	 * Check whether an IP address is routable
 	 *
-	 * @param string $ip IPV4 or IPV6 numeric address.
+	 * @param string $ip IPV4 or IPV6 numeric address; an IPV4 address in its IPV6 form is judged as the IPV4 address.
 	 * @return bool TRUE if routable, FALSE if not
 	 */
 	public function isAddressRoutable($ip)
 	{
+		$hex = (is_string($ip) && strpos($ip, ':') !== false) ? Address::toHex($ip) : null;
+
+		if($hex !== null && Address::isV4Mapped($hex))
+		{
+			$ip = Address::toDisplay($hex);
+		}
 
 		$isRoutable = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
 
