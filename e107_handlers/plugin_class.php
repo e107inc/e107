@@ -3676,15 +3676,33 @@ class e107plugin
 		// Upgrade Table --------------
 		if($function == 'upgrade')
 		{
+			$id = str_replace('_sql', '', basename($sqlFile, '.php'));
+			$dbv->sqlFileTables[$id] = $dbv->getSqlFileTables(file_get_contents($sqlFile));
 			$dbv->errors = array();
-			$dbv->compare($plug['plugin_path']);
+			$dbv->compare($id);
 			if($dbv->errors())
 			{
 				$dbv->compileResults();
 				$dbv->runFix(); 
 			}
-			
+
+			$dbv->clearCache();
+			$sql->resetTableList();
+
+			$missing = array_udiff((array) varset($dbv->sqlFileTables[$id]['tables']), $sql->tables(), 'strcasecmp');
+
+			foreach($missing as $table)
+			{
+				e107::getMessage()->addError("Could not create table `".MPREFIX.$table."`.");
+				$this->log("Failed to create table ".MPREFIX.$table);
+			}
+
+			if($missing)
+			{
+				return false;
+			}
 		}
+
 				
 			
 
