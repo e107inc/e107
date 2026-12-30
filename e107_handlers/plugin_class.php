@@ -3375,6 +3375,8 @@ class e107plugin
 			switch($function)
 			{
 				case "install":
+				case "upgrade":
+				case "refresh":
 					if($ue->user_extended_add($insert))
 					{
 						$this->log("User Ext. field added. (".$field.")");
