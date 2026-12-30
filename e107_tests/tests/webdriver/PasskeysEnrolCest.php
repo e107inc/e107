@@ -19,8 +19,6 @@ class PasskeysEnrolCest
 
 	const SETTINGS = '/usersettings.php';
 
-	const PAGE = '/index.php?passkeys';
-
 	/** @var int|null */
 	private $member;
 
@@ -54,7 +52,7 @@ class PasskeysEnrolCest
 		$I->see('None yet', '.passkey-count');
 		$I->click('Manage passkeys');
 		$I->waitForElementVisible('#passkey-add', 10);
-		$I->seeInCurrentUrl(self::PAGE);
+		$I->seeInCurrentUrl(\Test\PasskeyText::PASSKEYS_PAGE);
 
 		$this->addAPasskeyNamed($I, self::NAME, 'not the password');
 		$I->waitForText('That is not your current password.', 10);
@@ -102,7 +100,7 @@ class PasskeysEnrolCest
 		$this->haveASiteThatCanUsePasskeys($I);
 		$this->amSignedInAsAMember($I);
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElementVisible('#passkey-add', 10);
 
 		$answer = $I->executeAsyncJS(
@@ -128,7 +126,7 @@ class PasskeysEnrolCest
 		$this->amSignedInAsAMember($I);
 		$I->haveVirtualAuthenticator();
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElementVisible('#passkey-add', 10);
 		$this->addAPasskeyNamed($I, 'Laptop', \Helper\ForumFixture::MEMBER_PASS);
 		$I->waitForElement('.alert-success', 15);
@@ -136,7 +134,7 @@ class PasskeysEnrolCest
 
 		$twin = 'https://www.'.parse_url($this->origin($I), PHP_URL_HOST).'/';
 		$I->haveSitePrefUntilAfter('siteurl', $twin);
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 
 		$I->waitForText('Passkeys on this site work at', 10);
 		$I->see($twin, 'a[href="'.$twin.'index.php?passkeys"]');
@@ -157,7 +155,7 @@ class PasskeysEnrolCest
 		$I->haveSitePrefUntilAfter('passkeys', 1);
 		$this->amSignedInAsAMember($I);
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElementVisible('[data-passkey-insecure]', 10);
 		$I->see('Passkeys on this site work at', '[data-passkey-insecure]');
 		$I->see($siteUrl, '[data-passkey-insecure] a[href="'.$siteUrl.'index.php?passkeys"]');
@@ -175,7 +173,7 @@ class PasskeysEnrolCest
 		$this->amSignedInAsAMember($I);
 		$I->haveABrowserWithoutWebAuthn();
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElementVisible('[data-passkey-unsupported]', 10);
 		$I->see('This browser cannot use passkeys.', '[data-passkey-unsupported]');
 		$I->dontSeeElement('#passkey-add');
@@ -193,7 +191,7 @@ class PasskeysEnrolCest
 		$I->haveABrowserWithoutWebAuthn();
 		$I->haveEveryPageStartWith("<div id='elsewhere'><div data-passkey-insecure='' hidden='hidden'>Not the list's</div><div data-passkey-unsupported='' hidden='hidden'>Not the list's</div><div data-passkey-add=''>Kept</div></div>");
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElementVisible('[data-passkey-offer] > [data-passkey-unsupported]', 10);
 		$I->dontSeeElement('#passkey-add');
 		$I->see('Kept', '#elsewhere');
@@ -214,7 +212,7 @@ class PasskeysEnrolCest
 		$I->dontSee('Passkeys');
 		$I->dontSeeElement('.passkey-count');
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElement('input[name=password2]', 10);
 		$I->seeInCurrentUrl(self::SETTINGS);
 		$I->dontSeeElement('form[id^=passkey-]');
@@ -263,7 +261,7 @@ class PasskeysEnrolCest
 		$I->seeElement('input[name=password2]');
 		$I->dontSeeElement('.passkey-count');
 
-		$I->amOnPage(self::PAGE);
+		$I->amOnPage(\Test\PasskeyText::PASSKEYS_PAGE);
 		$I->waitForElement('input[name=password2]', 10);
 		$I->seeInCurrentUrl(self::SETTINGS);
 		$I->dontSeeElement('form[id^=passkey-]');
