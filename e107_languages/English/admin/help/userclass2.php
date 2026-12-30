@@ -55,6 +55,7 @@ switch ($action)
   case 'special' :
     $text = "Don't use this!!! For the devs only!!!";
 	break;
+  case 'create' :
   case 'edit' :
   case 'config' :
 	$text = "You can create classes, or edit existing classes from this page.<br />

@@ -17,10 +17,13 @@
 if (!defined('e107_INIT')) { exit; }
 
 $caption = "Newspost Help";
-$action = varset($_GET['action']);
-switch ($action)
+
+$ui = e107::getAdminUI();
+
+switch($ui ? $ui->getRequest()->getMode().'/'.$ui->getRequest()->getAction() : '')
 {
-  case 'create' :
+  case 'main/create' :
+  case 'main/edit' :
 	$text = "<b>General</b><br />
 Body will be displayed on the main page; extended will be readable by clicking a 'Read More' link.
 <br />
@@ -34,10 +37,12 @@ Enable this to show the news title only on front page, with clickable link to fu
 If you set a start and/or end date your news item will only be displayed between these dates.
 ";
 	break;
-  case 'cat' :
-	$text = "You can separate your news items into different categories, and allow visitors to display only the news items in those categories. <br /><br />Upload your news icon images into either ".e_THEME."-yourtheme-/images/ or themes/shared/newsicons/.";
+  case 'cat/list' :
+  case 'cat/create' :
+  case 'cat/edit' :
+	$text = "You can separate your news items into different categories, and allow visitors to display only the news items in those categories.";
     break;
-  case 'pref' :
+  case 'main/prefs' :
     $text = 'Set various news-related options<br /><br />
 	<b>News Category Columns</b><br />
 	Requires theme support to be selectable<br /><br />
@@ -49,7 +54,7 @@ If you set a start and/or end date your news item will only be displayed between
 	Requires that users who can submit news can also post HTML.
 	';
 	break;
-  case 'list' :
+  case 'main/list' :
   default :
 	$text = "List of all news items. To edit or delete, click on one of the icons in the 'options' column. To view the item, click
 		on the ID.";

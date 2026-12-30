@@ -17,7 +17,6 @@
 if (!defined('e107_INIT')) { exit; }
 
 $caption = "System Logs Help";
-if (e_QUERY) list($action) = explode('.', e_QUERY); else $action = 'list';
 
 function common_filters()
 {
@@ -30,18 +29,20 @@ function common_filters()
 }
 
 
-switch ($action)
+$ui = e107::getAdminUI();
+
+switch($ui ? $ui->getRequest()->getMode().'/'.$ui->getRequest()->getAction() : '')
 {
-case 'auditlog' :
+case 'audit/list' :
   $text = "This page displays that user activity which you have chosen to log.<br /><br />";
   $text .= common_filters();
   break;
-case 'config' :
+case 'main/prefs' :
   $text = "This page configures various options for the system logs.<br /><br />
   <b>Common Settings</b><br />
   Sets the number of lines on the log display.<br /><br />
   <b>Admin Log</b><br />
-  This log retains events until specifically deleted; use this option to delete old events.<br /><br />
+  This log retains events until specifically deleted; you can delete old events under Maintenance.<br /><br />
   <b>User Audit Log</b><br />
   This log tracks user activity. For registered users, only those in the specified class are tracked - you can either make this 'Members' to track 
   everyone, or create a specific user class for logging. You then determine the types of activity which you wish to log.<br />
@@ -50,7 +51,10 @@ case 'config' :
   This log is used to track abnormal events, assist with debugging etc. It can be disabled. Events are automatically removed after the set number of days.
   ";
   break;
-case 'rolllog' :
+case 'main/maintenance' :
+  $text = "Here you can delete old events from the admin log and the user audit log. Choose how many days of events to keep.";
+  break;
+case 'rolling/list' :
   $text = "The rolling log displays various abnormal events which are not otherwise logged. It may also be used for code debugging and monitoring.<br /><br />";
   $text .= common_filters();
   break;
@@ -66,7 +70,7 @@ case 'detailed' :
 	occuring within a relatively small time window. Entries from the admin log, audit log and rolling log are merged, so that you can see the precise 
 	relationships between events.";
   break;
-case 'adminlog' :
+case 'main/list' :
 default :
   $text = "This page displays administrator activity.<br /><br />
   (At present, logging is still being added to the code, so the list is not complete.)<br /><br />";
