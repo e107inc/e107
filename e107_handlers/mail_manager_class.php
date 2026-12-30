@@ -750,14 +750,14 @@ class e107MailManager
 	/**
 	 * Put emails that the queue holds back into it, for the people who haven't had them yet.
 	 *
-	 * @param int[] $handles others than {@see e107MailManager::getOverdueEmails()} returns are left as they are
+	 * @param int[] $handles others than {@see e107MailManager::getOverdueEmails()} returns are left as they are, and so are those whose latest time to send is over
 	 * @return int|bool how many, or false on an error
 	 */
 	public function releaseEmails($handles)
 	{
 		$handles = array_intersect(array_map('intval', (array) $handles), $this->getOverdueEmails());
 
-		return $handles ? $this->db->update('mail_content', '`mail_content_status` = ' . MAIL_STATUS_PENDING . ', `mail_create_date` = ' . time() . ' WHERE `mail_source_id` IN (' . implode(',', $handles) . ')') : 0;
+		return $handles ? $this->db->update('mail_content', '`mail_content_status` = ' . MAIL_STATUS_PENDING . ', `mail_create_date` = ' . time() . ' WHERE `mail_source_id` IN (' . implode(',', $handles) . ') AND (`mail_last_date` = 0 OR `mail_last_date` >= ' . time() . ')') : 0;
 	}
 
 
@@ -2043,10 +2043,10 @@ class e107MailManager
 	 *            2 - notify through e107 notify system only
 	 *            3 - notify both
 	 * @param $firstTime int - only valid if $hold === FALSE - earliest time/date when email may be sent
-	 * @param $lastTime int - only valid if $hold === FALSE - latest time/date when email may be sent
+	 * @param $lastTime int|null - only valid if $hold === FALSE - latest time/date when email may be sent; 0 for no limit, null to keep the one stored with the email
 	 * @return boolean TRUE on no errors, FALSE on errors
 	 */
-	public function activateEmail($handle, $hold = false, $notify = 0, $firstTime = 0, $lastTime = 0)
+	public function activateEmail($handle, $hold = false, $notify = 0, $firstTime = 0, $lastTime = null)
 	{
 
 		if (($handle <= 0) || !is_numeric($handle))
@@ -2056,24 +2056,13 @@ class e107MailManager
 		$this->checkDB(1);            // Make sure DB object created
 		$ft = '';
 		$lt = '';
-		if (!$hold)
-		{        // Sending email - set sensible first and last times
-			if ($lastTime < (time() + 3600))                // Force at least an hour to send emails
-			{
-				if ($firstTime < time())
-				{
-					$lastTime = time() + 86400;            // Standard delay - 24 hours
-				}
-				else
-				{
-					$lastTime = $firstTime + 86400;
-				}
-			}
-			if ($firstTime > 0)
-			{
-				$ft = ', `mail_send_date` = ' . $firstTime;
-			}
-			$lt = ', `mail_end_send` = ' . $lastTime;
+		if (!$hold && $firstTime > 0)
+		{
+			$ft = ', `mail_send_date` = ' . $firstTime;
+		}
+		if (!$hold && $lastTime !== null)
+		{
+			$lt = ', `mail_last_date` = ' . (int) $lastTime;
 		}
 		$query = '';
 		if (!$hold)

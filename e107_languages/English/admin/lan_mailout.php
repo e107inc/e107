@@ -256,6 +256,7 @@ define("LAN_MAILOUT_236", "Last Bounce Processed");
 define("LAN_MAILOUT_237", "Summary counters updated on [x] emails");
 define("LAN_MAILOUT_238", "Earliest time to send");
 define("LAN_MAILOUT_239", "Latest time to send");
+define("LAN_MAILOUT_LATEST_TIME_OVER", "The email wasn't sent. The latest time to send must be in the future, and after the earliest time. The email is still under \"Manage\", and you can send it again from there.");
 define("LAN_MAILOUT_240", "Notify me when run complete");
 define("LAN_MAILOUT_241", " (This is in addition to the standard e107 notify options)");
 define("LAN_MAILOUT_242", "Additional options (only when sending)");
@@ -295,8 +296,8 @@ define("LAN_MAILOUT_270", "Test SMTP Connection");
 define("LAN_MAILOUT_271", "Authentication failed with username ([x]) and password ([y]):");
 define("LAN_MAILOUT_REFUSED_TOKEN_MISSING", "That mail operation was not started, because the link carried no security token. Start it from the Mailout menu rather than from a bookmark or a link on another site.");
 define("LAN_MAILOUT_OVERDUE_NOTICE", "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. They can be notifications, forum replies, activation emails or newsletters. They stay on hold until you send or delete them under [z].");
-define("LAN_MAILOUT_OVERDUE_DECIDE", "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. Look at the subject, the date and how many people are left. Then tick those that should still go out and choose \"Send\", or delete them. People who have unsubscribed since they were written would get them as well.");
-define("LAN_MAILOUT_OVERDUE_ONLY", "Some of the ticked emails weren't sent and stay on hold, because an administrator put them on hold. \"Send\" works here only for those that e107 held back.");
+define("LAN_MAILOUT_OVERDUE_DECIDE", "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. Look at the subject, the date and how many people are left. Then tick those that should still go out and choose \"Send\", or delete them. An email whose latest time to send (\"Expiry Date\") is over can only be deleted. People who have unsubscribed since they were written would get them as well.");
+define("LAN_MAILOUT_OVERDUE_ONLY", "Some of the ticked emails weren't sent and stay on hold. Either an administrator put them on hold, or their latest time to send (\"Expiry Date\") is over. An email whose latest time is over can only be deleted.");
 define("LAN_MAILOUT_OVERDUE_RELEASED", "Emails that will go out: [x]. The scheduled task \"Mail Queue\" sends them when it next runs. If it's switched off under Schedule Tasks, they go out with the next email that is sent under Mail.");
 
 

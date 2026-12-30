@@ -122,6 +122,49 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 		);
 	}
 
+	public function testAnEmailPlannedForLaterIsNeitherHeldNorAStandstill()
+	{
+		$this->theQueueLastMoved(null);
+		$this->plannedInDays(60);
+
+		for($month = 1; $month <= 2; $month++)
+		{
+			self::assertSame(array(), $this->runQueue(), 'Its date has not come');
+			$this->daysPass(29);
+		}
+
+		$behind = $this->queue(array($this->recipient('behind@example.invalid')));
+		self::assertSame(array('behind@example.invalid'), $this->runQueue());
+		$this->daysPass(3);
+
+		self::assertSame(array('planned@example.invalid'), $this->runQueue());
+		self::assertSame(array(), $this->overdue());
+	}
+
+	public function testAnEmailPlannedForLaterWaitsWhileAnotherIsSentAfterAStandstill()
+	{
+		$this->theQueueLastMoved(null);
+		$this->plannedInDays(60);
+		$this->daysPass(50);
+		$this->queue(array($this->recipient('new@example.invalid')));
+
+		self::assertSame(array('new@example.invalid'), $this->runQueue());
+		self::assertSame(array(), $this->overdue());
+	}
+
+	public function testAnEmailWhoseLatestTimeIsOverIsNotReleased()
+	{
+		$this->theQueueLastMoved(null);
+		$over = $this->queuedDaysAgo(20, 20, null);
+		$other = $this->queuedDaysAgo(20, 20, null);
+		e107::getDb()->update('mail_content', 'mail_last_date = ' . (time() - 60) . ' WHERE mail_source_id = ' . $over);
+		e107::getDb()->update('mail_content', 'mail_last_date = ' . (time() + 3600) . ' WHERE mail_source_id = ' . $other);
+		self::assertSame(array(), $this->runQueue());
+
+		self::assertSame(1, (int) (new e107MailManager())->releaseEmails(array($over, $other)));
+		self::assertSame(array($over), $this->overdue());
+	}
+
 	public function testReleasingOneOldEmailLeavesTheOthers()
 	{
 		$this->theQueueLastMoved(null);
@@ -384,6 +427,19 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 		(new e107MailManager())->sendEmails('notify', $email + $this->email('notify'), $recipients, array('mail_force_queue' => 1));
 
 		return $this->saved[] = (int) $this->lastSavedEmail()['mail_source_id'];
+	}
+
+	/**
+	 * Send a draft to planned@example.invalid with an earliest time, as the Mail page does.
+	 *
+	 * @param int $days ahead
+	 */
+	private function plannedInDays($days)
+	{
+		$id = $this->queue(array($this->recipient('planned@example.invalid')));
+		e107::getDb()->update('mail_content', 'mail_content_status = ' . MAIL_STATUS_SAVED . ' WHERE mail_source_id = ' . $id);
+
+		self::assertTrue((new e107MailManager())->activateEmail($id, false, 0, time() + $days * 86400));
 	}
 
 	/**
