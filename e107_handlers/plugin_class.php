@@ -42,6 +42,9 @@ class e_plugin
 	const CACHETIME  = 120; // 2 hours
 	const CACHETAG   = "Meta_plugin";
 
+	/** How many characters of a version the plugin table keeps. */
+	const STORED_VERSION_LENGTH = 10;
+
 
 	protected $_addon_types = array(
 		'e_admin',
@@ -291,6 +294,49 @@ class e_plugin
 		return false;
 	}
 
+	/**
+	 * Asks about the plugin last passed to {@see e_plugin::load()}.
+	 *
+	 * @param string $installed the version the site has stored for the plugin
+	 * @return bool whether the plugin's files have a higher one, or the same number with another suffix
+	 */
+	public function isUpdateFor($installed)
+	{
+		list($installedNumber, $installedSuffix) = $this->splitVersion($installed);
+		list($number, $suffix) = $this->splitVersion($this->getVersion());
+
+		$order = version_compare($installedNumber, $number);
+
+		return $order < 0 || ($order === 0 && $installedSuffix !== $suffix);
+	}
+
+	/**
+	 * @param string $version
+	 * @return string[] the number and what follows it, e.g. 1.0 and -beta
+	 */
+	private function splitVersion($version)
+	{
+		$version = $this->_fixVersion($version);
+		$length = strspn($version, '0123456789.');
+
+		return array(rtrim((string) substr($version, 0, $length), '.'), trim((string) substr($version, $length)));
+	}
+
+	/**
+	 * @param string $path
+	 * @param string $version from the plugin table, which keeps the first {@see e_plugin::STORED_VERSION_LENGTH} characters
+	 * @param string $setting the same plugin's entry in plug_installed, which keeps them all
+	 * @return string the installed version, read like the one in the plugin's files
+	 */
+	private function storedVersion($path, $version, $setting)
+	{
+		if(strlen($version) === self::STORED_VERSION_LENGTH && strpos((string) $setting, $version) === 0)
+		{
+			$version = $setting;
+		}
+
+		return $this->_fixVersion($version, !empty($this->_data[$path]['legacy']));
+	}
 
 	/**
 	 * @return false|mixed
@@ -471,7 +517,7 @@ class e_plugin
 	 */
 	function setInstalled($plug, $version)
 	{
-		$this->_installed[$plug] = $version;
+		$this->_installed[$plug] = $this->_fixVersion($version);
 
 		return $this;
 	}
@@ -599,7 +645,7 @@ class e_plugin
 
 			$version = $this->load($path)->getVersion();
 
-			if(version_compare($curVal,$version,"<")) // check pref version against file version.
+			if($this->isUpdateFor($curVal)) // check pref version against file version.
 			{
 			    e107::getDebug()->log($curVal."  vs  ".$version);
 				$needed[$path] = $version;
@@ -644,7 +690,7 @@ class e_plugin
 
 				if(!empty($row['plugin_installflag']) )
 				{
-					$this->_installed[$path] = $row['plugin_version'];
+					$this->_installed[$path] = $this->storedVersion($path, $row['plugin_version'], varset($pref[$path], ''));
 
 					if(!isset($pref[$path]))
 					{
@@ -1174,7 +1220,7 @@ class e_plugin
 
 		$ver = str_replace('e107','',$ver);
 
-        $regex = ($legacy === true) ? '/([^\d\.ab])/' : '/([^\d\.])/';
+        $regex = ($legacy === true) ? '/([^\d\.ab])/' : '/^[^\d.]+/';
 
 		return preg_replace($regex,'',$ver); // eg. 2.0.1b okay for BC plugin.
 
@@ -1187,7 +1233,7 @@ class e_plugin
 	 */
 	private function _fixCompat($ver)
 	{
-		$ver = $this->_fixVersion($ver);
+		$ver = preg_replace('/[^\d.]/', '', $this->_fixVersion($ver));
 		$ver = str_replace('0.8','2.0',$ver);
 		if($ver == 7 || intval($ver) < 1)
 		{
@@ -1664,7 +1710,7 @@ class e107plugin
 				$needed[$path] = $data;
 			}
 
-			if(version_compare($curVal,$fileVal,"<")) // check pref version against file version.
+			if($plg->load($path)->isUpdateFor($curVal)) // check pref version against file version.
 			{
 				$mes->addDebug("Plugin Update(s) Required - different version [".$path."]");
 
@@ -1836,7 +1882,7 @@ class e107plugin
 					}
 					else
 					{ // Plugin installed - make sure $pref is set
-						if (!isset($p_installed[$plugin_path]) || ($p_installed[$plugin_path] != $pluginDBList[$plugin_path]['plugin_version']))
+						if (!isset($p_installed[$plugin_path]) || (substr((string) $p_installed[$plugin_path], 0, e_plugin::STORED_VERSION_LENGTH) !== (string) $pluginDBList[$plugin_path]['plugin_version']))
 						{ // Update prefs array of installed plugins
 							$p_installed[$plugin_path] = $pluginDBList[$plugin_path]['plugin_version'];
 							//				  echo "Add: ".$plugin_path."->".$ep_row['plugin_version']."<br />";
