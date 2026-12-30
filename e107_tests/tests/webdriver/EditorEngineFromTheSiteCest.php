@@ -61,6 +61,15 @@ return {
 };
 JS;
 
+	const KEPT_FOR = <<<'JS'
+var request = new XMLHttpRequest();
+
+request.open('GET', document.querySelector('script[src*="/e107_plugins/tinymce4/wysiwyg.php"]').src, false);
+request.send();
+
+return request.getResponseHeader('Cache-Control');
+JS;
+
 	const CLOSE_DIALOG = \Helper\Editor::ENGINE.'.get(arguments[0]).windowManager.close();';
 
 	/** @var string[] the toolbar buttons of the template a main administrator is given whose dialogs come from the engine or from e107, by tooltip; e107's video dialog is opened in {@see EditorGlueCest}, which declares the request its page has the server make */
@@ -127,6 +136,22 @@ JS;
 
 		$this->seeTheEditorFoundItsFiles($I, $case['engine'], 'submitnews-item');
 		$this->seeEveryDialogFoundItsFiles($I, $case['engine'], 'submitnews-item');
+	}
+
+	/**
+	 * A host's own `session.cache_limiter` can let the browser keep the editor's configuration for hours.
+	 *
+	 * @dataProvider engines
+	 */
+	public function theEditorStartsAfterAChangeOfEngineWhereTheBrowserKeepsItsConfiguration(\WebDriverTester $I, \Codeception\Example $case)
+	{
+		$I->writeAppFile('e107_plugins/tinymce4/.htaccess', "php_value session.cache_limiter public\n");
+		$I->amSignedInAs();
+
+		$this->openEditorUnder($I, $case['engine'] === 'hugerte' ? 'tinymce4' : 'hugerte', \Helper\NewsForm::CREATE, \Helper\NewsForm::BODY);
+		$I->assertStringStartsWith('public, max-age=', $I->executeJS(self::KEPT_FOR), 'precondition: the browser may keep the configuration');
+
+		$this->openEditorUnder($I, $case['engine'], \Helper\NewsForm::CREATE, \Helper\NewsForm::BODY);
 	}
 
 	/**

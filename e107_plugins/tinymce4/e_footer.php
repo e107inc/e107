@@ -47,6 +47,11 @@ if((e107::wysiwyg(null, true) === 'tinymce4' && check_class($pref['post_html']))
 			$mceScript .= '?config='.e_TINYMCE_TEMPLATE.'&other=';
 		}
 
+		if($mceEngine['name'] !== 'tinymce4')
+		{
+			$mceScript .= (strpos($mceScript, '?') === false ? '?' : '&').'engine='.$mceEngine['name'];
+		}
+
 		e107::js('footer',$mceScript,'jquery',5);
 
 		// Add to e107_config.php to view hidden content when TinyMce not saving correctly
