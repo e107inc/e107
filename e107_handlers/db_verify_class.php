@@ -858,7 +858,7 @@ class db_verify
 			break;
 
 			case 'create':
-				$query = "CREATE TABLE `".MPREFIX.$table."` (".$sqlFileData.") ENGINE=".$engine.";";
+				$query = "CREATE TABLE `".MPREFIX.$table."` (".$sqlFileData.") ENGINE=".$engine." DEFAULT CHARSET=utf8;";
 			break;
 		}
 

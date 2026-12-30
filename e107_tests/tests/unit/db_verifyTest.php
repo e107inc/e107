@@ -346,7 +346,7 @@ EOF;
 				  PRIMARY KEY  (table_id)
 				  UNIQUE KEY `table_email` (`table_email`),
 				  KEY `table_user` (`table_user`)
-				  ) ENGINE=InnoDB;';
+				  ) ENGINE=InnoDB DEFAULT CHARSET=utf8;';
 
 			$expected = str_replace("\t", "",$expected);
 			$actual = str_replace("\t", "",$actual);
