@@ -848,7 +848,7 @@ class e107MailManager
 	/**
 	 * Put emails that the queue holds back into it, for the people who haven't had them yet.
 	 *
-	 * @param int[] $handles others than {@see e107MailManager::getOverdueEmails()} returns are left as they are
+	 * @param int[] $handles others than {@see e107MailManager::getOverdueEmails()} returns are left as they are, and so are those whose latest time to send is over
 	 * @return int|bool how many, or false on an error
 	 */
 	public function releaseEmails($handles)
@@ -859,6 +859,10 @@ class e107MailManager
 			->set('mail_content_status', MAIL_STATUS_PENDING)
 			->set('mail_create_date', time())
 			->whereIn('mail_source_id', $handles)
+			->where(function ($query)
+			{
+				$query->where('mail_last_date', 0)->orWhere('mail_last_date', '>=', time());
+			})
 			->execute() : 0;
 	}
 
@@ -2183,10 +2187,10 @@ class e107MailManager
 	 *            2 - notify through e107 notify system only
 	 *            3 - notify both
 	 * @param $firstTime int - only valid if $hold === FALSE - earliest time/date when email may be sent
-	 * @param $lastTime int - only valid if $hold === FALSE - latest time/date when email may be sent
+	 * @param $lastTime int|null - only valid if $hold === FALSE - latest time/date when email may be sent; 0 for no limit, null to keep the one stored with the email
 	 * @return boolean TRUE on no errors, FALSE on errors
 	 */
-	public function activateEmail($handle, $hold = false, $notify = 0, $firstTime = 0, $lastTime = 0)
+	public function activateEmail($handle, $hold = false, $notify = 0, $firstTime = 0, $lastTime = null)
 	{
 
 		if (($handle <= 0) || !is_numeric($handle))
@@ -2194,27 +2198,7 @@ class e107MailManager
 			return false;
 		}
 		$this->checkDB(1);            // Make sure DB object created
-		$setFirstTime = false;
-		$setEndSend = false;
-		if (!$hold)
-		{        // Sending email - set sensible first and last times
-			if ($lastTime < (time() + 3600))                // Force at least an hour to send emails
-			{
-				if ($firstTime < time())
-				{
-					$lastTime = time() + 86400;            // Standard delay - 24 hours
-				}
-				else
-				{
-					$lastTime = $firstTime + 86400;
-				}
-			}
-			if ($firstTime > 0)
-			{
-				$setFirstTime = true;
-			}
-			$setEndSend = true;
-		}
+		$setFirstTime = !$hold && $firstTime > 0;
 
 		// Set status of email body first
 		$contentQb = $this->db->createQueryBuilder()->update('mail_content');
@@ -2225,9 +2209,9 @@ class e107MailManager
 		}
 		$contentQb->set('mail_notify_complete', (int) $notify)
 			->set('mail_content_status', $hold ? MAIL_STATUS_HELD : MAIL_STATUS_PENDING);
-		if ($setEndSend)
+		if (!$hold && $lastTime !== null)
 		{
-			$contentQb->set('mail_end_send', $lastTime);
+			$contentQb->set('mail_last_date', (int) $lastTime);
 		}
 		$contentQb->where('mail_source_id', (int) $handle);
 

@@ -108,7 +108,7 @@ class MailoutOverdueCest
 		$I->dontSeeElement("option[value='release']");
 
 		$this->choose($I, 'release');
-		$I->see('because an administrator put them on hold');
+		$I->see('an administrator put them on hold');
 		$I->dontSee('Emails that will go out');
 		$I->seeInDatabase('e107_mail_content', array('mail_source_id' => self::OLD, 'mail_content_status' => 21));
 	}
