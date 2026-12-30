@@ -56,6 +56,10 @@ class db_verify implements EngineCharsetResolverInterface
 	public $sqlFileTables = array();
 	const MOST_PREFERRED_STORAGE_ENGINE = "InnoDB";
 	const MOST_PREFERRED_CHARSET        = "utf8mb4";
+
+	/** What the server says of a definition, not of a stored value */
+	const KEY_TOO_LONG = 1071;
+
 	public $availableStorageEngines = array(self::MOST_PREFERRED_STORAGE_ENGINE);
 
 	var     $sqlLanguageTables = array();
@@ -2526,6 +2530,8 @@ class db_verify implements EngineCharsetResolverInterface
 	private function applyPlan(FixPlan $plan)
 	{
 
+		$refused = array();
+		$dropped = array();
 		$log = e107::getLog();
 		$sql = e107::getDb();
 		$schema = $sql->schema();
@@ -2539,6 +2545,28 @@ class db_verify implements EngineCharsetResolverInterface
 			{
 				$outcome[$table] = array('applied' => 0, 'failed' => 0);
 			}
+
+			if($change instanceof DropIndex)
+			{
+				$dropped[$table][$change->getIndex()->getName()] = $this->withDefinitionOf($change->getIndex(), $table, 'indexes');
+			}
+			elseif($change instanceof AddIndex && $this->needsRefusedColumn($change, $refused) && isset($dropped[$table][$change->getIndex()->getName()]))
+			{
+				$change = new AddIndex($change->getSqlFile(), $table, $dropped[$table][$change->getIndex()->getName()]);
+				$outcome[$table]['failed']++;
+			}
+
+			$before = $this->rewritesStoredValues($change) ? $this->withDefinitionOf($change->getColumn(), $table, 'columns') : null;
+
+			if($before !== null && !$this->retypeKeepingData($change))
+			{
+				$refused[$table][] = $change->getColumn()->getName();
+				$outcome[$table]['failed']++;
+
+				continue;
+			}
+
+			$failed = $outcome[$table]['failed'];
 
 			try
 			{
@@ -2586,9 +2614,99 @@ class db_verify implements EngineCharsetResolverInterface
 					$sql->execute('SET SESSION sql_mode = :mode', array('mode' => $mode));
 				}
 			}
+
+			if($before !== null && $outcome[$table]['failed'] > $failed)
+			{
+				$change = new ModifyColumn($change->getSqlFile(), $table, $before);
+				$change->run($schema);
+			}
 		}
 
 		return $outcome;
+	}
+
+
+	/**
+	 * @param ChangeInterface $change
+	 * @return bool true for a column that takes another type or character set with values stored in it, and that the plan doesn't guard itself
+	 */
+	private function rewritesStoredValues(ChangeInterface $change)
+	{
+
+		if(!$change instanceof ModifyColumn || $change->mayLoseData() || $change->getColumn()->getGenerationExpression() !== null)
+		{
+			return false;
+		}
+
+		$declared = $change->getColumn();
+		$table = $this->schemaReader()->read(MPREFIX . $change->getTable());
+		$columns = ($table === null) ? array() : $table->getColumns();
+
+		if(!isset($columns[$declared->getName()]))
+		{
+			return false;
+		}
+
+		$live = $columns[$declared->getName()];
+
+		return $live->getColumnType() !== $declared->getColumnType()
+			|| $live->getCharset() !== $declared->getCharset()
+			|| $live->getCollation() !== $declared->getCollation();
+	}
+
+
+	/**
+	 * @param AddIndex $change
+	 * @param array $refused table => names of the columns that stayed as they were
+	 * @return bool
+	 */
+	private function needsRefusedColumn(AddIndex $change, array $refused)
+	{
+
+		return isset($refused[$change->getTable()]) && count(array_intersect($change->getIndex()->getColumnNames(), $refused[$change->getTable()])) > 0;
+	}
+
+
+	/**
+	 * @param ColumnSchema|IndexSchema $part
+	 * @param string $table unprefixed
+	 * @param string $kind columns|indexes
+	 * @return ColumnSchema|IndexSchema|null the part with the definition the table has now, null when the server doesn't state one
+	 */
+	private function withDefinitionOf($part, $table, $kind)
+	{
+
+		$statement = Materialiser::splitCreateStatement((string) e107::getDb()->schema()->getCreateTablePhysical($table));
+		$definitions = ($statement === null) ? array() : Materialiser::definitionsByName($statement['body'])[$kind];
+
+		return isset($definitions[$part->getName()]) ? $part->withDdl($definitions[$part->getName()]) : null;
+	}
+
+
+	/**
+	 * Gives a column only its new type, in strict mode: where the server finds that a stored value doesn't fit, it refuses, and the column stays as it was. NULL and the default are for the query that follows.
+	 *
+	 * @param ModifyColumn $change
+	 * @return bool false when the server refused
+	 */
+	private function retypeKeepingData(ModifyColumn $change)
+	{
+
+		$sql = e107::getDb();
+		$log = e107::getLog();
+		$typeOnly = $change->typeOnly();
+		$mode = $this->enterStrictMode($sql);
+		$refused = !$typeOnly->run($sql->schema()) && (int) $sql->getLastErrorNumber() !== self::KEY_TOO_LONG;
+
+		if($refused)
+		{
+			$log->addWarning("The column `" . $change->getColumn()->getName() . "` of the table `" . MPREFIX . $change->getTable() . "` was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:");
+			$log->addWarning($sql->getLastErrorText() . '  [' . $typeOnly->toSql($sql->schema()) . ']');
+		}
+
+		$sql->execute('SET SESSION sql_mode = :mode', array('mode' => $mode));
+
+		return !$refused;
 	}
 
 

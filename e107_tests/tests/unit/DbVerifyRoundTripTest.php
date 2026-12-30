@@ -34,6 +34,9 @@ class DbVerifyRoundTripTest extends \Test\Unit
 		'rate_voters', 'rate_up', 'rate_down',
 	);
 
+	/** a table that no `*_sql.php` file declares */
+	const OWN_TABLE = 'dbvroundtrip_own';
+
 	/** @var array logical table name => physical name of its backup copy */
 	private $snapshots = array();
 
@@ -52,6 +55,7 @@ class DbVerifyRoundTripTest extends \Test\Unit
 		}
 
 		$this->snapshots = array();
+		$this->runStatement('DROP TABLE IF EXISTS `' . MPREFIX . self::OWN_TABLE . '`');
 	}
 
 	// --- columns ----------------------------------------------------------
@@ -140,6 +144,68 @@ class DbVerifyRoundTripTest extends \Test\Unit
 	}
 
 	// --- indexes ----------------------------------------------------------
+
+	/**
+	 * @dataProvider columnsWithStoredValues
+	 * @param string $column
+	 * @param string $live its definition before the repair
+	 * @param array $stored
+	 * @param string $type after the repair
+	 * @param array $kept
+	 */
+	public function testARepairKeepsWhatAColumnHolds($column, $live, array $stored, $type, array $kept)
+	{
+		$this->snapshot('submitnews');
+		$this->runStatement('DELETE FROM `' . MPREFIX . 'submitnews`');
+		$this->runStatement('ALTER TABLE `' . MPREFIX . 'submitnews` MODIFY COLUMN `' . $column . '` ' . $live . ', DROP COLUMN `submitnews_ip`');
+		$mode = e107::getDb()->getMode();
+
+		foreach($stored as $value)
+		{
+			$this->runStatement('INSERT INTO `' . MPREFIX . "submitnews` SET `submitnews_item` = '', `" . $column . '` = ' . ($value === null ? 'NULL' : "'" . $value . "'"));
+		}
+
+		$this->repair('submitnews');
+
+		$after = $this->columnOf('submitnews', $column);
+		$this->assertStringContainsString($type, strtolower($after['COLUMN_TYPE']));
+		$this->assertSame($kept, array_column($this->rows('SELECT `' . $column . '` AS held FROM `' . MPREFIX . 'submitnews` ORDER BY submitnews_id'), 'held'));
+		$this->assertNotNull($this->columnOf('submitnews', 'submitnews_ip'), 'Everything else is repaired.');
+		$this->assertSame($mode, e107::getDb()->getMode());
+	}
+
+	public function columnsWithStoredValues()
+	{
+		$long = str_repeat('long ', 60) . 'end';
+
+		return array(
+			'longer, and the text only fits there' => array('submitnews_keywords', "varchar(500) NOT NULL DEFAULT ''", array('short', $long), 'varchar(500)', array('short', $long)),
+			'longer, and everything fits'          => array('submitnews_keywords', "varchar(500) NOT NULL DEFAULT ''", array('short'), 'varchar(255)', array('short')),
+			'another type, and the text is longer' => array('submitnews_keywords', 'text NOT NULL', array($long), 'text', array($long)),
+			'shorter, and empty values are filled' => array('submitnews_keywords', 'varchar(10) DEFAULT NULL', array(null, 'short'), 'varchar(255)', array('', 'short')),
+			'a word where a number belongs'        => array('submitnews_auth', "varchar(20) NOT NULL DEFAULT ''", array('yes'), 'varchar(20)', array('yes')),
+			'a number stored as text'              => array('submitnews_auth', "varchar(20) NOT NULL DEFAULT ''", array('2'), 'tinyint', array('2')),
+			'filled values would no longer differ' => array('submitnews_keywords', 'varchar(10) DEFAULT NULL UNIQUE', array(null, null), 'varchar(10)', array(null, null)),
+		);
+	}
+
+	public function testAnEmptyTimestampStaysEmpty()
+	{
+		$this->repairOwnTable('`b` datetime DEFAULT NULL', '`b` timestamp NULL default NULL', '`b` = NULL');
+
+		$this->assertSame('timestamp', strtolower($this->columnOf(self::OWN_TABLE, 'b')['COLUMN_TYPE']));
+		$this->assertSame(array(null), array_column($this->rows('SELECT `b` FROM `' . MPREFIX . self::OWN_TABLE . '`'), 'b'));
+	}
+
+	public function testAColumnThatStaysAsItIsKeepsItsIndex()
+	{
+		$long = str_repeat('long ', 60) . 'end';
+		$this->repairOwnTable('`b` text NOT NULL, KEY `b` (`b`(50))', "`b` varchar(100) NOT NULL default '',\nKEY `b` (`b`)", "`b` = '" . $long . "'");
+
+		$this->assertSame('text', strtolower($this->columnOf(self::OWN_TABLE, 'b')['COLUMN_TYPE']));
+		$this->assertSame(array($long), array_column($this->rows('SELECT `b` FROM `' . MPREFIX . self::OWN_TABLE . '`'), 'b'));
+		$this->assertSame(array('50'), array_map('strval', array_column($this->rows('SELECT SUB_PART AS part FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :name AND INDEX_NAME = :index', array('name' => MPREFIX . self::OWN_TABLE, 'index' => 'b')), 'part')));
+	}
 
 	public function testADroppedIndexComesBack()
 	{
@@ -494,6 +560,28 @@ class DbVerifyRoundTripTest extends \Test\Unit
 
 		$dbv = $this->verifierFor($table);
 		$dbv->compare('core');
+		$dbv->compileResults();
+		$dbv->runFix();
+	}
+
+	/**
+	 * @param string $live definition of its column `b` before the repair
+	 * @param string $declared what the repair is asked for
+	 * @param string $row what is stored in it
+	 * @return void
+	 */
+	private function repairOwnTable($live, $declared, $row)
+	{
+
+		$options = ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+		$this->runStatement('DROP TABLE IF EXISTS `' . MPREFIX . self::OWN_TABLE . '`');
+		$this->runStatement('CREATE TABLE `' . MPREFIX . self::OWN_TABLE . '` (`a` int(10) unsigned NOT NULL, ' . $live . $options);
+		$this->runStatement('INSERT INTO `' . MPREFIX . self::OWN_TABLE . '` SET `a` = 1, ' . $row);
+		e107::getDb()->resetTableList();
+
+		$dbv = new db_verify();
+		$dbv->sqlFileTables = array('own' => $dbv->getSqlFileTables('CREATE TABLE ' . self::OWN_TABLE . " (\n`a` int(10) unsigned NOT NULL,\n" . $declared . "\n" . $options . ';'));
+		$dbv->compare('own');
 		$dbv->compileResults();
 		$dbv->runFix();
 	}

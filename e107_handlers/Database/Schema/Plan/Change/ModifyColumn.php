@@ -12,6 +12,7 @@ namespace e107\Database\Schema\Plan\Change;
 
 use e107\Database\Schema\Introspect\ColumnSchema;
 use e107\Database\Schema\SchemaBuilder;
+use e107\Database\Schema\Table;
 use RuntimeException;
 
 /**
@@ -58,6 +59,39 @@ final class ModifyColumn extends AbstractChange
 	}
 
 	/**
+	 * The same column with its type, length, sign and character set alone: NULL allowed and no default, so that the server has only the stored values to object to. A `timestamp` says NULL in words, because older servers otherwise take it for NOT NULL and fill empty ones with the current time.
+	 *
+	 * @return ModifyColumn
+	 */
+	public function typeOnly()
+	{
+		$column = $this->column;
+		$definition = '`'.str_replace('`', '``', $column->getName()).'` '.$column->getColumnType();
+
+		if($column->getCharset() !== null)
+		{
+			$definition .= ' CHARACTER SET '.$column->getCharset();
+		}
+
+		if($column->getCollation() !== null)
+		{
+			$definition .= ' COLLATE '.$column->getCollation();
+		}
+
+		if(stripos($column->getColumnType(), 'timestamp') === 0)
+		{
+			$definition .= ' NULL';
+		}
+
+		if(strpos($column->getExtra(), 'auto_increment') !== false)
+		{
+			$definition .= ' AUTO_INCREMENT';
+		}
+
+		return new self($this->getSqlFile(), $this->getTable(), $column->withDdl($definition), true);
+	}
+
+	/**
 	 * @return string
 	 */
 	public function describe()
@@ -72,10 +106,28 @@ final class ModifyColumn extends AbstractChange
 	 */
 	public function toSql(SchemaBuilder $schema)
 	{
+		return $this->onTable($schema)->getSQL();
+	}
+
+	/**
+	 * @param SchemaBuilder $schema
+	 * @return bool false when the server refused
+	 * @throws RuntimeException when the column carries no captured definition.
+	 */
+	public function run(SchemaBuilder $schema)
+	{
+		return $this->onTable($schema)->execute() !== false;
+	}
+
+	/**
+	 * @param SchemaBuilder $schema
+	 * @return Table
+	 * @throws RuntimeException when the column carries no captured definition.
+	 */
+	private function onTable(SchemaBuilder $schema)
+	{
 		$definition = $this->captured($this->column->getDdl(), 'column `'.$this->column->getName().'`');
 
-		return $schema->tablePhysical($this->getTable())
-			->modifyColumnRaw($definition)
-			->getSQL();
+		return $schema->tablePhysical($this->getTable())->modifyColumnRaw($definition);
 	}
 }
