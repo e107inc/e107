@@ -1109,6 +1109,11 @@ if(!isset($_E107['no_theme']))
 	$dbg->logTime("Init Theme Class");
 	e107::getRender()->_init(e_ADMIN_AREA); // initialize theme class.
 
+	if(e_ADMIN_AREA && !defined('SEP'))
+	{
+		define('SEP', ' - ');
+	}
+
 	if ($pref['anon_post'])
 	{
 		define('ANON', true);
