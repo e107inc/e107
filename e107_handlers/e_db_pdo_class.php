@@ -416,6 +416,11 @@ class e_db_pdo implements e_db
 		$db_time += $mytime;
 		$this->mySQLresult = $sQryRes;
 
+		if($sQryRes !== false)
+		{
+			$this->forgetColumnTypesFor($query);
+		}
+
 
 		// Need to get the total record count as well. Return code is a resource identifier
 		// Have to do this before any debug action, otherwise this bit gets messed up

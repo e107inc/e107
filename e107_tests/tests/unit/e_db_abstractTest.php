@@ -2109,8 +2109,8 @@ abstract class e_db_abstractTest extends \Test\Unit
 	}
 
 	/**
-	 * The reason the map is not cached. Nothing clears e_CACHE_DB when db_verify
-	 * repairs a column or an update routine adds one, so a definition written
+	 * The reason the map is not cached. Nothing clears e_CACHE_DB when a table is
+	 * changed outside e107, in phpMyAdmin for instance, so a definition written
 	 * before the DDL would miss a NOT NULL column added since, and every typed
 	 * write binding a null for it would fail 1048 for as long as the file
 	 * survived.
@@ -2129,9 +2129,11 @@ abstract class e_db_abstractTest extends \Test\Unit
 
 		$this->assertNotFalse($this->db->getFieldDefs($table),
 			'precondition: the definition has to be on record before the table changes');
+		$written = file_get_contents(e_CACHE_DB.$table.'.php');
 
 		$this->assertNotFalse($this->db->execute('ALTER TABLE `'.MPREFIX.$table.'` ADD `body` TEXT NOT NULL'),
 			'precondition: the column has to be added behind the definition\'s back');
+		file_put_contents(e_CACHE_DB.$table.'.php', $written);
 
 		$this->assertSame(array('id' => '', 'body' => ''), $this->db->getNotNullDefaults($table));
 

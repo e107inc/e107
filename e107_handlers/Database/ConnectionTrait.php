@@ -348,9 +348,9 @@ trait ConnectionTrait
 
 	/**
 	 * Read the map off the table as it stands, rather than off a cached
-	 * definition. A definition file outlives the table it describes: nothing
-	 * clears e_CACHE_DB when db_verify repairs a column or an update routine adds
-	 * one, so a cached map would miss a NOT NULL column added since it was
+	 * definition. A definition file can outlive the table it describes: nothing
+	 * clears e_CACHE_DB when a table is changed outside e107, in phpMyAdmin for
+	 * instance, so a cached map would miss a NOT NULL column added since it was
 	 * written and, worse, would keep a stand-in for a column since made nullable
 	 * and quietly store '' where the caller meant NULL.
 	 *
@@ -938,6 +938,34 @@ trait ConnectionTrait
 		if(preg_match('/^\s*(?:(?:CREATE|DROP|RENAME)\s+(?:TEMPORARY\s+)?TABLE|ALTER\s+TABLE\b.*\bRENAME)\b/is', (string) $sql))
 		{
 			$this->resetTableList();
+		}
+	}
+
+	/**
+	 * Forget the column types kept for each table a statement has changed, so that {@see getFieldDefs()} reads them from the database again. A statement that only sets AUTO_INCREMENT changes no type.
+	 *
+	 * @param string|array $query the statement that has run, or a PREPARE map
+	 * @return void
+	 */
+	protected function forgetColumnTypesFor($query)
+	{
+		$sql = $this->_statementText($query);
+
+		if(!defined('e_CACHE_DB') || !preg_match('/^(?:\s|\/\*.*?\*\/|(?:--|#)[^\n]*\n)*+(?:ALTER|CREATE|DROP|RENAME)\b[^`(]*?\bTABLES?\b(?!\s+\S+\s+AUTO_INCREMENT\s*=\s*\d+\s*;?\s*$)/is', (string) $sql))
+		{
+			return;
+		}
+
+		preg_match_all('/\b'.preg_quote($this->mySQLPrefix, '/').'(\w+)/', $sql, $changed);
+
+		foreach($changed[1] as $table)
+		{
+			unset($this->dbFieldDefs[$table], $this->notNullDefaults[$table]);
+
+			if(is_file(e_CACHE_DB.$table.'.php'))
+			{
+				@unlink(e_CACHE_DB.$table.'.php');
+			}
 		}
 	}
 
