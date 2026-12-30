@@ -1028,7 +1028,7 @@ function update_core_database($type = '')
 
 
 		// User is marked as not installed.
-		if($sql->createQueryBuilder()->select('plugin_id')->from('plugin')->where('plugin_path', 'user')->where('plugin_installflag', '!=', 1)->setMaxResults(1)->fetchRow())
+		if($sql->createQueryBuilder()->select('plugin_id')->from('plugin')->where('plugin_path', 'user')->where('plugin_installflag', 0)->setMaxResults(1)->fetchRow())
 		{
 			if($just_check)
 			{
@@ -1859,6 +1859,7 @@ function update_706_to_800($type='')
 		require_once(e_HANDLER.'plugin_class.php');
 		$ep = new e107plugin;
 		$ep->update_plugins_table('update');
+		$sql->createQueryBuilder()->update('plugin')->set('plugin_category', 'misc')->where('plugin_category', '')->execute();
 	//	$_pdateMessages[] = LAN_UPDATE_XX24; 
 	 //	catch_error($sql);
 	}
