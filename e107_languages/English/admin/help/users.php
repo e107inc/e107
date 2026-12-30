@@ -17,13 +17,14 @@
 if (!defined('e107_INIT')) { exit; }
 
 $caption = "User Management";
-if (e_QUERY) list($action) = explode('.',e_QUERY); else $action = 'list';
 
-switch ($action)
+$ui = e107::getAdminUI();
+
+switch($ui ? $ui->getRequest()->getMode().'/'.$ui->getRequest()->getAction() : '')
 {
-  case 'create' :
-    $text = "This page allows you to create a user, who is immediately a normal member of the site, with whatever class memberships you assign.<br /><br />
-	If you check the 'Send confirmation email with password to new user' box, the login name and password are sent <b>in clear</b>, so the user must change
+  case 'main/add' :
+    $text = "This page allows you to create a user, with whatever class memberships you assign. The user is immediately a normal member of the site, unless you choose to require activation.<br /><br />
+	If you choose to notify the new user, the login name and password are sent <b>in clear</b>, so the user must change
 	their password on receipt.
 	";
     break;
@@ -38,7 +39,7 @@ switch ($action)
 	$text = "Shows those members who have failed to complete their registration. Options generally as for the complete members list.";
     break;
 
-  case 'options' :
+  case 'main/prefs' :
 	$text = "Sets various options affecting all users.<br /><br />
 	<b>Allow Avatar Upload</b><br />
 	If enabled, users may upload an avatar of their choice, which is stored on your server. This can have security implications.<br /><br />
