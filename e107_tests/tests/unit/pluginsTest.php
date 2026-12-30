@@ -12,6 +12,7 @@
 	class pluginsTest extends \Codeception\Test\Unit
 	{
 		use \Test\RenderStyle;
+		use \Test\CorePrefs;
 
 		protected $_debugPlugin = ''; // 'linkwords'; // add plugin-dir for full report.
 
@@ -20,6 +21,9 @@
 
 		/** @var callable puts back the render style the page scripts a test requires leave set */
 		private $restoreStyle;
+
+		/** @var callable|null puts back plug_installed after a test that marks plugins as installed there */
+		private $restoreInstalled;
 
 		protected function _before()
 		{
@@ -80,6 +84,12 @@
 			}
 
 			$this->pluginState = array();
+
+			if($this->restoreInstalled !== null)
+			{
+				call_user_func($this->restoreInstalled);
+				$this->restoreInstalled = null;
+			}
 
 			call_user_func($this->restoreStyle);
 		}
@@ -247,6 +257,8 @@
 			//DEBUG A SPECIFIC FILE :  dir => file
 		//	$focus = array('tagcloud'=>'tagcloud_menu.php');
 
+
+			$this->restoreInstalled = $this->withCorePrefs(array('plug_installed' => e107::getPref('plug_installed', array())));
 
 			foreach($core as $plug)
 			{
