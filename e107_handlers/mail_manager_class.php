@@ -803,6 +803,12 @@ class e107MailManager
 			return false;
 		}
 
+		$isGone = $this->isGone($email);
+		if ($isGone === null)
+		{
+			return false;
+		}
+
 
 		/**
 		 *    The $email variable has all the email data in 'flat' form, including that of the current recipient.
@@ -887,7 +893,7 @@ class e107MailManager
 		}
 
 
-		$result = $this->mailer->sendEmail($email['mail_recipient_email'], $email['mail_recipient_name'], $mailToSend, true);
+		$result = $isGone ? false : $this->mailer->sendEmail($email['mail_recipient_email'], $email['mail_recipient_name'], $mailToSend, true);
 
 
 		if ($this->debugMode)
@@ -931,6 +937,11 @@ class e107MailManager
 			$targetData['mail_send_date'] = time();
 			$this->currentBatchInfo['mail_togo_count']--;
 			$this->currentBatchInfo['mail_sent_count']++;
+		}
+		elseif ($isGone)
+		{
+			$targetData['mail_status'] = MAIL_STATUS_CANCELLED;
+			$this->currentBatchInfo['mail_togo_count']--;
 		}
 		else
 		{    // Failure
@@ -1678,6 +1689,40 @@ class e107MailManager
 		}, $tag);
 
 		return ($filled === null) ? $tag : $filled;
+	}
+
+
+	/**
+	 * Whether the member an email was queued for has been banned or deleted since, and no other account has the address.
+	 *
+	 * @param array $email as {@see e107MailManager::dbToBoth()} returns it
+	 * @return bool|null null if the database can't tell
+	 */
+	private function isGone($email)
+	{
+		if (empty($email['mail_recipient_id']))
+		{
+			return false;
+		}
+
+		require_once(e_HANDLER . 'user_handler.php');
+		$this->checkDB(2);
+
+		foreach (array('user_id' => (int) $email['mail_recipient_id'], 'user_email' => $email['mail_recipient_email']) as $column => $value)
+		{
+			$open = $this->db2->createQueryBuilder()->select('user_id')->from('user')
+				->where($column, $value)
+				->whereNotIn('user_ban', array(USER_BANNED, USER_BOUNCED_RESET, USER_TEMPORARY_ACCOUNT))
+				->limit(1)
+				->execute();
+
+			if ($open !== 0)
+			{
+				return $open === false ? null : false;
+			}
+		}
+
+		return true;
 	}
 
 

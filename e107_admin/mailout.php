@@ -113,7 +113,7 @@ function sendProgress($id)
 		->where('mail_source_id', (int) $id)
 		->fetchRow();
   
- 	$rand 	= ($row['mail_sent_count'] + $row['mail_fail_count']);
+ 	$rand 	= ($row['mail_total_count'] - $row['mail_togo_count']);
 	$total 	= ($row['mail_total_count']);
 
 	$errors = ob_get_clean();
