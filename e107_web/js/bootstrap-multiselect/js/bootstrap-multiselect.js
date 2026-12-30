@@ -55,7 +55,7 @@
         this.options = this.getOptions(options);
         this.select = $(select);
         this.container = $(this.options.buttonContainer)
-            .append('<button type="button" class="dropdown-toggle ' + this.options.buttonClass + '" data-toggle="dropdown">' + this.options.buttonText($('option:selected', select)) + '</button>')
+            .append('<button type="button" class="dropdown-toggle ' + this.options.buttonClass + '" data-toggle="dropdown" data-bs-toggle="dropdown">' + this.options.buttonText($('option:selected', select)) + '</button>')
             .append('<ul class="dropdown-menu"></ul>');
 
         // Set max height of dropdown menu to activate auto scrollbar.

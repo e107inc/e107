@@ -779,18 +779,21 @@ class e_form
 		$navigation = isset($options['navigation']) ? $options['navigation'] : true;
 		$indicate = isset($options['indicators']) ? $options['indicators'] : true;
 
-		$prefix = ($this->_bootstrap > 4) ? 'data-bs-' : 'data-';
+		$bs5 = ($this->_bootstrap > 4);
+		$prefix = $bs5 ? 'data-bs-' : 'data-';
+		$still = $bs5 && isset($options['interval']) && !(int) $options['interval'];
 
 		$att = [
 				'id'            => $name,
 				'class'         => 'carousel slide'
 		];
 
-		$att[$prefix.'ride'] = 'carousel';
+		$att[$prefix.'ride'] = $still ? 'false' : 'carousel';
 
 		if(isset($options['wrap']))
 		{
-			$att[$prefix.'wrap'] = (bool) $options['wrap'];
+			$wrap = (bool) $options['wrap'];
+			$att[$prefix.'wrap'] = $bs5 ? var_export($wrap, true) : $wrap;
 		}
 
 		if(isset($options['interval']))

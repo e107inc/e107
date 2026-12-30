@@ -1569,7 +1569,7 @@ class e_menuManager
 	            <div class="modal-dialog modal-lg">
 					<div class="modal-content">
 						<div class="modal-header">
-	                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+	                        <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-hidden="true">&times;</button>
 	                        <h4 class="modal-caption">&nbsp;</h4>
 	                     </div>
 
@@ -1578,7 +1578,7 @@ class e_menuManager
 	                    </div>
 
 	                    <div class="modal-footer">
-	                        <a href="#" data-dismiss="modal" class="btn btn-primary">Close</a>
+	                        <a href="#" data-dismiss="modal" data-bs-dismiss="modal" class="btn btn-primary">Close</a>
 	                    </div>
 	               </div>
 			    </div>

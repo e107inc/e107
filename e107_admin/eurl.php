@@ -821,7 +821,7 @@ class eurl_admin_form_ui extends e_admin_form_ui
             <div class="modal-dialog modal-lg">
 				<div class="modal-content">
 	                <div class="modal-header">
-	                <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+	                <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-hidden="true">&times;</button>
 	               <h4>'.$tp->toHTML($title,false,'TITLE').'</h4>
 	                </div>
 	                <div class="modal-body">
@@ -833,7 +833,7 @@ class eurl_admin_form_ui extends e_admin_form_ui
         $text .= '</p>
                 </div>
                 <div class="modal-footer">
-                <a href="#" data-dismiss="modal" class="btn btn-primary">'.LAN_CLOSE.'</a>
+                <a href="#" data-dismiss="modal" data-bs-dismiss="modal" class="btn btn-primary">'.LAN_CLOSE.'</a>
                 </div>
                 </div>
                 </div></div>';

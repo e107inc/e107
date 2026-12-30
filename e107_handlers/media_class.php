@@ -1968,9 +1968,9 @@ class e_media
 
 
 				$text .= '&nbsp;<div class="btn-group" >
-			<a id="'.$carouselID.'-prev" class="btn btn-primary btn-secondary" href="#'.$carouselID.'" data-slide="prev"><i class="fa fa-backward"></i></a>
+			<a id="'.$carouselID.'-prev" class="btn btn-primary btn-secondary" href="#'.$carouselID.'" data-slide="prev" data-bs-slide="prev"><i class="fa fa-backward"></i></a>
 			<a id="'.$carouselID.'-index" class="media-carousel-index btn btn-primary btn-secondary">1</a>
-			<a id="'.$carouselID.'-next" class="btn btn-primary btn-secondary" href="#'.$carouselID.'" data-slide="next"><i class="fa fa-forward"></i></a>
+			<a id="'.$carouselID.'-next" class="btn btn-primary btn-secondary" href="#'.$carouselID.'" data-slide="next" data-bs-slide="next"><i class="fa fa-forward"></i></a>
 			</div>';
 
 
@@ -1986,7 +1986,7 @@ class e_media
 		//	$text .= $this->search('srch', $srch, 'go', $filterName, $filterArray, $filterVal).$frm->hidden('mode','online');
 			
 			
-				$text .= '<div id="'.$carouselID.'"  class="carousel slide" data-interval="false" data-wrap="false">';
+				$text .= '<div id="'.$carouselID.'"  class="carousel slide" data-interval="false" data-bs-interval="false" data-wrap="false" data-bs-wrap="false">';
 			//	$text .= '{INDICATORS}';
 				$text .= '<div style="margin-top:10px" class="row admingrid carousel-inner">';
 			
@@ -2017,7 +2017,7 @@ class e_media
 							$text .= '
 
 							<!-- Start Slide '.$parm['action'].' '.$totalSlides.' -->
-							<div class="item'.$active.'">';
+							<div class="carousel-item item'.$active.'">';
 
 							if($totalSlides  > 2)
 							{

@@ -374,7 +374,7 @@ class news_sub_form_ui extends e_admin_form_ui
 		 <div class="modal-dialog modal-lg" >
              <div class="modal-content">
 			    <div class="modal-header">
-			    <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+			    <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-hidden="true">&times;</button>
 			   <h4>'.$tp->toHTML($submitnews_title,false,'USER_TITLE').'</h4>
 			    </div>
 			    <div class="submitnews modal-body">
@@ -405,7 +405,7 @@ class news_sub_form_ui extends e_admin_form_ui
 		$text .= '</p>
 			    </div>
 				    <div class="modal-footer">
-				    <a href="#" data-dismiss="modal" class="btn btn-primary">'.LAN_NEWS_67.'</a>
+				    <a href="#" data-dismiss="modal" data-bs-dismiss="modal" class="btn btn-primary">'.LAN_NEWS_67.'</a>
 				    </div>
 			    </div>
 			    </div></div>';
