@@ -36,18 +36,16 @@ class db_table_admin
 	// Get list of fields and keys for a table - return FALSE if unsuccessful
 	// Return as for get_table_def
 	/**
+	 * Reads over a handle of its own, because the caller may be part way through a result of the default one.
+	 *
 	 * @param $table_name
 	 * @param $prefix
 	 * @return false|mixed|string
 	 */
 	function get_current_table($table_name, $prefix = "")
 	{
-		$sql = e107::getDb();
-		if(!isset($sql))
-		{
-			$sql = new db;
-		}
-		
+		$sql = e107::getDb('_schema');
+
 		if (!$prefix)
 		{
 			$prefix = MPREFIX;
