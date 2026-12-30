@@ -424,7 +424,7 @@ abstract class e_db_abstractTest extends \Test\Unit
 
 	public function testSelectBind()
 	{
-		$result = $this->db->select('user', 'user_id, user_name', 'user_id=:id OR user_name=:name ORDER BY user_name', array('id' => 999, 'name' => \Helper\AdminLogin::ADMIN_USER)); // bind support.
+		$result = $this->db->select('user', 'user_id, user_name', 'user_id=:id OR user_name=:name ORDER BY user_name', array('id' => 0, 'name' => \Helper\AdminLogin::ADMIN_USER)); // bind support.
 		$this->assertEquals(1, $result);
 	}
 
@@ -1081,7 +1081,7 @@ abstract class e_db_abstractTest extends \Test\Unit
 		$result = $this->db->select('user', 'user_id, user_name', 'user_id = 1');
 		$this->assertEquals(1, $result);
 
-		$result = $this->db->select('user', 'user_id, user_name', 'user_id = 999');
+		$result = $this->db->select('user', 'user_id, user_name', 'user_id = 0');
 		$this->assertEquals(0, $result);
 
 		$result = $this->db->select('user', 'user_id, user_name', 'WHERE user_id = 1', true);
@@ -1094,7 +1094,7 @@ abstract class e_db_abstractTest extends \Test\Unit
 		$result = $this->db->db_Select('user', 'user_id, user_name', 'user_id = 1');
 		$this->assertEquals(1, $result);
 
-		$result = $this->db->db_Select('user', 'user_id, user_name', 'user_id = 999');
+		$result = $this->db->db_Select('user', 'user_id, user_name', 'user_id = 0');
 		$this->assertEquals(0, $result);
 
 		$result = $this->db->db_Select('user', 'user_id, user_name', 'WHERE user_id = 1', true);
