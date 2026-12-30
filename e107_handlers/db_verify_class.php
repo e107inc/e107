@@ -158,11 +158,17 @@ class db_verify
 			$expected['default'] = $actual['default'];
 		}
 
+		if(isset($expected['null'], $actual['null']) && $expected['type'] !== 'TIMESTAMP' && $this->isReadToItsEnd($actual))
+		{
+			$expected = $this->withImpliedNull($expected);
+			$actual = $this->withImpliedNull($actual);
+		}
+
 		// Loosely typed default value for numeric types
 		if(1 === preg_match('/([A-Z]*INT|NUMERIC|DEC|FIXED|FLOAT|REAL|DOUBLE)/i', $expected['type']))
 		{
-			$expected['default'] = preg_replace("/DEFAULT '(\d*\.?\d*)'/i", 'DEFAULT $1', $expected['default']);
-			$actual['default']   = preg_replace("/DEFAULT '(\d*\.?\d*)'/i", 'DEFAULT $1', $actual['default']  );
+			$expected['default'] = $this->withPlainNumber($expected['default']);
+			$actual['default']   = $this->withPlainNumber($actual['default']);
 		}
 
 		/**
@@ -445,6 +451,56 @@ class db_verify
 
 	}
 
+
+
+	/**
+	 * @param array $actual a column as {@see db_verify::getFields()} read it from the server, which says NOT NULL or names a default for every type but text, blob and JSON
+	 * @return bool
+	 */
+	private function isReadToItsEnd($actual)
+	{
+		return $actual['null'] !== '' || $actual['default'] !== '' || preg_match('/TEXT|BLOB|JSON/', $actual['type']);
+	}
+
+
+	/**
+	 * @param string $default of a column with a number, as {@see db_verify::getFields()} read it
+	 * @return string `DEFAULT 0` for each of `DEFAULT '0.00'`, `DEFAULT 0000` and `DEFAULT FALSE`
+	 */
+	private function withPlainNumber($default)
+	{
+		$default = str_ireplace(array('DEFAULT FALSE', 'DEFAULT TRUE'), array('DEFAULT 0', 'DEFAULT 1'), $default);
+
+		return preg_replace_callback("/DEFAULT '?(-?)0*(\d*)(?:\.(\d*?)0*)?'?(?![\w'.])/i", function($found)
+		{
+			$fraction = empty($found[3]) ? '' : '.'.$found[3];
+			$number = ($found[2] === '' ? '0' : $found[2]).$fraction;
+
+			return 'DEFAULT '.($number === '0' ? '' : $found[1]).$number;
+		}, $default);
+	}
+
+
+	/**
+	 * A column that allows NULL and names no default holds NULL by default, and one that counts up is NOT NULL. The server writes that out, a definition doesn't have to.
+	 *
+	 * @param array $column one of {@see db_verify::getFields()}
+	 * @return array
+	 */
+	private function withImpliedNull($column)
+	{
+		if($column['default'] === 'AUTO_INCREMENT')
+		{
+			$column['null'] = 'NOT NULL';
+		}
+		elseif($column['null'] !== 'NOT NULL')
+		{
+			$column['null'] = 'NULL';
+			$column['default'] = ($column['default'] === '') ? 'DEFAULT NULL' : $column['default'];
+		}
+
+		return $column;
+	}
 
 
 	/**
