@@ -67,7 +67,7 @@ if(varset($_GET['mode']) == "ajax")
 
 				$text = "<table class='table table-striped table-bordered' style='width:70%;margin-left:0;'><tr><td>";
 				$text .= EXTLAN_62 . "</td><td style='70%'>\n";
-				$text .= "<select name='table_db' style='width:99%' class='tbox e-ajax' data-src='{$ajaxGetTableSrc}'>";
+				$text .= "<select name='table_db' style='width:99%' class='tbox form-select e-ajax' data-src='{$ajaxGetTableSrc}'>";
 				$text .= "<option value='' class='caption'>" . LAN_NONE . "</option>";
 				$result = e107::getDb()->tables();
 				foreach($result as $row2)
@@ -82,7 +82,7 @@ if(varset($_GET['mode']) == "ajax")
 				{
 					// Field ID.
 					$text .= "<tr><td>" . EXTLAN_63 . "</td><td>";
-					$text .= "<select style='width:99%' class='tbox e-select' name='field_id'>";
+					$text .= "<select style='width:99%' class='tbox form-select e-select' name='field_id'>";
 					$text .= "<option value='' class='caption'>" . LAN_NONE . "</option>";
 					$table_list = !empty($_POST['table_db']) ? $_POST['table_db'] : $curVals[0];
 					if(preg_match('/^[A-Za-z0-9_]+$/D', (string) $table_list))
@@ -97,7 +97,7 @@ if(varset($_GET['mode']) == "ajax")
 
 					// Display Value.
 					$text .= EXTLAN_64 . "</td><td>";
-					$text .= "<select style='width:99%' class='tbox e-select' name='field_value'>";
+					$text .= "<select style='width:99%' class='tbox form-select e-select' name='field_value'>";
 					$text .= "<option value='' class='caption'>" . LAN_NONE . "</option>";
 					$table_list = !empty($_POST['table_db']) ? $_POST['table_db'] : $curVals[0];
 					if(preg_match('/^[A-Za-z0-9_]+$/D', (string) $table_list))
@@ -112,7 +112,7 @@ if(varset($_GET['mode']) == "ajax")
 
 					// Order.
 					$text .= LAN_ORDER . "</td><td>";
-					$text .= "<select style='width:99%' class='tbox e-select' name='field_order'>";
+					$text .= "<select style='width:99%' class='tbox form-select e-select' name='field_order'>";
 					$text .= "<option value='' class='caption'>" . LAN_NONE . "</option>";
 					$table_list = !empty($_POST['table_db']) ? $_POST['table_db'] : $curVals[0];
 					if(preg_match('/^[A-Za-z0-9_]+$/D', (string) $table_list))
@@ -1075,7 +1075,7 @@ e107::js('footer-inline', js());
 						return LAN_PLUGIN;
 					}
 
-					return $this->select('user_extended_struct_type', $types, $curVal, array('class'=>'tbox e-select'));
+					return $this->select('user_extended_struct_type', $types, $curVal, array('class'=>'tbox form-select e-select'));
 
 			}
 		}
@@ -1221,7 +1221,7 @@ e107::js('footer-inline', js());
 			$text .= "<div id='db_mode' style='display:{$db_hide}'>";
 			$text .= "<table class='table table-striped table-bordered' style='width:70%;margin-left:0;'><tr><td>";
 			$text .= EXTLAN_62 . "</td><td style='70%'>";
-			$text .= "<select name='table_db' style='width:99%' class='tbox e-ajax' data-src='{$ajaxGetTableSrc}'>";
+			$text .= "<select name='table_db' style='width:99%' class='tbox form-select e-ajax' data-src='{$ajaxGetTableSrc}'>";
 			$text .= "<option value='' class='caption'>" . LAN_NONE . "</option>";
 
 			$result = e107::getDb()->tables();
@@ -1240,7 +1240,7 @@ e107::js('footer-inline', js());
 			if($_POST['table_db'] || $curVals[0])
 			{
 				// Field ID
-				$text .= "<tr><td>".EXTLAN_63."</td><td><select style='width:99%' class='tbox e-select' name='field_id' >\n
+				$text .= "<tr><td>".EXTLAN_63."</td><td><select style='width:99%' class='tbox form-select e-select' name='field_id' >\n
 			<option value='' class='caption'>".LAN_NONE."</option>\n";
 				$table_list = !empty($_POST['table_db']) ? $_POST['table_db'] : $curVals[0] ;
 
@@ -1254,7 +1254,7 @@ e107::js('footer-inline', js());
 				}
 				$text .= " </select></td></tr><tr><td>";
 				// Field Value
-				$text .= EXTLAN_64."</td><td><select style='width:99%' class='tbox e-select' name='field_value' >
+				$text .= EXTLAN_64."</td><td><select style='width:99%' class='tbox form-select e-select' name='field_value' >
 			<option value='' class='caption'>".LAN_NONE."</option>\n";
 				$table_list = !empty($_POST['table_db']) ? $_POST['table_db'] : $curVals[0] ;
 
@@ -1268,7 +1268,7 @@ e107::js('footer-inline', js());
 				}
 				$text .= " </select></td></tr><tr><td>";
 
-				$text .= LAN_ORDER."</td><td><select style='width:99%' class='tbox e-select' name='field_order' >
+				$text .= LAN_ORDER."</td><td><select style='width:99%' class='tbox form-select e-select' name='field_order' >
 			<option value='' class='caption'>".LAN_NONE."</option>\n";
 				$table_list = !empty($_POST['table_db']) ? $_POST['table_db'] : $curVals[0] ;
 

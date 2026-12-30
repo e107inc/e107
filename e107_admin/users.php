@@ -3721,11 +3721,11 @@ class users_admin_form_ui extends e_admin_form_ui
 		{
 			if($v == 'divider')
 			{
-				$btn .= '<li class="divider" ></li>';
+				$btn .= '<li class="divider dropdown-divider" ></li>';
 			}
 			else
 			{
-				$btn .= '<li class="user-action-'.$k.'"><a class="user-action text-right"  data-action-user="'.$user_id.'" data-action-type="'.$k.'" >'.$v.'</a></li>';
+				$btn .= '<li class="user-action-'.$k.'"><a class="dropdown-item user-action text-right"  data-action-user="'.$user_id.'" data-action-type="'.$k.'" >'.$v.'</a></li>';
 			}
 		}
 

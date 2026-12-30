@@ -857,7 +857,8 @@ class cron_admin_form_ui extends e_admin_form_ui
 		
 
 		$text = "
-		<select style='height:140px' multiple='multiple' name='tab[minute][]'>
+		<div class='d-grid d-md-flex gap-2'>
+		<select class='form-select' style='height:140px' multiple='multiple' name='tab[minute][]'>
 		\n";
 
 		foreach ($this->min_options as $key => $val)
@@ -885,7 +886,7 @@ class cron_admin_form_ui extends e_admin_form_ui
 		
 		$text .= "
 		</select>
-		<select style='height:140px' multiple='multiple' name='tab[hour][]'>
+		<select class='form-select' style='height:140px' multiple='multiple' name='tab[hour][]'>
 		\n";
 
 		foreach ($this->hour_options as $key => $val)
@@ -910,7 +911,7 @@ class cron_admin_form_ui extends e_admin_form_ui
 					}
 					$text .= "</select>
 				
-					<select style='height:140px' multiple='multiple' name='tab[day][]'>\n";
+					<select class='form-select' style='height:140px' multiple='multiple' name='tab[day][]'>\n";
 
 					$sel_day = ($day[0] == "*") ? "selected='selected'" : "";
 
@@ -922,7 +923,7 @@ class cron_admin_form_ui extends e_admin_form_ui
 					}
 					$text .= "</select>
 				
-					<select style='height:140px' multiple='multiple' name='tab[month][]'>\n";
+					<select class='form-select' style='height:140px' multiple='multiple' name='tab[month][]'>\n";
 
 					$sel_month = ($month[0] == "*") ? "selected='selected'" : "";
 					$text .= "<option value='*' $sel_month>".LAN_CRON_41."</option>\n"; // Every Month
@@ -935,7 +936,7 @@ class cron_admin_form_ui extends e_admin_form_ui
 					}
 					$text .= "</select>
 				
-					<select style='height:140px' multiple='multiple' name='tab[weekday][]'>\n";
+					<select class='form-select' style='height:140px' multiple='multiple' name='tab[weekday][]'>\n";
 
 					$sel_weekday = ($weekday[0] == "*") ? "selected='selected'" : "";
 					$text .= "<option value='*' $sel_weekday>".LAN_CRON_42."</option>\n"; // Every Week Day.
@@ -947,6 +948,7 @@ class cron_admin_form_ui extends e_admin_form_ui
 						$text .= "<option value='$i' $sel>".eShims::strftime("%A", mktime(00, 00, 00, 5, $i, 2000))."</option>\n";
 					}
 					$text .= "</select>
+					</div>
 				";
 			
 			return $text;

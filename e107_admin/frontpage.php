@@ -490,8 +490,8 @@ class frontpage
 		";
 		
 		$text .= '<ul class="nav nav-tabs" id="myTabs">
-			<li class="active"><a data-toggle="tab" data-bs-toggle="tab" href="#home">'.defset('FRTLAN_49').'</a></li>
-			<li><a data-toggle="tab" data-bs-toggle="tab" href="#postlogin">'.defset('FRTLAN_35').'</a></li>
+			<li class="nav-item active"><a class="nav-link active" data-toggle="tab" data-bs-toggle="tab" href="#home">'.defset('FRTLAN_49').'</a></li>
+			<li class="nav-item"><a class="nav-link" data-toggle="tab" data-bs-toggle="tab" href="#postlogin">'.defset('FRTLAN_35').'</a></li>
 			</ul>
 			 ';
 			
