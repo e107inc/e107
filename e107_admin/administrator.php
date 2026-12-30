@@ -62,7 +62,7 @@ if (isset($_POST['update_admin'])) // Permissions updated
 
 if (isset($_POST['edit_admin']) || $action == "edit")
 {
-	$edid = array_keys($_POST['edit_admin']);
+	$edid = isset($_POST['edit_admin']) ? array_keys($_POST['edit_admin']) : array(0);
     $theid = intval(($sub_action < 0) ? $edid[0] : $sub_action);
 	$row = $sql->createQueryBuilder()->select('*')->from('user')
 		->where('user_id', (int) $theid)->fetchRow();

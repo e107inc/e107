@@ -52,6 +52,17 @@ class AdminPermissionCodesCest
 		$I->assertSame('C.4.Z.'.$plugin.'.', $this->permsOf($I, $targetId), 'A real code was not stored.');
 	}
 
+	public function theAdministratorsPageOpensAnAdministratorByAddress(AcceptanceTester $I)
+	{
+		$targetId = $this->haveTargetAdministrator($I);
+		$I->loginAsDelegatedAdmin(self::HOLDER, '3.');
+
+		$I->amOnPage(self::ROUTE_ADMINISTRATORS.'?edit.'.$targetId);
+
+		$I->seeResponseCodeIs(200);
+		$I->seeElement("input[name='a_id'][value='".$targetId."']");
+	}
+
 	public function theUserEditorStoresOnlyDefinedCodes(AcceptanceTester $I)
 	{
 		$targetId = $this->haveTargetAdministrator($I);
