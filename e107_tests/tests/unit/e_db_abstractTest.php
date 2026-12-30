@@ -449,7 +449,7 @@ abstract class e_db_abstractTest extends \Codeception\Test\Unit
 		$result = $this->db->select('user', 'user_id, user_name', 'user_id = 1');
 		$this->assertEquals(1, $result);
 
-		$result = $this->db->select('user', 'user_id, user_name', 'user_id = 999');
+		$result = $this->db->select('user', 'user_id, user_name', 'user_id = 0');
 		$this->assertEquals(0, $result);
 
 		$result = $this->db->select('user', 'user_id, user_name', 'WHERE user_id = 1', true);
@@ -462,7 +462,7 @@ abstract class e_db_abstractTest extends \Codeception\Test\Unit
 		$result = $this->db->db_Select('user', 'user_id, user_name', 'user_id = 1');
 		$this->assertEquals(1, $result);
 
-		$result = $this->db->db_Select('user', 'user_id, user_name', 'user_id = 999');
+		$result = $this->db->db_Select('user', 'user_id, user_name', 'user_id = 0');
 		$this->assertEquals(0, $result);
 
 		$result = $this->db->db_Select('user', 'user_id, user_name', 'WHERE user_id = 1', true);

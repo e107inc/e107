@@ -327,7 +327,7 @@ class e_db_pdoTest extends e_db_abstractTest
 	 */
 	public function testSelectBind()
 	{
-		$result = $this->db->select('user', 'user_id, user_name', 'user_id=:id OR user_name=:name ORDER BY user_name', array('id' => 999, 'name' => 'e107')); // bind support.
+		$result = $this->db->select('user', 'user_id, user_name', 'user_id=:id OR user_name=:name ORDER BY user_name', array('id' => 0, 'name' => 'e107')); // bind support.
 		$this->assertEquals(1, $result);
 	}
 

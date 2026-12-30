@@ -82,10 +82,10 @@
 			$result = $this->sup->processActivationLink('activate.'.$num.'.'.$sess);
 			$this->assertEquals('exists', $result);
 
-			$result = $this->sup->processActivationLink('activate.999.'.$sess);
+			$result = $this->sup->processActivationLink('activate.'.($num + 1).'.'.$sess);
 			$this->assertEquals('invalid', $result);
 
-			$this->sup->processActivationLink('activate.999.'.$sess.".fr");
+			$this->sup->processActivationLink('activate.'.($num + 1).'.'.$sess.".fr");
 			$this->assertEquals("Privacy Policy", LAN_SIGNUP_122, "Language file failed to load.");
 
 
