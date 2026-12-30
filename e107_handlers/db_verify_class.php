@@ -978,9 +978,9 @@ class db_verify
 							}*/
 						}
 
-						if($before && $toFix === $open && $this->getColumnDefinition($table, $field) !== $before)
+						if($before && $toFix === $open && !$this->restoreColumn($table, $field, $before))
 						{
-							e107::getDb()->gen("ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` ".$before);
+							$log->addWarning("The column `".$field."` of the table `".MPREFIX.$table."` didn't get its old definition back, because the database refused that one, too. No value was emptied, but the column may be text now, and a number may be written in another way, for example 5 instead of 05.");
 						}
 					}	
 				}
@@ -1040,6 +1040,69 @@ class db_verify
 
 
 	/**
+	 * A server that turns an ENUM or SET into a number, or a number into one, may take the place in the list for the value: `'1'` of `enum('0','1')` becomes 2.
+	 *
+	 * @param string $from the column's line, as {@see db_verify::getColumnDefinition()} returns it
+	 * @param string $to type in capitals
+	 * @return string[] the types that the values have to go through in between; a FLOAT as text has no more than six digits
+	 */
+	private function getTypesInBetween($from, $to)
+	{
+		$live = current($this->getFields($from."\n"));
+		$lists = array('ENUM', 'SET');
+
+		if(!$live || in_array($live['type'], $lists, true) === in_array($to, $lists, true) || preg_match('/CHAR|TEXT/', $live['type'].$to))
+		{
+			return array();
+		}
+
+		return ($live['type'] === 'FLOAT') ? array('DOUBLE', 'VARCHAR(64)') : array('VARCHAR(64)');
+	}
+
+
+	/**
+	 * Puts the definition back that a column had before its repair was refused.
+	 *
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
+	 * @return bool false when the server refused that, too
+	 */
+	private function restoreColumn($table, $field, $before)
+	{
+		$now = $this->getColumnDefinition($table, $field);
+
+		if($now === $before)
+		{
+			return true;
+		}
+
+		$sql = e107::getDb();
+		$mode = $sql->getMode();
+		$old = current($this->getFields($before."\n"));
+		$alter = "ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` ";
+		$types = $this->getTypesInBetween($now, $old['type']);
+		$restored = true;
+		$sql->gen("SET SESSION sql_mode = '".$mode.",STRICT_ALL_TABLES'");
+
+		foreach($types as $type)
+		{
+			$restored = $restored && $sql->db_Query($alter."`$field` ".$type) !== false;
+		}
+
+		if(!$types && in_array($old['type'], array('ENUM', 'SET'), true))
+		{
+			$sql->gen("SET SESSION sql_mode = '".$mode."'");
+		}
+
+		$restored = $restored && $sql->db_Query($alter.$before) !== false;
+		$sql->gen("SET SESSION sql_mode = '".$mode."'");
+
+		return $restored;
+	}
+
+
+	/**
 	 * Gives a column only its new type, length and sign, in strict mode: where the server finds that a stored value doesn't fit, it refuses, and the column stays as it was. NULL and the default are for the query that follows.
 	 *
 	 * @param string $table name without the prefix
@@ -1073,18 +1136,34 @@ class db_verify
 		$sql = e107::getDb();
 		$log = e107::getLog();
 		$mode = $sql->getMode();
-		$query = "ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` `$field` ".$this->toMysql($column);
-
+		$alter = "ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` `$field` ";
+		$types = $this->getTypesInBetween($before, $column['type']);
+		$types[] = $last = $this->toMysql($column);
+		$refused = false;
 		$sql->gen("SET SESSION sql_mode = '".$mode.",STRICT_ALL_TABLES'");
-		$refused = ($sql->gen($query) === false) && !in_array((int) $sql->getLastErrorNumber(), array(self::KEY_TOO_LONG, self::COLUMN_TOO_LONG), true);
+
+		foreach($types as $type)
+		{
+			$query = $alter.$type;
+
+			if($sql->db_Query($query) === false)
+			{
+				$refused = $type !== $last || !in_array((int) $sql->getLastErrorNumber(), array(self::KEY_TOO_LONG, self::COLUMN_TOO_LONG), true);
+				break;
+			}
+		}
+
+		$reason = $sql->getLastErrorText();
+		$sql->gen("SET SESSION sql_mode = '".$mode."'");
 
 		if($refused)
 		{
-			$log->addWarning("The column `".$field."` of the table `".MPREFIX.$table."` was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:");
-			$log->addWarning($sql->getLastErrorText().'  ['.$query.']');
+			$outcome = $this->restoreColumn($table, $field, $before)
+				? 'was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:'
+				: 'holds the same values as before, but as text now, because the database refused the new type and then the old one, too. It refused the new type for this reason:';
+			$log->addWarning("The column `".$field."` of the table `".MPREFIX.$table."` ".$outcome);
+			$log->addWarning($reason.'  ['.$query.']');
 		}
-
-		$sql->gen("SET SESSION sql_mode = '".$mode."'");
 
 		return !$refused;
 	}

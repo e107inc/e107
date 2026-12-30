@@ -122,6 +122,30 @@ class pluginTablesUpdateTest extends \Codeception\Test\Unit
 		self::assertSame($mode, e107::getDb()->getMode());
 	}
 
+	public function testAFractionKeepsAllItsDigitsWhenAListIsRefused()
+	{
+		$table = $this->updateOneColumn('float NOT NULL', "enum('1','2') NOT NULL DEFAULT '1'", '16777215');
+
+		self::assertSame(1, (int) e107::getDb()->count($table, '(*)', 'WHERE aa_name = 16777215'));
+		self::assertStringContainsString('`aa_name` float NOT NULL', e107::getSingleton('db_verify')->getSqlData($table));
+	}
+
+	public function testAValueIsntEmptiedWhenItNoLongerFitsTheOldList()
+	{
+		$table = $this->updateOneColumn("enum('05','07') NOT NULL", "int(10) NOT NULL DEFAULT ''", '07');
+
+		self::assertSame('7', e107::getDb()->retrieve($table, 'aa_name', 'aa_id = 1'));
+		self::assertStringContainsString('The column `aa_name` of the table `'.MPREFIX.$table."` didn't get its old definition back", e107::getMessage()->render());
+	}
+
+	public function testAListKeepsItsValueWhenTheNewDefaultIsRefused()
+	{
+		$table = $this->updateOneColumn("enum('10','20') NOT NULL", "int(10) NOT NULL DEFAULT ''", '20');
+
+		self::assertSame('20', e107::getDb()->retrieve($table, 'aa_name', 'aa_id = 1'));
+		self::assertStringContainsString("`aa_name` enum('10','20') NOT NULL", e107::getSingleton('db_verify')->getSqlData($table));
+	}
+
 	/**
 	 * @return array
 	 */
@@ -140,6 +164,12 @@ class pluginTablesUpdateTest extends \Codeception\Test\Unit
 			'shorter, and empty values are filled'  => array('', 'varchar(50) DEFAULT NULL', null, $shorter, 'varchar(20) NOT NULL', ''),
 			'longer, and empty values are filled'   => array('', 'varchar(50) DEFAULT NULL', null, "varchar(100) NOT NULL DEFAULT ''", 'varchar(100) NOT NULL', ''),
 			'another sign, empty values are filled' => array('', 'tinyint(3) DEFAULT NULL', null, $number, 'int', '0'),
+			'a list becomes a number'               => array('', "enum('5','7') NOT NULL DEFAULT '5'", '7', $number, 'int', '7'),
+			'a set becomes a number'                => array('', "set('5','7') NOT NULL DEFAULT '5'", '7', $number, 'int', '7'),
+			'a list with a word stays a list'       => array('', "enum('5','no') NOT NULL DEFAULT '5'", 'no', $number, "enum('5','no')", 'no'),
+			'a list with an empty value stays a list' => array('', "enum('5','7') NOT NULL DEFAULT '5'", '', $number, "enum('5','7') NOT NULL DEFAULT '5'", ''),
+			'a refused list keeps its comment'      => array('', "enum('5','no') NOT NULL DEFAULT '5' COMMENT 'number # 1'", 'no', $number, "enum('5','no') NOT NULL DEFAULT '5' COMMENT 'number # 1'", 'no'),
+			'a list becomes a text'                 => array('', "enum('5','7') NOT NULL DEFAULT '5'", '7', $shorter, 'varchar(20)', '7'),
 			'a larger type, empty values are filled' => array('', 'varchar(50) DEFAULT NULL', null, 'text NOT NULL', 'text NOT NULL', ''),
 		);
 	}
