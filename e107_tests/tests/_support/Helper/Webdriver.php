@@ -25,41 +25,6 @@ class Webdriver extends E107Base
         $this->resetFloodProtection();
     }
 
-    /**
-     * Create the core tables named that the site's database lacks, as e107_core/sql/core_sql.php declares them.
-     *
-     * @param string[] $names without the table prefix
-     * @return string[] the ones this created, for {@see Webdriver::dropCoreTables()}
-     */
-    public function haveCoreTables(array $names)
-    {
-        $tables = array_values(array_filter(
-            Acceptance::parseCreateTableStatements(file_get_contents(APP_PATH.'/e107_core/sql/core_sql.php')),
-            function ($table) use ($names) { return in_array($table['name'], $names, true); }
-        ));
-
-        if (count($tables) !== count($names))
-        {
-            throw new \RuntimeException('core_sql.php does not declare each of '.implode(', ', $names));
-        }
-
-        return Acceptance::createTables($this->getModule('\Helper\SiteDb')->_getDbh(), $tables, self::E107_MYSQL_PREFIX);
-    }
-
-    /**
-     * @param string[] $names core tables, without the table prefix
-     * @return void
-     */
-    public function dropCoreTables(array $names)
-    {
-        $dbh = $this->getModule('\Helper\SiteDb')->_getDbh();
-
-        foreach ($names as $name)
-        {
-            $dbh->exec('DROP TABLE IF EXISTS `'.self::E107_MYSQL_PREFIX.$name.'`');
-        }
-    }
-
     protected function writeLocalE107Config()
     {
         // The browser reaches the app through the deployment target's docroot,

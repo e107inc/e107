@@ -40,9 +40,9 @@ final class Ceremony
 	}
 
 	/**
-	 * Holds the member's own display name: escape the encoded JSON for wherever the page puts it.
+	 * Those for adding a passkey hold the member's own display name: escape the encoded JSON for wherever the page puts it.
 	 *
-	 * @return array<string, mixed> the options for the browser, ready for json_encode(), in the shape of WebAuthn's PublicKeyCredentialCreationOptionsJSON
+	 * @return array<string, mixed> the options for the browser, ready for json_encode(), in the shape of WebAuthn's PublicKeyCredentialCreationOptionsJSON, or its PublicKeyCredentialRequestOptionsJSON for signing in
 	 */
 	public function getOptions()
 	{

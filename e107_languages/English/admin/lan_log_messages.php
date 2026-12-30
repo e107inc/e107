@@ -95,6 +95,7 @@ return [
     'LAN_ROLL_LOG_09' => "Banned user attempted login",
     'LAN_ROLL_LOG_10' => "Login fail - reason unknown",
     'LAN_ROLL_LOG_11' => "Admin login fail",
+    'LAN_ROLL_LOG_PASSKEY_REFUSED' => "Passkey sign-in refused",
     'LAN_AL_PREFS_01' => "Preferences changed",
     'LAN_AL_PREFS_02' => "New Preferences created",
     'LAN_AL_PREFS_03' => "Error saving prefs",

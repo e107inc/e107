@@ -36,6 +36,15 @@ if($routeMatch !== null)
 	}
 
 	$routePage = $routeResponse->getPage();
+	$routeFrame = defined('e_IFRAME') ? null : $routePage->getFrame();
+
+	if($routeFrame !== null)
+	{
+		define('e_IFRAME', true);
+		define('e_IFRAME_HEADER', $routeFrame['header']);
+		define('e_IFRAME_FOOTER', $routeFrame['footer']);
+	}
+
 	http_response_code($routeResponse->getStatusCode());
 	e107::title($routePage->getTitle());
 	unset($routedRequest, $routeMatch, $routeResponse, $routeAttribute, $routeValue);
@@ -51,6 +60,12 @@ if($routeMatch !== null)
 		e107::getRender()->tablerender($routePage->getCaption(), $routePage->render(), $routePage->getMode());
 	}
 
+	if($routeFrame !== null)
+	{
+		e107::renderLayout(e_IFRAME_FOOTER);
+	}
+
+	unset($routeFrame);
 	require_once(FOOTERF);
 	exit;
 }

@@ -49,7 +49,6 @@ class banlistCsvImportTest extends \Test\Unit
 	const IP_A = '10.77.66.1';
 	const IP_B = '10.77.66.2';
 	const IP_C = '10.77.66.3';
-	const ER_BINLOG_CREATE_ROUTINE_NEED_SUPER = 1419;
 
 	protected function _before()
 	{
@@ -599,12 +598,8 @@ class banlistCsvImportTest extends \Test\Unit
 
 		$sql = e107::getDb();
 
-		if($sql->execute("CREATE TRIGGER `banlistCsvImportTest_restore` BEFORE UPDATE ON `".MPREFIX."banlist` FOR EACH ROW
-			IF NEW.banlist_reason = 'old import' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'restore refused'; END IF") === false)
-		{
-			self::assertSame(self::ER_BINLOG_CREATE_ROUTINE_NEED_SUPER, (int) $sql->getLastErrorNumber(), $sql->getLastErrorText());
-			$this->markTestSkipped('MySQL refuses CREATE TRIGGER to an account without SUPER while binary logging is on.');
-		}
+		$this->createTriggerOrSkip("CREATE TRIGGER `banlistCsvImportTest_restore` BEFORE UPDATE ON `".MPREFIX."banlist` FOR EACH ROW
+			IF NEW.banlist_reason = 'old import' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'restore refused'; END IF");
 
 		try
 		{

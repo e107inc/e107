@@ -27,6 +27,9 @@ final class Page
 	/** @var string */
 	private $mode = 'default';
 
+	/** @var string[]|null */
+	private $frame;
+
 	/**
 	 * @param string $title
 	 * @param callable $body returns the body's HTML
@@ -51,6 +54,36 @@ final class Page
 		$page->mode = (string) $mode;
 
 		return $page;
+	}
+
+	/**
+	 * Call it for a page drawn as the login page is, without the theme's layout; returns a copy drawn between $header and $footer instead.
+	 *
+	 * @param string $header template markup, parsed as the theme's layout is
+	 * @param string $footer template markup, parsed as the theme's layout is
+	 * @return Page
+	 */
+	public function withoutLayout($header, $footer)
+	{
+		if(!is_string($header) || !is_string($footer))
+		{
+			throw new \InvalidArgumentException('A header and a footer are strings.');
+		}
+
+		$page = clone $this;
+		$page->frame = array('header' => $header, 'footer' => $footer);
+
+		return $page;
+	}
+
+	/**
+	 * Call it before the theme's header loads.
+	 *
+	 * @return string[]|null the 'header' and 'footer' to draw in place of the theme's layout; null to draw the page in the layout
+	 */
+	public function getFrame()
+	{
+		return $this->frame;
 	}
 
 	/**
