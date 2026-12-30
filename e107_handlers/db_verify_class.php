@@ -53,6 +53,10 @@ class db_verify
 	var $errors = array();
 
 	const cachetag = 'Dbverify';
+
+	/** What the server says of a definition, not of a stored value */
+	const KEY_TOO_LONG = 1071;
+	const COLUMN_TOO_LONG = 1074;
 	/**
 	 * Setup
 	 */
@@ -871,8 +875,10 @@ class db_verify
 	/**
 	 * Fix tables
 	 * FixArray eg. [core][table][field] = alter|create|index| etc. 
+	 * @param array|string $fixArray
+	 * @param bool $keepData leaves a column as it is, with a warning, where a stored value doesn't fit its new type or length. Rounding isn't noticed.
 	 */
-	function runFix($fixArray='')
+	function runFix($fixArray='', $keepData = false)
 	{
 		$mes  = e107::getMessage();
 		$log = e107::getLog();
@@ -908,6 +914,13 @@ class db_verify
 
 					foreach($fixes as $mode)
 					{
+						$before = ($keepData && $mode === 'alter') ? $this->getColumnDefinition($table, $field) : '';
+						$open = $toFix;
+
+						if($before && !$this->alterTypeKeepingData($table, $field, $this->sqlFileTables[$j]['data'][$id]))
+						{
+							continue;
+						}
 
 						$query = $this->getFixQuery($mode,$table,$field,$this->sqlFileTables[$j]['data'][$id],$this->sqlFileTables[$j]['engine'][$id]);
 
@@ -930,6 +943,11 @@ class db_verify
 								$log->addWarning('SQL #'.mysql_errno().': '.mysql_error());
 							}*/
 						}
+
+						if($before && $toFix === $open && $this->getColumnDefinition($table, $field) !== $before)
+						{
+							e107::getDb()->gen("ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` ".$before);
+						}
 					}	
 				}
 
@@ -944,6 +962,70 @@ class db_verify
 
 		$log->flushMessages("Database Table(s) Modified");
 				
+	}
+
+
+	/**
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @return string the column's line in `SHOW CREATE TABLE`, with its name; '' when the table has no such column
+	 */
+	private function getColumnDefinition($table, $field)
+	{
+		$sql = e107::getDb();
+
+		if(!$sql->gen('SHOW CREATE TABLE `'.MPREFIX.$table.'`'))
+		{
+			return '';
+		}
+
+		$row = $sql->fetch('num');
+
+		return preg_match('/^\s*(`'.preg_quote($field, '/').'` .*?),?$/m', $row[1], $found) ? $found[1] : '';
+	}
+
+
+	/**
+	 * Gives a column only its new type, length and sign, in strict mode: where the server finds that a stored value doesn't fit, it refuses, and the column stays as it was. NULL and the default are for the query that follows.
+	 *
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @param string $sqlFileData as for {@see db_verify::getFixQuery()}
+	 * @return bool false when the server refused
+	 */
+	private function alterTypeKeepingData($table, $field, $sqlFileData)
+	{
+		$columns = $this->getFields($sqlFileData);
+
+		if(!isset($columns[$field]))
+		{
+			return true;
+		}
+
+		$column = $columns[$field];
+
+		if($column['default'] !== 'AUTO_INCREMENT')
+		{
+			$column['null'] = $column['default'] = '';
+		}
+
+		$sql = e107::getDb();
+		$log = e107::getLog();
+		$mode = $sql->getMode();
+		$query = "ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` `$field` ".$this->toMysql($column);
+
+		$sql->gen("SET SESSION sql_mode = '".$mode.",STRICT_ALL_TABLES'");
+		$refused = ($sql->gen($query) === false) && !in_array((int) $sql->getLastErrorNumber(), array(self::KEY_TOO_LONG, self::COLUMN_TOO_LONG), true);
+
+		if($refused)
+		{
+			$log->addWarning("The column `".$field."` of the table `".MPREFIX.$table."` was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:");
+			$log->addWarning($sql->getLastErrorText().'  ['.$query.']');
+		}
+
+		$sql->gen("SET SESSION sql_mode = '".$mode."'");
+
+		return !$refused;
 	}
 
 

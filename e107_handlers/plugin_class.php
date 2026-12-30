@@ -3523,7 +3523,7 @@ class e107plugin
 			if($dbv->errors())
 			{
 				$dbv->compileResults();
-				$dbv->runFix(); 
+				$dbv->runFix('', true);
 			}
 
 			$dbv->clearCache();
