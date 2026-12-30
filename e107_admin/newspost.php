@@ -1782,8 +1782,8 @@ class news_form_ui extends e_admin_form_ui
 
 
 		$text = '<ul class="nav nav-tabs">
-		    <li class="active"><a href="#news-body-container" data-toggle="tab" data-bs-toggle="tab">'.NWSLAN_13.'</a></li>
-		    <li><a href="#news-extended-container" data-toggle="tab" data-bs-toggle="tab">'.NWSLAN_14.'</a></li>
+		    <li class="nav-item active"><a class="nav-link active" href="#news-body-container" data-toggle="tab" data-bs-toggle="tab">'.NWSLAN_13.'</a></li>
+		    <li class="nav-item"><a class="nav-link" href="#news-extended-container" data-toggle="tab" data-bs-toggle="tab">'.NWSLAN_14.'</a></li>
 		  </ul>
 		  <div class="tab-content">';
 

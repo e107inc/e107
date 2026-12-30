@@ -46,8 +46,8 @@ class tabbed
         
         foreach ($admin_cat['id'] as $cat_key => $cat_id)
         {
-            $cls = ($cat_key == 1) ? "class='active'" : "";
-            $text .= "<li {$cls} ><a data-toggle='tab' data-bs-toggle='tab' href='#core-main-".$cat_key."'>".$admin_cat['title'][$cat_key]."</a></li>";
+            $cls = ($cat_key == 1) ? " active" : "";
+            $text .= "<li class='nav-item{$cls}'><a class='nav-link{$cls}' data-toggle='tab' data-bs-toggle='tab' href='#core-main-".$cat_key."'>".$admin_cat['title'][$cat_key]."</a></li>";
         }
         
         $text .= "</ul>";

@@ -132,8 +132,8 @@ class emotec
 		$text = "
 	
 		<ul class='nav nav-tabs'>
-			<li class='active'><a href='#emoticon-activate' data-toggle='tab' data-bs-toggle='tab'>" . EMOLAN_1 . "</a></li>
-			<li><a href='#emoticon-packages' data-toggle='tab' data-bs-toggle='tab'>" . EMOLAN_13 . "</a></li>
+			<li class='nav-item active'><a class='nav-link active' href='#emoticon-activate' data-toggle='tab' data-bs-toggle='tab'>" . EMOLAN_1 . "</a></li>
+			<li class='nav-item'><a class='nav-link' href='#emoticon-packages' data-toggle='tab' data-bs-toggle='tab'>" . EMOLAN_13 . "</a></li>
 		</ul>
 		
 		<div class='tab-content'>

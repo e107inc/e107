@@ -237,7 +237,7 @@ class e_pluginbuilder
 			$text = $frm->open('newplugin-step3','post', e_SELF.'?mode=create&action=build&newplugin='.$newplug.'&createFiles='.$this->createFiles.'&step=3');
 
 			$text .= "<ul class='nav nav-tabs'>\n";
-			$text .= "<li class='active'><a data-toggle='tab' data-bs-toggle='tab' href='#xml'>".EPL_ADLAN_109."</a></li>";
+			$text .= "<li class='nav-item active'><a class='nav-link active' data-toggle='tab' data-bs-toggle='tab' href='#xml'>".EPL_ADLAN_109."</a></li>";
 
 			$this->tableCount = !empty($ret['tables']) ? count($ret['tables']) : 0;
 
@@ -246,14 +246,14 @@ class e_pluginbuilder
 				foreach($ret['tables'] as $key=>$table)
 				{
 					$label = "Table: ".$table;
-					$text .= "<li><a data-toggle='tab' data-bs-toggle='tab'  href='#".$table."'>".$label."</a></li>";
+					$text .= "<li class='nav-item'><a class='nav-link' data-toggle='tab' data-bs-toggle='tab'  href='#".$table."'>".$label."</a></li>";
 					$this->tableList[] = $table;
 				}
 			}
 
 
-			$text .= "<li><a data-toggle='tab' data-bs-toggle='tab'  href='#preferences'>".LAN_PREFS."</a></li>";
-			$text .= "<li><a data-toggle='tab' data-bs-toggle='tab'  href='#addons'>".LAN_ADDONS."</a></li>"; //TODO LAN
+			$text .= "<li class='nav-item'><a class='nav-link' data-toggle='tab' data-bs-toggle='tab'  href='#preferences'>".LAN_PREFS."</a></li>";
+			$text .= "<li class='nav-item'><a class='nav-link' data-toggle='tab' data-bs-toggle='tab'  href='#addons'>".LAN_ADDONS."</a></li>"; //TODO LAN
 
 
 			$text .= "</ul>";

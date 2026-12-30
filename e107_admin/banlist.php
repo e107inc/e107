@@ -648,7 +648,7 @@ class banlist_ui extends e_admin_ui
 			$frm = e107::getForm();
 
 			$opts = array(50, 100, 150, 200, 250, 300, 400, 500);
-			$ret = $frm->select_open($box_name, array('class' => 'tbox'));
+			$ret = $frm->select_open($box_name, array('class' => 'tbox form-select d-inline-block w-auto'));
 			foreach ($opts as $o)
 			{
 				$ret .= $frm->option($o, $o, ($curval == $o));

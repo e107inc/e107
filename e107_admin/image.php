@@ -1744,30 +1744,30 @@ class media_admin_ui extends e_admin_ui
 		$bbcodeQuery = $this->getQuery('bbcode');
 
 		// files.
-		$text .= "<li class='active'><a data-toggle='tab' data-bs-toggle='tab' href='#core-media-select'>".$tp->toGlyph('fa-file').ADLAN_CL_5."</a></li>\n";
+		$text .= "<li class='nav-item active'><a class='nav-link active' data-toggle='tab' data-bs-toggle='tab' href='#core-media-select'>".$tp->toGlyph('fa-file').ADLAN_CL_5."</a></li>\n";
 
 
 
 		
 		if(varset($options['bbcode']) === 'img')
 		{
-			$text .= "<li><a data-toggle='tab' data-bs-toggle='tab' href='#core-media-style'>".IMALAN_152."</a></li>\n";
+			$text .= "<li class='nav-item'><a class='nav-link' data-toggle='tab' data-bs-toggle='tab' href='#core-media-style'>".IMALAN_152."</a></li>\n";
 		}
 
 		if($this->getQuery('video') == 1 || $this->getQuery('bbcode') === 'video')
 		{
-			$text .= "<li class='{$youtubeActive}'><a data-toggle='tab' data-bs-toggle='tab' href='#core-media-youtube'>"."Youtube</a></li>\n";
+			$text .= "<li class='nav-item {$youtubeActive}'><a class='nav-link' data-toggle='tab' data-bs-toggle='tab' href='#core-media-youtube'>"."Youtube</a></li>\n";
 		}
 
 
 		if($this->getQuery('glyph') == 1 || $this->getQuery('bbcode') === 'glyph')
 		{
-			$text .= "<li class='{$glyphActive}'><a data-toggle='tab' data-bs-toggle='tab' href='#core-media-glyphs'>"."Glyphs</a></li>\n";
+			$text .= "<li class='nav-item {$glyphActive}'><a class='nav-link' data-toggle='tab' data-bs-toggle='tab' href='#core-media-glyphs'>"."Glyphs</a></li>\n";
 		}
 
 		if(getperms('A|A1') && ($this->getQuery('bbcode') !== 'video' && $this->getQuery('bbcode') !== 'glyph'))
 		{
-			$text .= "<li><a data-toggle='tab' data-bs-toggle='tab' href='#core-media-upload'>".IMALAN_150. '</a></li>';
+			$text .= "<li class='nav-item'><a class='nav-link' data-toggle='tab' data-bs-toggle='tab' href='#core-media-upload'>".IMALAN_150. '</a></li>';
 		}
 
 		

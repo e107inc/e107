@@ -527,8 +527,8 @@ class file_inspector {
 		".LAN_SHOW." ".FC_LAN_13.":
 		</td>
 		<td colspan='2' style='width: 65%'>
-		<input type='radio' name='missing' value='1'".((varset($_POST['missing']) == '1' || !isset($_POST['missing'])) ? " checked='checked'" : "")." /> ".LAN_YES."&nbsp;&nbsp;
-		<input type='radio' name='missing' value='0'".(varset($_POST['missing']) == '0' ? " checked='checked'" : "")." /> ".LAN_NO."&nbsp;&nbsp;
+		<span class='form-check-inline'><input class='form-check-input' type='radio' name='missing' value='1'".((varset($_POST['missing']) == '1' || !isset($_POST['missing'])) ? " checked='checked'" : "")." /> ".LAN_YES."</span>&nbsp;&nbsp;
+		<span class='form-check-inline'><input class='form-check-input' type='radio' name='missing' value='0'".(varset($_POST['missing']) == '0' ? " checked='checked'" : "")." /> ".LAN_NO."</span>&nbsp;&nbsp;
 		</td>
 		</tr>";
 
@@ -537,8 +537,8 @@ class file_inspector {
 		".LAN_SHOW." ".FC_LAN_7.":
 		</td>
 		<td colspan='2' style='width: 65%'>
-		<input type='radio' name='noncore' value='1'".((varset($_POST['noncore']) == '1' || !isset($_POST['noncore'])) ? " checked='checked'" : "")." /> ".LAN_YES."&nbsp;&nbsp;
-		<input type='radio' name='noncore' value='0'".(varset($_POST['noncore']) == '0' ? " checked='checked'" : "")." /> ".LAN_NO."&nbsp;&nbsp;
+		<span class='form-check-inline'><input class='form-check-input' type='radio' name='noncore' value='1'".((varset($_POST['noncore']) == '1' || !isset($_POST['noncore'])) ? " checked='checked'" : "")." /> ".LAN_YES."</span>&nbsp;&nbsp;
+		<span class='form-check-inline'><input class='form-check-input' type='radio' name='noncore' value='0'".(varset($_POST['noncore']) == '0' ? " checked='checked'" : "")." /> ".LAN_NO."</span>&nbsp;&nbsp;
 		</td>
 		</tr>";
 
@@ -547,8 +547,8 @@ class file_inspector {
 		".LAN_SHOW." ".FC_LAN_21.":
 		</td>
 		<td colspan='2' style='width: 65%'>
-		<input type='radio' name='oldcore' value='1'".((varset($_POST['oldcore']) == '1' || !isset($_POST['oldcore'])) ? " checked='checked'" : "")." /> ".LAN_YES."&nbsp;&nbsp;
-		<input type='radio' name='oldcore' value='0'".(varset($_POST['oldcore']) == '0' ? " checked='checked'" : "")." /> ".LAN_NO."&nbsp;&nbsp;
+		<span class='form-check-inline'><input class='form-check-input' type='radio' name='oldcore' value='1'".((varset($_POST['oldcore']) == '1' || !isset($_POST['oldcore'])) ? " checked='checked'" : "")." /> ".LAN_YES."</span>&nbsp;&nbsp;
+		<span class='form-check-inline'><input class='form-check-input' type='radio' name='oldcore' value='0'".(varset($_POST['oldcore']) == '0' ? " checked='checked'" : "")." /> ".LAN_NO."</span>&nbsp;&nbsp;
 		</td>
 		</tr>";
 
@@ -588,7 +588,7 @@ class file_inspector {
 			".FC_LAN_19.":
 			</td>
 			<td colspan='2' style='width: 65%'>
-			<input type='checkbox' name='num' value='1'".((varset($_POST['num']) || !isset($_POST['num'])) ? " checked='checked'" : "")." />
+			<span class='form-check-inline'><input class='form-check-input' type='checkbox' name='num' value='1'".((varset($_POST['num']) || !isset($_POST['num'])) ? " checked='checked'" : "")." /></span>
 			</td>
 			</tr>";
 
@@ -597,7 +597,7 @@ class file_inspector {
 			".FC_LAN_20.":
 			</td>
 			<td colspan='2' style='width: 65%'>
-			<input type='checkbox' name='line' value='1'".((varset($_POST['line']) || !isset($_POST['line'])) ? " checked='checked'" : "")." />
+			<span class='form-check-inline'><input class='form-check-input' type='checkbox' name='line' value='1'".((varset($_POST['line']) || !isset($_POST['line'])) ? " checked='checked'" : "")." /></span>
 			</td>
 			</tr>";
 
