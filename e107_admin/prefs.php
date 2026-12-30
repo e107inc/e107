@@ -410,7 +410,7 @@ while($file = readdir($handle))
 closedir($handle);
 
 $membersOnlyExceptions = \e107\Admin\MembersOnlyExceptionList::render(\e107\Http\MembersOnlyException::configured());
-$pref['membersonly_exceptions'] = implode("\n",$pref['membersonly_exceptions']);
+$membersOnlyExceptionLines = implode("\n", (array) $core_pref->get('membersonly_exceptions'));
 
 $text = "
 <div id='core-prefs'>
@@ -1022,7 +1022,7 @@ $text .= "
 							$frm->select('membersonly_redirect',$membersOnlyRedirectOptions,$pref['membersonly_redirect'], array('size'=>'xxlarge'))."
 							</div>
 							<div class='form-group clearfix'>".$frm->help(LAN_PREFS_MEMBERSONLY_EXCEPTIONS_HELP).
-							$frm->textarea('membersonly_exceptions', $pref['membersonly_exceptions'], 3, 1, 'size=xxlarge&placeholder='.PRFLAN_206).
+							$frm->textarea('membersonly_exceptions', $membersOnlyExceptionLines, 3, 1, 'size=xxlarge&placeholder='.PRFLAN_206).
 							($membersOnlyExceptions === '' ? '' : "<div class='membersonly-exceptions'>".LAN_PREFS_MEMBERSONLY_EXCEPTIONS_OPEN.$membersOnlyExceptions.'</div>')."
 							</div>
 
@@ -1260,7 +1260,7 @@ $text .= "
 $savePrefs = false;
 if(!isset($pref['post_html']))
 {
-	$pref['post_html'] = '250';
+	$core_pref->set('post_html', '250');
 	$savePrefs = true;
 	//save_prefs();
 }
@@ -1269,7 +1269,7 @@ if(!isset($pref['post_html']))
 // This should close a possible security hole...
 if(!isset($pref['post_script']))
 {
-	$pref['post_script'] = '255';
+	$core_pref->set('post_script', '255');
 	$savePrefs = true;
 	//save_prefs();
 }
@@ -1279,12 +1279,12 @@ else
 	// Close possible security hole
 	if (!array_key_exists($pref['post_script'], $e_userclass->uc_required_class_list('nobody,admin,main,classes,no-excludes', true)))
 	{
-		$pref['post_script'] = 255; //set to userclass "no one" if the old class isn't part of the list of allowed userclasses
+		$core_pref->set('post_script', 255); //set to userclass "no one" if the old class isn't part of the list of allowed userclasses
 		$savePrefs = true;
 	}
 }
 
-if ($savePrefs) $core_pref->setPref($pref)->save(false, true);
+if ($savePrefs) $core_pref->save(false, true);
 
 
 	$text .= "
