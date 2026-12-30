@@ -154,6 +154,15 @@ class e_plugin
 	}
 
 	/**
+	 * @param mixed $folder
+	 * @return bool whether the last scan of the plugin directory found a plugin in the folder of this name
+	 */
+	public function isDetected($folder)
+	{
+		return is_scalar($folder) && in_array((string) $folder, array_map('strval', $this->getDetected()), true);
+	}
+
+	/**
 	 * @return string[]
 	 */
 	public function getCorePluginList()

@@ -329,7 +329,7 @@ class plugin_ui extends e_admin_ui
 		{
 			$path = varset($row['plugin_path']);
 
-			if(!in_array((string) $path, array_map('strval', e107::getPlug()->getDetected()), true) || !is_dir(e_PLUGIN.$path))
+			if(!e107::getPlug()->isDetected($path) || !is_dir(e_PLUGIN.$path))
 			{
 				return EPL_ADLAN_DELETE_FILES_REFUSED_NO_FOLDER;
 			}
@@ -446,7 +446,7 @@ class plugin_ui extends e_admin_ui
 				$this->redirectAction('list');
 			}
 
-			$id = $this->getQuery('path');
+			$id = $this->requestedPlugin();
 
 			$text = e107::getPlugin()->install($id);
 
@@ -508,7 +508,7 @@ class plugin_ui extends e_admin_ui
 			}
 
 
-			$id = $this->getQuery('path');
+			$id = $this->requestedPlugin();
 
 
 			if(empty($_POST['uninstall_confirm']))
@@ -559,18 +559,38 @@ class plugin_ui extends e_admin_ui
 				return null;
 			}
 
-			$id = $this->getQuery('path');
+			$id = $this->requestedPlugin();
 
 			$this->repair($id);
 
 			$this->redirectAction('list');
 		}
 
+		/**
+		 * Goes back to the list when the request names no plugin the scan of the plugin directory found.
+		 *
+		 * @return string the folder of the plugin the request names
+		 */
+		private function requestedPlugin()
+		{
+			$folder = $this->getQuery('path');
+
+			if(!e107::getPlug()->isDetected($folder))
+			{
+				e107::getMessage()->addError(LAN_PLUGIN_FOLDER_NOT_FOUND);
+				$this->redirectAction('list', 'path');
+			}
+
+			return (string) $folder;
+		}
+
 		private function repair($id)
 		{
+			$name = e107::getParser()->attributeValue($id);
+
 			if(!is_dir(e_PLUGIN.$id))
 			{
-				e107::getMessage()->addError("Plugin {$id} doesn't exist");
+				e107::getMessage()->addError("Plugin {$name} doesn't exist");
 				return false;
 			}
 
@@ -578,7 +598,7 @@ class plugin_ui extends e_admin_ui
 			e107::getPlugin()->refresh($id);
 			e107::getLog()->add('PLUGMAN_04', $id);
 
-			e107::getMessage()->addSuccess("Repair Complete (".$id.")"); // Repair Complete ([x])
+			e107::getMessage()->addSuccess("Repair Complete (".$name.")"); // Repair Complete ([x])
 
 		}
 
@@ -592,7 +612,7 @@ class plugin_ui extends e_admin_ui
 				return null;
 			}
 
-			$id = $this->getQuery('path');
+			$id = $this->requestedPlugin();
 
 			if(!e107::isInstalled($id))
 			{
@@ -692,7 +712,7 @@ class plugin_ui extends e_admin_ui
 		    $sql 		= e107::getDb();
 	        $mes 		= e107::getMessage();
 
-	        $id         = $this->getQuery('path');
+	        $id         = $this->requestedPlugin();
 
 			$plug 		= e107::getPlug()->load($id)->getMeta();
 

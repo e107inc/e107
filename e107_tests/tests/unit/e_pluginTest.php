@@ -205,6 +205,19 @@
 
 			$this->assertTrue($hasUser);
 		}
+
+		public function testIsDetectedTakesOnlyAFolderNameAsItIs()
+		{
+			$this->ep->clearCache();
+
+			$this->assertTrue($this->ep->isDetected('gallery'));
+
+			foreach(array('aaa_no_such_folder', 'Gallery', 'gallery/', '', '0', 0, true, null, array('gallery')) as $folder)
+			{
+				$this->assertFalse($this->ep->isDetected($folder), var_export($folder, true));
+			}
+		}
+
 		public function testGetIcon()
 		{
 			$result = $this->ep->clearCache()->load('gallery')->getIcon(32);
