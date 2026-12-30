@@ -479,7 +479,7 @@ class db_verify
 			{				
 				$this->fixList[$file][$tabs]['all'][] = 'create';
 			}					
-			elseif($this->errors[$tabs] != 'ok') // All Other Issues.. 
+			elseif($errorStatus !== null) // All Other Issues.. 
 			{
 				foreach($field as $k=>$f)
 				{
@@ -498,7 +498,7 @@ class db_verify
 		{
 			foreach($this->indices as $tabs => $field)
 			{
-				if($this->errors[$tabs] != 'ok')
+				if(!empty($this->errors[$tabs]['_status']))
 				{
 					foreach($field as $k=>$f)
 					{
@@ -826,7 +826,7 @@ class db_verify
 			$fdata = $this->getIndex($sqlFileData);
 			$newval = $this->toMysql($fdata[$field],'index');
 		}
-		else
+		elseif($mode !== 'create')
 		{
 			$fdata = $this->getFields($sqlFileData);
 			$newval = $this->toMysql($fdata[$field]);
