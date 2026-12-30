@@ -2093,6 +2093,17 @@ class e_session_db #implements SessionHandlerInterface
 	}
 	
 	/**
+	 * @param e_db $db the site's database
+	 * @return bool whether its table can keep sessions: the key is wide enough and it has the column for the user, as after the core database structure update
+	 */
+	public static function isAvailable($db)
+	{
+		$key = $db->field('session', 'session_id', '', true);
+
+		return $key && (int) preg_replace('/\D/', '', $key['Type']) >= strlen(self::storageKey('')) && $db->field('session', 'session_user');
+	}
+
+	/**
 	 * @return string
 	 */
 	public function getTable()
