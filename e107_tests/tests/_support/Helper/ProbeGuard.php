@@ -73,19 +73,19 @@ class ProbeGuard
 	 */
 	public static function contain($relative_path, $contents)
 	{
-		if (!self::bootsE107($contents))
+		if (strpos($contents, self::MARKER) !== false)
 		{
-			return $contents;
+			return str_replace(self::MARKER, self::source(), $contents);
 		}
 
-		if (strpos($contents, self::MARKER) === false)
+		if (self::bootsE107($contents))
 		{
 			throw new \RuntimeException($relative_path
 				.' boots e107 in the docroot, so it must carry '.self::MARKER
 				.' where the guard is to run');
 		}
 
-		return str_replace(self::MARKER, self::source(), $contents);
+		return $contents;
 	}
 
 	/**
