@@ -187,6 +187,9 @@ class admin_start
 		e107::getDebug()->logTime('Check Site Folders');
 		$this->checkSiteFolders();
 
+		e107::getDebug()->logTime('Check Overdue Mail');
+		$this->checkOverdueMail();
+
 		e107::getDebug()->logTime('Check Members-only Exceptions');
 		$this->checkMembersOnlyExceptions();
 
@@ -777,6 +780,20 @@ TMPO;
 		$notice = defset('ADLAN_SITE_FOLDER_NOTICE', "Files were saved under the wrong site folder, [x], while this site ran an affected e107 version. Merge them into this site's folder on the [y] page.");
 
 		e107::getMessage()->addWarning(e107::getParser()->lanVars($notice, array('x' => "<code>".$folder->hash()."</code>", 'y' => $link)));
+	}
+
+	private function checkOverdueMail()
+	{
+		if($this->upgradeRequiredFirst || !($overdue = e107::getBulkEmail()->getOverdueEmails()))
+		{
+			return;
+		}
+
+		e107::coreLan('mailout', true);
+		$link = "<a href='".e_ADMIN_ABS."mailout.php?mode=held&amp;action=list'>".LAN_MAILOUT_194."</a>";
+		$notice = defset('LAN_MAILOUT_OVERDUE_NOTICE', "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. They can be notifications, forum replies, activation emails or newsletters. They stay on hold until you send or delete them under [z].");
+
+		e107::getMessage()->addWarning(e107::getParser()->lanVars($notice, array('x' => count($overdue), 'y' => e107MailManager::OVERDUE_DAYS, 'z' => $link)));
 	}
 
 	private function checkMembersOnlyExceptions()

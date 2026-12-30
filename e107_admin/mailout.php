@@ -110,7 +110,7 @@ function sendProgress($id)
 	$sqld->select("mail_content","mail_total_count,mail_togo_count,mail_sent_count,mail_fail_count","mail_source_id= ".intval($id) );
     $row = $sqld->fetch();
   
- 	$rand 	= ($row['mail_sent_count'] + $row['mail_fail_count']);
+ 	$rand 	= ($row['mail_total_count'] - $row['mail_togo_count']);
 	$total 	= ($row['mail_total_count']);
 
 	$errors = ob_get_clean();
@@ -472,6 +472,13 @@ class mailout_main_ui extends e_admin_ui
 				
 		$this->fields['mail_content_status']['writeParms'] = $types; 
 		
+		if($action === 'held')
+		{
+			$this->perPage = 100;
+			$this->fields['mail_create_date']['type'] = 'datestamp';
+			array_splice($this->fieldpref, 4, 0, 'mail_create_date');
+		}
+
 		$this->processSendActions();
 		
 		$mes = e107::getMessage();
@@ -498,6 +505,50 @@ class mailout_main_ui extends e_admin_ui
 		
 		
 		
+	}
+
+
+	/**
+	 * Send the ticked emails of Held Mailshots that the queue holds because they are too old.
+	 *
+	 * @param array $selected mail_source_id of each
+	 */
+	public function handleListReleaseBatch($selected)
+	{
+		$released = $this->mailAdmin->releaseEmails($selected);
+
+		if($released === false)
+		{
+			e107::getMessage()->addError(LAN_UPDATED_FAILED);
+			return;
+		}
+
+		if($released < count($selected))
+		{
+			e107::getMessage()->addInfo(defset('LAN_MAILOUT_OVERDUE_ONLY', "Some of the ticked emails weren't sent and stay on hold, because an administrator put them on hold. \"Send\" works here only for those that e107 held back."));
+		}
+
+		if(!$released)
+		{
+			return;
+		}
+
+		e107::getMessage()->addSuccess(e107::getParser()->lanVars(defset('LAN_MAILOUT_OVERDUE_RELEASED', "Emails that will go out: [x]. The scheduled task \"Mail Queue\" sends them when it next runs. If it's switched off under Schedule Tasks, they go out with the next email that is sent under Mail."), $released));
+	}
+
+
+	/**
+	 * Say above Held Mailshots how many emails wait for a decision, and offer to send them.
+	 */
+	public function ListHeader()
+	{
+		parent::ListHeader();
+
+		if($this->getMode() === 'held' && ($overdue = $this->mailAdmin->getOverdueEmails()))
+		{
+			$this->batchOptions = array('release' => LAN_SEND);
+			e107::getMessage()->addWarning(e107::getParser()->lanVars(defset('LAN_MAILOUT_OVERDUE_DECIDE', "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. Look at the subject, the date and how many people are left. Then tick those that should still go out and choose \"Send\", or delete them. People who have unsubscribed since they were written would get them as well."), array('x' => count($overdue), 'y' => e107MailManager::OVERDUE_DAYS)));
+		}
 	}
 
 
