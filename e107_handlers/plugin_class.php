@@ -2536,7 +2536,7 @@ class e107plugin
 	/**
 	 * @outdated See XmlPrefs(); Left for BC.
 	 * @param        $action
-	 * @param        $var
+	 * @param array  $var name => value; 'remove' also takes a name as the value of a numeric key
 	 * @param string $prefType
 	 * @param string $path
 	 * @param bool   $unEscape
@@ -2550,6 +2550,7 @@ class e107plugin
 			return null;
 		if (($prefType == 'arrayPref') && ($path == ''))
 			return null;
+		$removed = array();
 		foreach ($var as $k => $v)
 		{
 			if ($unEscape)
@@ -2574,14 +2575,9 @@ class e107plugin
 							break;
 
 						case 'remove':
-							if (is_numeric($k))
-							{ // Sometimes arrays specified with value being the name of the key to delete
-								unset($pref[$var[$k]]);
-							}
-							else
-							{ // This is how the array should be specified - key is the name of the pref
-								unset($pref[$k]);
-							}
+							$name = is_numeric($k) ? $var[$k] : $k;
+							unset($pref[$name]);
+							$removed[] = $name;
 							break;
 					}
 					break;
@@ -2626,7 +2622,14 @@ class e107plugin
 			}
 		}
 
-		e107::getConfig('core')->setPref($pref)->save(true,false,false);
+		$config = e107::getConfig('core')->setPref($pref);
+
+		foreach ($removed as $name)
+		{
+			$config->remove($name);
+		}
+
+		$config->save(true,false,false);
 
 		return null;
 
@@ -5038,11 +5041,9 @@ class e107plugin
 				$this->manage_notify('remove', $eplug_folder);
 
 				// it's done inside install_plugin_xml(), required only here
-				if (isset($pref['plug_installed'][$plug['plugin_path']]))
-				{
-					unset($pref['plug_installed'][$plug['plugin_path']]);
-				}
-				e107::getConfig('core')->setPref($pref);
+				$installed = (array) e107::getPref('plug_installed');
+				unset($installed[$plug['plugin_path']]);
+				e107::getConfig('core')->setPref('plug_installed', $installed);
 				$this->rebuildUrlConfig();
 				e107::getConfig('core')->save(false, true, false);
 
