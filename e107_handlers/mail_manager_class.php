@@ -132,6 +132,13 @@ class e107MailManager
 	const    E107_EMAIL_MAX_TRIES = 3;            // Maximum number of tries by us (mail server may do more)
 	// - max allowable value is MAIL_STATUS_MAX_ACTIVE - MAIL_STATUS_PENDING
 
+	/** Days after which an email is too old to go out by itself once the queue has stood still {@see e107MailManager::holdOldEmails()} */
+	const    OVERDUE_DAYS = 7;
+	/** Days without a move after which the queue has stood still; long enough for a scheduled task that runs once a month */
+	const    STANDSTILL_DAYS = 35;
+	/** Row of the core table with the time at which the queue last moved */
+	const    LAST_MOVE = 'mail_queue_last_move';
+
 	private $debugMode = false;
 	protected $e107;
 
@@ -648,6 +655,10 @@ class e107MailManager
 			$count = '';
 		}
 		$this->checkDB(1);            // Make sure DB object created
+		if (!$this->holdOldEmails())
+		{
+			return false;
+		}
 		$query = "SELECT mt.*, ms.* FROM `#mail_recipients` AS mt
 							LEFT JOIN `#mail_content` AS ms ON mt.`mail_detail_id` = ms.`mail_source_id`
 							WHERE ms.`mail_content_status` = " . MAIL_STATUS_PENDING . " 
@@ -664,7 +675,89 @@ class e107MailManager
 			$this->queryActive = $result;        // Note number of emails to go
 		}
 
+		if ($result === 0)
+		{
+			$this->checkDB(2);
+			$this->noteMove();
+		}
+
 		return $result;
+	}
+
+
+	/**
+	 * Hold the emails that became too old while the queue stood still, until an administrator decides {@see e107MailManager::releaseEmails()}.
+	 * As long as the queue moves, an email may wait for its turn as long as it takes.
+	 *
+	 * @return bool false if the database can't tell
+	 */
+	private function holdOldEmails()
+	{
+		$found = $this->db->select('core', 'e107_value', "`e107_name` = '" . self::LAST_MOVE . "'");
+		if ($found === false)
+		{
+			return false;
+		}
+
+		$lastMove = $found ? $this->db->fetch() : array('e107_value' => 0);
+		if (abs(time() - (int) $lastMove['e107_value']) <= self::STANDSTILL_DAYS * 86400)
+		{
+			return true;
+		}
+
+		$before = time() - self::OVERDUE_DAYS * 86400;
+
+		return $this->db->gen('UPDATE `#mail_content` SET `mail_content_status` = ' . MAIL_STATUS_HELD . '
+							WHERE `mail_content_status` = ' . MAIL_STATUS_PENDING . '
+							AND `mail_create_date` < ' . $before . '
+							AND EXISTS (' . $this->waitingRecipients() . ' AND mt.`mail_send_date` < ' . $before . ')') !== false;
+	}
+
+
+	/**
+	 * Remember that the queue moves {@see e107MailManager::holdOldEmails()}.
+	 */
+	private function noteMove()
+	{
+		$this->db2->replace('core', array('e107_name' => self::LAST_MOVE, 'e107_value' => time()));
+	}
+
+
+	/**
+	 * @return string the query for the recipients that an email in mail_content still has to go to
+	 */
+	private function waitingRecipients()
+	{
+		return 'SELECT 1 FROM `#mail_recipients` AS mt WHERE mt.`mail_detail_id` = `mail_source_id`
+							AND mt.`mail_status` BETWEEN ' . MAIL_STATUS_PENDING . ' AND ' . MAIL_STATUS_MAX_ACTIVE;
+	}
+
+
+	/**
+	 * The emails that the queue holds because they are too old; one that an administrator put on hold isn't among them.
+	 *
+	 * @return int[] their mail_source_id
+	 */
+	public function getOverdueEmails()
+	{
+		$this->checkDB(1);
+		$rows = $this->db->retrieve('SELECT `mail_source_id` FROM `#mail_content` WHERE `mail_content_status` = ' . MAIL_STATUS_HELD . ' AND EXISTS (' . $this->waitingRecipients() . ')', true);
+
+		return array_map('intval', array_column($rows, 'mail_source_id'));
+	}
+
+
+	/**
+	 * Put emails that the queue holds back into it, for the people who haven't had them yet.
+	 *
+	 * @param int[] $handles others than {@see e107MailManager::getOverdueEmails()} returns are left as they are
+	 * @return int|bool how many, or false on an error
+	 */
+	public function releaseEmails($handles)
+	{
+		$handles = array_intersect(array_map('intval', (array) $handles), $this->getOverdueEmails());
+
+		return $handles ? $this->db->update('mail_content', '`mail_content_status` = ' . MAIL_STATUS_PENDING . ', `mail_create_date` = ' . time() . ' WHERE `mail_source_id` IN (' . implode(',', $handles) . ')') : 0;
 	}
 
 
@@ -890,6 +983,7 @@ class e107MailManager
 		{
 			//print_a($targetData);
 			$this->db2->update('mail_recipients', array('data' => $targetData, '_FIELD_TYPES' => $this->dbTypes['mail_recipients'], 'WHERE' => '`mail_target_id` = ' . intval($email['mail_target_id'])));
+			$this->noteMove();
 		}
 
 		if (count($this->currentBatchInfo))
