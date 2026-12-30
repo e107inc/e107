@@ -16,13 +16,22 @@ use e107\User\SignInToken;
 use InvalidArgumentException;
 
 /**
- * Tells a member by mail that a passkey was added to or removed from their account, and on a removal ends the account's other sessions.
+ * Tells a member by mail that a passkey was added to or removed from their account, or that it was set to always ask for a passkey or to stop; on a removal or on that setting being switched on, ends the account's other sessions.
  *
  * @internal {@see \e107::getPasskeys()} hands it to {@see Passkeys} as the announcement.
  */
 final class Announcer
 {
-	const PHRASES = array('added_subject', 'added_body', 'removed_subject', 'removed_body', 'not_you', 'removed_by_admin_subject', 'removed_by_admin_body', 'removed_by_admin_closing');
+	const PHRASES = array('added_subject', 'added_body', 'removed_subject', 'removed_body', 'not_you', 'removed_by_admin_subject', 'removed_by_admin_body', 'removed_by_admin_closing', 'required_subject', 'required_body', 'required_closing', 'not_required_subject', 'not_required_body');
+
+	/** @var array[] for each event, whether it names a passkey, whether it ends the account's other sessions, and its closing line's phrase */
+	private static $events = array(
+		'added'            => array(true, false, 'not_you'),
+		'removed'          => array(true, true, 'not_you'),
+		'removed_by_admin' => array(false, true, 'removed_by_admin_closing'),
+		'required'         => array(false, true, 'required_closing'),
+		'not_required'     => array(false, false, 'not_you'),
+	);
 
 	/** @var ConnectionInterface */
 	private $db;
@@ -87,35 +96,30 @@ final class Announcer
 	 * Keeps the request's own session when it is the account's; ends them all when it is anyone else's.
 	 * A part that fails is reported, and what it threw is passed on once the mail has been tried.
 	 *
-	 * @param string $event 'added' or 'removed' by the member, or 'removed_by_admin'
+	 * @param string $event 'added' or 'removed' by the member, 'removed_by_admin', or 'required' or 'not_required' as the member switches always asking for a passkey on or off
 	 * @param int $accountId
-	 * @param Passkey|null $passkey the one added or removed; null, and only null, for 'removed_by_admin'
+	 * @param Passkey|null $passkey the one added or removed; null, and only null, for the other events
 	 * @return void
 	 */
 	public function __invoke($event, $accountId, $passkey = null)
 	{
-		if(!in_array($event, array('added', 'removed', 'removed_by_admin'), true) || !is_int($accountId) || ('removed_by_admin' === $event ? null !== $passkey : !$passkey instanceof Passkey))
+		if(!is_string($event) || !isset(self::$events[$event]) || !is_int($accountId) || (self::$events[$event][0] ? !$passkey instanceof Passkey : null !== $passkey))
 		{
-			throw new InvalidArgumentException('An announcement is of a passkey added or removed, or of passkeys an administrator removed, for an account id.');
+			throw new InvalidArgumentException('An announcement is of an event it knows, for an account id, with the passkey when the event names one.');
 		}
+
+		list($named, $endsSessions, $closing) = self::$events[$event];
 
 		try
 		{
-			if('added' !== $event)
+			if($endsSessions)
 			{
 				$this->endOtherSessions($accountId);
 			}
 		}
 		finally
 		{
-			if('removed_by_admin' === $event)
-			{
-				$this->mail($event, $accountId, '', 'removed_by_admin_closing');
-			}
-			else
-			{
-				$this->mail($event, $accountId, $passkey->getName(), 'not_you');
-			}
+			$this->mail($event, $accountId, $named ? $passkey->getName() : '', $closing);
 		}
 	}
 

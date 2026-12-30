@@ -23,7 +23,7 @@ use InvalidArgumentException;
 final class PasskeyPages
 {
 	/** @var string[] the texts these pages and {@see PasskeySettings} read */
-	private static $textKeys = array('never', 'made_for', 'other_address', 'added', 'renamed', 'removed', 'wrong_password', 'name_refused', 'too_slow', 'full', 'not_added', 'not_renamed', 'not_removed', 'not_found', 'form_expired');
+	private static $textKeys = array('never', 'made_for', 'other_address', 'added', 'renamed', 'removed', 'wrong_password', 'name_refused', 'too_slow', 'full', 'not_added', 'not_renamed', 'not_removed', 'not_found', 'form_expired', 'last_kept', 'now_asks', 'no_longer_asks', 'add_one_first', 'not_switched');
 
 	/** @var array */
 	private $template;
@@ -110,14 +110,16 @@ final class PasskeyPages
 	 * @param bool $available whether passkeys can be added and renamed here
 	 * @param bool $atAnotherAddress whether the service says passkeys work at the Site URL and only this request's address is in the way, which links the note to the Site URL
 	 * @param bool $full whether the account holds as many as it may
+	 * @param bool|null $alwaysAsks true draws the form to stop always asking for a passkey; false the form to start, with its warning; null neither
+	 * @param int|null $kept the id of the passkey drawn with why it cannot be removed in place of its Remove link
 	 * @return Page
 	 */
-	public function listing(array $passkeys, array $notForThisSite, $available, $atAnotherAddress, $full)
+	public function listing(array $passkeys, array $notForThisSite, $available, $atAnotherAddress, $full, $alwaysAsks, $kept)
 	{
-		return $this->page('list', function () use ($passkeys, $notForThisSite, $available, $atAnotherAddress, $full)
+		return $this->page('list', function () use ($passkeys, $notForThisSite, $available, $atAnotherAddress, $full, $alwaysAsks, $kept)
 		{
 			$part = $this->template['list'];
-			$html = $this->parse($part['start']);
+			$html = $this->parse($part[true === $alwaysAsks ? 'start_always_asks' : 'start']);
 
 			if($atAnotherAddress)
 			{
@@ -128,11 +130,16 @@ final class PasskeyPages
 				$html .= $this->parse($part['unavailable']);
 			}
 
-			$html .= array() === $passkeys ? $this->parse($part['none']) : $this->table($passkeys, $notForThisSite, $available);
+			$html .= array() === $passkeys ? $this->parse($part['none']) : $this->table($passkeys, $notForThisSite, $available, $kept);
 
 			if($available)
 			{
 				$html .= $full ? $this->parse($part['full']) : $this->addForm($passkeys);
+			}
+
+			if(null !== $alwaysAsks)
+			{
+				$html .= $alwaysAsks ? $this->form('passkey-stop-asking', 'stop_asking', array(), $part['stop_asking']) : $this->form('passkey-always-ask', 'always_ask', array(), $part['always_ask']);
 			}
 
 			return $html;
@@ -231,9 +238,10 @@ final class PasskeyPages
 	 * @param Passkey[] $passkeys
 	 * @param int[] $notForThisSite
 	 * @param bool $renamable
+	 * @param int|null $kept
 	 * @return string
 	 */
-	private function table(array $passkeys, array $notForThisSite, $renamable)
+	private function table(array $passkeys, array $notForThisSite, $renamable, $kept)
 	{
 		$part = $this->template['list'];
 		$rows = '';
@@ -251,7 +259,7 @@ final class PasskeyPages
 					'PASSKEY_ADDRESS_NOTE' => str_replace('[x]', $this->escape($passkey->getRelyingPartyId()), $this->text('made_for')),
 				)) : '',
 				'PASSKEY_RENAME'     => $renamable ? $this->parse($part['rename'], array('PASSKEY_URL' => $this->escape($this->address(array('rename' => $id))))) : '',
-				'PASSKEY_REMOVE'     => $this->parse($part['remove'], array('PASSKEY_URL' => $this->escape($this->address(array('remove' => $id))))),
+				'PASSKEY_REMOVE'     => $id === $kept ? $this->parse($part['kept'], array('PASSKEY_KEPT_NOTE' => $this->text('last_kept'))) : $this->parse($part['remove'], array('PASSKEY_URL' => $this->escape($this->address(array('remove' => $id))))),
 			));
 		}
 

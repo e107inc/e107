@@ -163,17 +163,18 @@ trait PasskeyFixtures
 	}
 
 	/**
-	 * The real service on the passkey handle, with example.org's relying party when $available and none otherwise; it mails nobody.
+	 * The real service on the passkey handle, or on $db, with example.org's relying party when $available and none otherwise; it mails nobody.
 	 *
 	 * @param bool $available
 	 * @param bool $switchedOn
 	 * @param string[] $told the obstacles it is told of
+	 * @param \e107\Database\ConnectionInterface|null $db
 	 * @return Passkeys
 	 */
-	protected function examplePasskeys($available, $switchedOn = true, array $told = array())
+	protected function examplePasskeys($available, $switchedOn = true, array $told = array(), $db = null)
 	{
 		return new Passkeys(
-			\e107::getDb('passkey'),
+			null === $db ? \e107::getDb('passkey') : $db,
 			\e107::getSealedToken('passkey'),
 			$switchedOn,
 			function () use ($told) { return $told; },

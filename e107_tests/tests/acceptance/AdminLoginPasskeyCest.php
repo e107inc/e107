@@ -268,20 +268,6 @@ class AdminLoginPasskeyCest
 	}
 
 	/**
-	 * Opens $path to read the address it is at.
-	 *
-	 * @param AcceptanceTester $I
-	 * @param string $path below the site's address
-	 * @return string $path below the folder the site is served from, as its pages write it
-	 */
-	private function addressOf(AcceptanceTester $I, $path)
-	{
-		$I->amOnPage($path);
-
-		return $I->grabFromCurrentUrl();
-	}
-
-	/**
 	 * @param AcceptanceTester $I
 	 * @param string[] $addresses
 	 * @return void

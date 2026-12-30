@@ -8,7 +8,7 @@
  */
 
 /**
- * The Passkeys row of Admin > Preferences > Security: its switch, and one note under it for each obstacle it knows.
+ * The Passkeys row of Admin > Preferences > Security: its switch, one note under it for each obstacle it knows, and one counting the accounts that always ask for a passkey.
  */
 class prefsPasskeysRowTest extends \Test\Unit
 {
@@ -54,6 +54,17 @@ class prefsPasskeysRowTest extends \Test\Unit
 		self::assertSame(array("Passkeys work only at the site's own address, https://example.org/&lt;b&gt;x&lt;/b&gt;. You are at ".SITEURLBASE.e_HTTP.'.'), $this->notesIn($row));
 	}
 
+	public function testTheAccountsThatAlwaysAskForAPasskeyAreCountedInANoteAfterTheObstacles()
+	{
+		$one = "1 account always asks for a passkey. Its passkeys work only at the address in Site URL (under Site Information), so moving the site to another address locks it out until an administrator removes its passkeys. If it is yours, stop always asking before you move the site.";
+		$many = "3 accounts always ask for a passkey. Their passkeys work only at the address in Site URL (under Site Information), so moving the site to another address locks them out until an administrator removes their passkeys. If one of them is yours, stop always asking before you move the site.";
+
+		self::assertSame(array($one), $this->notesIn($row = $this->rowWith(array(), "'https://example.org/'", null, 1)));
+		self::assertStringContainsString("<td class='has-warning'>", $row);
+		self::assertSame(array("Passkeys need PHP's OpenSSL extension. On this server it is missing or cannot check a passkey's signature.", $many), $this->notesIn($this->rowWith(array('openssl'), "'https://example.org/'", 0, 3)));
+		self::assertSame(array(), $this->notesIn($this->rowWith(array(), "'https://example.org/'", 1, 0)));
+	}
+
 	public function testTheSwitchShowsTheStoredValue()
 	{
 		self::assertStringContainsString("<input type='hidden' name='passkeys' value='0'", $this->rowWith(array(), "'https://example.org/'"));
@@ -75,11 +86,12 @@ class prefsPasskeysRowTest extends \Test\Unit
 	 * @param string[] $obstacles what the passkeys service reports
 	 * @param string $siteUrl PHP for the siteurl preference
 	 * @param int|null $switch the passkeys preference; absent when null
+	 * @param int $requiring how many accounts always ask for a passkey
 	 * @return string the Passkeys row of the Security fieldset
 	 */
-	private function rowWith(array $obstacles, $siteUrl, $switch = null)
+	private function rowWith(array $obstacles, $siteUrl, $switch = null, $requiring = 0)
 	{
-		$seed = 'class prefsPasskeysRowTestService extends \e107\Passkey\Passkeys { public function __construct() {} public function getObstacles() { return '.var_export($obstacles, true).'; } } ';
+		$seed = 'class prefsPasskeysRowTestService extends \e107\Passkey\Passkeys { public function __construct() {} public function getObstacles() { return '.var_export($obstacles, true).'; } public function countAccountsRequiringPasskeys() { return '.(int) $requiring.'; } } ';
 		$seed .= "e107::setRegistry('core/e107/passkeys', new prefsPasskeysRowTestService()); ";
 		$seed .= "e107::getConfig()->set('siteurl', ".$siteUrl."); ";
 		$seed .= null === $switch ? "e107::getConfig()->remove('passkeys'); " : "e107::getConfig()->set('passkeys', ".(int) $switch."); ";

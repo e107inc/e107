@@ -139,7 +139,7 @@ class PasskeysEnrolCest
 		$I->waitForText('Passkeys on this site work at', 10);
 		$I->see($twin, 'a[href="'.$twin.'index.php?passkeys"]');
 		$I->see('You can still remove the ones you have.');
-		$I->dontSee('This site cannot use passkeys at the moment.');
+		$I->dontSee(\Test\PasskeyText::UNAVAILABLE);
 		$I->dontSeeElement('#passkey-add');
 		$I->see('Remove', '.passkey-list');
 	}
@@ -265,18 +265,6 @@ class PasskeysEnrolCest
 		$I->waitForElement('input[name=password2]', 10);
 		$I->seeInCurrentUrl(self::SETTINGS);
 		$I->dontSeeElement('form[id^=passkey-]');
-	}
-
-	/**
-	 * @param \WebDriverTester $I
-	 * @return void
-	 */
-	private function amOnTheSecurityPanel(\WebDriverTester $I)
-	{
-		$I->amOnPage('/e107_admin/prefs.php');
-		$I->click("a.e-nav-pane[href='#core-prefs-security']");
-		$I->waitForElementVisible('#core-prefs-security', 10);
-		$I->waitForEffectsEnded('#core-prefs-security', 10);
 	}
 
 	/**

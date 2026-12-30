@@ -79,6 +79,7 @@ class PasskeysTest extends \Test\Unit
 			'passkey_name'            => 'My phone',
 			'passkey_created'         => (string) self::NOW,
 			'passkey_last_used'       => '0',
+			'passkey_required'        => '0',
 		), array_diff_key($row, array_flip(array('passkey_id', 'passkey_user_handle'))));
 	}
 
@@ -774,6 +775,13 @@ class PasskeysTest extends \Test\Unit
 		self::assertSame(array(), $passkeys->removeAllByAdmin($this->member));
 		self::assertSame(array(), $passkeys->getAccountsWithPasskeys(array($this->member, $this->other)));
 		self::assertSame(0, $passkeys->forgetAccount($this->member));
+		self::assertFalse($passkeys->isRequiredFor($this->member));
+		$passkeys->stopRequiringFor($this->member);
+		self::assertSame(0, $passkeys->countAccountsRequiringPasskeys());
+		$this->assertRefused('unavailable', function () use ($passkeys)
+		{
+			$passkeys->requireFor($this->member);
+		});
 		self::assertSame(array(Passkeys::OBSTACLE_TABLE), $passkeys->getObstacles());
 		self::assertSame($queries, \e107::getDb()->queryCount(), 'nothing asked the database again');
 		$this->assertUnavailable($passkeys);
@@ -1020,6 +1028,425 @@ class PasskeysTest extends \Test\Unit
 		self::assertSame(array(), $this->announced);
 	}
 
+	public function testAnAccountAsksForAPasskeyWhenAnyOfItsRowsSaysSo()
+	{
+		$this->plantPasskey($this->member, self::JOINED);
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => 'other.example', 'passkey_required' => 1));
+		$this->plantPasskey($this->other, self::JOINED + 1);
+		$passkeys = $this->passkeys();
+
+		self::assertTrue($passkeys->isRequiredFor($this->member));
+		self::assertFalse($passkeys->isRequiredFor($this->other));
+		self::assertFalse($passkeys->isRequiredFor($this->other + 1000), 'an account without rows');
+	}
+
+	public function testARowStoredUnderAnotherJoinTimeDoesNotAsk()
+	{
+		$this->plantPasskey($this->member, self::JOINED - 1, array('passkey_required' => 1));
+
+		self::assertFalse($this->passkeys()->isRequiredFor($this->member));
+	}
+
+	public function testWhetherAnAccountAsksIsOneRead()
+	{
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$passkeys = $this->examplePasskeysLookingAfresh(true);
+		$db = \e107::getDb('passkey');
+		$queries = $db->queryCount();
+
+		self::assertTrue($passkeys->isRequiredFor($this->member));
+		self::assertSame($queries + 1, $db->queryCount(), 'one read, and no look for the table');
+		self::assertFalse($passkeys->isRequiredFor($this->other));
+		self::assertSame($queries + 2, $db->queryCount());
+	}
+
+	public function testAMissingTableAsksForNothingAndIsNotReadOnceLookedFor()
+	{
+		\Test\CoreTable::drop('passkey');
+		$passkeys = $this->examplePasskeysLookingAfresh(true);
+		$db = \e107::getDb('passkey');
+		$queries = $db->queryCount();
+
+		self::assertFalse($passkeys->isRequiredFor($this->member));
+		self::assertSame($queries + 1, $db->queryCount(), 'the read the database answers without the table');
+		self::assertSame(array(Passkeys::OBSTACLE_TABLE), $passkeys->getObstacles());
+
+		$queries = $db->queryCount();
+
+		self::assertFalse($passkeys->isRequiredFor($this->member));
+		self::assertSame($queries, $db->queryCount(), 'nothing once the table is known to be missing');
+	}
+
+	public function testATableWithoutTheColumnAsksForNothingAndStillStoresPasskeys()
+	{
+		$stored = $this->plantPasskey($this->member, self::JOINED);
+		\Test\CoreTable::dropColumns('passkey', array('passkey_required'));
+		$passkeys = $this->passkeys();
+
+		self::assertFalse($passkeys->isRequiredFor($this->member));
+		$this->assertRefused('unavailable', function () use ($passkeys)
+		{
+			$passkeys->requireFor($this->member);
+		});
+		$passkeys->stopRequiringFor($this->member);
+		self::assertSame(0, $passkeys->countAccountsRequiringPasskeys());
+
+		$added = $this->enrol($passkeys, $this->member, new SoftwareAuthenticator(-7), 'Phone');
+
+		self::assertNotNull(self::passkeyRow($added->getId()));
+		self::assertTrue($passkeys->remove($this->member, (int) $stored['passkey_id']));
+		self::assertSame(array('added', 'removed'), array_column($this->announced, 0));
+	}
+
+	public function testARowThatCannotBeReadIsRefusedAsStorageUnlessTheServersErrorNumberIsOfTheUpdate()
+	{
+		foreach(array(
+			array(0, '', 'storage'),
+			array(2006, "Unknown column 'passkey_required' in 'where clause'", 'storage'),
+			array(1205, "Table 'e107_passkey' doesn't exist", 'storage'),
+			array(1146, 'Lock wait timeout exceeded; try restarting transaction', false),
+			array(1054, 'Lock wait timeout exceeded; try restarting transaction', false),
+		) as $case)
+		{
+			list($number, $text, $answer) = $case;
+			$passkeys = $this->passkeys(true, array(), false, null, 'Example & Co', $this->construct(\e_db_pdo::class, array(), array('execute' => false, 'getLastErrorNumber' => $number, 'getLastErrorText' => $text)));
+			$ask = function () use ($passkeys) { return $passkeys->isRequiredFor($this->member); };
+
+			if(false === $answer)
+			{
+				self::assertFalse($ask(), $number.' '.$text);
+			}
+			else
+			{
+				$this->assertRefused($answer, $ask, $number.' '.$text);
+			}
+		}
+	}
+
+	public function testRequireForWritesEveryRowOfTheAccountAndAnnouncesOnce()
+	{
+		$here = $this->plantPasskey($this->member, self::JOINED);
+		$elsewhere = $this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => 'other.example'));
+		$earlier = $this->plantPasskey($this->member, self::JOINED - 1);
+		$theirs = $this->plantPasskey($this->other, self::JOINED + 1);
+		$required = null;
+		$passkeys = $this->passkeys(true, array(), false, function ($event, $accountId, $passkey = null) use (&$required, &$passkeys)
+		{
+			$this->announced[] = array($event, $accountId, $passkey);
+			$required = $passkeys->isRequiredFor($accountId);
+		});
+
+		$passkeys->requireFor($this->member);
+
+		self::assertSame(array('1', '1'), array(self::passkeyRow((int) $here['passkey_id'])['passkey_required'], self::passkeyRow((int) $elsewhere['passkey_id'])['passkey_required']));
+		self::assertSame($earlier, self::passkeyRow((int) $earlier['passkey_id']));
+		self::assertSame($theirs, self::passkeyRow((int) $theirs['passkey_id']));
+		self::assertSame(array(array('required', $this->member, null)), $this->announced);
+		self::assertTrue($required, 'the setting is written before it is announced');
+	}
+
+	public function testRequireForAnAccountThatAlreadyAsksWritesAndAnnouncesNothing()
+	{
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$passkeys = $this->passkeys();
+		self::assertTrue($passkeys->isAvailable());
+		$db = \e107::getDb();
+		$queries = $db->queryCount();
+
+		$passkeys->requireFor($this->member);
+
+		self::assertSame($queries + 2, $db->queryCount(), 'the account and its rows read, nothing written');
+		self::assertSame(array(), $this->announced);
+	}
+
+	public function testRequireForNeedsAPasskeyMadeForTheSitesAddress()
+	{
+		$passkeys = $this->passkeys();
+
+		$this->assertRefused('required', function () use ($passkeys)
+		{
+			$passkeys->requireFor($this->member);
+		}, 'no passkey');
+
+		$elsewhere = $this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => 'other.example'));
+		$earlier = $this->plantPasskey($this->member, self::JOINED - 1);
+
+		$this->assertRefused('required', function () use ($passkeys)
+		{
+			$passkeys->requireFor($this->member);
+		}, 'passkeys for another address and of another join time');
+		self::assertSame($elsewhere, self::passkeyRow((int) $elsewhere['passkey_id']));
+		self::assertSame($earlier, self::passkeyRow((int) $earlier['passkey_id']));
+		self::assertSame(array(), $this->announced);
+	}
+
+	public function testRequireForIsRefusedWhenThePasskeyForTheSitesAddressIsGoneByTheTimeItWrites()
+	{
+		foreach(array(false, true) as $elsewhere)
+		{
+			$here = $this->plantPasskey($this->member, self::JOINED);
+			$other = $elsewhere ? $this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => 'other.example')) : null;
+			$passkeys = $this->passkeysInterruptedAfterReading('ORDER BY', function () use ($here)
+			{
+				self::assertTrue($this->passkeys(true, array(), false, function () {})->remove($this->member, (int) $here['passkey_id']));
+			});
+
+			$this->assertRefused('required', function () use ($passkeys)
+			{
+				$passkeys->requireFor($this->member);
+			}, var_export($elsewhere, true));
+
+			self::assertNull(self::passkeyRow((int) $here['passkey_id']));
+			self::assertSame($other, $elsewhere ? self::passkeyRow((int) $other['passkey_id']) : null);
+			self::assertFalse($this->passkeys()->isRequiredFor($this->member));
+			self::assertSame(array(), $this->announced);
+		}
+	}
+
+	public function testRequireForAnnouncesNothingWhenAnotherRequestSwitchedItOnFirst()
+	{
+		$this->plantPasskey($this->member, self::JOINED);
+		$passkeys = $this->passkeysInterruptedAfterReading('ORDER BY', function ()
+		{
+			$this->passkeys(true, array(), false, function () {})->requireFor($this->member);
+		});
+
+		$passkeys->requireFor($this->member);
+
+		self::assertTrue($this->passkeys()->isRequiredFor($this->member));
+		self::assertSame(array(), $this->announced);
+	}
+
+	public function testTheLastPasskeyForTheSitesAddressIsKeptWhenTheOtherIsRemovedOrTheSettingSwitchedOnMeanwhile()
+	{
+		$here = $this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$alsoHere = $this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$remove = function (Passkeys $passkeys) use ($here)
+		{
+			$this->assertRefused('required', function () use ($passkeys, $here)
+			{
+				$passkeys->remove($this->member, (int) $here['passkey_id']);
+			});
+			self::assertNotNull(self::passkeyRow((int) $here['passkey_id']));
+			self::assertSame(array(), $this->announced);
+		};
+
+		$remove($this->passkeysInterruptedAfterReading('`passkey_id` =', function () use ($alsoHere)
+		{
+			self::assertTrue($this->passkeys(true, array(), false, function () {})->remove($this->member, (int) $alsoHere['passkey_id']));
+		}));
+
+		$this->passkeys(true, array(), false, function () {})->stopRequiringFor($this->member);
+
+		$remove($this->passkeysInterruptedAfterReading('`passkey_id` =', function ()
+		{
+			$this->passkeys(true, array(), false, function () {})->requireFor($this->member);
+		}));
+	}
+
+	public function testAPasskeyIsAddedWithTheSettingAsItStandsWhenItIsStored()
+	{
+		foreach(array(false, true) as $on)
+		{
+			$quiet = $this->passkeys(true, array(), false, function () {});
+			$this->plantPasskey($this->member, self::JOINED);
+			$quiet->requireFor($this->member);
+
+			if($on)
+			{
+				$quiet->stopRequiringFor($this->member);
+			}
+
+			$ceremony = $quiet->beginRegistration($this->member, 'passkeys_member', 'Member', self::KEY, 'Phone');
+			$passkeys = $this->passkeysInterruptedAfterReading('ORDER BY', function () use ($quiet, $on)
+			{
+				$on ? $quiet->requireFor($this->member) : $quiet->stopRequiringFor($this->member);
+			});
+
+			$added = $this->finish($passkeys, $ceremony, $this->member, new SoftwareAuthenticator(-7));
+
+			self::assertSame($on ? '1' : '0', self::passkeyRow($added->getId())['passkey_required']);
+			self::assertSame($on, $quiet->isRequiredFor($this->member));
+		}
+	}
+
+	public function testRequireForIsRefusedWhilePasskeysCannotBeUsedHere()
+	{
+		$stored = $this->plantPasskey($this->member, self::JOINED);
+
+		foreach(array(array(false, array()), array(true, array(Passkeys::OBSTACLE_OTHER_ADDRESS)), array(true, array(Passkeys::OBSTACLE_OPENSSL))) as $case)
+		{
+			$passkeys = $this->passkeys($case[0], $case[1]);
+
+			$this->assertRefused('unavailable', function () use ($passkeys)
+			{
+				$passkeys->requireFor($this->member);
+			}, var_export($case, true));
+		}
+
+		self::assertSame($stored, self::passkeyRow((int) $stored['passkey_id']));
+		self::assertSame(array(), $this->announced);
+	}
+
+	public function testRequireForAnAccountThatDoesNotExistIsRefused()
+	{
+		$passkeys = $this->passkeys();
+
+		$this->assertRefused('account', function () use ($passkeys)
+		{
+			$passkeys->requireFor($this->other + 1000);
+		});
+	}
+
+	public function testASettingThatCannotBeWrittenIsRefusedAndNotAnnounced()
+	{
+		$stored = $this->plantPasskey($this->member, self::JOINED);
+		$asking = $this->plantPasskey($this->other, self::JOINED + 1, array('passkey_required' => 1));
+		$passkeys = $this->passkeys();
+		$this->createTriggerOrSkip('CREATE TRIGGER `'.MPREFIX.'passkey_unwritable` BEFORE UPDATE ON `'.MPREFIX."passkey` FOR EACH ROW BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'unwritable'; END");
+
+		try
+		{
+			$this->assertRefused('storage', function () use ($passkeys)
+			{
+				$passkeys->requireFor($this->member);
+			});
+			$this->assertRefused('storage', function () use ($passkeys)
+			{
+				$passkeys->stopRequiringFor($this->other);
+			});
+		}
+		finally
+		{
+			\e107::getDb()->execute(\Test\StuckPasskeyTrigger::dropStatement(MPREFIX.'passkey_unwritable'));
+		}
+
+		self::assertSame($stored, self::passkeyRow((int) $stored['passkey_id']));
+		self::assertSame($asking, self::passkeyRow((int) $asking['passkey_id']));
+		self::assertSame(array(), $this->announced);
+	}
+
+	public function testStopRequiringForClearsEveryRowOfTheAccountAndAnnouncesOnce()
+	{
+		$here = $this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$elsewhere = $this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => 'other.example', 'passkey_required' => 1));
+		$earlier = $this->plantPasskey($this->member, self::JOINED - 1, array('passkey_required' => 1));
+		$theirs = $this->plantPasskey($this->other, self::JOINED + 1, array('passkey_required' => 1));
+		$passkeys = $this->passkeys(false, array(Passkeys::OBSTACLE_OPENSSL), null);
+
+		$passkeys->stopRequiringFor($this->member);
+
+		self::assertSame(array('0', '0'), array(self::passkeyRow((int) $here['passkey_id'])['passkey_required'], self::passkeyRow((int) $elsewhere['passkey_id'])['passkey_required']));
+		self::assertSame($earlier, self::passkeyRow((int) $earlier['passkey_id']));
+		self::assertSame($theirs, self::passkeyRow((int) $theirs['passkey_id']));
+		self::assertFalse($passkeys->isRequiredFor($this->member));
+		self::assertSame(array(array('not_required', $this->member, null)), $this->announced);
+	}
+
+	public function testStopRequiringForAnAccountThatDoesNotAskAnnouncesNothing()
+	{
+		$this->plantPasskey($this->member, self::JOINED);
+		$passkeys = $this->passkeys();
+
+		$passkeys->stopRequiringFor($this->member);
+		$passkeys->stopRequiringFor($this->other + 1000);
+
+		self::assertSame(array(), $this->announced);
+	}
+
+	public function testTheLastPasskeyForTheSitesAddressIsKeptWhileTheAccountAsks()
+	{
+		$here = $this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$alsoHere = $this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$elsewhere = $this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => 'other.example', 'passkey_required' => 1));
+		$passkeys = $this->passkeys();
+
+		self::assertTrue($passkeys->remove($this->member, (int) $alsoHere['passkey_id']));
+		$this->assertRefused('required', function () use ($passkeys, $here)
+		{
+			$passkeys->remove($this->member, (int) $here['passkey_id']);
+		});
+		self::assertTrue($passkeys->remove($this->member, (int) $elsewhere['passkey_id']), 'a passkey for another address');
+		self::assertSame($here, self::passkeyRow((int) $here['passkey_id']));
+		self::assertSame(array('removed', 'removed'), array_column($this->announced, 0));
+
+		$passkeys->stopRequiringFor($this->member);
+
+		self::assertTrue($passkeys->remove($this->member, (int) $here['passkey_id']));
+	}
+
+	public function testThePasskeysOfASiteWhoseAddressCannotHaveThemAreRemovedWhileTheAccountAsks()
+	{
+		$stored = $this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+
+		self::assertTrue($this->passkeys(false, array(), null)->remove($this->member, (int) $stored['passkey_id']));
+		self::assertFalse($this->passkeys()->isRequiredFor($this->member));
+	}
+
+	public function testAPasskeyAddedWhileTheAccountAsksAsksToo()
+	{
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$passkeys = $this->passkeys();
+
+		$added = $this->enrol($passkeys, $this->member, new SoftwareAuthenticator(-7), 'Phone');
+		$another = $this->enrol($passkeys, $this->other, new SoftwareAuthenticator(-7), 'Phone');
+
+		self::assertSame('1', self::passkeyRow($added->getId())['passkey_required']);
+		self::assertSame('0', self::passkeyRow($another->getId())['passkey_required']);
+		self::assertSame(array('added', 'added'), array_column($this->announced, 0));
+	}
+
+	public function testAnAdministratorsRemovalAndTheAccountsDeletionEachEndTheSetting()
+	{
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$this->plantPasskey($this->other, self::JOINED + 1, array('passkey_required' => 1));
+		$passkeys = $this->passkeys();
+
+		self::assertCount(1, $passkeys->removeAllByAdmin($this->member));
+		self::assertSame(1, $passkeys->forgetAccount($this->other));
+
+		self::assertFalse($passkeys->isRequiredFor($this->member));
+		self::assertFalse($passkeys->isRequiredFor($this->other));
+		self::assertSame(array(array('removed_by_admin', $this->member, null)), $this->announced);
+	}
+
+	public function testCountAccountsRequiringPasskeysCountsEachAccountThatAsksOnce()
+	{
+		$third = $this->haveMemberNamed('Passkey Third', 'passkeys_third', self::JOINED + 2);
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1));
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_required' => 1, 'passkey_rp_id' => 'other.example'));
+		$this->plantPasskey($this->other, self::JOINED + 1);
+		$this->plantPasskey($third, self::JOINED + 1, array('passkey_required' => 1));
+		$passkeys = $this->passkeys(false, array(Passkeys::OBSTACLE_OPENSSL), null);
+
+		self::assertSame(1, $passkeys->countAccountsRequiringPasskeys());
+
+		\Test\CoreTable::drop('passkey');
+
+		self::assertSame(0, $this->passkeys()->countAccountsRequiringPasskeys());
+	}
+
+	public function testTheDatabaseUpdateAddsTheColumnToATableThatLacksIt()
+	{
+		require_once(e_HANDLER.'db_verify_class.php');
+
+		\Test\CoreTable::dropColumns('passkey', array('passkey_required'));
+		$stored = $this->plantPasskey($this->member, self::JOINED);
+
+		$dbv = new \db_verify();
+		$dbv->clearCache();
+		$dbv->__construct();
+		$dbv->compare('core');
+		$dbv->compileResults();
+
+		self::assertSame(array('passkey_required' => array('insert')), $dbv->fixList['core']['passkey']);
+
+		$dbv->runFix(array('core' => array('passkey' => $dbv->fixList['core']['passkey'])));
+
+		self::assertSame($stored + array('passkey_required' => '0'), self::passkeyRow((int) $stored['passkey_id']));
+		self::assertFalse($this->passkeys()->isRequiredFor($this->member));
+	}
+
 	public function testAnAnnouncementThatThrowsUndoesNothing()
 	{
 		$failures = array(new \RuntimeException('mail is down'));
@@ -1043,6 +1470,11 @@ class PasskeysTest extends \Test\Unit
 			self::assertNull(self::passkeyRow($passkey->getId()));
 
 			$stored = $this->plantPasskey($this->member, self::JOINED);
+
+			$passkeys->requireFor($this->member);
+			self::assertTrue($passkeys->isRequiredFor($this->member));
+			$passkeys->stopRequiringFor($this->member);
+			self::assertFalse($passkeys->isRequiredFor($this->member));
 
 			self::assertCount(1, $passkeys->removeAllByAdmin($this->member));
 			self::assertNull(self::passkeyRow((int) $stored['passkey_id']));
@@ -1393,7 +1825,7 @@ class PasskeysTest extends \Test\Unit
 
 	public function testOnlyARefusedTicketIsATicketFault()
 	{
-		foreach(array('unavailable', 'account', 'ticket', 'name', 'cap', 'response', 'duplicate', 'storage') as $reason)
+		foreach(array('unavailable', 'account', 'ticket', 'name', 'cap', 'response', 'duplicate', 'storage', 'required') as $reason)
 		{
 			self::assertSame('ticket' === $reason, (new Refusal($reason))->isTicketFault(), $reason);
 		}
@@ -1420,6 +1852,9 @@ class PasskeysTest extends \Test\Unit
 			function () use ($passkeys) { $passkeys->getAccountsWithPasskeys(array($this->member, (string) $this->other)); },
 			function () use ($passkeys) { $passkeys->getAccountsWithPasskeys(array(0)); },
 			function () use ($passkeys) { $passkeys->getAccountsWithPasskeys($this->member); },
+			function () use ($passkeys) { $passkeys->isRequiredFor((string) $this->member); },
+			function () use ($passkeys) { $passkeys->requireFor(0); },
+			function () use ($passkeys) { $passkeys->stopRequiringFor(1.0); },
 			function () { $this->passkeys(1); },
 			function () { $this->passkeys(true, array(Passkeys::OBSTACLE_TABLE))->getObstacles(); },
 			function () { $this->passkeys(false, array(null))->getObstacles(); },
@@ -1429,6 +1864,16 @@ class PasskeysTest extends \Test\Unit
 		);
 
 		self::assertEachRefusedAsAnInvalidArgument($calls);
+	}
+
+	/**
+	 * @param string $read what the SQL of the read holds
+	 * @param callable $interruption run once, straight after the first such read
+	 * @return Passkeys
+	 */
+	private function passkeysInterruptedAfterReading($read, callable $interruption)
+	{
+		return $this->passkeys(true, array(), false, null, 'Example & Co', new \Test\InterruptedConnection($read, $interruption));
 	}
 
 	/**

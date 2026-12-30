@@ -145,6 +145,57 @@ class GetPasskeysTest extends \Test\Unit
 		self::assertSame(array($current), self::handles($sessions->sessionsOf($this->member)));
 	}
 
+	public function testSwitchingOnMailsTheMemberAndEndsTheirOtherSessions()
+	{
+		$sessions = $this->sessions();
+		$current = $this->signInAsBesideTwoSessionsOfTheMember($sessions, $this->member);
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => self::HOST));
+
+		\e107::getPasskeys()->requireFor($this->member);
+
+		self::assertSame(array($current), self::handles($sessions->sessionsOf($this->member)));
+		self::assertCount(1, $this->sent);
+		self::assertSame('passkeys_wired@example.invalid', $this->sent[0][0]);
+		self::assertSame('Your account now always asks for a passkey', $this->sent[0][2]['subject']);
+		self::assertStringStartsWith('<p>On ', $this->sent[0][2]['body']);
+		self::assertStringEndsWith(", your account at Wired Site was set to always ask for a passkey. Your password alone no longer signs you in.</p><p>If this was not you, tell the site's administrators: they can remove the passkeys on your account so that your password signs you in again.</p>", $this->sent[0][2]['body']);
+		self::assertSame(array(), $this->adminLogEntries());
+	}
+
+	public function testSwitchingOffMailsTheMemberAndEndsNoSession()
+	{
+		$sessions = $this->sessions();
+		$this->signInAsBesideTwoSessionsOfTheMember($sessions, $this->member);
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => self::HOST, 'passkey_required' => 1));
+
+		\e107::getPasskeys()->stopRequiringFor($this->member);
+
+		self::assertCount(3, $sessions->sessionsOf($this->member));
+		self::assertCount(1, $this->sent);
+		self::assertSame('Your account no longer always asks for a passkey', $this->sent[0][2]['subject']);
+		self::assertStringStartsWith('<p>On ', $this->sent[0][2]['body']);
+		self::assertStringEndsWith(", your account at Wired Site was set to stop always asking for a passkey. Your password signs you in again.</p><p>If this was not you, change your password, review your passkeys and tell the site's administrators.</p>", $this->sent[0][2]['body']);
+	}
+
+	public function testASwitchWhoseMailIsRefusedStaysAsWrittenAndIsWrittenToTheAdminLog()
+	{
+		$this->mailerAnswers = 'SMTP Error: could not connect';
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_rp_id' => self::HOST));
+
+		\e107::getPasskeys()->requireFor($this->member);
+
+		self::assertTrue(\e107::getPasskeys()->isRequiredFor($this->member));
+
+		\e107::getPasskeys()->stopRequiringFor($this->member);
+
+		self::assertFalse(\e107::getPasskeys()->isRequiredFor($this->member));
+		self::assertSame(array_fill(0, 2, array(
+			'dblog_type'    => '2',
+			'dblog_title'   => 'LAN_AL_PASSKEY_STEP_FAILED',
+			'dblog_remarks' => 'ACCOUNT: '.$this->member.'[!br!]FAILED: mail',
+		)), $this->adminLogEntries());
+	}
+
 	public function testAMailTheMailerRefusesIsWrittenToTheAdminLog()
 	{
 		$this->mailerAnswers = 'SMTP Error: could not connect';
