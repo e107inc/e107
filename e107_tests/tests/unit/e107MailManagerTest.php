@@ -324,15 +324,13 @@ class e107MailManagerTest extends \Test\Unit
 	public function testWithoutASiteAddressOnlyAnAddressOfTheMailItselfHoldsASignInValue()
 	{
 		$config = e107::getConfig();
-		$kept = array('siteurl' => $config->get('siteurl'), 'trusted_hosts' => $config->get('trusted_hosts'));
+		$restorePrefs = $this->withCorePrefs(array('siteurl' => '/', 'trusted_hosts' => ''));
 		$body = '<p>https://site.example/?{SIGNUP_LINK}</p>';
 		$values = array('SIGNUP_LINK' => 'k3yk3y');
 		$email = array('mail_send_style' => 'blank', 'mail_body_parse' => 1);
 
 		try
 		{
-			$config->set('trusted_hosts', '');
-			$config->set('siteurl', '/');
 			$unknown = $this->mailedBlock($body, $values, $email);
 			$own = $this->mailedBlock($body, $values + array('ACTIVATION_URL' => 'https://site.example/signup.php?b'), $email);
 			$config->set('siteurl', 'https://site.example/');
@@ -340,8 +338,7 @@ class e107MailManagerTest extends \Test\Unit
 		}
 		finally
 		{
-			$config->set('siteurl', $kept['siteurl']);
-			$config->set('trusted_hosts', $kept['trusted_hosts']);
+			$restorePrefs();
 		}
 
 		self::assertSame(array(strtr($body, array('{SIGNUP_LINK}' => ' k3yk3y ')), strtr($body, array('{SIGNUP_LINK}' => 'k3yk3y')), strtr($body, array('{SIGNUP_LINK}' => 'k3yk3y'))), array($unknown['email_body'], $own['email_body'], $known['email_body']));
@@ -350,15 +347,13 @@ class e107MailManagerTest extends \Test\Unit
 	public function testTheAddressAMainAdministratorUsedCountsOnlyWhereSiteUrlHasNoHost()
 	{
 		$config = e107::getConfig();
-		$kept = array('siteurl' => $config->get('siteurl'), 'trusted_hosts' => $config->get('trusted_hosts'));
+		$restorePrefs = $this->withCorePrefs(array('siteurl' => '/', 'trusted_hosts' => ''));
 		$body = '<p>https://site.example/?{SIGNUP_LINK}</p>';
 		$email = array('mail_send_style' => 'blank', 'mail_body_parse' => 1, 'mail_site' => 'https://site.example');
 		$shown = array();
 
 		try
 		{
-			$config->set('trusted_hosts', '');
-
 			foreach (array('/', 'https://main.example/') as $siteUrl)
 			{
 				$config->set('siteurl', $siteUrl);
@@ -372,8 +367,7 @@ class e107MailManagerTest extends \Test\Unit
 		}
 		finally
 		{
-			$config->set('siteurl', $kept['siteurl']);
-			$config->set('trusted_hosts', $kept['trusted_hosts']);
+			$restorePrefs();
 		}
 
 		self::assertSame(array('<p>https://site.example/?k3yk3y</p>', '<p>https://site.example/? k3yk3y </p>', '<p>https://other.example/? k3yk3y </p>'), $shown);
@@ -486,9 +480,7 @@ class e107MailManagerTest extends \Test\Unit
 			'ACTIVATION_URL'  => $address,
 			'ACTIVATION_LINK' => '<a href="' . $address . '">' . $address . '</a>',
 		);
-		$config = e107::getConfig();
-		$domains = $config->get('multilanguage_domain');
-		$config->set('multilanguage_domain', array('French' => 'site-fr.example'));
+		$restorePrefs = $this->withCorePrefs(array('multilanguage_domain' => array('French' => 'site-fr.example')));
 
 		try
 		{
@@ -496,7 +488,7 @@ class e107MailManagerTest extends \Test\Unit
 		}
 		finally
 		{
-			$config->set('multilanguage_domain', $domains);
+			$restorePrefs();
 		}
 	}
 
