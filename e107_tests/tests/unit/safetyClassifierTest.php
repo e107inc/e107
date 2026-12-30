@@ -19,20 +19,14 @@
 	 * The SQLi scanner admits a fragment's getSql() into execute() only beside
 	 * the same variable's getParameters(); every other splice keeps its unsafe
 	 * verdict.
-	 *
-	 * _before() loads e107_tests/_tools/src (PHP 8.1-only), so never a legacy cell.
-	 *
-	 * @group requires-modern-php
 	 */
 	class safetyClassifierTest extends \Test\Unit
 	{
+		use \Test\DevelopmentTools;
 
 		protected function _before()
 		{
-			foreach(array('Ast', 'CallSite', 'DynamicPart', 'SafetyResult', 'SafetyRules', 'TaintAnalyzer', 'MethodCatalog', 'SafetyClassifier') as $class)
-			{
-				require_once(e_BASE.'e107_tests/_tools/src/'.$class.'.php');
-			}
+			$this->loadDevelopmentTools('src', array('Ast', 'CallSite', 'DynamicPart', 'SafetyResult', 'SafetyRules', 'TaintAnalyzer', 'MethodCatalog', 'SafetyClassifier'));
 		}
 
 		/**
