@@ -69,6 +69,16 @@ class routesTest extends \Test\Unit
 		self::assertInstanceOf(\e107\User\LogoutConfirmation::class, $this->logoutMatch()->createHandler());
 	}
 
+	public function testThePasskeysWordIsThePasskeysRoute()
+	{
+		$match = $this->table()->match(new Request('GET', 'passkeys'));
+
+		self::assertNotNull($match);
+		self::assertSame('user/passkeys', $match->getName());
+		self::assertInstanceOf(\e107\User\PasskeySettings::class, $match->createHandler());
+		self::assertNull($this->table()->match(new Request('GET', 'passkeysx')));
+	}
+
 	/**
 	 * @return \e107\Routing\RouteMatch|null
 	 */

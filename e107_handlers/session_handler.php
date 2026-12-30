@@ -1353,6 +1353,16 @@ public function getData($key = null, $clear = false)
 	}
 
 	/**
+	 * Call it to learn which account and which sign-in record this session is signed in with.
+	 *
+	 * @return \e107\User\SignInToken the signed-in session's sign-in token; one with account id 0 and no record's handle for a guest
+	 */
+	public function getSignInToken()
+	{
+		return \e107\User\SignInToken::parse(isset($_SESSION[e_COOKIE]) && is_string($_SESSION[e_COOKIE]) ? $_SESSION[e_COOKIE] : '');
+	}
+
+	/**
 	 * @return \e107\User\AccountSessions the sessions accounts are signed in with, as this request sees them
 	 */
 	public function getAccountSessions()
@@ -1372,7 +1382,7 @@ public function getData($key = null, $clear = false)
 	 */
 	private function confirmSignIn()
 	{
-		$token = \e107\User\SignInToken::parse($_SESSION[e_COOKIE]);
+		$token = $this->getSignInToken();
 		$sessions = $this->getAccountSessions();
 
 		if ('' !== $token->handle())

@@ -319,4 +319,11 @@ return [
     'LAN_PREFS_MEMBERSONLY_OPENS_ON_HOST' => "addresses and scripts that begin with [x], under the name [y]",
     'LAN_PREFS_MEMBERSONLY_OPENS_NOTHING' => "nothing. An address with ?, # or * is never matched, a name alone has to be the Site URL's, a trusted host or a language domain, and a full address has to be in the site's folder.",
     'LAN_PREFS_MEMBERSONLY_EXCEPTIONS_OPEN_LESS' => "These lines of the [x] open less than they did before e107 2.3.15, or nothing. Check that each still opens what you meant, and change those that don't.",
+    'PRFLAN_PASSKEYS' => "Passkeys",
+    'PRFLAN_PASSKEYS_HELP' => "Lets members sign in with a passkey, using their fingerprint, face or device PIN instead of typing a password. Members add passkeys on their settings page. Passwords keep working. Needs HTTPS.",
+    'PRFLAN_PASSKEYS_NEEDS_DATABASE_UPDATE' => "The passkeys table does not exist yet. Run the database update, then come back.",
+    'PRFLAN_PASSKEYS_NEED_HTTPS_SITE_URL' => "Passkeys need the Site URL (under Site Information) to be this site's full address, starting with https:// and using a domain name, not an IP address. If the site is also reached at a second domain, list that domain under Trusted Hosts on the same page before you save.",
+    'PRFLAN_PASSKEYS_NEED_OPENSSL' => "Passkeys need PHP's OpenSSL extension. On this server it is missing or cannot check a passkey's signature.",
+    'PRFLAN_PASSKEYS_OFF_WHILE_ALT_AUTH' => "The Alternate Authentication plugin decides who may sign in, so passkeys stay off while it is installed.",
+    'PRFLAN_PASSKEYS_ONLY_AT_THE_SITE_ADDRESS' => "Passkeys work only at the site's own address, [x]. You are at [y].",
 ];
