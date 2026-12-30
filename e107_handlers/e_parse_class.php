@@ -6204,7 +6204,7 @@ class e_parse
 	 * Used by thumbUrl when SEF Image URLS is active. @param $url
 	 *
 	 * @param array $options
-	 * @return string
+	 * @return string|false false when the shipped rewrite rules have no route for the address
 	 * @see e107.htaccess
 	 */
 	public function thumbUrlSEF($url = '', $options = array())
