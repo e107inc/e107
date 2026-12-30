@@ -20,13 +20,6 @@ concurrency:
 # `ci-unit` exists to replay this job exactly, so base image drift such as a
 # changed default memory_limit reproduces on demand.
 #
-# The legacy cells hand it two --skip-group flags (see the step for why), and a
-# repro of one of those has to hand it the same ones or it runs a different
-# suite from the one that failed:
-#
-#   e107_tests/bin/e107-tests up --php 5.6 --db mysql:5.5 --no-browser
-#   e107_tests/bin/e107-tests ci-unit --skip-group runs-in-separate-process --skip-group requires-modern-php
-#
 # One job per PHP version runs the suite against every database at once, one
 # env per database on the same runner, each in its own copy of the tree (see
 # .github/actions/harness-stack/cells.sh). A failed database is named, as
@@ -90,29 +83,11 @@ jobs:
             --db mariadb:10.6
             --db mariadb:10.11
 
-      # Two groups come off on 5.6, 7.0 and 7.4. Neither is a hole in e107's
-      # support for those runtimes; both are the test tooling failing to reach
-      # the code under test.
-      #
-      # runs-in-separate-process: Codeception 4 is what composer can install on
-      # these versions, and there a @runInSeparateProcess case is re-bootstrapped
-      # by PHPUnit in a child process that never loads the project autoloader, so
-      # it dies on a missing class before any e107 code runs.
-      #
-      # requires-modern-php: cases that load dev tooling requiring PHP 8.1, which
-      # an older runtime cannot even parse.
-      #
       # !cancelled(): a database whose env did not come up is reported as a
       # failed cell, and the others still run.
       - name: Run unit tests on every database
         if: ${{ !cancelled() }}
-        run: |
-          set --
-          case '${{ matrix.php }}' in
-            5.6|7.0|7.1|7.2|7.3|7.4) set -- --skip-group runs-in-separate-process \
-                                            --skip-group requires-modern-php ;;
-          esac
-          .github/actions/harness-stack/cells.sh run ci-unit "$@"
+        run: .github/actions/harness-stack/cells.sh run ci-unit
 
       - name: Keep the failed cells' output
         if: failure()
