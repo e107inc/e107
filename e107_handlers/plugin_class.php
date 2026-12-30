@@ -2713,6 +2713,13 @@ class e107plugin
 		 */
 		$pref = e107::getPref();
 
+		if (is_array(varset($pref[$prefname])))
+		{
+			e107::getConfig('core')->setPref($prefname, $this->listAfter($action, $pref[$prefname], $varArray))->save(true,false,false);
+
+			return;
+		}
+
 		$newvals = [];
 
 		$prefvals[] = $varArray;
@@ -2746,6 +2753,28 @@ class e107plugin
 		e107::getConfig('core')->setPref($pref);
 		e107::getConfig('core')->save(true,false,false);
 
+	}
+
+	/**
+	 * @param 'add'|'remove' $action
+	 * @param array $list
+	 * @param mixed $entry
+	 * @return array the list with the entry or without it, every other entry under its own key
+	 */
+	private function listAfter($action, array $list, $entry)
+	{
+		$key = array_search($entry, $list, true);
+
+		if ($action == 'add' && $key === false)
+		{
+			$list[] = $entry;
+		}
+		elseif ($action == 'remove' && $key !== false)
+		{
+			unset($list[$key]);
+		}
+
+		return $list;
 	}
 
 	/**
@@ -4296,7 +4325,7 @@ class e107plugin
 
 		//	$this->log("&nbsp;   Pref:  ".$key." => ".$value);
 			
-			if(strpos($value,"e_UC_") === 0) // Convert Userclass constants.
+			if(is_string($value) && strpos($value,"e_UC_") === 0) // Convert Userclass constants.
 			{
 				$value = constant($value);	
 			}
