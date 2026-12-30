@@ -161,6 +161,12 @@ class db_verify
 			$actual['default']   = preg_replace("/DEFAULT '(\d*\.?\d*)'/i", 'DEFAULT $1', $actual['default']  );
 		}
 
+		if($expected['type'] === 'ENUM' || $expected['type'] === 'SET')
+		{
+			$expected['default'] = strtoupper($expected['default']);
+			$actual['default']   = strtoupper($actual['default']);
+		}
+
 		/**
 		 * Display width specification for integer data types was deprecated in MySQL 8.0.17
 		 * @see https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-19.html
@@ -1013,6 +1019,19 @@ class db_verify
 
 
 	/**
+	 * @param string $default as in a table definition, `default 'left'` for example
+	 * @return string the same in capitals, except for what stands in quotes, because that's what a new row gets
+	 */
+	private function upperCaseWords($default)
+	{
+		return preg_replace_callback("/'[^']*'?|[^']+/", function($part)
+		{
+			return ($part[0][0] === "'") ? $part[0] : strtoupper($part[0]);
+		}, $default);
+	}
+
+
+	/**
 	 * @param $data
 	 * @param $print
 	 * @return array
@@ -1064,7 +1083,7 @@ class db_verify
 				'value'			=> $m[3][$k],
 				'attributes'	=> strtoupper($m[4][$k]),
 				'null'			=> strtoupper($m[5][$k]),
-				'default'		=> strtoupper($m[6][$k])
+				'default'		=> $this->upperCaseWords($m[6][$k])
 			);
 		}
 		
