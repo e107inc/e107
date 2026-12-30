@@ -76,6 +76,14 @@ class probeGuardTest extends \Test\Unit
 	/**
 	 * The tokeniser's warning is a compile warning, which no error handler is shown, so the witness is error_get_last().
 	 */
+	public function testAFixtureThatRunsAPageOfTheSiteIsGuardedWhereTheMarkerStands()
+	{
+		$contained = \Helper\ProbeGuard::contain('probe.php', "<?php\n".\Helper\ProbeGuard::MARKER."\nrequire(__DIR__.'/index.php');\n");
+
+		self::assertStringNotContainsString(\Helper\ProbeGuard::MARKER, $contained);
+		self::assertStringContainsString(\Helper\ProbeGuard::secret(), $contained);
+	}
+
 	public function testABinaryFixtureIsWrittenAsItIsWithoutAWarning()
 	{
 		$image = file_get_contents(e_PLUGIN.'gallery/images/butterfly.jpg');
