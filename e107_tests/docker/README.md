@@ -567,9 +567,7 @@ curl -s http://127.0.0.1/ | head
   `e107-unit tests/unit/UserHandlerTest.php` runs one file. It runs on a copy
   of `/src` taken at each call, because the suite rewrites the
   `e107_config.php` of the tree it tests. Its dependencies were installed
-  when the image was built, as `e107-tests` installs them. For the whole
-  suite on an older PHP, pass the `--skip-group` options the unit workflow
-  passes for that PHP: some tests load tooling it cannot parse.
+  when the image was built, as `e107-tests` installs them.
 - `docker run` without a command starts the database and Apache in the
   foreground, through the same entrypoint as the harness.
 

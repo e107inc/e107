@@ -16,20 +16,14 @@
 	 * a change to a plugin's files raises that plugin's plugin.xml version once
 	 * per release cycle, and its date is no older than the newest change to the
 	 * plugin. Pure logic - the facts come from git, the verdict comes from here.
-	 *
-	 * _before() loads e107_tests/_tools/plugin-metadata/src (PHP 8.1-only), so
-	 * never a legacy cell.
-	 *
-	 * @group requires-modern-php
 	 */
 	class PluginVersionPolicyTest extends \Test\Unit
 	{
+		use \Test\DevelopmentTools;
 
 		protected function _before()
 		{
-			require_once(e_BASE.'e107_tests/_tools/plugin-metadata/src/ChangedPlugin.php');
-			require_once(e_BASE.'e107_tests/_tools/plugin-metadata/src/PolicyFailure.php');
-			require_once(e_BASE.'e107_tests/_tools/plugin-metadata/src/PluginVersionPolicy.php');
+			$this->loadDevelopmentTools('plugin-metadata/src', array('ChangedPlugin', 'PolicyFailure', 'PluginVersionPolicy'));
 		}
 
 		/**
