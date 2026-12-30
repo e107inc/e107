@@ -225,7 +225,7 @@ class db_verify
 	{
 		if(!empty($_POST['runfix']))
 		{
-			$this->runFix($_POST['fix']);
+			$this->runFix($_POST['fix'], true);
 		}
 
 		if(!empty($_POST['verify_table']))
