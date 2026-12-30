@@ -36,7 +36,7 @@ class db_verify
 	private $currentTable = null;
 	private $internalError = false;
 	
-	var $fieldTypes = array('time','timestamp','datetime','year','tinyblob','blob',
+	var $fieldTypes = array('timestamp','time','datetime','year','tinyblob','blob',
 							'mediumblob','longblob','tinytext','mediumtext','longtext','text','date', 'json');
 							
 	var $fieldTypeNum = array('bit','tinyint','smallint','mediumint','integer','int','bigint',
@@ -182,7 +182,40 @@ class db_verify
 			$actual['default']   = preg_replace("/CURRENT_TIMESTAMP\(\)/i", 'CURRENT_TIMESTAMP', $actual['default']  );
 		}
 
+		if($expected['type'] === 'TIMESTAMP' && $actual['type'] === 'TIMESTAMP')
+		{
+			$expected = $this->withServersTimestamp($expected, $actual);
+		}
+
 		return array_diff_assoc($expected, $actual);
+	}
+
+	/**
+	 * What a timestamp allows and holds when its definition doesn't say so depends on the server that made the table: an older one gives a timestamp that is NOT NULL the current time or a date of zeros.
+	 *
+	 * @param array $expected one of {@see db_verify::getFields()}
+	 * @param array $actual
+	 * @return array $expected, with what it leaves open taken from $actual
+	 */
+	private function withServersTimestamp($expected, $actual)
+	{
+		$automatic = "/^DEFAULT ('0000-00-00 00:00:00'|CURRENT_TIMESTAMP\S* ON UPDATE CURRENT_TIMESTAMP\S*)$/";
+
+		if(empty($expected['null']))
+		{
+			$expected['null'] = $actual['null'];
+			$expected['default'] = ($expected['default'] === '') ? $actual['default'] : $expected['default'];
+		}
+		elseif($expected['default'] === '' && $expected['null'] === 'NULL')
+		{
+			$expected['default'] = 'DEFAULT NULL';
+		}
+		elseif($expected['default'] === '' && preg_match($automatic, trim($actual['default'])))
+		{
+			$expected['default'] = $actual['default'];
+		}
+
+		return $expected;
 	}
 	
 	/**
@@ -766,6 +799,7 @@ class db_verify
 		else
 		{
 			$ret = $data['type'];
+			$ret .= (!empty($data['value']) && strpos($data['type'], 'TIME') !== false) ? "(".$data['value'].")" : '';
 			$ret .= !empty($data['attributes']) ? " ".$data['attributes'] : '';
 			$ret .= !empty($data['null']) ? " ".$data['null'] : '';
 			$ret .= !empty($data['default']) ? " ".$data['default'] : '';
@@ -917,7 +951,7 @@ class db_verify
 						$before = ($keepData && $mode === 'alter') ? $this->getColumnDefinition($table, $field) : '';
 						$open = $toFix;
 
-						if($before && !$this->alterTypeKeepingData($table, $field, $this->sqlFileTables[$j]['data'][$id]))
+						if($before && !$this->alterTypeKeepingData($table, $field, $this->sqlFileTables[$j]['data'][$id], $before))
 						{
 							continue;
 						}
@@ -986,14 +1020,35 @@ class db_verify
 
 
 	/**
+	 * @param array $column one of {@see db_verify::getFields()}
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
+	 * @return bool true when the type, the length and the sign stay, and only NULL or the default is to change
+	 */
+	private function hasSameType($column, $before)
+	{
+		$live = current($this->getFields($before."\n"));
+
+		if(!$live || strpos($before, ' CHARACTER SET ') !== false)
+		{
+			return false;
+		}
+
+		$different = $this->diffStructurePermissive($column, $live);
+
+		return !isset($different['type']) && !isset($different['value']) && !isset($different['attributes']);
+	}
+
+
+	/**
 	 * Gives a column only its new type, length and sign, in strict mode: where the server finds that a stored value doesn't fit, it refuses, and the column stays as it was. NULL and the default are for the query that follows.
 	 *
 	 * @param string $table name without the prefix
 	 * @param string $field
 	 * @param string $sqlFileData as for {@see db_verify::getFixQuery()}
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
 	 * @return bool false when the server refused
 	 */
-	private function alterTypeKeepingData($table, $field, $sqlFileData)
+	private function alterTypeKeepingData($table, $field, $sqlFileData, $before)
 	{
 		$columns = $this->getFields($sqlFileData);
 
@@ -1004,9 +1059,15 @@ class db_verify
 
 		$column = $columns[$field];
 
+		if($this->hasSameType($column, $before))
+		{
+			return true;
+		}
+
 		if($column['default'] !== 'AUTO_INCREMENT')
 		{
-			$column['null'] = $column['default'] = '';
+			$column['null'] = ($column['type'] === 'TIMESTAMP') ? 'NULL' : '';
+			$column['default'] = '';
 		}
 
 		$sql = e107::getDb();
@@ -1148,6 +1209,11 @@ class db_verify
 				'null'			=> strtoupper($m[5][$k]),
 				'default'		=> strtoupper($m[6][$k])
 			);
+
+			if(strpos($ret[$val]['type'], 'TIME') !== false && !preg_match('/^[1-6]$/', $ret[$val]['value']))
+			{
+				$ret[$val]['value'] = '';
+			}
 		}
 		
 		return $ret;

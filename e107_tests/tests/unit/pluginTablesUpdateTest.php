@@ -144,6 +144,92 @@ class pluginTablesUpdateTest extends \Codeception\Test\Unit
 		);
 	}
 
+	/**
+	 * @dataProvider timestamps
+	 * @param string $before the column's definition
+	 * @param string|null $stored
+	 * @param string $after
+	 */
+	public function testAnUpdateKeepsTheDateOfATimestamp($before, $stored, $after)
+	{
+		$table = $this->updateOneColumn($before, $after, $stored);
+
+		self::assertSame($stored, e107::getDb()->retrieve($table, 'aa_name', 'aa_id = 1'));
+		$check = $this->checkDefinitions();
+		self::assertStringContainsString('`aa_name` timestamp', $check->getSqlData($table));
+
+		$check->errors = array();
+		$check->compare($this->folder);
+		self::assertSame(array(), $check->errors, 'Nothing is left to change.');
+	}
+
+	/**
+	 * @return array
+	 */
+	public function timestamps()
+	{
+		$date = '2001-02-03 04:05:06';
+
+		return array(
+			'nobody changed it, NULL allowed'    => array('timestamp NULL', $date, 'timestamp NULL'),
+			'nobody changed it, with a default'  => array('timestamp DEFAULT CURRENT_TIMESTAMP', $date, 'timestamp DEFAULT CURRENT_TIMESTAMP'),
+			'nobody changed it, an old length'   => array('timestamp NULL', $date, 'timestamp(14) NULL'),
+			'nobody changed it, NULL refused'    => array('timestamp NOT NULL', $date, 'timestamp NOT NULL'),
+			'NULL is allowed now'                => array('timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP', $date, 'timestamp NULL DEFAULT NULL'),
+			'it was a datetime'                  => array('datetime DEFAULT NULL', $date, 'timestamp NULL DEFAULT NULL'),
+			'it was a datetime, and it is empty' => array('datetime DEFAULT NULL', null, 'timestamp NULL DEFAULT NULL'),
+		);
+	}
+
+	public function testATimestampKeepsTheAutomaticTimeAnOlderServerGaveIt()
+	{
+		$table = $this->updateOneColumn('timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP', 'timestamp NOT NULL', '2001-02-03 04:05:06');
+
+		self::assertStringContainsStringIgnoringCase('ON UPDATE CURRENT_TIMESTAMP', $this->checkDefinitions()->getSqlData($table));
+	}
+
+	public function testATimestampLosesAnAutomaticTimeThatItsAuthorTookAway()
+	{
+		$table = $this->updateOneColumn('timestamp NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP', 'timestamp NULL', '2001-02-03 04:05:06');
+
+		self::assertStringNotContainsString('on update', strtolower($this->checkDefinitions()->getSqlData($table)));
+	}
+
+	public function testATimestampWithAnOldLengthIsAdded()
+	{
+		$table = $this->updateOneColumn("varchar(50) NOT NULL DEFAULT '',\n`aa_first` int(10) NULL", "varchar(50) NOT NULL DEFAULT '',\n`aa_first` int(10) NULL,\n`aa_when` timestamp(14) NULL");
+
+		self::assertStringContainsString('`aa_when` timestamp', $this->checkDefinitions()->getSqlData($table));
+	}
+
+	/**
+	 * @dataProvider fractions
+	 * @param string $before the column's definition
+	 * @param string $after
+	 */
+	public function testAnUpdateKeepsFractionsOfASecond($before, $after)
+	{
+		if(version_compare(e107::getDb()->getServerInfo(), '5.6.4', '<'))
+		{
+			self::markTestSkipped('This server has no fractions of a second.');
+		}
+
+		$table = $this->updateOneColumn($before, $after, '2001-02-03 04:05:06.789');
+
+		self::assertSame('2001-02-03 04:05:06.789', e107::getDb()->retrieve($table, 'aa_name', 'aa_id = 1'));
+	}
+
+	/**
+	 * @return array
+	 */
+	public function fractions()
+	{
+		return array(
+			'nobody changed it' => array('datetime(3) NULL', 'datetime(3) NULL'),
+			'it was a datetime' => array('datetime(3) DEFAULT NULL', 'timestamp(3) NULL DEFAULT NULL'),
+		);
+	}
+
 	public function testAnUpdateSaysWhichColumnItLeftAlone()
 	{
 		$table = $this->updateOneColumn("varchar(50) NOT NULL DEFAULT ''", "varchar(10) NOT NULL DEFAULT ''");
@@ -162,18 +248,19 @@ class pluginTablesUpdateTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * @param string $before the definition of a column that holds 26 characters
+	 * @param string $before the column's definition
 	 * @param string $after
+	 * @param string|null $stored
 	 * @return string the table
 	 */
-	private function updateOneColumn($before, $after)
+	private function updateOneColumn($before, $after, $stored = 'longer than ten characters')
 	{
 		$this->folder = 'aa_tables_'.(++self::$cases);
 		$table = 'aa_column_'.self::$cases;
 		$this->possible = array($table);
 		$this->upload('1.0', array($table), $before);
 		e107::getPlugin()->install_plugin_xml($this->folder, 'install');
-		e107::getDb()->insert($table, array('aa_id' => 1, 'aa_name' => 'longer than ten characters'));
+		e107::getDb()->insert($table, array('aa_id' => 1, 'aa_name' => $stored));
 		e107::getMessage()->reset();
 
 		$this->upload('2.0', array($table), $after);
