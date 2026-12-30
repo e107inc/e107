@@ -590,7 +590,7 @@ class theme_admin_ui extends e_admin_ui
 						<td>
 							<input type='hidden' name='MAX_FILE_SIZE' value='{$max_file_size}' />
 							<input type='hidden' name='ac' value='".md5(ADMINPWCHANGE)."' />
-							<input class='tbox' type='file' name='file_userfile[]' size='50' />
+							<input class='tbox form-control' type='file' name='file_userfile[]' size='50' />
 						</td>
 					</tr>
 	                <tr>

@@ -44,6 +44,19 @@ input.has-error:focus,
 select.has-error:focus,
 textarea.has-error:focus            { border-color:red; box-shadow:0 1px 1px 0 rgba(255,0,0,.75) inset }
 
+input.form-control:where(.bootstrap3:is(#admin-db, #admin-plugin-avail-upload, #admin-theme-main-upload) [name="file_userfile[]"]),
+input.form-control:where(.bootstrap3 [name^="resize_dimensions"]) {
+	width:auto; height:auto; padding:revert; border:revert; border-radius:revert; box-shadow:revert; font-size:inherit; line-height:inherit;
+}
+
+table tr input.form-control:where(.bootstrap3:is(#admin-db, #admin-plugin-avail-upload, #admin-theme-main-upload) [name="file_userfile[]"]) { width:auto }
+
+input.form-control:where(.bootstrap3:is(#admin-db, #admin-plugin-avail-upload, #admin-theme-main-upload) [name="file_userfile[]"]):focus { box-shadow:revert }
+
+input.form-control:where(.bootstrap3 [name^="resize_dimensions"]) { display:inline-block }
+
+input.form-control:where(.bootstrap3 [name^="resize_dimensions"]):focus { outline:revert }
+
 .admin-build                        { padding:15px; text-align:right }
 
 @media (min-height: 500px){
