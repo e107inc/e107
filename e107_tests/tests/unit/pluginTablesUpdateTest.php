@@ -169,6 +169,10 @@ class pluginTablesUpdateTest extends \Codeception\Test\Unit
 			'a list with a word stays a list'       => array('', "enum('5','no') NOT NULL DEFAULT '5'", 'no', $number, "enum('5','no')", 'no'),
 			'a list with an empty value stays a list' => array('', "enum('5','7') NOT NULL DEFAULT '5'", '', $number, "enum('5','7') NOT NULL DEFAULT '5'", ''),
 			'a refused list keeps its comment'      => array('', "enum('5','no') NOT NULL DEFAULT '5' COMMENT 'number # 1'", 'no', $number, "enum('5','no') NOT NULL DEFAULT '5' COMMENT 'number # 1'", 'no'),
+			'a number becomes a list'               => array('', $number, '1', "enum('0','1','5') NOT NULL DEFAULT '0'", "enum('0','1','5')", '1'),
+			'a number that is not in the list'      => array('', $number, '7', "enum('0','1','5') NOT NULL DEFAULT '0'", 'int', '7'),
+			'a list without a stored value'         => array('', "enum('5','7','9') NOT NULL DEFAULT '5'", '9', "enum('5','7') NOT NULL DEFAULT '5'", "enum('5','7','9')", '9'),
+			'a price with two spaces in its type'   => array('', 'decimal(10,2) NOT NULL', '1.55', "decimal  (10,2) NOT NULL DEFAULT '0.00'", 'decimal(10,2)', '1.55'),
 			'a list becomes a text'                 => array('', "enum('5','7') NOT NULL DEFAULT '5'", '7', $shorter, 'varchar(20)', '7'),
 			'a larger type, empty values are filled' => array('', 'varchar(50) DEFAULT NULL', null, 'text NOT NULL', 'text NOT NULL', ''),
 		);

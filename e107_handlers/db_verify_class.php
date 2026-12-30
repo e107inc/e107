@@ -40,7 +40,9 @@ class db_verify
 							'mediumblob','longblob','tinytext','mediumtext','longtext','text','date', 'json');
 							
 	var $fieldTypeNum = array('bit','tinyint','smallint','mediumint','integer','int','bigint',
-		'real','double','float','decimal','numeric','varchar','char ','binary','varbinary','enum','set'); // space after 'char' required. 
+		'real','double','float','decimal','numeric','varchar','char','binary','varbinary','enum','set',
+		'bool','boolean','character','nchar','dec','fixed',
+		'char varying','character varying','nchar varying','nvarchar','double precision');
 	
 	var $modes = array(
 			'missing_table'		=> 'create',
@@ -849,7 +851,8 @@ class db_verify
 		
 		if(!in_array(strtolower($data['type']), $this->fieldTypes))
 		{
-			$ret = $data['type']."(".$data['value'].") ".$data['attributes']." ".$data['null']." ".$data['default'];
+			$length = ($data['value'] === '') ? '' : "(".$data['value'].")";
+			$ret = $data['type'].$length." ".$data['attributes']." ".$data['null']." ".$data['default'];
 			return trim($ret);
 		}
 		else
@@ -934,7 +937,7 @@ class db_verify
 			break;
 
 			case 'insert':
-				$after = ($aft = $this->getPrevious($fdata,$field)) ? " AFTER {$aft}" : "";
+				$after = ($aft = $this->getPrevious($fdata,$field)) ? " AFTER `{$aft}`" : "";
 				$query = "ALTER TABLE `".MPREFIX.$table."` ADD `$field` $newval{$after}";
 			break;
 
@@ -1272,7 +1275,7 @@ class db_verify
 		{
 			foreach($match[2] as $dat)
 			{
-				$dat = str_replace("\t", '', $dat); // remove tab chars.
+				$dat = str_replace("\t", ' ', preg_replace('/^\t+/m', '', $dat));
 				$data[] = trim($dat);
 			}
 		}
@@ -1299,7 +1302,7 @@ class db_verify
 	{
 		
 		// Clean $data and add ` ` arond field-names - prevents issues when field == field-type. 
-		$tmp = explode("\n",$data);
+		$tmp = explode("\n", $this->withPlainLines($data));
 		$newline = array();
 		
 		foreach($tmp as $line)
@@ -1314,7 +1317,13 @@ class db_verify
 		$mes = e107::getMessage();
 			
 	//	$regex = "/`?([\w]*)`?\s*?(".implode("|",$this->fieldTypes)."|".implode("|",$this->fieldTypeNum).")\s?(?:\([\s]?([0-9,]*)[\s]?\))?[\s]?(unsigned)?[\s]?.*?(?:(NOT NULL|NULL))?[\s]*(auto_increment|default .*)?[\s]?(?:PRIMARY KEY)?[\s]*?,?\s*?\n/im";
-		$regex = "/^\s*?`?([\w]*)`?\s*?(".implode("|",$this->fieldTypes)."|".implode("|",$this->fieldTypeNum).")\s?(?:\([\s]?([0-9,]*)[\s]?\))?[\s]?(unsigned)?[\s]?.*?(?:(NOT NULL|NULL))?[\s]*(auto_increment|default|AUTO_INCREMENT|DEFAULT [\w'\s.\(:\)-]*)?[\s]?(comment [\w\s'.-]*)?[\s]?(?:PRIMARY KEY)?[\s]*?,?\s*?\n/im";
+		$types = array_merge($this->fieldTypes, $this->fieldTypeNum);
+		rsort($types);
+		$text = "'(?:[^'\\\\]|''|\\\\.)*+'";
+		$length = "\( ?([0-9][0-9, ]*|".$text."(?: ?, ?".$text.")*+) ?\)";
+		$default = "DEFAULT (?:".$text."|[\w.\(:\)-]| (?!(?:NOT NULL|NULL|PRIMARY KEY|KEY|UNIQUE)\b|,|$))*+";
+		$extras = "(?: ?(?:(?:PRIMARY |UNIQUE )?KEY\b|UNIQUE\b|COMMENT ".$text."))*+ ?";
+		$regex = "/^`(\w+)` ?(".implode('|', $types).")\b ?(?:".$length.")? ?(unsigned\b)?(?:".$text."|[^'\n])*?(NOT NULL\b|NULL\b)?".$extras."(auto_increment|".$default.")?".$extras."(NOT NULL|NULL)?".$extras.",?$/im";
 
 
 	//	echo $regex."<br /><br />";
@@ -1337,9 +1346,12 @@ class db_verify
 			
 		foreach($m[1] as $k=>$val)
 		{
+			list($type, $value) = $this->typeAsTheServerWritesIt(strtoupper($m[2][$k]), trim($m[3][$k]));
+			$m[5][$k] = $m[5][$k] ?: $m[7][$k];
+
 			$ret[$val] = array(
-				'type'			=> trim(strtoupper($m[2][$k])),
-				'value'			=> $m[3][$k],
+				'type'			=> $type,
+				'value'			=> $value,
 				'attributes'	=> strtoupper($m[4][$k]),
 				'null'			=> strtoupper($m[5][$k]),
 				'default'		=> strtoupper($m[6][$k])
@@ -1353,6 +1365,75 @@ class db_verify
 		
 		return $ret;
 	}
+
+	/**
+	 * @param string $data as for {@see db_verify::getFields()}
+	 * @return string the same with names in backticks, text in single quotes as the server writes it, one space between words, one line for a column and no comments
+	 */
+	private function withPlainLines($data)
+	{
+		$space = '(?:\h|\/\*.*?\*\/|(?:--(?=\s)|#)[^\n]*)++';
+
+		$plain = preg_replace_callback('/`[^`\n]*`|(["\'])((?:(?!\1)[^\\\\]|\1\1|\\\\.)*+)\1|'.$space.'/s', function($found)
+		{
+			if($found[0][0] === '`')
+			{
+				return $found[0];
+			}
+
+			if(empty($found[1]))
+			{
+				return ' ';
+			}
+
+			$written = array('\\\\' => '\\\\', '\\%' => '\\\\%', '\\_' => '\\\\_', "\\'" => "''", '\\"' => '"', "'" => "''", $found[1].$found[1] => ($found[1] === '"') ? '"' : "''");
+
+			return "'".strtr($found[2], $written)."'";
+		}, $data);
+
+		$plain = preg_replace(array("/\s*\n\s*,\s*/", "/(?<=[^,\s])\s*\n\s*/", "/,\s*\n\s*(?='|\d+ ?\))/"), array(",\n", ' ', ','), $plain);
+
+		return preg_replace_callback('/^ ?(?:(PRIMARY|UNIQUE|KEY|INDEX|FULLTEXT|SPATIAL|CONSTRAINT|FOREIGN|CHECK)\b|(\w+))/im', function($found)
+		{
+			return isset($found[2]) ? '`'.$found[2].'`' : strtoupper($found[1]);
+		}, $plain);
+	}
+
+
+	/**
+	 * @param string $type in capitals, by any name that the server accepts
+	 * @param string $value what stands in brackets behind it: a length, or the values of an ENUM or SET
+	 * @return string[] both as the server writes them, for example `array('DECIMAL', '10,0')` for `DEC`
+	 */
+	private function typeAsTheServerWritesIt($type, $value)
+	{
+		$names = array('CHARACTER' => 'CHAR', 'NCHAR' => 'CHAR', 'CHAR VARYING' => 'VARCHAR', 'CHARACTER VARYING' => 'VARCHAR', 'NCHAR VARYING' => 'VARCHAR', 'NVARCHAR' => 'VARCHAR', 'DEC' => 'DECIMAL', 'FIXED' => 'DECIMAL', 'NUMERIC' => 'DECIMAL', 'INTEGER' => 'INT', 'REAL' => 'DOUBLE', 'DOUBLE PRECISION' => 'DOUBLE');
+		$lengths = array('BIT' => '1', 'BINARY' => '1', 'CHAR' => '1', 'DECIMAL' => '10,0');
+
+		if($type === 'BOOL' || $type === 'BOOLEAN')
+		{
+			return array('TINYINT', '1');
+		}
+
+		$type = isset($names[$type]) ? $names[$type] : $type;
+		$value = (strpos($value, "'") === 0) ? preg_replace(array("/' ?, ?'/", "/ +(?=','|'$)/"), array("','", ''), $value) : str_replace(' ', '', $value);
+
+		if($type === 'YEAR')
+		{
+			$value = '';
+		}
+		elseif($value === '' && isset($lengths[$type]))
+		{
+			$value = $lengths[$type];
+		}
+		elseif($type === 'DECIMAL' && strpos($value, ',') === false)
+		{
+			$value .= ',0';
+		}
+
+		return array($type, $value);
+	}
+
 
 
 	/**
@@ -1470,8 +1551,7 @@ class db_verify
 			$row = $sql->fetch('num');
 			//return $row[1];
 
-			return stripslashes($row[1]).';'; // backticks needed. 
-			// return str_replace("`", "", stripslashes($row[1])).';';
+			return $row[1].';';
 		}
 		else
 		{
