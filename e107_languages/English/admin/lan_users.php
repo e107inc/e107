@@ -228,4 +228,10 @@ return [
     'USRLAN_EMU_1' => "Emulate permissions of [x] (admin area)",
     'USRLAN_RESEND_NOT_PENDING' => "No activation email was sent, because this account is not awaiting activation.",
     'USRLAN_REFUSED_TOKEN_MISSING' => "That action was not carried out, because the link carried no security token. Start it from the user list rather than from a bookmark or a link on another site.",
+    'USRLAN_REMOVE_PASSKEYS' => "Remove passkeys",
+    'USRLAN_REMOVE_PASSKEYS_CONFIRM' => "Remove every passkey from [x]? This signs [x] out everywhere, and cannot be undone.",
+    'USRLAN_REMOVE_PASSKEYS_CONFIRM_OWN' => "Remove every passkey from your own account ([x])? This signs you out everywhere except in this browser, and cannot be undone.",
+    'USRLAN_PASSKEYS_REMOVED' => "Passkeys removed: [x].",
+    'USRLAN_PASSKEYS_NOT_REMOVED' => "No passkeys were removed.",
+    'USRLAN_PASSKEYS_SOME_LEFT' => "This account still has a passkey. Choose \"[x]\" again.",
 ];

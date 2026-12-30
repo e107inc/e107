@@ -100,11 +100,8 @@ class GetPasskeysTest extends \Test\Unit
 
 	public function testARemovalEndsTheAccountsOtherSessionsAndKeepsTheCurrentOne()
 	{
-		$sessions = new AccountSessions(\e107::getDb(), 3600, '203.0.113.10', 'Wiring test');
-		$current = $sessions->begin($this->member);
-		$sessions->begin($this->member);
-		$sessions->begin($this->member);
-		$this->restore[] = self::withSuperglobal($_SESSION, \e107::getPref('cookie_name'), (string) new SignInToken($this->member, 'digest', $current));
+		$sessions = $this->sessions();
+		$current = $this->signInAsBesideTwoSessionsOfTheMember($sessions, $this->member);
 		$planted = $this->plantPasskey($this->member, self::JOINED);
 
 		self::assertTrue(\e107::getPasskeys()->remove($this->member, (int) $planted['passkey_id']));
@@ -116,6 +113,36 @@ class GetPasskeysTest extends \Test\Unit
 		self::assertStringStartsWith('<p>On ', $this->sent[0][2]['body']);
 		self::assertStringContainsString(', a passkey named Planted was removed from your account at Wired Site.</p>', $this->sent[0][2]['body']);
 		self::assertSame(array(), $this->adminLogEntries());
+	}
+
+	public function testRemovingEveryPasskeyMailsOnceThatAnAdministratorDidAndEndsEverySessionOfAnotherAccount()
+	{
+		$sessions = $this->sessions();
+		$this->signInAsBesideTwoSessionsOfTheMember($sessions, $this->member + 1000);
+		$this->plantPasskey($this->member, self::JOINED);
+		$this->plantPasskey($this->member, self::JOINED, array('passkey_name' => 'Second'));
+
+		self::assertCount(2, \e107::getPasskeys()->removeAllByAdmin($this->member));
+
+		self::assertSame(array(), $sessions->sessionsOf($this->member));
+		self::assertCount(1, $this->sent);
+		self::assertSame('passkeys_wired@example.invalid', $this->sent[0][0]);
+		self::assertSame('An administrator removed passkeys from your account', $this->sent[0][2]['subject']);
+		self::assertStringStartsWith('<p>On ', $this->sent[0][2]['body']);
+		self::assertStringEndsWith(", an administrator removed passkeys from your account at Wired Site.</p><p>If you did not ask for this, change your password and tell the site's administrators.</p>", $this->sent[0][2]['body']);
+		self::assertStringNotContainsString('Second', $this->sent[0][2]['body']);
+		self::assertSame(array(), $this->adminLogEntries());
+	}
+
+	public function testAnAdministratorRemovingTheirOwnPasskeysKeepsTheSessionTheyAreUsingAndEndsTheirOthers()
+	{
+		$sessions = $this->sessions();
+		$current = $this->signInAsBesideTwoSessionsOfTheMember($sessions, $this->member);
+		$this->plantPasskey($this->member, self::JOINED);
+
+		self::assertCount(1, \e107::getPasskeys()->removeAllByAdmin($this->member));
+
+		self::assertSame(array($current), self::handles($sessions->sessionsOf($this->member)));
 	}
 
 	public function testAMailTheMailerRefusesIsWrittenToTheAdminLog()
@@ -314,6 +341,44 @@ class GetPasskeysTest extends \Test\Unit
 		$this->restore[] = $this->withCorePrefs(array('plug_installed' => array('alt_auth' => '2.4') + (is_array($installed) ? $installed : array())));
 
 		self::assertSame(array(Passkeys::OBSTACLE_OTHER_SIGN_IN), \e107::getPasskeys()->getObstacles());
+	}
+
+	/**
+	 * @return AccountSessions
+	 */
+	private function sessions()
+	{
+		return new AccountSessions(\e107::getDb(), 3600, '203.0.113.10', 'Wiring test');
+	}
+
+	/**
+	 * Sign this request in as $userId, through a session begun for it, until the test ends.
+	 *
+	 * @param AccountSessions $sessions
+	 * @param int $userId
+	 * @return string the session's handle
+	 */
+	private function signInAs(AccountSessions $sessions, $userId)
+	{
+		$handle = $sessions->begin($userId);
+		$this->restore[] = self::withSuperglobal($_SESSION, \e107::getPref('cookie_name'), (string) new SignInToken($userId, 'digest', $handle));
+
+		return $handle;
+	}
+
+	/**
+	 * {@see GetPasskeysTest::signInAs()} $userId, with two other sessions of the member's begun.
+	 *
+	 * @param AccountSessions $sessions
+	 * @param int $userId
+	 * @return string the handle of the session signed in with
+	 */
+	private function signInAsBesideTwoSessionsOfTheMember(AccountSessions $sessions, $userId)
+	{
+		$sessions->begin($this->member);
+		$sessions->begin($this->member);
+
+		return $this->signInAs($sessions, $userId);
 	}
 
 	/**
