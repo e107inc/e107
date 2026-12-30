@@ -26,16 +26,22 @@ class storedNameTest extends \Test\Unit
 	/** @var callable */
 	private $restoreLocale;
 
+	/** @var callable */
+	private $restorePrefs;
+
 	/**
 	 * escapeshellarg() drops the letters outside ASCII from a child's code under PHP 5.6 unless the locale is a UTF-8 one.
 	 */
 	protected function _before()
 	{
+		$this->restorePrefs = $this->keepStoredCorePrefs();
 		$this->restoreLocale = $this->withLocale(LC_CTYPE, array('C.UTF-8', 'C.utf8', 'en_US.UTF-8'));
 	}
 
 	protected function _after()
 	{
+		call_user_func($this->restorePrefs);
+
 		if($this->restoreLocale)
 		{
 			call_user_func($this->restoreLocale);

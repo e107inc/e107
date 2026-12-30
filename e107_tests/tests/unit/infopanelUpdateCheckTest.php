@@ -12,9 +12,24 @@
  */
 class infopanelUpdateCheckTest extends \Test\Unit
 {
+	const INFOPANEL = "e107::getConfig()->set('adminstyle', 'infopanel'); ";
+
+	/** @var callable */
+	private $restorePrefs;
+
+	protected function _before()
+	{
+		$this->restorePrefs = $this->keepStoredCorePrefs();
+	}
+
+	protected function _after()
+	{
+		call_user_func($this->restorePrefs);
+	}
+
 	public function testAnAdministratorWhoIsNotMainAdminIsSentNeitherUpdateCheck()
 	{
-		$page = $this->openAdminPage('e107_admin/admin.php', '', 'B.H');
+		$page = $this->openAdminPage('e107_admin/admin.php', '', 'B.H', self::INFOPANEL);
 
 		$this->assertStringContainsString('core-infopanel_mye107', $page);
 		$this->assertStringNotContainsString('mode=core&type=update', $page);
@@ -24,7 +39,7 @@ class infopanelUpdateCheckTest extends \Test\Unit
 
 	public function testTheMainAdminIsSentBothUpdateChecks()
 	{
-		$page = $this->openAdminPage('e107_admin/admin.php', '', '0');
+		$page = $this->openAdminPage('e107_admin/admin.php', '', '0', self::INFOPANEL);
 
 		$this->assertStringContainsString('mode=core&type=update', $page);
 		$this->assertStringContainsString('mode=addons&type=update', $page);
