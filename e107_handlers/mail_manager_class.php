@@ -132,6 +132,13 @@ class e107MailManager
 	const    E107_EMAIL_MAX_TRIES = 3;            // Maximum number of tries by us (mail server may do more)
 	// - max allowable value is MAIL_STATUS_MAX_ACTIVE - MAIL_STATUS_PENDING
 
+	/** Days after which an email is too old to go out by itself once the queue has stood still {@see e107MailManager::holdOldEmails()} */
+	const    OVERDUE_DAYS = 7;
+	/** Days without a move after which the queue has stood still; long enough for a scheduled task that runs once a month */
+	const    STANDSTILL_DAYS = 35;
+	/** Row of the core table with the time at which the queue last moved */
+	const    LAST_MOVE = 'mail_queue_last_move';
+
 	private $debugMode = false;
 	protected $e107;
 
@@ -709,6 +716,10 @@ class e107MailManager
 			$useLimit = true;
 		}
 		$this->checkDB(1);            // Make sure DB object created
+		if (!$this->holdOldEmails())
+		{
+			return false;
+		}
 //		echo $query.'<br />';
 		// Boundary: kept on the sanctioned bound execute() - selectEmails() returns the row COUNT
 		// while getNextEmail() streams rows via $this->db->fetch() across calls; the
@@ -745,7 +756,110 @@ class e107MailManager
 			$this->queryActive = $result;        // Note number of emails to go
 		}
 
+		if ($result === 0)
+		{
+			$this->checkDB(2);
+			$this->noteMove();
+		}
+
 		return $result;
+	}
+
+
+	/**
+	 * Hold the emails that became too old while the queue stood still, until an administrator decides {@see e107MailManager::releaseEmails()}.
+	 * As long as the queue moves, an email may wait for its turn as long as it takes.
+	 *
+	 * @return bool false if the database can't tell
+	 */
+	private function holdOldEmails()
+	{
+		$found = $this->db->createQueryBuilder()->select('e107_value')->from('core')
+			->where('e107_name', self::LAST_MOVE)
+			->execute();
+		if ($found === false)
+		{
+			return false;
+		}
+
+		$lastMove = $found ? $this->db->fetch() : array('e107_value' => 0);
+		if (abs(time() - (int) $lastMove['e107_value']) <= self::STANDSTILL_DAYS * 86400)
+		{
+			return true;
+		}
+
+		$before = time() - self::OVERDUE_DAYS * 86400;
+
+		return $this->db->createQueryBuilder()->update('mail_content')
+			->set('mail_content_status', MAIL_STATUS_HELD)
+			->where('mail_content_status', MAIL_STATUS_PENDING)
+			->where('mail_create_date', '<', $before)
+			->whereExists(function ($query) use ($before)
+			{
+				$this->waitingRecipients($query)->where('mt.mail_send_date', '<', $before);
+			})
+			->execute() !== false;
+	}
+
+
+	/**
+	 * Remember that the queue moves {@see e107MailManager::holdOldEmails()}.
+	 */
+	private function noteMove()
+	{
+		$this->db2->createQueryBuilder()->replace('core')
+			->values(array('e107_name' => self::LAST_MOVE, 'e107_value' => time()))
+			->execute();
+	}
+
+
+	/**
+	 * @param \e107\Database\QueryBuilder $query becomes the query for the recipients that an email in mail_content still has to go to
+	 * @return \e107\Database\QueryBuilder
+	 */
+	private function waitingRecipients($query)
+	{
+		return $query->select('mt.mail_target_id')
+			->from('mail_recipients', 'mt')
+			->whereColumn('mt.mail_detail_id', 'mail_source_id')
+			->whereBetween('mt.mail_status', MAIL_STATUS_PENDING, MAIL_STATUS_MAX_ACTIVE);
+	}
+
+
+	/**
+	 * The emails that the queue holds because they are too old; one that an administrator put on hold isn't among them.
+	 *
+	 * @return int[] their mail_source_id
+	 */
+	public function getOverdueEmails()
+	{
+		$this->checkDB(1);
+
+		return array_map('intval', $this->db->createQueryBuilder()->select('mail_source_id')->from('mail_content')
+			->where('mail_content_status', MAIL_STATUS_HELD)
+			->whereExists(function ($query)
+			{
+				$this->waitingRecipients($query);
+			})
+			->fetchColumn());
+	}
+
+
+	/**
+	 * Put emails that the queue holds back into it, for the people who haven't had them yet.
+	 *
+	 * @param int[] $handles others than {@see e107MailManager::getOverdueEmails()} returns are left as they are
+	 * @return int|bool how many, or false on an error
+	 */
+	public function releaseEmails($handles)
+	{
+		$handles = array_intersect(array_map('intval', (array) $handles), $this->getOverdueEmails());
+
+		return $handles ? $this->db->createQueryBuilder()->update('mail_content')
+			->set('mail_content_status', MAIL_STATUS_PENDING)
+			->set('mail_create_date', time())
+			->whereIn('mail_source_id', $handles)
+			->execute() : 0;
 	}
 
 
@@ -974,6 +1088,7 @@ class e107MailManager
 				->valuesTyped($targetData, $this->dbTypes['mail_recipients'])
 				->where('mail_target_id', (int) $email['mail_target_id'])
 				->execute();
+			$this->noteMove();
 		}
 
 		if (count($this->currentBatchInfo))

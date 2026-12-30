@@ -1610,7 +1610,15 @@ class admin_shortcodes extends e_shortcode
 						$oldconfigs['e-failed'][0]	= array('icon' => defset('E_16_FAILEDLOGIN'), 'title' =>ADLAN_146, 'url' =>e_ADMIN_ABS. 'banlist.php?mode=failed&action=list', 'total' =>$flo);
 					}
 
-					if($emls = $sql->createQueryBuilder()->from('mail_recipients')->where('mail_status', 13)->count())
+					$emls = $sql->createQueryBuilder()->from('mail_recipients')
+						->where('mail_status', 13)
+						->whereNotIn('mail_detail_id', function($query)
+						{
+							$query->select('mail_source_id')->from('mail_content')->where('mail_content_status', 21);
+						})
+						->count();
+
+					if($emls)
 					{
 						//$text .= "\n\t\t\t\t\t<div style='padding-bottom: 2px;'>".E_16_FAILEDLOGIN." <a href='".e_ADMIN_ABS."fla.php'>".ADLAN_146.": $flo</a></div>";
 						$oldconfigs['e-mailout'][0]	= array('icon' => defset('E_16_MAIL'), 'title' =>ADLAN_167, 'url' =>e_ADMIN_ABS. 'mailout.php?mode=pending&action=list', 'total' =>$emls);

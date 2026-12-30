@@ -260,4 +260,8 @@ return [
     'LAN_MAILOUT_270' => "Test SMTP Connection",
     'LAN_MAILOUT_271' => "Authentication failed with username ([x]) and password ([y]):",
     'LAN_MAILOUT_REFUSED_TOKEN_MISSING' => "That mail operation was not started, because the link carried no security token. Start it from the Mailout menu rather than from a bookmark or a link on another site.",
+    'LAN_MAILOUT_OVERDUE_NOTICE' => "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. They can be notifications, forum replies, activation emails or newsletters. They stay on hold until you send or delete them under [z].",
+    'LAN_MAILOUT_OVERDUE_DECIDE' => "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. Look at the subject, the date and how many people are left. Then tick those that should still go out and choose \"Send\", or delete them. People who have unsubscribed since they were written would get them as well.",
+    'LAN_MAILOUT_OVERDUE_ONLY' => "Some of the ticked emails weren't sent and stay on hold, because an administrator put them on hold. \"Send\" works here only for those that e107 held back.",
+    'LAN_MAILOUT_OVERDUE_RELEASED' => "Emails that will go out: [x]. The scheduled task \"Mail Queue\" sends them when it next runs. If it's switched off under Schedule Tasks, they go out with the next email that is sent under Mail.",
 ];
