@@ -926,9 +926,6 @@ class eIPHandlerTest extends \Test\Unit
 
 
 	/**
-	 * @group runs-in-separate-process
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 * @return void
 	 */
 	public function testCheckBanNoBan()
@@ -955,9 +952,6 @@ class eIPHandlerTest extends \Test\Unit
 	}
 
 	/**
-	 * @group runs-in-separate-process
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 * @return void
 	 */
 	public function testCheckBanActiveBan()
@@ -982,9 +976,6 @@ class eIPHandlerTest extends \Test\Unit
 	}
 
 	/**
-	 * @group runs-in-separate-process
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 * @return void
 	 */
 	public function testCheckBanThrottling()
@@ -1009,9 +1000,6 @@ class eIPHandlerTest extends \Test\Unit
 	}
 
 	/**
-	 * @group runs-in-separate-process
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 * @return void
 	 */
 	public function testCheckBanCacheExpiration()
@@ -1055,9 +1043,6 @@ class eIPHandlerTest extends \Test\Unit
 	 * reaches every row stored under it, each one by the hours
 	 * configured for the enforced row's type rather than its own.
 	 *
-	 * @group runs-in-separate-process
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 * @return void
 	 */
 	public function testRetriggerLeavesAnotherBanOnTheSameAddressAlone()
@@ -1086,9 +1071,6 @@ class eIPHandlerTest extends \Test\Unit
 	 * matched with it, which for the registration screen's address-or-domain
 	 * query means one lapsed address ban deleting the live domain ban beside it.
 	 *
-	 * @group runs-in-separate-process
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 * @return void
 	 */
 	public function testClearingAnExpiredBanLeavesTheLiveOnesItWasLookedUpWith()

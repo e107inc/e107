@@ -76,6 +76,55 @@
 		}
 
 		/**
+		 * A unit test is not marked for a process of its own, which Codeception would not give it.
+		 */
+		public function testNoUnitTestIsMarkedForAProcessOfItsOwn()
+		{
+			$offenders = array();
+
+			foreach (\Test\Tree::phpFiles('tests/unit') as $file)
+			{
+				if ($this->isMarkedForAProcessOfItsOwn(file_get_contents($file)))
+				{
+					$offenders[] = \Test\Tree::relativePath($file);
+				}
+			}
+
+			$this->assertSame(
+				array(),
+				$offenders,
+				"These unit tests are marked with one of PHPUnit's separate process annotations.\n"
+				. "Codeception 5 ignores it, so on PHP 8.1 and later the test shares its process, and\n"
+				. "Codeception 4 fails the test before its first line. Start the part that needs a\n"
+				. "process of its own with \\Test\\Unit::runInCli() or runInBootedCli() instead."
+			);
+		}
+
+		/**
+		 * @dataProvider markedSources
+		 * @param string $source
+		 * @param bool $flagged
+		 */
+		public function testTheMarkIsReadWhereverPhpUnitReadsIt($source, $flagged)
+		{
+			$this->assertSame($flagged, $this->isMarkedForAProcessOfItsOwn("<?php\n" . $source));
+		}
+
+		public function markedSources()
+		{
+			return array(
+				'on a line of its own' => array("/**\n * @runInSeparateProcess\n */\nfunction testBoot() {}", true),
+				'in a docblock of one line' => array('/** @runInSeparateProcess */ function testBoot() {}', true),
+				'after other text' => array("/**\n * Defines a constant, so @runInSeparateProcess\n */\nfunction testBoot() {}", true),
+				'on a class, for each test' => array("/**\n * @runTestsInSeparateProcesses\n */\nclass bootTest {}", true),
+				'on a class, for all tests' => array("/**\n * @runClassInSeparateProcess\n */\nclass bootTest {}", true),
+				'in a string' => array("\$mark = '@runInSeparateProcess';", false),
+				'in a comment PHPUnit does not read' => array("// @runInSeparateProcess\nfunction testBoot() {}", false),
+				'not at all' => array('/** Boots in a separate process. */ function testBoot() {}', false),
+			);
+		}
+
+		/**
 		 * A child process that outlives its timeout fails the test that started it instead of stalling every test behind it.
 		 */
 		public function testASubprocessThatNeverReturnsFailsItsOwnTest()
@@ -501,6 +550,32 @@ PHP;
 			{
 				$restoreRow();
 			}
+		}
+
+		/**
+		 * Whether a docblock in $source holds one of PHPUnit's separate process annotations, which it reads anywhere on a line.
+		 *
+		 * @param string $source
+		 * @return bool
+		 */
+		private function isMarkedForAProcessOfItsOwn($source)
+		{
+			$mark = '/@run(?:TestsIn|ClassIn|In)SeparateProcess(?:es)?\b/';
+
+			if (!preg_match($mark, $source))
+			{
+				return false;
+			}
+
+			foreach (token_get_all($source) as $token)
+			{
+				if (\Test\Tokens::id($token) === T_DOC_COMMENT && preg_match($mark, $token[1]))
+				{
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 		/**
