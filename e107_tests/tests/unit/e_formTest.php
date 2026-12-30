@@ -316,6 +316,29 @@ class e_formTest extends \Test\Unit
 
 	}
 
+	public function testCarouselForBootstrap5()
+	{
+		$frm = new e_form();
+		$bootstrap = new ReflectionProperty('e_form', '_bootstrap');
+		$bootstrap->setAccessible(true);
+		$bootstrap->setValue($frm, 5);
+		$slides = [['text' => 'slide 1'], ['text' => 'slide 2']];
+
+		$still = "data-bs-ride='false' data-bs-wrap='false' data-bs-interval='0'>";
+
+		$cases = [
+			[$still, ['wrap' => false, 'interval' => false]],
+			[$still, ['wrap' => false, 'interval' => 'false']],
+			["data-bs-ride='carousel' data-bs-wrap='true' data-bs-interval='5000'>", ['wrap' => true, 'interval' => 5000]],
+			["data-bs-ride='carousel'>", []],
+		];
+
+		foreach($cases as $case)
+		{
+			self::assertStringContainsString("<div id='test-carousel' class='carousel slide' ".$case[0], $frm->carousel('test-carousel', $slides, $case[1]));
+		}
+	}
+
 	public function testCopyable()
 	{
 		$result = $this->_frm->copyable('curl -fsS \'http://x/cron.php?token=a<script>alert(1)</script>\'', ['label'=>'Command']);
