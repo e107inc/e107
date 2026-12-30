@@ -311,8 +311,16 @@ Every command acts on the worktree the script itself lives in, worked out from
 its own path. Your working directory is never consulted, so
 `/path/to/tree/e107_tests/bin/e107-tests up` drives that tree from anywhere and
 a caller with no stable working directory needs nothing else. To reach a
-different tree, name it: `e107-tests --worktree <path> <cmd>` hands over to the
-harness shipped in that tree, since the copies drift between branches.
+different tree, name its root folder: `e107-tests --worktree <path> <cmd>` hands
+over to the harness shipped in that tree, since the copies drift between
+branches.
+
+Every command except `urls`, `status`, `logs` and `list` refuses a worktree that
+is not whole: it has no harness or no `e107_handlers`, git has no record of it, or
+its `.git` is gone while it lies inside another checkout. `git worktree remove`
+leaves such a folder when it cannot delete the files a container wrote.
+Once nothing in it is needed, `sudo rm -rf <path>` removes it with those files, or
+`podman unshare rm -rf <path>` under rootless Podman.
 
 The local deployer (this harness) serves e107 from the app path itself; each
 `run` gives every test file a sandbox over it (below). Only deploy-based suites
