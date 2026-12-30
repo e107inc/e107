@@ -24,7 +24,7 @@ $ADMIN_TEMPLATE['nav']['start_other'] = '<ul class="nav nav-admin navbar-nav nav
 
 $ADMIN_TEMPLATE['nav']['button'] = '
 	<li class="dropdown">
-		<a class="dropdown-toggle navbar-admin-button"  role="button" data-toggle="dropdown" data-target="#" href="{LINK_URL}" title="{LINK_DESCRIPTION}">
+		<a class="dropdown-toggle navbar-admin-button"  role="button" data-toggle="dropdown" data-bs-toggle="dropdown" data-target="#" href="{LINK_URL}" title="{LINK_DESCRIPTION}">
 		 {LINK_IMAGE}
 		<span class="hidenavsmall">{LINK_TEXT}</span>
 		</a> 
@@ -36,7 +36,7 @@ $ADMIN_TEMPLATE['nav']['button'] = '
 
 $ADMIN_TEMPLATE['nav']['button_active'] = '
 	<li class="dropdown active">
-		<a class="dropdown-toggle navbar-admin-button"  role="button" data-toggle="dropdown" data-target="#" href="{LINK_URL}" title="{LINK_DESCRIPTION}">
+		<a class="dropdown-toggle navbar-admin-button"  role="button" data-toggle="dropdown" data-bs-toggle="dropdown" data-target="#" href="{LINK_URL}" title="{LINK_DESCRIPTION}">
 		{LINK_IMAGE}
 		<span class="hidenavsmall">{LINK_TEXT}</span>
 		</a>
@@ -50,7 +50,7 @@ $ADMIN_TEMPLATE['nav']['button_active'] = '
 // Leave Admin Area. 
 $ADMIN_TEMPLATE['nav']['button_enav_home'] = '
 	<li class="dropdown admin-nav-home">
-		<a class="dropdown-toggle" title="'.ADLAN_53.'" role="button" data-toggle="dropdown" data-target="#" href="{LINK_URL}" >{LINK_IMAGE} {LINK_TEXT} 
+		<a class="dropdown-toggle" title="'.ADLAN_53.'" role="button" data-toggle="dropdown" data-bs-toggle="dropdown" data-target="#" href="{LINK_URL}" >{LINK_IMAGE} {LINK_TEXT} 
 		 
 		<b class="caret"></b>
 		</a> 
@@ -62,7 +62,7 @@ $ADMIN_TEMPLATE['nav']['button_enav_home'] = '
 // Change Language
 $ADMIN_TEMPLATE['nav']['button_enav_language'] = '
 	<li class="dropdown admin-nav-language">
-		<a class="dropdown-toggle" title="'.LAN_CHANGE_LANGUAGE.'" role="button" data-toggle="dropdown" data-target="#" href="{LINK_URL}" >
+		<a class="dropdown-toggle" title="'.LAN_CHANGE_LANGUAGE.'" role="button" data-toggle="dropdown" data-bs-toggle="dropdown" data-target="#" href="{LINK_URL}" >
 		  {LINK_TEXT} 
 		<b class="caret"></b>
 		</a> 
@@ -85,7 +85,7 @@ $ADMIN_TEMPLATE['nav']['button_enav_language'] = '
 // Logout / Settings / Personalize 			
 $ADMIN_TEMPLATE['nav']['button_enav_logout'] = '
 	<li class="dropdown admin-nav-logout">
-		<a class="dropdown-toggle admin-icon-avatar " title="'.$label.'" role="button" data-toggle="dropdown" data-target="#" href="{LINK_URL}" >
+		<a class="dropdown-toggle admin-icon-avatar " title="'.$label.'" role="button" data-toggle="dropdown" data-bs-toggle="dropdown" data-target="#" href="{LINK_URL}" >
 		 {LINK_IMAGE} {LINK_TEXT} 
 		<b class="caret"></b>
 		</a> 
@@ -97,7 +97,7 @@ $ADMIN_TEMPLATE['nav']['button_enav_logout'] = '
 // Private Messaging - //TODO Discuss and make this work.. 
 $ADMIN_TEMPLATE['nav']['button_pm'] = '
 	<li class="dropdown">
-		<a class="dropdown-toggle" title="Messages" role="button" data-toggle="dropdown" href="#" >
+		<a class="dropdown-toggle" title="Messages" role="button" data-toggle="dropdown" data-bs-toggle="dropdown" href="#" >
 		<i class="icon-envelope active"></i> 3
 		<b class="caret"></b>
 		</a> 
@@ -163,7 +163,7 @@ $ADMIN_TEMPLATE['modal'] = '
 	<div id="admin-ui-modal" class="modal-dialog modal-lg">
 		<div class="modal-content">
 			<div class="modal-header">
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
+				<button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close">
 					<span aria-hidden="true">&times;</span>
 				</button>
 				<h4 class="modal-title modal-caption">&nbsp;</h4>
@@ -173,7 +173,7 @@ $ADMIN_TEMPLATE['modal'] = '
 			</div>
 			<div class="modal-footer">
 				<button type="button" id="e-modal-submit" class="btn btn-success" style="display:none;" data-loading-icon="fa-spinner"><!-- placeholder --></button>
-				<button type="button" class="btn btn-primary" data-dismiss="modal">'.LAN_CLOSE.'</button>
+				<button type="button" class="btn btn-primary" data-dismiss="modal" data-bs-dismiss="modal">'.LAN_CLOSE.'</button>
 			</div>
 		</div>
 	</div>
@@ -185,7 +185,7 @@ $ADMIN_TEMPLATE['header'] =  '
 <div class="navbar navbar-default navbar-fixed-top" role="navigation">
 	<div class="container">
 		<div class="navbar-header">
-			<button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+			<button type="button" class="navbar-toggle" data-toggle="collapse" data-bs-toggle="collapse" data-target=".navbar-collapse" data-bs-target=".navbar-collapse">
 				<span class="sr-only">Toggle navigation</span>
 				<span class="icon-bar"></span>
 				<span class="icon-bar"></span>

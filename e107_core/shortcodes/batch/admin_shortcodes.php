@@ -821,7 +821,7 @@ class admin_shortcodes extends e_shortcode
 		// Prepare the navbar dropdown
 		$text = "<ul class='nav nav-admin navbar-nav navbar-right admin-icon-emulation'>
                 <li class='dropdown'>
-                    <a class='dropdown-toggle' title='" . LAN_EMULATION_MODE . "' role='button' data-toggle='dropdown' href='#'>";
+                    <a class='dropdown-toggle' title='" . LAN_EMULATION_MODE . "' role='button' data-toggle='dropdown' data-bs-toggle='dropdown' href='#'>";
 
 		$name = $emulated->getRealName();
 		// Add warning glyph and emulated username (with fa-beat modification)

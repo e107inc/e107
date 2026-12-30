@@ -54,6 +54,13 @@ class AdminMultiSelectLabelCest
 			'return document.querySelector("#media-category + .btn-group > button input[type=hidden]").name;'));
 	}
 
+	public function itsButtonOpensTheListForBootstrap3AndBootstrap5(\WebDriverTester $I)
+	{
+		$I->assertSame(array('dropdown', 'dropdown'), $I->executeJS(
+			'var button = document.querySelector("#media-category + .btn-group > button");'
+			.' return [button.getAttribute("data-toggle"), button.getAttribute("data-bs-toggle")];'));
+	}
+
 	public function aListBuiltWithTheLibrarysDefaultsReadsNothingAsMarkup(\WebDriverTester $I)
 	{
 		$I->executeJS('var select = jQuery("<select multiple id=\'ms-own\'></select>").appendTo("body");'
