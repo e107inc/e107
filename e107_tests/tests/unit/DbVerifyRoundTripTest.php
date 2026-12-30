@@ -189,6 +189,46 @@ class DbVerifyRoundTripTest extends \Test\Unit
 		);
 	}
 
+	/**
+	 * @dataProvider listsAndNumbers
+	 * @param string $live
+	 * @param string $declared
+	 * @param string $stored
+	 * @param string $type after the repair
+	 */
+	public function testAValueStaysWhenAListBecomesANumberOrTheOtherWayRound($live, $declared, $stored, $type)
+	{
+		$mode = e107::getDb()->getMode();
+		$this->repairOwnTable('`b` ' . $live, '`b` ' . $declared, "`b` = '" . $stored . "'");
+
+		$this->assertStringStartsWith($type, strtolower($this->columnOf(self::OWN_TABLE, 'b')['COLUMN_TYPE']));
+		$this->assertSame(array($stored), array_map('strval', array_column($this->rows('SELECT `b` FROM `' . MPREFIX . self::OWN_TABLE . '`'), 'b')));
+		$this->assertSame($mode, e107::getDb()->getMode());
+	}
+
+	public function testAFractionKeepsAllItsDigitsWhenAListIsRefused()
+	{
+		$this->repairOwnTable('`b` float NOT NULL', "`b` enum('1','2') NOT NULL", '`b` = 16777215');
+
+		$this->assertSame('float', strtolower($this->columnOf(self::OWN_TABLE, 'b')['COLUMN_TYPE']));
+		$this->assertCount(1, $this->rows('SELECT `a` FROM `' . MPREFIX . self::OWN_TABLE . '` WHERE `b` = 16777215'));
+	}
+
+	public function listsAndNumbers()
+	{
+		return array(
+			'a switch'               => array("enum('0','1') NOT NULL DEFAULT '0'", "tinyint(1) NOT NULL default '0'", '1', 'tinyint'),
+			'a number of a list'     => array("enum('10','20') NOT NULL", 'int(10) NOT NULL', '20', 'int'),
+			'a set'                  => array("set('10','20') NOT NULL", 'int(10) NOT NULL', '20', 'int'),
+			'an empty value'         => array("enum('5','7') NOT NULL", 'int(10) NOT NULL', '', "enum('5','7')"),
+			'a word, not a number'   => array("enum('yes','no') NOT NULL", 'tinyint(1) NOT NULL', 'no', 'enum'),
+			'back to a switch'       => array('tinyint(1) NOT NULL', "enum('0','1') NOT NULL default '0'", '1', 'enum'),
+			'a number into a set'    => array('int(10) NOT NULL', "set('1','2') NOT NULL", '2', 'set'),
+			'a number not in the list' => array('int(10) NOT NULL', "enum('1','2') NOT NULL", '3', 'int'),
+			'a list into text'       => array("enum('10','20') NOT NULL", "varchar(9) NOT NULL default ''", '20', 'varchar'),
+		);
+	}
+
 	public function testAnEmptyTimestampStaysEmpty()
 	{
 		$this->repairOwnTable('`b` datetime DEFAULT NULL', '`b` timestamp NULL default NULL', '`b` = NULL');

@@ -2558,7 +2558,7 @@ class db_verify implements EngineCharsetResolverInterface
 
 			$before = $this->rewritesStoredValues($change) ? $this->withDefinitionOf($change->getColumn(), $table, 'columns') : null;
 
-			if($before !== null && !$this->retypeKeepingData($change))
+			if($before !== null && !$this->retypeKeepingData($change, $before))
 			{
 				$refused[$table][] = $change->getColumn()->getName();
 				$outcome[$table]['failed']++;
@@ -2617,8 +2617,7 @@ class db_verify implements EngineCharsetResolverInterface
 
 			if($before !== null && $outcome[$table]['failed'] > $failed)
 			{
-				$change = new ModifyColumn($change->getSqlFile(), $table, $before);
-				$change->run($schema);
+				$this->restoreColumn($change, $before);
 			}
 		}
 
@@ -2687,26 +2686,82 @@ class db_verify implements EngineCharsetResolverInterface
 	 * Gives a column only its new type, in strict mode: where the server finds that a stored value doesn't fit, it refuses, and the column stays as it was. NULL and the default are for the query that follows.
 	 *
 	 * @param ModifyColumn $change
+	 * @param ColumnSchema $before the column with the definition that the table has now
 	 * @return bool false when the server refused
 	 */
-	private function retypeKeepingData(ModifyColumn $change)
+	private function retypeKeepingData(ModifyColumn $change, ColumnSchema $before)
 	{
 
 		$sql = e107::getDb();
 		$log = e107::getLog();
 		$typeOnly = $change->typeOnly();
+		$steps = $change->stepsFrom($before);
+		$steps[] = $typeOnly;
+		$refused = null;
 		$mode = $this->enterStrictMode($sql);
-		$refused = !$typeOnly->run($sql->schema()) && (int) $sql->getLastErrorNumber() !== self::KEY_TOO_LONG;
 
-		if($refused)
+		foreach($steps as $step)
 		{
-			$log->addWarning("The column `" . $change->getColumn()->getName() . "` of the table `" . MPREFIX . $change->getTable() . "` was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:");
-			$log->addWarning($sql->getLastErrorText() . '  [' . $typeOnly->toSql($sql->schema()) . ']');
+			if(!$step->run($sql->schema()))
+			{
+				$refused = ($step !== $typeOnly || (int) $sql->getLastErrorNumber() !== self::KEY_TOO_LONG) ? $step : null;
+				break;
+			}
 		}
 
+		$reason = $sql->getLastErrorText();
 		$sql->execute('SET SESSION sql_mode = :mode', array('mode' => $mode));
 
-		return !$refused;
+		if($refused !== null)
+		{
+			$outcome = $this->restoreColumn($change, $before)
+				? 'was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:'
+				: 'holds the same values as before, but as text now, because the database refused the new type and then the old one, too. It refused the new type for this reason:';
+			$log->addWarning("The column `" . $change->getColumn()->getName() . "` of the table `" . MPREFIX . $change->getTable() . "` " . $outcome);
+			$log->addWarning($reason . '  [' . $refused->toSql($sql->schema()) . ']');
+		}
+
+		return $refused === null;
+	}
+
+
+	/**
+	 * Puts the definition back that a column had before its repair was refused.
+	 *
+	 * @param ModifyColumn $change
+	 * @param ColumnSchema $before the column with that definition
+	 * @return bool false when the server refused that, too
+	 */
+	private function restoreColumn(ModifyColumn $change, ColumnSchema $before)
+	{
+
+		$now = $this->withDefinitionOf($change->getColumn(), $change->getTable(), 'columns');
+
+		if($now === null || $now->getDdl() === $before->getDdl())
+		{
+			return $now !== null;
+		}
+
+		$sql = e107::getDb();
+		$original = new ModifyColumn($change->getSqlFile(), $change->getTable(), $before);
+		$steps = $original->stepsFrom($now);
+		$restored = true;
+		$mode = $this->enterStrictMode($sql);
+
+		foreach($steps as $step)
+		{
+			$restored = $restored && $step->run($sql->schema());
+		}
+
+		if(!$steps && $original->isList())
+		{
+			$sql->execute('SET SESSION sql_mode = :mode', array('mode' => $mode));
+		}
+
+		$restored = $restored && $original->run($sql->schema());
+		$sql->execute('SET SESSION sql_mode = :mode', array('mode' => $mode));
+
+		return $restored;
 	}
 
 
