@@ -2861,7 +2861,10 @@ class e107plugin
 			{
 				$notify_prefs->removePref('plugins/'.$eplug_folder);
 				//unset($notify_prefs['plugins'][$eplug_folder]);
-				require_once(e_PLUGIN.$eplug_folder.'/e_notify.php');
+				if ($e_notify)
+				{
+					require_once(e_PLUGIN.$eplug_folder.'/e_notify.php');
+				}
 				foreach ($config_events as $event_id => $event_text)
 				{
 					$notify_prefs->removePref('event/'.$event_id);

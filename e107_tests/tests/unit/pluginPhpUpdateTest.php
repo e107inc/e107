@@ -34,6 +34,7 @@ class pluginPhpUpdateTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
+		e107::getConfig('notify')->removePref('plugins/'.$this->folder)->save(false, true, false);
 		e107::getConfig()->removePref('plug_installed/'.$this->folder)->removePref(self::PREFERENCE)->save(false, true, false);
 		$this->getModule('\Helper\Unit')->deleteAppFile($this->declarationFile());
 
@@ -70,6 +71,16 @@ class pluginPhpUpdateTest extends \Codeception\Test\Unit
 		$stored = $this->updateTo('2.0', '');
 
 		self::assertArrayNotHasKey($this->folder, $stored['plug_installed']);
+	}
+
+	public function testAPluginThatNoLongerNotifiesIsUpdated()
+	{
+		e107::getConfig('notify')->setPref('plugins/'.$this->folder, 1)->save(false, true, false);
+
+		$this->updateTo('2.0', '');
+
+		self::assertSame('2.0', $this->storedVersion());
+		self::assertArrayNotHasKey($this->folder, (array) e107::getConfig('notify')->clearPrefCache()->load('notify', true)->getPref('plugins'));
 	}
 
 	/**
