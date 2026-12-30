@@ -263,6 +263,8 @@ return [
     'PRFLAN_282' => "Session Save Method",
     'PRFLAN_SESSION_SAVE_METHOD_DATABASE' => "Database",
     'PRFLAN_SESSION_SAVE_METHOD_HELP' => "Where visitors' sessions are kept. With files, one visitor's pages load one after another; without locking, they load side by side and the page that finishes last saves the session.",
+    'PRFLAN_SESSION_SAVE_METHOD_DATABASE_NEEDS_UPDATE' => "\"Database\" can be chosen once the core database structure update has been run.",
+    'PRFLAN_SESSION_SAVE_METHOD_FILES_NEEDS_FOLDER' => "\"Files\" can't be chosen, because PHP's session.save_path isn't a folder that it can write to.",
     'PRFLAN_SESSION_SAVE_METHOD_FILES' => "Files",
     'PRFLAN_SESSION_SAVE_METHOD_NONBLOCKING' => "Files, without locking",
     'PRFLAN_SESSION_SAVE_METHOD_NONBLOCKING_UNREACHABLE' => "PHP's open_basedir keeps e107 out of the session directory, or other accounts may rename what it holds, so sessions are kept in files with locking.",
