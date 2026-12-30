@@ -22,6 +22,9 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 	/** @var int[] */
 	private $saved = array();
 
+	/** @var int[] user_id of each account that a test made */
+	private $members = array();
+
 	protected function _before()
 	{
 		require_once(e_HANDLER . 'mail_manager_class.php');
@@ -33,6 +36,11 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 		{
 			e107::getDb()->delete('mail_recipients', 'mail_detail_id = ' . (int) $id);
 			e107::getDb()->delete('mail_content', 'mail_source_id = ' . (int) $id);
+		}
+
+		foreach($this->members as $id)
+		{
+			e107::getDb()->delete('user', 'user_id = ' . (int) $id);
 		}
 	}
 
@@ -64,25 +72,146 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 		(new e107MailManager())->sendEmails('notify', $this->email('notify'), $recipients);
 		$this->saved[] = $id = (int) $this->lastSavedEmail()['mail_source_id'];
 
-		$sent = array();
-		foreach(array(4, 4) as $limit)
-		{
-			$this->managerWhoseMailer(array(
-				'sendEmail' => function($address) use (&$sent)
-				{
-					$sent[] = $address;
-
-					return true;
-				},
-				'allSent'   => null,
-			))->doEmailTask($limit);
-		}
+		$sent = array_merge($this->runQueue(4), $this->runQueue(4));
 
 		self::assertSame(array_column($recipients, 'mail_recipient_email'), $sent);
 
 		$email = $this->lastSavedEmail();
 		self::assertSame(array($id, 0, 6, MAIL_STATUS_SENT), array_map('intval', array(
 			$email['mail_source_id'], $email['mail_togo_count'], $email['mail_sent_count'], $email['mail_content_status'])));
+	}
+
+	public function testAMemberIsKeptWhenTheLookupFails()
+	{
+		$member = $this->member('mailkept', 'a@example.invalid', 0);
+		$id = $this->queue(array($this->recipient('a@example.invalid', $member)));
+
+		self::assertSame(array(), $this->runQueue(10, array('db2' => array('count', 'user'))));
+		self::assertSame(MAIL_STATUS_PENDING + e107MailManager::E107_EMAIL_MAX_TRIES, (int) e107::getDb()->retrieve('mail_recipients', 'mail_status', 'mail_detail_id = ' . $id));
+		self::assertSame(array('a@example.invalid'), $this->runQueue());
+	}
+
+	/**
+	 * @dataProvider membersSinceTheEmailWasQueued
+	 * @param int|null $status the member's user_ban, or null for a member who is gone
+	 * @param bool $gets
+	 */
+	public function testAQueuedEmailLeavesOutMembersWhoAreGone($status, $gets)
+	{
+		$db = e107::getDb();
+		$member = $this->member('mailgone', 'a@example.invalid', (int) $status);
+		if($status === null)
+		{
+			$db->delete('user', 'user_id = ' . $member);
+		}
+
+		$id = $this->queue(array($this->recipient('a@example.invalid', $member), $this->recipient('b@example.invalid')), array('mail_copy_to' => 'cc@example.invalid', 'mail_bcopy_to' => 'bcc@example.invalid'));
+		$copies = array();
+
+		self::assertSame($gets ? array('a@example.invalid', 'b@example.invalid') : array('b@example.invalid'), $this->runQueue(10, array(), $copies));
+		self::assertSame(array('cc@example.invalid', 'bcc@example.invalid'), array_values(array_filter($copies)), 'The copies go out once, with the first message that is sent');
+
+		$email = $db->retrieve('mail_content', '*', 'mail_source_id = ' . $id);
+		self::assertSame(array(0, $gets ? 2 : 1, 0, MAIL_STATUS_SENT), array_map('intval', array(
+			$email['mail_togo_count'], $email['mail_sent_count'], $email['mail_fail_count'], $email['mail_content_status'])));
+		self::assertSame($gets ? MAIL_STATUS_SENT : MAIL_STATUS_CANCELLED, (int) $db->retrieve('mail_recipients', 'mail_status', 'mail_detail_id = ' . $id . ' ORDER BY mail_target_id LIMIT 1'));
+	}
+
+	public function membersSinceTheEmailWasQueued()
+	{
+		return array(
+			'active'            => array(0, true),
+			'not yet activated' => array(2, true),
+			'mail came back'    => array(3, true),
+			'banned'            => array(1, false),
+			'set to Deleted'    => array(4, false),
+			'closed by itself'  => array(5, false),
+			'removed'           => array(null, false),
+		);
+	}
+
+	public function testAnAddressThatAnotherAccountUsesStillGetsTheEmail()
+	{
+		$gone = $this->member('mailgone', 'same@example.invalid', 1);
+		$here = $this->member('mailhere', 'same@example.invalid', 0);
+		$this->queue(array($this->recipient('same@example.invalid', $gone), $this->recipient('same@example.invalid', $here)));
+
+		self::assertSame(array('same@example.invalid'), $this->runQueue());
+	}
+
+	/**
+	 * @param string $name
+	 * @param string $address
+	 * @param int $status user_ban
+	 * @return int user_id
+	 */
+	private function member($name, $address, $status)
+	{
+		return $this->members[] = (int) e107::getDb()->insert('user', array('user_name' => $name, 'user_loginname' => $name, 'user_email' => $address, 'user_ban' => $status));
+	}
+
+	/**
+	 * @param array $recipients
+	 * @param array $email its fields other than the usual ones
+	 * @return int its mail_source_id
+	 */
+	private function queue(array $recipients, array $email = array())
+	{
+		(new e107MailManager())->sendEmails('notify', $email + $this->email('notify'), $recipients, array('mail_force_queue' => 1));
+
+		return $this->saved[] = (int) $this->lastSavedEmail()['mail_source_id'];
+	}
+
+	/**
+	 * @param int $limit
+	 * @param array $failing database handle of the mail manager => array(method, start of its first argument) whose calls fail
+	 * @param array $copies filled with the addresses that copies went to
+	 * @return string[] the addresses that one run of the queue sends to
+	 */
+	private function runQueue($limit = 10, array $failing = array(), &$copies = array())
+	{
+		$sent = array();
+		$manager = $this->managerWhoseMailer(array(
+			'sendEmail' => function($address, $name, $email) use (&$sent, &$copies)
+			{
+				$sent[] = $address;
+				$copies[] = isset($email['copy_to']) ? $email['copy_to'] : '';
+				$copies[] = isset($email['bcopy_to']) ? $email['bcopy_to'] : '';
+
+				return true;
+			},
+			'allSent'   => null,
+		));
+
+		foreach($failing as $handle => $call)
+		{
+			$db = new \e107\Reflection\ReflectionProperty('e107MailManager', $handle);
+			$db->setValue($manager, $this->databaseThatFails($call[0], $call[1]));
+		}
+
+		$manager->doEmailTask($limit);
+
+		return $sent;
+	}
+
+	/**
+	 * @param string $method
+	 * @param string $start of its first argument
+	 * @return e_db a handle of its own on which such calls fail
+	 */
+	private function databaseThatFails($method, $start)
+	{
+		$real = e107::getDb('mailmanagertest');
+
+		return $this->make(get_class($real), array_map(function($name) use ($real, $method, $start)
+		{
+			return function() use ($real, $name, $method, $start)
+			{
+				$arguments = func_get_args();
+
+				return $name === $method && strpos($arguments[0], $start) === 0 ? false : call_user_func_array(array($real, $name), $arguments);
+			};
+		}, array_combine($names = array('select', 'gen', 'count', 'fetch', 'update', 'escape'), $names)));
 	}
 
 	/**
@@ -843,12 +972,13 @@ class e107MailManagerTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $address
+	 * @param int $member user_id, or 0 for somebody without an account
 	 * @return array
 	 */
-	private function recipient($address)
+	private function recipient($address, $member = 0)
 	{
 		return array(
-			'mail_recipient_id'    => 0,
+			'mail_recipient_id'    => $member,
 			'mail_recipient_email' => $address,
 			'mail_recipient_name'  => 'Mail manager test',
 			'mail_target_info'     => array('USERNAME' => 'Mail manager test'),
