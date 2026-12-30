@@ -84,22 +84,31 @@ class AdminBootstrap5ClassesCest
 
 	public function theScheduleOfATaskIsOneRowOfSelects(AcceptanceTester $I)
 	{
-		$task = $I->haveInDatabase('e107_cron', array(
-			'cron_name'        => 'k5task',
-			'cron_category'    => 'mail',
-			'cron_description' => 'k5task',
-			'cron_function'    => self::TASK,
-			'cron_tab'         => '0 3 * * 1',
-			'cron_lastrun'     => 0,
-			'cron_active'      => 0,
-		));
-
 		$I->loginAsAdmin();
-		$I->amOnPage('/e107_admin/cron.php?mode=main&action=edit&id='.$task);
+		$I->amOnPage('/e107_admin/cron.php?mode=main&action=edit&id='.$this->haveTask($I));
 
 		foreach(array('minute', 'hour', 'day', 'month', 'weekday') as $part)
 		{
 			$I->seeElement("//div[@class='d-grid d-md-flex gap-2']/select[@name='tab[".$part."][]'][@class='form-select']");
+		}
+	}
+
+	public function aScheduleSavedInTheFormIsShownAgain(AcceptanceTester $I)
+	{
+		$form = '/e107_admin/cron.php?mode=main&action=edit&id='.$this->haveTask($I);
+		$shown = array('minute' => array('5', '20'), 'hour' => array('3'), 'day' => array('*'), 'month' => array('*'), 'weekday' => array('1'));
+
+		$I->loginAsAdmin();
+		$I->amOnPage($form);
+		$I->selectOption("//select[@name='tab[minute][]']", $shown['minute']);
+		$I->click("//button[@name='etrigger_submit']");
+		$I->seeInDatabase('e107_cron', array('cron_function' => self::TASK, 'cron_tab' => '5,20 3 * * 1'));
+
+		$I->amOnPage($form);
+
+		foreach($shown as $part => $values)
+		{
+			$I->assertSame($values, $I->grabMultiple("//select[@name='tab[".$part."][]']/option[@selected]", 'value'), $part);
 		}
 	}
 
@@ -140,6 +149,19 @@ class AdminBootstrap5ClassesCest
 			'table_db' => 'user',
 		));
 		$this->seeTableFieldSelects($I);
+	}
+
+	private function haveTask(AcceptanceTester $I)
+	{
+		return $I->haveInDatabase('e107_cron', array(
+			'cron_name'        => 'k5task',
+			'cron_category'    => 'mail',
+			'cron_description' => 'k5task',
+			'cron_function'    => self::TASK,
+			'cron_tab'         => '0 3 * * 1',
+			'cron_lastrun'     => 0,
+			'cron_active'      => 0,
+		));
 	}
 
 	private function seeTableFieldSelects(AcceptanceTester $I)
