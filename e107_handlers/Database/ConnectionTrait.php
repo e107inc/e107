@@ -455,17 +455,29 @@ trait ConnectionTrait
 	}
 
 	/**
-	 * Quote-aware scan for '#table' markers: string literals, backticked
-	 * identifiers and comments are consumed first, so a '#' inside them is
-	 * never treated as a marker. Group 1 captures `#table`, group 2 bare #table.
+	 * Quote-aware pattern: string literals, backticked identifiers and comments match whole, so nothing inside them is ever taken for $wanted.
 	 *
-	 * @var string
+	 * @param string $wanted alternatives to find outside them, tried first; its groups keep their numbers.
+	 * @return string
 	 */
-	private static $markerScan = '/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"|`#([A-Za-z0-9_]+)`|`[^`]*`|\/\*[\s\S]*?\*\/|--[^\r\n]*|#([A-Za-z0-9_]+)/';
+	private static function _outsideQuotes($wanted)
+	{
+		return '/'.$wanted.'|\'(?:[^\'\\\\]++|\\\\.)*+\'|"(?:[^"\\\\]++|\\\\.)*+"|`[^`]*`|\/\*[\s\S]*?\*\/|--[^\r\n]*/';
+	}
+
+	/**
+	 * Pattern for '#table' markers: group 1 captures `#table`, group 2 bare #table.
+	 *
+	 * @return string
+	 */
+	private static function _markerScan()
+	{
+		return self::_outsideQuotes('`#([A-Za-z0-9_]+)`|#([A-Za-z0-9_]+)');
+	}
 
 	/**
 	 * Replace `#table` (and bare #table) markers with physical table names via
-	 * the {@see ConnectionTrait::$markerScan} scan.
+	 * the {@see ConnectionTrait::_markerScan()} scan.
 	 *
 	 * @param string $sql
 	 * @param string|false|null $language null: route for the current language;
@@ -477,7 +489,7 @@ trait ConnectionTrait
 	private function _substituteTableNames($sql, $language = null)
 	{
 		return preg_replace_callback(
-			self::$markerScan,
+			self::_markerScan(),
 			function ($matches) use ($language)
 			{
 				if(!empty($matches[1])) // `#table`
@@ -523,7 +535,7 @@ trait ConnectionTrait
 	{
 		$tables = array();
 
-		if(!preg_match_all(self::$markerScan, $sql, $matches, PREG_SET_ORDER))
+		if(!preg_match_all(self::_markerScan(), $sql, $matches, PREG_SET_ORDER))
 		{
 			return $tables;
 		}
