@@ -29,7 +29,8 @@ class AdminLinkTextCest
 	public function aSubmitButtonKeepsItsLabelAsText(\WebDriverTester $I)
 	{
 		$this->openTheSubmission($I, 'none');
-		$I->executeJS('var form = jQuery("<form>").on("submit", function (event) { event.preventDefault(); }).appendTo("body");'
+		$I->executeJS('document.addEventListener("submit", function (event) { event.preventDefault(); });'
+			.' var form = jQuery("<form>").appendTo("body");'
 			.' jQuery("<button type=\'submit\' data-loading-icon=\'fa-spinner\'>").attr("id", "link-text-button").text(arguments[0]).appendTo(form);'
 			.' e107.attachBehaviors(form[0]);'
 			.' document.getElementById("link-text-button").click();', array(self::TEXT));
