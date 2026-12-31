@@ -385,7 +385,8 @@ class e_search
 				foreach ($search_fields as $field_key => $field)
 				{
 					$regexp = $search_prefs['boundary'] ? '(^|'.$nonWordChar.')'.$quoted_key.$wildcard : $quoted_key;
-					$match_query .= " ".e107::getBB()->comparisonOfReadableTextSql($field, $hideOpen[$field_key], $boolean_regex." REGEXP '".$regexp."'", $findsTextBeforeHide)." ";
+					$test = e107::getBB()->comparisonOfReadableTextSql($field, $hideOpen[$field_key], $boolean_regex." REGEXP '".$regexp."'", $findsTextBeforeHide);
+					$match_query .= $boolean_regex ? " (".$field." IS NULL OR ".$test.") " : " ".$test." ";
 					if ($key_count != count($search_fields)) {
 						$match_query .= $key_operator;
 					}
