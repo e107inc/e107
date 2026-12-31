@@ -26,9 +26,19 @@ class featurebox_setup
 		// echo "custom install 'pre' function<br /><br />";
 	}
 */
-	function install_post($var)
+	/**
+	 * Loads the names of the default categories, which nothing has loaded when an install or update runs.
+	 *
+	 * @return void
+	 */
+	private function loadLan()
 	{
 		e107::includeLan(e_PLUGIN.'featurebox/languages/'.e_LANGUAGE.'_admin_featurebox.php');
+	}
+
+	function install_post($var)
+	{
+		$this->loadLan();
 		$mes = e107::getMessage();
 		
 		$e107_featurebox_category = array(
@@ -116,10 +126,11 @@ class featurebox_setup
 	function upgrade_post($var)
 	{
 		$sql = e107::getDb();
-		$currentVersion = $var->current_plug['plugin_version'];
-		//$newVersion = $var->plug_vars['@attributes']['version'];
-		if($currentVersion == '1.0')
+
+		if(!$sql->select('featurebox_category', 'fb_category_id', "fb_category_template='unassigned'"))
 		{
+			$this->loadLan();
+
 			$query = array();
 			$query['fb_category_id'] = 0;
 			$query['fb_category_title'] = FBLAN_34;
@@ -130,7 +141,7 @@ class featurebox_setup
 			
 			$inserted = $sql->insert('featurebox_category', $query);
 			$status = $inserted ? E_MESSAGE_SUCCESS : E_MESSAGE_ERROR; 
-			e107::getMessage()->add(FBLAN_INSTALL_01, $status);
+			e107::getMessage()->add(LAN_DEFAULT_TABLE_DATA." <strong>featurebox_category</strong>", $status);
 			if($sql->getLastErrorNumber())
 			{
 				e107::getMessage()->addDebug($sql->getLastErrorText().'<br /><pre>'.$sql->getLastQuery().'</pre>');
