@@ -594,7 +594,7 @@ function update_core_database($type = '')
 		}
 
 		$dbv->compileResults();
-		$dbv->runFix(); // Fix entire core database structure and plugins too.
+		$dbv->runFix('', true); // Fix entire core database structure and plugins too.
 
 
 	}
@@ -1512,7 +1512,7 @@ function update_706_to_800($type='')
 		else
 		{
 			$dbv->compileResults();
-			$dbv->runFix(); // Fix entire core database structure and plugins too.
+			$dbv->runFix('', true); // Fix entire core database structure and plugins too.
 		}
 	}
 	
