@@ -9,6 +9,17 @@
 			e107::loadAdminIcons();
 		}
 
+		public function testEveryShortcodeInCoresNavigationTemplatesIsClosed()
+		{
+			$files = glob(e_CORE.'templates/{,*/}navigation_template.php', GLOB_BRACE);
+			self::assertNotEmpty($files);
+
+			foreach($files as $file)
+			{
+				self::assertSame(array(), preg_grep('/\{NAV_[^}]*(\{|<|$)/', file($file, FILE_IGNORE_NEW_LINES)), $file);
+			}
+		}
+
 		public function testAdminLinksLegacy()
 		{
 			$expected = array (

@@ -1236,10 +1236,6 @@ class e_parse
 	public function parseSchemaTemplate($text, $parseSCFiles = true, $extraCodes = null, $mainEntity = null)
 	{
 
-		// Initialize the parser
-		$parse = e107::getScParser();
-		$parse->setMode('schema'); // Set parsing mode for schema
-
 		// Step 1: Decode the JSON input into an array
 		$jsonArray = json_decode($text, true);
 
@@ -1250,6 +1246,9 @@ class e_parse
 			 return false;
 
 		}
+
+		$parse = e107::getScParser();
+		$parse->setMode('schema');
 
 		// Step 3: Recursive function to process the JSON structure
 		$processItems = function (&$item) use (&$processItems, $parse, $parseSCFiles, $extraCodes, $mainEntity)

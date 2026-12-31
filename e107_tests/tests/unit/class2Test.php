@@ -836,10 +836,45 @@
 
 
 		/**
+		 * @dataProvider configurationForms
+		 * @param string $form
+		 */
+		public function testBootingLeavesNoConfigVariableBehind($form)
+		{
+			$output = $this->bootWithConfiguration($form, 'echo "CONFIG-".(array_key_exists("config", $GLOBALS) ? gettype($GLOBALS["config"]) : "ABSENT");');
+
+			self::assertStringContainsString('CONFIG-ABSENT', $output);
+		}
+
+
+		/**
+		 * @return array the two forms e107_config.php comes in, each as PHP that reads the suite's own from $suite
+		 */
+		public static function configurationForms()
+		{
+			return array(
+				'variables, as up to v2.3'  => array('foreach($suite["database"] as $name => $value) { ${"mySQL".($name === "db" ? "defaultdb" : $name)} = $value; } $E107_CONFIG = $suite["other"];'),
+				'an array, as since v2.4'   => array('return $suite;'),
+			);
+		}
+
+
+		/**
 		 * @param array $database settings that replace the suite's own in a copy of its configuration
 		 * @return string what a child booting class2.php from a root holding that copy wrote, error_log() lines included
 		 */
 		private function bootWithDatabaseSettings(array $database)
+		{
+			return $this->bootWithConfiguration('$suite["database"] = '.var_export($database, true).' + $suite["database"]; return $suite;');
+		}
+
+
+		/**
+		 * @param string $form PHP that turns $suite, the suite's own configuration, into the one the child boots with
+		 * @param string $php statements to run once the child has booted
+		 * @return string what the child wrote, error_log() lines included
+		 */
+		private function bootWithConfiguration($form, $php = '')
 		{
 			$root = $this->makeScratchDir('class2Test');
 			$app = APP_PATH.'/';
@@ -849,11 +884,9 @@
 				symlink($app.$entry, $root.$entry);
 			}
 
-			$this->writeScratchFile($root.'e107_config.php', "<?php\n\$config = include ".var_export($app.'e107_config.php', true).";\n"
-				."\$config['database'] = ".var_export($database, true)." + \$config['database'];\n"
-				."return \$config;\n");
+			$this->writeScratchFile($root.'e107_config.php', "<?php\n\$suite = include ".var_export($app.'e107_config.php', true).";\n".$form."\n");
 
-			list($output) = $this->runInBootedCliDefining(array('e_ROOT' => $root), '', '-d error_log=');
+			list($output) = $this->runInBootedCliDefining(array('e_ROOT' => $root), $php, '-d error_log=');
 
 			return implode("\n", $output);
 		}
