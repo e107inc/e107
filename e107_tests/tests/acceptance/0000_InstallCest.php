@@ -147,6 +147,25 @@ class InstallCest
 		$I->seeCorePrefInDatabase('privacy_tier', 'functional');
 	}
 
+	public function installStoresAnEmailAddressWithAnApostropheAsItWasEntered(AcceptanceTester $I)
+	{
+		$I->wantTo("Install e107 with an apostrophe in the administrator's email address, see it stored as I entered it and sign in");
+
+		$this->installe107($I, array('email' => "o'brien@example.com", 'privacy_tier' => 'dark'));
+		$I->seeInDatabase(\Helper\E107Base::E107_MYSQL_PREFIX.'user', array(
+			'user_id'        => 1,
+			'user_loginname' => \Helper\AdminLogin::ADMIN_USER,
+			'user_email'     => "o'brien@example.com",
+			'user_admin'     => 1,
+			'user_perms'     => '0',
+		));
+		$I->seeCorePrefInDatabase('siteadminemail', "o\\'brien@example.com");
+
+		$this->loginToAdmin($I);
+		$I->amOnPage(\Test\PrivacyJourney::DASHBOARD);
+		$I->seeInSource("'s Control Panel");
+	}
+
 	public function installedSiteBlocksTheInstaller(AcceptanceTester $I)
 	{
 		$I->wantTo("Block the interactive installer once the site is installed (fail closed on e107_config.php)");
@@ -486,7 +505,7 @@ class InstallCest
 		$I->fillField('d_name',     \Helper\AdminLogin::ADMIN_USER);
 		$I->fillField('pass1',      \Helper\AdminLogin::ADMIN_PASS);
 		$I->fillField('pass2',      \Helper\AdminLogin::ADMIN_PASS);
-		$I->fillField('email',      'admin@admin.com');
+		$I->fillField('email',      empty($params['email']) ? 'admin@admin.com' : $params['email']);
 
 		$I->click('submit');
 
