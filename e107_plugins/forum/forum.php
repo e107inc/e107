@@ -250,11 +250,11 @@ class forum_front
 						$forum_string .= $this->parse_forum($f);
 					}
 				}
-				if(isset($FORUM_MAIN_PARENT_END))
-				{
-//--			$forum_string .= $tp->simpleParse($FORUM_MAIN_PARENT_END, $pVars);
-					$forum_string .= $tp->parseTemplate($FORUM_MAIN_PARENT_END, true, $this->sc);
-				}
+			}
+
+			if(isset($FORUM_MAIN_PARENT_END))
+			{
+				$forum_string .= $tp->parseTemplate($FORUM_MAIN_PARENT_END, true, $this->sc);
 			}
 		}
 
