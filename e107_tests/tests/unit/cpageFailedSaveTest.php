@@ -55,6 +55,18 @@ class cpageFailedSaveTest extends \Codeception\Test\Unit
 		}
 	}
 
+	public function testClearingTheChapterNameLeavesTheStoredNameIntact()
+	{
+		$query = 'mode=cat&action=edit&id='.$this->chapter;
+		$shown = $this->posted($this->open($query), 'chapter_name');
+		self::assertSame(self::TITLE, $shown['chapter_name']);
+
+		$this->open($query, array('chapter_name' => '') + $shown);
+
+		$name = e107::getDb()->retrieve('page_chapters', 'chapter_name', 'chapter_id = '.(int) $this->chapter);
+		self::assertSame(self::TITLE, $name);
+	}
+
 	public function testAnUntouchedCustomFieldSurvivesARefusedSave()
 	{
 		$this->open('mode=page&action=create', array(
@@ -137,9 +149,10 @@ class cpageFailedSaveTest extends \Codeception\Test\Unit
 
 	/**
 	 * @param string $page
-	 * @return array|null what the page form on the page posts when nobody touches it, parsed as PHP parses a request body
+	 * @param string $field name of a control identifying the form
+	 * @return array|null what the form on the page posts when nobody touches it, parsed as PHP parses a request body
 	 */
-	private function posted($page)
+	private function posted($page, $field = 'page_title')
 	{
 		$document = new DOMDocument();
 		$errors = libxml_use_internal_errors(true);
@@ -148,7 +161,7 @@ class cpageFailedSaveTest extends \Codeception\Test\Unit
 		libxml_use_internal_errors($errors);
 
 		$path = new DOMXPath($document);
-		$form = $path->query("//form[.//*[@name='page_title']]")->item(0);
+		$form = $path->query("//form[.//*[@name='$field']]")->item(0);
 
 		if($form === null)
 		{
