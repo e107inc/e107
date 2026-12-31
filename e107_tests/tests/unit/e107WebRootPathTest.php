@@ -204,6 +204,26 @@ class e107WebRootPathTest extends \Test\Unit
 				'e_REQUEST_URI' => '/o%27brien/e107_admin/admin.php',
 				'e_ADMIN_AREA'  => true,
 			)),
+			"a real folder's own space"                   => array('sub dir', '/sub dir/e107_admin/admin.php', '/sub%20dir/e107_admin/admin.php', 'e107_admin', array(
+				'e_SELF'        => 'http://localhost/sub%20dir/e107_admin/admin.php',
+				'e_REQUEST_URI' => '/sub%20dir/e107_admin/admin.php',
+				'e_ADMIN_AREA'  => true,
+			)),
+			"a real folder's own braces"                  => array('{site}', '/{site}/e107_admin/admin.php', '/%7Bsite%7D/e107_admin/admin.php', 'e107_admin', array(
+				'e_SELF'        => 'http://localhost/%7Bsite%7D/e107_admin/admin.php',
+				'e_REQUEST_URI' => '/%7Bsite%7D/e107_admin/admin.php',
+				'e_ADMIN_AREA'  => true,
+			)),
+			"a real folder's own space and parentheses"   => array('New folder (2)', '/New folder (2)/e107_admin/admin.php', '/New%20folder%20(2)/e107_admin/admin.php', 'e107_admin', array(
+				'e_SELF'        => 'http://localhost/New%20folder%20(2)/e107_admin/admin.php',
+				'e_REQUEST_URI' => '/New%20folder%20(2)/e107_admin/admin.php',
+				'e_ADMIN_AREA'  => true,
+			)),
+			"a real folder's own bar, as it reads"        => array('a|b', '/a|b/e107_admin/admin.php', '/a|b/e107_admin/admin.php', 'e107_admin', array(
+				'e_SELF'        => 'http://localhost/a|b/e107_admin/admin.php',
+				'e_REQUEST_URI' => '/a|b/e107_admin/admin.php',
+				'e_ADMIN_AREA'  => true,
+			)),
 		);
 	}
 
@@ -216,11 +236,12 @@ class e107WebRootPathTest extends \Test\Unit
 		return array(
 			array('', '/index.php', '', '/'),
 			array('', '/e107/news.php', '', '/e107/'),
-			array('e107/sub dir', '/e107/sub dir/news.php', '', '/e107/sub dir/'),
+			array('e107/sub dir', '/e107/sub dir/news.php', '', '/e107/sub%20dir/'),
 			array('', '/e107_admin/admin.php', 'e107_admin', '/'),
 			array('', '/e107/e107_admin/admin.php', 'e107_admin', '/e107/'),
 			array('', '/e107_plugins/forum/forum.php', 'e107_plugins/forum', '/'),
-			array('sub dir', '/sub dir/e107_plugins/forum/forum.php', 'e107_plugins/forum', '/sub dir/'),
+			array('sub dir', '/sub dir/e107_plugins/forum/forum.php', 'e107_plugins/forum', '/sub%20dir/'),
+			array('sub dir', '/sub dir/e107_admin/admin.php', 'e107_admin', '/sub%20dir/'),
 			array('', '/sites/e107.php5/index.php', '', '/sites/e107.php5/'),
 			array('', '/sites/my.php.site/index.php', '', '/sites/my.php.site/'),
 			array('sites/e107.php', '/sites/e107.php/news.php', '', '/sites/e107.php/'),
@@ -229,9 +250,12 @@ class e107WebRootPathTest extends \Test\Unit
 			array("o'brien", "/o'brien/news.php", '', "/o'brien/"),
 			array("o'brien", "/o'brien/e107_admin/admin.php", 'e107_admin', "/o'brien/"),
 			array("o'brien", "/o'brien/e107_plugins/forum/forum.php", 'e107_plugins/forum', "/o'brien/"),
-			array('{site}', '/{site}/news.php', '', '/{site}/'),
-			array('{site}', '/{site}/e107_admin/admin.php', 'e107_admin', '/{site}/'),
-			array('{site}', '/{site}/e107_plugins/forum/forum.php', 'e107_plugins/forum', '/{site}/'),
+			array('{site}', '/{site}/news.php', '', '/%7Bsite%7D/'),
+			array('{site}', '/{site}/e107_admin/admin.php', 'e107_admin', '/%7Bsite%7D/'),
+			array('{site}', '/{site}/e107_plugins/forum/forum.php', 'e107_plugins/forum', '/%7Bsite%7D/'),
+			array('New folder (2)', '/New folder (2)/news.php', '', '/New%20folder%20(2)/'),
+			array("a\t\"#<>?^`{}\x7F\xC3\xA9 b", "/a\t\"#<>?^`{}\x7F\xC3\xA9 b/news.php", '', '/a%09%22%23%3C%3E%3F%5E%60%7B%7D%7F%C3%A9%20b/'),
+			array('a|b', '/a|b/news.php', '', '/a|b/'),
 		);
 	}
 
@@ -283,12 +307,12 @@ class e107WebRootPathTest extends \Test\Unit
 		$folder = rtrim($root.'/'.$scriptFolder, '/');
 
 		$php = "define('e107_INIT', true); "
-			."define('e_ROOT', ".var_export($folder.'/', true)."); "
+			."define('e_ROOT', ".self::asciiExpressionFor($folder.'/')."); "
 			."\$_SERVER['SCRIPT_NAME'] = ".self::asciiExpressionFor($scriptName)."; "
-			.(($scriptFile === '') ? '' : "\$_SERVER['SCRIPT_FILENAME'] = ".var_export($folder.'/'.$scriptFile, true)."; ")
+			.(($scriptFile === '') ? '' : "\$_SERVER['SCRIPT_FILENAME'] = ".self::asciiExpressionFor($folder.'/'.$scriptFile)."; ")
 			."\$_SERVER['HTTP_HOST'] = 'localhost'; "
 			."require ".var_export(self::suiteRoot().'/e107_handlers/core_functions.php', true)."; "
-			."require ".var_export($root.'/e107_handlers/e107_class.php', true)."; "
+			."require ".self::asciiExpressionFor($root.'/e107_handlers/e107_class.php')."; "
 			."\$e107 = e107::getInstance(); "
 			."\$e107->setDirs(array()); "
 			."\$e107->set_paths(); "
