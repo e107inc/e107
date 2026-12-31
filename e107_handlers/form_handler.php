@@ -156,6 +156,8 @@ class e_form
 	protected   $_field_warnings = array();
 	private     $_inline_token;
 	private static $_copyable_assets = false;
+	private static $_drawn_editor_areas;
+	private $_keeps_untouched;
 
 	/** @var bool whether {@see e_form::createFieldValue()} is reading a field whose save stores what is posted */
 	private $savedAsPosted = false;
@@ -2554,6 +2556,116 @@ class e_form
 	}
 
 	/**
+	 * @internal
+	 * @param array    $posted the texts posted for a form's editor areas, by the name each is posted under
+	 * @param array    $stored the texts the save would replace, by the same names
+	 * @param callable $draw   draws those editor areas for the stored texts, as the form does and in the form's order; not called when the request lists every one of them under e-untouched
+	 * @return array the entries of $stored that are strings PHP does not call empty and whose editor area was posted back as the form showed it, or is listed in the request under e-untouched, where the editor names an area left untouched; e-untouched leaves $_POST the first time this is asked
+	 */
+	public function untouchedEditorAreas(array $posted, array $stored, callable $draw)
+	{
+		$listed = $this->listedUntouched();
+		$untouched = array();
+		$compared = array();
+
+		foreach(array_intersect_key($stored, $posted) as $name => $text)
+		{
+			if(!self::isTextToKeep($text))
+			{
+				continue;
+			}
+
+			if(in_array((string) $name, $listed, true))
+			{
+				$untouched[$name] = $text;
+			}
+			else
+			{
+				$compared[$name] = $text;
+			}
+		}
+
+		if(!$compared)
+		{
+			return $untouched;
+		}
+
+		$editor = e107::wysiwyg(null, true);
+		$recorder = self::$_drawn_editor_areas;
+		self::$_drawn_editor_areas = array();
+
+		try
+		{
+			call_user_func($draw);
+			$drawn = self::$_drawn_editor_areas;
+		}
+		finally
+		{
+			self::$_drawn_editor_areas = $recorder;
+			e107::wysiwyg($editor);
+		}
+
+		foreach(array_intersect_key($drawn, $compared) as $name => $content)
+		{
+			$shown = self::editorAreaText($content);
+
+			if($shown !== null && $this->tp->isUnchangedPost($posted[$name], $shown, array('type' => 'bbarea')))
+			{
+				$untouched[$name] = $compared[$name];
+			}
+		}
+
+		return $untouched;
+	}
+
+	/**
+	 * @return array what the request listed under e-untouched, which is moved out of $_POST the first time this is asked
+	 */
+	private function listedUntouched()
+	{
+		if(isset($_POST['e-untouched']))
+		{
+			e107::setRegistry('core/form/untouched', is_array($_POST['e-untouched']) ? $_POST['e-untouched'] : array());
+			unset($_POST['e-untouched']);
+		}
+
+		return (array) e107::getRegistry('core/form/untouched');
+	}
+
+	/**
+	 * @param mixed $stored a stored value
+	 * @return bool whether a save may keep it for an editor area posted back untouched: a string PHP does not call empty, so neither '' nor '0'
+	 */
+	private static function isTextToKeep($stored)
+	{
+		return is_string($stored) && !empty($stored);
+	}
+
+	/**
+	 * @param mixed $content what an editor area hands its text area
+	 * @return string|null the text a browser shows in that text area, null where PHP cannot tell what a browser makes of the content
+	 */
+	private static function editorAreaText($content)
+	{
+		if(!is_string($content) || preg_match('//u', $content) !== 1 || stripos($content, '</textarea') !== false)
+		{
+			return null;
+		}
+
+		preg_match_all('/&[#a-zA-Z][0-9a-zA-Z]*;?/', $content, $references);
+
+		foreach($references[0] as $reference)
+		{
+			if(html_entity_decode($reference, ENT_QUOTES | ENT_HTML5, 'UTF-8') === $reference)
+			{
+				return null;
+			}
+		}
+
+		return html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	}
+
+	/**
 	 * @param string $value text with its entities decoded
 	 * @return string the text as an element's content, its markup characters encoded so it cannot close the element
 	 */
@@ -2573,6 +2685,7 @@ class e_form
 	 * @param string $size     : small | medium | large
 	 * @param array  $options  {
 	 *  @type bool wysiwyg  when set to false will disable wysiwyg if active.
+	 *  @type string|null keepsUntouched internal to core and the bundled plugins: the stored text the area shows, where the form's save keeps the stored text of an area posted back untouched, as {@see e_form::untouchedEditorAreas()} tells it; null or absent where it keeps none. The text area then carries data-keeps-untouched, unless that text is not a string, is one PHP calls empty, or a browser may read the area's content differently from PHP.
 	 *  @type string class override class.
 	 *                         }
 
@@ -2693,14 +2806,9 @@ class e_form
 		<div class='field-spacer'><!-- --></div>\n";
 
 
-		if($source !== null || $leftOut)
-		{
-			e107::lan('tinymce4');
-			$sentence = ($source !== null) ? defset('LAN_TMCE_AS_SOURCE') : str_replace('[x]', implode(', ', $leftOut), defset('LAN_TMCE_NOT_KEPT'));
-			$ret .= "<div class='alert alert-warning'>".$this->asElementContent($sentence)."</div>\n";
-		}
+		$wysiwyg = e107::wysiwyg();
 
-		if($source === null && e107::wysiwyg() === true) // && $wysiwyg !== false)
+		if($source === null && $wysiwyg === true)
 		{
 			$eParseList = e107::getConfig()->get('e_parse_list');
 
@@ -2720,17 +2828,34 @@ class e_form
 					}
 				}
 			}
+		}
 
-            if (!check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN))) 
-            {
-                $ret .=	e107::getBB()->renderButtons($template,$help_tagid);
-            }
+		if(self::$_drawn_editor_areas !== null)
+		{
+			self::$_drawn_editor_areas[$name] = $value;
 
-        }
-        elseif($source === null)
-        {
-            $ret .=	e107::getBB()->renderButtons($template,$help_tagid);
-        }
+			return '';
+		}
+
+		if(isset($options['keepsUntouched']) && self::isTextToKeep($options['keepsUntouched']) && self::editorAreaText($value) !== null)
+		{
+			$options['data-keeps-untouched'] = 1;
+		}
+
+		unset($options['keepsUntouched']);
+
+		if($source !== null || $leftOut)
+		{
+			e107::lan('tinymce4');
+			$notKept = empty($options['data-keeps-untouched']) ? 'LAN_TMCE_NOT_KEPT' : 'LAN_TMCE_NOT_KEPT_ONCE_CHANGED';
+			$sentence = ($source !== null) ? defset('LAN_TMCE_AS_SOURCE') : str_replace('[x]', implode(', ', $leftOut), defset($notKept));
+			$ret .= "<div class='alert alert-warning'>".$this->asElementContent($sentence)."</div>\n";
+		}
+
+		if($source === null && ($wysiwyg !== true || !check_class(e107::getConfig()->get('post_html', e_UC_MAINADMIN))))
+		{
+			$ret .=	e107::getBB()->renderButtons($template,$help_tagid);
+		}
 
 		$ret .=	$this->textarea($name, $value, $rows, $cols, $options, $counter); // higher thank 70 will break some layouts.
 
@@ -7497,7 +7622,7 @@ var_dump($select_options);*/
 			break;
 
 			case 'bbarea':
-				$options = array('counter' => varset($parms['counter'], false)); 
+				$options = array('counter' => varset($parms['counter'], false), 'keepsUntouched' => $this->_keeps_untouched);
 				// Media = media-category owner used by media-manager. 
 				$ret =  vartrue($parms['pre']).$this->bbarea($key, $this->asElementContent($value), vartrue($parms['template']), vartrue($parms['media'],'_common_image'), vartrue($parms['size'], 'medium'),$options ).vartrue($parms['post']);
 			break;
@@ -8705,7 +8830,19 @@ var_dump($select_options);*/
 				$leftCell = "<span{$required_class}>".defset(vartrue($att['title']), vartrue($att['title'])). '</span>' .$required.$label;
 
 				$leftCell .= $this->help(varset($att['help']));
-				$rightCell = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $this->withShownValue($model, $valPath, $att), varset($model_required[$key], array()), $model->getId());
+
+				$textPath = empty($att['multilan']) ? $valPath : $valPath.'/'.e_LANGUAGE;
+				$keepsUntouched = $this->_keeps_untouched;
+				$this->_keeps_untouched = ($att['type'] === 'bbarea' && $model instanceof e_front_model && $model->keepsUntouched($textPath)) ? $model->getData($textPath) : null;
+
+				try
+				{
+					$rightCell = $this->renderElement($keyName, $this->createFieldValue($model, $valPath, $att), $this->withShownValue($model, $valPath, $att), varset($model_required[$key], array()), $model->getId());
+				}
+				finally
+				{
+					$this->_keeps_untouched = $keepsUntouched;
+				}
 
 
 				$att['writeParms'] = $writeParms;
@@ -8750,7 +8887,7 @@ var_dump($select_options);*/
 	 * @param e_front_model $model
 	 * @param string        $path the field's data path
 	 * @param array         $att  the field's declaration, whose 'data' says how $model gives an array, and how the save reads the field only where $model holds no data type for it; a true 'savedAsPosted' says that the save stores what is posted, whatever $model holds, as it does without a rule for the data type json, and for code where the current user may post HTML; 'savedWhole' as {@see e_form::plainTextValue()} takes it
-	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, an editor box as {@see e_form::bbareaValue()} does, a choice, or one that $model saves as safestr without a rule, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
+	 * @return mixed the field's value as its create or edit form shows it: a link address as posted or stored, byte for byte, one shown without an input as {@see e_form::keptValue()} gives it, a multi-language field whose text for the current language was posted as that text alone, by language, an editor box as {@see e_form::bbareaValue()} does, a choice, or one that $model saves as safestr without a rule, through {@see e_front_model::getIfPosted()}, an array the model gives packed as stored for a hidden box and as {@see e_form::storedArrayValue()} gives it for any other, everything else as {@see e_form::unlessPosted()} gives it
 	 */
 	protected function createFieldValue($model, $path, $att)
 	{
@@ -8801,6 +8938,12 @@ var_dump($select_options);*/
 		}
 
 		$type = varset($att['type']);
+		$language = $path.'/'.e_LANGUAGE;
+
+		if (!empty($att['multilan']) && is_string($model->getPostedData($language)))
+		{
+			return array(e_LANGUAGE => ($type === 'bbarea') ? $this->bbareaValue($model, $language) : $model->getIfPosted($language));
+		}
 
 		$isChoice = in_array($type, array('dropdown', 'comma', 'radio', 'checkboxes'), true);
 		$stored = $model->getData($path);

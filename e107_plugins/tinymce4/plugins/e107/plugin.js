@@ -8,30 +8,334 @@
  * Contributing: http://www.tinymce.com/contributing
  */
 
-/*global tinymce:true */
-
-(function() {
+(function(plugin) {
 	var answerWord = 'e107-' + Math.random().toString(36).slice(2);
 	var heldPrefix = answerWord + '-';
+	var heldValuePrefix = 'e107-' + Math.random().toString(36).slice(2) + '-';
+	var tinymce = window.tinymce;
+	var hugerte = window.hugerte;
 
-	tinymce.create('tinymce.plugins.e107Plugin', {
+	function register(engine) {
+		var methods = plugin(engine, answerWord, heldPrefix, heldValuePrefix);
+
+		if (engine.create)
+		{
+			engine.create('tinymce.plugins.e107Plugin', methods);
+			engine.PluginManager.add('e107', engine.plugins.e107Plugin);
+
+			return;
+		}
+
+		engine.PluginManager.add('e107', function() {
+			return engine.extend({}, methods);
+		});
+	}
+
+	if (tinymce && typeof tinymce.init === 'function' && tinymce.PluginManager)
+	{
+		register(tinymce);
+	}
+
+	if (hugerte && typeof hugerte.init === 'function' && hugerte !== tinymce)
+	{
+		register(hugerte);
+	}
+}(function(tinymce, answerWord, heldPrefix, heldValuePrefix) {
+	var lookAtSourceCode = null;
+
+	function registryOf(editor) {
+		return editor.ui && editor.ui.registry;
+	}
+
+	function option(editor, name) {
+		return editor.options ? editor.options.get(name) : editor.settings[name];
+	}
+
+	function addButton(editor, name, title, icons, action) {
+		var registry = registryOf(editor);
+
+		if (registry) {
+			registry.addButton(name, {tooltip: title, icon: icons.registered, onAction: action});
+			return;
+		}
+
+		editor.addButton(name, {text: '', title: title, icon: icons.tinymce4, onclick: action});
+	}
+
+	function addMediaManagerButton(editor, url, name, title, icons, query, height) {
+		addButton(editor, name, title, icons, function () {
+			var dialog = {
+				title: 'Media Manager',
+				url: url + '/mediamanager.php?' + query,
+				width: 1050,
+				height: height
+			};
+
+			if (registryOf(editor)) {
+				editor.windowManager.openUrl(dialog);
+				return;
+			}
+
+			dialog.id = 'media-manager';
+			editor.windowManager.open(dialog);
+		});
+	}
+
+	function insertBbcode(editor, url, code) {
+		var s = code.trim();
+
+		var html = $.ajax({
+			type: 'POST',
+			url: url +'/parser.php',
+			data: { content: s, mode: 'tohtml' },
+			async       : false,
+
+			dataType: 'html',
+			error: function (request, status, error) {
+				console.log(request.responseText);
+			}
+		}).responseText;
+
+		editor.insertContent('<x-bbcode alt="' + btoa(s) + '">' + html + '</x-bbcode>   ');
+	}
+
+	function openBbcodeDialog(editor, url) {
+		if (registryOf(editor)) {
+			editor.windowManager.open({
+				title: 'Insert e107 BBcode',
+				body: {
+					type: 'panel',
+					items: [
+						{type: 'input', name: 'code', label: 'BbCode', placeholder: 'eg. [b]bold[/b]'}
+					]
+				},
+				buttons: [
+					{type: 'cancel', text: 'Cancel'},
+					{type: 'submit', text: 'Ok', primary: true}
+				],
+				onSubmit: function (api) {
+					insertBbcode(editor, url, api.getData().code);
+					api.close();
+				}
+			});
+			return;
+		}
+
+		editor.windowManager.open({
+			title: 'Insert e107 BBcode',
+			body: [
+				{type: 'textbox', name: 'code', label: 'BbCode', text: 'widget', size: 80, tooltip: 'eg. [b]bold[/b]', autofocus: true}
+			],
+			onsubmit: function (e) {
+				insertBbcode(editor, url, e.data.code);
+			}
+		});
+	}
+
+	function addAnimationMenu(editor, name, text, icons, toggles) {
+		var registry = registryOf(editor);
+		var items = [];
+		var i;
+
+		function toggle(format) {
+			return function () {
+				tinymce.activeEditor.formatter.toggle(format);
+			};
+		}
+
+		for (i = 0; i < toggles.length; i++) {
+			items.push(registry
+				? {type: 'menuitem', text: toggles[i][0], onAction: toggle(toggles[i][1])}
+				: {text: toggles[i][0], onclick: toggle(toggles[i][1])});
+		}
+
+		if (registry) {
+			registry.addMenuButton(name, {text: text, icon: icons.registered, fetch: function (callback) {
+				callback(items);
+			}});
+			return;
+		}
+
+		editor.addButton(name, {type: 'menubutton', text: text, icon: icons.tinymce4, menu: items});
+	}
+
+	function alertText(editor, text) {
+		editor.windowManager.alert(registryOf(editor) ? tinymce.DOM.encode(text) : text);
+	}
+
+	/** Has look(e, close) called when the Source code window that asks for the text now is confirmed, before what is in e.data.code goes back to the editor; e.preventDefault() keeps it from there. */
+	function onSourceCodeSubmit(editor, look) {
+		var windows = editor.windowManager.windows;
+		var win = windows && windows[windows.length - 1];
+
+		if (registryOf(editor)) {
+			lookAtSourceCode = look;
+			setTimeout(function () {
+				lookAtSourceCode = null;
+			}, 0);
+			return;
+		}
+
+		if (win && win.find('#code')[0]) {
+			win.find('form')[0].on('submit', function (e) {
+				look(e, function () {
+					win.close();
+				});
+			}, true);
+		}
+	}
+
+	function withALookAtTheSourceCode(dialog) {
+		var look = lookAtSourceCode;
+
+		if (!look || !dialog.initialData || typeof dialog.initialData.code !== 'string') {
+			return dialog;
+		}
+
+		return tinymce.extend({}, dialog, {onSubmit: function (api) {
+			var e = new Event('submit', {cancelable: true});
+
+			e.data = api.getData();
+			look(e, api.close);
+
+			if (!e.defaultPrevented) {
+				dialog.onSubmit(api);
+			}
+		}});
+	}
+
+	function withThePreviewKeptFromTheSite(dialog) {
+		var preview = dialog.initialData && dialog.initialData.preview;
+		var frames = tinymce.grep(dialog.body && dialog.body.items || [], function (item) {
+			return item.type === 'iframe' && item.name === 'preview';
+		});
+
+		if (!preview || !frames.length) {
+			return dialog;
+		}
+
+		return tinymce.extend({}, dialog, {initialData: tinymce.extend({}, dialog.initialData, {
+			preview: '<iframe sandbox="allow-scripts" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0" srcdoc="' + tinymce.DOM.encode(preview) + '"></iframe>'
+		})});
+	}
+
+	function changeDialogs(editor) {
+		var open = editor.windowManager.open;
+
+		editor.windowManager.open = function (dialog, params) {
+			return open.call(this, withThePreviewKeptFromTheSite(withALookAtTheSourceCode(dialog)), params);
+		};
+	}
+
+	function dropParagraphsTheParseMakesInAQuote(editor) {
+		var textHoldsNoEmptyOne = false;
+
+		editor.on('BeforeSetContent', function (e) {
+			textHoldsNoEmptyOne = e.format !== 'raw' && !/<p\b[^<>]*(?:\/>|>[ \t\r\n\f]*<(?:\/p|br)\b)/i.test(e.content);
+		});
+
+		editor.on('SetContent', function () {
+			textHoldsNoEmptyOne = false;
+		});
+
+		editor.on('PreInit', function () {
+			editor.parser.addNodeFilter('p', function (paragraphs) {
+				paragraphs.forEach(function (paragraph) {
+					var only = paragraph.firstChild;
+					var bare = paragraph.attributes.length === 0 && only === paragraph.lastChild && (!only || only.name === 'br');
+
+					if (textHoldsNoEmptyOne && bare && paragraph.parent && paragraph.parent.name === 'blockquote') {
+						paragraph.remove();
+					}
+				});
+			});
+		});
+	}
+
+	function readStrikesAsStyledSpans(editor) {
+		editor.on('PreInit', function () {
+			editor.parser.removeNodeFilter('strike');
+			editor.parser.addNodeFilter('strike', function (strikes) {
+				strikes.forEach(function (strike) {
+					var style = editor.dom.parseStyle(strike.attr('style') || '');
+
+					style['text-decoration'] = 'line-through';
+					strike.name = 'span';
+					strike.attr('style', editor.dom.serializeStyle(style));
+				});
+			});
+		});
+	}
+
+	function keepTheClassOfATableWhosePropertiesChange(editor) {
+		var table, was;
+
+		editor.on('BeforeExecCommand', function (e) {
+			if (e.command === 'mceTableProps' && !editor.options.get('table_class_list').length) {
+				table = editor.dom.getParent(editor.selection.getStart(), 'table');
+				was = table && editor.dom.getAttrib(table, 'class');
+			}
+		});
+
+		editor.on('CloseWindow', function () {
+			setTimeout(function () {
+				table = undefined;
+			}, 0);
+		});
+
+		editor.on('TableModified', function (e) {
+			if (table && e.table === table) {
+				editor.dom.setAttrib(table, 'class', was);
+				editor.addVisual(table);
+			}
+		});
+	}
+
+	return {
 		
 		init : function(ed,url) {
 
 			var t = this;
+			var registry = registryOf(ed);
 			var getContent = ed.getContent;
 			var save = ed.save;
+			var isKept = false;
+			var isLoaded = false;
+			var isReadAtLoad = false;
+			var asLoaded;
+			var unlist = function() {
+				t['_e107_list'](ed, false);
+			};
+			var openDialog = function() {
+				openBbcodeDialog(ed, url);
+			};
 
             console.log('Initializing e107 TinyMce Plugin');
 
+			if (ed.options)
+			{
+				tinymce.each(['e107_not_read', 'e107_not_converted', 'e107_not_saved', 'e107_not_kept', 'e107_not_kept_once_changed', 'e107_left_out', 'e107_as_source'], function(name) {
+					ed.options.register(name, {processor: 'string[]'});
+				});
+			}
+
 			ed.on('beforeSetContent', function(e)
 			{
+				var box = ed.getElement();
+
 				if (e.format === 'raw')
 				{
 					return;
 				}
 
-		        e.content = t['_e107_bbcode2html'](e.content, url, ed, e.selection === true);
+				if (e.load && !isLoaded && box.value === box.defaultValue && box.hasAttribute('data-keeps-untouched'))
+				{
+					isKept = true;
+					box.addEventListener('input', unlist);
+					ed.on('remove', unlist);
+				}
+
+		        e.content = t['_e107_bbcode2html'](e.paste ? t['_e107_releaseHandlers'](e.content) : e.content, url, ed, e.selection === true, isKept && !isLoaded);
 
 				if (typeof e.content === 'string')
 				{
@@ -47,9 +351,41 @@
 				}
 			}, true);
 
-			ed.on('ResolveName', function(e) {
-				e.name = ed.dom.encode(e.name);
+			ed.on('LoadContent', function() {
+				if (isLoaded)
+				{
+					return;
+				}
+
+				isLoaded = true;
+
+				if (!isKept)
+				{
+					return;
+				}
+
+				isReadAtLoad = true;
+
+				try
+				{
+					ed.getContent();
+				}
+				catch (error)
+				{
+					isKept = false;
+				}
+				finally
+				{
+					isReadAtLoad = false;
+				}
 			});
+
+			if (!registry)
+			{
+				ed.on('ResolveName', function(e) {
+					e.name = ed.dom.encode(e.name);
+				});
+			}
 
 			ed.on('SetContent undo redo', function() {
 				t['_e107_breakMarks'](ed);
@@ -60,6 +396,19 @@
 				var hold = function() {
 					t['_e107_holdHandlers'](doc);
 				};
+
+				var setHTML = ed.dom.setHTML;
+
+				ed.dom.setHTML = function() {
+					setHTML.apply(ed.dom, arguments);
+					hold();
+				};
+
+				ed.parser.addAttributeFilter('id,name', function(nodes, attributeName) {
+					tinymce.each(nodes, function(node) {
+						node.attr(attributeName, t['_e107_heldValue'](node.name, attributeName, t['_e107_releaseHandlers'](node.attr(attributeName))));
+					});
+				});
 
 				ed.on('SetContent undo redo', hold, true);
 				new MutationObserver(hold).observe(doc, {childList: true, subtree: true});
@@ -82,7 +431,7 @@
 				{
 					if (error !== t['_e107_stopped'] && !(args && args.no_events))
 					{
-						t['_e107_stop'](ed, {}, ed.settings.e107_not_read[0]);
+						t['_e107_stop'](ed, {}, option(ed, 'e107_not_read')[0]);
 					}
 
 					throw error;
@@ -121,6 +470,7 @@
 						if (node.firstChild && node.firstChild.value)
 						{
 							node.firstChild.value = node.firstChild.value.replace(/<(?=\/noscript)/gi, '&lt;');
+							node.firstChild.raw = true;
 						}
 					});
 				});
@@ -142,6 +492,18 @@
           //      console.log(e);
           //      alert(e.content); // remove comment to test.
 
+				if (isReadAtLoad)
+				{
+					asLoaded = e.content;
+
+					return;
+				}
+
+				if (isKept && e.get && e.save)
+				{
+					t['_e107_list'](ed, e.content === asLoaded);
+				}
+
 				if (e.set) {
 					e.content = t['_e107_bbcode2html'](e.content, url, ed);
 				}
@@ -159,138 +521,55 @@
 			});
 			
 
-		// Emoticons 
-		//	ed.addButton('e107-bbcode', {
-				ed.addMenuItem('e107-bbcode', {
-				text: 'e107 BBcode',
-				context: 'insert',
-				icon: 'code',
-				onclick: function() {
-					// Open window
-										
-					ed.windowManager.open({
-						title: 'Insert e107 BBcode',
-						body: [
-							{type: 'textbox', name: 'code', label: 'BbCode', text: 'widget', size: 80, tooltip: 'eg. [b]bold[/b]', autofocus: true} //,
-                        //    {type: 'textbox', name: 'parm', label: 'Parameters'}
-						],
-						onsubmit: function(e) {
+			if (!tinymce.html.SaxParser)
+			{
+				dropParagraphsTheParseMakesInAQuote(ed);
+				readStrikesAsStyledSpans(ed);
+				keepTheClassOfATableWhosePropertiesChange(ed);
+			}
 
-							s = e.data.code;
-							s = s.trim(s);
+			if (registry)
+			{
+				changeDialogs(ed);
 
-							var html = $.ajax({
-								type: 'POST',
-								url: url +'/parser.php',
-								data: { content: s, mode: 'tohtml' },
-								async       : false,
+				ed.on('PreInit', function() {
+					var parse = ed.parser.parse;
+					var serialize = ed.serializer.serialize;
 
-								dataType: 'html',
-								success: function(html) {
-								  return html;
-								},
-								error: function (request, status, error) {
-                                    console.log(request.responseText);
-                                }
-							}).responseText;
+					ed.parser.parse = function(html, args) {
+						return parse(t['_e107_withNamesHeld'](html), args);
+					};
 
-							html = '<x-bbcode alt=\"'+btoa(s)+'\">' + html + '</x-bbcode>   ' ;
+					ed.serializer.serialize = function(node, args) {
+						var page = document.implementation.createHTMLDocument('');
+						var copy = page.body.appendChild(page.importNode(node, true));
 
+						return serialize(t['_e107_holdNames'](page) ? copy : node, args);
+					};
+				});
 
+				ed.on('PastePreProcess', function(e) {
+					e.content = t['_e107_withNamesHeld'](e.content);
+				});
 
-							
+				registry.addMenuItem('e107-bbcode', {text: 'e107 BBcode', icon: 'sourcecode', onAction: openDialog});
+			}
+			else
+			{
+				ed.addMenuItem('e107-bbcode', {text: 'e107 BBcode', context: 'insert', icon: 'code', onclick: openDialog});
+			}
 
-							// Insert content when the window form is submitted
-					//		console.log(url);
-					//		console.log(html);
-							ed.insertContent(html);
-						}
-					});
-				}
-			});
-			
+			addMediaManagerButton(ed, url, 'e107-image', 'Insert Media-Manager Image', {tinymce4: 'image', registered: 'image'}, 'image', 680);
+			addMediaManagerButton(ed, url, 'e107-video', 'Insert Media-Manager Video', {tinymce4: 'media', registered: 'embed'}, 'video', 650);
+			addMediaManagerButton(ed, url, 'e107-glyph', 'Insert Media-Manager Glyph', {tinymce4: 'charmap', registered: 'insert-character'}, 'glyph', 650);
 
-			// Media Manager Button 
-			ed.addButton('e107-image', {
-				text: '',
-				title: 'Insert Media-Manager Image',
-				icon: 'image',
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?image',
-						width: 1050,
-						height: 680,
-						id: 'media-manager'
-					});
-				}
-			});
-			
-					// Media Manager Button 
-			ed.addButton('e107-video', {
-				text: '',
-				title: 'Insert Media-Manager Video',
-				icon: 'media',
-				resizable : 'no',
-                inline : 'yes',
-                close_previous : 'no',
-                
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?video',
-						width: 1050,
-						height: 650,
-						id: 'media-manager'
-					});
-				}
-			});
-			
-			ed.addButton('e107-glyph', {
-				text: '',
-				title: 'Insert Media-Manager Glyph',
-				icon: 'charmap',
-				onclick: function() {
-					
-					ed.windowManager.open({
-						title: 'Media Manager',
-						url: url + '/mediamanager.php?glyph',
-						width: 1050,
-						height: 650,
-						id: 'media-manager'
-
-					});
-				}
-			});
-
-
-		// TODO place animate.css options in here --------------
-  		ed.addButton('e107-animate', { //TODO  MUST added 'e107-animate' button to templates/mainadmin.xml
-
-            type: 'menubutton',
-
-            text: 'todo',
-
-           icon: 'charmap',
-
-            menu: [
-
-                { text: 'fadeIn', onclick: function() {tinymce.activeEditor.formatter.toggle('alignleft');}}, // TODO get this working to toggle css classes.
-
-                { text: 'fadeInDown', onclick: function() {tinymce.activeEditor.formatter.toggle('aligncenter');}},
-
-                { text: 'fadeInDownBig', onclick: function() {tinymce.activeEditor.formatter.toggle('alignright');}},
-
-                { text: 'fadeInLeft', onclick: function() {tinymce.activeEditor.formatter.toggle('alignjustify');}},
-
-            ]
-
-        });
-
-		// -------------------
-			
+			// TODO place animate.css options in here, get this working to toggle css classes, and add the 'e107-animate' button to templates/mainadmin.xml
+			addAnimationMenu(ed, 'e107-animate', 'todo', {tinymce4: 'charmap', registered: 'insert-character'}, [
+				['fadeIn', 'alignleft'],
+				['fadeInDown', 'aligncenter'],
+				['fadeInDownBig', 'alignright'],
+				['fadeInLeft', 'alignjustify']
+			]);
 		},
 
 		getInfo: function() {
@@ -303,6 +582,30 @@
 		},
 
 		// Private methods
+
+		/**
+		 * Tells the form's save whether to keep the stored text of the editor's box: listed under e-untouched[], the box was left as it was loaded.
+		 */
+		_e107_list : function(ed, isUntouched) {
+			var box = ed.getElement();
+			var listing = this['_e107_listing'];
+
+			if (listing && listing.parentNode)
+			{
+				listing.parentNode.removeChild(listing);
+			}
+
+			this['_e107_listing'] = null;
+
+			if (isUntouched)
+			{
+				listing = this['_e107_listing'] = document.createElement('input');
+				listing.type = 'hidden';
+				listing.name = 'e-untouched[]';
+				listing.value = box.name;
+				box.parentNode.insertBefore(listing, box.nextSibling);
+			}
+		},
 
 		/**
 		 * TinyMCE finds its own marks in the editor's HTML as text, when it keeps an undo step or inserts something, so content that spells one is respelled.
@@ -383,8 +686,9 @@
 
 			tinymce.each(own(tree, 'querySelectorAll').call(tree, '*'), function(element) {
 				var attributes = tinymce.toArray(own(element, 'attributes'));
-				var values = tinymce.map(attributes, function(attribute) { return attribute.value; });
-				var content = own(element, 'nodeName') === 'TEMPLATE' && own(element, 'content');
+				var tag = own(element, 'nodeName');
+				var values = tinymce.map(attributes, function(attribute) { return t['_e107_heldValue'](tag, attribute.name, attribute.value); });
+				var content = tag === 'TEMPLATE' && own(element, 'content');
 				var isAfterHeld = false;
 
 				tinymce.each(attributes, function(attribute) {
@@ -423,8 +727,66 @@
 			});
 		},
 
+		/**
+		 * Returns the text with {@see _e107_holdNames()} done, or as it is where that finds nothing.
+		 */
+		_e107_withNamesHeld : function(html) {
+			var own = this['_e107_own'];
+			var page = new DOMParser().parseFromString('<body>' + html, 'text/html');
+
+			if (!this['_e107_holdNames'](page))
+			{
+				return html;
+			}
+
+			tinymce.each(own(page, 'querySelectorAll').call(page, 'pre,textarea,listing'), function(element) {
+				var first = element.firstChild;
+
+				if (first && first.nodeType === 3 && first.nodeValue.charAt(0) === '\n')
+				{
+					first.nodeValue = '\n' + first.nodeValue;
+				}
+			});
+
+			return own(page, 'body').innerHTML;
+		},
+
+		/**
+		 * Gives every name and id that clashes, whatever element has it, the value {@see _e107_heldValue()} gives a form's, and returns whether there was one.
+		 */
+		_e107_holdNames : function(tree) {
+			var t = this;
+			var own = t['_e107_own'];
+			var isHeld = false;
+
+			tinymce.each(own(tree, 'querySelectorAll').call(tree, '*'), function(element) {
+				tinymce.each(tinymce.toArray(own(element, 'attributes')), function(attribute) {
+					var value = t['_e107_heldValue']('form', attribute.name, attribute.value);
+
+					if (attribute.value !== value)
+					{
+						attribute.value = value;
+						isHeld = true;
+					}
+				});
+			});
+
+			return isHeld;
+		},
+
+		/**
+		 * The value an attribute has while the text is in the editor: another one for a name or id by which a form or the document would answer with this element instead of its own property.
+		 */
+		_e107_heldValue : function(tag, attributeName, value) {
+			var isClash = /^(?:name|id)$/i.test(attributeName)
+				&& /^(?:button|embed|fieldset|form|iframe|img|input|object|output|select|textarea)$/i.test(tag)
+				&& (value in document || value in document.createElement('form'));
+
+			return isClash ? heldValuePrefix + value : value;
+		},
+
 		_e107_releaseHandlers : function(html) {
-			return typeof html === 'string' ? html.split(heldPrefix).join('') : html;
+			return typeof html === 'string' ? html.split(heldPrefix).join('').split(heldValuePrefix).join('') : html;
 		},
 
 		/**
@@ -432,14 +794,8 @@
 		 */
 		_e107_watchSourceCode : function(ed, url) {
 			var t = this;
-			var win = ed.windowManager.windows[ed.windowManager.windows.length - 1];
 
-			if (!win || !win.find('#code')[0])
-			{
-				return;
-			}
-
-			win.find('form')[0].on('submit', function(e) {
+			onSourceCodeSubmit(ed, function(e, close) {
 				var text = e.data.code;
 				var answer = t['_e107_ask'](url, { content: text, mode: 'tobbcode' });
 
@@ -453,14 +809,14 @@
 
 				if (answer.failed)
 				{
-					ed.windowManager.alert(ed.settings.e107_not_converted[0]);
+					alertText(ed, option(ed, 'e107_not_converted')[0]);
 
 					return;
 				}
 
-				win.close();
+				close();
 				t['_e107_goOnAsSource'](ed, text);
-			}, true);
+			});
 		},
 
 		_e107_goOnAsSource : function(ed, text) {
@@ -471,7 +827,7 @@
 			ed.remove();
 
 			note.className = 'alert alert-warning';
-			note.textContent = ed.settings.e107_as_source[0];
+			note.textContent = option(ed, 'e107_as_source')[0];
 			box.parentNode.insertBefore(note, box);
 			box.value = text.indexOf('[html]') === -1 ? '[html]' + text + '[/html]' : text;
 			box.focus();
@@ -513,7 +869,7 @@
 				ed.windowManager.close();
 			}
 
-			ed.windowManager.alert(text);
+			alertText(ed, text);
 
 			throw this['_e107_stopped'] = new Error('The text was not handed over');
 		},
@@ -554,20 +910,20 @@
 					return s;
 				}
 
-				this['_e107_stop'](ed, e, ed.settings.e107_not_converted[0]);
+				this['_e107_stop'](ed, e, option(ed, 'e107_not_converted')[0]);
 			}
 
-			if (answer.leftOut && isNew && e.save)
+			if (answer.leftOut && isNew && e.save && !this['_e107_listing'])
 			{
 				this['_e107_told'] = told + ' ' + answer.leftOut;
-				this['_e107_stop'](ed, e, this['_e107_naming'](ed.settings.e107_not_saved, answer.leftOut));
+				this['_e107_stop'](ed, e, this['_e107_naming'](option(ed, 'e107_not_saved'), answer.leftOut));
 			}
 
 			return answer.text;
 		},
 
 		// BBCode -> HTML from PunBB dialect
-		_e107_bbcode2html : function(s, url, ed, isHtml) {
+		_e107_bbcode2html : function(s, url, ed, isHtml, isKeptUntouched) {
 			s = tinymce.trim(s);
 
 			if(s === '')
@@ -582,7 +938,9 @@
 
 			if (answer.leftOut)
 			{
-				this['_e107_tellLeftOut'](ed, isHtml ? ed.settings.e107_left_out : ed.settings.e107_not_kept, answer.leftOut);
+				var ifSaved = isKeptUntouched ? option(ed, 'e107_not_kept_once_changed') : option(ed, 'e107_not_kept');
+
+				this['_e107_tellLeftOut'](ed, isHtml ? option(ed, 'e107_left_out') : ifSaved, answer.leftOut);
 			}
 
 			if (answer.leftOut && isHtml)
@@ -592,8 +950,5 @@
 
 			return answer.failed && isHtml ? s : answer.text;
 		}
-	});
-
-	// Register plugin
-	tinymce.PluginManager.add('e107', tinymce.plugins.e107Plugin);
-})();
+	};
+}));

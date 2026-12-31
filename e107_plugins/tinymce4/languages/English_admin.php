@@ -19,4 +19,6 @@ return [
     'TMCEALAN_6' => "Code-Highlight CSS class.",
     'TMCEALAN_7' => "Use frontend style",
     'TMCEALAN_8' => "When enabled, the editor will use the style of the frontend theme. (when supported)",
+    'LAN_TINYMCE4_ENGINE' => "Editor engine",
+    'LAN_TINYMCE4_ENGINE_HELP' => "Default leaves the choice to e107, and a later version may change it. Switching converts nothing by itself: a text stays as it is stored until somebody edits it, and is then saved by the engine in use. You can switch back at any time.",
 ];

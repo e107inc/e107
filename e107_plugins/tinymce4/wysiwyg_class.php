@@ -8,10 +8,36 @@ class wysiwyg
 	private $configName;
 	private $bootstrapVersion;
 
-	/** @var array<string, string> engine => the function that starts it */
-	private static $init = array(
-		'tinymce4' => 'tinymce.init',
-		'hugerte'  => 'hugerte.init',
+	/** @var string the engine a site uses while the plugin's `engine` preference names none it can load */
+	private static $defaultEngine = 'tinymce4';
+
+	/**
+	 * @var array<string, array{script: string, global: string, preInit: string, aliases: string[], insertCommand: string, options: string}> engine, its folder under `engines/` => what a page needs to run it
+	 *
+	 * `script`: the file in its folder that a page loads.
+	 * `global`: what the script names itself, and whose init() starts it.
+	 * `preInit`: the global the script reads its base and suffix from.
+	 * `aliases`: the globals callers name an engine by, set to this one unless an engine already holds them.
+	 * `insertCommand`: the editor command that inserts HTML a dialog hands over.
+	 * `options`: a function, in JavaScript, that takes the options and returns what init() is given; empty where init() is given them as they are.
+	 */
+	private static $engines = array(
+		'tinymce4' => array(
+			'script'        => 'tinymce.min.js',
+			'global'        => 'tinymce',
+			'preInit'       => 'tinyMCEPreInit',
+			'aliases'       => array(),
+			'insertCommand' => 'mceInsertRawHTML',
+			'options'       => '',
+		),
+		'hugerte'  => array(
+			'script'        => 'hugerte.min.js',
+			'global'        => 'hugerte',
+			'preInit'       => 'hugerte',
+			'aliases'       => array('tinymce', 'tinyMCE'),
+			'insertCommand' => 'mceInsertContent',
+			'options'       => '(function(options) { var setup = options.setup; if(typeof setup === "function") { options.setup = function(editor) { try { setup.call(this, editor); } catch(error) { window.console.error(error); } }; } return options; })',
+		),
 	);
 
 	/**
@@ -21,7 +47,7 @@ class wysiwyg
 	 * `plugins`: the plugins it is not asked to load.
 	 * `external_plugins`: the plugins of e107's own it is not asked to load.
 	 * `toolbar`: toolbar item => what it calls that item.
-	 * `defaults`: option => TinyMCE 4's default, given unless the template names a value.
+	 * `defaults`: option => the value under which it does what TinyMCE 4 does by default, given unless the template names a value.
 	 * `without`: TinyMCE 4 plugin it has made part of itself => the options that keep that part off, given while the template neither loads the plugin nor names a value.
 	 * For `defaults` and `without`, not for `set`, a template names no value by white space alone, by a number equal to zero or by an element that holds no text.
 	 * `set`: option => value, given whatever the template says.
@@ -30,7 +56,7 @@ class wysiwyg
 		'hugerte' => array(
 			'options'          => array('language', 'language_url', 'theme', 'theme_url', 'skin', 'skin_url'),
 			'plugins'          => array('bbcode', 'colorpicker', 'contextmenu', 'emoticons', 'fullpage', 'hr', 'imagetools', 'legacyoutput', 'noneditable', 'paste', 'print', 'spellchecker', 'tabfocus', 'textcolor', 'textpattern', 'toc'),
-			'external_plugins' => array('compat3x', 'example', 'smileys'),
+			'external_plugins' => array('compat3x', 'example'),
 			'toolbar'          => array(
 				'styleselect'    => 'styles',
 				'formatselect'   => 'blocks',
@@ -39,6 +65,18 @@ class wysiwyg
 			),
 			'defaults'         => array(
 				'paste_data_images' => false,
+				'menu'              => '{"insert": {"title": "Insert", "items": "image link media addcomment pageembed template inserttemplate codesample inserttable accordion | charmap emoticons hr | pagebreak nonbreaking anchor tableofcontents footnotes | mergetags | insertdatetime e107-bbcode"}}',
+				'custom_elements'   => '{"x-bbcode": {"extends": "span", "attributes": ["alt"]}}',
+				'table_use_colgroups' => false,
+				'formats' => '{'
+					.'"strikethrough": [{"inline": "span", "styles": {"textDecoration": "line-through"}, "exact": true}, {"inline": "strike", "remove": "all"}],'
+					.' "removeformat": [{"selector": "b,strong,em,i,font,u,strike,sub,sup,dfn,code,samp,kbd,var,cite,mark,q,del,ins", "remove": "all", "split": true, "expand": false, "block_expand": true, "deep": true}, {"selector": "span", "attributes": ["style", "class"], "remove": "empty", "split": true, "expand": false, "deep": true}, {"selector": "*", "attributes": ["style", "class"], "split": false, "expand": false, "deep": true}],'
+					.' "alignleft": [{"selector": "figure.image", "collapsed": false, "classes": "align-left", "ceFalseOverride": true, "preview": "font-family font-size"}, {"selector": "figure,p,h1,h2,h3,h4,h5,h6,td,th,tr,div,ul,ol,li,pre", "styles": {"textAlign": "left"}, "inherit": false, "preview": "font-family font-size"}, {"selector": "img,audio,video,table", "collapsed": false, "styles": {"float": "left"}, "preview": "font-family font-size"}, {"selector": ".mce-preview-object,[data-ephox-embed-iri]", "ceFalseOverride": true, "styles": {"float": "left"}}],'
+					.' "alignright": [{"selector": "figure.image", "collapsed": false, "classes": "align-right", "ceFalseOverride": true, "preview": "font-family font-size"}, {"selector": "figure,p,h1,h2,h3,h4,h5,h6,td,th,tr,div,ul,ol,li,pre", "styles": {"textAlign": "right"}, "inherit": false, "preview": "font-family font-size"}, {"selector": "img,audio,video,table", "collapsed": false, "styles": {"float": "right"}, "preview": "font-family font-size"}, {"selector": ".mce-preview-object,[data-ephox-embed-iri]", "ceFalseOverride": true, "styles": {"float": "right"}}]'
+					.'}',
+				'force_hex_color' => 'rgb_only',
+				'inline_boundaries_selector' => 'a[href],code,.mce-annotation',
+				'end_container_on_empty_block' => false,
 			),
 			'without'          => array(
 				'noneditable' => array(
@@ -81,8 +119,15 @@ class wysiwyg
 	function renderConfig($config='')
 	{
 		$this->getConfig($config);
+		$engine = self::$engines[$this->getEngine()['name']];
 		$text = "\n /* TinyMce Config: ".$this->configName." */\n\n";
-		$text .= self::$init[$this->engine()]."({\n";
+
+		foreach($engine['aliases'] as $alias)
+		{
+			$text .= 'if(!window.'.$alias.' || typeof window.'.$alias.'.init !== "function") { window.'.$alias.' = '.$engine['global']."; }\n";
+		}
+
+		$text .= $engine['global'].'.init('.($engine['options'] === '' ? '' : $engine['options'].'(')."{\n";
 /*
 		$text .= "save_onsavecallback: function() {console.log('Save'); },\n";
 
@@ -95,7 +140,7 @@ class wysiwyg
 
 		$text .= $this->config; // Moc: temporary fix for BC with PHP 5.3: https://github.com/e107inc/e107/issues/614
 
-		$text .= "\n});";
+		$text .= "\n}".($engine['options'] === '' ? '' : ')').');';
 
 
 
@@ -247,13 +292,37 @@ class wysiwyg
 	}
 
 	/**
-	 * @return string the engine the plugin's `engine` preference names, 'tinymce4' while it names none the plugin has
+	 * The editor engine this site uses, for a page that loads the engine's script itself: the one the plugin's `engine` preference names while that engine's script is readable, the default otherwise.
+	 *
+	 * @return array{name: string, base: string, script: string, preInit: string, insertCommand: string} `name`: its folder under `engines/`; `base`: that folder's address on the site; `script`: the file in it that a page loads; `preInit`: the global the script reads its base and suffix from; `insertCommand`: the editor command that inserts HTML a dialog hands over
 	 */
-	private function engine()
+	public function getEngine()
 	{
-		$engine = e107::pref('tinymce4', 'engine');
+		$name = e107::pref('tinymce4', 'engine');
 
-		return is_string($engine) && isset(self::$init[$engine]) ? $engine : 'tinymce4';
+		if(!is_string($name) || !isset(self::$engines[$name]) || !is_readable(e_PLUGIN.self::engineFolder($name).'/'.self::$engines[$name]['script']))
+		{
+			$name = self::$defaultEngine;
+		}
+
+		$engine = self::$engines[$name];
+
+		return array(
+			'name'          => $name,
+			'base'          => e_PLUGIN_ABS.self::engineFolder($name),
+			'script'        => $engine['script'],
+			'preInit'       => $engine['preInit'],
+			'insertCommand' => $engine['insertCommand'],
+		);
+	}
+
+	/**
+	 * @param string $name
+	 * @return string the engine's folder, from the plugins' folder
+	 */
+	private static function engineFolder($name)
+	{
+		return 'tinymce4/engines/'.$name;
 	}
 
 	/**
@@ -262,7 +331,7 @@ class wysiwyg
 	 */
 	private function forEngine(array $options)
 	{
-		$engine = $this->engine();
+		$engine = $this->getEngine()['name'];
 
 		if(!isset(self::$dialects[$engine]))
 		{
@@ -516,6 +585,7 @@ class wysiwyg
 		{
 			$ret['e107_not_saved'] = $this->message('LAN_TMCE_NOT_SAVED');
 			$ret['e107_not_kept'] = $this->message('LAN_TMCE_NOT_KEPT');
+			$ret['e107_not_kept_once_changed'] = $this->message('LAN_TMCE_NOT_KEPT_ONCE_CHANGED');
 			$ret['e107_left_out'] = $this->message('LAN_TMCE_LEFT_OUT');
 			$ret['e107_as_source'] = $this->message('LAN_TMCE_AS_SOURCE');
 		}

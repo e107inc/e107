@@ -76,9 +76,11 @@ modules:
         # Fixture themes and the site switched onto them, shared with acceptance.
         - \Helper\ThemeFixture
         - \Helper\Probe
+        - \Helper\ExtendedFieldFixture
         - \Helper\PageRequests
         - \Helper\Editor
         - \Helper\NewsForm
+        - \Helper\MediaFixture
         - \Helper\JQueryEffects
         # After SiteDb: the dump load leaves e107's pref cache stale.
         - \Helper\PrefCacheReset

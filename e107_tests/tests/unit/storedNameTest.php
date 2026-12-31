@@ -32,6 +32,7 @@ class storedNameTest extends \Test\Unit
 	protected function _before()
 	{
 		$this->restoreLocale = $this->withLocale(LC_CTYPE, array('C.UTF-8', 'C.utf8', 'en_US.UTF-8'));
+		e107::getDb()->truncate('online');
 	}
 
 	protected function _after()

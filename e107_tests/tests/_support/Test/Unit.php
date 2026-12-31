@@ -48,6 +48,12 @@ class Unit extends \Codeception\Test\Unit
 	/** The names a Turkish locale goes by, for {@see Unit::withLocale()}. */
 	const TURKISH_LOCALE = array('tr_TR.UTF-8', 'tr_TR.utf8');
 
+	/** An admin UI page's query for the edit form of a record, up to the record's id. */
+	const ADMIN_UI_EDIT = 'mode=main&action=edit&id=';
+
+	/** An admin UI page's query for the form of a new record. */
+	const ADMIN_UI_CREATE = 'mode=main&action=create';
+
 	/** @var int addresses handed out so far, across every test in the run */
 	private static $visitorsSeated = 0;
 
@@ -143,7 +149,7 @@ class Unit extends \Codeception\Test\Unit
 	 */
 	protected function untouchedSubmission($page, $field)
 	{
-		$path = self::pageXPath($page);
+		$path = self::pageXPath(self::withTextAreasAsText($page));
 		$form = $path->query("//form[.//*[@name=".var_export((string) $field, true)."]]")->item(0);
 
 		if($form === null)
@@ -164,6 +170,31 @@ class Unit extends \Codeception\Test\Unit
 		parse_str(implode('&', $body), $posted);
 
 		return $posted;
+	}
+
+	/**
+	 * @param string $page
+	 * @param string $field the name of a control of the form
+	 * @return array what the form on $page that holds $field posts when nobody touches it; fails where the page has no such form
+	 */
+	protected function untouchedForm($page, $field)
+	{
+		$form = $this->untouchedSubmission($page, $field);
+		self::assertNotNull($form, "the form is not on the page:\n".$page);
+
+		return $form;
+	}
+
+	/**
+	 * @param string $page
+	 * @return string the page with the content of every text area outside a script or a comment written so that libxml reads it as a browser does: as text up to the end tag, whatever markup it holds
+	 */
+	private static function withTextAreasAsText($page)
+	{
+		return preg_replace_callback('#<script\b.*?</script\s*>|<!--.*?-->|(<textarea\b[^>]*>)(.*?)(?=</textarea\b)#is', function ($part)
+		{
+			return isset($part[1]) ? $part[1].str_replace('<', '&lt;', $part[2]) : $part[0];
+		}, $page);
 	}
 
 	/**
@@ -786,6 +817,25 @@ class Unit extends \Codeception\Test\Unit
 		{
 			putenv('QUERY_STRING');
 		}
+	}
+
+	/**
+	 * @param array|null $post what a form posts, or null for no post
+	 * @return string PHP for a booted child's seed that posts it with the request's token
+	 */
+	protected static function postSeed($post)
+	{
+		return $post === null ? '' : '$_POST = '.var_export($post, true)." + array('e-token' => defset('e_TOKEN')); ";
+	}
+
+	/**
+	 * @param array $post what an admin UI form posts
+	 * @param string $trigger the name of the button that saves it
+	 * @return array the post of a press of that button that asks to come back to the edit form
+	 */
+	protected static function adminUiSave(array $post, $trigger = 'etrigger_submit')
+	{
+		return array($trigger => 'update', '__after_submit_action' => 'edit') + $post;
 	}
 
 	/**

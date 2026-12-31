@@ -61,6 +61,7 @@ class featureboxCategoryUpgradeTest extends \Test\Unit
 
 		$sql->createQueryBuilder()->delete('featurebox_category')
 			->where('fb_category_id', '>', 200)->execute();
+		$sql->execute('ALTER TABLE `'.MPREFIX.'featurebox_category` AUTO_INCREMENT = 1');
 
 		if($this->hadTemplateKey && !$this->hasIndex('fb_category_template'))
 		{

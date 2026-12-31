@@ -622,6 +622,7 @@ class e_pref extends e_front_model
 			$this->_data = $result['stored'];
 			$this->data_has_changed = false; //reset status
 			$this->resetJournal(); //stored data now matches, nothing left pending
+			$this->setParam('unsaved', null);
 
 			if($result['status'] === 'unchanged')
 			{
