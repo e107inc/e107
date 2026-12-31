@@ -45,11 +45,11 @@ class ThemeHandlerFrontEndCest
 	/** An ordinary member: no user_admin, no user_perms. */
 	const MEMBER = 'p7thmember';
 
-	/** What the attack writes into the core preference set. */
-	const OWNED_ADMINCSS = 'p7th-owned.css';
+	/** What the attack writes into the core preference set: an admin skin bootstrap3 offers, so only the permission check stands in its way. */
+	const OWNED_ADMINCSS = 'css/corporate.css';
 
-	/** What the positive control writes, from an entry point that may. */
-	const LEGITIMATE_ADMINCSS = 'p7th-legitimate.css';
+	/** What the positive control writes, from an entry point that may: an admin skin bootstrap3 offers, as the Theme Manager stores no other. */
+	const LEGITIMATE_ADMINCSS = 'css/kadmin.css';
 
 	/**
 	 * A theme that is not the one the site is running, resolved per request.

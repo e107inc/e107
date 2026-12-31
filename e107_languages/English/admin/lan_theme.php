@@ -144,3 +144,5 @@ define("TPVLAN_97", "This theme requires a newer version of e107.");
 define("LAN_THEME_OPTIONS_NOT_SAVED", "Theme options were not saved.");
 define("TPVLAN_REFUSED_TOKEN_MISSING", "The theme was not copied, because the link carried no security token. Start it from the Theme Manager's create form rather than from a bookmark or a link on another site.");
 define("TPVLAN_REFUSED_NOT_SITE_THEME", "The theme options were not saved, because the form named a theme that is not the site theme. Make it the site theme first, then save its options.");
+define("TPVLAN_REFUSED_LAYOUT_NOT_DECLARED", "The theme options were not saved, because the form named a layout the site theme does not declare. Reload the Theme Manager and save its options again.");
+define("TPVLAN_REFUSED_ADMINCSS_NOT_DECLARED", "The admin area options were not saved, because the form named a stylesheet the admin theme does not declare. Reload the Theme Manager and save them again.");

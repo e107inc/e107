@@ -11,6 +11,7 @@ class eRouterTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\CorePrefs;
+	use \Test\Redirects;
 
 	/**
 	 * user.php reads its query string positionally as from.records.order, so a
@@ -188,14 +189,8 @@ class eRouterTest extends \Codeception\Test\Unit
 	{
 		$restoreUrlConfig = $this->withUrlConfig(array('news' => 'core/sef'));
 		$restorePrefs = $this->withCorePrefs(array('url_main_module' => $mainModule, 'url_error_redirect' => $redirectOnError));
-		$redirection = e107::getRedirect();
 		$redirects = array();
-		e107::setRegistry('core/e107/singleton/redirection', $this->make('redirection', array(
-			'redirect' => function ($url, $replace = true, $status = null) use (&$redirects)
-			{
-				$redirects[] = array($url, $status);
-			},
-		)));
+		$restoreRedirection = $this->withRedirectsRecorded($redirects);
 		$query = $_GET;
 		$legacy = eFront::isLegacy();
 		$_GET = array('route' => $parameter, 'kept' => 'yes');
@@ -217,7 +212,7 @@ class eRouterTest extends \Codeception\Test\Unit
 		{
 			$_GET = $query;
 			eFront::isLegacy($legacy);
-			e107::setRegistry('core/e107/singleton/redirection', $redirection);
+			$restoreRedirection();
 			$restorePrefs();
 			$restoreUrlConfig();
 		}
