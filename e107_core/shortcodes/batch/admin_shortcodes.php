@@ -254,7 +254,7 @@ class admin_shortcodes extends e_shortcode
 			catch(\Error $e)
 			{
 				ob_clean();
-				e107::getMessage()->addDebug($helpfile.' stopped at line '.$e->getLine().': '.$e->getMessage());
+				e107::getMessage()->addDebugStopped($helpfile, $e);
 			}
 
 			$help_text .= ob_get_clean();
@@ -528,7 +528,15 @@ class admin_shortcodes extends e_shortcode
 							$text = '';
 							if (is_readable(e_PLUGIN.$val.'/e_latest.php'))
 							{
-								include_once(e_PLUGIN.$val.'/e_latest.php');
+								try
+								{
+									include_once(e_PLUGIN.$val.'/e_latest.php');
+								}
+								catch(\Error $e)
+								{
+									e107::getMessage()->addDebugStopped(e_PLUGIN.$val.'/e_latest.php', $e);
+								}
+
 								if(!class_exists($val. '_latest'))
 								{
 									trigger_error('<strong>' .$val . '</strong> is using a deprecated e_latest method. See plugin: _blank/e_dashboard.php ', E_USER_DEPRECATED);
@@ -1055,7 +1063,14 @@ class admin_shortcodes extends e_shortcode
 					}
 					elseif (is_readable(e_PLUGIN.$plugin_path.'/plugin.php'))
 					{
-						include(e_PLUGIN.$plugin_path.'/plugin.php');
+						try
+						{
+							include(e_PLUGIN.$plugin_path.'/plugin.php');
+						}
+						catch(\Error $e)
+						{
+							e107::getMessage()->addDebugStopped(e_PLUGIN.$plugin_path.'/plugin.php', $e);
+						}
 					}
 
 					// Links Plugins
@@ -1367,7 +1382,15 @@ class admin_shortcodes extends e_shortcode
 							if (is_readable(e_PLUGIN.$val.'/e_status.php'))
 							{
 								
-								include_once(e_PLUGIN.$val.'/e_status.php');
+								try
+								{
+									include_once(e_PLUGIN.$val.'/e_status.php');
+								}
+								catch(\Error $e)
+								{
+									e107::getMessage()->addDebugStopped(e_PLUGIN.$val.'/e_status.php', $e);
+								}
+
 								if(!class_exists($val. '_status'))
 								{
 									trigger_error('<strong>' .$val . '</strong> is using a deprecated e_status method method. See plugin: _blank/e_dashboard.php ', E_USER_DEPRECATED);

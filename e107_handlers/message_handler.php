@@ -311,6 +311,23 @@ class eMessage
 	}
 
 	/**
+	 * Names a plugin's or theme's own file that ended in an error and was passed over, in a debug message, in the debug log, which also reaches a page whose messages are printed already, and in the server's error log, where PHP would have put the error.
+	 *
+	 * @internal
+	 * @param string $file
+	 * @param \Error $error
+	 * @return eMessage
+	 */
+	public function addDebugStopped($file, $error)
+	{
+		$stopped = $file.' stopped at line '.$error->getLine().': '.$error->getMessage();
+		e107::getDebug()->log($stopped);
+		error_log('e107: '.$stopped);
+
+		return $this->addDebug($stopped);
+	}
+
+	/**
 	 * Add message to a _SESSION type stack
 	 * If $message is array, $message[0] will be the message stack and
 	 * $message[1] the message itself
