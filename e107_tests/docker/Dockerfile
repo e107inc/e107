@@ -109,6 +109,7 @@ RUN set -eux; \
         docker-php-ext-install -j"$(nproc)" \
             bz2 \
             curl \
+            exif \
             gd \
             intl \
             mbstring \
@@ -127,6 +128,7 @@ RUN set -eux; \
         fi; \
         docker-php-ext-install -j"$(nproc)" \
             bz2 \
+            exif \
             gd \
             intl \
             mysqli \
