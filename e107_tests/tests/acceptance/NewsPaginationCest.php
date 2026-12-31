@@ -6,12 +6,6 @@
  * cast, so PHP 8 threw "Unsupported operand types: string - int" and the news
  * page became a fatal error. A scanner's SQL-injection probe in the query string
  * was enough to trigger it, which is how the reporter found it.
- *
- * Only the ITEMVIEW arm of the switch is reachable here, and that is not a gap
- * in the fixture: $this->action is the first dot-separated field of the whole
- * query string, so any URL carrying ?page= lands in default:. The NEWSLIST_LIMIT
- * arm needs a query string that is exactly cat/all/tag/author, which leaves no
- * room for a page parameter.
  */
 class NewsPaginationCest
 {
@@ -28,6 +22,7 @@ class NewsPaginationCest
 
 	public function _before(AcceptanceTester $I)
 	{
+		$I->haveSitePrefUntilAfter('news_default_template', 'default');
 		$I->haveSitePrefUntilAfter('news_pagination', 'page');
 		$I->haveSitePrefUntilAfter('newsposts', 1);
 
