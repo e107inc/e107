@@ -3,6 +3,7 @@
 
 	class languageTest extends \Codeception\Test\Unit
 	{
+		use \Test\BootedCli;
 
 		/** @var language */
 		protected $lan;
@@ -22,6 +23,12 @@
 
 		}
 
+
+		public function testTheMemberPageGivesAV1TemplateItsRatingLabel()
+		{
+			self::assertStringContainsString('PHRASE=Rating.',
+				$this->renderInBootedCli('user.php', "register_shutdown_function(function() { echo 'PHRASE=', defset('LAN_406', 'undefined'), '.'; }); "));
+		}
 
 		public function testLanguageHelpFiles()
 		{
