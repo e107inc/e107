@@ -478,12 +478,7 @@ DATA;
 		// to nothing, mirroring production where no e_search config exists
 		// under lan_dutch_news.
 		require_once(__DIR__ . '/fixtures/FakeFulltextIndexerFixture.php');
-		$fakeIndexer = new FakeFulltextIndexerFixture();
-
-		// $this->dbv is a Codeception mock subclass, so reflect the declaring
-		// class to reach the private property rather than the mock instance.
-		$prop = new ReflectionProperty('db_verify', 'fulltextIndexer');
-		$prop->setValue($this->dbv, $fakeIndexer);
+		FakeFulltextIndexerFixture::giveTo($this->dbv, array('news' => array('news_title')));
 
 		$actual = $this->dbv->getFixQuery('index', 'lan_dutch_news', 'ft_news_news_title', $sqlFileData);
 
@@ -1549,6 +1544,29 @@ DATA;
 
 		self::assertSame('utf8', $declaredOnly['charset']);
 		self::assertSame($expected, $againstLive['charset']);
+	}
+
+	/**
+	 * InnoDB has no FULLTEXT index on MySQL 5.5, so an index that will be built moves the table off it and one that cannot be must not.
+	 */
+	public function testAnUnbuildableSearchIndexDoesNotChooseTheEngine()
+	{
+
+		require_once(__DIR__ . '/fixtures/FakeFulltextIndexerFixture.php');
+		$this->givenServerCapabilities('5.5.62', 'OFF');
+
+		$long = 'rate_' . str_repeat('x', 55);
+		$body = "rate_id int(10) unsigned NOT NULL auto_increment,\n  rate_table varchar(100) NOT NULL default '',\n  rate_votes int(10) NOT NULL default '0', rate_note text,\n  " . $long . " text,\n  PRIMARY KEY (rate_id)";
+		$staysOnInnodb = array();
+
+		foreach(array('buildable' => array('rate_table'), 'second on its line' => array('rate_note'), 'missing' => array('rate_nothing'), 'a number' => array('rate_votes'), 'name too long' => array($long)) as $case => $columns)
+		{
+			FakeFulltextIndexerFixture::giveTo($this->dbv, array('rate' => $columns));
+			$resolved = $this->dbv->resolve(new \e107\Database\Schema\Declared\DeclaredTable('core', 'rate', $body, 'InnoDB', 'utf8mb4'));
+			$staysOnInnodb[$case] = ($resolved['engine'] === 'InnoDB');
+		}
+
+		self::assertSame(array('buildable' => false, 'second on its line' => false, 'missing' => true, 'a number' => true, 'name too long' => true), $staysOnInnodb);
 	}
 
 	public function liveTableProvider()
