@@ -16,9 +16,6 @@ class forum_attachmentsReadTest extends \Test\Unit
 {
 	use \Test\ForumRows;
 
-	/** @var string[] files and directories this test made, removed deepest first */
-	private $litter = array();
-
 	protected function _before()
 	{
 		require_once(APP_PATH.'/e107_plugins/forum/forum_attachments.php');
@@ -28,12 +25,6 @@ class forum_attachmentsReadTest extends \Test\Unit
 
 	protected function _after()
 	{
-		foreach($this->litter as $path)
-		{
-			is_dir($path) ? rmdir($path) : unlink($path);
-		}
-
-		$this->litter = array();
 		$this->dropForumRows();
 	}
 
@@ -87,25 +78,6 @@ class forum_attachmentsReadTest extends \Test\Unit
 		$forum = $this->haveForum('uc probe forum', $this->haveForum('uc probe category', 0, $categoryClass), $class);
 		$post = $this->haveForumPost('probe', $this->haveForumThread('uc probe thread', $forum), $forum);
 
-		$paths = forum_attachments::paths();
-		$dir = $paths[0].'user_1/';
-		foreach(array($paths[0], $dir) as $made)
-		{
-			if(!is_dir($made))
-			{
-				mkdir($made, 0755, true);
-				array_unshift($this->litter, $made);
-			}
-		}
-
-		$name = 'uc_probe_'.uniqid().'.png';
-		file_put_contents($dir.$name, 'probe');
-		array_unshift($this->litter, $dir.$name);
-
-		e107::getDb()->createQueryBuilder()->update('forum_post')
-			->set('post_attachments', e107::serialize(array('img' => array($name))))
-			->where('post_id', $post)->execute();
-
-		return new forum_attachments($dir.$name);
+		return new forum_attachments($this->haveForumAttachment($post, 1));
 	}
 }
