@@ -10599,16 +10599,11 @@ class e_parse
 				//Process the older tohtml_hook pref (deprecated)
 				foreach (explode(',', $this->pref['tohtml_hook']) as $hook)
 				{
-					if (!is_object($this->e_hook[$hook]) && is_readable(e_PLUGIN . $hook . '/' . $hook . '.php'))
-					{
-						require_once(e_PLUGIN . $hook . '/' . $hook . '.php');
-						$hook_class = 'e_' . $hook;
-						$this->e_hook[$hook] = new $hook_class;
-					}
+					$oldHook = $this->textHook($hook, $hook . '.php', 'e_' . $hook);
 
-					if (is_object($this->e_hook[$hook])) // precaution for old plugins.
+					if ($oldHook)
 					{
-						$text = $this->e_hook[$hook]->$hook($text, $opts['context']);
+						$text = $oldHook->$hook($text, $opts['context']);
 					}
 				}
 			}
@@ -10626,21 +10621,11 @@ class e_parse
 						continue;
 					}
 
-					if (empty($this->e_hook[$hook]) && is_readable(e_PLUGIN . $hook . '/e_tohtml.php') /*&& !is_object($this->e_hook[$hook])*/)
-					{
-						require_once(e_PLUGIN . $hook . '/e_tohtml.php');
+					/** @var e_tohtml_linkwords $deprecatedHook */
+					$deprecatedHook = $this->textHook($hook, 'e_tohtml.php', 'e_tohtml_' . $hook);
 
-						$hook_class = 'e_tohtml_' . $hook;
-						if (class_exists($hook_class))
-						{
-							$this->e_hook[$hook] = new $hook_class;
-						}
-					}
-
-					if (isset($this->e_hook[$hook]) && is_object($this->e_hook[$hook]))
+					if ($deprecatedHook)
 					{
-						/** @var e_tohtml_linkwords $deprecatedHook */
-						$deprecatedHook = $this->e_hook[$hook];
 						$text = $deprecatedHook->to_html($text, $opts['context']);
 					}
 				}
@@ -10699,6 +10684,27 @@ class e_parse
 		}
 
 		return $text;
+	}
+
+	/**
+	 * @param string $plugin folder of the plugin
+	 * @param string $file in that folder
+	 * @param string $class
+	 * @return object|null what changes the text for the plugin; null when it has no such file or class
+	 */
+	private function textHook($plugin, $file, $class)
+	{
+		if (empty($this->e_hook[$plugin]) && is_readable(e_PLUGIN . $plugin . '/' . $file))
+		{
+			require_once(e_PLUGIN . $plugin . '/' . $file);
+
+			if (class_exists($class))
+			{
+				$this->e_hook[$plugin] = new $class;
+			}
+		}
+
+		return isset($this->e_hook[$plugin]) ? $this->e_hook[$plugin] : null;
 	}
 
 
