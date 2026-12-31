@@ -269,6 +269,7 @@ $forum->set_crumb(true, '', $thread->threadInfo); // Set $BREADCRUMB (and BACKLI
 
 		$sc->setVars($thread->threadInfo);
 		$sc->setScVar('threadInfo', $thread->threadInfo);
+		$sc->setScVar('quickReplyTemplate', isset($FORUM_VIEWTOPIC_TEMPLATE['quickreply']) ? $FORUM_VIEWTOPIC_TEMPLATE['quickreply'] : null);
 //$forum->set_crumb(true, '', $sc); // Set $BREADCRUMB (and BACKLINK)
 
 //---- $forstr = $tp->simpleParse($FORUMSTART, $tVars);
