@@ -18,12 +18,13 @@ class PluginDeclaration
 	 * @param string $folder the plugin's folder, also its name
 	 * @param bool $installRequired false makes the plugin scan store it as installed
 	 * @param string $inner further elements inside e107Plugin, such as commentID
+	 * @param string $version
 	 * @return string
 	 */
-	public static function xml($folder, $installRequired = true, $inner = '')
+	public static function xml($folder, $installRequired = true, $inner = '', $version = '1.0')
 	{
 		return '<?xml version="1.0" encoding="utf-8"?>'."\n"
-			.'<e107Plugin name="'.$folder.'" version="1.0" date="2026-10-12" compatibility="2.0" installRequired="'.($installRequired ? 'true' : 'false').'">'
+			.'<e107Plugin name="'.$folder.'" version="'.$version.'" date="2026-10-12" compatibility="2.0" installRequired="'.($installRequired ? 'true' : 'false').'">'
 			.'<author name="e107 Inc." url="https://e107.org" /><description>Fixture</description><category>misc</category>'
 			.$inner.'</e107Plugin>'."\n";
 	}
