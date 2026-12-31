@@ -19,7 +19,7 @@ class NewsAddressWithoutIdCest
 	const BREAKOUT = 'x"><b id="v93j">';
 
 	/** {@see NewsAddressWithoutIdCest::BREAKOUT} as the page's query string carries it. */
-	const BREAKOUT_IN_QUERY = 'x%22%3E%3Cb id=%22v93j%22%3E';
+	const BREAKOUT_IN_QUERY = 'x%22%3E%3Cb+id%3D%22v93j%22%3E';
 
 	public function _before(AcceptanceTester $I)
 	{
