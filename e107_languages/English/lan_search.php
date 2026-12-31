@@ -5,10 +5,7 @@
  * Language file - Search
  *
 */
-if(!defined('PAGE_NAME')) // TODO fix me
-{
-	define("PAGE_NAME", "Search");
-}
+define("LAN_SEARCH_PAGE_NAME", "Search");
 
 define("LAN_140", "Members");
 // define("LAN_180", "Search");

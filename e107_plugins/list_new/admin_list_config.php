@@ -30,6 +30,8 @@ if(!getperms("1") || !e107::isInstalled('list_new'))
 	exit ;
 }
 e107::includeLan(e_PLUGIN."list_new/languages/".e_LANGUAGE."_admin_list_new.php");
+e107::plugLan('list_new', 'global');
+e107::getLanguage()->bcDefs(array('PAGE_NAME' => 'LAN_PLUGIN_LIST_NEW_NAME'));
 
 require_once(e_ADMIN."auth.php");
 require_once(e_HANDLER."form_handler.php");
