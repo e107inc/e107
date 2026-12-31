@@ -849,7 +849,7 @@ class search_front extends e_shortcode
 					$nextprev = array(
 								'total'			=> $results,
 								'amount'		=> intval($search_res),
-								'current'		=> intval($_GET['r']),
+								'current'		=> (int) $result_flag,
 								'url'			=> urldecode(e_REQUEST_SELF."?q=".$_GET['q']."&t=".$key."&r=[FROM]"),
 							//	'caption'		=> false,
 								'tmpl_prefix'	=>'default'
@@ -874,8 +874,8 @@ class search_front extends e_shortcode
 					}
 					if ($results > 0) 
 					{
-						$res_from = $_GET['r'] + 1;
-						$res_to = ($_GET['r'] + $search_res) > $results ? $results : ($_GET['r'] + $search_res);
+						$res_from = $result_flag + 1;
+						$res_to = ($result_flag + $search_res) > $results ? $results : ($result_flag + $search_res);
 						$res_display = $res_from." - ".$res_to." ".LAN_SEARCH_12." ".$results;
 					} 
 					else 
@@ -1003,7 +1003,7 @@ class search_front extends e_shortcode
 
 			if ($this->query)
 			{
-				$this->result_flag = intval($_GET['r']);
+				$this->result_flag = max(0, (int) varset($_GET['r']));
 				$this->doSearch = true;
 			}
 
