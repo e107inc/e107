@@ -28,8 +28,8 @@ class storedTitleTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		call_user_func($this->restorePrefs);
+		$this->removeNewsItems();
 	}
 
 	/**

@@ -26,8 +26,9 @@ class page_e_relatedTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removePages();
 		$this->dropCoreColumns();
+
+		$this->removePages();
 	}
 
 	public function testAPageWithNoMenuImageOffersItsMetaImage()

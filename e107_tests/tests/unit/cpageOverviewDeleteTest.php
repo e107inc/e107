@@ -42,10 +42,11 @@ class cpageOverviewDeleteTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removePages();
 		e107::getDb()->createQueryBuilder()->delete('menus')->where('menu_name', self::TITLE)->execute();
 
 		\Test\CoreTable::drop('admin_history');
+
+		$this->removePages();
 	}
 
 	public function testTheOverviewDeleteButtonPostsTheListDeleteTrigger()

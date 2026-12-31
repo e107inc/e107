@@ -37,16 +37,15 @@ class searchAuthorFilterTest extends \Test\Unit
 	{
 		if($this->seeded)
 		{
-			$this->outputOfBootedCli(
-				"e107::getDb()->createQueryBuilder()->delete('comments')->where('comment_comment', 'LIKE', '".self::KEYWORD."%')->execute(); "
-				. "e107::getDb()->createQueryBuilder()->delete('news')->where('news_title', '".self::NEWS_TITLE."')->execute(); "
-			);
+			$this->outputOfBootedCli(\Test\NewsSeed::removal(self::NEWS_TITLE, array(
+				"e107::getDb()->createQueryBuilder()->delete('comments')->where('comment_comment', 'LIKE', '".self::KEYWORD."%')->execute()"
+			)));
 		}
 	}
 
 	public function testTheAuthorFieldSendsThePickedMemberUnderTheKeyTheSearchAreasRead()
 	{
-		$xpath = $this->searchPageXPath($this->renderSearchPage('_blank'));
+		$xpath = self::pageXPath($this->renderSearchPage('_blank'));
 
 		$this->assertSame(1, $xpath->query("//*[@id='search-advanced']//input[@name='author']")->length,
 			'The author field must send the member it picked as author, which is what every search area reads.');

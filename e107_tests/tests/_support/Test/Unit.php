@@ -135,6 +135,15 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @param string $html markup a page prints inside its body
+	 * @return \DOMXPath over a page whose body holds $html, as a browser builds it
+	 */
+	protected static function bodyXPath($html)
+	{
+		return self::pageXPath('<body>'.$html.'</body>');
+	}
+
+	/**
 	 * What the form holding a control named $field posts when nobody touches it, parsed as PHP parses a request body.
 	 *
 	 * @param string $page
@@ -434,9 +443,9 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns in _after().
+	 * Keeps the stored core preferences, which an admin page a booted child opens may save with whatever it set; call what it returns last in _after().
 	 *
-	 * @return callable puts the stored row back as it was found, clears the preference cache and reads the row back into the core preferences
+	 * @return callable puts the stored row back as it was found, clears the preference cache, reads the row back into the core preferences and fails the test if the database refused
 	 */
 	protected function keepStoredCorePrefs()
 	{
@@ -448,7 +457,7 @@ class Unit extends \Codeception\Test\Unit
 	 *
 	 * @param string $name the row's e107_name, e.g. 'plugin_pm'
 	 * @param \e_pref $config the preference object that caches the row
-	 * @return callable puts the row back as it was found, removes it when there was none, clears the preference cache and reads the row back into $config
+	 * @return callable puts the row back as it was found, removes it when there was none, clears the preference cache, reads the row back into $config and fails the test if the database refused; call it last
 	 */
 	protected function keepStoredPrefs($name, $config)
 	{
@@ -456,20 +465,24 @@ class Unit extends \Codeception\Test\Unit
 
 		return static function () use ($name, $config, $stored)
 		{
+			$db = \e107::getDb();
+
 			if($stored === null)
 			{
-				\e107::getDb()->createQueryBuilder()->delete('core')->where('e107_name', $name)->execute();
+				$done = $db->createQueryBuilder()->delete('core')->where('e107_name', $name)->execute();
 			}
 			else
 			{
-				\e107::getDb()->createQueryBuilder()->update('core')
+				$done = $db->createQueryBuilder()->update('core')
 					->set('e107_value', $stored)
 					->where('e107_name', $name)
 					->execute();
 			}
 
+			$failed = PlantedRows::refusal($db, $done);
 			$config->clearPrefCache();
 			$config->reset()->load(null, true);
+			self::assertSame('', $failed, 'The case could not put its stored preferences back');
 		};
 	}
 
@@ -598,7 +611,7 @@ class Unit extends \Codeception\Test\Unit
 	 * Adds user classes for one test and re-reads the shared class tree so they count; call what it returns in a finally block.
 	 *
 	 * @param array[] $classes userclass_classes rows, each with its userclass_id
-	 * @return callable deletes the classes and puts back the class tree they were added to
+	 * @return callable deletes the classes, puts back the class tree they were added to and fails the test if the delete failed
 	 */
 	protected function withUserClasses(array $classes)
 	{
@@ -608,9 +621,11 @@ class Unit extends \Codeception\Test\Unit
 
 		$restore = static function () use ($userClass, $tree, $ids)
 		{
-			\e107::getDb()->createQueryBuilder()->delete('userclass_classes')->where('userclass_id', 'IN', $ids)->execute();
+			$failed = PlantedRows::delete(\e107::getDb(), 'userclass_classes', 'userclass_id', $ids);
 			$userClass->clearCache();
 			$userClass->class_tree = $tree;
+
+			self::assertSame('', $failed, 'The case left user classes behind');
 		};
 
 		$added = false;

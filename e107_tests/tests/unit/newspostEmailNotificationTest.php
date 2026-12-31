@@ -29,8 +29,8 @@ class newspostEmailNotificationTest extends \Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->dropCoreColumns();
+		$this->removeNewsItems();
 	}
 
 	/**

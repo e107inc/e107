@@ -48,19 +48,19 @@ trait ClassTreeRows
 	 */
 	protected function restoreClassTree()
 	{
-		if($this->users)
-		{
-			e107::getDb()->createQueryBuilder()->delete('user')
-				->whereIn('user_id', array_values($this->users))->execute();
-		}
-
+		$failed = PlantedRows::delete(e107::getDb(), 'user', 'user_id', $this->users);
 		$this->users = array();
+
+		$classesFailed = '';
 
 		if($this->classRows)
 		{
-			$qb = e107::getDb()->createQueryBuilder();
-			$qb->delete('userclass_classes')->where($qb->expr()->gte('userclass_id', 0))->execute();
-			e107::getDb()->createQueryBuilder()->insert('userclass_classes')->values($this->classRows)->execute();
+			$db = e107::getDb();
+			$qb = $db->createQueryBuilder();
+			$classesFailed = PlantedRows::joined(array(
+				PlantedRows::refusal($db, $qb->delete('userclass_classes')->where($qb->expr()->gte('userclass_id', 0))->execute()),
+				PlantedRows::refusal($db, $db->createQueryBuilder()->insert('userclass_classes')->values($this->classRows)->execute()),
+			));
 		}
 
 		e107::getCache()->clear_sys(UC_CACHE_TAG);
@@ -69,6 +69,9 @@ trait ClassTreeRows
 		{
 			e107::setRegistry('core/e107/singleton/user_class', $this->savedUserClass);
 		}
+
+		self::assertSame('', $failed, 'The case left users behind');
+		self::assertSame('', $classesFailed, 'The case could not put the user classes back');
 	}
 
 	/**

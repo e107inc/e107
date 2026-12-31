@@ -43,15 +43,15 @@ trait PageChapters
 	}
 
 	/**
+	 * Deletes every chapter planted and fails the test if the delete fails; call it last in _after().
+	 *
 	 * @return void
 	 */
 	protected function dropChapters()
 	{
-		if($this->plantedChapters)
-		{
-			e107::getDb()->createQueryBuilder()->delete('page_chapters')->whereIn('chapter_id', $this->plantedChapters)->execute();
-		}
-
+		$failed = PlantedRows::delete(e107::getDb(), 'page_chapters', 'chapter_id', $this->plantedChapters);
 		$this->plantedChapters = array();
+
+		self::assertSame('', $failed, 'The case left chapters behind');
 	}
 }

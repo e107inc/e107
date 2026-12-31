@@ -50,15 +50,8 @@ class forumRawEditTest extends \Test\Unit
 
 	protected function _after()
 	{
-		foreach($this->posts as $post)
-		{
-			e107::getDb()->createQueryBuilder()->delete('forum_post')->where('post_id', (int) $post)->execute();
-		}
-
-		foreach($this->users as $user)
-		{
-			e107::getDb()->createQueryBuilder()->delete('user')->where('user_id', (int) $user)->execute();
-		}
+		$postsFailed = \Test\PlantedRows::delete(e107::getDb(), 'forum_post', 'post_id', $this->posts);
+		$usersFailed = \Test\PlantedRows::delete(e107::getDb(), 'user', 'user_id', $this->users);
 
 		e107::getPlugConfig('forum')->set('edit_body_checked', $this->checked)->save(false, true, false);
 
@@ -67,6 +60,9 @@ class forumRawEditTest extends \Test\Unit
 			e107::getPlugin()->uninstall('forum');
 			$this->forumInstalled = false;
 		}
+
+		$this->assertSame('', $postsFailed, 'The case left forum posts behind');
+		$this->assertSame('', $usersFailed, 'The case left users behind');
 	}
 
 	public function testTheUpgradeCountsEditedPostsWithMarkupAndChangesNone()
@@ -146,12 +142,13 @@ class forumRawEditTest extends \Test\Unit
 		finally
 		{
 			$restorePrefs();
-			$restoreClasses();
 
 			foreach($this->users as $user)
 			{
 				e107::setRegistry('core/e107/user/' . $user, null);
 			}
+
+			$restoreClasses();
 		}
 	}
 

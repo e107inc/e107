@@ -144,8 +144,8 @@ class online_shortcodesTest extends \Test\Unit
 		}
 		finally
 		{
-			$this->dropMemberRows();
 			e107::getCache()->clear('online_menu_member_newest');
+			$this->dropMemberRows();
 		}
 
 		foreach($printed as $actual)
