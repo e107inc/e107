@@ -244,16 +244,22 @@ class QueryBuilder
 	 * $qb->andWhere('user_join > '.$qb->createNamedParameter($since));
 	 * </code>
 	 *
-	 * @param mixed $value
+	 * @param string|int|float|bool|null $value
 	 * @param int|null $type Optional {@see ConnectionInterface}::PARAM_* override;
 	 *                       auto-detected from the PHP type when omitted.
 	 * @return string placeholder, e.g. ':qb1'
+	 * @throws InvalidArgumentException when $value is an array and $type is null; bind a list with {@see QueryBuilder::whereIn()}.
 	 */
 	public function createNamedParameter($value, $type = null)
 	{
 		if($this->paramOwner !== null)
 		{
 			return $this->paramOwner->createNamedParameter($value, $type);
+		}
+
+		if($type === null && is_array($value))
+		{
+			throw new InvalidArgumentException('A bound value cannot be an array without a type; bind a list with whereIn() or expr()->in().');
 		}
 
 		$name = 'qb'.(++$this->paramCounter);

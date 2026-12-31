@@ -103,7 +103,7 @@ function init()
 		return null;
 	}
 
-	if(!empty($_GET['sef']))
+	if(!empty(\e107\Http\Request::getStringParam($_GET, 'sef')))
 	{
 		$newID = $sql->createQueryBuilder()
 			->select('forum_id')->from('forum')

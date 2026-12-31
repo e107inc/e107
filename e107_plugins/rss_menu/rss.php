@@ -55,9 +55,9 @@ e107::includeLan(e_PLUGIN.'rss_menu/languages/'.e_LANGUAGE.'_admin_rss_menu.php'
 // Query handler
 if(!empty($_GET['type']))
 {
-	$content_type 	= $tp->toDB($_GET['cat']);
+	$content_type 	= $tp->toDB(\e107\Http\Request::getStringParam($_GET, 'cat'));
 	$rss_type 		= intval(varset($_GET['type'],0));
-	$topic_id 		= $tp->toDB($_GET['topic'],'');
+	$topic_id 		= $tp->toDB(\e107\Http\Request::getStringParam($_GET, 'topic'),'');
 }
 elseif(e_QUERY)
 {

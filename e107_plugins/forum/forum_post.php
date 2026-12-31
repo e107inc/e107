@@ -1238,7 +1238,7 @@ class forum_post_handler
 			}
 			else
 			{
-				$anonName = e107::getParser()->toDB($_POST['anonname']);
+				$anonName = e107::getParser()->toDB(\e107\Http\Request::getStringParam($_POST, 'anonname'));
 				$postInfo['post_user_anon']         = $anonName;
 				$threadInfo['thread_lastuser_anon'] = $anonName;
 				$threadInfo['thread_user_anon']     = $anonName;
@@ -1597,7 +1597,7 @@ class forum_post_handler
 
 		$mes = e107::getMessage();
 
-		if ((isset($_POST['subject']) && empty($_POST['subject'])) || empty($_POST['post']))
+		if ((isset($_POST['subject']) && empty(\e107\Http\Request::getStringParam($_POST, 'subject'))) || empty(\e107\Http\Request::getStringParam($_POST, 'post')))
 		{
 			$mes->addError(LAN_FORUM_3007);
 			return;
@@ -1683,7 +1683,7 @@ class forum_post_handler
 		$mes = e107::getMessage();
 		$ns = e107::getRender();
 
-		if (empty($_POST['post']))
+		if (empty(\e107\Http\Request::getStringParam($_POST, 'post')))
 		{
 			$mes->addError(LAN_FORUM_3007);
 			return;
