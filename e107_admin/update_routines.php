@@ -29,6 +29,7 @@ if (!getperms('0'))
 	exit;
 }
 require_once(e_HANDLER.'db_table_admin_class.php');
+require_once(e_HANDLER.'session_handler.php');
 e107::includeLan(e_LANGUAGEDIR.e_LANGUAGE.'/admin/lan_e107_update.php');
 // Modified update routine - combines checking and update code into one block per function
 //		- reduces code size typically 30%.
@@ -516,6 +517,11 @@ function update_core_prefs($type='')
 	$do_save = FALSE;
 	$should = get_default_prefs();
 
+	if (!e_session_db::isAvailable(e107::getDb()))
+	{
+		unset($should['session_save_method']);
+	}
+
 	$just_check = !($type == 'do');		// TRUE if we're just seeing if an update is needed
 
     $missing = [];
@@ -970,8 +976,6 @@ function update_core_database($type = '')
 
 
 		// Live session rows still keyed by the raw session id.
-		require_once(e_HANDLER.'session_handler.php');
-
 		$sessionHashed = 0;
 		$sessionRemoved = 0;
 		$sessionSeen = 0;
