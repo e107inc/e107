@@ -42,6 +42,7 @@ trait SearchPage
 				continue;
 			}
 
+			$php .= "e107::plugLan(".var_export($type, true).", 'global', true); ";
 			$php .= "\$searchConfig->setPref('plug_handlers/".$type."', ".$handlerPrefs."); ";
 			$php .= "e107::getConfig()->setPref('e_search_list/".$type."', ".var_export($type, true)."); ";
 		}
