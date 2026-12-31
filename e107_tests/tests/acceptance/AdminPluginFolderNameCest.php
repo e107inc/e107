@@ -11,6 +11,12 @@ class AdminPluginFolderNameCest
 	/** A folder name with every sign a plugin's folder may well have. */
 	const PLUGIN = 'aaa-folder_name.test 2';
 
+	/** What every button of a listed plugin has in its address, with or without a name to show. */
+	const LISTED = 'path='.self::PLUGIN.'&';
+
+	/** {@see e_plugin::INSTALLED_WITHOUT_FILES} */
+	const WITHOUT_FILES = 2;
+
 	const NOT_FOUND = 'the plugin directory has no plugin in a folder of that name';
 
 	public function _before(AcceptanceTester $I)
@@ -57,16 +63,51 @@ class AdminPluginFolderNameCest
 	public function anInstalledPluginWhoseFolderWasDeletedIsNoLongerListed(AcceptanceTester $I)
 	{
 		$this->ask($I, 'install', self::PLUGIN);
+		$this->openList($I);
+		$I->seeInSource(self::LISTED);
 		$I->removeAppPath('e107_plugins/'.self::PLUGIN);
 
 		$this->ask($I, 'uninstall', self::PLUGIN);
 
 		$I->seeInSource(self::NOT_FOUND);
-		$I->dontSeeInDatabase('e107_plugin', array('plugin_path' => self::PLUGIN));
+		$I->dontSeeInSource(self::LISTED);
+		$this->seeRow($I, self::WITHOUT_FILES);
 
-		$this->writePlugin($I);
+		$this->bringThePluginBackAndUninstallIt($I);
+	}
+
+	/**
+	 * @example ["install"]
+	 * @example ["repair"]
+	 * @example ["upgrade"]
+	 * @example ["uninstall"]
+	 * @example ["pull"]
+	 */
+	public function aRowThatSaysInstalledWithoutFilesIsNoProofOfAFolder(AcceptanceTester $I, \Codeception\Example $example)
+	{
 		$this->ask($I, 'install', self::PLUGIN);
-		$this->uninstall($I);
+		$I->removeAppPath('e107_plugins/'.self::PLUGIN);
+		$this->openList($I);
+		$this->seeRow($I, self::WITHOUT_FILES);
+
+		$this->ask($I, $example[0], self::PLUGIN);
+
+		$I->seeInSource(self::NOT_FOUND);
+		$I->dontSeeElement('.alert-success');
+		$I->dontSeeElement("[name='uninstall_confirm']");
+		$this->seeRow($I, self::WITHOUT_FILES);
+
+		$token = $I->grabToken();
+		$I->sendPostRequest(self::PLUGINS.'?mode=installed&action=uninstall&path='.rawurlencode(self::PLUGIN).'&e-token='.urlencode($token), array('uninstall_confirm' => 'Confirm', 'e-token' => $token));
+		$I->seeInSource(self::NOT_FOUND);
+		$this->seeRow($I, self::WITHOUT_FILES);
+
+		$this->update($I, self::PLUGIN);
+		$I->seeInSource(self::NOT_FOUND);
+		$I->dontSeeInSource('Successfully updated');
+		$this->seeRow($I, self::WITHOUT_FILES);
+
+		$this->bringThePluginBackAndUninstallIt($I);
 	}
 
 	public function theUpdateScreenUpdatesAPluginByItsFolderName(AcceptanceTester $I)
@@ -107,6 +148,25 @@ class AdminPluginFolderNameCest
 	{
 		$I->dontSeeInSource(self::NOT_FOUND);
 		$I->seeElement('.alert-success');
+		$this->seeRow($I, $installed);
+	}
+
+	private function bringThePluginBackAndUninstallIt(AcceptanceTester $I)
+	{
+		$this->writePlugin($I);
+		$this->openList($I);
+		$I->seeInSource(self::LISTED);
+		$this->seeRow($I, 1);
+		$this->uninstall($I);
+	}
+
+	private function openList(AcceptanceTester $I)
+	{
+		$I->amOnPage(self::PLUGINS.'?mode=installed&action=list');
+	}
+
+	private function seeRow(AcceptanceTester $I, $installed)
+	{
 		$I->seeInDatabase('e107_plugin', array('plugin_path' => self::PLUGIN, 'plugin_installflag' => $installed));
 	}
 
