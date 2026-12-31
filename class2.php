@@ -585,17 +585,17 @@ if(!isset($_E107['no_lan']))
 
 	$dbg->logTime('Include Global Plugin Language Files');
 
-	if(isset($pref['lan_global_list']))
-	{
-		foreach($pref['lan_global_list'] as $path)
-		{
-			if(e107::plugLan($path, 'global', true) === false)
-			{
-				e107::plugLan($path, 'global');
-			}
+	$pluginsOf1x = array_merge(array('news'), array_keys(isset($pref['plug_installed']) ? (array) $pref['plug_installed'] : array()));
 
+	foreach(isset($pref['lan_global_list']) ? $pref['lan_global_list'] : $pluginsOf1x as $path)
+	{
+		if(e107::plugLan($path, 'global', true) === false)
+		{
+			e107::plugLan($path, 'global');
 		}
 	}
+
+	unset($pluginsOf1x);
 }
 
 $tokenOkay = true;
