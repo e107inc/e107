@@ -321,7 +321,12 @@ class memberTextShortcodesTest extends \Test\Unit
 			'rss_limit'     => 9,
 		));
 
-		foreach(array(2 => '#<atom:link href="([^"]*)" rel="self"#', 4 => "#<link rel='self' href='([^']*)'#") as $type => $selfLink)
+		$feeds = array(
+			2 => array('path' => '/rss/', 'selfLink' => '#<atom:link href="([^"]*)" rel="self"#'),
+			4 => array('path' => '/atom/', 'selfLink' => "#<link rel='self' href='([^']*)'#"),
+		);
+
+		foreach($feeds as $type => $expected)
 		{
 			$php = "\$_GET = array('cat' => 'news', 'type' => '".$type."', 'topic' => 'x{SITENAME}y'); ";
 			$php .= "e107::getConfig()->set('e_url_list', array('rss_menu' => 1) + (array) e107::getPref('e_url_list')); ";
@@ -330,8 +335,8 @@ class memberTextShortcodesTest extends \Test\Unit
 			list($output, ) = $this->runInBootedCli($php);
 			$feed = implode("\n", $output);
 
-			self::assertSame(1, preg_match($selfLink, $feed, $match), "feed type $type has no self link:\n".$feed);
-			self::assertStringContainsString('/atom/', $match[1], 'precondition: the self link carries the topic in its path');
+			self::assertSame(1, preg_match($expected['selfLink'], $feed, $match), "feed type $type has no self link:\n".$feed);
+			self::assertStringContainsString($expected['path'], $match[1], 'precondition: the self link carries the topic in its path');
 			self::assertStringEndsWith('/x{SITENAME}y', $match[1], "feed type $type");
 		}
 	}
