@@ -2783,7 +2783,7 @@ class e107forum
 		$qry = "
 		SELECT f.*, fp.forum_class as parent_class, fp.forum_name as parent_name,
 		fp.forum_id as parent_id, fp.forum_postclass as parent_postclass,
-		sp.forum_name AS sub_parent, sp.forum_sef AS parent_sef
+		sp.forum_name AS sub_parent, sp.forum_sef AS parent_sef, sp.forum_sef AS sub_parent_sef
 		FROM #forum AS f
 		LEFT JOIN #forum AS fp ON fp.forum_id = f.forum_parent
 		LEFT JOIN #forum AS sp ON f.forum_sub = sp.forum_id AND f.forum_sub > 0
@@ -3210,6 +3210,8 @@ class e107forum
 		$forumName = $tp->storedHtmlWithoutScript(varset($forumInfo['forum_name']), false);
 		$subParentName = $tp->storedHtmlWithoutScript(varset($forumInfo['sub_parent']), false);
 
+		$subParentHref = $forumInfo['forum_sub'] ? e107::url('forum', 'forum', array('forum_id' => $forumInfo['forum_sub'], 'forum_sef' => $forumInfo['sub_parent_sef'])) : null;
+
 		if(is_array($FORUM_CRUMB))
 		{
 
@@ -3229,7 +3231,7 @@ class e107forum
 			if($forumInfo['forum_sub'])
 			{
 				$search 	= array('{SUBPARENT_TITLE}', '{SUBPARENT_HREF}');
-				$replace 	= array(ltrim($subParentName, '*'), e107::url('forum', 'forum', array('forum_id'=>$forumInfo['forum_sub'],'forum_sef'=>$forumInfo['parent_sef'])));
+				$replace 	= array(ltrim($subParentName, '*'), $subParentHref);
 				$FORUM_CRUMB['subparent']['value'] = str_replace($search, $replace, $FORUM_CRUMB['subparent']['value']);
 			}
 			else
@@ -3308,7 +3310,7 @@ class e107forum
 	
 		if($forumInfo['forum_sub'])
 		{
-			$breadcrumb[]	= array('text'=> ltrim($subParentName, '*')		, 'url'=> e107::url('forum','forum', array('forum_sef'=> $forumInfo['sub_parent_sef'])));
+			$breadcrumb[]	= array('text'=> ltrim($subParentName, '*')		, 'url'=> $subParentHref);
 			$breadcrumb[]	= array('text'=>ltrim($forumName, '*')		, 'url'=> (defset('e_PAGE') !='forum_viewforum.php') ? e107::url('forum', 'forum', $forumInfo) : null);
 
 		}
