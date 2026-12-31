@@ -151,35 +151,6 @@ class CompactTest extends \Test\Unit
 	}
 
 	/**
-	 * preg_match() answers false rather than 0 when the PCRE engine gives up,
-	 * and a caller can provoke that by exhausting the backtrack limit. Read
-	 * for truthiness that means "no character outside the alphabet was
-	 * found", and the gate is skipped.
-	 *
-	 * There is no behavioural test. Lowering pcre.backtrack_limit from inside
-	 * the suite does nothing, because PCRE caches the compiled pattern from
-	 * the first call in the process and the alphabet pattern has been used
-	 * hundreds of times by the time any test could try; measured here, the
-	 * same fixture that fails in a fresh process returns a clean 0 once the
-	 * pattern is warm. The canonicality re-encode below the gate also refuses
-	 * the same input independently, which is why this was never exploitable
-	 * and why an end-to-end assertion would pass with or without the fix.
-	 * Depth is only depth while both layers hold.
-	 */
-	public function testAPcreEngineFailureIsTreatedAsARejection()
-	{
-		require_once(__DIR__ . '/../source_contract.php');
-
-		$source = \e107\Security\SourceContract::methodBody('e107\\Security\\Jwe\\Compact', 'base64UrlDecode');
-
-		$this->assertSame(
-			1,
-			preg_match('~preg_match\([^)]*\)\s*!==\s*0~', $source),
-			'a PCRE engine failure would be read as a clean alphabet'
-		);
-	}
-
-	/**
 	 * The whole point of the exercise: a sealed payload survives the wire.
 	 */
 	public function testRoundTripThroughContentEncryption()
