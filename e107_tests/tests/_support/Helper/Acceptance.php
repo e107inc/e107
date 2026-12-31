@@ -555,6 +555,23 @@ function e107_test_plugin_installed($folder)
 	return is_array($installed) && isset($installed[$folder]);
 }
 
+/**
+ * @param string $folder
+ * @return bool whether a user_extended column the plugin added is still there, as an uninstall that keeps its fields leaves it
+ */
+function e107_test_plugin_left_extended_fields($folder)
+{
+	foreach((array) e107::getDb()->fields('user_extended') as $column)
+	{
+		if(strpos($column, 'user_plugin_'.$folder.'_') === 0)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 // A stale detected-plugin cache prunes the new plugin's row as an orphan.
 e107::getPlug()->clearCache();
 
@@ -582,9 +599,9 @@ switch($act)
 		break;
 
 	case 'uninstall':
-		if(e107_test_plugin_installed($folder))
+		if(e107_test_plugin_installed($folder) || e107_test_plugin_left_extended_fields($folder))
 		{
-			$plugin->install_plugin_xml($folder, 'uninstall', array('delete_tables' => true));
+			$plugin->install_plugin_xml($folder, 'uninstall', array('delete_tables' => true, 'delete_xfields' => true));
 			$changed = true;
 		}
 		break;
