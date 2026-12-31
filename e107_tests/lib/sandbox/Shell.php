@@ -21,4 +21,16 @@ class Shell
 
 		return $output;
 	}
+
+	/**
+	 * @param string[] $words
+	 * @return string $words as a shell reads them back
+	 */
+	public static function words(array $words)
+	{
+		return implode(' ', array_map(function ($word)
+		{
+			return preg_match('/^[\w.,:\/=@+-]+$/', $word) ? $word : escapeshellarg($word);
+		}, $words));
+	}
 }

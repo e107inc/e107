@@ -2,6 +2,8 @@
 
 namespace Sandbox;
 
+use Codeception\Util\PathResolver;
+
 /**
  * What the runner needs to know about one Codeception suite, read from its own configuration.
  */
@@ -18,6 +20,9 @@ class Suite
 
 	/** @var array */
 	private $settings;
+
+	/** @var string[]|null what {@see Suite::folders()} found */
+	private $folders;
 
 	/**
 	 * @param string $name
@@ -43,6 +48,12 @@ class Suite
 		return $this->root;
 	}
 
+	/** @return string the suite's own folder, relative to the project directory */
+	public function folder()
+	{
+		return $this->folders()[0];
+	}
+
 	/** @return bool whether the suite drives the site over HTTP, so each sandbox needs a host of its own */
 	public function servesHttp()
 	{
@@ -61,36 +72,64 @@ class Suite
 		return $this->enables('extensions', array('Extension\OutboundLedger'));
 	}
 
-	/** @return string[] the suite's test files, relative to the project directory */
-	public function files()
+	/**
+	 * @param string|null $name a name {@see Suite::locate()} takes, or null for the suite's own folder
+	 * @return string[] the suite's test files there, a plugin's included where $name leads to them, relative to the project directory
+	 */
+	public function files($name = null)
 	{
-		$dir = rtrim($this->settings['path'], '/');
-		$files = array();
-		foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $file)
+		if ($name === null)
 		{
-			if (preg_match('/(Cest|Test)\.php$/', $file->getFilename()))
-			{
-				$files[] = (string) substr($file->getPathname(), strlen($this->root) + 1);
-			}
+			return $this->filesIn(array($this->folder()));
 		}
-		sort($files);
+		$path = $this->locate($name);
 
-		return $files;
+		return $path === null ? array() : array_values(array_filter($this->allFiles(), function ($file) use ($path)
+		{
+			return $this->holds($path, $file);
+		}));
+	}
+
+	/** @return string[] the suite's own test files and every plugin's, relative to the project directory */
+	public function allFiles()
+	{
+		return $this->filesIn($this->folders());
 	}
 
 	/**
-	 * @param string $name a test file or directory as codecept takes one: relative to the suite or to the project, `.php` optional, a `:test` filter allowed
+	 * @param string $path relative to the project directory
+	 * @return string|null which folder of the suite's tests $path is or lies in, its own or a plugin's, or null if none
+	 */
+	public function folderOf($path)
+	{
+		foreach ($this->folders() as $folder)
+		{
+			if ($this->holds($folder, $path))
+			{
+				return $folder;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param string $name a test file or directory as codecept takes one: absolute, or relative to the suite or to the project, `.php` optional, a `:test` filter allowed, which alone means the suite's own folder
 	 * @return string|null the file or directory relative to the project directory, or null if $name names none
 	 */
 	public function locate($name)
 	{
 		list($path) = self::split($name);
-		$path = rtrim($path, '/');
+		$path = rtrim(PathResolver::getRelativeDir($path, $this->root), '/');
+		if ($path === '')
+		{
+			return $this->folder();
+		}
 		foreach (array(rtrim($this->settings['path'], '/'), $this->root) as $dir)
 		{
 			foreach (array($path, "$path.php") as $candidate)
 			{
-				if ($path !== '' && file_exists("$dir/$candidate"))
+				if (file_exists("$dir/$candidate"))
 				{
 					return (string) substr("$dir/$candidate", strlen($this->root) + 1);
 				}
@@ -106,7 +145,7 @@ class Suite
 	 */
 	public static function split($name)
 	{
-		$path = preg_replace('/:[^\/]*$/', '', $name);
+		$path = explode(':', $name, 2)[0];
 
 		return array($path, (string) substr($name, strlen($path)));
 	}
@@ -123,6 +162,68 @@ class Suite
 		}
 
 		return false;
+	}
+
+	/** @return string[] the folders the suite's tests are in, relative to the project directory: its own, then each plugin's tests/<suite> */
+	private function folders()
+	{
+		if ($this->folders === null)
+		{
+			$dirs = array_merge(array(rtrim($this->settings['path'], '/')), glob("{$this->root}/../e107_plugins/*/tests/{$this->name}", GLOB_ONLYDIR) ?: array());
+			$this->folders = array_map(function ($dir)
+			{
+				return (string) substr($dir, strlen($this->root) + 1);
+			}, $dirs);
+		}
+
+		return $this->folders;
+	}
+
+	/**
+	 * @param string[] $folders
+	 * @return string[]
+	 */
+	private function filesIn(array $folders)
+	{
+		$files = array();
+		foreach ($folders as $folder)
+		{
+			foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$this->root}/$folder", \FilesystemIterator::SKIP_DOTS)) as $file)
+			{
+				if (preg_match('/(Cest|Test)\.php$/', $file->getFilename()))
+				{
+					$files[] = (string) substr($file->getPathname(), strlen($this->root) + 1);
+				}
+			}
+		}
+		sort($files);
+
+		return $files;
+	}
+
+	/** @return bool whether $path is $holder or lies beneath it, both relative to the project directory and however they are spelt */
+	private function holds($holder, $path)
+	{
+		return strpos($this->spell($path), $this->spell($holder)) === 0;
+	}
+
+	/** @return string the absolute path with a trailing slash and no . or .. in it, a link kept as it is */
+	private function spell($path)
+	{
+		$parts = array();
+		foreach (explode('/', "{$this->root}/$path") as $part)
+		{
+			if ($part === '..')
+			{
+				array_pop($parts);
+			}
+			elseif ($part !== '.' && $part !== '')
+			{
+				$parts[] = $part;
+			}
+		}
+
+		return '/'.implode('/', $parts).'/';
 	}
 
 	/**
