@@ -922,7 +922,7 @@ function update_core_database($type = '')
 
 
 		// User is marked as not installed.
-		if($sql->select('plugin', 'plugin_id', "plugin_path = 'user' AND plugin_installflag != 1 LIMIT 1"))
+		if($sql->select('plugin', 'plugin_id', "plugin_path = 'user' AND plugin_installflag = 0 LIMIT 1"))
 		{
 			if($just_check)
 			{
@@ -1674,6 +1674,7 @@ function update_706_to_800($type='')
 		require_once(e_HANDLER.'plugin_class.php');
 		$ep = new e107plugin;
 		$ep->update_plugins_table('update');
+		$sql->update('plugin', "plugin_category = 'misc' WHERE plugin_category = ''");
 	//	$_pdateMessages[] = LAN_UPDATE_XX24; 
 	 //	catch_error($sql);
 	}

@@ -31,7 +31,8 @@ e107::coreLan('plugin', true);
  */
 class e_plugin
 {
-
+	/** plugin_installflag of an installed plugin whose files are missing at the moment, as during an upload */
+	const INSTALLED_WITHOUT_FILES = 2;
 
 	protected $_data         = array();
 	protected $_ids          = array();
@@ -612,6 +613,19 @@ class e_plugin
 
 
 	/**
+	 * @param int[] $ids
+	 * @param int $flag
+	 * @return void
+	 */
+	private function setInstallFlag(array $ids, $flag)
+	{
+		if($ids)
+		{
+			e107::getDb()->update('plugin', 'plugin_installflag='.(int) $flag.' WHERE plugin_id IN ('.implode(',', $ids).')');
+		}
+	}
+
+	/**
 	 * @return void|null
 	 */
 	private function _initIDs()
@@ -623,6 +637,8 @@ class e_plugin
 		$detected = $this->getDetected();
 
 		$toRemove = array();
+		$lost = array();
+		$returned = array();
 
 		$save = false;
 		if ($rows = $sql->retrieve("plugin", "*", "plugin_id != 0 ORDER by plugin_path ", true))
@@ -635,8 +651,21 @@ class e_plugin
 
 				if(!empty($detected) && !in_array($path,$detected))
 				{
-					$toRemove[] = (int) $row['plugin_id'];
+					if(empty($row['plugin_installflag']) || !isset($pref[$path]))
+					{
+						$toRemove[] = (int) $row['plugin_id'];
+					}
+					elseif((int) $row['plugin_installflag'] !== self::INSTALLED_WITHOUT_FILES)
+					{
+						$lost[] = (int) $row['plugin_id'];
+					}
+
 					continue;
+				}
+
+				if(!empty($detected) && (int) $row['plugin_installflag'] === self::INSTALLED_WITHOUT_FILES)
+				{
+					$returned[] = (int) $row['plugin_id'];
 				}
 
 
@@ -663,6 +692,9 @@ class e_plugin
 			}
 		}
 
+
+		$this->setInstallFlag($lost, self::INSTALLED_WITHOUT_FILES);
+		$this->setInstallFlag($returned, 1);
 
 		$runUpdate = false;
 
@@ -1235,10 +1267,14 @@ class e_plugin
 
 
 	/**
+	 * A plugin whose files are missing drops out of the lists, and has to be installed again once they're back.
+	 *
 	 * @return void
 	 */
 	public function buildAddonPrefLists()
 	{
+		e107::getDb()->delete('plugin', 'plugin_installflag='.self::INSTALLED_WITHOUT_FILES);
+
 		$core = e107::getConfig('core');
 
 		$urlsBefore = $core->get('e_url_list', array()); // get URL settings to be restored after.
@@ -1540,7 +1576,7 @@ class e107plugin
 		'plugin_name', // Name of the plugin - language dependent
 		'plugin_version', // Version - arbitrary text field
 		'plugin_path', // Name of the directory off e_PLUGIN - unique
-		'plugin_installflag', // '0' = not installed, '1' = installed
+		'plugin_installflag', // '0' = not installed, '1' = installed, '2' = {@see e_plugin::INSTALLED_WITHOUT_FILES}
 		'plugin_addons', // List of any extras associated with plugin - bbcodes, e_XXX files...
 		'plugin_category' // Plugin Category: settings, users, content, management, tools, misc, about
 		);
@@ -1888,7 +1924,7 @@ class e107plugin
 		// Now scan the table, updating the DB where needed
 		foreach ($pluginDBList as $plug_path => $plug_info)
 		{
-			if ($plug_info['status'] == 'read')
+			if ($plug_info['status'] == 'read' && empty($plug_info['plugin_installflag']))
 			{ // In table, not on server - delete it
 				$sql->delete('plugin', "`plugin_id`={$plug_info['plugin_id']}");
 				//			echo "Deleted: ".$plug_path."<br />";
@@ -4952,7 +4988,7 @@ class e107plugin
 		{
 			while ($row = $sql->fetch())
 			{
-				$is_installed = ($row['plugin_installflag'] == 1);
+				$is_installed = !empty($row['plugin_installflag']);
 				$tmp = explode(",", $row['plugin_addons']);
 				$path = $row['plugin_path'];
 				
