@@ -720,6 +720,30 @@ class e_themeTest extends \Codeception\Test\Unit
 		$this->assertNull($this->fontAwesomeFilesAfterAnEdit(-60, 3600));
 	}
 
+	public function testAThemeWithoutAThemeXmlHasNoLibraryVersions()
+	{
+		$this->assertSame(array('fontawesome' => false, 'bootstrap' => false), $this->libraryVersionsOf(array()));
+	}
+
+	public function testALibraryVersionIsTheOneTheThemeXmlNames()
+	{
+		$this->assertSame(array('fontawesome' => 6, 'bootstrap' => false), $this->libraryVersionsOf(array('theme.xml' => $this->fontAwesomeThemeXml(''))));
+	}
+
+	/**
+	 * @param array $files a temporary theme's files besides its theme.php, file name => contents
+	 * @return array the theme's Font Awesome and Bootstrap versions
+	 */
+	private function libraryVersionsOf(array $files)
+	{
+		return $this->withTemporaryTheme('testthemelibraries', $files + array('theme.php' => "<?php\n\$themename = 'Old';\n\$themeinfo = 'An old theme.';\n"), function($theme)
+		{
+			$themeObj = new e_theme(array('themedir' => $theme, 'force' => true));
+
+			return array('fontawesome' => $themeObj->getFontAwesome(), 'bootstrap' => $themeObj->getLibVersion('bootstrap'));
+		});
+	}
+
 	/**
 	 * Caches a temporary theme's parsed theme.xml, adds files="js" to its Font Awesome library, dates the cache entry and the edited theme.xml the given seconds from now, and loads the theme again.
 	 *
@@ -731,27 +755,20 @@ class e_themeTest extends \Codeception\Test\Unit
 	{
 		$files = array('theme.php' => "<?php\n", 'theme.xml' => $this->fontAwesomeThemeXml(''));
 
-		try
+		return $this->withTemporaryTheme('testthemexmlcache', $files, function($theme) use ($entryOffset, $xmlOffset)
 		{
-			return $this->withTemporaryTheme('testthemexmlcache', $files, function($theme) use ($entryOffset, $xmlOffset)
-			{
-				new e_theme(array('themedir' => $theme, 'force' => true));
-				$this->assertNull($this->fontAwesomeFilesOf($theme));
+			new e_theme(array('themedir' => $theme, 'force' => true));
+			$this->assertNull($this->fontAwesomeFilesOf($theme));
 
-				$xml = e_THEME.$theme.'/theme.xml';
-				$now = time();
+			$xml = e_THEME.$theme.'/theme.xml';
+			$now = time();
 
-				file_put_contents($xml, $this->fontAwesomeThemeXml(' files="js"'));
-				touch(e107::getCache()->cache_fname(e_theme::CACHETAG, true), $now + $entryOffset);
-				touch($xml, $now + $xmlOffset);
+			file_put_contents($xml, $this->fontAwesomeThemeXml(' files="js"'));
+			touch(e107::getCache()->cache_fname(e_theme::CACHETAG, true), $now + $entryOffset);
+			touch($xml, $now + $xmlOffset);
 
-				return $this->fontAwesomeFilesOf($theme);
-			});
-		}
-		finally
-		{
-			$this->tm->clearCache();
-		}
+			return $this->fontAwesomeFilesOf($theme);
+		});
 	}
 
 	/**
@@ -777,7 +794,7 @@ class e_themeTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Runs $test with a theme folder holding $files, and removes the folder again whatever happens.
+	 * Runs $test with a theme folder holding $files, and removes the folder and the cached theme data again whatever happens.
 	 *
 	 * @param string $theme the folder name
 	 * @param array $files file name => contents
@@ -807,6 +824,7 @@ class e_themeTest extends \Codeception\Test\Unit
 			}
 
 			@rmdir($dir);
+			$this->tm->clearCache();
 		}
 	}
 

@@ -553,7 +553,7 @@ class e_theme
 	 */
 	public function getLibVersion($name)
 	{
-		$lib = $this->get('library');
+		$lib = $this->get('library') ?: array();
 		foreach($lib as $var)
 		{
 			if($var['name'] === $name && !empty($var['version']) )
