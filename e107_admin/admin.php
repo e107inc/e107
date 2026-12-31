@@ -290,7 +290,7 @@ class admin_start
 		}
 
 		e107::getMessage()->addWarning(defset('ADLAN_SITEURL_NO_HOST',
-			"Your Site URL does not include a web address. Please set it to the full address visitors use, including http:// or https://, in Admin -> Preferences -> Site Information. Until it is set, links built where there is no incoming request to copy the address from, such as those in email sent by a scheduled task, are written as relative paths and will not work away from the site."));
+			"Your Site URL does not include a web address. Please set it to the full address visitors use, including http:// or https://, in Admin -> Preferences -> Site Information. Until it is set, links in email can be wrong. Somebody else can make a new member's activation link lead to another site. Links to reset a password, and links in email sent by a scheduled task, have no web address in them and will not work."));
 	}
 
 	/**
