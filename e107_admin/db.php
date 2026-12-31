@@ -1658,7 +1658,7 @@ class system_tools
 					<td>".LAN_UPLOAD."</td>
 					<td>
 						<input type='hidden' name='MAX_FILE_SIZE' value='{$max_file_size}' />
-						<input class='tbox' type='file' name='file_userfile[]' accept='text/xml' size='50' />
+						<input class='tbox form-control' type='file' name='file_userfile[]' accept='text/xml' size='50' />
 					</td>
 					</tr>
 					</tbody>

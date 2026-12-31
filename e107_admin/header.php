@@ -393,6 +393,7 @@ if(defined('THEME_ONLOAD'))
 }
 
 $body_onload = '';
+$bodyBootstrap = deftrue('BOOTSTRAP');
 if(!empty($js_body_onload))
 {
 	$body_onload = " onload=\"" . implode(" ", $js_body_onload) . "\"";
@@ -408,8 +409,15 @@ else
 	$bodyID = deftrue("e_CURRENT_PLUGIN") ? e_CURRENT_PLUGIN : str_replace(".php", "", e_PAGE);
 	$bodyID .= (!empty($_GET['mode']) && !empty($_GET['action'])) ? "-" . $_GET['mode'] . '-' . $_GET['action'] : '';
 	$body_onload .= " id=\"admin-" . e107::getParser()->attributeValue(e107::getForm()->name2id($bodyID)) . "\" ";
-	$body_onload .= deftrue('e_IFRAME') ? " class=\"e-modal-content\" " : '';
-	unset($bodyID);
+	$bodyClass = deftrue('e_IFRAME') ? array('e-modal-content') : array();
+	$bodyLibraries = (int) $bodyBootstrap > 1 ? array() : e107::getTheme('current')->getScope('library', 'admin');
+	$bodyVersion = isset($bodyLibraries['bootstrap']) ? 3 : (int) $bodyBootstrap;
+	if($bodyVersion > 1)
+	{
+		$bodyClass[] = 'bootstrap' . $bodyVersion;
+	}
+	$body_onload .= $bodyClass ? " class=\"" . implode(' ', $bodyClass) . "\" " : '';
+	unset($bodyID, $bodyClass, $bodyLibraries, $bodyVersion);
 }
 
 //
@@ -458,17 +466,12 @@ else
 	echo "
 	<body" . $body_onload . ">\n";
 
-	echo getModal();
+	echo $bodyBootstrap ? '' : getModal(); // see bootstrap3/admin_template.php
 	echo getAlert();
 }
 
 function getModal()
 {
-
-	if(deftrue('BOOTSTRAP'))  // see bootstrap3/admin_template.php
-	{
-		return '';
-	}
 
 	if(e_PAGE == 'menus.php' && !empty($_GET['configure'])) // Menu Manager iFrame disable
 	{

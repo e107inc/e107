@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<e107Theme name="Admin Side Bootstrap 5" version="1.0" date="2026-12-30" compatibility="2.0">
+	<author name="e107 Inc" email="nospam@e107.org" url="https://e107.org" />
+	<summary>Fixture theme.xml with an admin side on Bootstrap 5</summary>
+	<description>Fixture theme.xml with an admin side on Bootstrap 5</description>
+	<category>generic</category>
+	<libraries>
+		<library name="bootstrap" version="5" scope="admin"/>
+	</libraries>
+	<stylesheets>
+		<css file="css/admin.css" name="Admin Skin" scope="admin" />
+	</stylesheets>
+	<layouts>
+		<layout name='default' title='Default' default='true' />
+	</layouts>
+</e107Theme>

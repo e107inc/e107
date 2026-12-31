@@ -736,8 +736,8 @@ class media_form_ui extends e_admin_form_ui
 			$valH = !empty($curval[$key]['h']) ? $curval[$key]['h'] : 400;
 
 			$text .= "<tr><td style='width:45%'>".$title."</td><td class='text-right'>";
-			$text .= "<input class='e-tip e-spinner input-small' placeholder='ex. 400' style='text-align:right' type='text' name='resize_dimensions[{$key}][w]' value='$valW' size='5' title='maximum width in pixels' />";
-			$text .= "</td><td class='text-right'><input class='e-tip e-spinner input-small' placeholder='ex. 400' style='text-align:right' type='text' name='resize_dimensions[{$key}][h]' value='$valH' size='5' title='maximum height in pixels' />";
+			$text .= "<input class='e-tip e-spinner input-small form-control' placeholder='ex. 400' style='text-align:right' type='text' name='resize_dimensions[{$key}][w]' value='$valW' size='5' title='maximum width in pixels' />";
+			$text .= "</td><td class='text-right'><input class='e-tip e-spinner input-small form-control' placeholder='ex. 400' style='text-align:right' type='text' name='resize_dimensions[{$key}][h]' value='$valH' size='5' title='maximum height in pixels' />";
 			$text .= '</td></tr>';
 
 		}
