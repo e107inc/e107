@@ -260,7 +260,7 @@ class e_jsmanager
 		$this->setCacheId(e107::getPref('e_jslib_browser_cache', 0));
 
 		// Load stored in preferences core lib paths ASAP
-		$this->_core_prefs = e107::getPref('e_jslib_core');
+		$this->_core_prefs = e107::getPref('e_jslib_core', array('prototype' => 'none', 'jquery' => 'all'));
 		$core = array();
 
 		if(is_array($this->_core_prefs))

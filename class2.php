@@ -127,6 +127,11 @@ if(!defined('e_ROOT'))
 global $error_handler;
 $error_handler = new error_handler();
 
+if(!empty($_E107['cli']) && empty($_E107['debug']))
+{
+	error_reporting(error_reporting() & ~E_USER_DEPRECATED);
+}
+
 //
 // E: Setup other essential PHP parameters
 //

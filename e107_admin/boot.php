@@ -72,7 +72,7 @@ if(e_AJAX_REQUEST && getperms('0') &&  varset($_GET['mode']) == 'core' && ($_GET
 			// to gate on the answer, which is false on a healthy site, so the check
 			// re-ran on every single visit. Set after the check so one that died
 			// on the way is not remembered as done.
-			e107::getSession()->set('core-update-checked',true);
+			e107::getSession()->set('core-update-checked', e_VERSION);
 		}
 
 		echo json_encode($status);

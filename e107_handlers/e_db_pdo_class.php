@@ -1198,6 +1198,7 @@ class e_db_pdo implements e_db
 		    'add-drop-database'             => false,
 		    'hex-blob'                      => true,
 		    'reset-auto-increment'          => false,
+		    'default-character-set'         => Ifsnop\Mysqldump\Mysqldump::UTF8MB4,
 	    );
 
         foreach($tableList as $tab)
