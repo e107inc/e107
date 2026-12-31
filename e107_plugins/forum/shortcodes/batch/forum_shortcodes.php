@@ -647,7 +647,7 @@ class forum_shortcodes extends e_shortcode
 
 	function sc_newspostname()
 	{
-		return empty($this->var) || empty($this->var['thread_name']) ? LAN_FORUM_0029 : "<a href='".e107::getUrl()->create('forum/thread/last', $this->var)."'>".e107forum::threadNameHtml($this->var['thread_name'], e107::getParser(), e107::getBB()).'</a>';
+		return empty($this->var) || empty($this->var['thread_name']) ? LAN_FORUM_0029 : "<a href='".e107::url('forum', 'topic', $this->var, array('query' => array('last' => 1)))."'>".e107forum::threadNameHtml($this->var['thread_name'], e107::getParser(), e107::getBB()).'</a>';
 	}
 
 
