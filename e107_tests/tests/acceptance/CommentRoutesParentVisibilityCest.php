@@ -444,11 +444,11 @@ class CommentRoutesParentVisibilityCest
 	}
 
 	/**
-	 * Where guests may comment, the list is served to them on the same terms, a locked page's comments once they have given its password.
+	 * A guest is served the list on the item page's terms whether or not guests may comment, a locked page's comments once they have given its password.
 	 */
 	public function aGuestIsListedOnlyTheCommentsTheItemPageShows(AcceptanceTester $I)
 	{
-		$I->haveSitePrefUntilAfter('anon_post', 1);
+		$I->haveSitePrefUntilAfter('anon_post', 0);
 
 		$this->amOnAjaxCommentList($I, 'news', 'CMTSTAFF');
 		$I->dontSeeInSource('Text of CMTSTAFF');
@@ -459,6 +459,26 @@ class CommentRoutesParentVisibilityCest
 
 		$this->amOnAjaxCommentList($I, 'page', 'CMTPAGEPASSWORD');
 		$I->seeInSource('Text of CMTPAGEPASSWORD');
+		$this->amOnAjaxCommentList($I, 'news', 'CMTPUBLIC');
+		$I->seeInSource('Text of CMTPUBLIC');
+	}
+
+	/**
+	 * Where the comments class leaves a visitor out, the item page shows them no comments, and neither does the list.
+	 */
+	public function theAjaxCommentListIsWithheldFromVisitorsOutsideTheCommentsClass(AcceptanceTester $I)
+	{
+		$I->haveSitePrefUntilAfter('comments_class', self::CLASS_STAFF);
+
+		$this->amOnAjaxCommentList($I, 'news', 'CMTPUBLIC');
+		$I->dontSeeInSource('Text of CMTPUBLIC');
+
+		$this->loginAsReader($I);
+		$this->amOnAjaxCommentList($I, 'news', 'CMTPUBLIC');
+		$I->dontSeeInSource('Text of CMTPUBLIC');
+
+		$I->haveMember(self::STAFF_NAME, self::STAFF_PASSWORD, array('user_class' => (string) self::CLASS_STAFF));
+		$I->loginAsMember(self::STAFF_NAME, self::STAFF_PASSWORD);
 		$this->amOnAjaxCommentList($I, 'news', 'CMTPUBLIC');
 		$I->seeInSource('Text of CMTPUBLIC');
 	}
