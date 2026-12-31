@@ -255,4 +255,44 @@ class eRouterTest extends \Codeception\Test\Unit
 			'route[]=x with the redirect on error preference on' => array(array('x'), '', 1),
 		);
 	}
+
+	/**
+	 * FAQs shipped controllers/e107.list.php up to v2.3.12. Copying a newer version over the site leaves that file behind, and it hid the plugin's own e_url.php rules.
+	 *
+	 * @see https://github.com/e107inc/e107/issues/6502
+	 */
+	public function testAdminReadModulesIgnoresAControllersFolderNothingCanBeLoadedFrom()
+	{
+		$plugin = 'router_probe';
+		$dir = e_PLUGIN . $plugin . '/controllers';
+		mkdir($dir, 0775, true);
+
+		try
+		{
+			foreach(array(false, true) as $installed)
+			{
+				if($installed)
+				{
+					e107::getConfig()->setPref('plug_installed/' . $plugin, '1.0');
+				}
+
+				file_put_contents($dir . '/e107.list.php', "<?php\n");
+				$modules = eRouter::adminReadModules('plugin');
+				self::assertNotContains($plugin, $modules['plugin']);
+
+				file_put_contents($dir . '/list.php', "<?php\n");
+				$modules = eRouter::adminReadModules('plugin');
+				self::assertContains($plugin, $modules['plugin'], 'a folder with a controller in it still registers its plugin');
+
+				unlink($dir . '/list.php');
+			}
+		}
+		finally
+		{
+			e107::getConfig()->removePref('plug_installed/' . $plugin);
+			array_map('unlink', glob($dir . '/*'));
+			rmdir($dir);
+			rmdir(dirname($dir));
+		}
+	}
 }
