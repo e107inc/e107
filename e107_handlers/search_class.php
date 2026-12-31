@@ -33,6 +33,12 @@ class e_search
 	var $params;
 	public $stop_keys = array();
 
+	/** @var int the rows a search without an index reads where the site sets no limit for the PHP sort. */
+	private static $unindexedLimit = 1000;
+
+	/** @var int[] the server's error numbers for MATCH() over columns without a FULLTEXT index, and in a table that cannot have one */
+	private static $noFullTextIndex = array(1191, 1214);
+
 	/**
 	 * @param $query
 	 */
@@ -292,6 +298,11 @@ class e_search
 		$hideOpen = array();
 		$closedColumns = '';
 
+		if (!$search_prefs['mysql_sort'])
+		{
+			list($search_fields, $weights) = $this->columnByColumn($search_fields, $weights);
+		}
+
 		foreach ($search_fields as $field_key => $field)
 		{
 			$hideOpen[$field_key] = $this->hideBlocksOpenSql($field);
@@ -461,6 +472,11 @@ class e_search
 		else
 		{
 			$ps['results'] = $qb->execute();
+
+			if ($ps['results'] === false && $search_prefs['mysql_sort'] && in_array((int) $sql->getLastErrorNumber(), self::$noFullTextIndex, true))
+			{
+				return $this->parsesearchWithoutIndex($table, $return_fields, $search_fields, $weights, $handler, $no_results, $where, $order);
+			}
 		}
 
 		if ($ps['results'])
@@ -472,7 +488,7 @@ class e_search
 				$x = 0;
 				foreach ($search_fields as $field_key => $field)
 				{
-					$crop_fields[] = preg_replace('/(.*?)\./', '', $field);
+					$crop_fields[] = preg_replace('/(.*?)\./', '', str_replace('`', '', $field));
 				}
 
 				while ($row = $sql->fetch())
@@ -481,7 +497,7 @@ class e_search
 					$endweight = FALSE;
 					foreach ($crop_fields as $field_key => $field) 
 					{
-						$this -> text = (string) $row[$field];
+						$this -> text = (string) varset($row[$field], '');
 
 						if (!empty($row['hide_blocks_closed_'.$field_key]))
 						{
@@ -518,8 +534,9 @@ class e_search
 				foreach($qrow as $info) 
 				{
 					$sortarr[] = $info['relevance'];
+					$positions[] = $info['search_id'];
 				}
-				array_multisort($sortarr, SORT_DESC, $qrow, SORT_DESC);
+				array_multisort($sortarr, SORT_DESC, $positions, SORT_ASC, $qrow);
 				
 				$result_number = ($x < ($result_flag + $search_res)) ? $x : $result_flag + $search_res;
 				for ($i = $result_flag; $i < $result_number; $i++) {
@@ -633,6 +650,71 @@ class e_search
 			$ps['results'] = $sql->total_results;		// db class reads result of SELECT FOUND_ROWS() for us
 		}
 		return $ps;
+	}
+
+
+	/**
+	 * Search one area for whole words with the PHP sort, whatever the site's sort method; takes what {@see e_search::parsesearch()} takes and answers what it answers.
+	 *
+	 * @param string $table
+	 * @param string $return_fields
+	 * @param string[] $search_fields
+	 * @param array $weights
+	 * @param callable $handler
+	 * @param string $no_results
+	 * @param string|\e107\Database\SqlFragment $where
+	 * @param array $order
+	 * @return array
+	 */
+	private function parsesearchWithoutIndex($table, $return_fields, $search_fields, $weights, $handler, $no_results, $where, $order)
+	{
+		global $query, $search_prefs;
+
+		e107::getMessage()->addDebug('The table '.$table.' has no FULLTEXT index for its search fields, so PHP sorts its results.');
+
+		$site_prefs = $search_prefs;
+		$search_prefs = array('mysql_sort' => false, 'boundary' => true, 'php_limit' => vartrue($site_prefs['php_limit'], self::$unindexedLimit)) + $site_prefs;
+
+		try
+		{
+			$search = new static($query);
+			$search->bullet = $this->bullet;
+			$search->setParams($this->getParams());
+
+			return $search->parsesearch($table, $return_fields, $search_fields, $weights, $handler, $no_results, $where, $order);
+		}
+		finally
+		{
+			$search_prefs = $site_prefs;
+		}
+	}
+
+
+	/**
+	 * A v1 handler may name the columns of one MATCH() in one entry, separated by commas.
+	 *
+	 * @param string[] $search_fields
+	 * @param array $weights by the keys of $search_fields, or in their order
+	 * @return array the columns one by one, then the weight of each
+	 */
+	private function columnByColumn($search_fields, $weights)
+	{
+		$columns = array();
+		$column_weights = array();
+		$positions = array_flip(array_keys($search_fields));
+
+		foreach ($search_fields as $field_key => $fields)
+		{
+			$weight = varset($weights[$field_key], varset($weights[$positions[$field_key]], 0.6));
+
+			foreach (strpos($fields, '(') === false ? explode(',', $fields) : array($fields) as $column)
+			{
+				$columns[] = trim($column);
+				$column_weights[] = $weight;
+			}
+		}
+
+		return array($columns, $column_weights);
 	}
 
 
