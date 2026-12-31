@@ -152,7 +152,8 @@ if (PHP_VERSION_ID >= 70000 && function_exists('opcache_get_status'))
 // The arguments codecept's own parser would take as an option's value, which therefore never name a test.
 $valueOptions = array();
 $command = new \Codeception\Command\Run('run');
-foreach ($command->getDefinition()->getOptions() as $option)
+$application = new \Codeception\Application();
+foreach (array_merge($command->getDefinition()->getOptions(), $application->getDefinition()->getOptions()) as $option)
 {
 	if ($option->acceptValue())
 	{

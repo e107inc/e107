@@ -399,6 +399,23 @@ test and fails the run, with new paths, modified worktree files and deleted
 worktree files listed separately. A leak the app makes into the tree is
 therefore a failure to fix in the app, not something to sweep up after.
 
+A path after the suite, relative to `e107_tests/` or to the suite's own folder,
+narrows the run to the tests there. A plugin keeps its tests in
+`e107_plugins/<plugin>/tests/<suite>/`, and only a path that leads there runs
+them:
+
+```sh
+e107-tests run unit ../e107_plugins/_blank/tests/unit
+e107-tests run acceptance ../e107_plugins/<plugin>
+```
+
+Codecept lists tests from the suite's own folder only, so each of a plugin's
+files runs in a process of its own. The unit suite on one worker, as
+`--coverage` has it, runs a plugin in one process instead, with one coverage
+report per plugin. A run that selects no test at all, by path, `:test`
+filter, group or `-g failed`, says so and fails with status 5; of several suites
+run together, one may have none.
+
 Workers take files from a queue ordered by how long each took last time
 (`tests/_output/timings/<suite>.json`; file size until then). Each finished
 file prints its output as one block. Its process's output directory (report,

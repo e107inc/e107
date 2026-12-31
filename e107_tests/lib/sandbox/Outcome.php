@@ -2,6 +2,8 @@
 
 namespace Sandbox;
 
+use Codeception\Util\PathResolver;
+
 /**
  * What one batch's report and sandbox audit say about it.
  */
@@ -84,8 +86,7 @@ class Outcome
 		{
 			$this->counts['tests']++;
 			$this->counts['assertions'] += (int) $case->getAttribute('assertions');
-			$file = $case->getAttribute('file');
-			$file = strpos($file, $root) === 0 ? (string) substr($file, strlen($root)) : $file;
+			$file = PathResolver::getRelativeDir($case->getAttribute('file'), $root);
 			$this->seconds[$file] = (isset($this->seconds[$file]) ? $this->seconds[$file] : 0.0) + (float) $case->getAttribute('time');
 			list($kind, $error) = self::kind($case);
 			if ($error !== null)
