@@ -503,12 +503,53 @@ class e_menuManager
 	// ----------------------------------------------------------------------------
 
 	/**
+	 * Removes the placements of deleted pages, except where a language has a page table of its own.
+	 *
+	 * @return void
+	 */
+	private function removeDeletedPageMenus()
+	{
+		$sql = e107::getDb();
+
+		if(!$sql->isTable('page') || $sql->hasLanguage('page', true) !== false)
+		{
+			return;
+		}
+
+		$qb = $sql->createQueryBuilder();
+		$orphans = $qb->select('m.menu_name', 'm.menu_location', 'm.menu_order', 'm.menu_id', 'm.menu_path', 'm.menu_layout', 'm.menu_class', 'm.menu_pages')->from('menus', 'm')
+			->leftJoin('page', 'p', $qb->expr()->compareColumns('m.menu_path', 'p.page_id'))
+			->where($qb->expr()->regexp('m.menu_path', '^[0-9]+$'))
+			->andWhere($qb->expr()->isNull('p.page_id'))
+			->fetchAll();
+
+		if(!$orphans || $sql->createQueryBuilder()->delete('menus')->where('menu_id', 'IN', array_column($orphans, 'menu_id'))->execute() === false)
+		{
+			return;
+		}
+
+		e107::getCache()->clear_sys('menus_');
+
+		foreach($orphans as $row)
+		{
+			if($row['menu_location'] > 0)
+			{
+				e107::getLog()->add('MENU_04', implode('[!br!]', $row), E_LOG_INFORMATIVE, '');
+			}
+
+			$this->menuAddMessage(MENLAN_11 . " - " . $row['menu_name'], E_MESSAGE_DEBUG);
+		}
+	}
+
+	/**
 	 * @return void
 	 */
 	public function menuScanMenus()
 	{
 		global $sql2;
 		$sql = e107::getDb();
+
+		$this->removeDeletedPageMenus();
 
 		$efile = new e_file;
 		$efile->dirFilter = array('/', 'CVS', '.svn', 'languages');
