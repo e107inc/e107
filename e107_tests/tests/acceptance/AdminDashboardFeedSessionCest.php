@@ -345,7 +345,7 @@ class FeedSessionCache extends ecache
 switch($act)
 {
 	case 'handler':
-		e107::setRegistry('core/e107/singleton/e107\Outbound\Gate', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), new FeedSessionFile(), new e107\Outbound\Attempts(new e107\Cache\Stamp(e_TEMP.'e107_tests_feed_session_keeps_no_record/'))));
+		e107::setRegistry('core/e107/singleton/e107\Outbound\Gate', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), new FeedSessionFile(), new e107\Outbound\Attempts(new e107\Cache\Stamp(e_TEMP.'e107_tests_feed_session_keeps_no_record/')), new e107\Outbound\SurveyFacts(e107::getConfig(), PHP_VERSION)));
 		e107::setRegistry('core/e107/singleton/ecache', new FeedSessionCache());
 		$_GET['e-token'] = defset('e_TOKEN');
 		require_once(e_ADMIN.'boot.php');

@@ -12,10 +12,12 @@
 
 require_once(__DIR__.'/../class2.php');
 
+use e107\Admin\Notices;
 use e107\Outbound\Answer;
 use e107\Outbound\Connectivity;
 use e107\Outbound\Endpoints;
 use e107\Outbound\Gate;
+use e107\Outbound\SurveyOutage;
 use e107\Outbound\Tier;
 use e107\Outbound\UpdateCheck;
 
@@ -108,6 +110,8 @@ class privacy_admin_ui extends e_admin_ui
 			$this->prefs[$switch['pref']] = $field + array('type' => 'boolean', 'data' => 'int');
 			$this->whenAbsent[$switch['pref']] = (int) $switch['default'];
 		}
+
+		$this->withdrawASettledOutageNotice();
 	}
 
 	public function PrefsPage()
@@ -127,11 +131,16 @@ class privacy_admin_ui extends e_admin_ui
 			$this->prefs[$id] = $field + array('writeParms' => array('state' => $this->stateOf($id)));
 		}
 
-		return parent::PrefsPage().$this->getUI()->connectivity(
-			$this->connectivity->lastSuccess(),
-			$this->connectivity->lastAttempt(),
-			$this->gate->permits(Endpoints::UPDATE_CHECK)
-		);
+		return parent::PrefsPage()
+			.$this->getUI()->surveyFacts(
+				$this->gate->surveyFacts(),
+				$this->gate->tier()->sendsSurvey() && !$this->gate->permitsUnprompted(Endpoints::UPDATE_CHECK)
+			)
+			.$this->getUI()->connectivity(
+				$this->connectivity->lastSuccess(),
+				$this->connectivity->lastAttempt(),
+				$this->gate->permits(Endpoints::UPDATE_CHECK)
+			);
 	}
 
 	/**
@@ -151,18 +160,20 @@ class privacy_admin_ui extends e_admin_ui
 		{
 			e107::getMessage()->addWarning($this->failure(LAN_PRIVACY_CONNECTION_TEST_FAILED, $answer));
 		}
+
+		$this->withdrawASettledOutageNotice();
 	}
 
 	public function beforePrefsSave($new_data, $old_data)
 	{
-		$this->tierBeforeSave = $this->storedTier()->name();
+		$this->tierBeforeSave = $this->gate->tier()->name();
 
 		return null;
 	}
 
 	public function afterPrefsSave()
 	{
-		$tier = $this->storedTier();
+		$tier = $this->gate->tier();
 
 		if($tier->permitsContact() && $tier->name() !== $this->tierBeforeSave)
 		{
@@ -174,7 +185,24 @@ class privacy_admin_ui extends e_admin_ui
 			}
 		}
 
+		$this->withdrawASettledOutageNotice();
+
 		return null;
+	}
+
+	/**
+	 * Takes the admin home's notice of a Survey outage out of this session when there is no outage to report.
+	 *
+	 * @return void
+	 */
+	private function withdrawASettledOutageNotice()
+	{
+		$outage = new SurveyOutage($this->gate);
+
+		if($outage->run() === null)
+		{
+			eHelper::clearSystemNotification(Notices::SURVEY_OUTAGE);
+		}
 	}
 
 	public function ContactsPage()
@@ -217,14 +245,6 @@ class privacy_admin_ui extends e_admin_ui
 	}
 
 	/**
-	 * @return Tier
-	 */
-	private function storedTier()
-	{
-		return new Tier($this->getConfig()->get(Tier::PREF));
-	}
-
-	/**
 	 * @param string $id an endpoint id
 	 * @return string a STATE_ constant of {@see privacy_admin_form_ui}: whether e107 may contact the endpoint unprompted and, when it may not, whether its switch or the tier stops it
 	 */
@@ -254,7 +274,7 @@ class privacy_admin_form_ui extends e_admin_form_ui
 	public function privacy_tier($stored, $mode, $parms)
 	{
 		$tier = new Tier($stored);
-		$chosen = $tier->permitsContact() ? Tier::FUNCTIONAL : Tier::DARK;
+		$chosen = $tier->name();
 		$text = '';
 
 		foreach(explode(',', $parms['tiers']) as $name)
@@ -276,9 +296,40 @@ class privacy_admin_form_ui extends e_admin_form_ui
 	 */
 	public function setInPreferences($value, $mode, $parms)
 	{
+		return $this->state($parms['state']).' '.$this->whereTheUpdateCheckIsSet();
+	}
+
+	/**
+	 * @return string the sentence that says where the core update check is switched on and off, linking there
+	 */
+	private function whereTheUpdateCheckIsSet()
+	{
 		$link = array("<a href='".e_ADMIN_ABS."prefs.php#nav-core-prefs-advanced'>", '</a>');
 
-		return $this->state($parms['state']).' '.str_replace(array('[', ']'), $link, LAN_PRIVACY_SET_IN_PREFERENCES);
+		return str_replace(array('[', ']'), $link, LAN_PRIVACY_SET_IN_PREFERENCES);
+	}
+
+	/**
+	 * @param string[] $facts as {@see e107\Outbound\Gate::surveyFacts()} returns them
+	 * @param bool $onlyWhenAsked whether to say that this site sends them only with an update check somebody asks for
+	 * @return string
+	 */
+	public function surveyFacts(array $facts, $onlyWhenAsked)
+	{
+		$lines = array();
+
+		foreach($facts as $name => $value)
+		{
+			$key = 'LAN_PRIVACY_SURVEY_'.eShims::strtoupper($name);
+
+			$lines[] = array(defset($key, $key), $this->asElementContent($value));
+		}
+
+		return '
+			<h4>'.LAN_PRIVACY_SURVEY.'</h4>
+			<p>'.LAN_PRIVACY_SURVEY_INTRO.'</p>'
+			.($onlyWhenAsked ? '<p>'.LAN_PRIVACY_SURVEY_ONLY_WHEN_ASKED.' '.$this->whereTheUpdateCheckIsSet().'</p>' : '')
+			.$this->twoColumns('privacy-survey', $lines);
 	}
 
 	/**
@@ -296,23 +347,41 @@ class privacy_admin_form_ui extends e_admin_form_ui
 			: '';
 
 		return '
-			<h4>'.LAN_PRIVACY_CONNECTIVITY."</h4>
-			<table class='table adminform' id='privacy-connectivity'>
+			<h4>'.LAN_PRIVACY_CONNECTIVITY.'</h4>'
+			.$this->twoColumns('privacy-connectivity', array(
+				array(LAN_PRIVACY_CONNECTIVITY_LAST_SUCCESS, ($lastSuccess === null) ? LAN_PRIVACY_NONE_RECORDED : $lastSuccess),
+				array(LAN_PRIVACY_LAST_ATTEMPT, (($lastAttempt === null) ? '' : $lastAttempt['request'].'<br />').$this->attempt($lastAttempt)),
+			))
+			.$test;
+	}
+
+	/**
+	 * @param string $id the table's id
+	 * @param array[] $lines each a label and what the line says of it, both as markup
+	 * @return string
+	 */
+	private function twoColumns($id, array $lines)
+	{
+		$rows = '';
+
+		foreach($lines as $line)
+		{
+			$rows .= '
+					<tr>
+						<td>'.$line[0].'</td>
+						<td>'.$line[1].'</td>
+					</tr>';
+		}
+
+		return "
+			<table class='table adminform' id='".$id."'>
 				<colgroup>
 					<col class='col-label' />
 					<col class='col-control' />
 				</colgroup>
-				<tbody>
-					<tr>
-						<td>".LAN_PRIVACY_CONNECTIVITY_LAST_SUCCESS.'</td>
-						<td>'.(($lastSuccess === null) ? LAN_PRIVACY_NONE_RECORDED : $lastSuccess).'</td>
-					</tr>
-					<tr>
-						<td>'.LAN_PRIVACY_LAST_ATTEMPT.'</td>
-						<td>'.(($lastAttempt === null) ? '' : $lastAttempt['request'].'<br />').$this->attempt($lastAttempt).'</td>
-					</tr>
+				<tbody>".$rows.'
 				</tbody>
-			</table>'.$test;
+			</table>';
 	}
 
 	/**

@@ -14,6 +14,7 @@ use e107\Cache\Stamp;
 use e107\Outbound\Attempts;
 use e107\Outbound\Endpoints;
 use e107\Outbound\Gate;
+use e107\Outbound\SurveyFacts;
 
 /**
  * An outbound gate over a transport that answers from the test and writes down what it was asked, with its records in a directory of their own.
@@ -128,16 +129,17 @@ trait GateDouble
 	 * @param int $attempted when the endpoint was last asked
 	 * @param string|null $reason why that failed, null when it succeeded
 	 * @param int $succeeded when the endpoint last succeeded, where that was before a failure
+	 * @param int|null $began when the run of failures that ends in this one began, null where this failure is the run's first
 	 * @return array what {@see Attempts::last()} returns of such an endpoint
 	 */
-	protected static function gateRecord($attempted, $reason = null, $succeeded = 0)
+	protected static function gateRecord($attempted, $reason = null, $succeeded = 0, $began = null)
 	{
 		return array(
 			'last_success'  => ($reason === null) ? $attempted : $succeeded,
 			'last_attempt'  => $attempted,
 			'succeeded'     => $reason === null,
 			'reason'        => (string) $reason,
-			'failing_since' => ($reason === null) ? 0 : $attempted,
+			'failing_since' => ($reason === null) ? 0 : (($began === null) ? $attempted : $began),
 		);
 	}
 
@@ -170,11 +172,12 @@ trait GateDouble
 	 * @param \e_pref $config
 	 * @param \e_file $transport
 	 * @param array $addresses as {@see Endpoints::__construct()}
+	 * @param SurveyFacts|null $surveyFacts null for the facts of $config and the running PHP
 	 * @return Gate
 	 */
-	protected function gate(\e_pref $config, \e_file $transport, array $addresses = array())
+	protected function gate(\e_pref $config, \e_file $transport, array $addresses = array(), $surveyFacts = null)
 	{
-		return new Gate($config, new Endpoints($addresses), $transport, $this->gateAttempts());
+		return new Gate($config, new Endpoints($addresses), $transport, $this->gateAttempts(), ($surveyFacts === null) ? new SurveyFacts($config, PHP_VERSION) : $surveyFacts);
 	}
 
 	/**
@@ -258,18 +261,24 @@ trait GateDouble
 	 * @param string|false $answer what the transport returns for every request, false as a request that failed returns
 	 * @param int $code the cURL error number it reports afterwards
 	 * @param string $message the error text it reports afterwards
+	 * @param string[]|null $surveyFacts what the gate gives as the survey's facts, null for those of the child's own site
 	 * @return string PHP for the seed of a booted child, where {@see \e107::getOutboundGate()} then hands out a gate over that transport, its records in a directory removed as the child ends; {@see GateDouble::gateSeedRequests()} reads what the transport was asked for
 	 */
-	protected static function gateSeedAnswering($answer, $code = 0, $message = '')
+	protected static function gateSeedAnswering($answer, $code = 0, $message = '', $surveyFacts = null)
 	{
-		return 'e107::getFile(); '
+		$facts = ($surveyFacts === null)
+			? '$e107TestsGateFacts = new e107\Outbound\SurveyFacts(e107::getConfig(), PHP_VERSION); '
+			: 'class e107_tests_gate_survey_facts extends e107\Outbound\SurveyFacts { public $facts; public function all() { return $this->facts; } } '
+				.'$e107TestsGateFacts = new e107_tests_gate_survey_facts(e107::getConfig(), PHP_VERSION); $e107TestsGateFacts->facts = '.var_export($surveyFacts, true).'; ';
+
+		return 'e107::getFile(); '.$facts
 			.'class e107_tests_gate_transport extends e_file { public $answers; '
 			.'public function getRemoteContent($address, $options = array()) { fwrite(STDERR, "\n'.self::gateSeedAsked().'".$address."\n"); return $this->answers[0]; } '
 			.'public function getErrorCode() { return $this->answers[1]; } public function getErrorMessage() { return $this->answers[2]; } } '
 			.'$e107TestsGateTransport = new e107_tests_gate_transport(); $e107TestsGateTransport->answers = '.var_export(array($answer, $code, $message), true).'; '
 			.'$e107TestsGateRecords = realpath(e_TEMP)."/".uniqid("e107_tests_gate_", true)."/"; mkdir($e107TestsGateRecords, 0755); '
 			.'register_shutdown_function(function() use ($e107TestsGateRecords) { array_map("unlink", glob($e107TestsGateRecords."*.php")); rmdir($e107TestsGateRecords); }); '
-			.'e107::setRegistry('.var_export(self::gateRegistryId(), true).', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), $e107TestsGateTransport, new e107\Outbound\Attempts(new e107\Cache\Stamp($e107TestsGateRecords)))); ';
+			.'e107::setRegistry('.var_export(self::gateRegistryId(), true).', new e107\Outbound\Gate(e107::getConfig(), new e107\Outbound\Endpoints(), $e107TestsGateTransport, new e107\Outbound\Attempts(new e107\Cache\Stamp($e107TestsGateRecords)), $e107TestsGateFacts)); ';
 	}
 
 	/**

@@ -29,6 +29,9 @@ class Notices
 	/** A members-only exception that opens less than it did; the id of one line adds a hyphen and the line's hash. */
 	const MEMBERS_ONLY_EXCEPTION = 'members-only-exception';
 
+	/** A Survey site's core update checks failing for a week. */
+	const SURVEY_OUTAGE = 'survey-outage';
+
 	/** The banner offered to a site installed before e107 v2. */
 	const UPGRADE_ALERT = 'upgrade-alert';
 }

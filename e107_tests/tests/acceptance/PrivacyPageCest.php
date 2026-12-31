@@ -30,6 +30,16 @@ class PrivacyPageCest extends \Test\PrivacyJourney
 	const BLOCKED = 'Outbound requests to e107.org are blocked by your host. Your selection is saved, but nothing will reach e107.org until connectivity is restored.';
 	const DARK_REFUSAL = "This site's privacy tier is Dark, so e107 does not contact e107.org or the e107 project's download sites.";
 
+	/** The lines of What Survey sends, the label the page gives each, and what the panel says where a Survey site makes no update check automatically. */
+	const SURVEY_FACTS = '#privacy-survey tbody tr';
+	const SURVEY_LABELS = array('e107 version', 'PHP version', 'Site theme (folder name)', 'Number of installed plugins', 'Default language');
+	const SURVEY_ONLY_WHEN_ASKED = 'The core update check is not made automatically on this site, so e107 sends these facts only when an administrator chooses Test Now on this page or saves Survey in place of another tier, or when a scheduled task checks e107.org for core updates.';
+
+	/** What the admin home tells the main administrator of a Survey site whose update checks have failed for a week, around the date, and the link that dismisses it. */
+	const SURVEY_OUTAGE = 'The privacy tier is Survey, but every core update check since';
+	const SURVEY_OUTAGE_ADVICE = 'You can test the connection or change the tier in Admin -> Settings -> Privacy.';
+	const SURVEY_OUTAGE_DISMISSAL = '#admin\.php\?dismiss=survey-outage&amp;e-token=[^\'"]+#';
+
 	/** Why a request fails on this stack, where no name outside it can be looked up. */
 	const UNRESOLVED = "The address's name could not be looked up, or the address leads somewhere e107 does not fetch from, such as a private network.";
 
@@ -172,6 +182,89 @@ class PrivacyPageCest extends \Test\PrivacyJourney
 		$I->seeElement(self::TEST_FORM);
 		$I->assertSame(array('outbound_update_check.php'), $I->grabProbeJson('act=attempts'));
 		$this->seeTheTierIs($I, 'functional');
+	}
+
+	public function surveySavedOverFunctionalIsKeptSaysWhatItSendsAndMakesOneUpdateCheck(AcceptanceTester $I)
+	{
+		$I->expectOutboundRequest('e107.org');
+		$this->startAs($I, 'functional', 0);
+
+		$I->amOnPage(self::SETTINGS);
+		$I->seeElement('input[name=privacy_tier][value=survey]');
+		$I->assertSame(self::SURVEY_LABELS, $I->grabMultiple(self::SURVEY_FACTS.' td:first-child'));
+		$I->dontSee(self::SURVEY_ONLY_WHEN_ASKED);
+		$shown = $I->grabMultiple(self::SURVEY_FACTS.' td:nth-child(2)');
+
+		$this->save($I, array('privacy_tier' => 'survey'));
+
+		$I->see(self::BLOCKED.' '.self::UNRESOLVED);
+		$I->see(self::SURVEY_ONLY_WHEN_ASKED);
+		$I->assertSame(array('outbound_update_check.php'), $I->grabProbeJson('act=attempts'));
+		$this->seeTheTierIs($I, 'survey');
+
+		$I->submitForm(self::TEST_FORM, array(), self::TEST_NOW);
+		$I->see(self::TEST_FAILED.' '.self::UNRESOLVED);
+		$I->seeElement('input[name=privacy_tier][value=survey][checked]');
+
+		$I->assertSame($shown, $I->grabMultiple(self::SURVEY_FACTS.' td:nth-child(2)'), 'the page shows the same facts before Survey is chosen and after');
+		$I->assertNotContains('', $shown, 'an installed site holds every fact');
+		$I->assertRegExp('/^\d+\.\d+\.\d+$/', $shown[1]);
+		$I->assertRegExp('/^\d+$/', $shown[3]);
+
+		$this->save($I, array('privacy_tier' => 'survey', 'privacy_plugin_feed' => '0'));
+
+		$I->dontSee(self::BLOCKED);
+		$this->seeTheTierIs($I, 'survey');
+	}
+
+	public function aSurveySiteWhoseUpdateChecksFailedForAWeekIsToldOnTheAdminHomeUntilThatIsDismissed(AcceptanceTester $I)
+	{
+		$this->startAs($I, 'survey', 0);
+
+		$I->probe('act=failing&days=6');
+		$I->amOnPage(self::DASHBOARD);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->probe('act=failing&days=8');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+		$I->see(self::SURVEY_OUTAGE_ADVICE, '#admin-notifications');
+		$I->seeElement("#admin-notifications a[href$='/e107_admin/privacy.php']");
+
+		$I->assertSame(1, preg_match(self::SURVEY_OUTAGE_DISMISSAL, $I->grabPageSource(), $dismissal), 'the admin home published no link that dismisses the notice');
+
+		$I->amOnPage(self::DASHBOARD.'?dismiss=survey-outage');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+
+		$I->amOnPage('/e107_admin/'.str_replace('&amp;', '&', $dismissal[0]));
+		$I->dontSee(self::SURVEY_OUTAGE);
+		$I->amOnPage(self::DASHBOARD);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->probe('act=failing&days=9');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+
+		$I->haveSitePrefUntilAfter('privacy_tier', 'functional');
+		$I->amOnPage(self::DASHBOARD);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->haveSitePrefUntilAfter('privacy_tier', 'survey');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+		$I->amOnPage(self::SETTINGS);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+
+		$I->probe('act=succeeded');
+		$I->amOnPage(self::SETTINGS);
+		$I->dontSee(self::SURVEY_OUTAGE);
+
+		$I->probe('act=failing&days=9');
+		$I->amOnPage(self::DASHBOARD);
+		$I->see(self::SURVEY_OUTAGE, '#admin-notifications');
+		$this->save($I, array('privacy_tier' => 'dark'));
+		$I->dontSee(self::SURVEY_OUTAGE);
 	}
 
 	public function aSaveThatLeavesTheTierOrSavesDarkTestsNothing(AcceptanceTester $I)
