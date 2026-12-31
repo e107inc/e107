@@ -39,12 +39,9 @@ class core_user_rewrite_url extends eUrlConfig
 				'login' 			=> array('login/index', 'legacy' => '{e_BASE}login.php'),
 				'register' 			=> array('register/index', 'legacy' => '{e_BASE}signup.php'),
 				
-				// Regex involved next
-				//'<id:[\d]+>' 		=> array('profile/view', 'legacyQuery' => 'id.{id}'),
-				
 				// Named requests - important to be in the end in this order!
-				// Last one - close to catch all!
-				'<name:[\w\pL.\-\s\|]+>' 	=> array('profile/view', 'legacyQuery' => 'id.{id}', 'parseCallback' => 'idByName'),
+				'<name:[\w\pL.\-\s\|]+>' 	=> array('profile/view', 'legacyQuery' => 'id.{id}', 'parseCallback' => 'idByName', 'matchValue' => true),
+				'<id:[\d]+>' 		=> array('profile/view', 'legacyQuery' => 'id.{id}'),
 			) 
 		);
 	}
