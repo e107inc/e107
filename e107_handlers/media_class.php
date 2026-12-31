@@ -14,7 +14,8 @@
 if (!defined('e107_INIT')) { exit; }
 //TODO LANS
 
-use Intervention\Image\ImageManagerStatic as Intervension;
+use e107\Media\UprightImage;
+use Intervention\Image\ImageManagerStatic;
 
 /**
  *  Media class.
@@ -2153,16 +2154,16 @@ class e_media
 
 		try
 		{
-			$thumb = Intervension::make($src);
+			$picture = new UprightImage(ImageManagerStatic::getManager(), $src);
 			if(!empty($opts['crop']))
 			{
-				$thumb->fit($maxWidth, $maxHeight, function ($constraint) {
+				$thumb = $picture->fit($maxWidth, $maxHeight, 'center', function ($constraint) {
 				    $constraint->upsize();
 				});
 			}
 			else
 			{
-				$thumb->resize(vartrue($maxWidth, null), vartrue($maxHeight, null), function ($constraint)
+				$thumb = $picture->resize(vartrue($maxWidth, null), vartrue($maxHeight, null), function ($constraint)
 				{
 
 			        $constraint->aspectRatio();
@@ -2514,11 +2515,11 @@ class e_media
 		if(!empty($request['resize']))
 		{
 
-			$thumb = Intervension::make($filePath);
+			$picture = new UprightImage(ImageManagerStatic::getManager(), $filePath);
 			$w = (int) $request['resize']['w'];
 			$h = (int) $request['resize']['h'];
 
-			$thumb->resize(vartrue($w, null), vartrue($h, null), function ($constraint)
+			$thumb = $picture->resize(vartrue($w, null), vartrue($h, null), function ($constraint)
 			{
 		        $constraint->aspectRatio();
 	            $constraint->upsize();

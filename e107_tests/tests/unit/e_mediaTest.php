@@ -308,6 +308,39 @@
 			}
 		}
 
+		public function testAResizedPhotoIsSavedUpright()
+		{
+			$source = codecept_output_dir().'upright-photo.jpg';
+			file_put_contents($source, $this->phonePhoto(6));
+			$resized = $this->md->resizeImage($source, $source, array('w' => 80, 'h' => 80));
+
+			try
+			{
+				self::assertSame('40x80 red right green top', $this->phonePhotoShows(file_get_contents($resized)));
+			}
+			finally
+			{
+				self::removeFiles(array($source, $resized));
+			}
+		}
+
+		public function testAnUploadedPhotoTheFormResizesIsStoredUpright()
+		{
+			$path = e_IMPORT.'upright-photo.jpg';
+			file_put_contents($path, $this->phonePhoto(6));
+
+			try
+			{
+				$this->md->processAjaxImport($path, array('resize' => array('w' => 80, 'h' => 80)));
+
+				self::assertSame('40x80 red right green top', $this->phonePhotoShows(file_get_contents($path)));
+			}
+			finally
+			{
+				self::removeFiles(array($path));
+			}
+		}
+
 		/**
 		 * @return string what a staged JPEG holds
 		 */
