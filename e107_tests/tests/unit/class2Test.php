@@ -35,6 +35,16 @@
 			$this->removeScratch();
 		}
 
+		public function testTheCommandLineDoesNotReportStrictStandards()
+		{
+			if(PHP_VERSION_ID >= 80000)
+			{
+				self::markTestSkipped('PHP 8 raises no strict-standards message.');
+			}
+
+			self::assertStringContainsString('STRICT=0.', $this->outputOfBootedCli("echo 'STRICT=', error_reporting() & E_STRICT, '.';"));
+		}
+
 		function testLoadClass2()
 		{
 			require_once(e_BASE."class2.php"); // already loaded but coverage says otherwise.

@@ -3295,11 +3295,30 @@ class eController
 	 */
 	public function __construct(eRequest $request, $response = null)
 	{
+		$this->_objectArgument(__METHOD__, 'eResponse', $response);
+
 		$this->setRequest($request)
 			->setResponse($response)
 			->init();
 	}
-	
+
+	/**
+	 * Refuse an argument that is neither null nor of the expected class, as the type hint a nullable parameter cannot carry would.
+	 *
+	 * @param string $method the caller, for the message
+	 * @param string $class the class the argument must be an instance of
+	 * @param mixed $value
+	 * @return void
+	 * @throws InvalidArgumentException
+	 */
+	protected function _objectArgument($method, $class, $value)
+	{
+		if($value !== null && !($value instanceof $class))
+		{
+			throw new InvalidArgumentException($method.'() expects a '.$class.' or null, '.gettype($value).' given');
+		}
+	}
+
 	/**
 	 * Custom init, always called in the constructor, no matter what is the request dispatch status
 	 */
@@ -3449,6 +3468,9 @@ class eController
 	 */
 	public function run($request = null, $response = null)
 	{
+		$this->_objectArgument(__METHOD__, 'eRequest', $request);
+		$this->_objectArgument(__METHOD__, 'eResponse', $response);
+
 		if(null === $request) $request = $this->getRequest();
 		else $this->setRequest($request);
 		
