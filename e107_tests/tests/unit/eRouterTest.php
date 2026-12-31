@@ -105,22 +105,9 @@ class eRouterTest extends \Codeception\Test\Unit
 	public function testARuleEndingInAnAsteriskRoutesAnAddressThatStopsAtItsMatchOrGoesOnPastIt($address)
 	{
 		$this->writeOverrideConfig('news', 'append', "array('config' => array('format' => 'path'), 'rules' => array('item/<id:[\\d]+>/*' => array('view/item')))");
-		$restoreUrlConfig = $this->withUrlConfig(array('news' => 'override/append'));
-		$query = $_GET;
-		$legacy = eFront::isLegacy();
-		$_GET = array('route' => $address);
-
-		try
+		list($routed, $request) = $this->routeWith(array('news' => 'override/append'), array('route' => $address), function()
 		{
-			$request = new eRequest();
-			$routed = e107::getUrl()->front()->getRouter()->route($request);
-		}
-		finally
-		{
-			$_GET = $query;
-			eFront::isLegacy($legacy);
-			$restoreUrlConfig();
-		}
+		});
 
 		self::assertTrue($routed);
 		self::assertSame('news/view/item', $request->getRoute());
