@@ -1006,6 +1006,17 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * PHP for a booted child that points a fresh {@see e_url}, as $url, at $address.
+	 *
+	 * @param string $address a PHP expression for the address less the site's web path, as the router reads it
+	 * @return string
+	 */
+	protected static function routerFor($address)
+	{
+		return "\$url = new e_url(); (new e107\\Reflection\\ReflectionProperty('e_url', '_request'))->setValue(\$url, ".$address."); ";
+	}
+
+	/**
 	 * Decodes the JSON a child printed after $marker on the one line of its output that starts with it, failing the test unless exactly one line does.
 	 *
 	 * @param array $output a child's output lines, as {@see Unit::runInCli()} returns them
