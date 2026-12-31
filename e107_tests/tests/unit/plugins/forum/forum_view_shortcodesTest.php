@@ -26,9 +26,6 @@ class forum_view_shortcodesTest extends \Test\Unit
 	/** @var string the forum's quickreply pref as this test found it */
 	private $quickreply;
 
-	/** @var array hide.bb's globals as this test found them, null for one that was not set */
-	private $hideGlobals = array();
-
 	protected function _before()
 	{
 		e107::lan('forum', 'front', true);
@@ -68,7 +65,7 @@ class forum_view_shortcodesTest extends \Test\Unit
 		require_once(e_PLUGIN . 'forum/forum_class.php');
 
 		$this->sc->setVars(array('post_entry' => $entry));
-		$this->revealHiddenBlocks();
+		$restoreGlobals = $this->revealHiddenBlocks();
 
 		try
 		{
@@ -77,7 +74,7 @@ class forum_view_shortcodesTest extends \Test\Unit
 		}
 		finally
 		{
-			$this->restoreHiddenBlocks();
+			$restoreGlobals();
 		}
 
 		self::assertStringContainsString('SECRET', $page, 'the page did not reveal the block, so nothing was measured');
@@ -141,38 +138,17 @@ class forum_view_shortcodesTest extends \Test\Unit
 	/**
 	 * Set hide.bb's globals as the topic page sets them for a viewer who has
 	 * replied, with a query that finds a row.
+	 *
+	 * @return callable puts hide.bb's globals back as they were found
 	 */
 	private function revealHiddenBlocks()
 	{
-		$reveal = array(
+		return self::withGlobals(array(
 			'sql'            => e107::getDb(),
 			'e_hide_query'   => 'SELECT 1',
 			'e_hide_hidden'  => 'hidden',
 			'e_hide_allowed' => true,
-		);
-
-		foreach($reveal as $name => $value)
-		{
-			$this->hideGlobals[$name] = array_key_exists($name, $GLOBALS) ? array($GLOBALS[$name]) : null;
-			$GLOBALS[$name] = $value;
-		}
-	}
-
-	/**
-	 * Put hide.bb's globals back as {@see revealHiddenBlocks()} found them.
-	 */
-	private function restoreHiddenBlocks()
-	{
-		foreach($this->hideGlobals as $name => $was)
-		{
-			if($was === null)
-			{
-				unset($GLOBALS[$name]);
-				continue;
-			}
-
-			$GLOBALS[$name] = $was[0];
-		}
+		));
 	}
 
 	/**
