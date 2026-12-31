@@ -25,7 +25,6 @@
 
 
 return [
-    'PAGE_NAME' => "List New Items",
     'LIST_PLUGIN_3' => "Configure Main Menu",
     'LIST_PLUGIN_4' => "The List_new plugin is now ready to be used.",
     'LIST_PLUGIN_6' => "This plugin is not installed.",
