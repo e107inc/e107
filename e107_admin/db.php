@@ -1149,99 +1149,9 @@ class system_tools
 		$sql = e107::getDb('utf8-convert');
 		$mes = e107::getMessage();
 
-		$ERROR = FALSE;
-
-		$tables = array_column($this->ownTableStatus($sql), 'Name');
-
-	//	if(!$sql->gen("USE information_schema;"))
-	//	{
-	//		$mes->add("Couldn't read information_schema", E_MESSAGE_ERROR);
-	//		return;
-	//	}
-		
-	
-		$queries = array();
-		$queries[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', REPLACE(column_type, 'char', 'binary'), ';'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND  COLLATION_NAME != 'utf8_general_ci'  and data_type LIKE '%char%';", $tables);
-		$queries[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', REPLACE(column_type, 'text', 'blob'), ';'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND  COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%text%';", $tables);
-
-		$queries2 = array();
-		$queries2[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', column_type, ' CHARACTER SET utf8;'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA ='".$dbtable."' AND COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%char%';", $tables);
-		$queries2[] = $this->getQueries("SELECT CONCAT('ALTER TABLE `', table_name, '` MODIFY ', column_name, ' ', column_type, ' CHARACTER SET utf8;'), table_name FROM information_schema.columns WHERE TABLE_SCHEMA = '".$dbtable."' AND  COLLATION_NAME != 'utf8_general_ci' and data_type LIKE '%text%';", $tables);
-
-
-	//	$sql->gen("USE ".$dbtable);
-		
-		
-	//	print_a($queries2);
-	//	echo $mes->render();
-	//	return;
-
-	
-		// Convert Text tables to Binary. 
-		foreach($queries as $qry)
-		{
-					
-			foreach($qry as $q)
-			{
-				if(!$sql->db_Query($q))
-				{
-					$mes->addError($q);
-					$ERROR = TRUE;
-				}
-				else
-				{
-					$mes->addDebug($q);	
-				}
-			}
-		}
-
-		//------------
-
-		// Convert Table Fields to utf8
-		$sql2 = e107::getDb('sql2');
-		
-		foreach($this->ownTableStatus($sql) as $row)
-		{
-   			$table = $row['Name'];
-   			
-			if($row['Collation'] === null || $row['Collation'] === 'utf8_general_ci' || in_array($row['Name'], $this->_utf8_exclude))
-			{
-				continue;
-			}
-			
-			
-			$tab_query = "ALTER TABLE ".$table."  DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci; ";
-
-			//echo "TABQRT= ".$tab_query;
-
-			if(!$sql2->db_Query($tab_query))
-			{
-				$mes->addError($tab_query);
-				$ERROR = TRUE;
-			}
-			else
-			{
-				$mes->addDebug($tab_query);	
-			}
-		}
-
-		// ---------------
-		// Convert Table Fields back to Text/varchar etc. 
-		foreach($queries2 as $qry)
-		{
-			foreach($qry as $q)
-			{
-				if(!$sql->db_Query($q))
-				{
-					$mes->addError($q);
-					$ERROR = TRUE;
-				}
-				else
-				{
-					$mes->addDebug($q);	
-				}
-			}
-		}
+		$sql->gen("SET @e107_sql_mode = @@SESSION.sql_mode, SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_ALL_TABLES')");
+		$ERROR = !$this->convertTablesToUtf8($sql, $this->textColumnsNotInUtf8($sql));
+		$sql->gen('SET SESSION sql_mode = @e107_sql_mode');
 
 		//------------
 
@@ -1263,6 +1173,202 @@ class system_tools
 		}
 
 		echo $mes->render();
+	}
+
+	/**
+	 * The text columns of the site's own tables that are not in utf8_general_ci.
+	 *
+	 * @param e_db $sql
+	 * @return array[] table name => column name => ['charset' => string, 'collation' => string, 'bytes' => int, how many a character can take]
+	 */
+	private function textColumnsNotInUtf8($sql)
+	{
+		$tables = array_column($this->ownTableStatus($sql), 'Name');
+		$columns = array();
+
+		$sql->gen("SELECT c.TABLE_NAME AS table_name, c.COLUMN_NAME AS column_name, c.CHARACTER_SET_NAME AS charset, c.COLLATION_NAME AS collation, cs.MAXLEN AS bytes
+			FROM information_schema.COLUMNS c
+			JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE != 'VIEW'
+			JOIN information_schema.CHARACTER_SETS cs ON cs.CHARACTER_SET_NAME = c.CHARACTER_SET_NAME
+			WHERE c.TABLE_SCHEMA = DATABASE() AND c.COLLATION_NAME != 'utf8_general_ci' AND (c.DATA_TYPE LIKE '%char%' OR c.DATA_TYPE LIKE '%text%')
+			ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION");
+
+		foreach($sql->rows() as $row)
+		{
+			if(in_array($row['table_name'], $tables, true))
+			{
+				$columns[$row['table_name']][$row['column_name']] = $row;
+			}
+		}
+
+		return $columns;
+	}
+
+	/**
+	 * Converts the given columns to utf8, and the default character set of the tables. Run it in strict mode: otherwise the server cuts text that is not valid UTF-8.
+	 *
+	 * @param e_db $sql
+	 * @param array[] $columns as {@see system_tools::textColumnsNotInUtf8()} returns them
+	 * @return bool whether every table was converted
+	 */
+	private function convertTablesToUtf8($sql, array $columns)
+	{
+		$converted = true;
+
+		foreach($columns as $table => $charsets)
+		{
+			$converted = $this->convertTableToUtf8($sql, $table, $charsets) && $converted;
+		}
+
+		foreach($this->ownTableStatus($sql) as $row)
+		{
+			$table = $row['Name'];
+
+			if($row['Collation'] !== null && $row['Collation'] !== 'utf8_general_ci' && !isset($columns[$table]) && !in_array($table, $this->_utf8_exclude))
+			{
+				$converted = $this->runConversion($sql, $this->alterTable($table, array($this->utf8Default()))) && $converted;
+			}
+		}
+
+		return $converted;
+	}
+
+	/**
+	 * Converts one table's columns, each with the rest of its definition as the server states it. A column in another character set than utf8 or utf8mb4 is taken to hold UTF-8 bytes and passes through binary; if the server then refuses the text, it gets its definition back.
+	 *
+	 * @param e_db $sql
+	 * @param string $table
+	 * @param array[] $charsets the table's columns, as {@see system_tools::textColumnsNotInUtf8()} returns them
+	 * @return bool
+	 */
+	private function convertTableToUtf8($sql, $table, array $charsets)
+	{
+		list($definitions, $fulltext) = $this->textColumnDefinitions($sql, $table);
+		$binary = $restore = $undo = array();
+
+		foreach($charsets as $name => $present)
+		{
+			if(!isset($definitions[$name]))
+			{
+				e107::getMessage()->addError($table.' was not converted: the server does not state the definition of its column '.$name.'.');
+
+				return false;
+			}
+
+			list(, $column, $type, $length, $compressed, $rest) = $definitions[$name];
+
+			if(strpos($present['charset'], 'utf8') !== 0)
+			{
+				if(isset($fulltext[$name]))
+				{
+					e107::getMessage()->addError($table.' was not converted: its FULLTEXT index '.$fulltext[$name].' covers the column '.$name.', which is not stored as UTF-8. Remove the index, convert the table, then add the index again.');
+
+					return false;
+				}
+
+				$bytes = ($length === '') ? str_ireplace('text', 'blob', $type) : 'varbinary('.((int) $length * (int) $present['bytes']).')';
+				$binary[] = 'MODIFY '.$column.' '.$bytes.$compressed.$rest;
+				$undo[] = 'MODIFY '.$column.' '.$type.$compressed.' CHARACTER SET '.$present['charset'].' COLLATE '.$present['collation'].$rest;
+			}
+
+			$restore[] = 'MODIFY '.$column.' '.$type.$compressed.' CHARACTER SET utf8 COLLATE utf8_general_ci'.$rest;
+		}
+
+		if(!in_array($table, $this->_utf8_exclude))
+		{
+			$restore[] = $this->utf8Default();
+		}
+
+		if($binary && !$this->runConversion($sql, $this->alterTable($table, $binary)))
+		{
+			return false;
+		}
+
+		$converted = $this->runConversion($sql, $this->alterTable($table, $restore));
+
+		if(!$converted && $undo)
+		{
+			$this->runConversion($sql, $this->alterTable($table, $undo));
+		}
+
+		return $converted;
+	}
+
+	/**
+	 * @param e_db $sql
+	 * @param string $table
+	 * @return array[] by column name: the parts of each char and text column's definition (the whole, the quoted name, the type, its length, a COMPRESSED mark and what follows the character set), and the FULLTEXT index that covers it
+	 */
+	private function textColumnDefinitions($sql, $table)
+	{
+		$definitions = $fulltext = array();
+		$sql->gen('SHOW CREATE TABLE '.$this->quoted($table));
+		$create = $sql->fetch('num');
+
+		foreach(explode("\n", varset($create[1])) as $line)
+		{
+			if(preg_match('/^\s*(`(?:[^`]|``)+`) ((?:var)?char\((\d+)\)|(?:tiny|medium|long)?text)((?:\s*\/\*M!\d+ COMPRESSED\*\/)?)(?: CHARACTER SET \w+)?(?: COLLATE \w+)?(.*?),?$/i', $line, $m))
+			{
+				$definitions[str_replace('``', '`', (string) substr($m[1], 1, -1))] = $m;
+			}
+			elseif(preg_match('/^\s*FULLTEXT KEY `([^`]*)` \((.*)\)/i', $line, $m))
+			{
+				foreach(explode(',', $m[2]) as $column)
+				{
+					$fulltext[trim($column, ' `')] = $m[1];
+				}
+			}
+		}
+
+		return array($definitions, $fulltext);
+	}
+
+	/**
+	 * @param string $table
+	 * @param string[] $changes
+	 * @return string
+	 */
+	private function alterTable($table, array $changes)
+	{
+		return 'ALTER TABLE '.$this->quoted($table).' '.implode(', ', $changes);
+	}
+
+	/**
+	 * @param string $identifier
+	 * @return string
+	 */
+	private function quoted($identifier)
+	{
+		return '`'.str_replace('`', '``', $identifier).'`';
+	}
+
+	/**
+	 * @return string
+	 */
+	private function utf8Default()
+	{
+		return 'DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci';
+	}
+
+	/**
+	 * Runs one statement of the conversion; a refusal is shown with the server's reason.
+	 *
+	 * @param e_db $sql
+	 * @param string $query
+	 * @return bool
+	 */
+	private function runConversion($sql, $query)
+	{
+		if(!$sql->db_Query($query))
+		{
+			e107::getMessage()->addError(htmlspecialchars($query, ENT_QUOTES, 'UTF-8').'<br />'.htmlspecialchars($sql->getLastErrorText(), ENT_QUOTES, 'UTF-8'));
+
+			return false;
+		}
+
+		e107::getMessage()->addDebug(htmlspecialchars($query, ENT_QUOTES, 'UTF-8'));
+
+		return true;
 	}
 
 	/**
