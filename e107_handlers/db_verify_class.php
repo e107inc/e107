@@ -36,7 +36,7 @@ class db_verify
 	private $currentTable = null;
 	private $internalError = false;
 	
-	var $fieldTypes = array('time','timestamp','datetime','year','tinyblob','blob',
+	var $fieldTypes = array('timestamp','time','datetime','year','tinyblob','blob',
 							'mediumblob','longblob','tinytext','mediumtext','longtext','text','date', 'json');
 							
 	var $fieldTypeNum = array('bit','tinyint','smallint','mediumint','integer','int','bigint',
@@ -53,6 +53,10 @@ class db_verify
 	var $errors = array();
 
 	const cachetag = 'Dbverify';
+
+	/** What the server says of a definition, not of a stored value */
+	const KEY_TOO_LONG = 1071;
+	const COLUMN_TOO_LONG = 1074;
 	/**
 	 * Setup
 	 */
@@ -178,7 +182,40 @@ class db_verify
 			$actual['default']   = preg_replace("/CURRENT_TIMESTAMP\(\)/i", 'CURRENT_TIMESTAMP', $actual['default']  );
 		}
 
+		if($expected['type'] === 'TIMESTAMP' && $actual['type'] === 'TIMESTAMP')
+		{
+			$expected = $this->withServersTimestamp($expected, $actual);
+		}
+
 		return array_diff_assoc($expected, $actual);
+	}
+
+	/**
+	 * What a timestamp allows and holds when its definition doesn't say so depends on the server that made the table: an older one gives a timestamp that is NOT NULL the current time or a date of zeros.
+	 *
+	 * @param array $expected one of {@see db_verify::getFields()}
+	 * @param array $actual
+	 * @return array $expected, with what it leaves open taken from $actual
+	 */
+	private function withServersTimestamp($expected, $actual)
+	{
+		$automatic = "/^DEFAULT ('0000-00-00 00:00:00'|CURRENT_TIMESTAMP\S* ON UPDATE CURRENT_TIMESTAMP\S*)$/";
+
+		if(empty($expected['null']))
+		{
+			$expected['null'] = $actual['null'];
+			$expected['default'] = ($expected['default'] === '') ? $actual['default'] : $expected['default'];
+		}
+		elseif($expected['default'] === '' && $expected['null'] === 'NULL')
+		{
+			$expected['default'] = 'DEFAULT NULL';
+		}
+		elseif($expected['default'] === '' && preg_match($automatic, trim($actual['default'])))
+		{
+			$expected['default'] = $actual['default'];
+		}
+
+		return $expected;
 	}
 	
 	/**
@@ -479,7 +516,7 @@ class db_verify
 			{				
 				$this->fixList[$file][$tabs]['all'][] = 'create';
 			}					
-			elseif($this->errors[$tabs] != 'ok') // All Other Issues.. 
+			elseif($errorStatus !== null) // All Other Issues.. 
 			{
 				foreach($field as $k=>$f)
 				{
@@ -498,7 +535,7 @@ class db_verify
 		{
 			foreach($this->indices as $tabs => $field)
 			{
-				if($this->errors[$tabs] != 'ok')
+				if(!empty($this->errors[$tabs]['_status']))
 				{
 					foreach($field as $k=>$f)
 					{
@@ -762,6 +799,7 @@ class db_verify
 		else
 		{
 			$ret = $data['type'];
+			$ret .= (!empty($data['value']) && strpos($data['type'], 'TIME') !== false) ? "(".$data['value'].")" : '';
 			$ret .= !empty($data['attributes']) ? " ".$data['attributes'] : '';
 			$ret .= !empty($data['null']) ? " ".$data['null'] : '';
 			$ret .= !empty($data['default']) ? " ".$data['default'] : '';
@@ -826,7 +864,7 @@ class db_verify
 			$fdata = $this->getIndex($sqlFileData);
 			$newval = $this->toMysql($fdata[$field],'index');
 		}
-		else
+		elseif($mode !== 'create')
 		{
 			$fdata = $this->getFields($sqlFileData);
 			$newval = $this->toMysql($fdata[$field]);
@@ -858,7 +896,7 @@ class db_verify
 			break;
 
 			case 'create':
-				$query = "CREATE TABLE `".MPREFIX.$table."` (".$sqlFileData.") ENGINE=".$engine.";";
+				$query = "CREATE TABLE `".MPREFIX.$table."` (".$sqlFileData.") ENGINE=".$engine." DEFAULT CHARSET=utf8;";
 			break;
 		}
 
@@ -871,8 +909,10 @@ class db_verify
 	/**
 	 * Fix tables
 	 * FixArray eg. [core][table][field] = alter|create|index| etc. 
+	 * @param array|string $fixArray
+	 * @param bool $keepData leaves a column as it is, with a warning, where a stored value doesn't fit its new type or length. Rounding isn't noticed.
 	 */
-	function runFix($fixArray='')
+	function runFix($fixArray='', $keepData = false)
 	{
 		$mes  = e107::getMessage();
 		$log = e107::getLog();
@@ -908,6 +948,13 @@ class db_verify
 
 					foreach($fixes as $mode)
 					{
+						$before = ($keepData && $mode === 'alter') ? $this->getColumnDefinition($table, $field) : '';
+						$open = $toFix;
+
+						if($before && !$this->alterTypeKeepingData($table, $field, $this->sqlFileTables[$j]['data'][$id], $before))
+						{
+							continue;
+						}
 
 						$query = $this->getFixQuery($mode,$table,$field,$this->sqlFileTables[$j]['data'][$id],$this->sqlFileTables[$j]['engine'][$id]);
 
@@ -930,6 +977,11 @@ class db_verify
 								$log->addWarning('SQL #'.mysql_errno().': '.mysql_error());
 							}*/
 						}
+
+						if($before && $toFix === $open && $this->getColumnDefinition($table, $field) !== $before)
+						{
+							e107::getDb()->gen("ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` ".$before);
+						}
 					}	
 				}
 
@@ -944,6 +996,97 @@ class db_verify
 
 		$log->flushMessages("Database Table(s) Modified");
 				
+	}
+
+
+	/**
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @return string the column's line in `SHOW CREATE TABLE`, with its name; '' when the table has no such column
+	 */
+	private function getColumnDefinition($table, $field)
+	{
+		$sql = e107::getDb();
+
+		if(!$sql->gen('SHOW CREATE TABLE `'.MPREFIX.$table.'`'))
+		{
+			return '';
+		}
+
+		$row = $sql->fetch('num');
+
+		return preg_match('/^\s*(`'.preg_quote($field, '/').'` .*?),?$/m', $row[1], $found) ? $found[1] : '';
+	}
+
+
+	/**
+	 * @param array $column one of {@see db_verify::getFields()}
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
+	 * @return bool true when the type, the length and the sign stay, and only NULL or the default is to change
+	 */
+	private function hasSameType($column, $before)
+	{
+		$live = current($this->getFields($before."\n"));
+
+		if(!$live || strpos($before, ' CHARACTER SET ') !== false)
+		{
+			return false;
+		}
+
+		$different = $this->diffStructurePermissive($column, $live);
+
+		return !isset($different['type']) && !isset($different['value']) && !isset($different['attributes']);
+	}
+
+
+	/**
+	 * Gives a column only its new type, length and sign, in strict mode: where the server finds that a stored value doesn't fit, it refuses, and the column stays as it was. NULL and the default are for the query that follows.
+	 *
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @param string $sqlFileData as for {@see db_verify::getFixQuery()}
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
+	 * @return bool false when the server refused
+	 */
+	private function alterTypeKeepingData($table, $field, $sqlFileData, $before)
+	{
+		$columns = $this->getFields($sqlFileData);
+
+		if(!isset($columns[$field]))
+		{
+			return true;
+		}
+
+		$column = $columns[$field];
+
+		if($this->hasSameType($column, $before))
+		{
+			return true;
+		}
+
+		if($column['default'] !== 'AUTO_INCREMENT')
+		{
+			$column['null'] = ($column['type'] === 'TIMESTAMP') ? 'NULL' : '';
+			$column['default'] = '';
+		}
+
+		$sql = e107::getDb();
+		$log = e107::getLog();
+		$mode = $sql->getMode();
+		$query = "ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` `$field` ".$this->toMysql($column);
+
+		$sql->gen("SET SESSION sql_mode = '".$mode.",STRICT_ALL_TABLES'");
+		$refused = ($sql->gen($query) === false) && !in_array((int) $sql->getLastErrorNumber(), array(self::KEY_TOO_LONG, self::COLUMN_TOO_LONG), true);
+
+		if($refused)
+		{
+			$log->addWarning("The column `".$field."` of the table `".MPREFIX.$table."` was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:");
+			$log->addWarning($sql->getLastErrorText().'  ['.$query.']');
+		}
+
+		$sql->gen("SET SESSION sql_mode = '".$mode."'");
+
+		return !$refused;
 	}
 
 
@@ -1066,6 +1209,11 @@ class db_verify
 				'null'			=> strtoupper($m[5][$k]),
 				'default'		=> strtoupper($m[6][$k])
 			);
+
+			if(strpos($ret[$val]['type'], 'TIME') !== false && !preg_match('/^[1-6]$/', $ret[$val]['value']))
+			{
+				$ret[$val]['value'] = '';
+			}
 		}
 		
 		return $ret;
