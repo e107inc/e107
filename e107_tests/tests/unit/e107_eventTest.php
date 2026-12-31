@@ -64,7 +64,7 @@ class e107_eventTest extends \Test\Unit
 
 		foreach($this->installedPlugins as $plugin)
 		{
-			e107::getPlugin()->uninstall($plugin);
+			e107::getPlugin()->uninstall($plugin, array('delete_xfields' => true));
 		}
 
 		$this->installedPlugins = [];
