@@ -67,8 +67,9 @@ class plugin_featurebox_item extends e_model
 
 	/**
 	 * Parameter list (GET string format):
-	 * - text: used if href is true
-	 * - href (1/0): return only URL if false, else return tag
+	 * - text: what the link says, or the name of the language phrase it says; LAN_MORE without it
+	 * - href (1/0): return only URL if true, else return tag
+	 * - button (1/0): give the link the button classes
 	 * - rel: rel tag attribute
 	 *
 	 * @param array|string|null $parm
@@ -88,7 +89,7 @@ class plugin_featurebox_item extends e_model
 			return $tp->replaceConstants($url);
 		}
 
-		$title = vartrue($parm['text']) ? defset($parm['text']) : LAN_MORE;
+		$title = vartrue($parm['text']) ? defset($parm['text'], $parm['text']) : LAN_MORE;
 		$alt = $tp->toAttribute($this->get('fb_title'), false, 'TITLE');
 		
 		$buttonCls = vartrue($parm['button']) ? 'class="btn btn-primary btn-featurebox" ' : "";
