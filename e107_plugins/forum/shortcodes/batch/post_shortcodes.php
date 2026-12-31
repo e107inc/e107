@@ -10,10 +10,12 @@ if (!defined('e107_INIT')) { exit; }
 
 e107::plugLan('forum', 'front', true);
 
+/**
+ * @property array|null $threadInfo the thread being answered, handed over by {@see e_shortcode::setScVar()}, which a declared property would hide
+ */
 class plugin_forum_post_shortcodes extends e_shortcode
 {
 	protected $e107;
-	public $threadInfo = array();
 	//public $forum;
 
 	function __construct()

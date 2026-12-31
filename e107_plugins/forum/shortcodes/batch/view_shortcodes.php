@@ -12,16 +12,15 @@ if(!defined('e107_INIT'))
 }
 
 
+/**
+ * @property array|null $param the New Forum Posts menu's settings, keyed nfp_*, handed over by {@see e_shortcode::setScVar()}, which a declared property would hide
+ */
 class plugin_forum_view_shortcodes extends e_shortcode
 {
 
 	protected $e107;
 	protected $defaultImgAttachSize = false;
 	public $pref;
-	public $param;
-
-
-	// $param is sent from nfp menu.
 
 	function __construct()
 	{
@@ -78,7 +77,8 @@ class plugin_forum_view_shortcodes extends e_shortcode
 		$tp = e107::getParser();
 		$pref = e107::getPref();
 		$post = strip_tags($tp->toHTML(e107forum::withoutHiddenBlocks($this->var['post_entry']), true, 'emotes_off, no_make_clickable', '', $pref['menu_wordwrap']));
-		$post = $tp->text_truncate($post, varset($this->param['nfp_characters'], 120), varset($this->param['nfp_postfix'], '...'));
+		$menu = $this->param;
+		$post = $tp->text_truncate($post, (int) varset($menu['nfp_characters'], 120), varset($menu['nfp_postfix'], '...'));
 
 		return $post;
 	}
