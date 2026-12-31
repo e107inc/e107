@@ -92,6 +92,39 @@ class CronSchedulerTest extends \Test\Unit
 		$this->assertSame($expected, cronScheduler::tokenFromRequest($get, $server));
 	}
 
+	/**
+	 * @return array
+	 */
+	public function resultProvider()
+	{
+		return array(
+			'a string'                      => array('Mailbox refused', 'Mailbox refused'),
+			'a number'                      => array(7, '7'),
+			'a fraction'                    => array(1.5, '1.5'),
+			'an object that is text'        => array(new SplFileInfo('Mailbox refused'), 'Mailbox refused'),
+			'no result'                     => array(null, null),
+			'true'                          => array(true, null),
+			'false'                         => array(false, null),
+			'an empty string'               => array('', null),
+			'the string zero'               => array('0', null),
+			'zero'                          => array(0, null),
+			'an array'                      => array(array('Mailbox refused'), null),
+			'an object that is not text'    => array(new stdClass, null),
+			'an object whose text is empty' => array(new SplFileInfo(''), null),
+			'an object whose text is zero'  => array(new SplFileInfo('0'), null),
+		);
+	}
+
+	/**
+	 * @dataProvider resultProvider
+	 * @param mixed       $result
+	 * @param string|null $expected
+	 */
+	public function testMessageFromResult($result, $expected)
+	{
+		$this->assertSame($expected, cronScheduler::messageFromResult($result));
+	}
+
 	public function testHttpResponseShapes()
 	{
 		list($status, $body) = cronScheduler::httpResponse(true, true);
