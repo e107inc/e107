@@ -254,7 +254,8 @@ class gallery_shortcodes extends e_shortcode
 	function sc_gallery_slideshow($parm = '')
 	{
 		$slideCat = e107::getPlugPref('gallery', 'slideshow_category');
-		$this->sliderCat = ($parm) ? $parm : vartrue($slideCat, 1);
+		$cat = is_array($parm) ? varset($parm['category']) : $parm;
+		$this->sliderCat = $cat ? $cat : vartrue($slideCat, 1);
 
 		$tmpl = e107::getTemplate('gallery', 'gallery');
 		$template = array_change_key_case($tmpl);
@@ -302,11 +303,7 @@ class gallery_shortcodes extends e_shortcode
 		$plugPrefs = e107::getPlugConfig('gallery')->getPref();
 		$orderBy = varset($plugPrefs['orderby'], 'media_id DESC');
 
-		$imageQry = (empty($cat) || $cat==1) ? "gallery_image|gallery_image_1|gallery_1" : 'gallery_' . $cat . '|gallery_image_' . $cat;
-
-
-
-		$list = e107::getMedia()->getImages($imageQry, 0, $limit, null, $orderBy);
+		$list = e107::getMedia()->getImages(implode('|', $this->categoryNames($cat, e107::getMedia()->getCategories('gallery'))), 0, $limit, null, $orderBy);
 
 		if(count($list) < 1 && vartrue($parm['placeholder']))
 		{
@@ -357,6 +354,39 @@ class gallery_shortcodes extends e_shortcode
 
 
 	/**
+	 * @param int|string $gallery a gallery's number, as the slideshow_category preference holds it, or its category's name; the first gallery's may be empty
+	 * @param array $catList the galleries the visitor may see, from {@see e_media::getCategories()}
+	 * @return string[] the names of that gallery's categories in $catList, or its usual names when none is there
+	 */
+	private function categoryNames($gallery, $catList)
+	{
+		$number = preg_replace('/^gallery_(image_)?/', '', (string) $gallery);
+
+		if(empty($number) || $number === '1')
+		{
+			$number = '1';
+			$names = array('gallery_1', 'gallery_image', 'gallery_image_1');
+		}
+		else
+		{
+			$names = array('gallery_' . $number, 'gallery_image_' . $number, $number);
+		}
+
+		$galleries = array_keys($catList);
+		$known = array_intersect($names, $galleries);
+
+		if(!$known)
+		{
+			$known = array_filter($galleries, function($name) use ($number)
+			{
+				return preg_replace('/\D/', '', $name) === $number;
+			});
+		}
+
+		return $known ? $known : $names;
+	}
+
+	/**
 	 * All possible parameters
 	 * {GALLERY_SLIDES=4|limit=16&template=MY_SLIDESHOW_SLIDE_ITEM}
 	 * first parameter is always number of slides, default is 3
@@ -375,13 +405,14 @@ class gallery_shortcodes extends e_shortcode
 		$amount        = $parms[1] ? intval($parms[1]) : 3; // vartrue(e107::getPlugPref('gallery','slideshow_perslide'),3);
 		$parms         = $parms[2];
 		$limit         = (int) vartrue($parms['limit'], 16);
-		$list          = e107::getMedia()->getImages('gallery_image|gallery_' . $this->sliderCat . '|gallery_image_' . $this->sliderCat, 0, $limit, null, $orderBy);
+		$catList       = e107::getMedia()->getCategories('gallery');
+		$names         = $this->categoryNames($this->sliderCat, $catList);
+		$list          = e107::getMedia()->getImages(implode('|', $names), 0, $limit, null, $orderBy);
 		$tmpl          = e107::getTemplate('gallery', 'gallery');
 		$tmpl          = array_change_key_case($tmpl); // change template key to lowercase (BC fix)
 		$tmpl_key      = vartrue($parms['template'], 'slideshow_slide_item');
 		$item_template = $tmpl[$tmpl_key]; // e107::getTemplate('gallery','gallery', vartrue($parms['template'], 'SLIDESHOW_SLIDE_ITEM'));
-		$catList       = e107::getMedia()->getCategories('gallery');
-		$cat           = varset($catList['gallery_' . $this->sliderCat]);
+		$cat           = varset($catList[reset($names)]);
 
 		$count = 1;
 		$inner = '';
@@ -403,6 +434,11 @@ class gallery_shortcodes extends e_shortcode
 			{
 				$count++;
 			}
+		}
+
+		if($list)
+		{
+			$this->setVars($row);
 		}
 
 		$inner .= ($count != 1) ? "</div><!-- END SLIDES -->" : "";
