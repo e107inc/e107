@@ -229,6 +229,8 @@ if(isset($_POST['updateprefs']))
 	// FIXME - automate - pref model & validation handler
 	$prefChanges = array();
 	$sessionRegenerate = false;
+	$shownWhileNotStored = prefs_shown_while_not_stored();
+	$unusableSaveMethods = prefs_unusable_session_save_methods();
 	foreach($_POST as $key => $value)
 	{
 		if(isset($pref_limits[$key]))
@@ -271,7 +273,19 @@ if(isset($_POST['updateprefs']))
 			$newValue = $tp->toDB($value);
 		}
 
-		$core_pref->update($key, $newValue);
+		if($key === 'session_save_method' && isset($unusableSaveMethods[$newValue]))
+		{
+			continue;
+		}
+
+		if(isset($shownWhileNotStored[$key]) && $core_pref->get($key) === null && $newValue !== $shownWhileNotStored[$key])
+		{
+			$core_pref->set($key, $newValue);
+		}
+		else
+		{
+			$core_pref->update($key, $newValue);
+		}
 	}
 
 
@@ -1425,7 +1439,7 @@ if(file_exists(e_PLUGIN."geshi/geshi.php"))
 					<tr>
 						<td><label for='defaultlangeshi'>".PRFLAN_120."?:</label>".$frm->help(PRFLAN_121)."</td>
 						<td>
-							".$frm->text('defaultLanGeshi', ($pref['defaultLanGeshi'] ? $pref['defaultLanGeshi'] : "php"), 20)."
+							".$frm->text('defaultLanGeshi', vartrue($pref['defaultLanGeshi'], prefs_shown_while_not_stored()['defaultLanGeshi']), 20)."
 						</td>
 					</tr>
 	";
@@ -2274,7 +2288,7 @@ function prefs_disallow_multi_login_cell($frm, $pref)
 }
 
 /**
- * The cell holding the Session Save Method select, with a warning while the method chosen is not the one running.
+ * The cell holding the Session Save Method select, with a warning while the method chosen is not the one running or the site can't use one of them.
  *
  * @param e_form $frm
  * @param array $pref
@@ -2282,19 +2296,75 @@ function prefs_disallow_multi_login_cell($frm, $pref)
  */
 function prefs_session_save_method_cell($frm, $pref)
 {
-	$running = e107::getSession()->getSaveMethod();
+	$running = prefs_shown_while_not_stored()['session_save_method'];
 	$select = $frm->select('session_save_method', prefs_session_save_methods(), vartrue($pref['session_save_method'], $running));
+	$warnings = prefs_unusable_session_save_methods();
 
-	if(varset($pref['session_save_method']) !== 'nonblocking' || $running === 'nonblocking')
+	if(varset($pref['session_save_method']) === 'nonblocking' && $running !== 'nonblocking')
+	{
+		$warnings['nonblocking'] = PRFLAN_SESSION_SAVE_METHOD_NONBLOCKING_UNREACHABLE;
+	}
+
+	if(!$warnings)
 	{
 		return "<td class='form-inline'>".$select."</td>";
 	}
 
-	return "<td class='form-inline has-warning'>".$select."<div class='text-warning'>".PRFLAN_SESSION_SAVE_METHOD_NONBLOCKING_UNREACHABLE."</div></td>";
+	return "<td class='form-inline has-warning'>".$select."<div class='text-warning'>".implode('<br />', array_unique($warnings))."</div></td>";
 }
 
 /**
- * @return array save method => label: core's own, and the storage running now when it is none of them, so that saving the page never changes it unasked
+ * @return array setting that a site may never have stored => what the page shows for it then, which is what the site uses
+ */
+function prefs_shown_while_not_stored()
+{
+	return array(
+		'session_save_method' => e107::getSession()->getSaveMethod(),
+		'defaultLanGeshi'     => 'php',
+	);
+}
+
+/**
+ * @return bool whether PHP can keep sessions in files: the folder its save path leads to is one it may write to, or may be, where open_basedir hides it from e107
+ */
+function prefs_session_files_can_be_kept()
+{
+	$parts = explode(';', session_save_path());
+	$path = end($parts);
+	$depth = count($parts) > 1 ? (int) $parts[0] : 0;
+	$folder = ($path ?: sys_get_temp_dir()).str_repeat('/0', $depth);
+
+	if(@is_dir($folder))
+	{
+		return is_writable($folder);
+	}
+
+	return ini_get('open_basedir') && preg_match('#^([a-z]:)?[/\\\\]#i', $path);
+}
+
+/**
+ * @return string[] save method => why this site can't use it, so that nobody could sign in any more once it's chosen
+ */
+function prefs_unusable_session_save_methods()
+{
+	$unusable = array();
+
+	if(!e_session_db::isAvailable(e107::getDb()))
+	{
+		$unusable['db'] = PRFLAN_SESSION_SAVE_METHOD_DATABASE_NEEDS_UPDATE;
+	}
+
+	if(!prefs_session_files_can_be_kept())
+	{
+		$unusable['files'] = PRFLAN_SESSION_SAVE_METHOD_FILES_NEEDS_FOLDER;
+		$unusable['nonblocking'] = PRFLAN_SESSION_SAVE_METHOD_FILES_NEEDS_FOLDER;
+	}
+
+	return array_diff_key($unusable, array(e107::getSession()->getSaveMethod() => true));
+}
+
+/**
+ * @return array save method => label: core's own that the site can use, and the storage running now when it is none of them, so that saving the page never changes it unasked
  */
 function prefs_session_save_methods()
 {
@@ -2311,7 +2381,7 @@ function prefs_session_save_methods()
 		$methods[$running] = htmlspecialchars($running, ENT_QUOTES, 'UTF-8');
 	}
 
-	return $methods;
+	return array_diff_key($methods, prefs_unusable_session_save_methods());
 }
 
 function pref_submit($post_id = '')
