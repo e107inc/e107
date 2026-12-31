@@ -142,16 +142,12 @@
 
 		function sc_breadcrumb()
 		{
-			// No $force: e_form::breadcrumb() returns null on THEME_VERSION 2.3 so that
-			// the theme's own {---BREADCRUMB---} stays the only trail on the page.
-			return e107::getForm()->breadcrumb(e107::breadcrumb());
+			return !empty($this->var['breadcrumb']) ? $this->var['breadcrumb'] : '';
 		}
 
 		function sc_backlink()
 		{
-			// No $force: e_form::breadcrumb() returns null on THEME_VERSION 2.3 so that
-			// the theme's own {---BREADCRUMB---} stays the only trail on the page.
-			return e107::getForm()->breadcrumb(e107::breadcrumb());
+			return $this->sc_breadcrumb();
 		}
 
 		function sc_forum_crumb()

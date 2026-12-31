@@ -305,16 +305,12 @@ class plugin_forum_view_shortcodes extends e_shortcode
 
 	function sc_breadcrumb()
 	{
-		// No $force: e_form::breadcrumb() returns null on THEME_VERSION 2.3 so that
-		// the theme's own {---BREADCRUMB---} stays the only trail on the page.
-		return e107::getForm()->breadcrumb(e107::breadcrumb());
+		return !empty($this->var['breadcrumb']) ? $this->var['breadcrumb'] : '';
 	}
 
 	function sc_backlink()
 	{
-		// No $force: e_form::breadcrumb() returns null on THEME_VERSION 2.3 so that
-		// the theme's own {---BREADCRUMB---} stays the only trail on the page.
-		return e107::getForm()->breadcrumb(e107::breadcrumb());
+		return $this->sc_breadcrumb();
 	}
 
 	function sc_top($parm = '')
@@ -1331,9 +1327,14 @@ class plugin_forum_view_shortcodes extends e_shortcode
 			{
 				$urlParms = array('f' => 'rp', 'id' => $this->var['thread_id'], 'post' => $this->var['thread_id']);
 
+				$template = $this->quickReplyTemplate;
+
 				// Merged, so a theme that overrides forum_viewtopic_template.php without
 				// declaring 'quickreply' still gets the core block instead of nothing.
-				$template = e107::getTemplate('forum', 'forum_viewtopic', 'quickreply', true, true);
+				if(empty($template))
+				{
+					$template = e107::getTemplate('forum', 'forum_viewtopic', 'quickreply', true, true);
+				}
 
 				if(empty($template))
 				{
