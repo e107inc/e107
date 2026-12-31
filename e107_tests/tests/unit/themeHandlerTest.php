@@ -562,12 +562,89 @@
 		 */
 		public function testPostObserverSavesAStyleSubmissionNamingTheSiteTheme()
 		{
+			$layout = $this->anotherDeclaredLayout();
 			$run = $this->postStyleSubmission(e107::getPref('sitetheme'));
 
 			$this->assertSame('themeHandlerTest.css', $run['stored']['themecss'], 'the site theme\'s own submission still writes the stylesheet');
-			$this->assertSame('themeHandlerTest_layout', $run['stored']['sitetheme_deflayout'], 'and the default layout with it');
-			$this->assertArrayHasKey('themeHandlerTest_layout', $run['stored']['sitetheme_custompages'], 'and the custom pages the form posted');
+			$this->assertSame($layout, $run['stored']['sitetheme_deflayout'], 'and the default layout with it');
+			$this->assertArrayHasKey($layout, $run['stored']['sitetheme_custompages'], 'and the custom pages the form posted');
 			$this->assertSame(array(), $run['errors'], 'nothing was refused, so nothing should be reported');
+		}
+
+		/**
+		 * The default layout indexes the theme's header template on every page, so a name the theme does not declare is refused, as a theme that is not the site theme is.
+		 * @see https://github.com/e107inc/e107/issues/6566
+		 */
+		public function testPostObserverRefusesAStyleSubmissionNamingALayoutTheThemeDoesNotDeclare()
+		{
+			$run = $this->postStyleSubmission(e107::getPref('sitetheme'), array(
+				'themecss'       => 'themeHandlerTest.css',
+				'layout_default' => 'themeHandlerTest_layout',
+			));
+
+			$this->assertSame($run['before'], $run['stored'], 'a post naming a layout the site theme does not declare must leave every site-scoped theme preference as it was');
+			$this->assertCount(1, $run['errors'], 'and the administrator has to be told why the options were not saved');
+		}
+
+		/**
+		 * @see https://github.com/e107inc/e107/issues/6566
+		 */
+		public function testPostObserverRefusesCustomPagesKeyedByALayoutTheThemeDoesNotDeclare()
+		{
+			$run = $this->postStyleSubmission(e107::getPref('sitetheme'), array(
+				'themecss'       => 'themeHandlerTest.css',
+				'layout_default' => $this->anotherDeclaredLayout(),
+				'custompages'    => array('themeHandlerTest_layout' => "/themeHandlerTest\n"),
+			));
+
+			$this->assertSame($run['before'], $run['stored'], 'custom pages keyed by a layout the site theme does not declare refuse the whole submission, its declared default layout included');
+			$this->assertCount(1, $run['errors'], 'and the administrator is told so');
+		}
+
+		/**
+		 * A site whose stored default layout the theme does not declare checks no radio, so its form posts no default layout; that save stores the theme's own default.
+		 * @see https://github.com/e107inc/e107/issues/6566
+		 */
+		public function testAStyleSubmissionWithoutADefaultLayoutStoresALayoutTheThemeDeclares()
+		{
+			$config   = e107::getConfig();
+			$stored   = $config->get('sitetheme_deflayout');
+			$declared = e107::getTheme($config->get('sitetheme'))->get('layouts') ?: array();
+			$this->assertNotEmpty($declared, 'the site theme has to declare layouts for this to ask anything');
+			$this->assertArrayNotHasKey('default', $declared, 'the stored layout has to be one the site theme does not declare');
+
+			try
+			{
+				$config->set('sitetheme_deflayout', 'default')->save(false, true, false);
+				$run = $this->postStyleSubmission($config->get('sitetheme'), array('themecss' => 'themeHandlerTest.css'));
+			}
+			finally
+			{
+				$config->set('sitetheme_deflayout', $stored)->save(false, true, false);
+			}
+
+			$this->assertArrayHasKey($run['stored']['sitetheme_deflayout'], $declared, 'the default layout stored is one the site theme declares');
+			$this->assertSame(array(), $run['errors'], 'nothing was refused, so nothing should be reported');
+		}
+
+		public function testARefusedLayoutIsReportedInTheAdminsWords()
+		{
+			$run = $this->postStyleSubmission(e107::getPref('sitetheme'), array('layout_default' => 'themeHandlerTest_layout'));
+
+			$this->assertSame(array(TPVLAN_REFUSED_LAYOUT_NOT_DECLARED), $run['errors'], 'a layout the theme does not declare is different news from a theme that is not the site theme');
+		}
+
+		/**
+		 * @return string a layout the site theme declares other than its stored default, so that saving it is a change a test can see
+		 */
+		private function anotherDeclaredLayout()
+		{
+			$declared = array_keys(e107::getTheme(e107::getPref('sitetheme'))->get('layouts') ?: array());
+			$others = array_values(array_diff($declared, array(e107::getPref('sitetheme_deflayout'))));
+
+			self::assertNotEmpty($others, 'the site theme has to declare a layout besides its default');
+
+			return (string) $others[0];
 		}
 
 		/**
@@ -577,11 +654,12 @@
 		{
 			$config    = e107::getConfig();
 			$siteTheme = $config->get('sitetheme');
+			$values    = $this->fullStyleSubmission();
 
 			try
 			{
 				$config->set('sitetheme', 'themeHandlerTest-theme')->save(false, true, false);
-				$run = $this->postStyleSubmission('themeHandlerTest theme');
+				$run = $this->postStyleSubmission('themeHandlerTest theme', $values);
 			}
 			finally
 			{
@@ -672,6 +750,20 @@
 		}
 
 		/**
+		 * @return array every style field the form posts, naming a layout the site theme declares
+		 */
+		private function fullStyleSubmission()
+		{
+			$layout = $this->anotherDeclaredLayout();
+
+			return array(
+				'themecss'       => 'themeHandlerTest.css',
+				'layout_default' => $layout,
+				'custompages'    => array($layout => "/themeHandlerTest\n"),
+			);
+		}
+
+		/**
 		 * Drives {@see themeHandler::postObserver()} through submit_style for one posted theme, restoring every preference it wrote.
 		 *
 		 * @param string $curTheme
@@ -682,11 +774,7 @@
 		{
 			if(!is_array($values))
 			{
-				$values = array(
-					'themecss'       => 'themeHandlerTest.css',
-					'layout_default' => 'themeHandlerTest_layout',
-					'custompages'    => array('themeHandlerTest_layout' => "/themeHandlerTest\n"),
-				);
+				$values = $this->fullStyleSubmission();
 			}
 
 			$themeConfig   = e107::getThemeConfig(e107::getPref('sitetheme'));
@@ -859,6 +947,38 @@
 			$result = $this->th->findDefault('bootstrap3');
 			$this->assertSame('jumbotron_sidebar_right', $result);
 
+		}
+
+		/**
+		 * @return array[] a posted layout_default, and the layout {@see themeHandler::findDefault()} has to answer for bootstrap3 with it
+		 */
+		public function postedDefaultLayouts()
+		{
+			return array(
+				'one bootstrap3 declares'         => array('jumbotron_full', 'jumbotron_full'),
+				'one bootstrap3 does not declare' => array('themeHandlerTest_layout', 'jumbotron_sidebar_right'),
+			);
+		}
+
+		/**
+		 * @dataProvider postedDefaultLayouts
+		 * @see https://github.com/e107inc/e107/issues/6566
+		 */
+		public function testFindDefaultTakesAPostedLayoutOnlyWhereTheThemeDeclaresIt($posted, $expected)
+		{
+			$found = $_POST;
+			$_POST['layout_default'] = $posted;
+
+			try
+			{
+				$result = $this->th->findDefault('bootstrap3');
+			}
+			finally
+			{
+				$_POST = $found;
+			}
+
+			$this->assertSame($expected, $result, 'a posted layout the theme does not declare falls through to the theme.xml default');
 		}
 
 		public function testFindDefaultCSS()
