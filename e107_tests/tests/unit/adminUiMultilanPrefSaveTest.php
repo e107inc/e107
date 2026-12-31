@@ -39,6 +39,17 @@ class adminUiMultilanPrefSaveTest extends \Test\Unit
 		self::assertSame('Titre', $config->getPref('page_title/Klingon'), 'the other languages have to be kept as they were');
 	}
 
+	/**
+	 * @dataProvider savers
+	 * @param bool $postsHtml
+	 */
+	public function testTheFirstSaveOfAnOptionThatWasKeptOnceStoresItPerLanguage($postsHtml)
+	{
+		$config = $this->savedAs($postsHtml ? e_UC_PUBLIC : e_UC_NOBODY, e_UC_NOBODY, self::POSTED, 'Kept once');
+
+		self::assertSame($config->getPref('page_heading'), $config->getPref('page_title/'.e_LANGUAGE));
+	}
+
 	public function testAPlainTitlePrintsAsBefore()
 	{
 		$tp = e107::getParser();
@@ -52,15 +63,16 @@ class adminUiMultilanPrefSaveTest extends \Test\Unit
 	 * @param int $html the class that may post HTML
 	 * @param int $script the class that may post script
 	 * @param string $posted the value posted for both options
+	 * @param array|string $before what the option kept per language held
 	 * @return AdminUiPrefsSaveMemoryPref the options as the save left them
 	 */
-	private function savedAs($html, $script, $posted)
+	private function savedAs($html, $script, $posted, $before = array(e_LANGUAGE => 'Before', 'Klingon' => 'Titre'))
 	{
 		require_once(e_HANDLER.'admin_ui.php');
 		require_once(__DIR__.'/fixtures/AdminUiPrefsSaveProbeFixture.php');
 
 		$config = new AdminUiPrefsSaveMemoryPref('adminUiMultilanPrefSaveTest', '', array(
-			'page_title'   => array(e_LANGUAGE => 'Before', 'Klingon' => 'Titre'),
+			'page_title'   => $before,
 			'page_heading' => 'Before',
 		), false);
 		$config->setDataFields(array('page_title' => 'string', 'page_heading' => 'string'));
