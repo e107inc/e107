@@ -44,8 +44,6 @@ JS;
 
 	const CLOSE_DIALOGS = 'var open = window.tinymce.get(arguments[0]).windowManager; while (open.getWindows().length) { open.close(); }';
 
-	const NOTICES = 'return window.tinymce.get(arguments[0]).notificationManager.getNotifications().map(function (notice) { return notice.getEl().textContent; }).join(" ");';
-
 	const HAS_EDITOR = 'return Boolean(window.tinymce && window.tinymce.get(arguments[0]));';
 
 	/** Presses the form's button and says whether the page keeps the form, without sending it. */
@@ -93,7 +91,7 @@ JS;
 		$this->haveTheEditorOpenedOn($I, '<p>text</p>');
 
 		$I->executeJS(self::PASTE, array(self::EDITOR, self::PASTED));
-		$notices = $I->executeJS(self::NOTICES, array(self::EDITOR));
+		$notices = $I->grabEditorNotices(self::EDITOR);
 
 		foreach (array('onmouseover', 'data-id', 'script', 'Source code') as $named)
 		{
@@ -135,7 +133,7 @@ JS;
 
 		$I->assertTrue($I->executeJS(self::HAS_EDITOR, array(self::EDITOR)));
 		$I->assertStringContainsString('src="/a"', $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR))[1]);
-		$I->assertSame('', $I->executeJS(self::NOTICES, array(self::EDITOR)));
+		$I->assertSame('', $I->grabEditorNotices(self::EDITOR));
 	}
 
 	/**
@@ -151,7 +149,7 @@ JS;
 
 		$I->see('this will be left out: onclick, script.');
 		$I->see('leave this page without saving');
-		$I->assertSame('', $I->executeJS(self::NOTICES, array(self::EDITOR)));
+		$I->assertSame('', $I->grabEditorNotices(self::EDITOR));
 
 		$tried = $I->executeJS(self::TRY_TO_SAVE, array(self::EDITOR));
 		$I->assertFalse($tried[0]);

@@ -2428,7 +2428,7 @@ class QueryBuilder
 		}
 
 		$exists = new QueryBuilder($this->db, $this->platform);
-		$exists->select('1')->from($this->table);
+		$exists->selectRaw('1')->from($this->table);
 
 		foreach($attributes as $column => $value)
 		{

@@ -516,6 +516,7 @@ class wysiwyg
 		{
 			$ret['e107_not_saved'] = $this->message('LAN_TMCE_NOT_SAVED');
 			$ret['e107_not_kept'] = $this->message('LAN_TMCE_NOT_KEPT');
+			$ret['e107_not_kept_once_changed'] = $this->message('LAN_TMCE_NOT_KEPT_ONCE_CHANGED');
 			$ret['e107_left_out'] = $this->message('LAN_TMCE_LEFT_OUT');
 			$ret['e107_as_source'] = $this->message('LAN_TMCE_AS_SOURCE');
 		}
