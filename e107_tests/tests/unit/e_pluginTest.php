@@ -154,6 +154,20 @@
 
 		}
 
+		/**
+		 * @see https://github.com/e107inc/e107/issues/7386
+		 */
+		public function testInstallingAPluginDropsTheLibraryDefinitionsLoadCached()
+		{
+			$cache = e107::getCache();
+			$cache->set('Library_UserArea_example', e107::serialize(array('name' => 'Example library', 'version' => 'stale'), 'json'), true, true, true);
+
+			$this->havePluginInstalled('_blank');
+
+			$this->assertEmpty($cache->retrieve('Library_UserArea_example', false, true, true),
+				'Installing _blank left the definition load() had cached for its example library, so its e_library.php would not be read.');
+		}
+
 
 		public function testGetInstallRequired()
 		{
