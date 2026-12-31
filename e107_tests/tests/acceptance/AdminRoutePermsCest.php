@@ -1160,6 +1160,26 @@ class AdminRoutePermsCest
 		$I->seeInDatabase('e107_user', array('user_id' => $victimId, 'user_ban' => 1));
 	}
 
+	/** A row control is posted with the rest of the list form, the batch menu's empty choice included, and that empty choice runs no batch to refuse. */
+	public function aRowControlPostedWithTheEmptyBatchMenuIsNotRefused(AcceptanceTester $I)
+	{
+		$I->wantTo('Activate a pending member from the row menu with no refusal beside the success');
+
+		$pendingId = $this->seedPendingMember($I);
+		$I->loginAsAdmin();
+
+		$this->postWithToken($I, self::ROUTE_LIST, array(
+			'userid'         => array($pendingId => $pendingId),
+			'userip'         => array($pendingId => ''),
+			'useraction'     => array($pendingId => 'verify'),
+			'etrigger_batch' => '',
+		));
+
+		$I->seeInDatabase('e107_user', array('user_id' => $pendingId, 'user_ban' => 0));
+		$I->dontSee("You don't have enough permissions to do this.");
+		$I->dontSeeInDatabase('e107_admin_log', array('dblog_eventcode' => 'USET_08', 'dblog_remarks like' => 'Refused %'));
+	}
+
 	/** Positive control: an administrator the user list refuses opens the users page on the page their permission names, not on a refusal. */
 	public function aQuickAddOptionsOrRanksAdministratorLandsOnTheirOwnUsersPage(AcceptanceTester $I)
 	{
