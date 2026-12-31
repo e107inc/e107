@@ -145,10 +145,11 @@ class _system_cron
 		}
 
 		$pref = e107::getPref();
+		$tp = e107::getParser();
 
 		$message = "<p>There is a new version of e107 available.<br />
-		 Please visit ".$data['infourl']." for further details.</p>
-		 <a class='btn btn-primary' href='".$data['url']."'>Download v".$data['version']."</a>";
+		 Please visit ".$tp->attributeValue(varset($data['infourl']))." for further details.</p>
+		 <a class='btn btn-primary' href='".$tp->toUrlAttribute($data['url'])."'>Download v".$tp->attributeValue($data['version'])."</a>";
 
 		$eml = array(
 					'subject' 		=> "e107 v".$data['version']." is now available.",
