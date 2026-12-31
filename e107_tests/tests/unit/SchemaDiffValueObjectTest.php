@@ -388,7 +388,7 @@ class SchemaDiffValueObjectTest extends \Test\Unit
 	{
 		$convert = $this->change('news', array(
 			'ALTER TABLE `e107_news` ENGINE = InnoDB',
-			'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4',
+			'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
 		));
 
 		$plan = new FixPlan(array($convert));
@@ -396,7 +396,7 @@ class SchemaDiffValueObjectTest extends \Test\Unit
 		$this->assertSame(
 			array(
 				'ALTER TABLE `e107_news` ENGINE = InnoDB',
-				'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4',
+				'ALTER TABLE `e107_news` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
 			),
 			$plan->toSqlStatements($this->makeSchema())
 		);

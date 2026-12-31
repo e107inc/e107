@@ -15,14 +15,14 @@ use e107\Database\Schema\SchemaBuilder;
 use RuntimeException;
 
 /**
- * Bring a live column back to its declared definition in full, splicing the
- * definition line the server wrote for it ({@see ColumnSchema::getDdl()}).
+ * Give a live column a whole definition, splicing the line the server wrote
+ * for it ({@see ColumnSchema::getDdl()}).
  *
  * Renders no placement, so the column stays where it is.
  */
 final class ModifyColumn extends AbstractChange
 {
-	/** @var ColumnSchema the declared column, whole */
+	/** @var ColumnSchema the column as it should be, whole */
 	private $column;
 
 	/** @var bool */
@@ -31,7 +31,7 @@ final class ModifyColumn extends AbstractChange
 	/**
 	 * @param string $sqlFile
 	 * @param string $table Unprefixed logical table name.
-	 * @param ColumnSchema $column The declared column; it must carry the server's own definition line.
+	 * @param ColumnSchema $column The column as it should be; it must carry the server's own definition line.
 	 */
 	public function __construct($sqlFile, $table, ColumnSchema $column, $mayLoseData = false)
 	{

@@ -180,7 +180,7 @@ final class Materialiser
 	}
 
 	/**
-	 * The same schema with the server's own SHOW CREATE TABLE spread over it: one definition line per column and per index, and the whole create body and table options on the table itself.
+	 * The same schema with the server's own SHOW CREATE TABLE spread over it: one definition line per column and per index, and the whole create body and table options on the table itself. A column's line names a character set or collation only where it is not the table's own.
 	 *
 	 * @param TableSchema $schema as the reader returned it.
 	 * @param DeclaredTable $table for the error message.
@@ -215,7 +215,8 @@ final class Materialiser
 				throw new QueryException($this->_failure($table, 'the server\'s own CREATE TABLE has no definition line for column "'.$name.'": '.$create, $ddl));
 			}
 
-			$columns[] = $column->withDdl($definitions['columns'][$name]);
+			$restatesTable = ($column->getCharset() === null && $column->getCollation() === null);
+			$columns[] = $column->withDdl($restatesTable ? self::withoutCharset($definitions['columns'][$name]) : $definitions['columns'][$name]);
 		}
 
 		$indexes = array();
@@ -240,6 +241,17 @@ final class Materialiser
 			$statement['body'],
 			$statement['options']
 		);
+	}
+
+	/**
+	 * A column's definition line without the character set and collation the server prints after its type, so that the column takes those of the table it is spliced into.
+	 *
+	 * @param string $definition one of {@see Materialiser::definitionsByName()}'s columns.
+	 * @return string
+	 */
+	public static function withoutCharset($definition)
+	{
+		return preg_replace('/^(`(?:[^`]|``)+`\s+\w+(?:\((?:\d+|\'(?:[^\']|\'\')*\'(?:,\'(?:[^\']|\'\')*\')*)\))?(?:\s*\/\*M!\d+ COMPRESSED\*\/)?)(?:\s+CHARACTER SET \w+)?(?:\s+COLLATE \w+)?/i', '$1', $definition);
 	}
 
 	/**

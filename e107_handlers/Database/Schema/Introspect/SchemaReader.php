@@ -22,7 +22,7 @@ use e107\Database\Exception\QueryException;
  * {@see SchemaReader::read()}. A column's character set and collation come back
  * null when they equal the table's own default, and EXTRA comes back lowercased
  * with MySQL 8's DEFAULT_GENERATED marker dropped. Columns and indexes read here
- * carry no DDL; only {@see \e107\Database\Schema\Declared\Materialiser} captures that.
+ * carry no DDL.
  *
  * <code>
  * $reader = new SchemaReader(e107::getDb());

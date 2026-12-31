@@ -441,7 +441,7 @@ DATA;
 				  PRIMARY KEY  (table_id)
 				  UNIQUE KEY `table_email` (`table_email`),
 				  KEY `table_user` (`table_user`)
-				  ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4;';
+				  ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE utf8mb4_general_ci;';
 
 		$expected = str_replace("\t", "", $expected);
 		$actual = str_replace("\t", "", $actual);
@@ -1659,6 +1659,51 @@ DATA;
 	}
 
 	/**
+	 * Making a column NOT NULL outside strict mode turns NULL into an empty string, so it shows whether anything
+	 * still rewrites the rows of a table whose conversion was refused.
+	 */
+	public function testNothingRewritesTheRowsOfATableWhoseConversionWasRefused()
+	{
+
+		$sql = e107::getDb();
+		$table = MPREFIX . 'dbvtest_refusal';
+
+		$sql->gen('DROP TABLE IF EXISTS `' . $table . '`');
+		$sql->gen('CREATE TABLE `' . $table . "` (id int NOT NULL, s varchar(20) NOT NULL DEFAULT '', n varchar(20) DEFAULT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		$sql->gen('INSERT INTO `' . $table . "` (id, s, n) VALUES (1, CONCAT('x', 0xF09F9880, 'y'), NULL)");
+
+		try
+		{
+			$this->dbv->sqlFileTables['dbvtest'] = array(
+				'tables'  => array('dbvtest_refusal'),
+				'data'    => array("id int NOT NULL,\n  s varchar(20) NOT NULL DEFAULT '',\n  n varchar(20) NOT NULL DEFAULT '',\n  PRIMARY KEY (id)"),
+				'engine'  => array('InnoDB'),
+				'charset' => array('latin1'),
+			);
+
+			$before = $sql->getMode();
+
+			$this->dbv->compare('dbvtest');
+			$this->dbv->compileResults();
+
+			self::assertCount(2, $this->dbv->getFixPlan()->getChanges(), 'the conversion and the NOT NULL change are both planned');
+
+			$this->dbv->runFix();
+
+			self::assertSame($before, $sql->getMode(), 'the session sql_mode is put back afterwards');
+
+			$sql->gen('SELECT HEX(s) AS h, n FROM `' . $table . '` WHERE id = 1');
+			$row = $sql->fetch();
+			self::assertSame('78F09F988079', $row['h'], 'the conversion was refused');
+			self::assertNull($row['n'], 'the change after it left the row alone too');
+		}
+		finally
+		{
+			$sql->gen('DROP TABLE IF EXISTS `' . $table . '`');
+		}
+	}
+
+	/**
 	 * The probe has to agree with what the server builds: a 1000-byte utf8mb4 primary key is exactly what a
 	 * 767-byte server refuses with error 1071 and a 3072-byte server takes without a word.
 	 */
@@ -1700,10 +1745,10 @@ DATA;
 			self::assertStringContainsString('MODIFY `t` blob NOT NULL;', $statements['binary'][2]);
 
 			self::assertCount(4, $statements['restore']);
-			self::assertStringContainsString("MODIFY `a` varchar(255) CHARACTER SET utf8mb4 NOT NULL DEFAULT 'x' COMMENT 'kept';", $statements['restore'][0]);
-			self::assertStringContainsString("MODIFY `c` char(10) CHARACTER SET utf8mb4 NOT NULL DEFAULT '';", $statements['restore'][1]);
-			self::assertStringContainsString('MODIFY `t` text CHARACTER SET utf8mb4 NOT NULL;', $statements['restore'][2]);
-			self::assertStringContainsString("MODIFY `f` varchar(100) CHARACTER SET utf8mb4 NOT NULL DEFAULT '';", $statements['restore'][3]);
+			self::assertStringContainsString("MODIFY `a` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'x' COMMENT 'kept';", $statements['restore'][0]);
+			self::assertStringContainsString("MODIFY `c` char(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '';", $statements['restore'][1]);
+			self::assertStringContainsString('MODIFY `t` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL;', $statements['restore'][2]);
+			self::assertStringContainsString("MODIFY `f` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '';", $statements['restore'][3]);
 
 			$run = array_merge(
 				$statements['binary'],
@@ -1716,7 +1761,7 @@ DATA;
 				self::assertNotFalse($sql->gen($statement), $statement);
 			}
 
-			$sql->execute("SELECT COLUMN_NAME, IS_NULLABLE, COLUMN_DEFAULT, CHARACTER_SET_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME IN ('a', 'c', 't', 'f')", array('table' => $table));
+			$sql->execute("SELECT COLUMN_NAME, IS_NULLABLE, COLUMN_DEFAULT, COLLATION_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME IN ('a', 'c', 't', 'f')", array('table' => $table));
 			$after = array();
 
 			while($row = $sql->fetch())
@@ -1727,7 +1772,7 @@ DATA;
 			foreach(array('a', 'c', 't', 'f') as $name)
 			{
 				self::assertSame('NO', $after[$name]['IS_NULLABLE'], $name . ' stays NOT NULL');
-				self::assertSame('utf8mb4', $after[$name]['CHARACTER_SET_NAME'], $name . ' is utf8mb4');
+				self::assertSame('utf8mb4_general_ci', $after[$name]['COLLATION_NAME']);
 			}
 
 			self::assertContains($after['a']['COLUMN_DEFAULT'], array('x', "'x'"), 'the default survives; MariaDB quotes it');
