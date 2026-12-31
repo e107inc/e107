@@ -256,6 +256,31 @@ class notify
 
 
 	/**
+	 * Who {@see notify::deliver()} mails for an event, in a form two events can be compared by.
+	 *
+	 * @param string $id
+	 * @return array|null the class $id is set to notify, with the address or recipient that class reads, or null for nobody
+	 */
+	protected function recipientsOf($id)
+	{
+		$set = varset($this->notify_prefs['event'][$id]);
+		$class = isset($set['class']) ? (string) $set['class'] : '';
+
+		if($class === '' || $class === (string) e_UC_NOBODY)
+		{
+			return null;
+		}
+
+		if($class === 'email')
+		{
+			return array($class, varset($set['email']));
+		}
+
+		return array($class, strpos($class, '::') === false ? null : varset($set['recipient']));
+	}
+
+
+	/**
 	 * @param string $id
 	 * @param string $subject rendered subject
 	 * @param string $message message body, expanded for each recipient only if $author is an administrator
