@@ -96,6 +96,36 @@
 
 
 		}
+		/**
+		 * @dataProvider tagsWithOneChild
+		 * @param string $tag the tag with its child on the same line
+		 * @param array $expected
+		 */
+		public function testATagKeepsItsOnlyChildWhateverFollowsIt($tag, array $expected)
+		{
+			foreach(array('', "\n", "\n\t<after>x</after>\n") as $after)
+			{
+				$read = $this->_xml->parseXml('<plugin>'.$tag.$after.'</plugin>', false);
+
+				self::assertSame($expected, $read['probe'], var_export($after, true));
+			}
+		}
+
+		/**
+		 * @return array
+		 */
+		public function tagsWithOneChild()
+		{
+			$pref = array('@attributes' => array('name' => 'colour'), '@value' => 'red');
+			$field = array('@attributes' => array('name' => 'custom', 'type' => 'EUF_TEXT'), '@value' => '');
+
+			return array(
+				'a setting'          => array('<probe><pref name="colour">red</pref></probe>', array('pref' => array($pref))),
+				'a user field'       => array('<probe><field name="custom" type="EUF_TEXT" /></probe>', array('field' => array($field))),
+				'an attribute above' => array('<probe at="1"><field name="custom" type="EUF_TEXT" /></probe>', array('@attributes' => array('at' => '1'), 'field' => array($field))),
+			);
+		}
+
 		public function testGetRemoteFile()
 		{
 			$feed = 'https://www.youtube.com/feeds/videos.xml?channel_id=UC7vv3cBq14FRXajteZt6FEg';
