@@ -21,8 +21,8 @@
 		/** @var array<string,bool> installed state of each plugin before this test touched it */
 		private $pluginState = array();
 
-		/** @var array<string,mixed> url_* core preferences before this test seeded them */
-		private $urlPrefState = array();
+		/** @var callable|null puts back the url_* core preferences a test changed, from {@see \Test\Unit::withCorePrefs()} */
+		private $restoreUrlPrefs = null;
 
 		/** @var string[] comment types this test wrote comments for */
 		private $fixtureCommentTypes = array();
@@ -55,6 +55,7 @@
 		 */
 		private function havePluginInstalled($plugin)
 		{
+			$this->keepUrlPrefs();
 			$this->rememberPlugin($plugin);
 
 			if($this->pluginIsInstalled($plugin))
@@ -95,23 +96,22 @@
 		}
 
 		/**
-		 * Seed url_* core preferences, undone by {@see e107pluginTest::_after()}.
+		 * Keeps the url_* core preferences, which installing and uninstalling a plugin rewrite, until {@see e107pluginTest::_after()}.
 		 *
-		 * @param array $values pref name => value to seed
 		 * @return void
 		 */
-		private function seedUrlPrefs(array $values)
+		private function keepUrlPrefs()
 		{
-			$config = e107::getConfig();
-
-			foreach($values as $pref => $value)
+			if($this->restoreUrlPrefs === null)
 			{
-				if(!array_key_exists($pref, $this->urlPrefState))
-				{
-					$this->urlPrefState[$pref] = $config->get($pref);
-				}
+				$config = e107::getConfig();
 
-				$config->set($pref, $value);
+				$this->restoreUrlPrefs = $this->withCorePrefs(array(
+					'url_config'    => $config->get('url_config'),
+					'url_modules'   => $config->get('url_modules'),
+					'url_locations' => $config->get('url_locations'),
+					'url_aliases'   => $config->get('url_aliases'),
+				));
 			}
 		}
 
@@ -136,12 +136,11 @@
 
 			$this->pluginState = array();
 
-			foreach($this->urlPrefState as $pref => $value)
+			if($this->restoreUrlPrefs !== null)
 			{
-				e107::getConfig()->set($pref, $value);
+				call_user_func($this->restoreUrlPrefs);
+				$this->restoreUrlPrefs = null;
 			}
-
-			$this->urlPrefState = array();
 
 			foreach($this->fixtureCommentTypes as $type)
 			{
@@ -243,7 +242,7 @@
 			$chosenConfig = array('news' => 'core/sef');
 			$staleAliases = array('zz' => array('gone' => 'no-such-module'));
 
-			$this->seedUrlPrefs(array(
+			$this->restoreUrlPrefs = $this->withCorePrefs(array(
 				'url_config'    => $chosenConfig,
 				'url_modules'   => array(),
 				'url_locations' => array(),
@@ -783,14 +782,8 @@
 		public function testUninstallingALegacyPluginFiresTheUninstallEvent()
 		{
 			$plugin = 'e107help_legacy_plugin';
-			$config = e107::getConfig();
 
-			$this->seedUrlPrefs(array(
-				'url_config'    => $config->get('url_config'),
-				'url_modules'   => $config->get('url_modules'),
-				'url_locations' => $config->get('url_locations'),
-				'url_aliases'   => $config->get('url_aliases'),
-			));
+			$this->keepUrlPrefs();
 
 			$this->writeAppFile('e107_plugins/' . $plugin . '/plugin.php', "<?php\n"
 				. "\$eplug_name = 'Legacy uninstall fixture';\n"

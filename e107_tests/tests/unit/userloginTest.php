@@ -73,8 +73,6 @@
 		public function testLoginNewUser()
 		{
 
-				e107::getConfig()->set('user_new_period', 3)->save(false,true); // set new user period to 3 days.
-
 				$insert = array(
 					'user_name'			=> 'newuser',
 					'user_email'		=> 'newuser@newuser.com',
@@ -89,7 +87,17 @@
 				$newid = e107::getDb()->insert('user',$insert);
 				$this->assertNotEmpty($newid);
 
-				$result = $this->lg->login('newuser', 'newuser', 0, '', true);
+				$restorePrefs = $this->withCorePrefs(array('user_new_period' => 3));
+
+				try
+				{
+					$result = $this->lg->login('newuser', 'newuser', 0, '', true);
+				}
+				finally
+				{
+					$restorePrefs();
+				}
+
 				$this->assertTrue($result);
 
 				$class = e107::getDb()->retrieve('user', 'user_class', "user_id = ".$newid);

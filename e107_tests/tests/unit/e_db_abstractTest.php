@@ -290,22 +290,26 @@ abstract class e_db_abstractTest extends \Test\Unit
 
 		$this->db->copyTable('news','lan_spanish_news',true, true);
 
-		e107::getConfig()->set('multilanguage',true)->save();
+		$restorePrefs = $this->withCorePrefs(array('multilanguage' => true));
 
-		$this->db->setLanguage('Spanish');
-		$this->db->resetTableList(); // reload the table list so it includes the copied table above.
+		try
+		{
+			$this->db->setLanguage('Spanish');
+			$this->db->resetTableList(); // reload the table list so it includes the copied table above.
 
-		$result = $this->db->db_IsLang('news', false);
-		$this->assertEquals('lan_spanish_news', $result);
+			$result = $this->db->db_IsLang('news', false);
+			$this->assertEquals('lan_spanish_news', $result);
 
-
-		$result = $this->db->db_IsLang('news', true);
-		$expected = array ('spanish' => array ('e107_news' => 'e107_lan_spanish_news', ),);
-		$this->assertEquals($expected, $result);
-
-		$this->db->setLanguage('English');
-
-		$this->db->dropTable('lan_spanish_news');
+			$result = $this->db->db_IsLang('news', true);
+			$expected = array ('spanish' => array ('e107_news' => 'e107_lan_spanish_news', ),);
+			$this->assertEquals($expected, $result);
+		}
+		finally
+		{
+			$this->db->setLanguage('English');
+			$this->db->dropTable('lan_spanish_news');
+			$restorePrefs();
+		}
 	}
 
 
