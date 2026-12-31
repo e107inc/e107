@@ -1020,6 +1020,11 @@ class e_plugin
 		*/
 
 
+		if (!isset($ret['adminLinks']['link'][0]['@attributes']))
+		{
+			unset($ret['adminLinks']);
+		}
+
 		// TODO search for $ret['adminLinks']['link'][0]['@attributes']['primary']==true.
 		$ret['administration']['icon'] = varset($ret['adminLinks']['link'][0]['@attributes']['icon']);
 		$ret['administration']['caption'] = varset($ret['adminLinks']['link'][0]['@attributes']['description']);
@@ -5513,6 +5518,11 @@ class e107plugin
 		 }
 		*/
 		
+
+		if (!isset($this->plug_vars['adminLinks']['link'][0]['@attributes']))
+		{
+			unset($this->plug_vars['adminLinks']);
+		}
 
 		// TODO search for $this->plug_vars['adminLinks']['link'][0]['@attributes']['primary']==true.
 		$this->plug_vars['administration']['icon'] = varset($this->plug_vars['adminLinks']['link'][0]['@attributes']['icon']);
