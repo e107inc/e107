@@ -42,8 +42,11 @@ class Runner
 	/** @var Timings */
 	private $timings;
 
-	/** @var array{codecept: string, loops: string, dump: string, base_path: string, output: string, value_options: string[]} */
+	/** @var array{codecept: string, loops: string, dump: string, base_path: string, output: string} */
 	private $settings;
+
+	/** @var \Symfony\Component\Console\Input\InputDefinition */
+	private $codecept;
 
 	/** @var array<string,int> */
 	private $totals = array('tests' => 0, 'assertions' => 0, 'failures' => 0, 'errors' => 0, 'skipped' => 0);
@@ -83,15 +86,17 @@ class Runner
 	 * @param Databases $databases
 	 * @param Suite $suite
 	 * @param Timings $timings
-	 * @param array $settings codecept: the command prefix of a suite process; loops: of this script's loops; dump: the suite's dump file; base_path: the site's subdirectory or ''; output: where results land; value_options: codecept run's options that take the argument after them as their value
+	 * @param array $settings codecept: the command prefix of a suite process; loops: of this script's loops; dump: the suite's dump file; base_path: the site's subdirectory or ''; output: where results land
+	 * @param \Symfony\Component\Console\Input\InputDefinition $codecept the options `codecept run` takes, as {@see Runner::codeceptOptions()} gives them
 	 */
-	public function __construct(Shell $shell, Databases $databases, Suite $suite, Timings $timings, array $settings)
+	public function __construct(Shell $shell, Databases $databases, Suite $suite, Timings $timings, array $settings, \Symfony\Component\Console\Input\InputDefinition $codecept)
 	{
 		$this->shell = $shell;
 		$this->databases = $databases;
 		$this->suite = $suite;
 		$this->timings = $timings;
 		$this->settings = $settings;
+		$this->codecept = $codecept;
 	}
 
 	/**
@@ -115,11 +120,13 @@ class Runner
 	/**
 	 * @param int $jobs workers
 	 * @param string[] $args codecept arguments; any naming a test file or directory narrows the run to it
-	 * @return int exit status
+	 * @return int exit status, 1 when no test ran
+	 * @throws \Symfony\Component\Console\Exception\RuntimeException before anything is mounted, where `codecept run` would refuse $args
 	 */
 	public function run($jobs, array $args)
 	{
 		$started = microtime(true);
+		$tests = self::testsIn($this->codecept, $args);
 		$run = substr(md5(uniqid('', true)), 0, 6);
 		$scratch = self::STATE.'/run';
 		$listed = $this->settings['output'].'/'.self::FAILED;
@@ -136,7 +143,7 @@ class Runner
 		$this->boundary = Boundary::fromImage("$scratch/boundary", $this->shell, new ProcNet());
 		try
 		{
-			return $this->boundary->raise($this->settings['loops']) ? $this->runWith($pool, $run, $scratch, $jobs, $args, $started) : 2;
+			return $this->boundary->raise($this->settings['loops']) ? $this->runWith($pool, $run, $scratch, $jobs, $args, $tests, $started) : 2;
 		}
 		finally
 		{
@@ -152,10 +159,11 @@ class Runner
 	 * @param string $scratch
 	 * @param int $jobs
 	 * @param string[] $args
+	 * @param string[] $tests the arguments codecept takes as tests
 	 * @param float $started
 	 * @return int exit status
 	 */
-	private function runWith(Pool $pool, $run, $scratch, $jobs, array $args, $started)
+	private function runWith(Pool $pool, $run, $scratch, $jobs, array $args, array $tests, $started)
 	{
 		$pool->startDropper($this->settings['loops']);
 		foreach (array_merge($this->databases->named('e107_s'), $this->databases->named('e107_t')) as $stale)
@@ -164,7 +172,7 @@ class Runner
 		}
 
 		$this->shell->run('cd '.escapeshellarg($this->suite->root()).' && '.$this->settings['codecept'].' build');
-		list($files, $only) = $this->selection($args);
+		list($files, $only) = $this->selection($tests, $args);
 		if (($this->failedOnly || count($only) > 1) && array_filter($only, function ($arg)
 		{
 			list(, $filter) = Suite::split($arg);
@@ -184,7 +192,7 @@ class Runner
 		{
 			$this->summarise(0, microtime(true) - $started);
 
-			return 0;
+			return 1;
 		}
 		$jobs = max(1, min($jobs, count($files)));
 		$failFast = (bool) preg_grep('/^(-f|--fail-fast)/', $args);
@@ -278,7 +286,7 @@ class Runner
 	/** @return bool */
 	private function passed()
 	{
-		return empty($this->problems) && !$this->unrecorded && (empty($this->undeclared) || !$this->suite->declaresOutbound());
+		return $this->totals['tests'] > 0 && empty($this->problems) && !$this->unrecorded && (empty($this->undeclared) || !$this->suite->declaresOutbound());
 	}
 
 	/**
@@ -310,23 +318,48 @@ class Runner
 		$this->shell->run('rm -rf '.escapeshellarg($this->settings['output']).'; mkdir -p '.escapeshellarg($this->settings['output']));
 	}
 
+	/** @return \Symfony\Component\Console\Input\InputDefinition the options `codecept run` takes, its application's included */
+	public static function codeceptOptions()
+	{
+		return new \Symfony\Component\Console\Input\InputDefinition(array_merge(
+			array_values((new \Codeception\Application())->getDefinition()->getOptions()),
+			array_values((new \Codeception\Command\Run('run'))->getDefinition()->getOptions())
+		));
+	}
+
 	/**
+	 * @param \Symfony\Component\Console\Input\InputDefinition $codecept the options `codecept run` takes, as {@see Runner::codeceptOptions()} gives them
+	 * @param string[] $args
+	 * @return string[] the arguments codecept takes as tests: every one that is neither an option nor an option's value
+	 * @throws \Symfony\Component\Console\Exception\RuntimeException where `codecept run` would refuse $args
+	 */
+	public static function testsIn(\Symfony\Component\Console\Input\InputDefinition $codecept, array $args)
+	{
+		$definition = new \Symfony\Component\Console\Input\InputDefinition(array_values($codecept->getOptions()));
+		$definition->addArgument(new \Symfony\Component\Console\Input\InputArgument('tests', \Symfony\Component\Console\Input\InputArgument::IS_ARRAY));
+		$input = new \Symfony\Component\Console\Input\ArgvInput(array_merge(array('codecept'), $args), $definition);
+
+		return $input->getArgument('tests');
+	}
+
+	/**
+	 * @param string[] $tests the arguments codecept takes as tests
 	 * @param string[] $args
 	 * @return array{0: string[], 1: string[]} the files to run, and the arguments that named them
 	 */
-	private function selection(array $args)
+	private function selection(array $tests, array $args)
 	{
 		$all = $this->suite->files();
 		$only = array();
 		$files = array();
-		foreach ($args as $i => $arg)
+		foreach ($tests as $test)
 		{
-			$path = $arg === '' || $arg[0] === '-' || ($i > 0 && in_array($args[$i - 1], $this->settings['value_options'], true)) ? null : $this->suite->locate($arg);
+			$path = $this->suite->locate($test);
 			if ($path === null)
 			{
 				continue;
 			}
-			$only[] = $arg;
+			$only[] = $test;
 			foreach ($all as $file)
 			{
 				if ($file === $path || strpos($file, "$path/") === 0)
@@ -642,6 +675,10 @@ class Runner
 			return;
 		}
 		echo "FAILURES!\n";
+		if ($t['tests'] === 0 && !$this->problems)
+		{
+			echo '  no test ran: nothing in the '.$this->suite->name()." suite is selected by the tests, groups, filters and --env this run was given\n";
+		}
 		foreach ($this->problems as $problem)
 		{
 			list($label, $failed, $leaks, $crashed, $keep) = $problem;
