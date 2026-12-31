@@ -142,12 +142,17 @@ class _blank_rss
 	 *   'datestamp'     UNIX timestamp, becomes pubDate. Defaults to the current
 	 *                   time when absent, so set it or every item looks new.
 	 *   'author'        Author name.
+	 *   'author_id'     User id of the item's author. Shortcodes in the title,
+	 *                   description and content_encoded are expanded only when
+	 *                   that author is an administrator; without it they show
+	 *                   as written.
 	 *   'author_email'  Author email address.
 	 *   'category_name' Category label.
 	 *   'category_link' Category URL, resolved like 'link' above.
 	 *
 	 * These are emitted only in the RSS output, not in Atom:
 	 *
+	 *   'content_encoded' Full item body, written as <content:encoded>.
 	 *   'custom'        Array of extra tags keyed by tag name, for podcast
 	 *                   elements and anything else the core feed does not model.
 	 *   'media'         Array of media:content / media:player structures.
@@ -188,6 +193,7 @@ class _blank_rss
 			$rss[$i]['description'] = $row['blank_message'];
 			$rss[$i]['datestamp']   = (int) $row['blank_datestamp'];
 			$rss[$i]['author']      = $row['blank_author'];
+			$rss[$i]['author_id']   = (int) $row['blank_author_id'];
 
 			// $rss[$i]['author_email']  = $row['blank_author_email'];
 			// $rss[$i]['category_name'] = $row['blank_category_name'];
