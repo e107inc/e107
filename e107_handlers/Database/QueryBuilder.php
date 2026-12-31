@@ -2898,6 +2898,13 @@ class QueryBuilder
 		$q->type = self::TYPE_SELECT;
 		$q->select = array($q->expr()->aggregate($function, $column)->getSql());
 
+		if(count($q->groupBy) === 0)
+		{
+			$q->orderBy = array();
+			$q->firstResult = null;
+			$q->maxResults = null;
+		}
+
 		return $q->fetchOne();
 	}
 

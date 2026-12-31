@@ -772,6 +772,33 @@ use e107\Reflection\ReflectionMethod;
 			});
 		}
 
+		public function testAnAggregateOfAnUngroupedQueryDropsItsOrderingAndPaging()
+		{
+			$stub = null;
+			$qb = $this->makeQb($stub);
+			$stub->rows = array(array('c' => '31'));
+			$qb->select()->from('chatbox')->where('cb_blocked', 0)->orderByDesc('cb_datestamp')->take(10)->skip(20);
+
+			$this->assertSame(31, $qb->count());
+			$this->assertSame('SELECT COUNT(*) FROM `e107_chatbox` WHERE (`cb_blocked` = :qb1)', $stub->lastSql);
+			$this->assertSame('SELECT * FROM `e107_chatbox` WHERE (`cb_blocked` = :qb1) ORDER BY `cb_datestamp` DESC LIMIT 10 OFFSET 20', $qb->getSQL());
+
+			$stub->rows = array(array('m' => '1700000000'));
+			$qb->max('cb_datestamp');
+			$this->assertSame('SELECT MAX(`cb_datestamp`) FROM `e107_chatbox` WHERE (`cb_blocked` = :qb1)', $stub->lastSql);
+		}
+
+		public function testAnAggregateOfAGroupedQueryKeepsItsOrderingAndPaging()
+		{
+			$stub = null;
+			$qb = $this->makeQb($stub);
+			$stub->rows = array(array('c' => '7'));
+			$qb->from('chatbox')->groupBy('cb_nick')->orderByDesc('cb_nick')->take(1)->skip(2);
+
+			$this->assertSame(7, $qb->count());
+			$this->assertSame('SELECT COUNT(*) FROM `e107_chatbox` GROUP BY `cb_nick` ORDER BY `cb_nick` DESC LIMIT 1 OFFSET 2', $stub->lastSql);
+		}
+
 		public function testOrderLimitAndGroupAliases()
 		{
 			$qb = $this->makeQb();
