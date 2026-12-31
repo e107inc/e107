@@ -30,6 +30,7 @@ legend 						    { display: none; }
 .chzn-choices				    { width: 350px; }
 .e-autocomplete				    { display: none }
 .e-expandit-container		    { margin-top:10px }
+.bootstrap-switch-on + .e-expandit-container.membersonly-fields { max-height:none }
 
 input.helpbox				        { display:none; } /* legacy BBcode helper box - deprecated and hidden if found in v2.x */
 
