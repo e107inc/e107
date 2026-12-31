@@ -144,16 +144,7 @@ class nextprev_shortcodeTest extends \Codeception\Test\Unit
 
 	public function testTheLegacyPagerClosesItsWrapper()
 	{
-		$restore = $this->withCorePrefs(array('old_np' => 0));
-
-		try
-		{
-			$html = e107::getParser()->parseTemplate('{NEXTPREV=30,10,0,page.php?from=[FROM]}', true);
-		}
-		finally
-		{
-			$restore();
-		}
+		$html = $this->pager('{NEXTPREV=30,10,0,page.php?from=[FROM]}');
 
 		self::assertStringContainsString("<span class='form-group form-inline'>", $html, 'The legacy pager did not render its wrapper: '.$html);
 		self::assertSame(substr_count($html, '<span'), substr_count($html, '</span>'), 'The legacy pager left a span open: '.$html);
@@ -221,5 +212,73 @@ class nextprev_shortcodeTest extends \Codeception\Test\Unit
 		$html = e107::getParser()->parseTemplate('{NEXTPREV:total=2&amount=1&current=0&type=page&tmpl=page&url=x&bullet='.rawurlencode($bullet).'}', true);
 
 		self::assertStringContainsString("<img src='".THEME_ABS."images/bullet2.gif' alt='' class='icon' />", $html);
+	}
+
+	/**
+	 * @return array a pager as admin lists print it and one in the legacy comma form, each on record 10 of 100 at 24 a page
+	 */
+	public function pagersOnAnOffsetSmallerThanAPage()
+	{
+		return array(
+			'keyed'  => array('{NEXTPREV:total=100&amount=24&current=10&tmpl=admin&url=x.php%3Ffrom%3D[FROM]}'),
+			'legacy' => array('{NEXTPREV=100,24,10,x.php?from=[FROM]}'),
+		);
+	}
+
+	/**
+	 * @dataProvider pagersOnAnOffsetSmallerThanAPage
+	 * @param string $shortcode
+	 */
+	public function testPreviousNeverPointsBeforeTheFirstRecord($shortcode)
+	{
+		$html = $this->pager($shortcode);
+
+		self::assertSame(1, preg_match('/<a class=["\'][^"\']*(?:nextprev-item prev|npbutton)[^>]* href=["\']([^"\']*)/', $html, $previous), 'The pager has no Previous link: '.$html);
+		self::assertSame('x.php?from=0', $previous[1]);
+	}
+
+	/**
+	 * @return array a pager counting records and one counting pages, keyed and legacy, each with a place for where it is, then a place before the first and the first
+	 */
+	public function pagersBeforeTheirFirstPage()
+	{
+		return array(
+			'keyed, records'  => array('{NEXTPREV:total=100&amount=24&current=%s&tmpl=admin&url=x.php%%3Ffrom%%3D[FROM]}', '-14', '0'),
+			'keyed, pages'    => array('{NEXTPREV:total=5&amount=1&type=page&current=%s&tmpl=admin&url=x.php%%3Fp%%3D[FROM]}', '-5', '1'),
+			'legacy, records' => array('{NEXTPREV=100,24,%s,x.php?from=[FROM]}', '-14', '0'),
+			'legacy, pages'   => array('{NEXTPREV=5,1,p:%s,x.php?p=[FROM]}', '-5', '1'),
+		);
+	}
+
+	/**
+	 * @dataProvider pagersBeforeTheirFirstPage
+	 * @param string $shortcode
+	 * @param string $before
+	 * @param string $first
+	 */
+	public function testAPagerBeforeItsFirstPageIsTheFirstPagesPager($shortcode, $before, $first)
+	{
+		$html = $this->pager(sprintf($shortcode, $first));
+
+		self::assertStringContainsString('x.php', $html, 'The pager did not render');
+		self::assertSame($html, $this->pager(sprintf($shortcode, $before)));
+	}
+
+	/**
+	 * @param string $shortcode
+	 * @return string the pager, the legacy comma form as a dropdown
+	 */
+	private function pager($shortcode)
+	{
+		$restore = $this->withCorePrefs(array('old_np' => 0));
+
+		try
+		{
+			return e107::getParser()->parseTemplate($shortcode, true);
+		}
+		finally
+		{
+			$restore();
+		}
 	}
 }
