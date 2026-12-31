@@ -34,6 +34,15 @@ class MemberFixture extends AppFixture
 	}
 
 	/**
+	 * @param int $userId
+	 * @return string[] the classes stored in the account's user_class, as stored
+	 */
+	public function grabStoredClassesOf($userId)
+	{
+		return explode(',', (string) $this->db()->grabFromDatabase('e107_user', 'user_class', array('user_id' => $userId)));
+	}
+
+	/**
 	 * Seed an administrator with $perms whose password is its login name, and sign it into the admin area, past the re-authentication prompt.
 	 *
 	 * @param string $name login name and password
