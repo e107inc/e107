@@ -590,7 +590,7 @@ class xmlClass
 					}
 					continue;
 				}
-				$ret[$tag] = $this->xml2array($xml->{$tag}, $tag);
+				$ret[$tag] = $this->xml2array($xml->{$tag}[0], $tag);
 			}
 
 			$ret = $this->parseArrayTags($ret);
