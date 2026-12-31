@@ -57,6 +57,8 @@ warn() { printf '!! %s\n' "$*" >&2; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+no_args() { [ $# -eq 0 ] || err "$CMD takes no arguments, got: $* (--env, --worktree and --force go before it)"; }
+
 # Three tries with a growing pause, for work that fails while a registry or
 # package host is stumbling and succeeds once it is back.
 retry() {
@@ -89,6 +91,22 @@ find_harness_worktree() {
         d=$(dirname -- "$d")
     done
     return 1
+}
+
+# Errs when a directory is no whole worktree of its own any more, as when git
+# has half removed it.
+assert_own_worktree() {
+    local root=$1 why= record outer
+    if ! is_harness_worktree "$root"; then
+        why='it has no e107_tests/docker or no e107_handlers (a release older than the harness needs `graft`)'
+    elif [ -f "$root/.git" ]; then
+        record=$(sed -n 's/^gitdir: //p' "$root/.git")
+        (cd -- "$root" && [ -d "$record" ]) || why='git has no record of it any more'
+    elif [ ! -e "$root/.git" ] && outer=$(find_harness_worktree "$(dirname -- "$root")"); then
+        why="it has no .git and lies inside $outer"
+    fi
+    [ -z "$why" ] || err "refusing to run '$CMD': $root is not a whole worktree: $why.
+       To take down an env it left: e107-tests --env <project> down --force, from another worktree."
 }
 
 DOCKER_CHECKED=
@@ -862,6 +880,12 @@ cmd_install() {
 # this brings up are taken down again; envs that already existed are left.
 cmd_relock() {
     local locks=("$@") lock floor marker= had_env
+    for lock in "$@"; do
+        case $lock in
+            composer.lock|composer.php*.lock) ;;
+            *) err "relock takes lock files such as composer.php5.6.lock, got: $lock (--env, --worktree and --force go before it)" ;;
+        esac
+    done
     [ ${#locks[@]} -gt 0 ] || mapfile -t locks < <(lock_candidates)
     [ ! -f "$MANAGED_CONFIG" ] || marker=$(cat "$MANAGED_CONFIG")
     for lock in "${locks[@]}"; do
@@ -1270,22 +1294,19 @@ cmd_graft() {
         local sha
         sha=$(git -C "$APP_PATH" rev-parse --verify --quiet "$arg^{commit}") \
             || err "not a directory or known git ref: $arg"
-        local key val wt_path= wt_head= wt_branch=
+        local key val wt_path= at_sha=()
         while read -r key val; do
             case $key in
-                worktree) wt_path=$val; wt_head=; wt_branch= ;;
-                HEAD) wt_head=$val ;;
-                branch) wt_branch=$val ;;
-                '')
-                    if [ -n "$wt_path" ] && { [ "$wt_head" = "$sha" ] || [ "$wt_branch" = "refs/heads/$arg" ]; }; then
-                        target=$wt_path
-                        break
-                    fi
-                    wt_path= ;;
+                worktree) wt_path=$val ;;
+                HEAD) [ "$val" != "$sha" ] || at_sha+=("$wt_path") ;;
+                branch) [ "$val" != "refs/heads/$arg" ] || target=$wt_path ;;
             esac
-        done < <(git -C "$APP_PATH" worktree list --porcelain; echo)
-        [ -n "$target" ] \
+        done < <(git -C "$APP_PATH" worktree list --porcelain)
+        [ ${#at_sha[@]} -gt 0 ] \
             || err "no worktree has $arg checked out (hint: git worktree add <path> $arg)"
+        [ -n "$target" ] || [ ${#at_sha[@]} -eq 1 ] \
+            || err "more than one worktree is at $arg, name one by its folder:$(printf '\n       %s' "${at_sha[@]}")"
+        target=${target:-${at_sha[0]}}
     fi
 
     [ -d "$target/e107_admin" ] || err "target does not look like an e107 checkout: $target"
@@ -1323,8 +1344,11 @@ USAGE:
 
   Commands act on the worktree this script lives in, whatever your working
   directory is, so invoking a worktree's harness by its path always drives
-  that worktree. --worktree <path> picks a different one and hands over to
-  the harness shipped in it.
+  that worktree. --worktree <path> picks a different one by its root folder
+  and hands over to the harness shipped in it.
+
+  Every command but those under INSPECT refuses a worktree that is not whole
+  any more, as when git has half removed it.
 
   --env reaches any worktree's env. urls, status and logs read another
   worktree's env as given; a command that writes to it or runs tests in it
@@ -1454,12 +1478,16 @@ while [ $# -gt 0 ]; do
     case ${1:-} in
         --env) EXPLICIT_PROJECT=$2; HANDOVER_ARGS+=("$1" "$2"); shift 2 ;;
         --force) FORCE=yes; HANDOVER_ARGS+=("$1"); shift ;;
-        --worktree) TARGET_WORKTREE=${2:-}; shift 2 ;;
+        --worktree)
+            [ -n "${2:-}" ] || err "--worktree needs the root folder of an e107 worktree"
+            TARGET_WORKTREE=$2; shift 2 ;;
         --help|-h|help|'') cmd_help; exit 0 ;;
         *) break ;;
     esac
 done
 HANDOVER_ARGS+=("$@")
+CMD=${1:-help}
+[ $# -gt 0 ] && shift
 
 # A command acts on the worktree this script lives in, whatever the working
 # directory is, so a harness invoked by its path always drives its own tree
@@ -1468,18 +1496,21 @@ HANDOVER_ARGS+=("$@")
 # own harness, hand over to it, because the copies drift between branches (the
 # default PHP version alone differs) and a stack should be driven by the
 # harness shipped alongside the tree it tests. The hand-over cannot recurse:
-# the target is invoked without --worktree, so it resolves to itself.
-if [ -n "$TARGET_WORKTREE" ]; then
-    TARGET_ROOT=$(find_harness_worktree "$TARGET_WORKTREE") \
-        || err "no e107 worktree at or above: $TARGET_WORKTREE"
-    if [ "$TARGET_ROOT" != "$APP_PATH" ]; then
-        if [ -x "$TARGET_ROOT/e107_tests/bin/e107-tests" ]; then
-            note ">> using the harness in $TARGET_ROOT"
-            exec "$TARGET_ROOT/e107_tests/bin/e107-tests" "${HANDOVER_ARGS[@]}"
-        fi
-        note ">> targeting $TARGET_ROOT"
-        set_paths_from_root "$TARGET_ROOT"
+# the target is invoked without --worktree, so it resolves to itself, and the
+# variable keeps v2.3.10's copy from following the working directory instead.
+TARGET_ROOT=$APP_PATH
+[ -z "$TARGET_WORKTREE" ] || TARGET_ROOT=$(readlink -f -- "$TARGET_WORKTREE") || err "no such folder: $TARGET_WORKTREE"
+case $CMD in
+    urls|status|ps|logs|list|ls|help) ;;
+    *) assert_own_worktree "$TARGET_ROOT" ;;
+esac
+if [ "$TARGET_ROOT" != "$APP_PATH" ]; then
+    if [ -x "$TARGET_ROOT/e107_tests/bin/e107-tests" ]; then
+        note ">> using the harness in $TARGET_ROOT"
+        E107_TESTS_NO_HANDOVER=1 exec "$TARGET_ROOT/e107_tests/bin/e107-tests" "${HANDOVER_ARGS[@]}"
     fi
+    note ">> targeting $TARGET_ROOT"
+    set_paths_from_root "$TARGET_ROOT"
 fi
 
 # Created after the hand-over above, because exec replaces this process and
@@ -1487,26 +1518,23 @@ fi
 SNAPSHOT_FILE=$(mktemp)
 trap 'rm -f "$SNAPSHOT_FILE"' EXIT
 
-CMD=${1:-help}
-[ $# -gt 0 ] && shift
-
 case $CMD in
     up)         cmd_up "$@" ;;
     down)       cmd_down "$@" ;;
-    install)    cmd_install "$@" ;;
+    install)    no_args "$@"; cmd_install ;;
     relock)     cmd_relock "$@" ;;
     urls)       cmd_urls "$@" ;;
     image)      cmd_image "$@" ;;
     status|ps)  cmd_status "$@" ;;
     logs)       cmd_logs "$@" ;;
     exec)       cmd_exec "$@" ;;
-    shell|bash) cmd_shell "$@" ;;
-    db-shell|mysql|mariadb) cmd_db_shell "$@" ;;
+    shell|bash) no_args "$@"; cmd_shell ;;
+    db-shell|mysql|mariadb) no_args "$@"; cmd_db_shell ;;
     sql)        cmd_sql "$@" ;;
     run|test)   cmd_run "$@" ;;
     ci-unit)    cmd_ci_unit "$@" ;;
     reset)      cmd_reset "$@" ;;
-    clean)      cmd_clean "$@" ;;
+    clean)      no_args "$@"; cmd_clean ;;
     list|ls)    cmd_list "$@" ;;
     gc)         cmd_gc "$@" ;;
     graft)      cmd_graft "$@" ;;
