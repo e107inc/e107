@@ -395,6 +395,24 @@ class Unit extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * Switches the rich-text editor on, TinyMCE 4 as the one installed, with $prefs set beside it; call what it returns in a finally block.
+	 *
+	 * @param array $prefs further core preferences, name => value
+	 * @return callable puts back the editor {@see \e107::wysiwyg()} held, then every preference this set
+	 */
+	protected function withRichTextEditor(array $prefs = array())
+	{
+		$restorePrefs = $this->withCorePrefs($prefs + array('wysiwyg' => true, 'wysiwyg_list' => array('tinymce4' => 'TinyMce4')));
+		$editor = \e107::wysiwyg(null, true);
+
+		return static function () use ($restorePrefs, $editor)
+		{
+			\e107::wysiwyg($editor);
+			$restorePrefs();
+		};
+	}
+
+	/**
 	 * Runs $render, which renders a layout or includes a page script, and returns what it printed, with the style of the renderer {@see \e107::getRender()} shares put back as it was.
 	 *
 	 * @param callable $render
