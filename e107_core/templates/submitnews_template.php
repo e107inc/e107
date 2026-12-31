@@ -66,7 +66,7 @@ $SUBMITNEWS_TEMPLATE['form'] = "{SUBMITNEWS_SUBHEADER}
 					<td style='width:80%' class='forumheader3'>{SUBMITNEWS_SUMMARY}</td>
 				</tr>
 				<tr>
-					<td style='width:20%' class='forumheader3'>{LAN=META_DESCRIPTION}</td>
+					<td style='width:20%' class='forumheader3'>{LAN=SUBNEWSLAN_META_DESCRIPTION}</td>
 					<td style='width:80%' class='forumheader3'>{SUBMITNEWS_DESCRIPTION}</td>
 				</tr>
 				<tr>
