@@ -1409,7 +1409,7 @@ return [
 		}
 		else
 		{
-			$php_help = "<span class='glyphicon glyphicon-remove'></span> ".LANINS_019;
+			$php_help = "<span class='glyphicon glyphicon-remove'></span> ".str_replace('[x]', MIN_PHP_VERSION, LANINS_019);
 		}
 
 
