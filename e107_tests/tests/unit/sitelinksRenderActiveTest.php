@@ -75,6 +75,33 @@ class sitelinksRenderActiveTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * The child includes the templates itself: a second include_once of one gives the loader nothing, here and in every test after this.
+	 */
+	public function testEveryShippedTemplateNamesAnActiveParentAndItsSublinks()
+	{
+		$php = "\$rendered = array(); "
+			."foreach(array('navigation_template.php', 'bootstrap4/navigation_template.php') as \$file) { "
+				."\$NAVIGATION_TEMPLATE = array(); include(e_CORE.'templates/'.\$file); "
+				."foreach(\$NAVIGATION_TEMPLATE as \$layout => \$template) { if(isset(\$template['item_submenu_active'])) { "
+					."\$rendered[\$file.' '.\$layout] = e107::getNav()->render(".var_export(self::sections('#'), true).", \$template); } } } "
+			."echo '@@'.json_encode(\$rendered).'@@';";
+
+		$printed = $this->printAt('id=3', $php);
+		self::assertSame(1, preg_match('/@@(.*)@@/s', $printed, $found), $printed);
+		$rendered = json_decode($found[1], true);
+
+		self::assertArrayHasKey('bootstrap4/navigation_template.php alt6', $rendered);
+
+		foreach($rendered as $layout => $markup)
+		{
+			foreach(array('Parent Two', 'Page 3', 'Page 4') as $name)
+			{
+				self::assertStringContainsString($name, $markup, $layout);
+			}
+		}
+	}
+
+	/**
 	 * Three top-level links with sublinks to custom pages, the last holding page 8 one level further down.
 	 *
 	 * @param string $firstParentUrl
@@ -159,6 +186,17 @@ class sitelinksRenderActiveTest extends \Codeception\Test\Unit
 	{
 		$php = 'echo e107::getNav()->render('.var_export($navigation, true).', '.var_export($template === null ? self::template() : $template, true).');';
 
+		return $this->printAt($query, $php, $constants);
+	}
+
+	/**
+	 * @param string $query the query string of page.php being viewed
+	 * @param string $php
+	 * @param array $constants name => value, defined before the child boots
+	 * @return string what the child wrote
+	 */
+	private function printAt($query, $php, array $constants = array())
+	{
 		putenv('REQUEST_URI=/page.php'.($query === '' ? '' : '?'.$query));
 		putenv('QUERY_STRING='.$query);
 
