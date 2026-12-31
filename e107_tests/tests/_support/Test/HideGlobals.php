@@ -9,29 +9,26 @@
 
 namespace Test;
 
-use e107;
-
 /**
  * The globals the [hide] bbcode reads, set so that $e_hide_allowed alone decides what a reader sees, and put back afterwards.
  */
 trait HideGlobals
 {
-	/** @var array $e_hide_allowed, $e_hide_query and $sql as they were found */
+	/** @var array $e_hide_allowed and $e_hide_query as they were found */
 	private $savedHideGlobals = array();
 
 	/**
-	 * Keeps the [hide] globals, points the hide query at a row that always exists, and lets the reader see hidden content.
+	 * Keeps the [hide] globals, sets no hide query, and lets the reader see hidden content.
 	 *
 	 * @return void
 	 */
 	protected function holdHideGlobals()
 	{
-		global $e_hide_allowed, $e_hide_query, $sql;
+		global $e_hide_allowed, $e_hide_query;
 
-		$this->savedHideGlobals = array($e_hide_allowed, $e_hide_query, $sql);
+		$this->savedHideGlobals = array($e_hide_allowed, $e_hide_query);
 		$e_hide_allowed = true;
-		$e_hide_query = 'SELECT 1';
-		$sql = e107::getDb();
+		$e_hide_query = null;
 	}
 
 	/**
@@ -52,8 +49,8 @@ trait HideGlobals
 	 */
 	protected function restoreHideGlobals()
 	{
-		global $e_hide_allowed, $e_hide_query, $sql;
+		global $e_hide_allowed, $e_hide_query;
 
-		list($e_hide_allowed, $e_hide_query, $sql) = $this->savedHideGlobals;
+		list($e_hide_allowed, $e_hide_query) = $this->savedHideGlobals;
 	}
 }
