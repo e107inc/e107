@@ -139,12 +139,9 @@
 			);
 
 			//set ban duration pref.
-			e107::getConfig()->set('ban_durations',$banDurations)->save(false,true, false);
+			e107::getConfig()->set('ban_durations', $banDurations);
 
-			$result = $this->ip->add_ban(2,"unit test generated ban", '123.123.123.123', 0);
-			$this->assertTrue($result);
-
-
+			$this->assertTrue($this->ip->add_ban(2, self::REASON, '123.123.123.123', 0));
 		}
 
 		/**
