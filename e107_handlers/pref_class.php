@@ -250,8 +250,7 @@ class e_pref extends e_front_model
 		}
 		
 		$this->journal('set', array($key, $value, $strict));
-		if(!isset($this->_data[$key]) || $this->_data[$key] != $value) $this->data_has_changed = true;
-		$this->_data[$key] = $value;
+		$this->_setDataSimple($key, $value);
 
 		//BC
 		if($this->alias === 'core')
@@ -283,6 +282,7 @@ class e_pref extends e_front_model
 			$this->journal('update', array($pref_name, $value));
 			if($this->_data[$pref_name] != $value) $this->data_has_changed = true;
 			$this->_data[$pref_name] = $value;
+			$this->_resetParsedKeys();
 		}
 
 		//BC
@@ -313,8 +313,7 @@ class e_pref extends e_front_model
 			// Recorded only when it applies, so that replaying it cannot revive a
 			// preference another writer removed while this object was in memory.
 			$this->journal('add', array($pref_name, $value));
-			$this->_data[$pref_name] = $value;
-			$this->data_has_changed = true;
+			$this->_setDataSimple($pref_name, $value);
 		}
 		
 		//BC
@@ -619,7 +618,7 @@ class e_pref extends e_front_model
 
 			// Adopt what is actually stored. After a merge that carries the
 			// preferences other writers changed while this object was in memory.
-			$this->_data = $result['stored'];
+			$this->_setData($result['stored']);
 			$this->data_has_changed = false; //reset status
 			$this->resetJournal(); //stored data now matches, nothing left pending
 
@@ -903,7 +902,7 @@ class e_pref extends e_front_model
 	 */
 	protected function beginReplay(array $base)
 	{
-		$this->_data = $base;
+		$this->_setData($base);
 		$this->_journal = array();
 		$this->_journal_replaced = false;
 		$this->_journal_suspended = true;
