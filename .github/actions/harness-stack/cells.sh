@@ -26,6 +26,7 @@ src=${GITHUB_WORKSPACE:-$(git rev-parse --show-toplevel)}
 root=${RUNNER_TEMP:-/tmp}/e107-cells
 list=$root/cells.tsv
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+run_limit=2700
 . "$(dirname -- "$(readlink -f -- "$0")")/retry.sh"
 
 slug() { printf '%s' "$1" | tr -c 'A-Za-z0-9\n' '-'; }
@@ -36,6 +37,8 @@ failures() {
          /^There (was|were) / || /^(FAILURES|ERRORS)!/ { on = 0 }
          on && /^[0-9]+\) / { print }'
 }
+# The tests marked as failed in the output of a run that never got to those lists.
+marked_failed() { grep -aE '^(✖|E|W) [A-Za-z0-9_\\]+: ' || true; }
 # Workflow commands: a message escapes %, CR and LF, a property also , and :
 esc_data() { local s=${1//%/%25}; s=${s//$'\r'/%0D}; printf '%s' "${s//$'\n'/%0A}"; }
 esc_prop() { local s; s=$(esc_data "$1"); s=${s//:/%3A}; printf '%s' "${s//,/%2C}"; }
@@ -89,10 +92,10 @@ plan() {
 
 # Runs "$@" once per cell with $label, $tree and its flags set, all at once,
 # each with its output in a file, then reports every cell in list order: a
-# log group, an annotation naming each failed one, and a row of the job
-# summary for every cell after a run.
+# log group, and a row of the job summary for every cell after a run. The last
+# lines are an annotation for each failed one.
 fan_out() {
-    local phase=$1 pids=() rc=0 id label tree upf runf log s t0 took tests failed result note
+    local phase=$1 pids=() rc=0 id label tree upf runf log s t0 took tests failed result note ended errors=()
     shift
     t0=$(date +%s)
     while IFS=$'\t' read -r id label tree _ upf runf; do
@@ -112,14 +115,17 @@ fan_out() {
         log=$root/$id.$phase
         s=$(cat "$log.rc")
         took=$(( $(cat "$log.end") - t0 ))
+        # timeout exits with 137 when it had to kill the run, and so does a run killed for its memory.
+        [ "$s" != 137 ] || [ "$took" -lt "$run_limit" ] || s=124
         case $s in
             0) result=passed note="passed in ${took}s" ;;
             skipped) result='not run' note='not run, as its env did not come up' ;;
-            124) result='timed out' note="TIMED OUT (exit 124) in ${took}s" ;;
+            124) result='timed out' note="TIMED OUT in ${took}s" ;;
             *) result=failed note="FAILED (exit $s) in ${took}s" ;;
         esac
         echo "::group::$(esc_data "$label"): $phase $note"
         cat "$log.log"
+        [ -z "$(tail -c 1 "$log.log")" ] || echo
         echo "::endgroup::"
         if [ "$phase" != up ]; then
             tests=$(strip "$log.log" | grep -aE '^(OK \(|Tests: )' | tail -n 1 || true)
@@ -129,11 +135,20 @@ fan_out() {
         [ "$s" != 0 ] || continue
         rc=1
         if [ "$s" != skipped ]; then
-            failed=$(strip "$log.log" | failures | head -n 5 || true)
-            echo "::error title=$(esc_prop "$label")::$(esc_data "$phase $result (exit $s); the log is the group of that name in this step.${failed:+
-$failed}")"
+            failed=$(strip "$log.log" | failures || true)
+            ended="$phase $result (exit $s)"
+            if [ "$s" = 124 ]; then
+                failed=$(strip "$log.log" | marked_failed)
+                ended="cut off by our limit of $((run_limit / 60)) minutes, "
+                if [ -z "$failed" ]; then ended+='no failed test in its output so far'
+                else ended+="failed tests in its output so far: $(wc -l <<< "$failed")"; fi
+            fi
+            failed=$(head -n 5 <<< "$failed")
+            errors+=("::error title=$(esc_prop "$label")::$(esc_data "$label: $ended; the log is the group of that name in this step.${failed:+
+$failed}")")
         fi
     done < "$list"
+    [ ${#errors[@]} -eq 0 ] || printf '%s\n' "${errors[@]}"
     return $rc
 }
 
@@ -146,7 +161,7 @@ up_cell() {
 
 run_cell() {
     eval "set -- \"\$@\" $runf"
-    timeout -k 60 1800 "$tree/e107_tests/bin/e107-tests" "$@"
+    timeout -k 60 "$run_limit" "$tree/e107_tests/bin/e107-tests" "$@"
 }
 
 cmd=${1:?usage: cells.sh plan|images|up|run|collect}
