@@ -84,7 +84,6 @@ class cron_admin_ui extends e_admin_ui
 		
 		// }
 		private $curCrons = array();
-		private $activeCrons = 0;
 				
 		function init()
 		{
@@ -117,19 +116,10 @@ class cron_admin_ui extends e_admin_ui
 				e107::getMessage()->addError(defset('ADLAN_REFUSED_TOKEN_MISSING', 'Invalid or missing security token.'));
 			}
 			
-			$rows = $sql->createQueryBuilder()
-				->select('cron_function', 'cron_active')->from('cron')
-				->fetchAll();
-			foreach($rows as $row)
-			{
-				$this->curCrons[] = $row['cron_function'];
-				if($row['cron_active']==1)
-				{
-					$this->activeCrons++;
-				}
-			}
+			$this->curCrons = $sql->createQueryBuilder()
+				->select('cron_function')->from('cron')
+				->fetchColumn();
 			
-			$this->lastRefresh();
 			// Import Core and Plugin e_cron data 
 			
 			$cronDefaults['_system'] = array(
@@ -446,9 +436,13 @@ class cron_admin_ui extends e_admin_ui
 				$when = "<b>".LAN_NEVER."</b>";
 			}
 
+			$activeCrons = e107::getDb()->createQueryBuilder()
+				->from('cron')->where('cron_active', 1)
+				->count();
+
 			$mes->setTitle(LAN_STATUS, E_MESSAGE_INFO);
 			$mes->addInfo("<b>".LAN_STATUS.":</b> ".$status."<br />"
-				."<b>".LAN_CRON_11.":</b> <span class='badge'>".$this->activeCrons."</span><br />"
+				."<b>".LAN_CRON_11.":</b> <span class='badge'>".$activeCrons."</span><br />"
 				."<b>".LAN_CRON_12.":</b> ".$when);
 
 			$notice = cronScheduler::refusalNotice();
@@ -468,6 +462,21 @@ class cron_admin_ui extends e_admin_ui
 			{
 				$mes->addWarning(str_replace('[x]', $this->setupLink(false), LAN_CRON_NEVER_REPORTED));
 			}
+		}
+
+		public function ListHeader()
+		{
+			$this->lastRefresh();
+		}
+
+		public function EditHeader()
+		{
+			$this->lastRefresh();
+		}
+
+		public function SetupHeader()
+		{
+			$this->lastRefresh();
 		}
 
 		/**
