@@ -258,12 +258,12 @@ class core_news_sef_noid_url extends eUrlConfig
 			break;
 			
 			case 'tag': // url: news/tag/xxxxx
-				$this->legacyQueryString = 'tag='.$parts[1];
+				$this->legacyQueryString = http_build_query(array('tag' => $parts[1]), '', '&');
 				return 'list/tag';
 			break;
 
 			case 'author': // url: news/author/xxxxx
-				$this->legacyQueryString = 'author='.$parts[1].'&page='.$page;
+				$this->legacyQueryString = http_build_query(array('author' => $parts[1], 'page' => $page), '', '&');
 				return 'list/author';
 			break;
 			
