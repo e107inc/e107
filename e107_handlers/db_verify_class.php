@@ -36,11 +36,13 @@ class db_verify
 	private $currentTable = null;
 	private $internalError = false;
 	
-	var $fieldTypes = array('time','timestamp','datetime','year','tinyblob','blob',
+	var $fieldTypes = array('timestamp','time','datetime','year','tinyblob','blob',
 							'mediumblob','longblob','tinytext','mediumtext','longtext','text','date', 'json');
 							
 	var $fieldTypeNum = array('bit','tinyint','smallint','mediumint','integer','int','bigint',
-		'real','double','float','decimal','numeric','varchar','char ','binary','varbinary','enum','set'); // space after 'char' required. 
+		'real','double','float','decimal','numeric','varchar','char','binary','varbinary','enum','set',
+		'bool','boolean','character','nchar','dec','fixed',
+		'char varying','character varying','nchar varying','nvarchar','double precision');
 	
 	var $modes = array(
 			'missing_table'		=> 'create',
@@ -53,6 +55,10 @@ class db_verify
 	var $errors = array();
 
 	const cachetag = 'Dbverify';
+
+	/** What the server says of a definition, not of a stored value */
+	const KEY_TOO_LONG = 1071;
+	const COLUMN_TOO_LONG = 1074;
 	/**
 	 * Setup
 	 */
@@ -154,11 +160,17 @@ class db_verify
 			$expected['default'] = $actual['default'];
 		}
 
+		if(isset($expected['null'], $actual['null']) && $expected['type'] !== 'TIMESTAMP' && $this->isReadToItsEnd($actual))
+		{
+			$expected = $this->withImpliedNull($expected);
+			$actual = $this->withImpliedNull($actual);
+		}
+
 		// Loosely typed default value for numeric types
 		if(1 === preg_match('/([A-Z]*INT|NUMERIC|DEC|FIXED|FLOAT|REAL|DOUBLE)/i', $expected['type']))
 		{
-			$expected['default'] = preg_replace("/DEFAULT '(\d*\.?\d*)'/i", 'DEFAULT $1', $expected['default']);
-			$actual['default']   = preg_replace("/DEFAULT '(\d*\.?\d*)'/i", 'DEFAULT $1', $actual['default']  );
+			$expected['default'] = $this->withPlainNumber($expected['default']);
+			$actual['default']   = $this->withPlainNumber($actual['default']);
 		}
 
 		/**
@@ -178,7 +190,40 @@ class db_verify
 			$actual['default']   = preg_replace("/CURRENT_TIMESTAMP\(\)/i", 'CURRENT_TIMESTAMP', $actual['default']  );
 		}
 
+		if($expected['type'] === 'TIMESTAMP' && $actual['type'] === 'TIMESTAMP')
+		{
+			$expected = $this->withServersTimestamp($expected, $actual);
+		}
+
 		return array_diff_assoc($expected, $actual);
+	}
+
+	/**
+	 * What a timestamp allows and holds when its definition doesn't say so depends on the server that made the table: an older one gives a timestamp that is NOT NULL the current time or a date of zeros.
+	 *
+	 * @param array $expected one of {@see db_verify::getFields()}
+	 * @param array $actual
+	 * @return array $expected, with what it leaves open taken from $actual
+	 */
+	private function withServersTimestamp($expected, $actual)
+	{
+		$automatic = "/^DEFAULT ('0000-00-00 00:00:00'|CURRENT_TIMESTAMP\S* ON UPDATE CURRENT_TIMESTAMP\S*)$/";
+
+		if(empty($expected['null']))
+		{
+			$expected['null'] = $actual['null'];
+			$expected['default'] = ($expected['default'] === '') ? $actual['default'] : $expected['default'];
+		}
+		elseif($expected['default'] === '' && $expected['null'] === 'NULL')
+		{
+			$expected['default'] = 'DEFAULT NULL';
+		}
+		elseif($expected['default'] === '' && preg_match($automatic, trim($actual['default'])))
+		{
+			$expected['default'] = $actual['default'];
+		}
+
+		return $expected;
 	}
 	
 	/**
@@ -188,7 +233,7 @@ class db_verify
 	{
 		if(!empty($_POST['runfix']))
 		{
-			$this->runFix($_POST['fix']);
+			$this->runFix($_POST['fix'], true);
 		}
 
 		if(!empty($_POST['verify_table']))
@@ -411,6 +456,56 @@ class db_verify
 
 
 	/**
+	 * @param array $actual a column as {@see db_verify::getFields()} read it from the server, which says NOT NULL or names a default for every type but text, blob and JSON
+	 * @return bool
+	 */
+	private function isReadToItsEnd($actual)
+	{
+		return $actual['null'] !== '' || $actual['default'] !== '' || preg_match('/TEXT|BLOB|JSON/', $actual['type']);
+	}
+
+
+	/**
+	 * @param string $default of a column with a number, as {@see db_verify::getFields()} read it
+	 * @return string `DEFAULT 0` for each of `DEFAULT '0.00'`, `DEFAULT 0000` and `DEFAULT FALSE`
+	 */
+	private function withPlainNumber($default)
+	{
+		$default = str_ireplace(array('DEFAULT FALSE', 'DEFAULT TRUE'), array('DEFAULT 0', 'DEFAULT 1'), $default);
+
+		return preg_replace_callback("/DEFAULT '?(-?)0*(\d*)(?:\.(\d*?)0*)?'?(?![\w'.])/i", function($found)
+		{
+			$fraction = empty($found[3]) ? '' : '.'.$found[3];
+			$number = ($found[2] === '' ? '0' : $found[2]).$fraction;
+
+			return 'DEFAULT '.($number === '0' ? '' : $found[1]).$number;
+		}, $default);
+	}
+
+
+	/**
+	 * A column that allows NULL and names no default holds NULL by default, and one that counts up is NOT NULL. The server writes that out, a definition doesn't have to.
+	 *
+	 * @param array $column one of {@see db_verify::getFields()}
+	 * @return array
+	 */
+	private function withImpliedNull($column)
+	{
+		if($column['default'] === 'AUTO_INCREMENT')
+		{
+			$column['null'] = 'NOT NULL';
+		}
+		elseif($column['null'] !== 'NOT NULL')
+		{
+			$column['null'] = 'NULL';
+			$column['default'] = ($column['default'] === '') ? 'DEFAULT NULL' : $column['default'];
+		}
+
+		return $column;
+	}
+
+
+	/**
 	 * @param string $tbl table name without prefix.
 	 * @param string $selection 'core' OR plugin-folder name.
 	 * @param array $sqlData ie. array('field'=>getFields($data), 'index'=>getFields($data));
@@ -479,7 +574,7 @@ class db_verify
 			{				
 				$this->fixList[$file][$tabs]['all'][] = 'create';
 			}					
-			elseif($this->errors[$tabs] != 'ok') // All Other Issues.. 
+			elseif($errorStatus !== null) // All Other Issues.. 
 			{
 				foreach($field as $k=>$f)
 				{
@@ -498,7 +593,7 @@ class db_verify
 		{
 			foreach($this->indices as $tabs => $field)
 			{
-				if($this->errors[$tabs] != 'ok')
+				if(!empty($this->errors[$tabs]['_status']))
 				{
 					foreach($field as $k=>$f)
 					{
@@ -756,12 +851,14 @@ class db_verify
 		
 		if(!in_array(strtolower($data['type']), $this->fieldTypes))
 		{
-			$ret = $data['type']."(".$data['value'].") ".$data['attributes']." ".$data['null']." ".$data['default'];
+			$length = ($data['value'] === '') ? '' : "(".$data['value'].")";
+			$ret = $data['type'].$length." ".$data['attributes']." ".$data['null']." ".$data['default'];
 			return trim($ret);
 		}
 		else
 		{
 			$ret = $data['type'];
+			$ret .= (!empty($data['value']) && strpos($data['type'], 'TIME') !== false) ? "(".$data['value'].")" : '';
 			$ret .= !empty($data['attributes']) ? " ".$data['attributes'] : '';
 			$ret .= !empty($data['null']) ? " ".$data['null'] : '';
 			$ret .= !empty($data['default']) ? " ".$data['default'] : '';
@@ -826,7 +923,7 @@ class db_verify
 			$fdata = $this->getIndex($sqlFileData);
 			$newval = $this->toMysql($fdata[$field],'index');
 		}
-		else
+		elseif($mode !== 'create')
 		{
 			$fdata = $this->getFields($sqlFileData);
 			$newval = $this->toMysql($fdata[$field]);
@@ -840,7 +937,7 @@ class db_verify
 			break;
 
 			case 'insert':
-				$after = ($aft = $this->getPrevious($fdata,$field)) ? " AFTER {$aft}" : "";
+				$after = ($aft = $this->getPrevious($fdata,$field)) ? " AFTER `{$aft}`" : "";
 				$query = "ALTER TABLE `".MPREFIX.$table."` ADD `$field` $newval{$after}";
 			break;
 
@@ -858,7 +955,7 @@ class db_verify
 			break;
 
 			case 'create':
-				$query = "CREATE TABLE `".MPREFIX.$table."` (".$sqlFileData.") ENGINE=".$engine.";";
+				$query = "CREATE TABLE `".MPREFIX.$table."` (".$sqlFileData.") ENGINE=".$engine." DEFAULT CHARSET=utf8;";
 			break;
 		}
 
@@ -871,8 +968,10 @@ class db_verify
 	/**
 	 * Fix tables
 	 * FixArray eg. [core][table][field] = alter|create|index| etc. 
+	 * @param array|string $fixArray
+	 * @param bool $keepData leaves a column as it is, with a warning, where a stored value doesn't fit its new type or length. Rounding isn't noticed.
 	 */
-	function runFix($fixArray='')
+	function runFix($fixArray='', $keepData = false)
 	{
 		$mes  = e107::getMessage();
 		$log = e107::getLog();
@@ -908,6 +1007,13 @@ class db_verify
 
 					foreach($fixes as $mode)
 					{
+						$before = ($keepData && $mode === 'alter') ? $this->getColumnDefinition($table, $field) : '';
+						$open = $toFix;
+
+						if($before && !$this->alterTypeKeepingData($table, $field, $this->sqlFileTables[$j]['data'][$id], $before))
+						{
+							continue;
+						}
 
 						$query = $this->getFixQuery($mode,$table,$field,$this->sqlFileTables[$j]['data'][$id],$this->sqlFileTables[$j]['engine'][$id]);
 
@@ -930,6 +1036,11 @@ class db_verify
 								$log->addWarning('SQL #'.mysql_errno().': '.mysql_error());
 							}*/
 						}
+
+						if($before && $toFix === $open && !$this->restoreColumn($table, $field, $before))
+						{
+							$log->addWarning("The column `".$field."` of the table `".MPREFIX.$table."` didn't get its old definition back, because the database refused that one, too. No value was emptied, but the column may be text now, and a number may be written in another way, for example 5 instead of 05.");
+						}
 					}	
 				}
 
@@ -944,6 +1055,176 @@ class db_verify
 
 		$log->flushMessages("Database Table(s) Modified");
 				
+	}
+
+
+	/**
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @return string the column's line in `SHOW CREATE TABLE`, with its name; '' when the table has no such column
+	 */
+	private function getColumnDefinition($table, $field)
+	{
+		$sql = e107::getDb();
+
+		if(!$sql->gen('SHOW CREATE TABLE `'.MPREFIX.$table.'`'))
+		{
+			return '';
+		}
+
+		$row = $sql->fetch('num');
+
+		return preg_match('/^\s*(`'.preg_quote($field, '/').'` .*?),?$/m', $row[1], $found) ? $found[1] : '';
+	}
+
+
+	/**
+	 * @param array $column one of {@see db_verify::getFields()}
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
+	 * @return bool true when the type, the length and the sign stay, and only NULL or the default is to change
+	 */
+	private function hasSameType($column, $before)
+	{
+		$live = current($this->getFields($before."\n"));
+
+		if(!$live || strpos($before, ' CHARACTER SET ') !== false)
+		{
+			return false;
+		}
+
+		$different = $this->diffStructurePermissive($column, $live);
+
+		return !isset($different['type']) && !isset($different['value']) && !isset($different['attributes']);
+	}
+
+
+	/**
+	 * A server that turns an ENUM or SET into a number, or a number into one, may take the place in the list for the value: `'1'` of `enum('0','1')` becomes 2.
+	 *
+	 * @param string $from the column's line, as {@see db_verify::getColumnDefinition()} returns it
+	 * @param string $to type in capitals
+	 * @return string[] the types that the values have to go through in between; a FLOAT as text has no more than six digits
+	 */
+	private function getTypesInBetween($from, $to)
+	{
+		$live = current($this->getFields($from."\n"));
+		$lists = array('ENUM', 'SET');
+
+		if(!$live || in_array($live['type'], $lists, true) === in_array($to, $lists, true) || preg_match('/CHAR|TEXT/', $live['type'].$to))
+		{
+			return array();
+		}
+
+		return ($live['type'] === 'FLOAT') ? array('DOUBLE', 'VARCHAR(64)') : array('VARCHAR(64)');
+	}
+
+
+	/**
+	 * Puts the definition back that a column had before its repair was refused.
+	 *
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
+	 * @return bool false when the server refused that, too
+	 */
+	private function restoreColumn($table, $field, $before)
+	{
+		$now = $this->getColumnDefinition($table, $field);
+
+		if($now === $before)
+		{
+			return true;
+		}
+
+		$sql = e107::getDb();
+		$mode = $sql->getMode();
+		$old = current($this->getFields($before."\n"));
+		$alter = "ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` ";
+		$types = $this->getTypesInBetween($now, $old['type']);
+		$restored = true;
+		$sql->gen("SET SESSION sql_mode = '".$mode.",STRICT_ALL_TABLES'");
+
+		foreach($types as $type)
+		{
+			$restored = $restored && $sql->db_Query($alter."`$field` ".$type) !== false;
+		}
+
+		if(!$types && in_array($old['type'], array('ENUM', 'SET'), true))
+		{
+			$sql->gen("SET SESSION sql_mode = '".$mode."'");
+		}
+
+		$restored = $restored && $sql->db_Query($alter.$before) !== false;
+		$sql->gen("SET SESSION sql_mode = '".$mode."'");
+
+		return $restored;
+	}
+
+
+	/**
+	 * Gives a column only its new type, length and sign, in strict mode: where the server finds that a stored value doesn't fit, it refuses, and the column stays as it was. NULL and the default are for the query that follows.
+	 *
+	 * @param string $table name without the prefix
+	 * @param string $field
+	 * @param string $sqlFileData as for {@see db_verify::getFixQuery()}
+	 * @param string $before as {@see db_verify::getColumnDefinition()} returned it
+	 * @return bool false when the server refused
+	 */
+	private function alterTypeKeepingData($table, $field, $sqlFileData, $before)
+	{
+		$columns = $this->getFields($sqlFileData);
+
+		if(!isset($columns[$field]))
+		{
+			return true;
+		}
+
+		$column = $columns[$field];
+
+		if($this->hasSameType($column, $before))
+		{
+			return true;
+		}
+
+		if($column['default'] !== 'AUTO_INCREMENT')
+		{
+			$column['null'] = ($column['type'] === 'TIMESTAMP') ? 'NULL' : '';
+			$column['default'] = '';
+		}
+
+		$sql = e107::getDb();
+		$log = e107::getLog();
+		$mode = $sql->getMode();
+		$alter = "ALTER TABLE `".MPREFIX.$table."` CHANGE `$field` `$field` ";
+		$types = $this->getTypesInBetween($before, $column['type']);
+		$types[] = $last = $this->toMysql($column);
+		$refused = false;
+		$sql->gen("SET SESSION sql_mode = '".$mode.",STRICT_ALL_TABLES'");
+
+		foreach($types as $type)
+		{
+			$query = $alter.$type;
+
+			if($sql->db_Query($query) === false)
+			{
+				$refused = $type !== $last || !in_array((int) $sql->getLastErrorNumber(), array(self::KEY_TOO_LONG, self::COLUMN_TOO_LONG), true);
+				break;
+			}
+		}
+
+		$reason = $sql->getLastErrorText();
+		$sql->gen("SET SESSION sql_mode = '".$mode."'");
+
+		if($refused)
+		{
+			$outcome = $this->restoreColumn($table, $field, $before)
+				? 'was left as it is, and nothing stored in it was changed. The database refused the new type or length for this reason:'
+				: 'holds the same values as before, but as text now, because the database refused the new type and then the old one, too. It refused the new type for this reason:';
+			$log->addWarning("The column `".$field."` of the table `".MPREFIX.$table."` ".$outcome);
+			$log->addWarning($reason.'  ['.$query.']');
+		}
+
+		return !$refused;
 	}
 
 
@@ -994,7 +1275,7 @@ class db_verify
 		{
 			foreach($match[2] as $dat)
 			{
-				$dat = str_replace("\t", '', $dat); // remove tab chars.
+				$dat = str_replace("\t", ' ', preg_replace('/^\t+/m', '', $dat));
 				$data[] = trim($dat);
 			}
 		}
@@ -1021,7 +1302,7 @@ class db_verify
 	{
 		
 		// Clean $data and add ` ` arond field-names - prevents issues when field == field-type. 
-		$tmp = explode("\n",$data);
+		$tmp = explode("\n", $this->withPlainLines($data));
 		$newline = array();
 		
 		foreach($tmp as $line)
@@ -1036,7 +1317,13 @@ class db_verify
 		$mes = e107::getMessage();
 			
 	//	$regex = "/`?([\w]*)`?\s*?(".implode("|",$this->fieldTypes)."|".implode("|",$this->fieldTypeNum).")\s?(?:\([\s]?([0-9,]*)[\s]?\))?[\s]?(unsigned)?[\s]?.*?(?:(NOT NULL|NULL))?[\s]*(auto_increment|default .*)?[\s]?(?:PRIMARY KEY)?[\s]*?,?\s*?\n/im";
-		$regex = "/^\s*?`?([\w]*)`?\s*?(".implode("|",$this->fieldTypes)."|".implode("|",$this->fieldTypeNum).")\s?(?:\([\s]?([0-9,]*)[\s]?\))?[\s]?(unsigned)?[\s]?.*?(?:(NOT NULL|NULL))?[\s]*(auto_increment|default|AUTO_INCREMENT|DEFAULT [\w'\s.\(:\)-]*)?[\s]?(comment [\w\s'.-]*)?[\s]?(?:PRIMARY KEY)?[\s]*?,?\s*?\n/im";
+		$types = array_merge($this->fieldTypes, $this->fieldTypeNum);
+		rsort($types);
+		$text = "'(?:[^'\\\\]|''|\\\\.)*+'";
+		$length = "\( ?([0-9][0-9, ]*|".$text."(?: ?, ?".$text.")*+) ?\)";
+		$default = "DEFAULT (?:".$text."|[\w.\(:\)-]| (?!(?:NOT NULL|NULL|PRIMARY KEY|KEY|UNIQUE)\b|,|$))*+";
+		$extras = "(?: ?(?:(?:PRIMARY |UNIQUE )?KEY\b|UNIQUE\b|COMMENT ".$text."))*+ ?";
+		$regex = "/^`(\w+)` ?(".implode('|', $types).")\b ?(?:".$length.")? ?(unsigned\b)?(?:".$text."|[^'\n])*?(NOT NULL\b|NULL\b)?".$extras."(auto_increment|".$default.")?".$extras."(NOT NULL|NULL)?".$extras.",?$/im";
 
 
 	//	echo $regex."<br /><br />";
@@ -1059,17 +1346,94 @@ class db_verify
 			
 		foreach($m[1] as $k=>$val)
 		{
+			list($type, $value) = $this->typeAsTheServerWritesIt(strtoupper($m[2][$k]), trim($m[3][$k]));
+			$m[5][$k] = $m[5][$k] ?: $m[7][$k];
+
 			$ret[$val] = array(
-				'type'			=> trim(strtoupper($m[2][$k])),
-				'value'			=> $m[3][$k],
+				'type'			=> $type,
+				'value'			=> $value,
 				'attributes'	=> strtoupper($m[4][$k]),
 				'null'			=> strtoupper($m[5][$k]),
 				'default'		=> strtoupper($m[6][$k])
 			);
+
+			if(strpos($ret[$val]['type'], 'TIME') !== false && !preg_match('/^[1-6]$/', $ret[$val]['value']))
+			{
+				$ret[$val]['value'] = '';
+			}
 		}
 		
 		return $ret;
 	}
+
+	/**
+	 * @param string $data as for {@see db_verify::getFields()}
+	 * @return string the same with names in backticks, text in single quotes as the server writes it, one space between words, one line for a column and no comments
+	 */
+	private function withPlainLines($data)
+	{
+		$space = '(?:\h|\/\*.*?\*\/|(?:--(?=\s)|#)[^\n]*)++';
+
+		$plain = preg_replace_callback('/`[^`\n]*`|(["\'])((?:(?!\1)[^\\\\]|\1\1|\\\\.)*+)\1|'.$space.'/s', function($found)
+		{
+			if($found[0][0] === '`')
+			{
+				return $found[0];
+			}
+
+			if(empty($found[1]))
+			{
+				return ' ';
+			}
+
+			$written = array('\\\\' => '\\\\', '\\%' => '\\\\%', '\\_' => '\\\\_', "\\'" => "''", '\\"' => '"', "'" => "''", $found[1].$found[1] => ($found[1] === '"') ? '"' : "''");
+
+			return "'".strtr($found[2], $written)."'";
+		}, $data);
+
+		$plain = preg_replace(array("/\s*\n\s*,\s*/", "/(?<=[^,\s])\s*\n\s*/", "/,\s*\n\s*(?='|\d+ ?\))/"), array(",\n", ' ', ','), $plain);
+
+		return preg_replace_callback('/^ ?(?:(PRIMARY|UNIQUE|KEY|INDEX|FULLTEXT|SPATIAL|CONSTRAINT|FOREIGN|CHECK)\b|(\w+))/im', function($found)
+		{
+			return isset($found[2]) ? '`'.$found[2].'`' : strtoupper($found[1]);
+		}, $plain);
+	}
+
+
+	/**
+	 * @param string $type in capitals, by any name that the server accepts
+	 * @param string $value what stands in brackets behind it: a length, or the values of an ENUM or SET
+	 * @return string[] both as the server writes them, for example `array('DECIMAL', '10,0')` for `DEC`
+	 */
+	private function typeAsTheServerWritesIt($type, $value)
+	{
+		$names = array('CHARACTER' => 'CHAR', 'NCHAR' => 'CHAR', 'CHAR VARYING' => 'VARCHAR', 'CHARACTER VARYING' => 'VARCHAR', 'NCHAR VARYING' => 'VARCHAR', 'NVARCHAR' => 'VARCHAR', 'DEC' => 'DECIMAL', 'FIXED' => 'DECIMAL', 'NUMERIC' => 'DECIMAL', 'INTEGER' => 'INT', 'REAL' => 'DOUBLE', 'DOUBLE PRECISION' => 'DOUBLE');
+		$lengths = array('BIT' => '1', 'BINARY' => '1', 'CHAR' => '1', 'DECIMAL' => '10,0');
+
+		if($type === 'BOOL' || $type === 'BOOLEAN')
+		{
+			return array('TINYINT', '1');
+		}
+
+		$type = isset($names[$type]) ? $names[$type] : $type;
+		$value = (strpos($value, "'") === 0) ? preg_replace(array("/' ?, ?'/", "/ +(?=','|'$)/"), array("','", ''), $value) : str_replace(' ', '', $value);
+
+		if($type === 'YEAR')
+		{
+			$value = '';
+		}
+		elseif($value === '' && isset($lengths[$type]))
+		{
+			$value = $lengths[$type];
+		}
+		elseif($type === 'DECIMAL' && strpos($value, ',') === false)
+		{
+			$value .= ',0';
+		}
+
+		return array($type, $value);
+	}
+
 
 
 	/**
@@ -1187,8 +1551,7 @@ class db_verify
 			$row = $sql->fetch('num');
 			//return $row[1];
 
-			return stripslashes($row[1]).';'; // backticks needed. 
-			// return str_replace("`", "", stripslashes($row[1])).';';
+			return $row[1].';';
 		}
 		else
 		{

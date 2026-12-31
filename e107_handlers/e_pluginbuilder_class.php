@@ -1297,6 +1297,7 @@ TEMPLATE;
 					);
 				break;
 
+				case 'char':
 				case 'varchar':
 				case 'tinytext':
 				case 'tinyblob':
