@@ -16,6 +16,7 @@
 class searchCommentHandlersTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\CorePrefs;
 	use \Test\ScratchFiles;
 
 	/**
@@ -107,14 +108,30 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	}
 
 	/**
-	 * Render the admin search page with the given prefs seeded in memory, every notice reported.
-	 *
-	 * @param string $seed PHP setting up prefs before the page is loaded
-	 * @return string everything the page wrote
+	 * @param string $seed statements run before the page, which reads the search preferences they leave as they are stored
+	 * @return string the page
 	 */
 	private function renderAdminSearchPage($seed)
 	{
-		return $this->openAdminPage('e107_admin/search.php', '', '0', 'error_reporting(E_ALL); ' . $seed);
+		return $this->openSearchPage($seed . "e107::getConfig('search')->save(false, true, false); ");
+	}
+
+	/**
+	 * @param string $php statements run before the page; the stored search preferences are put back afterwards
+	 * @return string the page
+	 */
+	private function openSearchPage($php)
+	{
+		$restore = $this->keepStoredPrefs('search_prefs', e107::getConfig('search'));
+
+		try
+		{
+			return $this->openAdminPage('e107_admin/search.php', '', '0', 'error_reporting(E_ALL); ' . $php);
+		}
+		finally
+		{
+			$restore();
+		}
 	}
 
 	/**
@@ -239,7 +256,7 @@ class searchCommentHandlersTest extends \Codeception\Test\Unit
 	 */
 	public function testAdminSearchPageSurvivesWithNoStoredSearchPrefs()
 	{
-		$this->renderAdminSearchPage(
+		$this->openSearchPage(
 			"e107::getDb()->delete('core', \"e107_name = 'search_prefs'\"); " .
 			"e107::getConfig()->removePref('plug_installed'); " .
 			"foreach(glob(e_CACHE_CONTENT . 'S_Config_*.cache.php') ?: array() as \$cacheFile) { @unlink(\$cacheFile); } "
