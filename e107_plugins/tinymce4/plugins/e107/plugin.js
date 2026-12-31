@@ -13,6 +13,7 @@
 (function() {
 	var answerWord = 'e107-' + Math.random().toString(36).slice(2);
 	var heldPrefix = answerWord + '-';
+	var heldValuePrefix = 'e107-' + Math.random().toString(36).slice(2) + '-';
 
 	tinymce.create('tinymce.plugins.e107Plugin', {
 		
@@ -60,6 +61,19 @@
 				var hold = function() {
 					t['_e107_holdHandlers'](doc);
 				};
+
+				var setHTML = ed.dom.setHTML;
+
+				ed.dom.setHTML = function() {
+					setHTML.apply(ed.dom, arguments);
+					hold();
+				};
+
+				ed.parser.addAttributeFilter('id,name', function(nodes, attributeName) {
+					tinymce.each(nodes, function(node) {
+						node.attr(attributeName, t['_e107_heldValue'](node.name, attributeName, node.attr(attributeName)));
+					});
+				});
 
 				ed.on('SetContent undo redo', hold, true);
 				new MutationObserver(hold).observe(doc, {childList: true, subtree: true});
@@ -383,8 +397,9 @@
 
 			tinymce.each(own(tree, 'querySelectorAll').call(tree, '*'), function(element) {
 				var attributes = tinymce.toArray(own(element, 'attributes'));
-				var values = tinymce.map(attributes, function(attribute) { return attribute.value; });
-				var content = own(element, 'nodeName') === 'TEMPLATE' && own(element, 'content');
+				var tag = own(element, 'nodeName');
+				var values = tinymce.map(attributes, function(attribute) { return t['_e107_heldValue'](tag, attribute.name, attribute.value); });
+				var content = tag === 'TEMPLATE' && own(element, 'content');
 				var isAfterHeld = false;
 
 				tinymce.each(attributes, function(attribute) {
@@ -423,8 +438,19 @@
 			});
 		},
 
+		/**
+		 * The value an attribute has while the text is in the editor: another one for a name or id by which a form or the document would answer with this element instead of its own property.
+		 */
+		_e107_heldValue : function(tag, attributeName, value) {
+			var isClash = /^(?:name|id)$/i.test(attributeName)
+				&& /^(?:button|embed|fieldset|form|iframe|img|input|object|output|select|textarea)$/i.test(tag)
+				&& (value in document || value in document.createElement('form'));
+
+			return isClash ? heldValuePrefix + value : value;
+		},
+
 		_e107_releaseHandlers : function(html) {
-			return typeof html === 'string' ? html.split(heldPrefix).join('') : html;
+			return typeof html === 'string' ? html.split(heldPrefix).join('').split(heldValuePrefix).join('') : html;
 		},
 
 		/**
