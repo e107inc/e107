@@ -12,9 +12,16 @@ if(empty($parm))
 
 $parms = explode("^",$parm);
 
-if(deftrue('BOOTSTRAP'))
+$bootstrap = (int) deftrue('BOOTSTRAP');
+$glyph = $bootstrap > 3 ? (string) e107::getParser()->toGlyph('fa-envelope', false) : '';
+
+if($bootstrap > 0 && $bootstrap < 4)
 {
 	$img = "<span class='glyphicon glyphicon-envelope' aria-hidden='true'></span>";
+}
+elseif($glyph !== '' && strpos($glyph, 'glyphicon') === false)
+{
+	$img = $glyph;
 }
 elseif (defined("ICONMAIL") && file_exists(THEME."images/".ICONMAIL)) 
 {
