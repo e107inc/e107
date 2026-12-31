@@ -268,6 +268,7 @@ class plugin_ui extends e_admin_ui
 			   $tree = $this->getTreeModel();
 
 				$plg = e107::getPlug();
+				$installed = $plg->getInstalled();
 
 			/**
 			 * @var  $id
@@ -287,6 +288,7 @@ class plugin_ui extends e_admin_ui
 		            $model->set('plugin_admin_caption', $plg->getAdminCaption());
 		            $model->set('plugin_description',$plg->getDescription());
 		            $model->set('plugin_version_file',$plg->getVersion());
+		            $model->set('plugin_version_installed', varset($installed[$path]));
 		            $model->set('plugin_install_required',$plg->getInstallRequired());
 	                $model->set('plugin_icon',$plg->getIcon(32, 'path'));
 
@@ -1058,7 +1060,7 @@ class plugin_form_ui extends e_admin_form_ui
 
 		}
 
-		if($var['plugin_version'] != $var['plugin_version_file'] && $var['plugin_installflag'])
+		if((string) $var['plugin_version_installed'] !== (string) $var['plugin_version_file'] && $var['plugin_installflag'])
 		{
 			$text .= "<a class='btn btn-default' href='" . e_SELF . "?mode=".$mode."&action=upgrade&path=".$var['plugin_path']."&e-token=".defset('e_TOKEN')."' title=\"" . EPL_UPGRADE . " v" . $var['plugin_version_file'] . "\" >" . ADMIN_UPGRADEPLUGIN_ICON . "</a>";
 		}
