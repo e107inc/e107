@@ -28,12 +28,15 @@ function wmessage_shortcode($parm='')
 			$uc_array = explode(',', USERCLASS_LIST);
 			if(varset($pref['frontpage']))
 			{
-				foreach ($pref['frontpage'] as $fk => $fp)
+				if(is_array($pref['frontpage']))
 				{
-					if (in_array($fk,$uc_array))
+					foreach ($pref['frontpage'] as $fk => $fp)
 					{
-						$full_url = $fp;
-						break;
+						if (in_array($fk,$uc_array))
+						{
+							$full_url = $fp;
+							break;
+						}
 					}
 				}
 				list($front_url, $front_qry) = explode('?', $full_url.'?'); // extra '?' ensure the array is filled
