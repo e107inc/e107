@@ -142,6 +142,29 @@
 			$this->assertSame(array('kept' => 'base'), $this->openOwnedPref($class, $id)->getPref(), 'the base row reads its own preferences back after a save to another row');
 		}
 
+		public function simpleSetterProvider()
+		{
+			return array(
+				'set'    => array('set'),
+				'update' => array('update'),
+			);
+		}
+
+		/**
+		 * @dataProvider simpleSetterProvider
+		 * @param string $setter
+		 */
+		public function testASimpleSetterForgetsAPathReadBeneathThePreferenceItReplaces($setter)
+		{
+			$pref = $this->openPref('test_pref_simple_setter_path')->set('branch', array('leaf' => 'old'));
+
+			$this->assertSame('old', $pref->getPref('branch/leaf'), 'precondition: the path has to be read once, or nothing is remembered');
+
+			$pref->$setter('branch', array('leaf' => 'new'));
+
+			$this->assertSame('new', $pref->getPref('branch/leaf'));
+		}
+
 		/**
 		 * Rows of every kind of value a preference can hold, each with whether JSON carries it exactly.
 		 *
