@@ -140,15 +140,15 @@ class db_verify
 		$expected['default'] = isset($expected['default']) ? $expected['default'] : '';
 		$actual['default']   = isset($actual['default'])   ? $actual['default']   : '';
 
-		if($expected['type'] === 'JSON') // Fix for JSON alias MySQL 5.7+
+		if($expected['type'] === 'JSON' && $actual['type'] !== 'JSON') // Fix for JSON alias MySQL 5.7+
 		{
 			$expected['type'] = 'LONGTEXT';
 		}
 
-		// Permit actual text types that default to null even when
+		// Permit actual text and JSON types that default to null even when
 		// expected does not explicitly default to null
 		if(0 === strcasecmp($expected['type'], $actual['type']) &&
-		   1 === preg_match('/[A-Z]*TEXT/i', $expected['type']) &&
+		   1 === preg_match('/[A-Z]*TEXT|JSON/i', $expected['type']) &&
 		   0 === strcasecmp($actual['default'], "DEFAULT NULL"))
 		{
 			$expected['default'] = $actual['default'];
@@ -1026,7 +1026,7 @@ class db_verify
 		
 		foreach($tmp as $line)
 		{
-			$line = trim($line);
+			$line = preg_replace('/ CHECK \(json_valid\(`[^`]*`\)\)/i', '', trim($line));
 			$newline[] = preg_replace("/^([^`A-Z\s][a-z_]*[0-9]?)/","`$1`", $line);
 		}
 
