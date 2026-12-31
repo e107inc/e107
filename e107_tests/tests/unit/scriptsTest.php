@@ -91,12 +91,6 @@
 		 */
 		public function testPluginScripts()
 		{
-			$exclude = array(
-				// Loads, and reports a defect of its own that belongs to its
-				// plugin rather than to the sweep: #6343.
-				'blogcalendar_menu/config.php',
-			);
-
 			$paths = array();
 
 			foreach(e107::getPlug()->getCorePluginList() as $plug)
@@ -105,7 +99,7 @@
 
 				if(!is_dir($folder)) { continue; }
 
-				$paths = array_merge($paths, $this->entryScriptsIn($folder, $this->skippedIn($plug, $exclude)));
+				$paths = array_merge($paths, $this->entryScriptsIn($folder, array()));
 			}
 
 			$this->assertNotEmpty($paths, 'No bundled plugin entry scripts to sweep');
@@ -225,26 +219,6 @@
 			);
 
 			$this->assertScriptsAreClean($reports);
-		}
-
-		/**
-		 * @param string $plug    plugin folder name
-		 * @param array  $exclude entries written as plugin/file.php
-		 * @return array file names to skip in that plugin's folder
-		 */
-		private function skippedIn($plug, array $exclude)
-		{
-			$names = array();
-
-			foreach($exclude as $entry)
-			{
-				if(strpos($entry, $plug . '/') === 0)
-				{
-					$names[] = (string) substr($entry, strlen($plug) + 1);
-				}
-			}
-
-			return $names;
 		}
 
 		/**
