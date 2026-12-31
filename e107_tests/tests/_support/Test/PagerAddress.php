@@ -14,11 +14,11 @@ final class PagerAddress
 
 	/**
 	 * Looks for the label after its option tag's '>', so the page's own links, which spell the commas %2C, do not match.
-	 * @param \AcceptanceTester $I
+	 * @param \AcceptanceTester|\PHPUnit\Framework\Assert $I
 	 * @param string $source the page
 	 * @return void
 	 */
-	public static function seePagesLabelledByNumber(\AcceptanceTester $I, $source)
+	public static function seePagesLabelledByNumber($I, $source)
 	{
 		$I->assertStringNotContainsString('>relabelled', $source,
 			'the pages are labelled by number, not by text from the address');
