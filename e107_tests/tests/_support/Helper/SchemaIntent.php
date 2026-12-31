@@ -13,7 +13,7 @@ namespace Helper;
 use e107\Database\Schema\Declared\DeclaredTable;
 
 /**
- * The storage engine and character set {@see \db_verify} would build a declared table with on this server.
+ * The storage engine and character set {@see \db_verify} would build a declared table with on this server, and how the server words them.
  */
 trait SchemaIntent
 {
@@ -40,6 +40,18 @@ trait SchemaIntent
 			'engine'  => $engine,
 			'charset' => $verifier->getIntendedCharset($table->getDeclaredCharset(), $requirements),
 		);
+	}
+
+	/**
+	 * MySQL 8 names the character set of a utf8mb4 column only if the statement that made the column did, and its collation always.
+	 *
+	 * @param string $create a SHOW CREATE TABLE statement
+	 * @return string the statement naming the collation alone
+	 */
+	protected function withoutRestatedCharset($create)
+	{
+
+		return str_replace(' CHARACTER SET utf8mb4 COLLATE ', ' COLLATE ', $create);
 	}
 
 	/**

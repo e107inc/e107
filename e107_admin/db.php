@@ -1223,7 +1223,9 @@ class system_tools
 	 */
 	private static function collationIsIntended($collation, $charset)
 	{
-		return ($charset === 'utf8mb4') ? ($collation === 'utf8mb4_general_ci') : self::sameCharset($collation, $charset);
+		$intended = e107::getDb()->getPlatform()->getDefaultCollation($charset);
+
+		return ($intended !== null) ? ($collation === $intended) : self::sameCharset($collation, $charset);
 	}
 
 	private function convertUTF8Form()
@@ -1344,6 +1346,8 @@ class system_tools
 
 		$sql = e107::getDb('utf8-convert');
 		$mes = e107::getMessage();
+		$collation = $sql->getPlatform()->getDefaultCollation('utf8mb4');
+		$utf8mb4 = $sql->getPlatform()->compileCharsetAndCollation('utf8mb4');
 
 		$ERROR = FALSE;
 
@@ -1373,7 +1377,7 @@ class system_tools
 
 		$columns = array();
 
-		if($sql->execute("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = :schema AND COLLATION_NAME != 'utf8mb4_general_ci' AND (data_type LIKE '%char%' OR data_type LIKE '%text%') ORDER BY TABLE_NAME, ORDINAL_POSITION", array('schema' => $dbtable)))
+		if($sql->execute("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = :schema AND COLLATION_NAME != :collation AND (data_type LIKE '%char%' OR data_type LIKE '%text%') ORDER BY TABLE_NAME, ORDINAL_POSITION", array('schema' => $dbtable, 'collation' => $collation)))
 		{
 			while($row = $sql->fetch())
 			{
@@ -1448,13 +1452,13 @@ class system_tools
 		{
    			$table = $row['Name'];
    			
-			if($row['Collation'] === null || $row['Collation'] === 'utf8mb4_general_ci' || in_array($row['Name'], $this->_utf8_exclude))
+			if($row['Collation'] === null || $row['Collation'] === $collation || in_array($row['Name'], $this->_utf8_exclude))
 			{
 				continue;
 			}
 			
 			
-			$tab_query = "ALTER TABLE `".str_replace('`', '``', $table)."`  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci; ";
+			$tab_query = "ALTER TABLE `".str_replace('`', '``', $table)."`  DEFAULT CHARACTER SET ".$utf8mb4."; ";
 
 			//echo "TABQRT= ".$tab_query;
 
@@ -1492,7 +1496,7 @@ class system_tools
 
 		//------------
 
-		$lastQry = "ALTER DATABASE `".$dbtable."` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;";
+		$lastQry = "ALTER DATABASE `".$dbtable."` DEFAULT CHARACTER SET ".$utf8mb4.";";
 
 		if(!$sql->db_Query($lastQry))
 		{

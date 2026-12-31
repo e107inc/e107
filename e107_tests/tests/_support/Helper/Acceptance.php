@@ -645,7 +645,7 @@ class Acceptance extends E107Base
 			$charset = self::intendedCharset($table['body'], $engine, $limits);
 
 			$dbh->exec("CREATE TABLE IF NOT EXISTS `$name` ({$table['body']}) "
-				."ENGINE=$engine DEFAULT CHARSET=$charset");
+				."ENGINE=$engine DEFAULT CHARSET=$charset".($charset === 'utf8mb4' ? ' COLLATE utf8mb4_general_ci' : ''));
 		}
 	}
 

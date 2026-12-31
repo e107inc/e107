@@ -316,7 +316,7 @@ use RuntimeException;
 				->execute();
 
 			$this->assertEquals(
-				"ALTER TABLE `e107_news` ENGINE = InnoDB, CONVERT TO CHARACTER SET utf8mb4",
+				"ALTER TABLE `e107_news` ENGINE = InnoDB, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci",
 				$stub->lastSql
 			);
 		}
@@ -352,7 +352,7 @@ use RuntimeException;
 				."`foo_id` INT(10) UNSIGNED NOT NULL AUTO_INCREMENT, "
 				."`foo_name` VARCHAR(100) NOT NULL DEFAULT '', "
 				."PRIMARY KEY (`foo_id`)"
-				.") ENGINE = InnoDB DEFAULT CHARSET = utf8mb4",
+				.") ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE utf8mb4_general_ci",
 				$stub->lastSql
 			);
 		}
@@ -492,7 +492,7 @@ use RuntimeException;
 			$schema = $this->makeSchema($stub);
 			$schema->createDatabase('mydb', 'utf8mb4');
 
-			$this->assertEquals("CREATE DATABASE `mydb` CHARACTER SET utf8mb4", $stub->lastSql);
+			$this->assertEquals("CREATE DATABASE `mydb` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci", $stub->lastSql);
 		}
 
 		public function testCreateDatabaseWithoutCharset()

@@ -49,6 +49,7 @@ class InstallCest
 		$this->checkAdminButtonWelcomeMessage($I);
 		$this->testNoUpdatesRequired($I);
 		$this->checkTinyMceIsInstalled($I);
+		$this->checkTableCollations($I);
 	//	$this->checkBootstrap5Navigation($I);
 
 	}
@@ -547,6 +548,18 @@ class InstallCest
 		$I->dontSee("Update", 'button span');
 	}
 
+
+	/**
+	 * The server's own default for utf8mb4 differs from release to release.
+	 */
+	private function checkTableCollations(AcceptanceTester $I)
+	{
+		$db = $I->getDbModule()->_getDbh();
+		$others = $db->query("SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_COLLATION LIKE 'utf8mb4%' AND TABLE_COLLATION != 'utf8mb4_general_ci'")->fetchAll(\PDO::FETCH_KEY_PAIR);
+
+		$I->assertSame(array(), $others);
+		$I->assertSame('utf8mb4_general_ci', $db->query('SELECT DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()')->fetchColumn());
+	}
 
 	private function checkTinyMceIsInstalled(AcceptanceTester $I)
 	{
