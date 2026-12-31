@@ -513,25 +513,19 @@ e107::css('inline',"
 			$tp = e107::getParser();
 			$sql = e107::getDb();
 
-			$guestrules 	= $tp->toDB($_POST['guestrules']);
-			$memberrules 	= $tp->toDB($_POST['memberrules']);
-			$adminrules 	= $tp->toDB($_POST['adminrules']);
+			foreach(array('forum_rules_guest' => 'guest', 'forum_rules_member' => 'member', 'forum_rules_admin' => 'admin') as $type => $box)
+			{
+				$text = $tp->toDB($_POST[$box.'rules']);
+				$active = (int) varset($_POST[$box.'_active']);
 
-			$guestActive  = (int) varset($_POST['guest_active']);
-			$memberActive = (int) varset($_POST['member_active']);
-			$adminActive  = (int) varset($_POST['admin_active']);
-
-			if(!$sql->update("generic", "gen_chardata ='$guestrules', gen_intdata='".$guestActive."' WHERE gen_type='forum_rules_guest' "))
-			{
-				$sql->insert("generic", "0, 'forum_rules_guest', '".time()."', 0, '', '".$guestActive."', '$guestrules' ");
-			}
-			if(!$sql->update("generic", "gen_chardata ='$memberrules', gen_intdata='".$memberActive."' WHERE gen_type='forum_rules_member' "))
-			{
-				$sql->insert("generic", "0, 'forum_rules_member', '".time()."', 0, '', '".$memberActive."', '$memberrules' ");
-			}
-			if(!$sql->update("generic", "gen_chardata ='$adminrules', gen_intdata='".$adminActive."' WHERE gen_type='forum_rules_admin' "))
-			{
-				$sql->insert("generic", "0, 'forum_rules_admin', '".time()."', 0, '', '".$adminActive."', '$adminrules' ");
+				if($sql->select('generic', 'gen_id', "gen_type='".$type."' LIMIT 1"))
+				{
+					$sql->update('generic', "gen_chardata ='".$text."', gen_intdata='".$active."' WHERE gen_type='".$type."' ");
+				}
+				else
+				{
+					$sql->insert('generic', "0, '".$type."', '".time()."', 0, '', '".$active."', '".$text."' ");
+				}
 			}
 
 			e107::getMessage()->addSuccess(LAN_SAVED);
