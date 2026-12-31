@@ -110,7 +110,7 @@ function sendProgress($id)
 	$sqld->select("mail_content","mail_total_count,mail_togo_count,mail_sent_count,mail_fail_count","mail_source_id= ".intval($id) );
     $row = $sqld->fetch();
   
- 	$rand 	= ($row['mail_sent_count'] + $row['mail_fail_count']);
+ 	$rand 	= ($row['mail_total_count'] - $row['mail_togo_count']);
 	$total 	= ($row['mail_total_count']);
 
 	$errors = ob_get_clean();
@@ -348,7 +348,7 @@ class mailout_main_ui extends e_admin_ui
 			'mail_create_app' 		=> array('title' => LAN_SOURCE, 'type'=>null, 'noedit'=>true,'data'=>'str'),
 			'mail_e107_priority' 	=> array('title' => LAN_MAILOUT_134, 'noedit'=>true),
 			'mail_notify_complete' => array('title' => LAN_MAILOUT_243,  'noedit'=>true, 'nolist' => true),
-			'mail_last_date' 		=> array('title' => LAN_MAILOUT_129, 'noedit'=>true, 'type'=>'int', 'proc' => 'sdatetime'),
+			'mail_last_date' 		=> array('title' => LAN_MAILOUT_129, 'noedit'=>true, 'type'=>'datestamp'),
 			'mail_attach'			=> array('title' => LAN_MAILOUT_153, 'tab'=>1, 'type'=>'method','data'=>false),
 			'mail_include_images' 	=> array('title' => LAN_MAILOUT_224, 'tab'=>1, 'type'=>'boolean','data'=>false, 'proc' => 'yesno'),
 			'mail_send_style'		=> array('title' => LAN_MAILOUT_154,'type'=>'method','data'=>false),
@@ -469,9 +469,20 @@ class mailout_main_ui extends e_admin_ui
 		{
 			$this->fieldpref = array('checkboxes', 'mail_source_id', 'mail_title', 'mail_subject','mail_total_count', 'mail_togo_count', 'mail_sent_count', 'mail_fail_count', 'mail_bounce_count', 'options');	
 		}
+		if($action == 'pending' || $action == 'held')
+		{
+			array_splice($this->fieldpref, 5, 0, 'mail_last_date');
+		}
 				
 		$this->fields['mail_content_status']['writeParms'] = $types; 
 		
+		if($action === 'held')
+		{
+			$this->perPage = 100;
+			$this->fields['mail_create_date']['type'] = 'datestamp';
+			array_splice($this->fieldpref, 4, 0, 'mail_create_date');
+		}
+
 		$this->processSendActions();
 		
 		$mes = e107::getMessage();
@@ -498,6 +509,50 @@ class mailout_main_ui extends e_admin_ui
 		
 		
 		
+	}
+
+
+	/**
+	 * Send the ticked emails of Held Mailshots that the queue holds because they are too old.
+	 *
+	 * @param array $selected mail_source_id of each
+	 */
+	public function handleListReleaseBatch($selected)
+	{
+		$released = $this->mailAdmin->releaseEmails($selected);
+
+		if($released === false)
+		{
+			e107::getMessage()->addError(LAN_UPDATED_FAILED);
+			return;
+		}
+
+		if($released < count($selected))
+		{
+			e107::getMessage()->addInfo(defset('LAN_MAILOUT_OVERDUE_ONLY', "Some of the ticked emails weren't sent and stay on hold. Either an administrator put them on hold, or their latest time to send (\"Expiry Date\") is over. An email whose latest time is over can only be deleted."));
+		}
+
+		if(!$released)
+		{
+			return;
+		}
+
+		e107::getMessage()->addSuccess(e107::getParser()->lanVars(defset('LAN_MAILOUT_OVERDUE_RELEASED', "Emails that will go out: [x]. The scheduled task \"Mail Queue\" sends them when it next runs. If it's switched off under Schedule Tasks, they go out with the next email that is sent under Mail."), $released));
+	}
+
+
+	/**
+	 * Say above Held Mailshots how many emails wait for a decision, and offer to send them.
+	 */
+	public function ListHeader()
+	{
+		parent::ListHeader();
+
+		if($this->getMode() === 'held' && ($overdue = $this->mailAdmin->getOverdueEmails()))
+		{
+			$this->batchOptions = array('release' => LAN_SEND);
+			e107::getMessage()->addWarning(e107::getParser()->lanVars(defset('LAN_MAILOUT_OVERDUE_DECIDE', "Old emails held back: [x]. They had been waiting for more than [y] days, so e107 didn't send them without asking you. Look at the subject, the date and how many people are left. Then tick those that should still go out and choose \"Send\", or delete them. An email whose latest time to send (\"Expiry Date\") is over can only be deleted. People who have unsubscribed since they were written would get them as well."), array('x' => count($overdue), 'y' => e107MailManager::OVERDUE_DAYS)));
+		}
 	}
 
 
@@ -706,6 +761,7 @@ class mailout_main_ui extends e_admin_ui
 				'mail_bounce_count'		=> 0,
 				'mail_start_send'		=> '',
 				'mail_end_send'			=> '',
+				'mail_last_date'		=> 0,
 				'mail_create_date'		=> time(),
 				'WHERE'					=> "mail_source_id IN (".implode(",",$num).")" // FIXME Currently modifies the original instead of the copy. 
 			);
@@ -762,18 +818,13 @@ class mailout_main_ui extends e_admin_ui
 		$log 		= e107::getLog();
 			
 		$notify 	= isset($_POST['mail_notify_complete']) ? 3 : 2;
-		$first 		= 0;
-		$last 		= 0;		// Set defaults for earliest and latest send times.
-	
-		
-		
-		if (isset($_POST['mail_earliest_time']))
+		$first 		= (int) varset($_POST['mail_earliest_time'], 0);
+		$last 		= (int) varset($_POST['mail_latest_time'], 0);
+
+		if ($last && $last <= max($first, time()))
 		{
-			$first = e107::getDateConvert()->decodeDateTime($_POST['mail_earliest_time'], 'datetime', CORE_DATE_ORDER, FALSE);
-		}
-		if (isset($_POST['mail_latest_time']))
-		{
-			$last = e107::getDateConvert()->decodeDateTime($_POST['mail_earliest_time'], 'datetime', CORE_DATE_ORDER, TRUE);
+			e107::getMessage()->addError(defset('LAN_MAILOUT_LATEST_TIME_OVER', "The email wasn't sent. The latest time to send must be in the future, and after the earliest time. The email is still under \"Manage\", and you can send it again from there."));
+			return;
 		}
 
 		if ($this->mailAdmin->activateEmail($mailId, FALSE, $notify, $first, $last))
