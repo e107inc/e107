@@ -65,6 +65,23 @@ trait ProcessorTime
 	}
 
 	/**
+	 * Asserts that $run takes less than 4 seconds of processor time on $quarter, and on $whole less than 4 seconds or less than ten times what $quarter took.
+	 *
+	 * @param callable $run called with one input
+	 * @param mixed    $quarter an input a quarter as long as $whole, the only one $run is called with when it takes too long
+	 * @param mixed    $whole
+	 * @param string   $name what a failure calls the input
+	 */
+	protected static function assertTimeInStepWithLength($run, $quarter, $whole, $name)
+	{
+		$took = self::leastProcessorTimesOver($run, array('quarter' => $quarter), 1);
+		self::assertLessThan(4, $took['quarter'], $name.', a quarter of it');
+
+		$took += self::leastProcessorTimesOver($run, array('whole' => $whole), 1);
+		self::assertLessThan(max(4, 10 * $took['quarter']), $took['whole'], $name.' '.json_encode($took));
+	}
+
+	/**
 	 * @return float seconds of processor time this process has used, in user and in kernel mode
 	 */
 	private static function processorTime()

@@ -105,23 +105,26 @@ class e_parse_cleanHtmlUnwrapTest extends \Test\Unit
 
 	public function testCleaningTakesTimeInStepWithTheNumberOfTags()
 	{
-		$tp = $this->parserWithoutScriptAccess();
-		$texts = array(
-			str_repeat('<p>', 60000),
-			str_repeat('<pre>x</pre>', 20000),
-			'<b></b>' . str_repeat('<!--< -->', 90000),
-			str_repeat('<hr>', 50000) . str_repeat('<x></x>', 30000),
-		);
+		$quarters = $this->textsOfManyTags(1);
 
-		foreach($texts as $text)
+		foreach($this->textsOfManyTags(4) as $at => $text)
 		{
-			$before = getrusage();
-
-			$tp->cleanHtml($text);
-
-			$after = getrusage();
-			$this->assertLessThan(4, $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec'], substr($text, 0, 16));
+			self::assertTimeInStepWithLength(array($this->parserWithoutScriptAccess(), 'cleanHtml'), $quarters[$at], $text, substr($text, 0, 16));
 		}
+	}
+
+	/**
+	 * @param int $times how many times as many tags as the shortest texts
+	 * @return string[]
+	 */
+	private function textsOfManyTags($times)
+	{
+		return array(
+			str_repeat('<p>', 15000 * $times),
+			str_repeat('<pre>x</pre>', 5000 * $times),
+			'<b></b>' . str_repeat('<!--< -->', 22500 * $times),
+			str_repeat('<hr>', 12500 * $times) . str_repeat('<x></x>', 7500 * $times),
+		);
 	}
 
 	public function testATableFooterKeepsItsRow()

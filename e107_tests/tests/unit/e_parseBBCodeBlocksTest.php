@@ -95,14 +95,12 @@ class e_parseBBCodeBlocksTest extends \Test\Unit
 	 */
 	public function testAPageIsReadInStepWithItsLength($piece, $length)
 	{
-		$text = str_repeat($piece, (int) ($length / strlen($piece)));
-		$before = getrusage();
+		$pieces = (int) ($length / strlen($piece));
 
-		$html = e107::getParser()->toHTML($text, true, 'BODY');
-
-		$after = getrusage();
-		self::assertSame(substr_count($text, '[table]'), substr_count($html, '[table]'));
-		self::assertLessThan(4, $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec'] + ($after['ru_utime.tv_usec'] - $before['ru_utime.tv_usec']) / 1e6);
+		self::assertTimeInStepWithLength(function ($text)
+		{
+			self::assertSame(substr_count($text, '[table]'), substr_count(e107::getParser()->toHTML($text, true, 'BODY'), '[table]'));
+		}, str_repeat($piece, (int) ($pieces / 4)), str_repeat($piece, $pieces), $piece);
 	}
 
 	public function lengthProvider()
