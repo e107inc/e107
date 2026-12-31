@@ -43,9 +43,7 @@ class AdminGetCsrfPluginThemeMenuCest
 	const THEME_SRC = 'bootstrap5';
 	const THEME_COPY = 'e107_tests_p84_themecopy';
 
-	/** menu_path is numeric so menuModify() does not prune the row as an orphan. */
 	const MENU_NAME = 'e107_tests_p84_menu';
-	const MENU_PATH = '999999';
 
 	/** A distinctive fragment shared by the four refusal strings. */
 	const REFUSED = 'no security token';
@@ -232,17 +230,19 @@ class AdminGetCsrfPluginThemeMenuCest
 
 	/**
 	 * @param AcceptanceTester $I
-	 * @return int menu_id of a menu sitting in area 1 of the default layout
+	 * @return int menu_id of a page's menu sitting in area 1 of the default layout
 	 */
 	private function haveMenuInLayout(AcceptanceTester $I)
 	{
+		$page = $I->haveInDatabase('e107_page', \Test\Rows::page(array('page_title' => self::MENU_NAME, 'menu_name' => self::MENU_NAME)));
+
 		return $I->haveInDatabase('e107_menus', array(
 			'menu_name'     => self::MENU_NAME,
 			'menu_location' => 1,
 			'menu_order'    => 99,
 			'menu_class'    => '0',
 			'menu_pages'    => '',
-			'menu_path'     => self::MENU_PATH,
+			'menu_path'     => (string) $page,
 			'menu_layout'   => '',
 			'menu_parms'    => '',
 		));
