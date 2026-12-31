@@ -16,6 +16,7 @@ class menu_classTest extends \Codeception\Test\Unit
 {
 	const AREA = 97;
 	const FIXTURE_PATH = 'menu_classTest/';
+	const FIXTURE_TITLE = 'menu_classTest page';
 
 	/** @var e_menu */
 	protected $menu;
@@ -98,6 +99,157 @@ class menu_classTest extends \Codeception\Test\Unit
 	}
 
 	/**
+	 * @see https://github.com/e107inc/e107/issues/5105
+	 */
+	public function testAWithheldMenuPageClosesTheBufferItOpened()
+	{
+		$this->addFixtureMenuPage('shown', '0');
+		$this->addFixtureMenuPage('withheld', (string) $this->absentClass);
+
+		$html = array();
+
+		foreach(array('shown', 'withheld') as $name)
+		{
+			$open = $this->buffersLeftOpenBy(function() use ($name, &$html)
+			{
+				$html[$name] = $this->menu->renderMenu($name, false, false, true);
+			});
+
+			$this->assertSame(0, $open, 'output buffers left open by the '.$name.' menu');
+		}
+
+		$this->assertStringContainsString('the text of shown', $html['shown']);
+		$this->assertSame('', $html['withheld'], 'A theme wraps whatever a shortcode returns, so a withheld menu returns nothing to wrap.');
+	}
+
+	/**
+	 * @return array
+	 */
+	public function waysToDraw()
+	{
+		return array(
+			'a menu'  => array('renderMenu', array(self::FIXTURE_PATH, 'fixture_menu', '', true)),
+			'an area' => array('renderArea', array((string) self::AREA)),
+		);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function throwingMenus()
+	{
+		$throw = "throw new RuntimeException('from the menu');";
+		$menus = array();
+
+		foreach($this->waysToDraw() as $name => $way)
+		{
+			$menus[$name] = array_merge($way, array($throw));
+			$menus[$name.', a buffer of its own open'] = array_merge($way, array('ob_start(); '.$throw));
+		}
+
+		return $menus;
+	}
+
+	/**
+	 * @dataProvider throwingMenus
+	 * @param string $method
+	 * @param array $arguments
+	 * @param string $php the menu file's code
+	 */
+	public function testAMenuThatThrowsClosesTheBufferItOpened($method, $arguments, $php)
+	{
+		$this->fillAreaWithMenu($php);
+
+		$thrown = null;
+
+		$open = $this->buffersLeftOpenBy(function() use ($method, $arguments, &$thrown)
+		{
+			try
+			{
+				call_user_func_array(array($this->menu, $method), $arguments);
+			}
+			catch(RuntimeException $e)
+			{
+				$thrown = $e->getMessage();
+			}
+		});
+
+		$this->assertSame('from the menu', $thrown);
+		$this->assertSame(0, $open);
+		$this->assertNull(e107::getRender()->eMenuArea);
+	}
+
+	/**
+	 * @dataProvider waysToDraw
+	 * @param string $method
+	 * @param array $arguments
+	 */
+	public function testAMenuThatForgetsItsOwnBufferLosesNoOutput($method, $arguments)
+	{
+		$this->fillAreaWithMenu("echo 'first, '; ob_start(); echo 'second';");
+
+		$html = null;
+
+		$open = $this->buffersLeftOpenBy(function() use ($method, $arguments, &$html)
+		{
+			$html = call_user_func_array(array($this->menu, $method), $arguments);
+		});
+
+		$this->assertSame(0, $open);
+		$this->assertStringContainsString('first, second', $html);
+	}
+
+	public function testAnAreaIsReturnedOrPrintedAsAsked()
+	{
+		$this->fillAreaWithMenu("e107::getRender()->tablerender('caption', 'the text of the area');");
+
+		ob_start();
+		$returned = $this->menu->renderArea((string) self::AREA);
+		$printedWhenReturned = ob_get_clean();
+
+		ob_start();
+		$returnedWhenPrinted = $this->menu->renderArea(self::AREA.':echo');
+		$printed = ob_get_clean();
+
+		$this->assertStringContainsString('the text of the area', $returned);
+		$this->assertSame('', $printedWhenReturned);
+		$this->assertStringContainsString('the text of the area', $printed);
+		$this->assertNull($returnedWhenPrinted);
+		$this->assertSame(0, e107::getRender()->eMenuCount);
+	}
+
+	/**
+	 * @param string $php the code of the fixture area's one menu
+	 * @return void
+	 */
+	private function fillAreaWithMenu($php)
+	{
+		$this->getModule('\Helper\Unit')->writeAppFile('e107_plugins/'.self::FIXTURE_PATH.'fixture_menu.php', "<?php\n".$php."\n");
+
+		$this->menu->eMenuActive = array(self::AREA => array(
+			array('menu_path' => self::FIXTURE_PATH, 'menu_name' => 'fixture_menu', 'menu_parms' => ''),
+		));
+	}
+
+	/**
+	 * @param callable $render
+	 * @return int how many output buffers $render opened and did not close; they are closed here
+	 */
+	private function buffersLeftOpenBy(callable $render)
+	{
+		$level = ob_get_level();
+		$render();
+		$open = ob_get_level() - $level;
+
+		while(ob_get_level() > $level)
+		{
+			ob_end_clean();
+		}
+
+		return $open;
+	}
+
+	/**
 	 * @param int $id distinct per row: {@see e_menu::isVisible()} caches by menu_id
 	 * @param string|int $class
 	 * @return bool
@@ -174,9 +326,22 @@ class menu_classTest extends \Codeception\Test\Unit
 		$this->assertNotEmpty($id, 'could not write the menus row this test needs');
 	}
 
+	private function addFixtureMenuPage($name, $class)
+	{
+		$id = e107::getDb()->insert('page', array(
+			'page_title' => self::FIXTURE_TITLE,
+			'menu_name'  => $name,
+			'menu_text'  => 'the text of '.$name,
+			'menu_class' => $class,
+		));
+
+		$this->assertNotEmpty($id, 'could not write the page row this test needs');
+	}
+
 	private function removeFixtureMenus()
 	{
 		e107::getDb()->delete('menus', "menu_path = '".self::FIXTURE_PATH."'");
+		e107::getDb()->delete('page', "page_title = '".self::FIXTURE_TITLE."'");
 	}
 
 	/**
