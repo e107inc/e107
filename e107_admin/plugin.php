@@ -1222,7 +1222,7 @@ class plugin_online_ui extends e_admin_ui
 					$mes->addSuccess("<a target='_top' href='".e_ADMIN."plugin.php?mode=installed&action=upgrade&id=".$pluginFolder."&e-token=".defset('e_TOKEN')."' class='btn btn-primary'>".LAN_UPDATE."</a>");
 				}
 
-				echo $mes->render('default', 'success');
+				echo $mes->render('default', $text === false ? 'error' : 'success');
 			}
 			else
 			{

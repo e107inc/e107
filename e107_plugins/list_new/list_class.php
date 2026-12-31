@@ -543,9 +543,7 @@ class listclass
 			if(is_readable(e_PLUGIN.$file."/e_list.php"))
 			{
 				$this->mode_content = $this->settings['section'];
-				//echo "require: ".e_PLUGIN.$file."/e_list.php<br />";
-				require_once(e_PLUGIN.$file."/e_list.php");
-				$listArray = $this->load_data($file);
+				$listArray = $this->load_plugin_data($file);
 			}
 		}
 		else
@@ -563,14 +561,32 @@ class listclass
 				{
 					if(is_readable(e_PLUGIN.$file."/e_list.php"))
 					{
-						//echo "require: ".e_PLUGIN.$file."/e_list.php<br />";
-						require_once(e_PLUGIN.$file."/e_list.php");
-						$listArray = $this->load_data($file);
+						$listArray = $this->load_plugin_data($file);
 					}
 				}
 			}
 		}
 		return $listArray;
+	}
+
+	/**
+	 * @param string $file the plugin's folder
+	 * @return array what its e_list.php lists; without records when that file ends in an error
+	 */
+	private function load_plugin_data($file)
+	{
+		try
+		{
+			require_once(e_PLUGIN.$file."/e_list.php");
+
+			return $this->load_data($file);
+		}
+		catch(\Error $e)
+		{
+			e107::getMessage()->addDebugStopped(e_PLUGIN.$file."/e_list.php", $e);
+		}
+
+		return array('records' => '');
 	}
 
 	/**
