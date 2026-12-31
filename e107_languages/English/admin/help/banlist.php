@@ -21,18 +21,11 @@ if(!defined('e107_INIT'))
 
 $caption = "Banning users from your site";
 
-if(e_QUERY)
-{
-	list($action, $junk) = explode('-', e_QUERY . '-');
-}
-else
-{
-	$action = 'list';
-}        // Non-standard separator in query
+$ui = e107::getAdminUI();
 
-switch($action)
+switch($ui ? $ui->getRequest()->getMode().'/'.$ui->getRequest()->getAction() : '')
 {
-	case 'transfer' :
+	case 'main/transfer' :
 		$text = 'This page allows you to transfer banlist data to and from this site as CSV (Comma Separated Variable) files.<br /><br />';
 		$text .= "<b>Data Export</b><br />
   Select the types of ban to export. The fields will be delimited by the chosen separator, and optionally included within the selected quotation marks.<br /><br />";
@@ -41,17 +34,17 @@ switch($action)
   can select whether this is used, or whether the value for this site is used.<br /><br />";
 		$text .= "<b>CSV Format</b><br />
   The format of each line in the file is: IP/email, date, expiry, type, reason, notes.<br />
-  Date and expiry are in the format YYYYMMDD_HHMMDD, except that a zero value indicates 'unknown' or 'indefinite'<br />
+  Date and expiry are in the format YYYYMMDD_HHMMSS, except that a zero value indicates 'unknown' or 'indefinite'<br />
   Only the IP or email address is essential; the other fields are imported if present.<br /><br />
   <b>Note:</b> You will need to modify filetypes.xml to allow admins to upload the 'CSV' file type.";
 		break;
-	case 'times' :
+	case 'main/times' :
 		$text = "This page sets the default behaviour for various types of ban.<br />
   If a message is specified, this will be shown to the user (where appropriate). If the message starts with 'http://' or 'https://' control is 
   passed to the specified URL. Otherwise the user will most likely get a blank screen.<br />
   The ban will be in force for the time specified; after which it will be cleared next time they access the site.";
 		break;
-	case 'options' :
+	case 'main/options' :
 		$text = "<b>Reverse DNS</b><br />
     If enabled, the user's IP address is looked up to obtain the associated domain name. This accesses an external server, so there may
 	be a delay before the information is available - and if the server is off-line, there may be a very long delay.<br /><br />
@@ -65,8 +58,8 @@ switch($action)
 	the user attempts to access the site, the ban period is extended (as if the ban had just started).
 	";
 		break;
-	case 'edit' :
-	case 'add' :
+	case 'main/edit' :
+	case 'main/create' :
 		$text = "You can ban users from your site at this screen.<br />
 Enter a full IP address, a range of addresses, an email address or a host name pattern. An entry that is none of these is refused, because nothing would enforce it.<br /><br />
 <b>Banning by IP address:</b><br />
@@ -83,8 +76,8 @@ A main administrator who is signed in is never turned away by these entries.<br 
 <b>Banning by user name</b><br />
 This is done from the user administration page.<br /><br />";
 		break;
-	case 'whadd' :
-	case 'whedit' :
+	case 'white/create' :
+	case 'white/edit' :
 		$text = "You can specify IP addresses which you know to be 'friendly' here - generally those for the main site admins, to guarantee that they can
   always gain access to the site.<br />
   An address range is accepted in the same forms as on the ban screen, and every address in it is exempt from every ban, however narrow the ban. Enter ranges with care.<br />
@@ -93,12 +86,12 @@ This is done from the user administration page.<br /><br />";
 	case 'banlog' :
 		$text = "This shows a list of all site accesses involving an address which is in the ban list or the white list. The 'reason' column shows the outcome.";
 		break;
-	case 'white' :
+	case 'white/list' :
 		$text = "This page shows a list of all IP addresses and email addresses which are explicitly permitted.<br />
     This list takes priority over the ban list - it should not be possible for an address from this list to be banned.<br />
 	All addresses must be manually entered.";
 		break;
-	case 'list' :
+	case 'main/list' :
 	default :
 		$text = 'This page shows a list of all IP addresses, hostnames and email addresses which are banned. 
 (Banned users are shown on the user administration page)<br /><br />
