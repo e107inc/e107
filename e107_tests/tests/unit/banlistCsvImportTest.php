@@ -34,8 +34,8 @@ class banlistCsvImportTest extends \Test\Unit
 	/** @var e_db|null second connection standing in for a concurrent import, released in _after() */
 	private $lockProbe = null;
 
-	/** @var eIPHandler|null the singleton as found, put back in _after() where a test stood in front of it */
-	private $savedIpHandler = null;
+	/** @var array registry key => the singleton as found, put back in {@see banlistCsvImportTest::_after()} where a test stood something in its place */
+	private $savedSingletons = array();
 
 	/** @var int the session the importer speaks on, read in _before() where no run is part-way through a result set */
 	private $importerConnectionId = 0;
@@ -64,7 +64,7 @@ class banlistCsvImportTest extends \Test\Unit
 	{
 		try
 		{
-			$this->restoreTheIpHandler();
+			$this->restoreTheSingletons();
 
 			foreach($this->files as $file)
 			{
@@ -162,10 +162,7 @@ class banlistCsvImportTest extends \Test\Unit
 	{
 		if($this->lockProbe === null)
 		{
-			$config = e107::getMySQLConfig();
-			$this->lockProbe = e107::getDb('banlistImportLockProbe');
-			self::assertTrue($this->lockProbe->connect($config['mySQLserver'], $config['mySQLuser'], $config['mySQLpassword'], true)
-				&& $this->lockProbe->database($config['mySQLdefaultdb'], $config['mySQLprefix']), 'the probe needs a session of its own');
+			$this->lockProbe = $this->onASessionOfItsOwn(e107::getDb('banlistImportLockProbe'), 'the probe needs a session of its own');
 			$probeConnectionId = $this->connectionId($this->lockProbe);
 
 			self::assertGreaterThan(0, $this->importerConnectionId,
@@ -249,21 +246,60 @@ class banlistCsvImportTest extends \Test\Unit
 	{
 		require_once(__DIR__ . '/fixtures/BanlistImportRegenerateProbeFixture.php');
 
-		$this->savedIpHandler = e107::getIPHandler();
-		e107::setRegistry('core/e107/singleton/eIPHandler',
-			new BanlistImportRegenerateProbe($this->savedIpHandler, $onRegenerate));
+		$this->standIn('core/e107/singleton/eIPHandler', new BanlistImportRegenerateProbe(e107::getIPHandler(), $onRegenerate));
 	}
 
-	private function restoreTheIpHandler()
+	/**
+	 * Put a connection on which every query-builder read of the ban list fails at {@see e107::getDb()}, until {@see banlistCsvImportTest::restoreTheSingletons()}.
+	 *
+	 * @return BanlistImportFailingRead held by the caller, so its session and any lock taken on it outlive the registry entry
+	 */
+	private function failEveryBanListRead()
 	{
-		if($this->savedIpHandler === null)
+		require_once(__DIR__ . '/fixtures/BanlistImportFailingReadFixture.php');
+
+		$failing = $this->onASessionOfItsOwn(new BanlistImportFailingRead(), 'the stand-in needs a session of its own');
+		$this->standIn('core/e107/singleton/db', $failing);
+
+		return $failing;
+	}
+
+	/**
+	 * @param e_db $db a handle not yet connected
+	 * @param string $why what the session is for, said where it cannot be opened
+	 * @return e_db $db, connected to this install's database on a session of its own
+	 */
+	private function onASessionOfItsOwn($db, $why)
+	{
+		$config = e107::getMySQLConfig();
+		self::assertTrue($db->connect($config['mySQLserver'], $config['mySQLuser'], $config['mySQLpassword'], true)
+			&& $db->database($config['mySQLdefaultdb'], $config['mySQLprefix']), $why);
+
+		return $db;
+	}
+
+	/**
+	 * @param string $key registry key of a singleton
+	 * @param object $standIn what e107 hands out under $key until {@see banlistCsvImportTest::restoreTheSingletons()}
+	 */
+	private function standIn($key, $standIn)
+	{
+		if(!array_key_exists($key, $this->savedSingletons))
 		{
-			return;
+			$this->savedSingletons[$key] = e107::getRegistry($key);
 		}
 
-		$handler = $this->savedIpHandler;
-		$this->savedIpHandler = null;
-		e107::setRegistry('core/e107/singleton/eIPHandler', $handler);
+		e107::setRegistry($key, $standIn);
+	}
+
+	private function restoreTheSingletons()
+	{
+		foreach($this->savedSingletons as $key => $found)
+		{
+			e107::setRegistry($key, $found);
+		}
+
+		$this->savedSingletons = array();
 	}
 
 	/**
@@ -468,7 +504,7 @@ class banlistCsvImportTest extends \Test\Unit
 		}
 		finally
 		{
-			$this->restoreTheIpHandler();
+			$this->restoreTheSingletons();
 		}
 
 		self::assertSame(1, $result['imported']);
@@ -510,6 +546,55 @@ class banlistCsvImportTest extends \Test\Unit
 			'the probe takes the name this test derives, so it has to be the name the importer takes');
 		self::assertLessThanOrEqual(64, strlen($this->lockName()),
 			'MySQL refuses a lock name over 64 bytes, and every import would then read as a concurrent one');
+	}
+
+	/**
+	 * @dataProvider importModes
+	 * @param array $options
+	 */
+	public function testAnImportIsRefusedWhenTheBanListCannotBeRead($options)
+	{
+		$this->haveRow('imported-test-old', eIPHandler::BAN_TYPE_IMPORTED, 0, 'the batch before this run');
+
+		$failing = $this->failEveryBanListRead();
+
+		try
+		{
+			$result = $this->mgr->importBanlistCsv($this->haveCsv(self::IP_B . "\n"), $options);
+		}
+		finally
+		{
+			$this->restoreTheSingletons();
+		}
+
+		self::assertNotSame('', $result['fatal'],
+			'a failed read and an empty ban list look the same from the rows alone, so a run whose read failed has to stop and say so rather than report success');
+		self::assertSame(0, $result['imported']);
+		self::assertEmpty($this->rowFor(self::IP_B),
+			'it writes nothing, because it cannot tell which of its entries are already on the list');
+		self::assertNotEmpty($this->storedRow('imported-test-old'),
+			'and deletes nothing, so a replace that could not read the list has not quietly become an add');
+
+		$this->takeProbeLock();
+		$this->releaseProbeLock();
+		unset($failing);
+	}
+
+	public function testAnImportWhoseReadFailedSaysTheDatabaseDidNotAnswer()
+	{
+		$this->failEveryBanListRead();
+
+		try
+		{
+			$result = $this->mgr->importBanlistCsv($this->haveCsv(self::IP_B . "\n"), array('replaceImported' => true));
+		}
+		finally
+		{
+			$this->restoreTheSingletons();
+		}
+
+		self::assertSame(BANLAN_IMPORT_READ_FAILED, $result['fatal'],
+			'a read the database did not answer is different news from another import running, and the admin is told which');
 	}
 
 	public function testAnExpiredRowDoesNotMakeAnImportedAddressADuplicate()
