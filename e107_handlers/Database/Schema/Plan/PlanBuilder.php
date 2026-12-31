@@ -112,14 +112,15 @@ final class PlanBuilder
 	}
 
 	/**
-	 * The declared long string columns to restore after a character set
-	 * conversion, in declared order.
+	 * The long string columns to restore after a character set conversion: the
+	 * declared ones in declared order, then the live ones nothing declares, each
+	 * of those at the type it has now.
 	 *
 	 * These narrow a live column, so emit them only alongside the
 	 * {@see ConvertTable} that widened it in the same plan.
 	 *
 	 * @param TableDiff $diff
-	 * @return ColumnSchema[] declared columns, in declared ordinal order.
+	 * @return ColumnSchema[] an undeclared column that carries no server definition is left out.
 	 */
 	private function _restoredStringColumns(TableDiff $diff)
 	{
@@ -147,6 +148,14 @@ final class PlanBuilder
 		foreach($expected->getColumns() as $name => $column)
 		{
 			if(!isset($planned[$name]) && self::_isLongStringType($column->getColumnType()))
+			{
+				$restored[] = $column;
+			}
+		}
+
+		foreach($diff->getExtraColumns() as $column)
+		{
+			if($column->getDdl() !== null && self::_isLongStringType($column->getColumnType()))
 			{
 				$restored[] = $column;
 			}

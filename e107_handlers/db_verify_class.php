@@ -842,10 +842,14 @@ class db_verify implements EngineCharsetResolverInterface
 
 		$this->disownedIndexes[$logical] = array_map('strval', array_keys($this->derivedIndexPartition($table, $intended)['redundant']));
 
-		return array(
-			'intended' => $intended,
-			'diff'     => $this->schemaDiffer()->diff($sqlFile, $expected, $actual, $logical, $this->disownedIndexes[$logical]),
-		);
+		$diff = $this->schemaDiffer()->diff($sqlFile, $expected, $actual, $logical, $this->disownedIndexes[$logical]);
+
+		if($diff->getCharsetChange() !== null && count($diff->getExtraColumns()) > 0)
+		{
+			$diff = $diff->withParts(array('extraColumns' => $this->withServerDefinitions($actual->getName(), $diff->getExtraColumns())));
+		}
+
+		return array('intended' => $intended, 'diff' => $diff);
 	}
 
 
@@ -1451,76 +1455,132 @@ class db_verify implements EngineCharsetResolverInterface
 
 
 	/**
-	 * The statements that take one live table's character columns through binary and back to utf8mb4, each built on the server's own column definition so that nothing but the type and the character set changes.
+	 * The statements that take one live table's character columns to utf8mb4, built on the server's own column definitions so that nothing but the type and the character set changes.
 	 *
-	 * A char or varchar becomes a varbinary wide enough for every byte it can hold at its present character set, so nothing is cut; a column under a FULLTEXT index cannot become binary, so it is converted in the second step alone.
+	 * A column in another character set than utf8 or utf8mb4 is taken to hold UTF-8 bytes and passes through binary: a char or varchar becomes a varbinary wide enough for every byte it can hold, so nothing is cut.
 	 *
 	 * @param string $physical table name, prefix included
 	 * @param string[] $columns the columns to convert; one the server does not define, or that is not a char or text type, is skipped
-	 * @return array ['binary' => string[], 'restore' => string[]]
-	 * @throws InvalidArgumentException when the table name is not one the schema builder will quote
+	 * @return string[] 'binary' and 'undo', which gives the columns that 'binary' changes their present definitions back, both empty when no column has to pass through it, and 'restore', which also sets the table's default; an empty array when there is nothing to convert
+	 * @throws InvalidArgumentException when the table name is not one the schema builder will quote, or when a column that has to pass through binary is under a FULLTEXT index, which the server does not allow
 	 */
 	public function utf8ConversionStatements($physical, array $columns)
 	{
 
-		$logical = (MPREFIX !== '' && strpos($physical, MPREFIX) === 0) ? (string) substr($physical, strlen(MPREFIX)) : $physical;
-		$create = e107::getDb()->schema()->getCreateTablePhysical($logical);
-		$statement = is_string($create) ? Materialiser::splitCreateStatement($create) : null;
-
-		if($statement === null)
-		{
-			return array('binary' => array(), 'restore' => array());
-		}
-
-		$definitions = Materialiser::definitionsByName($statement['body']);
+		$definitions = $this->serverDefinitions($physical);
 		$fulltext = array();
 		$bytesPerChar = array();
+		$present = array();
 		$sql = e107::getDb();
 
-		if($sql->execute('SELECT c.COLUMN_NAME, cs.MAXLEN FROM information_schema.COLUMNS c JOIN information_schema.CHARACTER_SETS cs ON cs.CHARACTER_SET_NAME = c.CHARACTER_SET_NAME WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME = :table', array('table' => $physical)))
+		if($sql->execute('SELECT c.COLUMN_NAME, c.CHARACTER_SET_NAME, c.COLLATION_NAME, cs.MAXLEN FROM information_schema.COLUMNS c JOIN information_schema.CHARACTER_SETS cs ON cs.CHARACTER_SET_NAME = c.CHARACTER_SET_NAME WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME = :table', array('table' => $physical)))
 		{
 			while($row = $sql->fetch())
 			{
 				$bytesPerChar[$row['COLUMN_NAME']] = (int) $row['MAXLEN'];
+				$present[$row['COLUMN_NAME']] = $row['CHARACTER_SET_NAME'] . ' COLLATE ' . $row['COLLATION_NAME'];
 			}
 		}
 
 		foreach($definitions['indexes'] as $index)
 		{
-			if(preg_match('/^FULLTEXT KEY `[^`]*` \((.*)\)/i', $index, $m))
+			if(preg_match('/^FULLTEXT KEY `([^`]*)` \((.*)\)/i', $index, $m))
 			{
-				foreach(explode(',', $m[1]) as $part)
+				foreach(explode(',', $m[2]) as $part)
 				{
-					$fulltext[trim($part, ' `')] = true;
+					$fulltext[trim($part, ' `')] = $m[1];
 				}
 			}
 		}
 
 		$binary = array();
 		$restore = array();
-		$prefix = 'ALTER TABLE `' . str_replace('`', '``', $physical) . '` MODIFY ';
+		$undo = array();
+		$alter = 'ALTER TABLE `' . str_replace('`', '``', $physical) . '` ';
+		$utf8mb4 = $sql->getPlatform()->compileCharsetAndCollation('utf8mb4');
 
 		foreach($columns as $column)
 		{
 			if(!isset($definitions['columns'][$column], $bytesPerChar[$column])
-				|| !preg_match('/^(`[^`]+`\s+)((?:var)?char\((\d+)\)|(?:tiny|medium|long)?text)((?:\s+CHARACTER SET \w+)?(?:\s+COLLATE \w+)?)(.*)$/is', $definitions['columns'][$column], $m))
+				|| !preg_match('/^(`[^`]+`\s+)((?:var)?char\((\d+)\)|(?:tiny|medium|long)?text)((?:\s*\/\*M!\d+ COMPRESSED\*\/)?)(.*)$/is', Materialiser::withoutCharset($definitions['columns'][$column]), $m))
 			{
 				continue;
 			}
 
-			if(!isset($fulltext[$column]))
+			if(strpos($present[$column], 'utf8') !== 0)
 			{
+				if(isset($fulltext[$column]))
+				{
+					throw new InvalidArgumentException($physical . ' was not converted: its FULLTEXT index ' . $fulltext[$column] . ' covers the column ' . $column . ', which is not stored as UTF-8. Remove the index, convert the table, then add the index again.');
+				}
+
 				$binaryType = ($m[3] !== '')
 					? 'varbinary(' . ((int) $m[3] * $bytesPerChar[$column]) . ')'
 					: preg_replace('/text$/i', 'blob', $m[2]);
 
-				$binary[] = $prefix . $m[1] . $binaryType . $m[5] . ';';
+				$binary[] = 'MODIFY ' . $m[1] . $binaryType . $m[4] . $m[5];
+				$undo[] = 'MODIFY ' . $m[1] . $m[2] . $m[4] . ' CHARACTER SET ' . $present[$column] . $m[5];
 			}
 
-			$restore[] = $prefix . $m[1] . $m[2] . ' CHARACTER SET utf8mb4' . $m[5] . ';';
+			$restore[] = 'MODIFY ' . $m[1] . $m[2] . $m[4] . ' CHARACTER SET ' . $utf8mb4 . $m[5];
 		}
 
-		return array('binary' => $binary, 'restore' => $restore);
+		if(!$restore)
+		{
+			return array();
+		}
+
+		$restore[] = 'DEFAULT CHARACTER SET ' . $utf8mb4;
+
+		return array(
+			'binary'  => $binary ? $alter . implode(', ', $binary) : '',
+			'restore' => $alter . implode(', ', $restore),
+			'undo'    => $undo ? $alter . implode(', ', $undo) : '',
+		);
+	}
+
+
+	/**
+	 * The server's own definition line for each column and index of a live table.
+	 *
+	 * @param string $physical table name, prefix included
+	 * @return array ['columns' => name => string, 'indexes' => name => string], both empty when the server will not state its CREATE TABLE
+	 * @throws InvalidArgumentException when the table name is not one the schema builder will quote
+	 */
+	private function serverDefinitions($physical)
+	{
+
+		$logical = (MPREFIX !== '' && strpos($physical, MPREFIX) === 0) ? (string) substr($physical, strlen(MPREFIX)) : $physical;
+		$create = e107::getDb()->schema()->getCreateTablePhysical($logical);
+		$statement = is_string($create) ? Materialiser::splitCreateStatement($create) : null;
+
+		return ($statement === null)
+			? array('columns' => array(), 'indexes' => array())
+			: Materialiser::definitionsByName($statement['body']);
+	}
+
+
+	/**
+	 * Columns with the server's own definition line, their character set and collation left out of it.
+	 *
+	 * @param string $physical table name, prefix included
+	 * @param ColumnSchema[] $columns columns of that table
+	 * @return ColumnSchema[] keyed as given
+	 */
+	private function withServerDefinitions($physical, array $columns)
+	{
+
+		$definitions = $this->serverDefinitions($physical)['columns'];
+
+		foreach($columns as $key => $column)
+		{
+			if(isset($definitions[$column->getName()]))
+			{
+				$columns[$key] = $column->withDdl(Materialiser::withoutCharset($definitions[$column->getName()]));
+			}
+		}
+
+		return $columns;
 	}
 
 
@@ -2319,7 +2379,7 @@ class db_verify implements EngineCharsetResolverInterface
 				$query = $schema->buildCreateTablePhysicalRaw(
 					$table,
 					SqlFragment::raw($sqlFileData),
-					SqlFragment::raw(" ENGINE=" . $engine . " DEFAULT CHARACTER SET=" . $charset . ";")
+					SqlFragment::raw(" ENGINE=" . $engine . " DEFAULT CHARACTER SET=" . e107::getDb()->getPlatform()->compileCharsetAndCollation($charset) . ";")
 				);
 				break;
 
@@ -2335,7 +2395,7 @@ class db_verify implements EngineCharsetResolverInterface
 				if($charset != $currentSchema['charset'][0])
 				{
 					$query .= $schema->tablePhysical($table)
-						->addRaw(SqlFragment::raw("CONVERT TO CHARACTER SET " . $charset . ";"))
+						->addRaw(SqlFragment::raw("CONVERT TO CHARACTER SET " . e107::getDb()->getPlatform()->compileCharsetAndCollation($charset) . ";"))
 						->getSQL();
 				}
 				break;
@@ -2518,7 +2578,7 @@ class db_verify implements EngineCharsetResolverInterface
 
 
 	/**
-	 * Run a plan, in order, and report what each table's changes did.
+	 * Run a plan, in order, and report what each table's changes did. When a table's character set conversion is refused, the column restores planned after it are left out.
 	 *
 	 * @param FixPlan $plan
 	 * @return array table => ['applied' => int, 'failed' => int]
@@ -2530,10 +2590,16 @@ class db_verify implements EngineCharsetResolverInterface
 		$sql = e107::getDb();
 		$schema = $sql->schema();
 		$outcome = array();
+		$unconverted = array();
 
 		foreach($plan->getChanges() as $change)
 		{
 			$table = $change->getTable();
+
+			if(isset($unconverted[$table]) && $change instanceof ModifyColumn && $change->mayLoseData())
+			{
+				continue;
+			}
 
 			if(!isset($outcome[$table]))
 			{
@@ -2544,6 +2610,7 @@ class db_verify implements EngineCharsetResolverInterface
 			{
 				$statements = new FixPlan(array($change));
 				$statements = $statements->toSqlStatements($schema);
+				$last = end($statements);
 			}
 			catch(Exception $e)
 			{
@@ -2576,6 +2643,11 @@ class db_verify implements EngineCharsetResolverInterface
 						$log->addWarning(defset('LAN_UPDATED_FAILED', 'Update Failed') . '  [' . $query . ']');
 						$log->addWarning($sql->getLastErrorText()); // PDO compatible.
 						$outcome[$table]['failed']++;
+
+						if($change instanceof ConvertTable && $change->getCharset() !== null && $query === $last)
+						{
+							$unconverted[$table] = true;
+						}
 					}
 				}
 			}
@@ -2583,7 +2655,7 @@ class db_verify implements EngineCharsetResolverInterface
 			{
 				if($mode !== null)
 				{
-					$sql->execute('SET SESSION sql_mode = :mode', array('mode' => $mode));
+					$this->leaveStrictMode($sql, $mode);
 				}
 			}
 		}
@@ -2608,6 +2680,41 @@ class db_verify implements EngineCharsetResolverInterface
 		$sql->execute("SET SESSION sql_mode = CONCAT(@@sql_mode, ',STRICT_TRANS_TABLES')");
 
 		return $mode;
+	}
+
+
+	/**
+	 * @param e_db $sql
+	 * @param string $mode as {@see db_verify::enterStrictMode()} returned it
+	 * @return void
+	 */
+	private function leaveStrictMode($sql, $mode)
+	{
+
+		$sql->execute('SET SESSION sql_mode = :mode', array('mode' => $mode));
+	}
+
+
+	/**
+	 * Do some work while the server refuses a statement that would rewrite data to fit. The connection's last error is reset afterwards, so read it inside.
+	 *
+	 * @param e_db $sql the connection the work uses
+	 * @param callable $work
+	 * @return mixed what $work returns
+	 */
+	public function inStrictMode($sql, callable $work)
+	{
+
+		$mode = $this->enterStrictMode($sql);
+
+		try
+		{
+			return $work();
+		}
+		finally
+		{
+			$this->leaveStrictMode($sql, $mode);
+		}
 	}
 
 
