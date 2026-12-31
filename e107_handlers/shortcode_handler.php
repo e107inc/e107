@@ -359,6 +359,7 @@ class e_parse_shortcode
 		*/
 
 		$path = null;
+		$pathBC = null;
 		$manualCall = false;
 		
 		if(trim($className)==""){ return null; }
@@ -424,8 +425,8 @@ class e_parse_shortcode
 				if($pluginName.'_shortcodes' !== $className || $manualCall == true) // manual call by plugin, not e_shortcode.php
 				{			
 					// BC  - required. 
-					$pathBC = e_PLUGIN.$pluginName.'/';
-					$path = (is_readable($pathBC.$_class_fname.'.php') ? $pathBC : e_PLUGIN.$pluginName.'/shortcodes/batch/').$_class_fname.'.php';
+					$pathBC = e_PLUGIN.$pluginName.'/'.$_class_fname.'.php';
+					$path = e_PLUGIN.$pluginName.'/shortcodes/batch/'.$_class_fname.'.php';
 				}
 			}
 			else 
@@ -452,7 +453,12 @@ class e_parse_shortcode
 			 $this->scClasses[$className] = new $className(); 
 			return $this->scClasses[$className];
 		}
-		
+
+		if($pathBC !== null && is_readable($pathBC) && (!is_readable($path) || $this->hasBatchClass($pathBC, $className)))
+		{
+			$path = $pathBC;
+		}
+
 		if (is_readable($path))
 		{
 			require_once($path);
@@ -491,6 +497,25 @@ class e_parse_shortcode
 
 		// TODO - throw exception?
 		return null;
+	}
+
+	/**
+	 * @param string $path a plugin's own batch file, which is loaded
+	 * @param string $className
+	 * @return bool whether it has the class, under either name {@see e_parse_shortcode::getScObject()} accepts
+	 */
+	private function hasBatchClass($path, $className)
+	{
+		try
+		{
+			require_once($path);
+		}
+		catch(\Error $e)
+		{
+			e107::getMessage()->addDebugStopped($path, $e);
+		}
+
+		return class_exists($className, false) || class_exists('plugin_'.$className, false);
 	}
 
 	/**
