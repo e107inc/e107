@@ -644,8 +644,8 @@ class e_menu
 	/**
 	 * Render menu area
 	 *
-	 * @param string $parm
-	 * @return string
+	 * @param string|int $parm the area, with :echo after it to print the menus
+	 * @return string|null null when the area has no menus or was printed
 	 */
 	public function renderArea($parm = '')
 	{
@@ -666,36 +666,101 @@ class e_menu
 		}
 		if(!array_key_exists($tmp[0], $this->eMenuActive))
 		{
-			return;
+			return null;
 		}
 		if($buffer_output)
 		{
-			ob_start();
+			return $this->capture(function() use ($tmp)
+			{
+				$this->printArea($tmp[0]);
+			});
 		}
-		
-		e107::getRender()->eMenuArea = $tmp[0];
-		foreach($this->eMenuActive[$tmp[0]] as $row)
+
+		$this->printArea($tmp[0]);
+		return null;
+	}
+
+	/**
+	 * @param string $area
+	 * @return void
+	 */
+	private function printArea($area)
+	{
+		e107::getRender()->eMenuArea = $area;
+
+		try
 		{
-			$this->renderMenu($row['menu_path'], $row['menu_name'], $row['menu_parms']);
+			foreach($this->eMenuActive[$area] as $row)
+			{
+				$this->renderMenu($row['menu_path'], $row['menu_name'], $row['menu_parms']);
+			}
 		}
-		e107::getRender()->eMenuCount = 0;
-		e107::getRender()->eMenuArea = null;
-		if($buffer_output)
+		finally
 		{
-			return ob_get_clean();
+			e107::getRender()->eMenuCount = 0;
+			e107::getRender()->eMenuArea = null;
 		}
+	}
+
+	/**
+	 * @param callable $print
+	 * @return string what $print printed, buffers it left open included, or '' when it returned false
+	 */
+	private function capture(callable $print)
+	{
+		$html = '';
+		$level = ob_get_level();
+		ob_start();
+
+		try
+		{
+			$printed = $print();
+		}
+		finally
+		{
+			do
+			{
+				$buffer = ob_get_contents();
+				$closed = ob_get_level() > $level && ob_end_clean();
+				$html = $closed ? $buffer.$html : $html;
+			}
+			while($closed);
+		}
+
+		return $printed === false ? '' : $html;
 	}
 
 	/**
 	 * Render menu
 	 *
-	 * @param string $mpath menu path
-	 * @param string $mname menu name
-	 * @param string $parm menu parameters
+	 * @param string|int $mpath menu path, or the id or menu name of a custom menu
+	 * @param string|bool|null $mname menu name, false when $mpath is a custom menu's name
+	 * @param string|array|bool|null $parm menu parameters
 	 * @param boolean $return
-	 * return string if required
+	 * @return string|null null when printed; with $return, '' for a menu the visitor may not see or a path that is not valid
 	 */
 	public function renderMenu($mpath, $mname='', $parm = '', $return = false)
+	{
+		if(!$return)
+		{
+			$this->printMenu($mpath, $mname, $parm);
+			return null;
+		}
+
+		return $this->capture(function() use ($mpath, $mname, $parm)
+		{
+			return $this->printMenu($mpath, $mname, $parm);
+		});
+	}
+
+	/**
+	 * @param string|int $mpath
+	 * @param string|bool|null $mname
+	 * @param string|array|bool|null $parm
+	 * @return bool false when the visitor may not see the menu or its path is not valid
+	 * @see e_menu::renderMenu()
+	 */
+	private function printMenu($mpath, $mname, $parm)
 	{
 	//	global $sql; // required at the moment.
 
@@ -717,11 +782,6 @@ class e_menu
 		$this->_current_parms = $parm;
 		$this->_current_menu = $mname;
 
-
-		if($return)
-		{
-			ob_start();
-		}
 
 		if(e_DEBUG === true)
 		{
@@ -745,7 +805,7 @@ class e_menu
 			if(!$this->classAllows($page))
 			{
 				echo "\n<!-- Menu not rendered due to userclass settings -->\n";
-				return null;
+				return false;
 			}
 			
 			$caption = (vartrue($page['menu_icon'])) ? $tp->toIcon($page['menu_icon']) : '';
@@ -782,7 +842,7 @@ class e_menu
 		{
 			if(!preg_match('#^[\w-]+(/[\w-]+)*/?$#', $mpath) || !preg_match('#^[\w-]+$#', $mname))
 			{
-				return $return ? ob_get_clean() : null;
+				return false;
 			}
 
 			// not sure what would break this, but it's good idea to go away
@@ -814,12 +874,6 @@ class e_menu
 			echo "\n<!-- Menu End: ".$mname." -->\n";
 		}
 
-		if($return)
-		{
-			return ob_get_clean();
-		}
-
-		unset($pref);
-		return null;
+		return true;
 	}
 }
