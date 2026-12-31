@@ -1,6 +1,7 @@
 User-agent: *
 Disallow: /sitedown.php
 Disallow: /cron.php
+Disallow: /email.php
 Disallow: /fpw.php
 Disallow: /membersonly.php
 Disallow: /e107_admin/
