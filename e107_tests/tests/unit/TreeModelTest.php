@@ -210,7 +210,7 @@ class TreeModelTest extends \Test\Unit
 
 	public function testBuildCountQueryWrapsSingleWildcardVerbatim()
 	{
-		// A single wildcard cannot collide, so the projection is left intact.
+		// This single wildcard holds no user_name, so the projection is left intact.
 		$qry = "SELECT n.*, u.user_name FROM #news AS n LEFT JOIN #user AS u ON n.news_author = u.user_id ORDER BY n.news_datestamp DESC";
 		$count = $this->invokeBuildCountQuery($qry);
 
@@ -242,32 +242,41 @@ class TreeModelTest extends \Test\Unit
 	}
 
 	/**
-	 * End-to-end guard for issue #5761: counting a list query that joins two
-	 * tables sharing a column name must not raise "1060 Duplicate column name".
+	 * @see https://github.com/e107inc/e107/issues/5761
+	 * @dataProvider projectionsThatNameTwoColumnsAlike
 	 */
-	public function testCountResultsToleratesDuplicateColumnNames()
+	public function testAListQueryThatNamesTwoColumnsAlikeIsCounted($projection)
 	{
 		$sql = e107::getDb();
 
-		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_5761_a");
-		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_5761_b");
-		$sql->gen("CREATE TEMPORARY TABLE tmp_5761_a (id INT PRIMARY KEY, user_timezone VARCHAR(10) NOT NULL DEFAULT '')");
-		$sql->gen("CREATE TEMPORARY TABLE tmp_5761_b (ext_id INT PRIMARY KEY, user_timezone VARCHAR(10) NOT NULL DEFAULT '')");
-		$sql->gen("INSERT INTO tmp_5761_a (id, user_timezone) VALUES (1,'UTC'),(2,'CET'),(3,'PST')");
-		$sql->gen("INSERT INTO tmp_5761_b (ext_id, user_timezone) VALUES (1,'UTC'),(2,'CET')");
+		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_count_a");
+		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_count_b");
+		$sql->gen("CREATE TEMPORARY TABLE tmp_count_a (id INT PRIMARY KEY, name VARCHAR(10) NOT NULL DEFAULT '')");
+		$sql->gen("CREATE TEMPORARY TABLE tmp_count_b (id INT PRIMARY KEY, name VARCHAR(10) NOT NULL DEFAULT '')");
+		$sql->gen("INSERT INTO tmp_count_a (id, name) VALUES (1,'one'),(2,'two'),(3,'three')");
+		$sql->gen("INSERT INTO tmp_count_b (id, name) VALUES (1,'one'),(2,'two')");
 
 		$tree = $this->make('e_tree_model');
-		$tree->setModelTable('tmp_5761_a');
-		$tree->setParam('db_query', "SELECT a.*, b.* FROM tmp_5761_a AS a LEFT JOIN tmp_5761_b AS b ON a.id = b.ext_id ORDER BY a.id ASC");
+		$tree->setModelTable('tmp_count_a');
+		$tree->setParam('db_query', "SELECT ".$projection." FROM tmp_count_a AS a LEFT JOIN tmp_count_b AS b ON a.id = b.id ORDER BY a.id ASC LIMIT 0, 2");
 
 		$method = new ReflectionMethod('e_tree_model', 'countResults');
-		$total = $method->invoke($tree, $sql);
 
+		$this->assertSame(3, $method->invoke($tree, $sql));
 		$this->assertEquals(0, $sql->getLastErrorNumber(), $sql->getLastErrorText());
-		$this->assertEquals(3, $total);
 
-		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_5761_a");
-		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_5761_b");
+		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_count_a");
+		$sql->gen("DROP TEMPORARY TABLE IF EXISTS tmp_count_b");
+	}
+
+	public function projectionsThatNameTwoColumnsAlike()
+	{
+		return array(
+			'two wildcards'                                 => array('a.*, b.*'),
+			'one wildcard beside a column it already holds' => array('a.*, b.id'),
+			'two columns of one name'                       => array('a.id, b.id'),
+			'DISTINCT over two wildcards'                   => array('DISTINCT a.*, b.*'),
+		);
 	}
 
 	/**

@@ -3761,7 +3761,9 @@ class e_tree_model extends e_front_model
 	/**
 	 * Resiliently counts the results from the last SQL query in the given resource
 	 *
-	 * Sets the count in $this->_total
+	 * Sets the count in $this->_total. A list query the server refuses inside
+	 * the count, such as one that names two columns alike, is run without its
+	 * LIMIT and its rows are counted instead.
 	 *
 	 * @param e_db_pdo $sql SQL resource that executed a query
 	 * @return int Number of results from the latest query
@@ -3778,15 +3780,20 @@ class e_tree_model extends e_front_model
 		if(false === $this->_total && $this->getModelTable() && !$this->getParam('nocount'))
 		{
 			$countQry = preg_replace('/\s+LIMIT\s+\d+(\s*,\s*\d+)?\s*$/i', "", $qry);
+			$params = (array) $this->getParam('db_params', array());
 
 			$QRY = self::buildCountQuery($countQry);
 
-			// Caller-built COUNT(*) wrapper -> bound execute() + fetch(), replacing the
-			// deprecated retrieve() string form. execute($var) is an opaque dynamic-SQL
-			// passthrough boundary.
-			$result = ($sql->execute($QRY, (array) $this->getParam('db_params', array())) !== false) ? $sql->fetch() : array();
-			if(!is_array($result)) $result = array();
-			$total = isset($result['e_tree_total']) ? $result['e_tree_total'] : 0;
+			if($sql->execute($QRY, $params) !== false)
+			{
+				$result = $sql->fetch();
+				$total = isset($result['e_tree_total']) ? $result['e_tree_total'] : 0;
+			}
+			else
+			{
+				$QRY = $countQry;
+				$total = $sql->execute($QRY, $params);
+			}
 
 			if(E107_DEBUG_LEVEL == E107_DBG_SQLQUERIES)
 			{
@@ -3802,7 +3809,7 @@ class e_tree_model extends e_front_model
 	}
 
 	/**
-	 * Wraps a list query in a duplicate-column-safe COUNT(*) derived table
+	 * Wraps a list query in a COUNT(*) derived table
 	 *
 	 * MySQL and MariaDB permit a top-level "SELECT t1.*, t2.*" to repeat a
 	 * column name, but reject duplicate names inside a derived table. Counting
@@ -3823,7 +3830,8 @@ class e_tree_model extends e_front_model
 	 *
 	 * Only the projection between the leading SELECT and the first top-level
 	 * FROM is rewritten, and only when it expands two or more "alias.*"
-	 * wildcards, the one shape that can collide inside a derived table. The
+	 * wildcards, which mostly collide inside a derived table; any other
+	 * collision is left to {@see e_tree_model::countResults()}. The
 	 * constant is irrelevant to COUNT(*), so the row total is unchanged while
 	 * the duplicate name disappears. Every other query is returned untouched,
 	 * including a single wildcard sat beside computed columns such as the
