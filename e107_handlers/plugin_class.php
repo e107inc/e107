@@ -3516,15 +3516,19 @@ class e107plugin
 		// Upgrade Table --------------
 		if($function == 'upgrade')
 		{
-			$dbv->errors = array();
-			$dbv->compare($plug['plugin_path']);
+			$id = str_replace('_sql', '', basename($sqlFile, '.php'));
+			$dbv->sqlFileTables[$id] = $dbv->getSqlFileTables(file_get_contents($sqlFile));
+			$dbv->errors = $dbv->results = $dbv->indices = $dbv->fixList = array();
+			$dbv->compare($id);
 			if($dbv->errors())
 			{
 				$dbv->compileResults();
-				$dbv->runFix(); 
+				$dbv->runFix('', true);
 			}
-			
+
+			$dbv->clearCache();
 		}
+
 				
 			
 						
