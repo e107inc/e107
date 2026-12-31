@@ -18,10 +18,11 @@ use InvalidArgumentException;
  * The userclasses a visitor belongs to, as an SQL predicate over a column that
  * stores a class rule: a class id, the negative of one for "all but that
  * class", or a comma list of either. The predicate admits no rule that
- * {@see check_class()} refuses, and refuses some that it admits, among them a
- * class or language name and a single value that is not an integer between
- * spaces. The ids are bound as integers, so a varchar column is compared the
- * same way here.
+ * {@see check_class()} refuses, unless the rule holds a control character or a
+ * Unicode line separator, and refuses some that it admits, among them a class or
+ * language name, a single value that is not an integer between spaces, and a
+ * list with an exclusion not written as a plain id such as -5. The ids are bound
+ * as integers, so a varchar column is compared the same way here.
  *
  * <code>
  * $qb->where(Membership::current()->predicate('fb_class'));
@@ -129,10 +130,12 @@ final class Membership
 		}
 
 		$alternation = implode('|', $this->classes);
-		$entries = 'REPLACE('.$quoted.", ' ', '')";
-		$list = $entries." NOT REGEXP '(^,|,,|,$)'"
-			.' AND '.$entries.' REGEXP '.SqlFragment::placeholders(array('(^|,)('.$alternation.')(,|$)'), $params)
-			.' AND '.$entries.' NOT REGEXP '.SqlFragment::placeholders(array('(^|,)-('.$alternation.')(,|$)'), $params);
+		$plainExclusion = ' *-[1-9][0-9]* *';
+		$anyInclusion = '[ [:cntrl:]]*[^-, [:cntrl:]][^,]*';
+		$entry = '('.$plainExclusion.'|'.$anyInclusion.')';
+		$list = $quoted.' REGEXP '.SqlFragment::placeholders(array('^'.$entry.'(,'.$entry.')*$'), $params)
+			.' AND '.$quoted.' REGEXP '.SqlFragment::placeholders(array('(^|,) *('.$alternation.') *(,|$)'), $params)
+			.' AND '.$quoted.' NOT REGEXP '.SqlFragment::placeholders(array('(^|,) *-('.$alternation.') *(,|$)'), $params);
 
 		$sql = '(('.$quoted." NOT LIKE '%,%' AND TRIM(".$quoted.") REGEXP '^-?[0-9]+$' AND (".$single.' OR ('.$inverted.')))'
 			.' OR ('.$quoted." LIKE '%,%' AND ".$list.'))';

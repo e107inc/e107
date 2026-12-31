@@ -33,6 +33,7 @@ class MembershipTest extends \Test\Unit
 		'', ' ', 'abc', ' 5', ' -5 ',
 		'5,253', '5,-7', '-5,-7', '253,-5', '-5,253', '7,-5', '253,255', '0,-5',
 		'5, 253', '253,abc', 'abc,-5', '0,', ',0', '5,,253',
+		' 253 , -7 ', "253,\t7", '253, ', '253, -5', '253,-5 ', ' -5 , 253 ',
 	);
 
 	protected function _before()
@@ -107,12 +108,15 @@ class MembershipTest extends \Test\Unit
 		$this->assertInstanceOf(SqlFragment::class, $fragment);
 		$this->assertSame(
 			"((`n`.`news_class` NOT LIKE '%,%' AND TRIM(`n`.`news_class`) REGEXP '^-?[0-9]+$' AND (`n`.`news_class` IN (:p, :p) OR (`n`.`news_class` < 0 AND `n`.`news_class` NOT IN (:p))))"
-			." OR (`n`.`news_class` LIKE '%,%' AND REPLACE(`n`.`news_class`, ' ', '') NOT REGEXP '(^,|,,|,$)'"
-			." AND REPLACE(`n`.`news_class`, ' ', '') REGEXP :p AND REPLACE(`n`.`news_class`, ' ', '') NOT REGEXP :p))",
+			." OR (`n`.`news_class` LIKE '%,%' AND `n`.`news_class` REGEXP :p AND `n`.`news_class` REGEXP :p AND `n`.`news_class` NOT REGEXP :p))",
 			preg_replace('/:[a-z]+\d+/', ':p', $fragment->getSql())
 		);
 		$this->assertSame(
-			array(253, 0, -253, '(^|,)(253|0)(,|$)', '(^|,)-(253|0)(,|$)'),
+			array(
+				253, 0, -253,
+				'^( *-[1-9][0-9]* *|[ [:cntrl:]]*[^-, [:cntrl:]][^,]*)(,( *-[1-9][0-9]* *|[ [:cntrl:]]*[^-, [:cntrl:]][^,]*))*$',
+				'(^|,) *(253|0) *(,|$)', '(^|,) *-(253|0) *(,|$)',
+			),
 			array_values($fragment->getParameters())
 		);
 		preg_match_all('/:[a-z]+\d+/', $fragment->getSql(), $placeholders);
@@ -145,7 +149,7 @@ class MembershipTest extends \Test\Unit
 
 	public function testTheBuilderTakesThePredicateAsAWhereClause()
 	{
-		$this->createProbeTable();
+		$this->createProbeTable(self::$rules);
 		$qb = \e107::getDb()->createQueryBuilder();
 		$rows = $qb->select('rule')->from(self::TABLE)
 			->where(Membership::fromList('253,0,249')->predicate('int_rule'))
@@ -162,7 +166,7 @@ class MembershipTest extends \Test\Unit
 	 */
 	public function testThePredicateDecidesWhatCheckClassDecides($classes)
 	{
-		$this->createProbeTable();
+		$this->createProbeTable(self::$rules);
 		$membership = Membership::fromList($classes);
 
 		foreach(array('int_rule', 'text_rule') as $column)
@@ -196,6 +200,23 @@ class MembershipTest extends \Test\Unit
 		);
 	}
 
+	public function testThePredicateAdmitsNoOddlyWrittenListThatCheckClassRefuses()
+	{
+		$classes = '253,5,0,249';
+		$rules = array(
+			'-05,253', '253,-05', '-5.0,253', '-5e0,253', "-5\t,253", "253,\n-5", "253,-5\r\n",
+			'253,-'.\e107::getUserClass()->getName(253),
+			'25 3,7', '7,25 3',
+		);
+		$this->createProbeTable($rules);
+
+		foreach($rules as $rule)
+		{
+			$this->assertFalse(check_class($rule, $classes), sprintf('check_class() refuses "%s"', $rule));
+		}
+		$this->assertSame(array(), $this->admittedRules('text_rule', Membership::fromList($classes)->predicate('text_rule')));
+	}
+
 	/**
 	 * @param string $rule
 	 * @return bool
@@ -205,13 +226,16 @@ class MembershipTest extends \Test\Unit
 		return $rule !== '' && preg_match('/^-?\d+$/', $rule) === 1;
 	}
 
-	private function createProbeTable()
+	/**
+	 * @param string[] $rules
+	 */
+	private function createProbeTable(array $rules)
 	{
 		$sql = \e107::getDb();
 		$sql->execute('DROP TEMPORARY TABLE IF EXISTS `#'.self::TABLE.'`');
 		$sql->execute('CREATE TEMPORARY TABLE `#'.self::TABLE.'` (id int NOT NULL AUTO_INCREMENT PRIMARY KEY, rule varchar(32) NOT NULL, int_rule int NOT NULL DEFAULT 0, text_rule varchar(32) NOT NULL DEFAULT \'\')');
 
-		foreach(self::$rules as $rule)
+		foreach($rules as $rule)
 		{
 			$sql->execute(
 				'INSERT INTO `#'.self::TABLE.'` (rule, int_rule, text_rule) VALUES (:rule, :int_rule, :text_rule)',
