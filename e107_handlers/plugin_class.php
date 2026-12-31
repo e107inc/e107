@@ -1078,7 +1078,18 @@ class e_plugin
 
 
 		ob_start();
-		include(e_PLUGIN.$plugName.'/plugin.php');
+		$stopped = false;
+
+		try
+		{
+			include(e_PLUGIN.$plugName.'/plugin.php');
+		}
+		catch(\Error $e)
+		{
+			e107::getMessage()->addDebugStopped(e_PLUGIN.$plugName.'/plugin.php', $e);
+			$eplug_name = varset($eplug_name, $plugName);
+			$stopped = true;
+		}
 		ob_end_clean();
 		$ret = array();
 
@@ -1090,7 +1101,7 @@ class e_plugin
 		$ret['@attributes']['version'] =  $this->_fixVersion($eplug_version, true);
 		$ret['@attributes']['date'] = varset($eplug_date);
 		$ret['@attributes']['compatibility'] = $this->_fixCompat($eplug_compatible);
-		$ret['@attributes']['installRequired'] = ($eplug_conffile || is_array($eplug_table_names) || is_array($eplug_prefs) || $eplug_module || $eplug_userclass || $eplug_status || $eplug_latest) ? 'true' : '';
+		$ret['@attributes']['installRequired'] = ($stopped || $eplug_conffile || is_array($eplug_table_names) || is_array($eplug_prefs) || $eplug_module || $eplug_userclass || $eplug_status || $eplug_latest) ? 'true' : '';
 		$ret['@attributes']['xhtmlcompliant'] = vartrue($eplug_compliant) ? 'true' : '';
 		$ret['folder'] = $plugName; // (varset($eplug_folder)) ? $eplug_folder : $plugName;
 
@@ -4683,7 +4694,16 @@ class e107plugin
 		$eplug_folder = '';
 		$text = '';
 
-		include($_path.'plugin.php');
+		try
+		{
+			include($_path.'plugin.php');
+		}
+		catch(\Error $e)
+		{
+			$mes->addError(defset('LAN_INSTALL_FAIL', 'Installation failed!').' '.$plug['plugin_path'].'/plugin.php')->addDebugStopped($_path.'plugin.php', $e);
+
+			return false;
+		}
 
 		$func = $eplug_folder.'_install';
 		if (function_exists($func))
@@ -4964,7 +4984,16 @@ class e107plugin
 				$eplug_userclass = null;
 				$eplug_version = null;
 
-				include(e_PLUGIN . $plug['plugin_path'] . '/plugin.php');
+				try
+				{
+					include(e_PLUGIN . $plug['plugin_path'] . '/plugin.php');
+				}
+				catch(\Error $e)
+				{
+					e107::getMessage()->addError(defset('LAN_UNINSTALL_FAIL', 'Unable to uninstall!').' '.$plug['plugin_path'].'/plugin.php')->addDebugStopped(e_PLUGIN.$plug['plugin_path'].'/plugin.php', $e);
+
+					return false;
+				}
 
 				$func = $eplug_folder . '_uninstall';
 				if (function_exists($func))
@@ -5522,7 +5551,18 @@ class e107plugin
 		e107::getDebug()->log("Legacy Plugin Parse (php): ".$plugName);
 
 		ob_start();
-		include(e_PLUGIN.$plugName.'/plugin.php');
+		$stopped = false;
+
+		try
+		{
+			include(e_PLUGIN.$plugName.'/plugin.php');
+		}
+		catch(\Error $e)
+		{
+			e107::getMessage()->addDebugStopped(e_PLUGIN.$plugName.'/plugin.php', $e);
+			$eplug_name = varset($eplug_name, $plugName);
+			$stopped = true;
+		}
 	//	if (include(e_PLUGIN.$plugName.'/plugin.php'))
 	//	{
 			//$mes->add("Loading ".e_PLUGIN.$plugName.'/plugin.php', E_MESSAGE_DEBUG);
@@ -5537,7 +5577,7 @@ class e107plugin
 		$ret['@attributes']['version'] = varset($eplug_version);
 		$ret['@attributes']['date'] = varset($eplug_date);
 		$ret['@attributes']['compatibility'] = varset($eplug_compatible);
-		$ret['@attributes']['installRequired'] = ($eplug_conffile || is_array($eplug_table_names) || is_array($eplug_prefs) || $eplug_module || $eplug_userclass || $eplug_status || $eplug_latest) ? 'true' : '';
+		$ret['@attributes']['installRequired'] = ($stopped || $eplug_conffile || is_array($eplug_table_names) || is_array($eplug_prefs) || $eplug_module || $eplug_userclass || $eplug_status || $eplug_latest) ? 'true' : '';
 		$ret['@attributes']['xhtmlcompliant'] = vartrue($eplug_compliant) ? 'true' : '';
 		$ret['folder'] = (varset($eplug_folder)) ? $eplug_folder : $plugName;
 

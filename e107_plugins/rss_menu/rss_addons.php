@@ -177,7 +177,7 @@ class rss_addons
 	 * variable can be read.
 	 *
 	 * @param string $plugin folder
-	 * @return array|false false when the folder ships no addon
+	 * @return array|false false when the folder ships no addon, or one that ends in an error
 	 */
 	private static function includeAddon($plugin)
 	{
@@ -190,7 +190,16 @@ class rss_addons
 
 		$eplug_rss_feed = array();
 
-		include_once($filepath);
+		try
+		{
+			include_once($filepath);
+		}
+		catch(\Error $e)
+		{
+			e107::getMessage()->addDebugStopped($filepath, $e);
+
+			return false;
+		}
 
 		return $eplug_rss_feed;
 	}

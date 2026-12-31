@@ -75,7 +75,17 @@ if (!$dont_check_update)
 			if(!is_file(e_PLUGIN.$path."/plugin.xml")) 
 			{		
 				$fname = e_PLUGIN.$path.'/'.$path.'_update_check.php';  // DEPRECATED - left for BC only. 
-				if (is_readable($fname)) include_once($fname);
+				if (is_readable($fname))
+				{
+					try
+					{
+						include_once($fname);
+					}
+					catch(\Error $e)
+					{
+						$mes->addDebugStopped($fname, $e);
+					}
+				}
 			}
 
 			$fname = e_PLUGIN.$path.'/'.$path.'_setup.php';
