@@ -227,6 +227,38 @@ class forum_view_shortcodesTest extends \Test\Unit
 	}
 
 	/**
+	 * email.php sends away anyone outside the class the Email preference names, so a post's menu does not offer them the link.
+	 */
+	public function testEmailIsOfferedOnlyToThoseTheEmailPreferenceAdmits()
+	{
+		self::assertStringNotContainsString('email.php', $this->postOptions(e_UC_NOBODY));
+
+		self::assertStringContainsString("<ul class=\"dropdown-menu dropdown-menu-right dropdown-menu-end text-right text-end\"><li class='text-right text-end'><a class='dropdown-item' href='" . e_HTTP . "email.php?plugin:forum.2'>" . LAN_FORUM_2044 . " " . e107::getParser()->toGlyph('fa-envelope') . "</a></li><li class='text-right text-end'><a class='dropdown-item' href='" . e_HTTP . "print.php?plugin:forum.2'>", $this->postOptions(e_UC_PUBLIC));
+	}
+
+	/**
+	 * The menu of a topic's opening post.
+	 *
+	 * @param int $emailClass the class the Email preference names
+	 * @return string
+	 */
+	private function postOptions($emailClass)
+	{
+		$this->sc->setScVar('postInfo', array('post_thread' => 2, 'post_id' => 3, 'thread_start' => 1));
+		$restore = $this->withCorePrefs(array('email_item_class' => $emailClass));
+		$GLOBALS['pref']['email_item_class'] = $emailClass;
+
+		try
+		{
+			return $this->sc->sc_postoptions();
+		}
+		finally
+		{
+			$restore();
+		}
+	}
+
+	/**
 	 * A guest's name stored as typed shows its markup as text.
 	 */
 	public function testAGuestsNameStoredAsTypedPrintsAsText()
