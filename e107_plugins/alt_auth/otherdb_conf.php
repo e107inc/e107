@@ -104,7 +104,7 @@ class alt_auth_otherdb extends alt_auth_admin
 
 		$ns -> tablerender(OTHERDB_LAN_10, $text);
 		
-		$ns->tablerender(LAN_ALT_40.LAN_ALT_41, $this->alt_auth_test_form('otherdb',$frm));
+		$ns->tablerender(LAN_ALT_40.' '.LAN_ALT_41, $this->alt_auth_test_form('otherdb',$frm));
 	}
 }
 

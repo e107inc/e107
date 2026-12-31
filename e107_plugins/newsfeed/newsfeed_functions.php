@@ -363,7 +363,7 @@ class newsfeedClass
 					    $channelLink = $feed['newsfeed_url'];
 					}
 
-					$vars['FEEDLASTBUILDDATE']  = NFLAN_33.htmlspecialchars($pubbed, ENT_QUOTES, 'UTF-8');
+					$vars['FEEDLASTBUILDDATE']  = NFLAN_33.' '.htmlspecialchars($pubbed, ENT_QUOTES, 'UTF-8');
 					$vars['FEEDCOPYRIGHT']      = htmlspecialchars(self::text($rss['channel'], 'copyright') ?: '', ENT_QUOTES, 'UTF-8');
 					$vars['FEEDTITLE']          = "<a href='".$tp->toUrlAttribute($channelLink)."' rel='external'>".htmlspecialchars(self::text($rss['channel'], 'title') ?: '', ENT_QUOTES, 'UTF-8')."</a>";
 					$vars['FEEDLINK']           = $tp->toUrlAttribute($channelLink);
