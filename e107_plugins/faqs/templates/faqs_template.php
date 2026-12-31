@@ -48,7 +48,7 @@ $FAQS_TEMPLATE['schema'] = '
 	        "acceptedAnswer": 
 	        {
 	          "@type": "Answer",
-	          "text": "{FAQ_ANSWER: html=0}"
+	          "text": "{FAQ_ANSWER}"
 	        }
 		}
 	]

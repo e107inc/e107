@@ -159,9 +159,9 @@ class faqs_shortcodes extends e_shortcode
 		return "<a class='faq-question' href='". e107::url('faqs', 'item', $this->var)."' >".$tp -> toHTML($this->var['faq_question'],true,'USER_TITLE')."</a>";
 	}
 	
-	function sc_faq_answer($parm=[])
+	function sc_faq_answer()
 	{
-		if(isset($parm['html']) && empty($parm['html']))
+		if($this->issetScVar('answerAsText'))
 		{
 			return e107::getParser()->toText($this->var['faq_answer']);
 		}
