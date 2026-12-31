@@ -1426,6 +1426,17 @@ class eRouter
 	}
 	
 	/**
+	 * Whether a plugin's controllers folder holds a file the dispatcher can load; no request names a controller with a dot in it, so e107.list.php is not one.
+	 *
+	 * @param string $path folder, with its trailing slash
+	 * @return bool
+	 */
+	private static function hasController($path)
+	{
+		return (bool) preg_grep('/^[^.]+\.php$/i', is_dir($path) && is_readable($path) ? scandir($path) : array());
+	}
+
+	/**
 	 * Detect all available system url modules, used as a map on administration configuration path
 	 * and required (same structure) {@link from eDispatcher::adminBuildConfig())
 	 * This is a very liberal detection, as it doesn't require config file.
@@ -1478,7 +1489,7 @@ class eRouter
 				
 				if(e107::isInstalled($plugin))
 				{
-					if(is_dir($location) || is_readable($config))
+					if(self::hasController($location) || is_readable($config))
 					{
 						$ret['plugin'][] = $plugin;
 					}
@@ -1488,7 +1499,7 @@ class eRouter
 				// Register only those who don't need install and may be dispatchable
 				if((!is_readable(e_PLUGIN.$plugin.'/plugin.php') && !is_readable(e_PLUGIN.$plugin.'/plugin.xml')))
 				{
-					if(is_dir($location) || is_readable($config))
+					if(self::hasController($location) || is_readable($config))
 					{
 						$ret['plugin'][] = $plugin;
 					}
