@@ -729,6 +729,28 @@ class e_plugin
 	}
 
 	/**
+	 * Drops each plug_installed entry whose plugin folder is gone, or none when all are, for good: only for a scan that somebody asked for, as an upload takes a folder away for a moment too.
+	 *
+	 * @return $this
+	 */
+	public function forgetInstallsWithoutAFolder()
+	{
+		$cfg = e107::getConfig();
+		$installed = (array) $cfg->get('plug_installed');
+		$there = array_filter(array_keys($installed), function($path)
+		{
+			return is_dir(e_PLUGIN.$path);
+		});
+
+		if($there && count($there) < count($installed))
+		{
+			$cfg->setPref('plug_installed', array_intersect_key($installed, array_flip($there)))->save(false, true, false);
+		}
+
+		return $this;
+	}
+
+	/**
 	 * @param $currentStatus
 	 * @return array
 	 */
