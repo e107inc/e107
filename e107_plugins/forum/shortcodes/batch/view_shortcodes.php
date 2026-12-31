@@ -242,7 +242,7 @@ class plugin_forum_view_shortcodes extends e_shortcode
 		{
 			$ICON = ($newflag ? defset('IMAGE_new_popular') : defset('IMAGE_nonew_popular'));
 		}
-		elseif(empty($this->var['thread_total_replies']) && defined('IMAGE_noreplies'))
+		elseif(!$newflag && empty($this->var['thread_total_replies']) && defined('IMAGE_noreplies'))
 		{
 			$ICON = defset('IMAGE_noreplies');
 		}
