@@ -697,13 +697,20 @@ function update_core_database($type = '')
 				return update_needed("The failed-login table is missing the indexes the auto-ban counter reads.");
 			}
 
-			if(!isset($genericIndexes['gen_type_ip']))
+			/** @var db_verify $dbv */
+			$dbv = e107::getSingleton('db_verify', e_HANDLER.'db_verify_class.php');
+
+			$indexed = isset($genericIndexes['gen_type_ip']) || $dbv->alterWithoutCuttingText('generic', "ALTER TABLE `".MPREFIX."generic` ADD INDEX `gen_type_ip` (`gen_type`,`gen_ip`);");
+
+			if($indexed && !isset($genericIndexes['gen_type_ts']))
 			{
-				$sql->gen("ALTER TABLE `".MPREFIX."generic` ADD INDEX `gen_type_ip` (`gen_type`,`gen_ip`);");
+				$indexed = $dbv->alterWithoutCuttingText('generic', "ALTER TABLE `".MPREFIX."generic` ADD INDEX `gen_type_ts` (`gen_type`,`gen_datestamp`);");
 			}
-			if(!isset($genericIndexes['gen_type_ts']))
+
+			if(!$indexed)
 			{
-				$sql->gen("ALTER TABLE `".MPREFIX."generic` ADD INDEX `gen_type_ts` (`gen_type`,`gen_datestamp`);");
+				$log->flushMessages("Database Table(s) Modified");
+				e107::getMessage()->addError("The indexes the auto-ban counter reads could not be added to the table ".MPREFIX."generic, so this update is still due. If the server's reason names a column, correct its text in the database, then update again.");
 			}
 		}
 
