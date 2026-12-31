@@ -13,6 +13,7 @@
 class forumMetaDescriptionTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
+	use \Test\PageXPath;
 	use \Test\ForumRows;
 
 	/** The attributes a meta description is printed with; anything else came out of the text. */
@@ -95,13 +96,7 @@ class forumMetaDescriptionTest extends \Codeception\Test\Unit
 		list($output, ) = $this->bootPluginInCli('forum', '2.0', array('id' => $id), $php);
 		$printed = implode("\n", $output);
 
-		$previous = libxml_use_internal_errors(true);
-		$dom = new DOMDocument();
-		$dom->loadHTML($printed);
-		libxml_clear_errors();
-		libxml_use_internal_errors($previous);
-
-		$metas = (new DOMXPath($dom))->query("//meta[@name='description']");
+		$metas = self::pageXPath($printed)->query("//meta[@name='description']");
 
 		$this->assertSame(1, $metas->length, "the page did not print exactly one meta description:\n".$printed);
 

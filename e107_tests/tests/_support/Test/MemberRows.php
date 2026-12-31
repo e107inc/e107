@@ -28,7 +28,8 @@ trait MemberRows
 	protected function haveMemberNamed($name, $loginName, $joined = null)
 	{
 		$sql = e107::getDb();
-		$sql->delete('user', "user_loginname = '".$sql->escape($loginName)."'");
+		$cleared = $sql->delete('user', "user_loginname = '".$sql->escape($loginName)."'");
+		self::assertSame('', PlantedRows::refusal($sql, $cleared), 'the fixture could not clear an earlier '.$loginName);
 
 		$id = (int) $sql->insert('user', array(
 			'user_name'      => $name,
@@ -62,17 +63,15 @@ trait MemberRows
 	}
 
 	/**
-	 * Takes away every member {@see MemberRows::haveMemberNamed()} planted.
+	 * Takes away every member {@see MemberRows::haveMemberNamed()} planted and fails the test if the delete fails; call it last in _after().
 	 *
 	 * @return void
 	 */
 	protected function dropMemberRows()
 	{
-		foreach($this->memberRows as $id)
-		{
-			e107::getDb()->delete('user', 'user_id = '.$id);
-		}
-
+		$failed = PlantedRows::delete(e107::getDb(), 'user', 'user_id', $this->memberRows);
 		$this->memberRows = array();
+
+		self::assertSame('', $failed, 'The case left members behind');
 	}
 }

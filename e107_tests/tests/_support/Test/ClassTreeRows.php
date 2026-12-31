@@ -54,22 +54,21 @@ trait ClassTreeRows
 	protected function restoreClassTree()
 	{
 		$db = e107::getDb();
-
-		foreach($this->users as $id)
-		{
-			$db->delete('user', 'user_id = '.(int) $id);
-		}
-
+		$failed = PlantedRows::delete($db, 'user', 'user_id', $this->users);
 		$this->users = array();
+
+		$classesFailed = '';
 
 		if($this->classRows)
 		{
-			$db->delete('userclass_classes', 'userclass_id >= 0');
+			$refused = array(PlantedRows::refusal($db, $db->delete('userclass_classes', 'userclass_id >= 0')));
 
 			foreach($this->classRows as $row)
 			{
-				$db->insert('userclass_classes', $row);
+				$refused[] = PlantedRows::refusal($db, $db->insert('userclass_classes', $row));
 			}
+
+			$classesFailed = PlantedRows::joined($refused);
 		}
 
 		e107::getCache()->clear_sys(UC_CACHE_TAG);
@@ -78,6 +77,9 @@ trait ClassTreeRows
 		{
 			e107::setRegistry('core/e107/singleton/user_class', $this->savedUserClass);
 		}
+
+		self::assertSame('', $failed, 'The case left users behind');
+		self::assertSame('', $classesFailed, 'The case could not put the user classes back');
 	}
 
 	/**

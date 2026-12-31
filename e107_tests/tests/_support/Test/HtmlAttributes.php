@@ -9,9 +9,6 @@
 
 namespace Test;
 
-use DOMDocument;
-use DOMXPath;
-
 /**
  * Reads the attributes of a fragment of HTML the way a browser would build its elements.
  */
@@ -36,7 +33,7 @@ trait HtmlAttributes
 	{
 		$found = array();
 
-		foreach (self::pageXPath('<div>'.$html.'</div>')->query($query) as $attribute)
+		foreach (PageParser::pageXPath('<div>'.$html.'</div>')->query($query) as $attribute)
 		{
 			$found[] = $names ? $attribute->nodeName : $attribute->nodeValue;
 		}
@@ -45,17 +42,26 @@ trait HtmlAttributes
 	}
 
 	/**
-	 * @param string $page
-	 * @return DOMXPath over the page as a browser builds it
+	 * Fails the test if $html, read as the body of a page, holds an svg element, an event handler or autofocus attribute, or a javascript: address.
+	 *
+	 * @param string $html
+	 * @param string $label names the case in a failure
+	 * @return void
 	 */
-	protected static function pageXPath($page)
+	protected function assertNoMarkupIn($html, $label)
 	{
-		$document = new DOMDocument();
-		$errors = libxml_use_internal_errors(true);
-		$document->loadHTML('<?xml encoding="utf-8"?>'.$page);
-		libxml_clear_errors();
-		libxml_use_internal_errors($errors);
+		foreach (PageParser::bodyXPath($html)->query('//*') as $element)
+		{
+			$this->assertNotSame('svg', $element->nodeName, $label.': '.$html);
 
-		return new DOMXPath($document);
+			foreach ($element->attributes as $attribute)
+			{
+				$this->assertStringStartsNotWith('on', $attribute->name, $label.': '.$html);
+				$this->assertNotSame('autofocus', $attribute->name, $label.': '.$html);
+
+				$value = html_entity_decode($attribute->value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				$this->assertStringStartsNotWith('javascript:', strtolower(preg_replace('/[\x00-\x20]/', '', $value)), $label.': '.$html);
+			}
+		}
 	}
 }

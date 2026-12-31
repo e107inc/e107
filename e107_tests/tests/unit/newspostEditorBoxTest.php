@@ -30,8 +30,8 @@ class newspostEditorBoxTest extends \Codeception\Test\Unit
 
 	protected function _after()
 	{
-		$this->removeNewsItems();
 		$this->dropLaterColumns();
+		$this->removeNewsItems();
 	}
 
 	public function testANewsItemSentAsItsBoxStandsKeepsItsText()

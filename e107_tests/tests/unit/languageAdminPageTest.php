@@ -14,6 +14,7 @@ class languageAdminPageTest extends \Codeception\Test\Unit
 {
 	use \Test\BootedCli;
 	use \Test\HtmlAttributes;
+	use \Test\PageXPath;
 
 	const PAGE = 'e107_admin/language.php';
 

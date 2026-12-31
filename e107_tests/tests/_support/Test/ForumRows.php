@@ -160,17 +160,18 @@ trait ForumRows
 	}
 
 	/**
-	 * Drops every row planted, and the tables again if this test installed the plugin for them.
+	 * Drops every row planted, and the tables again if this test installed the plugin for them, then fails the test if a delete failed; call it last in _after().
 	 *
 	 * @return void
 	 */
 	protected function dropForumRows()
 	{
 		$sql = e107::getDb();
+		$failed = array();
 
 		foreach($this->forumRows as $row)
 		{
-			$sql->delete($row['table'], $row['key']." = ".$row['id']);
+			$failed[] = PlantedRows::delete($sql, $row['table'], $row['key'], array($row['id']));
 		}
 
 		$this->forumRows = array();
@@ -181,6 +182,8 @@ trait ForumRows
 			e107::getPlugin()->uninstall('forum');
 			$this->forumRowsInstalledPlugin = false;
 		}
+
+		self::assertSame('', PlantedRows::joined($failed), 'The case left forum rows behind');
 	}
 
 	/**
