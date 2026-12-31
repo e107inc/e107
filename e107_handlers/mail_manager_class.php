@@ -132,6 +132,13 @@ class e107MailManager
 	const    E107_EMAIL_MAX_TRIES = 3;            // Maximum number of tries by us (mail server may do more)
 	// - max allowable value is MAIL_STATUS_MAX_ACTIVE - MAIL_STATUS_PENDING
 
+	/** Days after which an email is too old to go out by itself once the queue has stood still {@see e107MailManager::holdOldEmails()} */
+	const    OVERDUE_DAYS = 7;
+	/** Days without a move after which the queue has stood still; long enough for a scheduled task that runs once a month */
+	const    STANDSTILL_DAYS = 35;
+	/** Row of the core table with the time at which the queue last moved */
+	const    LAST_MOVE = 'mail_queue_last_move';
+
 	private $debugMode = false;
 	protected $e107;
 
@@ -709,6 +716,10 @@ class e107MailManager
 			$useLimit = true;
 		}
 		$this->checkDB(1);            // Make sure DB object created
+		if (!$this->holdOldEmails())
+		{
+			return false;
+		}
 //		echo $query.'<br />';
 		// Boundary: kept on the sanctioned bound execute() - selectEmails() returns the row COUNT
 		// while getNextEmail() streams rows via $this->db->fetch() across calls; the
@@ -745,7 +756,114 @@ class e107MailManager
 			$this->queryActive = $result;        // Note number of emails to go
 		}
 
+		if ($result === 0)
+		{
+			$this->checkDB(2);
+			$this->noteMove();
+		}
+
 		return $result;
+	}
+
+
+	/**
+	 * Hold the emails that became too old while the queue stood still, until an administrator decides {@see e107MailManager::releaseEmails()}.
+	 * As long as the queue moves, an email may wait for its turn as long as it takes.
+	 *
+	 * @return bool false if the database can't tell
+	 */
+	private function holdOldEmails()
+	{
+		$found = $this->db->createQueryBuilder()->select('e107_value')->from('core')
+			->where('e107_name', self::LAST_MOVE)
+			->execute();
+		if ($found === false)
+		{
+			return false;
+		}
+
+		$lastMove = $found ? $this->db->fetch() : array('e107_value' => 0);
+		if (abs(time() - (int) $lastMove['e107_value']) <= self::STANDSTILL_DAYS * 86400)
+		{
+			return true;
+		}
+
+		$before = time() - self::OVERDUE_DAYS * 86400;
+
+		return $this->db->createQueryBuilder()->update('mail_content')
+			->set('mail_content_status', MAIL_STATUS_HELD)
+			->where('mail_content_status', MAIL_STATUS_PENDING)
+			->where('mail_create_date', '<', $before)
+			->whereExists(function ($query) use ($before)
+			{
+				$this->waitingRecipients($query)->where('mt.mail_send_date', '<', $before);
+			})
+			->execute() !== false;
+	}
+
+
+	/**
+	 * Remember that the queue moves {@see e107MailManager::holdOldEmails()}.
+	 */
+	private function noteMove()
+	{
+		$this->db2->createQueryBuilder()->replace('core')
+			->values(array('e107_name' => self::LAST_MOVE, 'e107_value' => time()))
+			->execute();
+	}
+
+
+	/**
+	 * @param \e107\Database\QueryBuilder $query becomes the query for the recipients that an email in mail_content still has to go to
+	 * @return \e107\Database\QueryBuilder
+	 */
+	private function waitingRecipients($query)
+	{
+		return $query->select('mt.mail_target_id')
+			->from('mail_recipients', 'mt')
+			->whereColumn('mt.mail_detail_id', 'mail_source_id')
+			->whereBetween('mt.mail_status', MAIL_STATUS_PENDING, MAIL_STATUS_MAX_ACTIVE);
+	}
+
+
+	/**
+	 * The emails that the queue holds because they are too old; one that an administrator put on hold isn't among them.
+	 *
+	 * @return int[] their mail_source_id
+	 */
+	public function getOverdueEmails()
+	{
+		$this->checkDB(1);
+
+		return array_map('intval', $this->db->createQueryBuilder()->select('mail_source_id')->from('mail_content')
+			->where('mail_content_status', MAIL_STATUS_HELD)
+			->whereExists(function ($query)
+			{
+				$this->waitingRecipients($query);
+			})
+			->fetchColumn());
+	}
+
+
+	/**
+	 * Put emails that the queue holds back into it, for the people who haven't had them yet.
+	 *
+	 * @param int[] $handles others than {@see e107MailManager::getOverdueEmails()} returns are left as they are, and so are those whose latest time to send is over
+	 * @return int|bool how many, or false on an error
+	 */
+	public function releaseEmails($handles)
+	{
+		$handles = array_intersect(array_map('intval', (array) $handles), $this->getOverdueEmails());
+
+		return $handles ? $this->db->createQueryBuilder()->update('mail_content')
+			->set('mail_content_status', MAIL_STATUS_PENDING)
+			->set('mail_create_date', time())
+			->whereIn('mail_source_id', $handles)
+			->where(function ($query)
+			{
+				$query->where('mail_last_date', 0)->orWhere('mail_last_date', '>=', time());
+			})
+			->execute() : 0;
 	}
 
 
@@ -803,6 +921,12 @@ class e107MailManager
 			return false;
 		}
 
+		$isGone = $this->isGone($email);
+		if ($isGone === null)
+		{
+			return false;
+		}
+
 
 		/**
 		 *    The $email variable has all the email data in 'flat' form, including that of the current recipient.
@@ -854,7 +978,7 @@ class e107MailManager
 				$this->currentMailBody = $email['mail_body'];
 			}
 
-			$this->currentTextBody = $email['mail_body_alt'];        // May be null
+			$this->currentTextBody = varset($email['mail_body_alt'], null);
 		}
 
 
@@ -887,7 +1011,7 @@ class e107MailManager
 		}
 
 
-		$result = $this->mailer->sendEmail($email['mail_recipient_email'], $email['mail_recipient_name'], $mailToSend, true);
+		$result = $isGone ? false : $this->mailer->sendEmail($email['mail_recipient_email'], $email['mail_recipient_name'], $mailToSend, true);
 
 
 		if ($this->debugMode)
@@ -900,7 +1024,7 @@ class e107MailManager
 
 //		return;			// ************************************************** Temporarily stop DB being updated when line active *****************************
 
-		$addons = array_keys($email['mail_selectors']); // trigger e_mailout.php addons. 'sent' method. 
+		$addons = $this->selectorAddons($email); // trigger e_mailout.php addons. 'sent' method.
 
 		foreach ($addons as $plug)
 		{
@@ -931,6 +1055,11 @@ class e107MailManager
 			$targetData['mail_send_date'] = time();
 			$this->currentBatchInfo['mail_togo_count']--;
 			$this->currentBatchInfo['mail_sent_count']++;
+		}
+		elseif ($isGone)
+		{
+			$targetData['mail_status'] = MAIL_STATUS_CANCELLED;
+			$this->currentBatchInfo['mail_togo_count']--;
 		}
 		else
 		{    // Failure
@@ -963,6 +1092,7 @@ class e107MailManager
 				->valuesTyped($targetData, $this->dbTypes['mail_recipients'])
 				->where('mail_target_id', (int) $email['mail_target_id'])
 				->execute();
+			$this->noteMove();
 		}
 
 		if (count($this->currentBatchInfo))
@@ -1682,6 +1812,52 @@ class e107MailManager
 
 
 	/**
+	 * Whether the member an email was queued for has been banned or deleted since, and no other account has the address.
+	 *
+	 * @param array $email as {@see e107MailManager::dbToBoth()} returns it
+	 * @return bool|null null if the database can't tell
+	 */
+	private function isGone($email)
+	{
+		if (empty($email['mail_recipient_id']))
+		{
+			return false;
+		}
+
+		require_once(e_HANDLER . 'user_handler.php');
+		$this->checkDB(2);
+
+		foreach (array('user_id' => (int) $email['mail_recipient_id'], 'user_email' => $email['mail_recipient_email']) as $column => $value)
+		{
+			$open = $this->db2->createQueryBuilder()->select('user_id')->from('user')
+				->where($column, $value)
+				->whereNotIn('user_ban', array(USER_BANNED, USER_BOUNCED_RESET, USER_TEMPORARY_ACCOUNT))
+				->limit(1)
+				->execute();
+
+			if ($open !== 0)
+			{
+				return $open === false ? null : false;
+			}
+		}
+
+		return true;
+	}
+
+
+	/**
+	 * The mail addons that were on when an email was written on the Mail page: none for any other email.
+	 *
+	 * @param array $email as {@see e107MailManager::dbToBoth()} returns it
+	 * @return array plugin folders, and 'core'
+	 */
+	private function selectorAddons($email)
+	{
+		return isset($email['mail_selectors']) && is_array($email['mail_selectors']) ? array_keys($email['mail_selectors']) : array();
+	}
+
+
+	/**
 	 * Call to do a number of 'units' of email processing - from a cron job, for example
 	 * Each 'unit' sends one email from the queue - potentially it could do some other task.
 	 * @param $limit - number of units of work to do - zero to clear the queue (or do maximum allowed by a hard-coded limit)
@@ -2011,10 +2187,10 @@ class e107MailManager
 	 *            2 - notify through e107 notify system only
 	 *            3 - notify both
 	 * @param $firstTime int - only valid if $hold === FALSE - earliest time/date when email may be sent
-	 * @param $lastTime int - only valid if $hold === FALSE - latest time/date when email may be sent
+	 * @param $lastTime int|null - only valid if $hold === FALSE - latest time/date when email may be sent; 0 for no limit, null to keep the one stored with the email
 	 * @return boolean TRUE on no errors, FALSE on errors
 	 */
-	public function activateEmail($handle, $hold = false, $notify = 0, $firstTime = 0, $lastTime = 0)
+	public function activateEmail($handle, $hold = false, $notify = 0, $firstTime = 0, $lastTime = null)
 	{
 
 		if (($handle <= 0) || !is_numeric($handle))
@@ -2022,27 +2198,7 @@ class e107MailManager
 			return false;
 		}
 		$this->checkDB(1);            // Make sure DB object created
-		$setFirstTime = false;
-		$setEndSend = false;
-		if (!$hold)
-		{        // Sending email - set sensible first and last times
-			if ($lastTime < (time() + 3600))                // Force at least an hour to send emails
-			{
-				if ($firstTime < time())
-				{
-					$lastTime = time() + 86400;            // Standard delay - 24 hours
-				}
-				else
-				{
-					$lastTime = $firstTime + 86400;
-				}
-			}
-			if ($firstTime > 0)
-			{
-				$setFirstTime = true;
-			}
-			$setEndSend = true;
-		}
+		$setFirstTime = !$hold && $firstTime > 0;
 
 		// Set status of email body first
 		$contentQb = $this->db->createQueryBuilder()->update('mail_content');
@@ -2053,9 +2209,9 @@ class e107MailManager
 		}
 		$contentQb->set('mail_notify_complete', (int) $notify)
 			->set('mail_content_status', $hold ? MAIL_STATUS_HELD : MAIL_STATUS_PENDING);
-		if ($setEndSend)
+		if (!$hold && $lastTime !== null)
 		{
-			$contentQb->set('mail_end_send', $lastTime);
+			$contentQb->set('mail_last_date', (int) $lastTime);
 		}
 		$contentQb->where('mail_source_id', (int) $handle);
 
@@ -2281,7 +2437,7 @@ class e107MailManager
 						e107::getLog()->add('Unable to update recipient mail_status to bounce on mail_target_id = ' . $vals[2], $bounceInfo, E_LOG_FATAL, 'BOUNCE', LOG_TO_ROLLING);
 					}
 
-					$addons = array_keys($row['mail_selectors']); // trigger e_mailout.php addons. 'bounce' method. 
+					$addons = $this->selectorAddons($row); // trigger e_mailout.php addons. 'bounce' method.
 					foreach ($addons as $plug)
 					{
 						if ($plug == 'core')

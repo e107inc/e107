@@ -17,6 +17,9 @@ class e107MailManagerTest extends \Test\Unit
 	/** @var int[] */
 	private $saved = array();
 
+	/** @var int[] user_id of each account that a test made */
+	private $members = array();
+
 	protected function _before()
 	{
 		require_once(e_HANDLER . 'mail_manager_class.php');
@@ -26,7 +29,13 @@ class e107MailManagerTest extends \Test\Unit
 	{
 		foreach($this->saved as $id)
 		{
+			e107::getDb()->createQueryBuilder()->delete('mail_recipients')->where('mail_detail_id', $id)->execute();
 			e107::getDb()->createQueryBuilder()->delete('mail_content')->where('mail_source_id', $id)->execute();
+		}
+
+		foreach($this->members as $id)
+		{
+			e107::getDb()->delete('user', 'user_id = ' . (int) $id);
 		}
 	}
 
@@ -42,6 +51,466 @@ class e107MailManagerTest extends \Test\Unit
 	public function testAnEmailTheMailerSentIsReportedAsSent()
 	{
 		self::assertTrue($this->sendThrough(true));
+	}
+
+	/**
+	 * A mail that wasn't written on the Mail page, such as a notification, holds no mail_selectors.
+	 */
+	public function testAQueuedEmailWithoutSelectorsReachesEveryRecipientOnce()
+	{
+		$recipients = array();
+		for($i = 1; $i <= 6; $i++)
+		{
+			$recipients[] = $this->recipient('queue-' . $i . '@example.invalid');
+		}
+
+		(new e107MailManager())->sendEmails('notify', $this->email('notify'), $recipients);
+		$this->saved[] = $id = (int) $this->lastSavedEmail()['mail_source_id'];
+
+		$sent = array_merge($this->runQueue(4), $this->runQueue(4));
+
+		self::assertSame(array_column($recipients, 'mail_recipient_email'), $sent);
+
+		$email = $this->lastSavedEmail();
+		self::assertSame(array($id, 0, 6, MAIL_STATUS_SENT), array_map('intval', array(
+			$email['mail_source_id'], $email['mail_togo_count'], $email['mail_sent_count'], $email['mail_content_status'])));
+	}
+
+	/**
+	 * @dataProvider emailsWhileTheQueueStandsStill
+	 * @param int $queued days since the email was queued
+	 * @param int $due days since its recipients were due
+	 * @param int|null $sent days since the first of them was sent it
+	 * @param int|null $moved days since the queue noted that it moved
+	 * @param bool $goesOut whether the queue still sends it by itself
+	 */
+	public function testAQueueThatStoodStillLeavesOldEmailsToTheAdministrator($queued, $due, $sent, $moved, $goesOut)
+	{
+		$this->theQueueLastMoved($moved);
+		$id = $this->queuedDaysAgo($queued, $due, $sent);
+		$left = $sent === null ? array('a@example.invalid', 'b@example.invalid') : array('b@example.invalid');
+
+		self::assertSame($goesOut ? $left : array(), $this->runQueue());
+		self::assertSame($goesOut ? array() : array($id), $this->overdue());
+
+		if(!$goesOut)
+		{
+			self::assertSame(1, (int) (new e107MailManager())->releaseEmails(array($id)));
+			self::assertSame(array(), $this->overdue());
+			self::assertSame($left, $this->runQueue(), 'Released, it reaches those who had not had it');
+		}
+	}
+
+	public function emailsWhileTheQueueStandsStill()
+	{
+		return array(
+			'queued today'                                 => array(0, 0, null, null, true),
+			'six days old'                                 => array(6, 6, null, null, true),
+			'eight days old'                               => array(8, 8, null, null, false),
+			'begun, and stopped long ago'                  => array(20, 20, 9, null, false),
+			'begun yesterday, before the queue kept a note' => array(20, 20, 1, null, false),
+			'planned long ago for a date that has come'    => array(20, 1, null, null, true),
+			'old, but the queue moved a month ago'         => array(20, 20, null, 31, true),
+			'old, and the queue moved six weeks ago'       => array(20, 20, null, 42, false),
+			'old, and the note is from a clock that was wrong' => array(20, 20, null, -3650, false),
+			'old, and the note is from a clock that is a bit ahead' => array(20, 20, null, -1, true),
+		);
+	}
+
+	public function testAnEmailPlannedForLaterIsNeitherHeldNorAStandstill()
+	{
+		$this->theQueueLastMoved(null);
+		$this->plannedInDays(60);
+
+		for($month = 1; $month <= 2; $month++)
+		{
+			self::assertSame(array(), $this->runQueue(), 'Its date has not come');
+			$this->daysPass(29);
+		}
+
+		$behind = $this->queue(array($this->recipient('behind@example.invalid')));
+		self::assertSame(array('behind@example.invalid'), $this->runQueue());
+		$this->daysPass(3);
+
+		self::assertSame(array('planned@example.invalid'), $this->runQueue());
+		self::assertSame(array(), $this->overdue());
+	}
+
+	public function testAnEmailPlannedForLaterWaitsWhileAnotherIsSentAfterAStandstill()
+	{
+		$this->theQueueLastMoved(null);
+		$this->plannedInDays(60);
+		$this->daysPass(50);
+		$this->queue(array($this->recipient('new@example.invalid')));
+
+		self::assertSame(array('new@example.invalid'), $this->runQueue());
+		self::assertSame(array(), $this->overdue());
+	}
+
+	public function testAnEmailWhoseLatestTimeIsOverIsNotReleased()
+	{
+		$this->theQueueLastMoved(null);
+		$over = $this->queuedDaysAgo(20, 20, null);
+		$other = $this->queuedDaysAgo(20, 20, null);
+		e107::getDb()->update('mail_content', 'mail_last_date = ' . (time() - 60) . ' WHERE mail_source_id = ' . $over);
+		e107::getDb()->update('mail_content', 'mail_last_date = ' . (time() + 3600) . ' WHERE mail_source_id = ' . $other);
+		self::assertSame(array(), $this->runQueue());
+
+		self::assertSame(1, (int) (new e107MailManager())->releaseEmails(array($over, $other)));
+		self::assertSame(array($over), $this->overdue());
+	}
+
+	public function testReleasingOneOldEmailLeavesTheOthers()
+	{
+		$this->theQueueLastMoved(null);
+		$ids = array($this->queuedDaysAgo(900, 900, null), $this->queuedDaysAgo(30, 30, null), $this->queuedDaysAgo(20, 20, null));
+		self::assertSame(array(), $this->runQueue());
+
+		self::assertSame(2, (int) (new e107MailManager())->releaseEmails(array($ids[0], $ids[2])));
+		self::assertCount(4, $this->runQueue());
+		self::assertSame(array($ids[1]), $this->overdue());
+		self::assertSame(array(), $this->runQueue());
+	}
+
+	public function testAnEmailThatWasCancelledDoesNotMeanThatTheQueueMoves()
+	{
+		$this->theQueueLastMoved(null);
+		$old = $this->queuedDaysAgo(20, 20, null);
+		(new e107MailManager())->cancelEmail($this->queuedDaysAgo(0, 0, null));
+
+		self::assertSame(array(), $this->runQueue());
+		self::assertSame(array($old), $this->overdue());
+	}
+
+	public function testAnEmailBehindALongMailingWaitsForItsTurn()
+	{
+		$this->theQueueLastMoved(null);
+		$this->queue(array_map(function($i) { return $this->recipient('long-' . $i . '@example.invalid'); }, range(1, 30)));
+		$this->queue(array($this->recipient('behind@example.invalid')));
+
+		$sent = array();
+		for($day = 1; $day <= 16; $day++)
+		{
+			$sent = array_merge($sent, $this->runQueue(2));
+			$this->daysPass(1);
+		}
+
+		self::assertCount(31, $sent);
+		self::assertSame('behind@example.invalid', end($sent));
+	}
+
+	public function testATaskThatRunsOnceAMonthFinishesAMailingThoughItsFirstRunSendsNothing()
+	{
+		$this->theQueueLastMoved(null);
+		$people = array(
+			$this->recipient('gone-1@example.invalid', 4000000),
+			$this->recipient('gone-2@example.invalid', 4000001),
+		);
+		$this->queue(array_merge($people, array_map(function($i) { return $this->recipient('monthly-' . $i . '@example.invalid'); }, range(1, 4))));
+
+		$sent = array();
+		for($month = 1; $month <= 3; $month++)
+		{
+			$sent = array_merge($sent, $this->runQueue(2));
+			$this->daysPass(31);
+		}
+
+		self::assertCount(4, $sent);
+	}
+
+	public function testAnEmailGoesOutAfterTheMailingBeforeItIsDeleted()
+	{
+		$this->theQueueLastMoved(null);
+		$mailing = $this->queue(array($this->recipient('mailing@example.invalid')));
+		$this->queue(array($this->recipient('behind@example.invalid')));
+		$this->runQueue(1);
+		(new e107MailManager())->deleteEmail($mailing);
+		$this->daysPass(20);
+
+		self::assertSame(array('behind@example.invalid'), $this->runQueue());
+	}
+
+	public function testARunThatFindsNothingToSendCountsAsAMove()
+	{
+		$this->theQueueLastMoved(null);
+		self::assertSame(array(), $this->runQueue());
+		$this->queue(array($this->recipient('monthly@example.invalid')));
+		$this->daysPass(20);
+
+		self::assertSame(array('monthly@example.invalid'), $this->runQueue());
+	}
+
+	public function testARunThatBreaksIsNoMove()
+	{
+		$this->theQueueLastMoved(null);
+		$id = $this->queue(array($this->recipient('a@example.invalid')));
+		$stuck = $this->managerWhoseMailer(array('sendEmail' => function() { throw new RuntimeException('stuck'); }));
+
+		try
+		{
+			$stuck->doEmailTask(1);
+			self::fail('The run was meant to break');
+		}
+		catch(RuntimeException $e)
+		{
+			self::assertSame('stuck', $e->getMessage());
+		}
+
+		$this->daysPass(20);
+		self::assertSame(array(), $this->runQueue());
+		self::assertSame(array($id), $this->overdue());
+	}
+
+	/**
+	 * Two runs at the same time can lose a count, so an email stays in the queue with nobody left.
+	 */
+	public function testAnEmailWithNobodyWaitingIsNotAnnounced()
+	{
+		$this->theQueueLastMoved(null);
+		$id = $this->queuedDaysAgo(20, 20, null);
+		e107::getDb()->update('mail_recipients', 'mail_status = ' . MAIL_STATUS_SENT . ' WHERE mail_detail_id = ' . $id);
+
+		self::assertSame(array(), $this->runQueue());
+		self::assertSame(array(), $this->overdue());
+	}
+
+	public function testAnEmailThatAnAdministratorPutOnHoldIsNotReleased()
+	{
+		$id = $this->queuedDaysAgo(20, 20, null);
+		(new e107MailManager())->activateEmail($id, true);
+
+		self::assertSame(array(), $this->overdue());
+		self::assertSame(0, (new e107MailManager())->releaseEmails(array($id)));
+		self::assertSame(MAIL_STATUS_HELD, (int) e107::getDb()->retrieve('mail_content', 'mail_content_status', 'mail_source_id = ' . $id));
+	}
+
+	/**
+	 * @dataProvider queriesOfTheQueue
+	 * @param string $query pattern
+	 */
+	public function testAQueueThatCannotTellWhatIsOldSendsNothing($query)
+	{
+		$this->theQueueLastMoved(null);
+		$id = $this->queuedDaysAgo(900, 900, null);
+
+		self::assertSame(array(), $this->runQueue(10, array('db' => $query)));
+		self::assertSame(array(), $this->overdue(), 'It is not held on a guess either');
+		self::assertSame(array(), $this->runQueue(), 'The failed run is no move');
+		self::assertSame(array($id), $this->overdue());
+	}
+
+	public function queriesOfTheQueue()
+	{
+		return array(
+			'when it last moved'  => array('/^SELECT.*#core/s'),
+			'holding what is old' => array('/^UPDATE/'),
+		);
+	}
+
+	public function testAMemberIsKeptWhenTheLookupFails()
+	{
+		$member = $this->member('mailkept', 'a@example.invalid', 0);
+		$id = $this->queue(array($this->recipient('a@example.invalid', $member)));
+
+		self::assertSame(array(), $this->runQueue(10, array('db2' => '/^SELECT.*#user/s')));
+		self::assertSame(MAIL_STATUS_PENDING + e107MailManager::E107_EMAIL_MAX_TRIES, (int) e107::getDb()->retrieve('mail_recipients', 'mail_status', 'mail_detail_id = ' . $id));
+		self::assertSame(array('a@example.invalid'), $this->runQueue());
+	}
+
+	/**
+	 * @dataProvider membersSinceTheEmailWasQueued
+	 * @param int|null $status the member's user_ban, or null for a member who is gone
+	 * @param bool $gets
+	 */
+	public function testAQueuedEmailLeavesOutMembersWhoAreGone($status, $gets)
+	{
+		$db = e107::getDb();
+		$member = $this->member('mailgone', 'a@example.invalid', (int) $status);
+		if($status === null)
+		{
+			$db->delete('user', 'user_id = ' . $member);
+		}
+
+		$id = $this->queue(array($this->recipient('a@example.invalid', $member), $this->recipient('b@example.invalid')), array('mail_copy_to' => 'cc@example.invalid', 'mail_bcopy_to' => 'bcc@example.invalid'));
+		$copies = array();
+
+		self::assertSame($gets ? array('a@example.invalid', 'b@example.invalid') : array('b@example.invalid'), $this->runQueue(10, array(), $copies));
+		self::assertSame(array('cc@example.invalid', 'bcc@example.invalid'), array_values(array_filter($copies)), 'The copies go out once, with the first message that is sent');
+
+		$email = $db->retrieve('mail_content', '*', 'mail_source_id = ' . $id);
+		self::assertSame(array(0, $gets ? 2 : 1, 0, MAIL_STATUS_SENT), array_map('intval', array(
+			$email['mail_togo_count'], $email['mail_sent_count'], $email['mail_fail_count'], $email['mail_content_status'])));
+		self::assertSame($gets ? MAIL_STATUS_SENT : MAIL_STATUS_CANCELLED, (int) $db->retrieve('mail_recipients', 'mail_status', 'mail_detail_id = ' . $id . ' ORDER BY mail_target_id LIMIT 1'));
+	}
+
+	public function membersSinceTheEmailWasQueued()
+	{
+		return array(
+			'active'            => array(0, true),
+			'not yet activated' => array(2, true),
+			'mail came back'    => array(3, true),
+			'banned'            => array(1, false),
+			'set to Deleted'    => array(4, false),
+			'closed by itself'  => array(5, false),
+			'removed'           => array(null, false),
+		);
+	}
+
+	public function testAnAddressThatAnotherAccountUsesStillGetsTheEmail()
+	{
+		$gone = $this->member('mailgone', 'same@example.invalid', 1);
+		$here = $this->member('mailhere', 'same@example.invalid', 0);
+		$this->queue(array($this->recipient('same@example.invalid', $gone), $this->recipient('same@example.invalid', $here)));
+
+		self::assertSame(array('same@example.invalid'), $this->runQueue());
+	}
+
+	/**
+	 * @param int|null $days ago; null when it isn't known, as after the update from a version that didn't note it
+	 */
+	private function theQueueLastMoved($days)
+	{
+		$db = e107::getDb();
+		$db->delete('mail_recipients');
+		$db->delete('mail_content');
+		$db->delete('core', "e107_name = '" . e107MailManager::LAST_MOVE . "'");
+		if($days !== null)
+		{
+			$db->insert('core', array('e107_name' => e107MailManager::LAST_MOVE, 'e107_value' => time() - $days * 86400));
+		}
+	}
+
+	/**
+	 * @param float $days
+	 */
+	private function daysPass($days)
+	{
+		$seconds = (int) ($days * 86400);
+
+		e107::getDb()->update('mail_content', 'mail_create_date = mail_create_date - ' . $seconds . ' WHERE mail_source_id IN (' . implode(',', $this->saved) . ')');
+		e107::getDb()->update('mail_recipients', 'mail_send_date = mail_send_date - ' . $seconds . ' WHERE mail_detail_id IN (' . implode(',', $this->saved) . ')');
+		e107::getDb()->update('core', 'e107_value = e107_value - ' . $seconds . " WHERE e107_name = '" . e107MailManager::LAST_MOVE . "'");
+	}
+
+	/**
+	 * @return int[] the emails that the queue holds, of those this test queued
+	 */
+	private function overdue()
+	{
+		return array_values(array_intersect((new e107MailManager())->getOverdueEmails(), $this->saved));
+	}
+
+	/**
+	 * @param string $name
+	 * @param string $address
+	 * @param int $status user_ban
+	 * @return int user_id
+	 */
+	private function member($name, $address, $status)
+	{
+		return $this->members[] = (int) e107::getDb()->insert('user', array('user_name' => $name, 'user_loginname' => $name, 'user_email' => $address, 'user_ban' => $status));
+	}
+
+	/**
+	 * @param array $recipients
+	 * @param array $email its fields other than the usual ones
+	 * @return int its mail_source_id
+	 */
+	private function queue(array $recipients, array $email = array())
+	{
+		(new e107MailManager())->sendEmails('notify', $email + $this->email('notify'), $recipients, array('mail_force_queue' => 1));
+
+		return $this->saved[] = (int) $this->lastSavedEmail()['mail_source_id'];
+	}
+
+	/**
+	 * Send a draft to planned@example.invalid with an earliest time, as the Mail page does.
+	 *
+	 * @param int $days ahead
+	 */
+	private function plannedInDays($days)
+	{
+		$id = $this->queue(array($this->recipient('planned@example.invalid')));
+		e107::getDb()->update('mail_content', 'mail_content_status = ' . MAIL_STATUS_SAVED . ' WHERE mail_source_id = ' . $id);
+
+		self::assertTrue((new e107MailManager())->activateEmail($id, false, 0, time() + $days * 86400));
+	}
+
+	/**
+	 * Queue an email for a@example.invalid and b@example.invalid.
+	 *
+	 * @param int $queued days ago
+	 * @param int $due days ago
+	 * @param int|null $sent days since the first of them was sent it
+	 * @return int its mail_source_id
+	 */
+	private function queuedDaysAgo($queued, $due, $sent)
+	{
+		$id = $this->queue(array($this->recipient('a@example.invalid'), $this->recipient('b@example.invalid')));
+
+		$db = e107::getDb();
+		$db->update('mail_content', 'mail_create_date = ' . (time() - $queued * 86400) . ' WHERE mail_source_id = ' . $id);
+		$db->update('mail_recipients', 'mail_send_date = ' . (time() - $due * 86400) . ' WHERE mail_detail_id = ' . $id);
+		if($sent !== null)
+		{
+			$db->update('mail_recipients', 'mail_status = ' . MAIL_STATUS_SENT . ', mail_send_date = ' . (time() - $sent * 86400) . ' WHERE mail_detail_id = ' . $id . ' ORDER BY mail_target_id LIMIT 1');
+			$db->update('mail_content', 'mail_togo_count = 1, mail_sent_count = 1 WHERE mail_source_id = ' . $id);
+		}
+
+		return $id;
+	}
+
+	/**
+	 * @param int $limit
+	 * @param string[] $failing database handle of the mail manager => pattern of the queries that fail on it
+	 * @param array $copies filled with the addresses that copies went to
+	 * @return string[] the addresses that one run of the queue sends to
+	 */
+	private function runQueue($limit = 10, array $failing = array(), &$copies = array())
+	{
+		$sent = array();
+		$manager = $this->managerWhoseMailer(array(
+			'sendEmail' => function($address, $name, $email) use (&$sent, &$copies)
+			{
+				$sent[] = $address;
+				$copies[] = isset($email['copy_to']) ? $email['copy_to'] : '';
+				$copies[] = isset($email['bcopy_to']) ? $email['bcopy_to'] : '';
+
+				return true;
+			},
+			'allSent'   => null,
+		));
+
+		foreach($failing as $handle => $query)
+		{
+			$db = new \e107\Reflection\ReflectionProperty('e107MailManager', $handle);
+			$db->setValue($manager, $this->databaseThatFails($query));
+		}
+
+		$manager->doEmailTask($limit);
+
+		return $sent;
+	}
+
+	/**
+	 * @param string $query pattern
+	 * @return e_db a handle of its own on which such queries fail
+	 */
+	private function databaseThatFails($query)
+	{
+		$real = e107::getDb('mailmanagertest');
+
+		return $this->make(get_class($real), array(
+			'execute'     => function($sql, $params = array()) use ($real, $query)
+			{
+				return preg_match($query, $sql) ? false : $real->execute($sql, $params);
+			},
+			'fetch'       => function() use ($real)
+			{
+				return $real->fetch();
+			},
+			'getPlatform' => $real->getPlatform(),
+		));
 	}
 
 	/**
@@ -755,28 +1224,65 @@ class e107MailManagerTest extends \Test\Unit
 	}
 
 	/**
+	 * @return array the newest email in the queue
+	 */
+	private function lastSavedEmail()
+	{
+		return e107::getDb()->createQueryBuilder()->select('*')->from('mail_content')
+			->orderBy('mail_source_id', 'DESC')->setMaxResults(1)->fetchRow();
+	}
+
+	/**
 	 * @param bool|string $answer what the mailer's sendEmail() returns
 	 * @return bool what sendEmails() answers for one recipient
 	 */
 	private function sendThrough($answer)
 	{
+		return $this->managerWhoseMailer(array('sendEmail' => $answer))
+			->sendEmails('textonly', $this->email('textonly'), array($this->recipient('mail-manager-test@example.invalid')));
+	}
+
+	/**
+	 * @param array $methods e107Email's methods to replace, as Codeception's Stub takes them
+	 * @return e107MailManager
+	 */
+	private function managerWhoseMailer(array $methods)
+	{
 		$manager = new e107MailManager();
 
 		$mailer = new \e107\Reflection\ReflectionProperty('e107MailManager', 'mailer');
-		$mailer->setValue($manager, $this->make('e107Email', array('sendEmail' => $answer)));
+		$mailer->setValue($manager, $this->make('e107Email', $methods));
 
-		$email = array(
+		return $manager;
+	}
+
+	/**
+	 * @param string $style
+	 * @return array
+	 */
+	private function email($style)
+	{
+		return array(
+			'mail_create_app' => 'core',
+			'mail_title'      => 'Mail manager test',
 			'mail_subject'    => 'Mail manager test',
 			'mail_body'       => 'Mail manager test body',
-			'mail_send_style' => 'textonly',
+			'mail_send_style' => $style,
 		);
+	}
 
-		$recipient = array(
-			'mail_recipient_email' => 'mail-manager-test@example.invalid',
+	/**
+	 * @param string $address
+	 * @param int $member user_id, or 0 for somebody without an account
+	 * @return array
+	 */
+	private function recipient($address, $member = 0)
+	{
+		return array(
+			'mail_recipient_id'    => $member,
+			'mail_recipient_email' => $address,
 			'mail_recipient_name'  => 'Mail manager test',
-			'mail_target_info'     => array(),
+			'mail_target_info'     => array('USERNAME' => 'Mail manager test'),
 		);
-
-		return $manager->sendEmails('textonly', $email, array($recipient));
 	}
 }
