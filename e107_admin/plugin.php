@@ -643,7 +643,7 @@ class plugin_ui extends e_admin_ui
 
 	        $id         = $this->getQueryPath();
 
-			$plug 		= e107::getPlug()->load($id)->getMeta();
+			$plug 		= $sql->retrieve('plugin', '*', "plugin_path='".$sql->escape($id)."'");
 
 			$text = '';
 
@@ -654,7 +654,7 @@ class plugin_ui extends e_admin_ui
 				$plugin->install_plugin_xml($id, 'upgrade');
 				$text = LAN_UPGRADE_SUCCESSFUL;
 			}
-			else
+			elseif(!empty($plug['plugin_installflag']))
 			{
 				e107::getMessage()->addDebug("Running Legacy plugin upgrade. <b>".$_path."</b> not found."); // NO LAN
 
@@ -724,16 +724,14 @@ class plugin_ui extends e_admin_ui
 
 				$eplug_addons = $plugin -> getAddons($eplug_folder);
 
-				$info = e107plugin::getPluginRecord($this->id);
+				$info = e107plugin::getPluginRecord($plug['plugin_path']);
 
 				$name = deftrue($info['plugin_name'],$info['plugin_name']). " v".$eplug_version. "({e_PLUGIN}".$info['plugin_path'].")";
 
 				e107::getLog()->add('PLUGMAN_02', $name);
 				$text .= (isset($eplug_upgrade_done)) ? '<br />'.$eplug_upgrade_done : "<br />".LAN_UPGRADE_SUCCESSFUL;
-				$sql->update('plugin', "plugin_version ='".$sql->escape($eplug_version)."', plugin_addons='".$sql->escape($eplug_addons)."' WHERE plugin_id='".intval($this->id)."' ");
-				$pref['plug_installed'][$plug['plugin_path']] = $eplug_version; 			// Update the version
-
-				e107::getConfig()->setPref($pref);
+				$sql->update('plugin', "plugin_version ='".$sql->escape($info['plugin_version'])."', plugin_addons='".$sql->escape($eplug_addons)."' WHERE plugin_path='".$sql->escape($plug['plugin_path'])."' ");
+				e107::getConfig()->setPref('plug_installed/'.$plug['plugin_path'], $info['plugin_version']);
 				$plugin->rebuildUrlConfig();
 				e107::getConfig()->save();
 			}
