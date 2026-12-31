@@ -1154,12 +1154,17 @@ class core_library
 		if($cdnProvider == 'cdnjs')
 		{
 			$libraries['cdn.jquery']['library_path'] = str_replace('https://cdn.jsdelivr.net/jquery', 'https://cdnjs.cloudflare.com/ajax/libs/jquery', $libraries['cdn.jquery']['library_path']);
-			$libraries['cdn.jquery.once']['library_path'] = str_replace('https://cdn.jsdelivr.net/jquery.once', 'https://cdnjs.cloudflare.com/ajax/libs/jquery-once', $libraries['cdn.jquery.once']['library_path']);
+			$libraries['cdn.jquery.once']['library_path'] = str_replace(array('https://cdn.jsdelivr.net/jquery.once', 'https://cdn.jsdelivr.net/npm/jquery-once@'), array('https://cdnjs.cloudflare.com/ajax/libs/jquery-once', 'https://cdnjs.cloudflare.com/ajax/libs/jquery-once/'), $libraries['cdn.jquery.once']['library_path']);
 			$libraries['cdn.jquery.ui']['library_path'] = str_replace('https://cdn.jsdelivr.net/jquery.ui', 'https://cdnjs.cloudflare.com/ajax/libs/jqueryui', $libraries['cdn.jquery.ui']['library_path']);
 			$libraries['cdn.bootstrap']['library_path'] = str_replace('https://cdn.jsdelivr.net/bootstrap', 'https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap', $libraries['cdn.bootstrap']['library_path']);
 
 			$libraries['cdn.bootstrap.editable']['library_path'] = str_replace('https://cdn.jsdelivr.net/bootstrap.editable', 'https://cdnjs.cloudflare.com/ajax/libs/x-editable', $libraries['cdn.bootstrap.editable']['library_path']);
 			$libraries['cdn.bootstrap.editable']['path'] .= '/bootstrap-editable';
+
+			if(isset($libraries['cdn.bootstrap.editable']['variants']['dev']['files']['css']))
+			{
+				$libraries['cdn.bootstrap.editable']['files']['css'] = $libraries['cdn.bootstrap.editable']['variants']['dev']['files']['css'];
+			}
 
 			$libraries['cdn.bootstrap.switch']['library_path'] = str_replace('https://cdn.jsdelivr.net/bootstrap.switch', 'https://cdnjs.cloudflare.com/ajax/libs/bootstrap-switch', $libraries['cdn.bootstrap.switch']['library_path']);
 			$libraries['cdn.fontawesome']['library_path'] = str_replace('https://cdn.jsdelivr.net/fontawesome', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome', $libraries['cdn.fontawesome']['library_path']);
@@ -1801,6 +1806,8 @@ class e_library_manager
 			{
 				$this->invoke('info', $properties);
 			}
+
+			$this->moveNpmBuildsToCdnjs($libraries, $coreLibrary);
 		}
 
 		if(isset($library))
@@ -1817,6 +1824,77 @@ class e_library_manager
 		}
 
 		return $libraries;
+	}
+
+	/**
+	 * With cdnjs chosen, moves Bootstrap 4 and 5 there while they are still on core's jsDelivr address and path; call after the alter hooks and {@see e_library_manager::prepareFiles()}.
+	 * @param array $libraries
+	 * @param core_library $coreLibrary
+	 * @return void
+	 */
+	private function moveNpmBuildsToCdnjs(array &$libraries, core_library $coreLibrary)
+	{
+		if(e107::pref('core', 'e_jslib_cdn_provider') !== 'cdnjs')
+		{
+			return;
+		}
+
+		$core = $coreLibrary->config();
+
+		foreach(array('cdn.bootstrap4' => 'twitter-bootstrap', 'cdn.bootstrap5' => 'bootstrap') as $name => $cdnjsName)
+		{
+			if(isset($libraries[$name]['library_path'], $libraries[$name]['path']) && $libraries[$name]['library_path'] === $core[$name]['library_path'] && $libraries[$name]['path'] === $core[$name]['path'])
+			{
+				$this->moveNpmBuildToCdnjs($libraries[$name], $cdnjsName.'/'.$core[$name]['version']);
+			}
+		}
+	}
+
+	/**
+	 * Point an npm-hosted definition at cdnjs's copy, which has the package's build without its dist/ folder.
+	 * @param array $library
+	 * @param string $cdnjsFolder the package's name and version on cdnjs, e.g. 'bootstrap/5.3.3'
+	 * @return void
+	 */
+	private function moveNpmBuildToCdnjs(array &$library, $cdnjsFolder)
+	{
+		$library['library_path'] = 'https://cdnjs.cloudflare.com/ajax/libs/'.$cdnjsFolder;
+
+		if(isset($library['version_arguments']['file']))
+		{
+			$library['version_arguments']['file'] = $this->withoutDistFolder($library['version_arguments']['file']);
+		}
+
+		$this->traverseLibrary($library, 'renameFilesWithoutDistFolder');
+	}
+
+	/**
+	 * {@see e_library_manager::traverseLibrary()} callback that takes dist/ off the front of each file name.
+	 * @param array $library
+	 * @param string|null $version
+	 * @param string|null $variant
+	 * @return void
+	 */
+	private function renameFilesWithoutDistFolder(&$library, $version = null, $variant = null)
+	{
+		if(empty($library['files']))
+		{
+			return;
+		}
+
+		foreach($library['files'] as $type => $files)
+		{
+			$library['files'][$type] = array_combine($this->withoutDistFolder(array_keys($files)), $files);
+		}
+	}
+
+	/**
+	 * @param string|string[] $names
+	 * @return string|string[] the same, each without a leading dist/
+	 */
+	private function withoutDistFolder($names)
+	{
+		return preg_replace('#^dist/#', '', $names);
 	}
 
 	/**
