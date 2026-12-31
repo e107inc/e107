@@ -16,6 +16,16 @@ namespace Helper;
 trait SearchPage
 {
 	/**
+	 * Word boundaries stay off so that the one regular expression path runs the same on MySQL 5.7 and 8.
+	 *
+	 * @return string PHP for the $seed of {@see SearchPage::renderSearchPage()} that sorts the results in PHP instead of in MySQL
+	 */
+	private static function phpSortedSeed()
+	{
+		return "e107::getConfig('search')->setPref('mysql_sort', 0); e107::getConfig('search')->setPref('boundary', 0); ";
+	}
+
+	/**
 	 * Renders search.php in a booted child with a search handler registered for every type asked for, failing as {@see \Test\Unit::outputOfBootedCli()} fails.
 	 *
 	 * @param array|string $requested what $_GET['t'] holds: the keys a checkbox site posts, or the one string a dropdown site posts
