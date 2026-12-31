@@ -140,4 +140,10 @@ class featureboxItemCategoryTest extends \Test\Unit
 		self::assertSame('', $orphan->toHTML('{FEATUREBOX_CATEGORY_ICON}'));
 		self::assertSame('', $orphan->toHTML('{FEATUREBOX_CATEGORY_ICON=src}'));
 	}
+
+	public function testAPhpCallToACategoryShortcodeReachesTheItemsCategory()
+	{
+		self::assertSame(3, $this->item->sc_featurebox_category_limit());
+		self::assertNull($this->item->no_such_method());
+	}
 }

@@ -3682,13 +3682,12 @@ class e107forum
 
 
 	/**
-	 * Whether the current reader may see what a [hide] block in thread $threadId holds: a member who may view its forum and has posted in it; with $postId, only while that post is still in the thread.
+	 * Whether the current reader may see what a [hide] block in thread $threadId holds: a member who may view its forum and has posted in it.
 	 *
 	 * @param int $threadId
-	 * @param int $postId
 	 * @return bool
 	 */
-	public function mayReadHidden($threadId, $postId = 0)
+	public function mayReadHidden($threadId)
 	{
 		$reader = e107::getUser();
 
@@ -3697,8 +3696,7 @@ class e107forum
 			return false;
 		}
 
-		$db = e107::getDb();
-		$own = $db->createQueryBuilder()
+		$own = e107::getDb()->createQueryBuilder()
 			->select('post_forum')
 			->from('forum_post')
 			->where('post_thread', (int) $threadId)
@@ -3706,12 +3704,20 @@ class e107forum
 			->limit(1)
 			->fetchRow();
 
-		if(empty($own) || !$this->checkPerm((int) $own['post_forum'], 'view'))
-		{
-			return false;
-		}
+		return !empty($own) && $this->checkPerm((int) $own['post_forum'], 'view');
+	}
 
-		return empty($postId) || (bool) $db->createQueryBuilder()
+
+	/**
+	 * Whether post $postId is still in thread $threadId.
+	 *
+	 * @param int $postId
+	 * @param int $threadId
+	 * @return bool
+	 */
+	private function isPostInThread($postId, $threadId)
+	{
+		return (bool) e107::getDb()->createQueryBuilder()
 			->select('post_id')
 			->from('forum_post')
 			->where('post_id', (int) $postId)
@@ -3753,7 +3759,9 @@ class e107forum
 			return null;
 		}
 
-		return $this->mayReadHidden($claims['thread'], $claims['post']) ? $claims['text'] : null;
+		$readable = $this->mayReadHidden($claims['thread']) && (empty($claims['post']) || $this->isPostInThread($claims['post'], $claims['thread']));
+
+		return $readable ? $claims['text'] : null;
 	}
 
 
